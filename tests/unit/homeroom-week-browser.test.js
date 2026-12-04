@@ -15,7 +15,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -38,32 +38,34 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name, opts = {}) => (SHOTS ? page.screenshot({ path: `${SHOTS}/hrwk-${name}.png`, ...opts }) : null);
 
-const boss = createUser({ username: 'HwbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Week Browser Oak' }).school;
-S.updateSchool(boss, oak.id, { settings: { timeZone: 'America/Los_Angeles' } });
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HwbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Week Browser Oak' })).school;
+await S.updateSchool(boss, oak.id, { settings: { timeZone: 'America/Los_Angeles' } });
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const A = S.createClass(boss, oak.id, { name: 'Room 5A', grade: '5', teacherId: teacher.id }).class;
-const B = S.createClass(boss, oak.id, { name: 'Room 5C', grade: '5', teacherId: teacher.id }).class;
-const kidIn = (c, n) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-const kids = ['Ava', 'Ben', 'Cleo', 'Dev', 'Ezra', 'Fay'].map(n => kidIn(A, n));
-kidIn(B, 'Gus');
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon) {
-  const g = games.createGame(official.id, { title, icon });
-  const v = games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
-  return games.getGame(g.id);
+const A = (await S.createClass(boss, oak.id, { name: 'Room 5A', grade: '5', teacherId: teacher.id })).class;
+const B = (await S.createClass(boss, oak.id, { name: 'Room 5C', grade: '5', teacherId: teacher.id })).class;
+const kidIn = async (c, n) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+const kids = await Promise.all(
+  ['Ava', 'Ben', 'Cleo', 'Dev', 'Ezra', 'Fay'].map(async n => await kidIn(A, n))
+);
+await kidIn(B, 'Gus');
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon) {
+  const g = await games.createGame(official.id, { title, icon });
+  const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  return await games.getGame(g.id);
 }
-const pizza = made('Fraction Pizza', 'fraction-pizza-wb', '🍕');
-const sudoku = made('Sudoku', 'sudoku-wb', '🔢');
-const ladder = made('Word Ladder', 'word-ladder-wb', '🪜');
-made('Arithmetic Lab', 'arithmetic-lab', '🧮');
-const warmup = HL.saveLesson(teacher, { slug: 'arithmetic-lab', title: 'Fractions warm-up', base: M.defaults('arithmetic-lab', 3), versions: [] }).lesson;
-{ const g = H.roomOf(A.id).groups; assert.ok(H.saveGroups(teacher, A, { groups: g, members: Object.fromEntries(kids.map((k, i) => [k.id, g[i % 3].id])) }).ok); }
-assert.ok(H.saveGroups(teacher, B, { groups: [{ id: 'g1', key: '', name: 'On track', color: '#1F9D63' }, { id: 'g2', key: '', name: 'Rockets', color: '#3F8FCF' }], members: {} }).ok);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const pizza = await made('Fraction Pizza', 'fraction-pizza-wb', '🍕');
+const sudoku = await made('Sudoku', 'sudoku-wb', '🔢');
+const ladder = await made('Word Ladder', 'word-ladder-wb', '🪜');
+await made('Arithmetic Lab', 'arithmetic-lab', '🧮');
+const warmup = (await HL.saveLesson(teacher, { slug: 'arithmetic-lab', title: 'Fractions warm-up', base: M.defaults('arithmetic-lab', 3), versions: [] })).lesson;
+{ const g = (await H.roomOf(A.id)).groups; assert.ok((await H.saveGroups(teacher, A, { groups: g, members: Object.fromEntries(kids.map((k, i) => [k.id, g[i % 3].id])) })).ok); }
+assert.ok((await H.saveGroups(teacher, B, { groups: [{ id: 'g1', key: '', name: 'On track', color: '#1F9D63' }, { id: 'g2', key: '', name: 'Rockets', color: '#3F8FCF' }], members: {} })).ok);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 const day = (name, game, exit = 'One thing I learned', extra = {}) => ({ day: name, ...extra, parts: [
   { kind: 'slides', minutes: 6, title: 'Fractions warm up' },
@@ -91,7 +93,7 @@ test.beforeEach(() => RL._reset());
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch, timezoneId: 'America/Los_Angeles' });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${path}`);
   return { ctx, page, errors };
@@ -100,7 +102,7 @@ const settle = async page => { await page.waitForTimeout(450); await page.evalua
 const noSideways = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 /** The rail's Plan drawer (the day plan and the week strip; docs/decisions.md "Hub layout: rail, drawers and dock"). */
 async function openPlan(page) {
-  if (await page.getAttribute('#hr-rail [data-hrrail="plan"]', 'aria-pressed') !== 'true') await page.click('#hr-rail [data-hrrail="plan"]');
+  if ((await page.getAttribute('#hr-rail [data-hrrail="plan"]', 'aria-pressed')) !== 'true') await page.click('#hr-rail [data-hrrail="plan"]');
   await page.waitForSelector('#hr-planmenu [data-hrplan]');
 }
 /** Open the Oomba chat from the Plan drawer ("in the Oomba chat"). */
@@ -109,7 +111,7 @@ async function openChat(page) {
   await page.click('#hr-planmenu [data-hrplan="ask"]');
   await page.locator('#oc').waitFor();
 }
-const wk = HW.weekOf(A);
+const wk = await HW.weekOf(A);
 const schoolDay = wk.days.includes(wk.today);
 
 test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy preview, a due date from the hand-out sheet on the desk and the overview', { timeout: 220000 }, async t => {
@@ -136,9 +138,9 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
   // Use this week: the dated plans are saved; on a school day the pill has today's
   await card.locator('button', { hasText: 'Use this week' }).click();
   await page.waitForFunction(() => /Saved for this class/.test([...document.querySelectorAll('.oc-week')].at(-1).innerText));
-  const saved = q.all('SELECT day FROM homeroom_week_days WHERE class_id=? ORDER BY day', A.id).map(r => r.day);
+  const saved = (await qa.all('SELECT day FROM homeroom_week_days WHERE class_id=? ORDER BY day', A.id)).map(r => r.day);
   assert.deepEqual(saved, wk.days.filter(d => d >= wk.today));
-  assert.equal(HO.boardView(A).handouts.length, 0, 'nothing on desks until Start');
+  assert.equal((await HO.boardView(A)).handouts.length, 0, 'nothing on desks until Start');
   if (schoolDay) {
     await openPlan(page);
     await page.waitForSelector('#hr-planmenu [data-hrplan="start"]');
@@ -157,7 +159,7 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
   await page.click('.oc-copyprev [data-cp="yes"]');
   await page.waitForFunction(k => document.querySelectorAll('.oc-week').length > k, before);
   assert.match(await page.locator('.oc-week').last().innerText(), /Room 5C/);
-  assert.equal(HO.boardView(B).handouts.length, 0, 'nothing handed out in 5C by a copy');
+  assert.equal((await HO.boardView(B)).handouts.length, 0, 'nothing handed out in 5C by a copy');
 
   // the pill's week strip (in its menu): Mon..Fri, a day opens, swap with another
   await page.locator('#oc [data-c="min"], #oc [data-c="close"]').first().click().catch(() => {});
@@ -172,13 +174,13 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
   await settle(page);
   await shot(page, '1366-weekstrip');
   if (future.length >= 2) {
-    const names = () => q.all('SELECT day, plan FROM homeroom_week_days WHERE class_id=? ORDER BY day', A.id).map(r => JSON.parse(r.plan).name);
-    const was = names();
+    const names = async () => (await qa.all('SELECT day, plan FROM homeroom_week_days WHERE class_id=? ORDER BY day', A.id)).map(r => JSON.parse(r.plan).name);
+    const was = await names();
     await page.click('.hr-wk-open [data-hrplan="wkswap"]');
     await page.click(`.hr-wk-chip[data-day="${future[1]}"]`);
     await page.waitForFunction(() => !document.querySelector('.hr-wk-chip.target'));
     await page.waitForTimeout(300);
-    assert.notDeepEqual(names(), was, 'two days changed places');
+    assert.notDeepEqual(await names(), was, 'two days changed places');
   }
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.hr-plan-row, [data-hr="planrow"]').count(), 0, 'no plan row on the board');
@@ -190,7 +192,7 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
   await page.waitForSelector('.hr-giveform');
   assert.equal(await page.locator('[data-due=""]').getAttribute('aria-checked'), 'true', 'no due date by default');
   await page.click('[data-due="pick"]');
-  const dueDay = wk.days[4] >= wk.today ? wk.days[4] : HW.weekOf(A, Date.now(), 1).days[4];
+  const dueDay = wk.days[4] >= wk.today ? wk.days[4] : (await HW.weekOf(A, Date.now(), 1)).days[4];
   await page.fill('#hrg-due', dueDay);
   await page.fill('#hrg-duetime', '15:00');
   await page.locator('#hrg-due').dispatchEvent('input');
@@ -199,7 +201,7 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
   await shot(page, '1366-duechip');
   await page.click('.hr-giveok');
   await page.waitForSelector('.hr-giveform', { state: 'detached' });
-  const ho = HO.boardView(A).handouts.find(h => h.title === 'Word Ladder');
+  const ho = (await HO.boardView(A)).handouts.find(h => h.title === 'Word Ladder');
   assert.equal(ho.dueMin, 900); assert.equal(ho.due, Date.parse(`${dueDay}T00:00:00Z`));
   // the Friday chip
   await page.click(`[data-hritem="${pizza.id}"]`);
@@ -209,7 +211,7 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
   await page.click('[data-seg="order"][data-v="any"]');
   await page.click('.hr-giveok');
   await page.waitForSelector('.hr-giveform', { state: 'detached' });
-  assert.ok(HO.boardView(A).handouts.find(h => h.title === 'Fraction Pizza').due, 'Friday');
+  assert.ok((await HO.boardView(A)).handouts.find(h => h.title === 'Fraction Pizza').due, 'Friday');
   assert.deepEqual(errors, []);
   await ctx.close();
 
@@ -277,7 +279,7 @@ for (const [w, h, touch] of [[820, 1180, true], [390, 844, true]]) {
     // the Due row in the hand-out sheet (opened, then Cancel)
     // (a phone's strip opens the catalog in a sheet: Find lessons)
     // (the rail's Lessons drawer; on a phone its Find lessons opens the catalog in a sheet)
-    if (await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed') !== 'true') await page.click('#hr-rail [data-hrrail="lessons"]');
+    if ((await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed')) !== 'true') await page.click('#hr-rail [data-hrrail="lessons"]');
     const item = page.locator(`#hr-panel [data-hritem="${sudoku.id}"]`).first();
     if (!(await item.isVisible())) { await page.click('[data-hr="catalog"]'); await page.click(`.hr-csheet [data-hritem="${sudoku.id}"]`); } else await item.click();
     {

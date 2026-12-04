@@ -39,7 +39,7 @@ async function openRoom() {
   const code = (await call(r.json.redirect, { user: teacher })).text.match(/id="lv-code"[^>]*>([\d ]+)</)[1].replace(/\s/g, '');
   return { sid: r.json.sid, path: r.json.redirect, code };
 }
-const cookie = (id, base) => { const [name, value] = cookieFor(id).split('='); return { name, value, url: base }; };
+const cookie = async (id, base) => { const [name, value] = (await cookieFor(id)).split('='); return { name, value, url: base }; };
 
 test('the projector and the player page use the shared tokens, light and dark; a phone and a Chromebook player never scroll sideways and every button is 44 px', { skip, timeout: 240_000 }, async () => {
   const br = await getBrowser();
@@ -48,7 +48,7 @@ test('the projector and the player page use the shared tokens, light and dark; a
     const C = COLORS[theme];
     // the projector (a Chromebook)
     const hc = await br.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: theme, reducedMotion: 'reduce' });
-    await hc.addCookies([cookie(teacher.id, ctx.base)]);
+    await hc.addCookies([await cookie(teacher.id, ctx.base)]);
     const host = await hc.newPage();
     await host.goto(ctx.base + room.path);
     const h = await lookOf(host, '.lv-host > .lv-joinbox');

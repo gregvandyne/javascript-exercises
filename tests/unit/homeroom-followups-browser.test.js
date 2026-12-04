@@ -16,7 +16,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -42,28 +42,30 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name, opts = {}) => (SHOTS ? page.screenshot({ path: `${SHOTS}/hrfu-${name}.png`, ...opts }) : null);
 
-const boss = createUser({ username: 'HfuBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Follow Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HfuBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Follow Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], homeroomOnboarding: true });
-const A = S.createClass(boss, oak.id, { name: 'Room 4 Owls', grade: '4', teacherId: teacher.id }).class;
-const E = S.createClass(boss, oak.id, { name: 'Room 4 Robins', grade: '4', teacherId: teacher.id }).class;
-const K = S.createClass(boss, oak.id, { name: 'Room 1 Bees', grade: '1', teacherId: teacher.id }).class;
-const kidIn = (c, n) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-const [ava, ben, cleo, dev, eli, fay] = ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Dev Shah', 'Eli Moss', 'Fay Gold'].map(n => kidIn(A, n));
-const kim = kidIn(K, 'Kim Lee');
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon) {
-  const g = games.createGame(official.id, { title, icon });
-  const v = games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
-  return games.getGame(g.id);
+const A = (await S.createClass(boss, oak.id, { name: 'Room 4 Owls', grade: '4', teacherId: teacher.id })).class;
+const E = (await S.createClass(boss, oak.id, { name: 'Room 4 Robins', grade: '4', teacherId: teacher.id })).class;
+const K = (await S.createClass(boss, oak.id, { name: 'Room 1 Bees', grade: '1', teacherId: teacher.id })).class;
+const kidIn = async (c, n) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+const [ava, ben, cleo, dev, eli, fay] = await Promise.all(
+  ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Dev Shah', 'Eli Moss', 'Fay Gold'].map(async n => await kidIn(A, n))
+);
+const kim = await kidIn(K, 'Kim Lee');
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon) {
+  const g = await games.createGame(official.id, { title, icon });
+  const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  return await games.getGame(g.id);
 }
-const pizza = made('Fraction Pizza', 'fraction-pizza-fb', '🍕'), sudoku = made('Sudoku', 'sudoku-fb', '🔢'), ladder = made('Word Ladder', 'word-ladder-fb', '🪜');
-const [stretch, onTrack, building] = H.roomOf(A.id).groups;
-assert.ok(H.saveGroups(teacher, A, { groups: H.roomOf(A.id).groups, members: { [ava.id]: stretch.id, [ben.id]: stretch.id, [cleo.id]: building.id, [dev.id]: building.id, [eli.id]: onTrack.id, [fay.id]: onTrack.id } }).ok);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const pizza = await made('Fraction Pizza', 'fraction-pizza-fb', '🍕'), sudoku = await made('Sudoku', 'sudoku-fb', '🔢'), ladder = await made('Word Ladder', 'word-ladder-fb', '🪜');
+const [stretch, onTrack, building] = (await H.roomOf(A.id)).groups;
+assert.ok((await H.saveGroups(teacher, A, { groups: (await H.roomOf(A.id)).groups, members: { [ava.id]: stretch.id, [ben.id]: stretch.id, [cleo.id]: building.id, [dev.id]: building.id, [eli.id]: onTrack.id, [fay.id]: onTrack.id } })).ok);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -77,7 +79,7 @@ test.beforeEach(() => RL._reset());
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch && viewport.width < 600 });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${path}`);
   return { ctx, page, errors };
@@ -163,7 +165,7 @@ test('the first-run guide at 1366, 820 and 390: six steps, Next and Skip, the bo
   await em.page.waitForSelector('.hr-tourcard', { timeout: 8000 });
   const first = await em.page.locator('.hr-tourcard').innerText();
   assert.match(first, /No students yet[\s\S]*join code[\s\S]*Google Classroom/);
-  assert.match(first, new RegExp(S.getClass(E.id).join_code));
+  assert.match(first, new RegExp((await S.getClass(E.id)).join_code));
   assert.ok(await tourFits(em.page));
   await settle(em.page); await shot(em.page, 'tour-1366-empty');
   await em.page.click('.hr-tourcard [data-tour="skip"]');
@@ -215,8 +217,8 @@ test('Needs a look: the count on the rail\'s Today, the list in Today with reaso
   if (skip) return t.skip(skip);
   await IN.setSeen(teacher, 'tour', true);
   const yesterday = new Date(now() - 86400e3).toISOString().slice(0, 10);
-  for (const g of [pizza, sudoku, ladder]) assert.ok(HO.handOut(teacher, A, { gameId: g.id, to: { kind: 'desk', id: dev.id }, dueAt: yesterday }).ok);
-  assert.ok(AT.ask(eli, A, { kind: 'question', text: 'Which page do I read?' }, now() - 2 * 3600e3).ok);
+  for (const g of [pizza, sudoku, ladder]) assert.ok((await HO.handOut(teacher, A, { gameId: g.id, to: { kind: 'desk', id: dev.id }, dueAt: yesterday })).ok);
+  assert.ok((await AT.ask(eli, A, { kind: 'question', text: 'Which page do I read?' }, now() - 2 * 3600e3)).ok);
   for (const [vp, tag] of [[LAPTOP, '1366'], [TABLET, '820'], [PHONE, '390']]) {
     const T = await open(teacher, `/class/${A.id}/hub`, vp, vp !== LAPTOP);
     // (Needs a look's count is on the rail's Today button: docs/decisions.md "Hub layout: rail, drawers and dock")
@@ -249,7 +251,7 @@ test('Needs a look: the count on the rail\'s Today, the list in Today with reaso
       assert.doesNotMatch(await proj.locator('body').innerText(), /Needs a look|Dev|Eli|after due/);
       await proj.close();
       // back on the list for the other sizes
-      q.run('DELETE FROM homeroom_look WHERE class_id=?', A.id);
+      await qa.run('DELETE FROM homeroom_look WHERE class_id=?', A.id);
     }
     assert.deepEqual(T.errors, []);
     await T.ctx.close();
@@ -259,14 +261,14 @@ test('Needs a look: the count on the rail\'s Today, the list in Today with reaso
 test('Finish class: Oomba\'s follow-up card in the chat, names from the page; a suggestion confirmed adds to the next school day\'s plan', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
   await IN.setSeen(teacher, 'tour', true);
-  const plan = HP.cleanPlan(teacher, A, { name: 'Fractions day', parts: [{ kind: 'slides', minutes: 5, title: 'Fractions' },
-    { kind: 'work', minutes: 15, title: 'Pizza time', groups: [{ group: 'Stretch', gameId: pizza.id }, { group: 'Building', gameId: ladder.id }, { group: 'On track', gameId: sudoku.id }] }] }).plan;
-  q.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", A.id);
-  assert.ok(HP.usePlan(teacher, A, plan).ok); assert.ok(HP.runAction(teacher, A, 'start').ok); assert.ok(HP.runAction(teacher, A, 'next').ok);
+  const plan = (await HP.cleanPlan(teacher, A, { name: 'Fractions day', parts: [{ kind: 'slides', minutes: 5, title: 'Fractions' },
+    { kind: 'work', minutes: 15, title: 'Pizza time', groups: [{ group: 'Stretch', gameId: pizza.id }, { group: 'Building', gameId: ladder.id }, { group: 'On track', gameId: sudoku.id }] }] })).plan;
+  await qa.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", A.id);
+  assert.ok((await HP.usePlan(teacher, A, plan)).ok); assert.ok((await HP.runAction(teacher, A, 'start')).ok); assert.ok((await HP.runAction(teacher, A, 'next')).ok);
   // Ava finished hers (two minutes of play), the rest did not
-  const ids = HP.todayOf(A).parts[1].handouts, card0 = HO.boardView(A).desks[ava.id].find(k => ids.includes(k.id));
-  const st0 = q.get('SELECT s.id FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?', card0.id).id;
-  P.gameTime(ava, card0.id, st0, 60); P.gameTime(ava, card0.id, st0, 60);
+  const ids = (await HP.todayOf(A)).parts[1].handouts, card0 = (await HO.boardView(A)).desks[ava.id].find(k => ids.includes(k.id));
+  const st0 = (await qa.get('SELECT s.id FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?', card0.id)).id;
+  await P.gameTime(ava, card0.id, st0, 60); await P.gameTime(ava, card0.id, st0, 60);
   const T = await open(teacher, `/class/${A.id}/hub`, LAPTOP);
   await T.page.waitForSelector('#hr-plan [data-hrplan="menu"]');
   await T.page.click('#hr-plan [data-hrplan="menu"]');
@@ -282,18 +284,18 @@ test('Finish class: Oomba\'s follow-up card in the chat, names from the page; a 
   await card.evaluate(el => el.scrollIntoView({ block: 'start' }));
   await settle(T.page); await shot(T.page, 'follow-1366');
   // a tap asks first; Cancel changes nothing
-  const next = FU.nextSchoolDay(A);
-  const before = HW.datedOf(A, next);
+  const next = await FU.nextSchoolDay(A);
+  const before = await HW.datedOf(A, next);
   await card.locator('.oc-fsug[data-act="followDo"][data-v="review"]').click();
   await T.page.waitForSelector('dialog[open]');
   assert.match(await T.page.locator('dialog[open]').innerText(), /Nothing goes on desks until you start that plan/);
   await T.page.locator('dialog[open] button', { hasText: 'Cancel' }).click();
   await T.page.waitForTimeout(300);
-  assert.deepEqual(HW.datedOf(A, next), before, 'not confirmed: nothing added');
+  assert.deepEqual(await HW.datedOf(A, next), before, 'not confirmed: nothing added');
   await card.locator('.oc-fsug[data-act="followDo"][data-v="review"]').click();
   await T.page.locator('dialog[open] button', { hasText: 'Add to the plan' }).click();
   await T.page.waitForFunction(() => /Added/.test(document.querySelector('#oc .oc-follow:last-of-type .oc-fdone')?.textContent || document.querySelector('#oc .oc-fdone')?.textContent || ''));
-  const day = HW.datedOf(A, next);
+  const day = await HW.datedOf(A, next);
   assert.ok(day && day.parts.some(p => p.title === 'Review' && p.only), 'the review is in the next school day\'s plan');
   // the note: the teacher's own words, then on the teacher's area
   await card.locator('.oc-fsug[data-act="followNote"]').click();
@@ -301,7 +303,7 @@ test('Finish class: Oomba\'s follow-up card in the chat, names from the page; a 
   await T.page.locator('dialog[open] input, dialog[open] textarea').first().fill('Great job with fractions today!');
   await T.page.locator('dialog[open] button', { hasText: 'Send' }).click();
   await T.page.waitForFunction(() => document.querySelectorAll('#oc .oc-fdone').length >= 2);
-  assert.ok(H.roomOf(A.id).area.__ann.notes.some(n => n.text === 'Great job with fractions today!'));
+  assert.ok((await H.roomOf(A.id)).area.__ann.notes.some(n => n.text === 'Great job with fractions today!'));
   await settle(T.page); await shot(T.page, 'follow-1366-done');
   assert.deepEqual(T.errors, []);
   await T.ctx.close();

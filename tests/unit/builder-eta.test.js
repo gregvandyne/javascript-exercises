@@ -7,18 +7,30 @@ process.env.BRB_MOCK_DELAY_MS = '0';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { q, uid } = await import('../../server/db.js');
+import { forEachAsync } from '../../server/db/each.js';
+
+const {
+  q,
+  uid,
+  qa
+} = await import('../../server/db.js');
 const eta = await import('../../server/builder/eta.js');
 
 const S = 1000, MIN = 60e3, DAY = 86400e3;
 const NOW = Date.UTC(2026, 9, 26, 12);
 /** Seed timed builds: durations in seconds; o: { key, sample, age (days), first (s before the end) }. */
-function seed(durations, { key = 'ai:std:new:2d', sample = 1, age = 1, first = null } = {}) {
-  durations.forEach((d, n) => q.run(`INSERT INTO builder_turns(id, game_id, user_id, status, end_reason, est_key, sample, duration_ms, first_version_ms, created_at, ended_at)
-    VALUES (?,?,?,'done','ok',?,?,?,?,?,?)`, uid(16), 'g', 'u', key, sample, d * S, first == null ? 0 : (d - first) * S, NOW - age * DAY, NOW - age * DAY - n * 1000));
+async function seed(
+  durations,
+  { key = 'ai:std:new:2d', sample = 1, age = 1, first = null } = {}
+) {
+  await forEachAsync(
+    durations,
+    async (d, n) => await qa.run(`INSERT INTO builder_turns(id, game_id, user_id, status, end_reason, est_key, sample, duration_ms, first_version_ms, created_at, ended_at)
+      VALUES (?,?,?,'done','ok',?,?,?,?,?,?)`, uid(16), 'g', 'u', key, sample, d * S, first == null ? 0 : (d - first) * S, NOW - age * DAY, NOW - age * DAY - n * 1000)
+  );
 }
-const clean = () => { q.run('DELETE FROM builder_turns'); eta._reset(); };
-const withDelay = (d, fn) => { const old = process.env.BRB_MOCK_DELAY_MS; process.env.BRB_MOCK_DELAY_MS = String(d); try { return fn(); } finally { process.env.BRB_MOCK_DELAY_MS = old; } };
+const clean = async () => { await qa.run('DELETE FROM builder_turns'); eta._reset(); };
+const withDelay = async (d, fn) => { const old = process.env.BRB_MOCK_DELAY_MS; process.env.BRB_MOCK_DELAY_MS = String(d); try { return await fn(); } finally { process.env.BRB_MOCK_DELAY_MS = old; } };
 const AI_NEW = { p: 'ai', pro: false, k: 'new', d3: false };
 
 test('ETA-1 quantile: nearest rank', () => {
@@ -48,18 +60,18 @@ test('ETA-2 band: kid-sized minutes, and "longer than usual" agrees with what wa
   }
 });
 
-test('ETA-3 tail: what is left after the first version, and thresholds never move earlier', () => {
+test('ETA-3 tail: what is left after the first version, and thresholds never move earlier', async () => {
   assert.equal(eta.tailBand({ p75: 9 * S }).show, 'none');
   assert.equal(eta.tailBand({ p75: 50 * S }).show, 'under');
   assert.deepEqual(eta.tailBand({ p75: 100 * S }), { show: 'about', n: 2, hiMs: 2 * MIN });
-  clean();
-  const est = eta.estimate(AI_NEW, { now: NOW });   // defaults: 1–2 minutes, over at 138 s, tail p75 50 s
+  await clean();
+  const est = await eta.estimate(AI_NEW, { now: NOW });   // defaults: 1–2 minutes, over at 138 s, tail p75 50 s
   assert.equal(est.overAt, 138 * S);
   const t = eta.tail(est, 5 * S);
   assert.deepEqual([t.phase, t.show, t.el, t.overAt, t.bigAt], ['tail', 'under', 5 * S, 138 * S, 240 * S], 'an early version keeps the start\'s thresholds');
-  const late = eta.estimate(AI_NEW, { now: NOW }); const t2 = eta.tail(late, 130 * S);
+  const late = await eta.estimate(AI_NEW, { now: NOW }); const t2 = eta.tail(late, 130 * S);
   assert.ok(t2.overAt === 130 * S + 60 * S + 15 * S && t2.bigAt >= t2.overAt + MIN, 'a late version moves them later');
-  assert.equal(eta.tail(eta.estimate({ p: 'blocks', pro: false, k: 'new', d3: false }, { now: NOW }), 1), null, 'no line shown: nothing to add');
+  assert.equal(eta.tail(await eta.estimate({ p: 'blocks', pro: false, k: 'new', d3: false }, { now: NOW }), 1), null, 'no line shown: nothing to add');
 });
 
 test('ETA-4 predict: new or change, 3D in many languages, pro only for the AI, state untouched', () => {
@@ -78,103 +90,103 @@ test('ETA-4 predict: new or change, 3D in many languages, pro only for the AI, s
   assert.equal(eta.keyOf({ p: 'ai', pro: true, k: 'change', d3: true }), 'ai:pro:change:3d');
 });
 
-test('ETA-5 stats from timed builds: defaults below 10, the newest 40 of the bucket in 30 days, showAt from questions', () => {
-  clean();
-  seed([60, 61, 62, 63, 64, 65, 66, 67, 68]);
-  assert.equal(eta.stats('ai:std:new:2d', NOW).src, 'default', '9 samples: still the defaults');
-  clean();
-  seed([10, 20, 30, 40, 50, 60, 70, 80, 90, 100], { first: 5 });
-  let s = eta.stats('ai:std:new:2d', NOW);
+test('ETA-5 stats from timed builds: defaults below 10, the newest 40 of the bucket in 30 days, showAt from questions', async () => {
+  await clean();
+  await seed([60, 61, 62, 63, 64, 65, 66, 67, 68]);
+  assert.equal((await eta.stats('ai:std:new:2d', NOW)).src, 'default', '9 samples: still the defaults');
+  await clean();
+  await seed([10, 20, 30, 40, 50, 60, 70, 80, 90, 100], { first: 5 });
+  let s = await eta.stats('ai:std:new:2d', NOW);
   assert.deepEqual([s.src, s.n, s.p25, s.p50, s.p75], ['data', 10, 30 * S, 50 * S, 80 * S]);
   assert.deepEqual(s.tail, { p50: 5 * S, p75: 5 * S }, 'the tail is duration minus the first version');
-  clean();
-  seed([100, 100, 100, 100, 100, 100, 100, 100, 100, 100], { age: 31 });   // too old
-  seed([200, 200, 200, 200, 200, 200, 200, 200, 200, 200], { sample: 0 });   // not samples (follow-ups, errors, resumes…)
-  seed([300, 300, 300, 300, 300, 300, 300, 300, 300, 300], { key: 'ai:std:change:2d' });   // another bucket
-  assert.equal(eta.stats('ai:std:new:2d', NOW).src, 'default');
-  clean();
-  seed(Array.from({ length: 40 }, () => 100), { age: 1 });   // the newest 40
-  seed(Array.from({ length: 10 }, () => 900), { age: 2 });   // older: not read
-  s = eta.stats('ai:std:new:2d', NOW);
+  await clean();
+  await seed([100, 100, 100, 100, 100, 100, 100, 100, 100, 100], { age: 31 });   // too old
+  await seed([200, 200, 200, 200, 200, 200, 200, 200, 200, 200], { sample: 0 });   // not samples (follow-ups, errors, resumes…)
+  await seed([300, 300, 300, 300, 300, 300, 300, 300, 300, 300], { key: 'ai:std:change:2d' });   // another bucket
+  assert.equal((await eta.stats('ai:std:new:2d', NOW)).src, 'default');
+  await clean();
+  await seed(Array.from({ length: 40 }, () => 100), { age: 1 });   // the newest 40
+  await seed(Array.from({ length: 10 }, () => 900), { age: 2 });   // older: not read
+  s = await eta.stats('ai:std:new:2d', NOW);
   assert.deepEqual([s.n, s.p75], [40, 100 * S]);
-  clean();
-  seed([1, 1, 1, 2, 2, 2, 3, 3, 4, 4], { sample: 2 });
-  assert.equal(eta.stats('ai:std:new:2d', NOW).showAt, 6 * S, 'question p90 4 s -> clamped to 6 s');
-  clean();
-  seed([30, 30, 30, 30, 30, 30, 30, 30, 30, 30], { sample: 2 });
-  assert.equal(eta.stats('ai:std:new:2d', NOW).showAt, 20 * S, 'p90 30 s -> clamped to 20 s');
-  clean();
-  assert.equal(eta.stats('ai:std:new:2d', NOW).showAt, 8 * S, 'AI default');
+  await clean();
+  await seed([1, 1, 1, 2, 2, 2, 3, 3, 4, 4], { sample: 2 });
+  assert.equal((await eta.stats('ai:std:new:2d', NOW)).showAt, 6 * S, 'question p90 4 s -> clamped to 6 s');
+  await clean();
+  await seed([30, 30, 30, 30, 30, 30, 30, 30, 30, 30], { sample: 2 });
+  assert.equal((await eta.stats('ai:std:new:2d', NOW)).showAt, 20 * S, 'p90 30 s -> clamped to 20 s');
+  await clean();
+  assert.equal((await eta.stats('ai:std:new:2d', NOW)).showAt, 8 * S, 'AI default');
 });
 
-test('ETA-6 the building blocks follow their chunk delay', () => {
-  clean();
-  withDelay(1500, () => {
-    const n = eta.estimate({ p: 'blocks', pro: false, k: 'new', d3: false }, { now: NOW });
+test('ETA-6 the building blocks follow their chunk delay', async () => {
+  await clean();
+  await withDelay(1500, async () => {
+    const n = await eta.estimate({ p: 'blocks', pro: false, k: 'new', d3: false }, { now: NOW });
     assert.deepEqual([n.start.show, n.start.overAt, n.start.src], ['under', 75 * S, 'data']);
-    assert.equal(eta.estimate({ p: 'blocks', pro: false, k: 'change', d3: false }, { now: NOW }).start.show, 'none');
-    assert.equal(eta.stats('blocks:std:new:2d', NOW).showAt, 10 * S);
+    assert.equal((await eta.estimate({ p: 'blocks', pro: false, k: 'change', d3: false }, { now: NOW })).start.show, 'none');
+    assert.equal((await eta.stats('blocks:std:new:2d', NOW)).showAt, 10 * S);
   });
-  withDelay(12, () => {
-    for (const k of ['new', 'change']) for (const d3 of [false, true]) assert.equal(eta.estimate({ p: 'blocks', pro: false, k, d3 }, { now: NOW }).start.show, 'none');
+  await withDelay(12, async () => {
+    for (const k of ['new', 'change']) for (const d3 of [false, true]) assert.equal((await eta.estimate({ p: 'blocks', pro: false, k, d3 }, { now: NOW })).start.show, 'none');
   });
 });
 
-test('ETA-7 cache: one read for two estimates; finish() clears only its own bucket', () => {
-  clean();
-  const all = q.all; let reads = 0;
-  q.all = (...a) => { if (/FROM builder_turns/.test(a[0])) reads++; return all(...a); };
+test('ETA-7 cache: one read for two estimates; finish() clears only its own bucket', async () => {
+  await clean();
+  const all = qa.all; let reads = 0;
+  qa.all = (...a) => { if (/FROM builder_turns/.test(a[0])) reads++; return all(...a); };
   try {
-    eta.estimate(AI_NEW, { now: NOW }); eta.estimate(AI_NEW, { now: NOW });
+    await eta.estimate(AI_NEW, { now: NOW }); await eta.estimate(AI_NEW, { now: NOW });
     assert.equal(reads, 2, 'builds and questions, read once');
-    const other = eta.estimate({ ...AI_NEW, k: 'change' }, { now: NOW }); reads = 0;
-    q.run("INSERT INTO builder_turns(id, game_id, user_id, status, created_at) VALUES ('T-c', 'g', 'u', 'done', ?)", NOW);
-    eta.finish({ id: 'T-c', est: other, versions: 1, base: 1, end: 'ok', durationMs: 40 * S });
-    eta.estimate(AI_NEW, { now: NOW });
+    const other = await eta.estimate({ ...AI_NEW, k: 'change' }, { now: NOW }); reads = 0;
+    await qa.run("INSERT INTO builder_turns(id, game_id, user_id, status, created_at) VALUES ('T-c', 'g', 'u', 'done', ?)", NOW);
+    await eta.finish({ id: 'T-c', est: other, versions: 1, base: 1, end: 'ok', durationMs: 40 * S });
+    await eta.estimate(AI_NEW, { now: NOW });
     assert.equal(reads, 0, 'another bucket stays cached');
-    eta.estimate({ ...AI_NEW, k: 'change' }, { now: NOW });
+    await eta.estimate({ ...AI_NEW, k: 'change' }, { now: NOW });
     assert.equal(reads, 2, 'its own bucket is read again');
-  } finally { q.all = all; }
+  } finally { qa.all = all; }
 });
 
-test('ETA-8 finish: which builds are samples', () => {
-  clean();
-  const est = eta.estimate(AI_NEW, { now: NOW });
-  const fin = o => { const id = uid(16); q.run("INSERT INTO builder_turns(id, game_id, user_id, status, created_at) VALUES (?,?,?,'done',?)", id, 'g', 'u', NOW); return eta.finish({ id, est, end: 'ok', durationMs: 60 * S, ...o }); };
-  assert.deepEqual(fin({ versions: 0, durationMs: 5 * S }), { kind: 'question', sample: 2 });
-  assert.deepEqual(fin({ versions: 1 }), { kind: 'new', sample: 1 });
-  assert.deepEqual(fin({ versions: 2, base: 3 }), { kind: 'change', sample: 1 });
-  for (const end of ['error', 'stopped', 'timeout', 'restart']) assert.equal(fin({ versions: 1, end }).sample, 0, end);
-  assert.equal(fin({ versions: 1, followups: 1 }).sample, 0, 'follow-ups read');
-  assert.equal(fin({ versions: 1, attempt: 2 }).sample, 0, 'resumed');
-  assert.equal(fin({ versions: 1, chain: 1 }).sample, 0, 'a follow-on build');
-  assert.equal(fin({ versions: 1, durationMs: 500 }).sample, 0, 'too quick to be real');
-  assert.equal(fin({ versions: 1, durationMs: 21 * MIN, capMs: 20 * MIN }).sample, 0, 'over the cap');
-  assert.equal(fin({ versions: 0, durationMs: 61 * S }).sample, 0, 'a question longer than a minute');
-  const row = q.get('SELECT est_key, eta_hi_ms, eta_over_ms FROM builder_turns WHERE sample=1 LIMIT 1');
+test('ETA-8 finish: which builds are samples', async () => {
+  await clean();
+  const est = await eta.estimate(AI_NEW, { now: NOW });
+  const fin = async o => { const id = uid(16); await qa.run("INSERT INTO builder_turns(id, game_id, user_id, status, created_at) VALUES (?,?,?,'done',?)", id, 'g', 'u', NOW); return await eta.finish({ id, est, end: 'ok', durationMs: 60 * S, ...o }); };
+  assert.deepEqual(await fin({ versions: 0, durationMs: 5 * S }), { kind: 'question', sample: 2 });
+  assert.deepEqual(await fin({ versions: 1 }), { kind: 'new', sample: 1 });
+  assert.deepEqual(await fin({ versions: 2, base: 3 }), { kind: 'change', sample: 1 });
+  for (const end of ['error', 'stopped', 'timeout', 'restart']) assert.equal((await fin({ versions: 1, end })).sample, 0, end);
+  assert.equal((await fin({ versions: 1, followups: 1 })).sample, 0, 'follow-ups read');
+  assert.equal((await fin({ versions: 1, attempt: 2 })).sample, 0, 'resumed');
+  assert.equal((await fin({ versions: 1, chain: 1 })).sample, 0, 'a follow-on build');
+  assert.equal((await fin({ versions: 1, durationMs: 500 })).sample, 0, 'too quick to be real');
+  assert.equal((await fin({ versions: 1, durationMs: 21 * MIN, capMs: 20 * MIN })).sample, 0, 'over the cap');
+  assert.equal((await fin({ versions: 0, durationMs: 61 * S })).sample, 0, 'a question longer than a minute');
+  const row = await qa.get('SELECT est_key, eta_hi_ms, eta_over_ms FROM builder_turns WHERE sample=1 LIMIT 1');
   assert.deepEqual(row, { est_key: 'ai:std:new:2d', eta_hi_ms: 2 * MIN, eta_over_ms: 138 * S }, 'what was shown, for the calibration query');
 });
 
-test('ETA-9 payloads name no model', () => {
-  clean();
+test('ETA-9 payloads name no model', async () => {
+  await clean();
   const bad = /claude|sonnet|opus|haiku|fable|gpt/i;
   for (const p of ['ai', 'blocks']) for (const pro of [false, true]) for (const k of ['new', 'change']) for (const d3 of [false, true]) {
-    const est = eta.estimate({ p, pro: p === 'ai' && pro, k, d3 }, { now: NOW });
+    const est = await eta.estimate({ p, pro: p === 'ai' && pro, k, d3 }, { now: NOW });
     assert.ok(!bad.test(est.key) && !bad.test(JSON.stringify(est.start)), est.key);
-    for (const x of [eta.tail(est, 30 * S), eta.onFollowUp(est, 40 * S)]) assert.ok(!bad.test(JSON.stringify(x)));
+    for (const x of [eta.tail(est, 30 * S), await eta.onFollowUp(est, 40 * S)]) assert.ok(!bad.test(JSON.stringify(x)));
   }
   assert.ok(!bad.test(eta.keyOf(eta.predict({ provider: 'claude' }))));
 });
 
-test('ETA-10 "Usually" only from data: the AI says it is a guess until 10 timed builds; the building blocks are exact', () => {
-  clean();
-  seed([60, 61, 62, 63, 64, 65, 66, 67, 68]);
-  assert.equal(eta.estimate(AI_NEW, { now: NOW }).start.src, 'default');
-  seed([70], { age: 0.5 }); eta._reset();
-  const e = eta.estimate(AI_NEW, { now: NOW });
+test('ETA-10 "Usually" only from data: the AI says it is a guess until 10 timed builds; the building blocks are exact', async () => {
+  await clean();
+  await seed([60, 61, 62, 63, 64, 65, 66, 67, 68]);
+  assert.equal((await eta.estimate(AI_NEW, { now: NOW })).start.src, 'default');
+  await seed([70], { age: 0.5 }); eta._reset();
+  const e = await eta.estimate(AI_NEW, { now: NOW });
   assert.deepEqual([e.start.src, e.start.n], ['data', 10]);
-  assert.equal(eta.estimate({ p: 'blocks', pro: false, k: 'new', d3: false }, { now: NOW }).start.src, 'data');
+  assert.equal((await eta.estimate({ p: 'blocks', pro: false, k: 'new', d3: false }, { now: NOW })).start.src, 'data');
   // A follow-up read moves the thresholds later by about a change build, never earlier.
-  const m = eta.onFollowUp(e, 100 * S);
+  const m = await eta.onFollowUp(e, 100 * S);
   assert.ok(m.phase === 'msg' && m.overAt >= e.start.overAt && m.bigAt > m.overAt);
 });

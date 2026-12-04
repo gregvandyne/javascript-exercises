@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -56,19 +56,21 @@ test('the book maker: the words step\'s hint never offers pictures, in every loc
 });
 
 // ---------------------------------------------------------------- 3. Look and the class sign-in
-const boss = createUser({ username: 'RecheckBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Recheck Oak' }).school;
-const rivera = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' }).user.id);
-TOOLS.givePlan(rivera.id);
+const boss = await createUser({ username: 'RecheckBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Recheck Oak' })).school;
+const rivera = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' })).user.id);
+await TOOLS.givePlan(rivera.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [rivera.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: rivera.id }).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: rivera.id })).class;
 const PW = {};
-const kidIn = (rosterName, display) => {
-  const r = S.createSchoolAccount(boss, oak.id, { rosterName }); S.addToClass(boss, cls.id, r.user.id);
-  q.run('UPDATE users SET display_name=? WHERE id=?', display, r.user.id); PW[r.user.id] = r.password; return getUser(r.user.id);
+const kidIn = async (rosterName, display) => {
+  const r = await S.createSchoolAccount(boss, oak.id, { rosterName }); await S.addToClass(boss, cls.id, r.user.id);
+  await qa.run('UPDATE users SET display_name=? WHERE id=?', display, r.user.id); PW[r.user.id] = r.password; return await getUser(r.user.id);
 };
-const [ava, ben, cleo, dev, eve] = [['Ava Stone', 'Ava S'], ['Ben Hill', 'Ben H'], ['Cleo Park', 'Cleo P'], ['Dev Rao', 'Dev R'], ['Eve Lund', 'Eve L']].map(([r, d]) => kidIn(r, d));
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const [ava, ben, cleo, dev, eve] = await Promise.all(
+  [['Ava Stone', 'Ava S'], ['Ben Hill', 'Ben H'], ['Cleo Park', 'Cleo P'], ['Dev Rao', 'Dev R'], ['Eve Lund', 'Eve L']].map(async ([r, d]) => await kidIn(r, d))
+);
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function call(p, { body, cookie = '' } = {}) {
   const headers = cookie ? { cookie } : {};
   if (body !== undefined) headers['content-type'] = 'application/json';
@@ -77,47 +79,47 @@ async function call(p, { body, cookie = '' } = {}) {
   const set = (r.headers.getSetCookie ? r.headers.getSetCookie() : []).map(x => x.split(';')[0]).find(x => x.startsWith('brb_session=') && x !== 'brb_session=');
   return { status: r.status, text, json, cookie: set || '' };
 }
-const teacher = cookieFor(rivera.id);
+const teacher = await cookieFor(rivera.id);
 const keyFor = async (code, name) => (await call('/api/hr/open', { body: { code } })).json.students.find(s => s.name === name).k;
 
 test('Look: a sign-in through /hr (password, picture password, Google) is in the room with the desk closed; others are not', async () => {
   assert.equal((await call(`/api/homeroom/${cls.id}/live`, { body: { action: 'start' }, cookie: teacher })).status, 200);
-  const code = SI.signinOf(cls.id).code; assert.ok(code, 'live class opens the class sign-in');
+  const code = (await SI.signinOf(cls.id)).code; assert.ok(code, 'live class opens the class sign-in');
   // Ava: her password at /hr; Ben: his picture password at /hr; Cleo: Google from /hr (the same hook the Google callback calls)
   const a = await call('/api/hr/signin', { body: { code, k: await keyFor(code, 'Ava S'), password: PW[ava.id] } });
   assert.equal(a.status, 200, a.text);
-  const pics = SI.setMode(rivera, cls, ben.id, 'picture').pics; assert.equal(pics.length, 3);
+  const pics = (await SI.setMode(rivera, cls, ben.id, 'picture')).pics; assert.equal(pics.length, 3);
   const b = await call('/api/hr/signin', { body: { code, k: await keyFor(code, 'Ben H'), pics } });
   assert.equal(b.status, 200, b.text);
-  const cleoSid = startSession({ append() {} }, cleo.id);
-  assert.equal(classSignInHooks.mark(cleoSid, cleo, cls.id), `/class/${cls.id}/desk`);
+  const cleoSid = await startSession({ append() {} }, cleo.id);
+  assert.equal((await classSignInHooks.mark(cleoSid, cleo, cls.id)), `/class/${cls.id}/desk`);
   // Dev signed in normally (at home); Eve with the class sign-in, but her desk is open lately on another session
-  const devHome = cookieFor(dev.id);
+  const devHome = await cookieFor(dev.id);
   await call('/api/hr/signin', { body: { code, k: await keyFor(code, 'Eve L'), password: PW[eve.id] } });
-  const eveHome = cookieFor(eve.id);
+  const eveHome = await cookieFor(eve.id);
   assert.equal((await call(`/api/desk/${cls.id}/state`, { cookie: eveHome })).status, 200);
   // nobody's class-sign-in desk is open (the 08:55 sign-in, Look at 08:56)
   for (const u of [ava, ben, cleo]) {
-    assert.equal(HW.seeOf(cls, u.id), 'room', u.display_name);
+    assert.equal(await HW.seeOf(cls, u.id), 'room', u.display_name);
     const look = await call(`/api/homeroom/${cls.id}/look/${u.id}`, { cookie: teacher });
     assert.equal(look.status, 200, look.text); assert.equal(look.json.see, 'room', `${u.display_name}: Look says in the room`);
   }
-  assert.equal(HW.seeOf(cls, dev.id), 'none', 'a normal sign-in is not the class sign-in');
+  assert.equal(await HW.seeOf(cls, dev.id), 'none', 'a normal sign-in is not the class sign-in');
   assert.equal((await call(`/api/homeroom/${cls.id}/look/${dev.id}`, { cookie: teacher })).json.see, 'none');
-  assert.equal(HW.seeOf(cls, eve.id), 'none', 'a desk open lately on another session still says no');
+  assert.equal(await HW.seeOf(cls, eve.id), 'none', 'a desk open lately on another session still says no');
   void devHome;
   // the board's own pulse reads the same, in one query for the class
   const board = await call(`/api/homeroom/${cls.id}/pulse?hv=&w=${[ava, ben, cleo, dev].map(u => u.id).join(',')}`, { cookie: teacher });
   assert.equal(board.status, 200, board.text);
   for (const u of [ava, ben, cleo]) assert.equal(board.json.desks[u.id].see, 'room', u.display_name);
   assert.equal(board.json.desks[dev.id].see, 'none');
-  assert.deepEqual([...HW.classSignIns(cls)].sort(), [ava.id, ben.id, cleo.id, eve.id].sort());
+  assert.deepEqual([...(await HW.classSignIns(cls))].sort(), [ava.id, ben.id, cleo.id, eve.id].sort());
   // a class sign-in from another day, or one that ended, does not count
-  q.run('UPDATE sessions SET created_at=? WHERE user_id=? AND class_device=?', now() - 86400e3, ava.id, cls.id);
-  assert.equal(HW.seeOf(cls, ava.id), 'none');
+  await qa.run('UPDATE sessions SET created_at=? WHERE user_id=? AND class_device=?', now() - 86400e3, ava.id, cls.id);
+  assert.equal(await HW.seeOf(cls, ava.id), 'none');
   // End class signs every shared device out
   await call(`/api/homeroom/${cls.id}/live`, { body: { action: 'end' }, cookie: teacher });
-  assert.equal(HW.classSignIns(cls).size, 0);
+  assert.equal((await HW.classSignIns(cls)).size, 0);
 });
 
 // ---------------------------------------------------------------- 4. Manipulatives: no tester label

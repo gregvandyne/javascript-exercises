@@ -74,16 +74,16 @@ export const crewArt = (slug, emoji) => {
 /** A game's cover: a real screenshot when there is one (launch games: public/covers; Studio games: the picture of the
  *  published version, or of the draft when draft is true, for the builder's own lists), otherwise the emoji art.
  *  eager: the page's main picture (the largest thing on screen at first): loaded at once, before other pictures. */
-export function coverArt(g, extra = '', { draft = false, eager = false } = {}) {
+export async function coverArt(g, extra = '', { draft = false, eager = false } = {}) {
   const seed = g.source === 'seed' && g.slug ? COVER_SHOTS.get(g.slug) : null;
-  const src = seed ? `/covers/${g.slug}.jpg?v=${seed}` : g.source !== 'seed' && g.id ? urlFor(draft ? g.current_version_id : g.published_version_id) : null;
+  const src = seed ? `/covers/${g.slug}.jpg?v=${seed}` : g.source !== 'seed' && g.id ? await urlFor(draft ? g.current_version_id : g.published_version_id) : null;
   if (src) return html`<div class="coverart has-shot cover-${g.cover || 'sunset'} ${extra}"><img src="${src}" alt="" ${eager ? raw('loading="eager" fetchpriority="high"') : raw('loading="lazy"')} decoding="async" width="540" height="720"><span class="shot-icon" aria-hidden="true">${g.icon || '🎮'}</span></div>`;
   return html`<div class="coverart cover-${g.cover || 'sunset'} ${extra}"><div class="art" aria-hidden="true">${g.icon || '🎮'}</div></div>`;
 }
 /** classPill: false inside a list that is all class games (the class page), where the "Class only" tag is just noise.
  *  byName: a name to credit instead of the owner's display name (the class page shows a teacher's real name). */
 /** meta: a short extra line under the title (the Learn tab's "Math · Grades 1–5"). */
-export function gameCard(g, { showVis = false, classPill = true, byName = null, meta = null } = {}) {
+export async function gameCard(g, { showVis = false, classPill = true, byName = null, meta = null } = {}) {
   const { t, anon } = current();
   // Signed out (search engines included): no child's name. Only the official account's name is shown.
   const by = anon && g.owner_name !== OFFICIAL ? '' : byName || g.owner_display || g.owner_name || '';
@@ -93,7 +93,7 @@ export function gameCard(g, { showVis = false, classPill = true, byName = null, 
   const liveMode = !showVis && liveGameOf(g);
   const aria = [label, pill ? t('cards.classOnly') : '', liveMode ? t('live.entry.badgeLong') : ''].filter(Boolean).join(' · ');
   return html`<a class="gcard${liveMode ? ' gcard-live' : ''}" href="/g/${g.slug}" aria-label="${aria}">
-    <div style="position:relative">${coverArt(g)}${livePill(g)}${liveMode ? html`<span class="live-badge" aria-hidden="true">${ico('📡', { size: 14 })} ${t('live.entry.badge')}</span>` : ''}${showVis ? html`<span class="vis-pill">${statusLabel(g)}</span>` : pill ? html`<span class="vis-pill vis-class">${ico('🎒', { size: 18 })} ${t('cards.classOnly')}</span>` : ''}</div>
+    <div style="position:relative">${await coverArt(g)}${livePill(g)}${liveMode ? html`<span class="live-badge" aria-hidden="true">${ico('📡', { size: 14 })} ${t('live.entry.badge')}</span>` : ''}${showVis ? html`<span class="vis-pill">${statusLabel(g)}</span>` : pill ? html`<span class="vis-pill vis-class">${ico('🎒', { size: 18 })} ${t('cards.classOnly')}</span>` : ''}</div>
     <div class="t">${g.title}</div>
     ${meta ? html`<div class="by gmeta">${meta}</div>` : ''}
     ${by ? html`<div class="by">${t('cards.by', { name: by })}</div>` : ''}
@@ -109,11 +109,11 @@ export function statusLabel(g, t = current().t, count = 1, grownup = g.owner_typ
   return visLabel(g.visibility, t, count, { grownup, official: g.source === 'seed' });
 }
 /** moreLabel: the words of the "more" link (default "See all"). */
-export function rail({ title, games, more = null, id = null, emoji = '', moreLabel = null }) {
+export async function rail({ title, games, more = null, id = null, emoji = '', moreLabel = null }) {
   if (!games || !games.length) return '';
   const { t } = current();
   const rid = id || `rail${++railN}`;
-  const cards = games.map(g => gameCard(g));
+  const cards = await Promise.all(games.map(async g => await gameCard(g)));
   return html`<section class="rail" aria-labelledby="${rid}-h">
     <div class="rail-head"><h2 id="${rid}-h">${emoji ? html`${ico(emoji, { size: 28, lazy: true })} ` : ''}${title}</h2>
       ${more ? html`<a class="more" href="${more}"${more.startsWith('/search') ? raw(' rel="nofollow"') : ''}>${moreLabel || t('cards.seeAll')}</a>` : ''}
@@ -122,8 +122,10 @@ export function rail({ title, games, more = null, id = null, emoji = '', moreLab
     <div class="rail-track" id="${rid}" role="list">${cards.map(c => html`<div role="listitem">${c}</div>`)}</div>
   </section>`;
 }
-export function cardGrid(games, { showVis = false, classPill = true, byName = null } = {}) {
-  const cards = games.map(g => gameCard(g, { showVis, classPill, byName: byName ? byName(g) : null }));
+export async function cardGrid(games, { showVis = false, classPill = true, byName = null } = {}) {
+  const cards = await Promise.all(
+    games.map(async g => await gameCard(g, { showVis, classPill, byName: byName ? byName(g) : null }))
+  );
   return html`<div class="cardgrid">${cards}</div>`;
 }
 export function emptyState({ emoji = '🌈', title, text = '', action = null }) {

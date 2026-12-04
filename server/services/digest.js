@@ -33,8 +33,8 @@ export const EVERY_MS = 15 * 60e3;
 
 // ---- The admin's switch (/admin/emails): on unless switched off ----
 export const SWITCH_KEY = 'emails.class_digest';
-export const switchOn = () => setting(SWITCH_KEY) !== '0';
-export function setSwitch(admin, on) { setting(SWITCH_KEY, on ? '1' : '0'); audit(admin?.id, 'admin.emails.digest', SWITCH_KEY, { on: !!on }); return switchOn(); }
+export const switchOn = async () => (await setting(SWITCH_KEY)) !== '0';
+export async function setSwitch(admin, on) { await setting(SWITCH_KEY, on ? '1' : '0'); await audit(admin?.id, 'admin.emails.digest', SWITCH_KEY, { on: !!on }); return await switchOn(); }
 
 // ---- Clocks in a time zone ----
 const dtfs = new Map();
@@ -57,17 +57,17 @@ const isoDay = d => new Date(d).toISOString().slice(0, 10);
 export const teachesAClass = async userId => !!(await qa.get(`SELECT 1 FROM class_members m JOIN classrooms c ON c.id=m.class_id
   WHERE m.user_id=? AND m.role='teacher' AND m.status='active' AND c.archived_at IS NULL LIMIT 1`, userId));
 /** Their school's time zone: the first school they are staff of that has one. */
-export function schoolZone(userId) {
-  for (const s of S.schoolsOf(userId)) if (s.role !== 'student') { const z = S.zoneOf(s); if (z) return z; }
+export async function schoolZone(userId) {
+  for (const s of await S.schoolsOf(userId)) if (s.role !== 'student') { const z = S.zoneOf(s); if (z) return z; }
   return null;
 }
 /** { on, day, hour, tz (their own choice or ''), zone (the one used), zoneFrom: 'mine'|'school'|'default' } */
-export function prefsOf(userId) {
-  const p = E.prefsOf(userId) || {};
+export async function prefsOf(userId) {
+  const p = (await E.prefsOf(userId)) || {};
   const day = Number.isInteger(p.digest_day) && p.digest_day >= 0 && p.digest_day <= 6 ? p.digest_day : DEFAULTS.day;
   const hour = Number.isInteger(p.digest_hour) && p.digest_hour >= 0 && p.digest_hour <= 23 ? p.digest_hour : DEFAULTS.hour;
   const tz = S.isZone(p.digest_tz) ? p.digest_tz : '';
-  const school = tz ? null : schoolZone(userId);
+  const school = tz ? null : await schoolZone(userId);
   return { on: !p.digest_off_at, day, hour, tz, zone: tz || school || FALLBACK_TZ, zoneFrom: tz ? 'mine' : school ? 'school' : 'default' };
 }
 /** A whole number from a form or JSON value (digits only: '', null, true, 1.5 and arrays are not). */
@@ -82,19 +82,19 @@ export async function savePrefs(userId, { on, day, hour, tz, lang } = {}) {
   if (lang !== undefined && CODES.includes(lang)) set.digest_lang = lang;
   await qa.run('INSERT INTO email_prefs(user_id, updated_at) VALUES (?,?) ON CONFLICT(user_id) DO NOTHING', userId, now());
   for (const [k, v] of Object.entries(set)) await qa.run(`UPDATE email_prefs SET ${k}=?, updated_at=? WHERE user_id=?`, v, now(), userId);
-  if (on !== undefined && !!on === E.digestOff(userId)) E.setDigestOff(userId, !on);
+  if (on !== undefined && !!on === (await E.digestOff(userId))) await E.setDigestOff(userId, !on);
   return { ok: true };
 }
 /** The language the email goes in: the account's own choice, else the one in effect when the teacher last saved or
  *  opened the summary, else English. The preview on /teach/summary/email uses the same. */
-export function mailLocale(u) {
+export async function mailLocale(u) {
   if (u?.lang && CODES.includes(u.lang)) return u.lang;
-  const l = E.prefsOf(u?.id)?.digest_lang;
+  const l = (await E.prefsOf(u?.id))?.digest_lang;
   return l && CODES.includes(l) ? l : 'en';
 }
 /** Remembers the site language a teacher is reading in (for the email when the account has no language of its own). */
 export async function rememberLang(userId, lang) {
-  if (!CODES.includes(lang) || E.prefsOf(userId)?.digest_lang === lang) return;
+  if (!CODES.includes(lang) || (await E.prefsOf(userId))?.digest_lang === lang) return;
   await qa.run(`INSERT INTO email_prefs(user_id, digest_lang, updated_at) VALUES (?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET digest_lang=excluded.digest_lang, updated_at=excluded.updated_at`, userId, lang, now());
 }
@@ -126,7 +126,7 @@ export async function classSummary(c, t = now(), zone = FALLBACK_TZ, { names = f
     for (const x of p.cells) { if (x.locked || x.na) continue; total += x.total; done += Math.min(x.done, x.total); if (x.done || x.last) started = true; }
     if (P.hasOpenWork(p) && !started) notStarted.push(p);
   }
-  const toRead = P.toReadByClass([c.id])[c.id] || 0;
+  const toRead = (await P.toReadByClass([c.id]))[c.id] || 0;
   const live = (await qa.get('SELECT COUNT(*) n FROM live_runs WHERE class_id=? AND ended_at>=? AND ended_at<=? AND started_at<>0', c.id, t - WEEK, t)).n;
   const recent = (await qa.get(`SELECT COUNT(*) n FROM step_progress p JOIN class_lessons cl ON cl.id=p.class_lesson_id AND cl.removed_at IS NULL
     JOIN class_members m ON m.class_id=cl.class_id AND m.user_id=p.user_id AND m.status='active' AND m.role='student'
@@ -139,15 +139,15 @@ export async function classSummary(c, t = now(), zone = FALLBACK_TZ, { names = f
   if (names) {
     out.notStartedNames = notStarted.map(nameOf);
     out.dueLessons = due.map(({ cl, i }) => ({ id: cl.id, title: cl.title, due_at: cl.due_at, finished: gb.students.filter(p => p.cells[i].total && p.cells[i].done >= p.cells[i].total).length }));
-    out.toReadLessons = toRead ? P.toReadByLesson(c.id) : [];
+    out.toReadLessons = toRead ? await P.toReadByLesson(c.id) : [];
   }
   return out;
 }
 /** A teacher's whole summary at t: { prefs, classes (all they teach), active, quiet }. */
 export async function summaryFor(u, t = now(), { names = false } = {}) {
-  const p = prefsOf(u.id);
+  const p = await prefsOf(u.id);
   const classes = await Promise.all(
-    S.classesOf(u.id, 'teacher').map(async c => await classSummary(c, t, p.zone, { names }))
+    (await S.classesOf(u.id, 'teacher')).map(async c => await classSummary(c, t, p.zone, { names }))
   );
   return { prefs: p, classes, active: classes.filter(c => c.active), quiet: classes.filter(c => !c.active) };
 }
@@ -190,25 +190,25 @@ export async function runDue(at = now()) {
   const out = { sent: 0, skipped: 0, failed: 0, waiting: 0 };
   out.failed += await closeLate(at);
   // No postal address yet (CAN-SPAM, services/email.js): nothing is claimed, so this week's summaries go once it is set.
-  if (!switchOn() || !E.nudgesAllowed()) return out;
+  if (!(await switchOn()) || !E.nudgesAllowed()) return out;
   for (const id of await teacherIds()) {
-    const u = getUser(id);
-    if (!E.adultRecipient(u) || !S.isStaff(u)) continue;
-    const p = prefsOf(id);
+    const u = await getUser(id);
+    if (!(await E.adultRecipient(u)) || !(await S.isStaff(u))) continue;
+    const p = await prefsOf(id);
     if (!p.on) continue;
     const slot = slotFor(p, at);
     if (at - slot.at > LATE_MS) continue;
     if (await sentRecently(id, slot)) continue;
     if (!(await claim(id, slot, at))) continue;
     const row = await rowOf(id, slot.week);
-    if (!E.addressOf(id)) { await mark(id, slot.week, 'skipped', { reason: 'no_address' }); out.skipped++; continue; }
+    if (!(await E.addressOf(id))) { await mark(id, slot.week, 'skipped', { reason: 'no_address' }); out.skipped++; continue; }
     // A retry sends the email rendered on the first try, byte for byte: the same Idempotency-Key with a different body
     // would be refused by Resend (409), and a first try that did go out would then be counted as failed.
     let m = storedMessage(row);
     const sum = m ? null : await summaryFor(u, at);
     if (!m) {
       if (!sum.active.length) { await mark(id, slot.week, 'skipped', { reason: 'empty', classes: 0 }); out.skipped++; continue; }
-      const r0 = renderDigest(u, sum, slot, { locale: mailLocale(u) });
+      const r0 = await renderDigest(u, sum, slot, { locale: await mailLocale(u) });
       m = { subject: r0.subject, html: r0.html, text: r0.text, classes: sum.active.length };
       await qa.run('UPDATE digest_sends SET message=? WHERE user_id=? AND week=?', JSON.stringify(m), id, slot.week);
     }

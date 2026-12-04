@@ -16,7 +16,7 @@ import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.liveClassroom = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { attachUpgrades } = await import('../../server/services/upgrade.js');
 const classlive = await import('../../server/services/classlive-socket.js');
@@ -38,25 +38,27 @@ const SHOTS = process.env.ATLAS_SHOTS || '';
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
-const boss = createUser({ username: 'AtlasDoorBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Atlas Door School' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Okafor', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'AtlasDoorBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Atlas Door School' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Okafor', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 4', teacherId: teacher.id }).class;
-const kids = ['Ama', 'Bo'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 4', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  ['Ama', 'Bo'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
 const [ama, bo] = kids;
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon, file) {
-  const g = games.createGame(official.id, { title });
-  const v = games.addVersion(g.id, fs.readFileSync(file, 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
-  return games.getGame(g.id);
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon, file) {
+  const g = await games.createGame(official.id, { title });
+  const v = await games.addVersion(g.id, fs.readFileSync(file, 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
+  return await games.getGame(g.id);
 }
-const atlas = made('Atlas Quest', 'atlas-quest', '🌍', 'seed-games/atlas-quest.html');
-made('Atlas Quest', 'atlas-quest-live', '🌍', 'seed-games/atlas-quest-live.html');
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const atlas = await made('Atlas Quest', 'atlas-quest', '🌍', 'seed-games/atlas-quest.html');
+await made('Atlas Quest', 'atlas-quest-live', '🌍', 'seed-games/atlas-quest-live.html');
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -66,10 +68,10 @@ test.before(async () => {
   attachUpgrades(server, [classlive.route]);
   BASE = `http://127.0.0.1:${server.address().port}`;
 });
-test.after(async () => { for (const s of LS.openSessions()) LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
+test.after(async () => { for (const s of LS.openSessions()) await LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 async function open(who, path, viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -205,7 +207,7 @@ test('a student never sees Host live or Build a lesson: the game page and a hand
   assert.ok(await f.locator('.aq-more #aq-lib').count(), 'Maps and more: the library');
   await A.ctx.close();
   // handed out on Bo's desk: he opens it and plays
-  const r = HO.handOut(teacher, cls, { gameId: atlas.id, to: { kind: 'desk', id: bo.id } });
+  const r = await HO.handOut(teacher, cls, { gameId: atlas.id, to: { kind: 'desk', id: bo.id } });
   assert.ok(r.ok, r.code);
   const B = await open(bo, desk(), LAPTOP);
   await B.page.waitForSelector('a.hd-card');

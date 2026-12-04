@@ -77,7 +77,7 @@ export async function sitemapEntries() {
     // Courses (services/course-catalog.js): their games have no page of their own, the course page stands for them.
     ...(courses ? COURSES : []).map(c => ({ path: `/courses/${c.slug}`, langs: langsWithKey(`${c.key}.about`), lastmod: CONTENT_UPDATED, images: c.games.map(g => `/covers/${g.slug}.jpg`) })),
     // Grammar Lab (its own flag, services/grammar-lab-listing.js): only while it is open to every visitor.
-    ...(grammarListed() ? [{ path: GRAMMAR_HREF, langs: langsWithKey('grammarLab.sub'), lastmod: CONTENT_UPDATED, images: [GRAMMAR_COVER] }] : []),
+    ...((await grammarListed()) ? [{ path: GRAMMAR_HREF, langs: langsWithKey('grammarLab.sub'), lastmod: CONTENT_UPDATED, images: [GRAMMAR_COVER] }] : []),
     { path: '/learn', langs: langsWithKey('learn.index.h1'), lastmod: CONTENT_UPDATED },
     ...openHubs(HUBS).map(h => ({ path: `/learn/${h.slug}`, langs: langsWithKey(`learn.hubs.${h.key}.h1`), lastmod: CONTENT_UPDATED })),
     ...list.map(g => {

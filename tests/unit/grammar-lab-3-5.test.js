@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -19,11 +19,11 @@ const B = await import('../../scripts/grammar-lab-build.js');
 const { proofCore } = await import('../../server/services/proof-core.js');
 const { tokenize } = await import('../../server/services/grammar-lab-text.js');
 const games = await import('../../server/services/games.js');
-if (!q.get("SELECT 1 FROM games WHERE slug='mistake-hunt'")) {
-  const official = auth.getUserByName('OombaAcademy') || auth.createUser({ username: 'OombaAcademy', password: 'secret123' });
-  const g = games.createGame(official.id, { title: 'Mistake Hunt', source: 'seed', slug: 'mistake-hunt' });
-  const v = games.addVersion(g.id, '<!doctype html><title>t</title><p>mh</p>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+if (!(await qa.get("SELECT 1 FROM games WHERE slug='mistake-hunt'"))) {
+  const official = (await auth.getUserByName('OombaAcademy')) || (await auth.createUser({ username: 'OombaAcademy', password: 'secret123' }));
+  const g = await games.createGame(official.id, { title: 'Mistake Hunt', source: 'seed', slug: 'mistake-hunt' });
+  const v = await games.addVersion(g.id, '<!doctype html><title>t</title><p>mh</p>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
 }
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -37,17 +37,17 @@ const SHARED = ['identifying-adjectives', 'capitalizing-names-and-dates', 'capit
 let server, base;
 test.before(async () => { config.grammarLab = true; config.grammarLabUsers = ['*']; server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
+const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: await cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 const post = async (p, u, body) => {
-  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
+  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: await cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, json, text };
 };
 let n = 0;
-const newKid = (name = 'g35kid') => auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = (u, id) => q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '3-5', 1, 1, 0, NULL, 1)", u.id, id);
+const newKid = async (name = 'g35kid') => await auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '3-5', 1, 1, 0, NULL, 1)", u.id, id);
 const T = id => GL.topic(id);
 const itemOf = (topic, id) => T(topic).items.find(it => it.id === id);
 const API = id => `/api/courses/grammar-lab/topic/${id}`;
@@ -205,7 +205,7 @@ test('generated wrong options: 2 or 3 per answer-only item, never a second right
 
 // ------------------------------------------------------------------------------------------------- grading the new formats
 test('server grading: a passage, press-to-cycle, label pills, and the fix box (any valid run-on fix; a pick only after a miss); no answer reaches the page', async () => {
-  const kid = newKid();
+  const kid = await newKid();
   // A passage: the sentences in order, the item's own question, no answer.
   let r = await post(`${API('evidence-for-informing')}/start`, kid, { unit: 'evidence-that-informs', band: '3-5' });
   assert.equal(r.status, 200);
@@ -215,17 +215,17 @@ test('server grading: a passage, press-to-cycle, label pills, and the fix box (a
   let it = itemOf('evidence-for-informing', qn.id);
   assert.equal(GL.grade(it, it.answer, 'choice'), 'right'); assert.equal(GL.grade(it, [(it.answer[0] + 1) % 3], 'choice'), 'wrong');
   // Press-to-cycle: the blank and its options, cycle on, nothing chosen.
-  master(kid, 'progressive-verbs');
+  await master(kid, 'progressive-verbs');
   r = await post(`${API('tense-shifts')}/start`, kid, { unit: 'more-verbs-and-time', band: '3-5' });
   qn = r.json.question;
   assert.equal(qn.cycle, true); assert.ok(qn.prompt && qn.before && qn.after); assert.equal(qn.options.length, 3);
   // Labels: the sentence itself and two pills.
-  master(kid, 'identifying-action-verbs');
+  await master(kid, 'identifying-action-verbs');
   r = await post(`${API('recognizing-fragments')}/start`, kid, { unit: 'fixing-sentences', band: '3-5' });
   qn = r.json.question;
   assert.equal(qn.plain, true); assert.deepEqual(qn.options, ['Complete sentence', 'Fragment']); assert.equal(qn.before, itemOf('recognizing-fragments', qn.id).text);
   // The fix box: the sentence to fix, no versions until a miss.
-  master(kid, 'recognizing-fragments');
+  await master(kid, 'recognizing-fragments');
   r = await post(`${API('avoiding-run-ons')}/start`, kid, { unit: 'fixing-sentences', band: '3-5' });
   qn = r.json.question;
   assert.equal(qn.kind, 'fix'); assert.equal(qn.options, undefined);
@@ -252,7 +252,7 @@ test('server grading: a passage, press-to-cycle, label pills, and the fix box (a
   // Each new format plays to mastery on the server, one wrong answer on the way; look back lists the right sentences.
   for (const [unit, topic] of [['fixing-sentences', 'avoiding-run-ons'], ['quotes-and-dialogue', 'quotation-marks-in-dialogue'], ['evidence-basics', 'evidence-that-supports'],
     ['showing-not-telling', 'showing-with-actions'], ['building-sentences', 'compound-sentences'], ['more-verbs-and-time', 'progressive-verbs']]) {
-    const u = newKid(); master(u, 'identifying-action-verbs'); master(u, 'recognizing-fragments');
+    const u = await newKid(); await master(u, 'identifying-action-verbs'); await master(u, 'recognizing-fragments');
     const last = await playTopic(u, unit, topic, { wrongFirst: true });
     assert.equal(last.closing.answered, 13, topic);
     const back = await get(`/courses/grammar-lab/3-5/${unit}/${topic}/review`, u);
@@ -262,13 +262,13 @@ test('server grading: a passage, press-to-cycle, label pills, and the fix box (a
 
 // ------------------------------------------------------------------------------------------------- sharing across bands
 test('a topic mastered in K-2 is mastered in 3-5 at once (and back): tiles, locks, rings and the next topic in the band played', async () => {
-  const kid = newKid();
+  const kid = await newKid();
   let page = await get('/courses/grammar-lab/3-5/fixing-sentences', kid);
   assert.match(page.text, /class="gl-tile gl-new" id="gl-topic-identifying-action-verbs"/);
   assert.match(page.text, /class="gl-tile gl-locked" id="gl-topic-recognizing-fragments"/);
   assert.equal((await post(`${API('recognizing-fragments')}/start`, kid, { unit: 'fixing-sentences', band: '3-5' })).status, 403);
   // Mastered in a K-2 unit...
-  master(kid, 'identifying-common-nouns');
+  await master(kid, 'identifying-common-nouns');
   await playTopic(kid, 'kinds-of-words', 'identifying-action-verbs', { band: 'k-2' });
   // ...mastered in the 3-5 units at once, and what follows it there is open.
   page = await get('/courses/grammar-lab/3-5/fixing-sentences', kid);
@@ -281,16 +281,16 @@ test('a topic mastered in K-2 is mastered in 3-5 at once (and back): tiles, lock
   assert.match(course.text, /<section class="gl-bandsec gl-band-3-5"[\s\S]*?id="gl-unit-verbs-and-time">\s*<span class="gl-ring" role="img" aria-label="1 of 2 topics mastered"/);
   // A 3-5 topic mastered in a 3-5 unit counts in the other 3-5 unit that has it.
   await playTopic(kid, 'joining-words', 'coordinating-conjunctions');
-  assert.deepEqual(GL.unitProgress(kid, GL.pathway('more-kinds-of-words', '3-5')), { done: 1, total: 1, started: 0 });
+  assert.deepEqual(await GL.unitProgress(kid, GL.pathway('more-kinds-of-words', '3-5')), { done: 1, total: 1, started: 0 });
   // Mastered in 3-5, it is mastered in K-2 too (Titles has K-2's capitalizing-titles).
-  const k2 = newKid(); master(k2, 'capitalizing-names-and-dates');
+  const k2 = await newKid(); await master(k2, 'capitalizing-names-and-dates');
   await playTopic(k2, 'titles', 'capitalizing-titles');
-  assert.equal(GL.unitStates(k2, GL.pathway('capital-letters', 'k-2'))[1].mastered, true);
+  assert.equal((await GL.unitStates(k2, GL.pathway('capital-letters', 'k-2')))[1].mastered, true);
   // The next topic is worked out live in the band being played, never a mastered one.
   const last = await playTopic(kid, 'fixing-sentences', 'recognizing-fragments');
   assert.equal(last.closing.next.href, '/courses/grammar-lab/3-5/fixing-sentences/avoiding-run-ons');
-  master(kid, 'avoiding-run-ons');
-  const nxt = GL.nextTopic(kid, GL.pathway('fixing-sentences', '3-5'));
+  await master(kid, 'avoiding-run-ons');
+  const nxt = await GL.nextTopic(kid, GL.pathway('fixing-sentences', '3-5'));
   assert.equal(nxt.unit.band, '3-5'); assert.equal(nxt.topic.id, 'identifying-adjectives');
   // A shared unit opened in 3-5 suggests within 3-5: its links keep the band.
   const shared = await get('/courses/grammar-lab/3-5/kinds-of-words', kid);
@@ -302,7 +302,7 @@ test('a topic mastered in K-2 is mastered in 3-5 at once (and back): tiles, lock
   assert.equal(GL.readsAloud(T('identifying-adjectives'), GL.pathway('kinds-of-words', 'k-2')), true);
   assert.equal(GL.readsAloud(T('compound-sentences')), true);
   // The writing card's three sections, with its highlighted sentences.
-  master(kid, 'evidence-for-informing');
+  await master(kid, 'evidence-for-informing');
   const card = await get('/courses/grammar-lab/3-5/evidence-that-informs/evidence-for-informing/card', kid);
   assert.equal((card.text.match(/<section class="gl-section"/g) || []).length, 3);
   assert.match(card.text, /<mark class="gl-hl">Bees help flowers grow by moving pollen\.<\/mark>/);
@@ -329,12 +329,12 @@ test('3-5 rooms: planted at build time with only the topic\'s kinds and a fixed 
 
 test('a 3-5 room opens from a 3-5 unit (its band kept), is checked on the server at 80%, and is its own mark', async () => {
   const P = proofCore();
-  const kid = newKid();
+  const kid = await newKid();
   const id = 'compound-sentences', unit = 'building-sentences';
   const unitPage = await get(`/courses/grammar-lab/3-5/${unit}`, kid);
   assert.match(unitPage.text, /href="\/play\/mistake-hunt\?glroom=compound-sentences&amp;unit=building-sentences">Proofread room</);
   // A K-2 topic's room opened from a 3-5 unit it shares keeps the band, so "back" returns to 3-5.
-  master(kid, 'commas-in-a-series');
+  await master(kid, 'commas-in-a-series');
   const k2room = await get('/courses/grammar-lab/3-5/commas', kid);
   assert.match(k2room.text, /href="\/play\/mistake-hunt\?glroom=commas-in-a-series&amp;unit=commas&amp;band=3-5"/);
   const play = await get('/play/mistake-hunt?glroom=commas-in-a-series&unit=commas&band=3-5', kid);
@@ -345,16 +345,16 @@ test('a 3-5 room opens from a 3-5 unit (its band kept), is checked on the server
   // Locked: complex sentences opens only after compound sentences.
   assert.doesNotMatch((await get(`/play/mistake-hunt?glroom=complex-sentences&unit=${unit}`, kid)).text, /"glRoom"/);
   const r = GL.room(id), p = r.passages[0];
-  const v = GL.roomOpen(kid, id);
+  const v = await GL.roomOpen(kid, id);
   assert.ok(!v.key); assert.equal(v.glRoom.need, r.need);
   const W = P.wrongTokens(p.x, p.m), toks = P.tokenize(p.x);
   const fixes = p.m.map((m, j) => { const a = W.findIndex(w => w.m === j); return { a, b: a + m.w.split(' ').length, s: toks.slice(m.a, m.b).map(x => x.s).join(' ') }; });
   let res = await post(`${API(id)}/room`, kid, { unit, edits: [fixes.slice(0, r.need - 1)], handIn: true });
   assert.equal(res.json.passed, false);
-  GL.roomOpen(kid, id);
+  await GL.roomOpen(kid, id);
   res = await post(`${API(id)}/room`, kid, { unit, edits: [fixes.slice(0, r.need)], handIn: true });
   assert.equal(res.json.passed, true);
-  assert.ok(GL.roomPassedSet(kid).has(id)); assert.equal(GL.masteredSet(kid).has(id), false);
+  assert.ok((await GL.roomPassedSet(kid)).has(id)); assert.equal((await GL.masteredSet(kid)).has(id), false);
   const after = await get(`/courses/grammar-lab/3-5/${unit}`, kid);
   assert.match(after.text, /gl-badge gl-badge-room">Proofread room done</);
   assert.match(after.text, /aria-label="0 of 2 topics mastered"/);

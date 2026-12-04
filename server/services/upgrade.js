@@ -27,14 +27,14 @@ export function originOk(req) {
  * the request (m: the match). No route: 404. Returns the listener (so tests can remove it).
  */
 export function attachUpgrades(server, routes) {
-  const listener = (req, socket, head) => {
+  const listener = async (req, socket, head) => {
     socket.on('error', () => {});
     let path;
     try { path = new URL(req.url, 'http://x').pathname; } catch { return refuse(socket, 400); }
     for (const r of routes) {
       const m = r.match.exec(path);
       if (!m) continue;
-      try { return r.handle(req, socket, head, m); } catch { return refuse(socket, 500); }
+      try { return await r.handle(req, socket, head, m); } catch { return refuse(socket, 500); }
     }
     hooks.log('info', 'upgrade refused', { status: 404, why: 'path' });
     return refuse(socket, 404);

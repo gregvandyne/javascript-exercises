@@ -210,15 +210,15 @@ export async function bodyOf(u, d) {
 /** Check: exactly what will be sent, the page's own way (/api/library/make/check). -> the draft at 'check' */
 export async function runCheck(u, d) {
   const t = tFor(d.lang || 'en');
-  const { setup, removed } = SB.cleanSetup(u, await bodyOf(u, d), { lang: d.lang || 'en' });
+  const { setup, removed } = await SB.cleanSetup(u, await bodyOf(u, d), { lang: d.lang || 'en' });
   const need = SB.setupProblems(setup);
   const blocked = need ? null : await SB.screenSetup(setup, { t });
   const n = copy(d);
   n.ctxDone = true; n.v = (d.v || 1) + 1; n.error = '';
   n.state = needOf(n);
   if (n.state !== 'check') return n;
-  n.check = { ok: !need && !blocked, setup, removed, need: need ? t(`storybook.errors.${need}`) : null, blocked: blocked ? blocked.message : null, left: SB.left(u) };
-  audit(u.id, 'companion.book.check', d.id, { ok: n.check.ok, removed });
+  n.check = { ok: !need && !blocked, setup, removed, need: need ? t(`storybook.errors.${need}`) : null, blocked: blocked ? blocked.message : null, left: await SB.left(u) };
+  await audit(u.id, 'companion.book.check', d.id, { ok: n.check.ok, removed });
   return n;
 }
 /**
@@ -239,7 +239,7 @@ export async function start(u, d) {
   const r = await SB.createBook(u, { ...(await bodyOf(u, d)), pics: ids }, { t, lang: d.lang || 'en' });
   if (!r.ok) return { error: r.code === 'blocked' ? r.message : t(`storybook.errors.${['cap', 'storyNeeded', 'notFound'].includes(r.code) ? r.code : 'error'}`) };
   for (const p of d.pics) await qa.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE id=?', now(), p.id);
-  audit(u.id, 'companion.book.start', r.id, { kind: d.setup.kind, source: d.setup.source, pictures: d.setup.pictures });
+  await audit(u.id, 'companion.book.start', r.id, { kind: d.setup.kind, source: d.setup.source, pictures: d.setup.pictures });
   return { ok: true, id: r.id };
 }
 
@@ -357,10 +357,10 @@ const fold = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u03
 const STOP = new Set(['a', 'an', 'the', 'my', 'book', 'books', 'story', 'about', 'of', 'in', 'on', 'i', 'made', 'make', 'last', 'week', 'that', 'one', 'adventure', 'picture', 'with', 'to', 'and', 'for', 'edit', 'change', 'page']);
 /** The teacher's own books (never another teacher's: storybook.myBooks reads their own rows only), best match for the
  *  words first. -> [{ id, title, kind, updated, pages, score }] */
-export function findBooks(u, text = '') {
-  if (!SB.canMake(u)) return [];
+export async function findBooks(u, text = '') {
+  if (!(await SB.canMake(u))) return [];
   const terms = fold(text).split(' ').filter(w => w.length > 1 && !STOP.has(w));
-  const all = SB.myBooks(u, 50).map(r => {
+  const all = (await SB.myBooks(u, 50)).map(r => {
     const b = SB.bookOf(r), setup = SB.setupOf(r);
     const hay = fold(`${r.title} ${setup.about || ''} ${setup.theme || ''} ${b.cast.map(c => c.name).join(' ')}`);
     const score = terms.filter(w => hay.includes(w) || hay.includes(w.replace(/s$/, ''))).length;
@@ -376,11 +376,11 @@ export function pageNumbered(b, n) {
   return b.pages[n - 1] || null;
 }
 /** redrawPicture: the editor's own Redraw (storybook-draw.js redraw). -> { done } | { error } */
-export function redrawPage(u, bookId, n, note) {
-  const row = SB.ownBook(u, bookId); if (!row) return { error: 'There is no book open on this page.' };
+export async function redrawPage(u, bookId, n, note) {
+  const row = await SB.ownBook(u, bookId); if (!row) return { error: 'There is no book open on this page.' };
   const p = pageNumbered(SB.bookOf(row), Number(n));
   if (!p) return { error: 'No such page in this book.' };
-  const r = Draw.redraw(u, row.id, `page:${p.id}`, note || '');
+  const r = await Draw.redraw(u, row.id, `page:${p.id}`, note || '');
   if (r.ok) return { queued: true, painted: false };
   const why = { off: 'This book\'s pictures are the teacher\'s own (or none): Oomba does not paint them.', nokey: 'The picture maker is not set up on this site.', resting: 'The picture maker is resting; try later.', limit: 'The teacher has used today\'s pictures.', notFound: 'That page shows the teacher\'s own picture or none.' }[r.code];
   return { error: why || 'Those words cannot be used for a picture.' };
@@ -391,21 +391,21 @@ export function redrawPage(u, bookId, n, note) {
  *  renameBook, duplicateBook; storybook-draw.js repaint). Delete is never run here: it becomes the Delete / Keep card
  *  (companion.js), and only its Delete runs storybook.js deleteBook. -> { ok, text (for the teacher), ref (a book id), result (for the AI) } | { error } */
 export const BOOK_OPS = Object.freeze(['rename', 'duplicate', 'repaint']);
-export function runOp(u, op, bookId, { title = '', lang = 'en', all = false } = {}) {
+export async function runOp(u, op, bookId, { title = '', lang = 'en', all = false } = {}) {
   const t = tFor(lang);
-  const row = SB.ownBook(u, bookId); if (!row) return { error: 'That is not one of the teacher\'s books.' };
+  const row = await SB.ownBook(u, bookId); if (!row) return { error: 'That is not one of the teacher\'s books.' };
   if (op === 'rename') {
-    const r = SB.renameBook(u, row.id, title);
+    const r = await SB.renameBook(u, row.id, title);
     if (!r.ok) return { error: r.code === 'title' ? 'Give the new title.' : r.code === 'names' ? 'The title uses the name of a real child: use a made-up name.' : 'Those words cannot be used in a title.' };
     return { ok: true, ref: row.id, text: t('storybook.chat.renamed', { title: r.title }), result: { done: true, title: r.title } };
   }
   if (op === 'duplicate') {
-    const r = SB.duplicateBook(u, row.id, { t });
+    const r = await SB.duplicateBook(u, row.id, { t });
     if (!r.ok) return { error: r.code === 'empty' ? 'That book has no pages yet, so there is nothing to copy.' : 'That did not work.' };
     return { ok: true, ref: r.id, text: t('storybook.chat.duplicated', { title: r.title }), result: { done: true, copy: r.title, note: 'The copy is not shared with any class.' } };
   }
   if (op === 'repaint') {
-    const r = Draw.repaint(u, row.id, { all });
+    const r = await Draw.repaint(u, row.id, { all });
     if (!r.ok) return { error: { off: 'This book\'s pictures are the teacher\'s own (or none): Oomba does not paint them.', nokey: 'The picture maker is not set up on this site.', resting: 'The picture maker is resting; try later.', limit: 'The teacher has used today\'s pictures.', none: 'Every picture in this book is already painted.' }[r.code] || 'That did not work.' };
     return { ok: true, ref: row.id, text: t(r.more ? 'storybook.books.repaintSome' : 'storybook.books.repainting', { count: r.queued, more: r.more }), result: { queued: r.queued, painted: 0, waitingForTomorrow: r.more, note: 'Queued, not painted yet: the book page shows each picture when it is ready. Say they are being painted, never that they are done.' } };
   }

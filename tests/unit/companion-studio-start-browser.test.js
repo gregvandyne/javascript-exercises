@@ -28,12 +28,12 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'SsbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Studio Start Oak' }).school;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
-function teacherNow() {
-  const t = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' }).user.id);
-  TOOLS.givePlan(t.id);
+const boss = await createUser({ username: 'SsbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Studio Start Oak' })).school;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+async function teacherNow() {
+  const t = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' })).user.id);
+  await TOOLS.givePlan(t.id);
   config.manipulativesUsers = [...(config.manipulativesUsers || []), t.username.toLowerCase()];
   return t;
 }
@@ -59,9 +59,9 @@ test.before(async () => {
 test.after(async () => { PT.hooks.run = null; if (release) release(); await J.idle(); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
 test('a /build/new build in Studio: a new conversation with the build card, then Version 1 of 1', { skip, timeout: 180000 }, async () => {
-  const teacher = teacherNow(), cookie = cookieOf(teacher.id);
-  CO.ensureChat(teacher);
-  assert.ok(C.addTurn(teacher, 'companion', 'main', { me: { text: 'Find me a geography activity' }, text: 'Try Atlas Quest.' }).ok);
+  const teacher = await teacherNow(), cookie = await cookieOf(teacher.id);
+  await CO.ensureChat(teacher);
+  assert.ok((await C.addTurn(teacher, 'companion', 'main', { me: { text: 'Find me a geography activity' }, text: 'Try Atlas Quest.' })).ok);
   // what /build/new's Open the Builder does (public/js/buildsetup.js openBuilder)
   const req = (p, body) => fetch(BASE + p, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
   const id = (await (await req('/api/studio/new', {})).json()).id;

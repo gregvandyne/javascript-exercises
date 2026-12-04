@@ -42,51 +42,51 @@ const fmtDay = (req, at, tz) => { try { return new Intl.DateTimeFormat(req.local
 const fmtTime = (req, at, tz) => { try { return new Intl.DateTimeFormat(req.locale, { hour: 'numeric', minute: '2-digit', timeZone: tz }).format(new Date(at)); } catch { return ''; } };
 
 // ---------------------------------------------------------------- aides: the invite link
-const calm = (req, res, { icon, title, text, extra = '' }, status = 200) => page(req, res, { title, bare: true, bodyClass: 'hs-page', head: CSS(),
+const calm = async (req, res, { icon, title, text, extra = '' }, status = 200) => await page(req, res, { title, bare: true, bodyClass: 'hs-page', head: CSS(),
   body: html`<div class="hs hr-helppage"><header class="hs-top"><span class="hs-brand" aria-hidden="true">${wordmark()}</span></header>
     <div class="hr-helpcard"><div class="hr-helpico">${ico(icon, { size: 56 })}</div><h1 class="hs-h">${title}</h1><p class="hs-lead">${text}</p>${extra}</div></div>` }, status);
-router.get('/hr/aide/:token', on, rateLimit('hr-aide-open', 60, 3600e3, 'errors.api.slowDown', { byIp: true }), (req, res) => {
+router.get('/hr/aide/:token', on, rateLimit('hr-aide-open', 60, 3600e3, 'errors.api.slowDown', { byIp: true }), async (req, res) => {
   quiet(res);
-  const t = req.t, x = HA.inviteOf(req.params.token);
-  if (!x) return calm(req, res, { icon: '🔗', title: t('homeroom.helpers.inviteGoneTitle'), text: t('homeroom.helpers.inviteGoneText') }, 410);
+  const t = req.t, x = await HA.inviteOf(req.params.token);
+  if (!x) return await calm(req, res, { icon: '🔗', title: t('homeroom.helpers.inviteGoneTitle'), text: t('homeroom.helpers.inviteGoneText') }, 410);
   const u = req.user && !req.user.is_guest ? req.user : null;
   const signIn = html`<a class="btn btn-primary hs-big" href="/login?next=${encodeURIComponent(`/hr/aide/${req.params.token}`)}">${t('homeroom.helpers.inviteSignIn')}</a>`;
   const join = html`<button class="btn btn-primary hs-big" type="button" id="hr-aidejoin" data-token="${req.params.token}">${ico('🤝', { size: 20 })} ${t('homeroom.helpers.inviteJoin')}</button><p class="err" id="hr-aideerr" aria-live="polite"></p>
     <script type="module">const b=document.getElementById('hr-aidejoin');b.addEventListener('click',async()=>{b.disabled=true;try{const r=await fetch('/api/hr/aide/'+encodeURIComponent(b.dataset.token),{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',credentials:'same-origin'});const j=await r.json();if(r.ok&&j.redirect){location.href=j.redirect;return;}document.getElementById('hr-aideerr').textContent=j.error||'';}catch{}b.disabled=false;});</script>`;
   // Staff of another school: a calm page that says why, and the invite stays as it was (services/homeroom-aides.js whyNot)
-  if (u && HA.whyNot(u, x.c) === 'notThisSchool' && !S.teaches(u, x.c.id)) return calm(req, res, { icon: '🏫', title: t('homeroom.helpers.inviteOtherSchoolTitle'), text: t('homeroom.helpers.inviteOtherSchoolText') }, 403);
-  const who = u ? (HA.adultStaff(u) ? join : html`<p class="notice warn">${t('homeroom.helpers.inviteNotStaff')}</p>`) : signIn;
-  calm(req, res, { icon: '🤝', title: t('homeroom.helpers.inviteTitle', { class: x.c.name }), text: t('homeroom.helpers.inviteText'), extra: html`<div class="hr-helpacts">${who}</div>` });
+  if (u && (await HA.whyNot(u, x.c)) === 'notThisSchool' && !(await S.teaches(u, x.c.id))) return await calm(req, res, { icon: '🏫', title: t('homeroom.helpers.inviteOtherSchoolTitle'), text: t('homeroom.helpers.inviteOtherSchoolText') }, 403);
+  const who = u ? ((await HA.adultStaff(u)) ? join : html`<p class="notice warn">${t('homeroom.helpers.inviteNotStaff')}</p>`) : signIn;
+  await calm(req, res, { icon: '🤝', title: t('homeroom.helpers.inviteTitle', { class: x.c.name }), text: t('homeroom.helpers.inviteText'), extra: html`<div class="hr-helpacts">${who}</div>` });
 });
-router.post('/api/hr/aide/:token', on, rateLimit('hr-aide-join', 30, 3600e3, 'errors.api.slowDown', { byIp: true }), (req, res) => {
+router.post('/api/hr/aide/:token', on, rateLimit('hr-aide-join', 30, 3600e3, 'errors.api.slowDown', { byIp: true }), async (req, res) => {
   quiet(res);
   if (!req.user || req.user.is_guest) return res.status(401).json({ error: req.t('homeroom.errors.notAdult'), code: 'notAdult' });
-  const r = HA.accept(req.user, req.params.token);
+  const r = await HA.accept(req.user, req.params.token);
   if (!r.ok) return res.status(r.code === 'inviteGone' ? 410 : 403).json({ error: req.t(`homeroom.errors.${r.code}`), code: r.code });
   res.json({ ok: true, redirect: `/class/${r.c.id}/hub` });
 });
 
 // ---------------------------------------------------------------- subs: the one-day link
 const cookie = (res, value, untilMs) => res.append('Set-Cookie', `${SB.COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.max(0, Math.floor((untilMs - Date.now()) / 1000))}${config.env === 'production' ? '; Secure' : ''}`);
-const subOf = req => SB.subFromCookie(parseCookies(req)[SB.COOKIE]);
+const subOf = async req => await SB.subFromCookie(parseCookies(req)[SB.COOKIE]);
 /** The calm page for a link that does not work now: not yet (its day), ended, revoked, locked. */
-function notNow(req, res, r) {
-  const t = req.t, st = SB.stateOf(r), c = S.getClass(r.class_id), tz = c ? SB.zoneFor(c) : 'UTC';
-  if (st === 'later') return calm(req, res, { icon: '📅', title: t('homeroom.sub.laterTitle'), text: t('homeroom.sub.laterText', { day: fmtDay(req, r.starts_at, tz) }) });
+async function notNow(req, res, r) {
+  const t = req.t, st = SB.stateOf(r), c = await S.getClass(r.class_id), tz = c ? await SB.zoneFor(c) : 'UTC';
+  if (st === 'later') return await calm(req, res, { icon: '📅', title: t('homeroom.sub.laterTitle'), text: t('homeroom.sub.laterText', { day: fmtDay(req, r.starts_at, tz) }) });
   const key = st === 'locked' ? 'locked' : st === 'revoked' ? 'revoked' : 'ended';
-  return calm(req, res, { icon: st === 'locked' ? '🔒' : '🔗', title: t(`homeroom.sub.${key}Title`), text: t(`homeroom.sub.${key}Text`) }, 410);
+  return await calm(req, res, { icon: st === 'locked' ? '🔒' : '🔗', title: t(`homeroom.sub.${key}Title`), text: t(`homeroom.sub.${key}Text`) }, 410);
 }
-router.get('/sub/:token', on, rateLimit('hr-sub-open', 60, 3600e3, 'errors.api.slowDown', { byIp: true }), (req, res) => {
+router.get('/sub/:token', on, rateLimit('hr-sub-open', 60, 3600e3, 'errors.api.slowDown', { byIp: true }), async (req, res) => {
   quiet(res);
-  const t = req.t, r = SB.linkOfToken(req.params.token);
-  if (!r) return calm(req, res, { icon: '🔗', title: t('homeroom.sub.goneTitle'), text: t('homeroom.sub.goneText') }, 404);
-  if (SB.stateOf(r) !== 'active') return notNow(req, res, r);
+  const t = req.t, r = await SB.linkOfToken(req.params.token);
+  if (!r) return await calm(req, res, { icon: '🔗', title: t('homeroom.sub.goneTitle'), text: t('homeroom.sub.goneText') }, 404);
+  if (SB.stateOf(r) !== 'active') return await notNow(req, res, r);
   if (!r.pin_hash) {
     cookie(res, SB.cookieValue(req.params.token, r), r.ends_at);
-    SB.log(r, 'open');
+    await SB.log(r, 'open');
     return res.redirect(303, '/sub');
   }
-  page(req, res, { title: t('homeroom.sub.pinTitle'), bare: true, bodyClass: 'hs-page', head: CSS(), scripts: ['/js/homeroom-sub.js'],
+  await page(req, res, { title: t('homeroom.sub.pinTitle'), bare: true, bodyClass: 'hs-page', head: CSS(), scripts: ['/js/homeroom-sub.js'],
     body: html`${jsonData('page-data', { pin: true })}<div class="hs hr-helppage"><header class="hs-top"><span class="hs-brand" aria-hidden="true">${wordmark()}</span></header>
       <form class="hr-helpcard hr-subpin" id="hr-subpin" data-token="${req.params.token}" novalidate>
         <div class="hr-helpico">${ico('🔑', { size: 56 })}</div><h1 class="hs-h">${t('homeroom.sub.pinTitle')}</h1><p class="hs-lead">${t('homeroom.sub.pinLead')}</p>
@@ -94,36 +94,36 @@ router.get('/sub/:token', on, rateLimit('hr-sub-open', 60, 3600e3, 'errors.api.s
         <input class="input hs-codein" id="hr-subpinin" inputmode="numeric" autocomplete="off" maxlength="8" dir="ltr" required>
         <p class="err" id="hr-subpinerr" aria-live="polite"></p><button class="btn btn-primary hs-big" type="submit">${t('homeroom.sub.pinGo')}</button></form></div>` });
 });
-router.post('/api/sub/open', on, rateLimit('hr-sub-pin', 30, 900e3, 'errors.api.slowDown', { byIp: true }), (req, res) => {
+router.post('/api/sub/open', on, rateLimit('hr-sub-pin', 30, 900e3, 'errors.api.slowDown', { byIp: true }), async (req, res) => {
   quiet(res);
-  const x = body(req), token = String(x.token || ''), r = SB.linkOfToken(token);
+  const x = body(req), token = String(x.token || ''), r = await SB.linkOfToken(token);
   if (!r || SB.stateOf(r) !== 'active') return res.status(410).json({ error: req.t('homeroom.sub.endedText'), code: 'gone' });
   // (per link too: a PIN guessed from many places still locks the link)
   if (!allow(`hr-sub-pin-link:${r.id}`, 20, 900e3)) return res.status(429).json({ error: req.t('errors.api.slowDown') });
-  const p = SB.tryPin(r, x.pin);
+  const p = await SB.tryPin(r, x.pin);
   if (!p.ok) return res.status(STATUS[p.code] || 400).json({ error: req.t(`homeroom.sub.errors.${p.code}`), code: p.code });
   cookie(res, SB.cookieValue(token, r), r.ends_at);
-  SB.log(r, 'open');
+  await SB.log(r, 'open');
   res.json({ ok: true, redirect: '/sub' });
 });
 
 // ---------------------------------------------------------------- subs: the page and its calls
-const subGate = (req, res, next) => {
+const subGate = async (req, res, next) => {
   quiet(res);
-  const x = subOf(req);
-  if (!x) return req.originalUrl.startsWith('/api/') ? res.status(403).json({ error: req.t('homeroom.sub.endedText'), code: 'subEnded' }) : calm(req, res, { icon: '🔗', title: req.t('homeroom.sub.endedTitle'), text: req.t('homeroom.sub.endedText') }, 403);
+  const x = await subOf(req);
+  if (!x) return req.originalUrl.startsWith('/api/') ? res.status(403).json({ error: req.t('homeroom.sub.endedText'), code: 'subEnded' }) : await calm(req, res, { icon: '🔗', title: req.t('homeroom.sub.endedTitle'), text: req.t('homeroom.sub.endedText') }, 403);
   req.hrSub = x;
   next();
 };
 router.use(['/sub', '/api/sub'], on);
-router.get('/sub', subGate, (req, res) => {
-  const t = req.t, x = req.hrSub, tz = SB.zoneFor(x.c);
+router.get('/sub', subGate, async (req, res) => {
+  const t = req.t, x = req.hrSub, tz = await SB.zoneFor(x.c);
   // the quiet games open here, their own play page in this page's game layer, which may pass the microphone on to it
   // ('self' only; the game frame keeps microphone=(): docs/decisions.md "Hub: the quiet games on my screen")
   res.set('Permissions-Policy', MIC_POLICY);
-  page(req, res, {
+  await page(req, res, {
     title: t('homeroom.sub.pageTitle', { class: x.c.name }), bare: true, bodyClass: 'hr-page hr-subpage', scripts: ['/js/homeroom-sub.js'], i18n: ['js.homeroom-area', 'js.homeroom-plan', 'js.homeroom-look'], head: CSS(),
-    body: html`${jsonData('page-data', { classId: x.c.id, className: x.c.name, note: x.link.note, until: fmtTime(req, x.link.ends_at, tz), endOfDay: SB.localDay(tz, x.link.ends_at) !== SB.localDay(tz, x.link.ends_at - 1), state: SB.subView(x) })}
+    body: html`${jsonData('page-data', { classId: x.c.id, className: x.c.name, note: x.link.note, until: fmtTime(req, x.link.ends_at, tz), endOfDay: SB.localDay(tz, x.link.ends_at) !== SB.localDay(tz, x.link.ends_at - 1), state: await SB.subView(x) })}
     <div class="hr-sub" id="hr-sub">
       <header class="hr-subtop">
         <span class="hr-subcls" dir="auto">${x.c.name}</span><span class="hr-aidechip hr-subchip">${ico('🧑‍🏫', { size: 18 })} ${t('homeroom.sub.chip')}</span>
@@ -131,7 +131,7 @@ router.get('/sub', subGate, (req, res) => {
         <span class="hr-subplan" id="hr-subplan"></span>
         <span class="hr-grow"></span>
         <span class="hr-livebtns" id="hr-sublive"></span>
-        ${quietButton(t, quietGames(req.locale))}
+        ${quietButton(t, await quietGames(req.locale))}
         <a class="btn hr-chunk" href="/class/${x.c.id}/hub/projector" target="_blank" rel="noopener" aria-label="${t('homeroom.sub.projector')}" title="${t('homeroom.sub.projector')}">${ico('📽️', { size: 18 })}<span class="hr-subt"> ${t('homeroom.sub.projector')}</span></a>
         <button class="btn hr-chunk" type="button" data-sub="leave" aria-label="${t('homeroom.sub.leave')}" title="${t('homeroom.sub.leave')}">${ico('👋', { size: 18 })}<span class="hr-subt"> ${t('homeroom.sub.leave')}</span></button>
       </header>
@@ -140,12 +140,12 @@ router.get('/sub', subGate, (req, res) => {
     </div>`,
   });
 });
-router.get('/api/sub/state', subGate, rateLimit('hr-sub-state', 3000, 3600e3, 'errors.api.slowDown', { byIp: true }), (req, res) => res.json(SB.subView(req.hrSub, { v: req.query.v ?? null })));
-const subSend = (req, res, r) => (r.ok ? res.json({ ok: true, state: SB.subView(req.hrSub) }) : res.status(STATUS[r.code] || 400).json({ error: req.t(`homeroom.errors.${r.code}`), code: r.code }));
-router.post('/api/sub/live', subGate, rateLimit('hr-sub-act', 600, 3600e3, 'errors.api.slowDown', { byIp: true }), (req, res) => subSend(req, res, SB.subLive(req.hrSub, String(body(req).action || ''))));
-router.post('/api/sub/plan', subGate, rateLimit('hr-sub-act', 600, 3600e3, 'errors.api.slowDown', { byIp: true }), (req, res) => subSend(req, res, SB.subPlan(req.hrSub, String(body(req).action || ''))));
-router.post('/api/sub/hands', subGate, rateLimit('hr-sub-act', 600, 3600e3, 'errors.api.slowDown', { byIp: true }), (req, res) => subSend(req, res, SB.subHands(req.hrSub, { action: String(body(req).action || ''), studentId: String(body(req).studentId || '') })));
+router.get('/api/sub/state', subGate, rateLimit('hr-sub-state', 3000, 3600e3, 'errors.api.slowDown', { byIp: true }), async (req, res) => res.json(await SB.subView(req.hrSub, { v: req.query.v ?? null })));
+const subSend = async (req, res, r) => (r.ok ? res.json({ ok: true, state: await SB.subView(req.hrSub) }) : res.status(STATUS[r.code] || 400).json({ error: req.t(`homeroom.errors.${r.code}`), code: r.code }));
+router.post('/api/sub/live', subGate, rateLimit('hr-sub-act', 600, 3600e3, 'errors.api.slowDown', { byIp: true }), async (req, res) => await subSend(req, res, await SB.subLive(req.hrSub, String(body(req).action || ''))));
+router.post('/api/sub/plan', subGate, rateLimit('hr-sub-act', 600, 3600e3, 'errors.api.slowDown', { byIp: true }), async (req, res) => await subSend(req, res, await SB.subPlan(req.hrSub, String(body(req).action || ''))));
+router.post('/api/sub/hands', subGate, rateLimit('hr-sub-act', 600, 3600e3, 'errors.api.slowDown', { byIp: true }), async (req, res) => await subSend(req, res, await SB.subHands(req.hrSub, { action: String(body(req).action || ''), studentId: String(body(req).studentId || '') })));
 // step 4c: the sub takes attendance (Absent, At home, here) and answers questions from home, logged
-router.post('/api/sub/attendance', subGate, rateLimit('hr-sub-act', 600, 3600e3, 'errors.api.slowDown', { byIp: true }), (req, res) => subSend(req, res, SB.subAttend(req.hrSub, { studentId: String(body(req).studentId || ''), status: String(body(req).status ?? ''), tz: String(body(req).tz || '') })));
-router.post('/api/sub/asks', subGate, rateLimit('hr-sub-act', 600, 3600e3, 'errors.api.slowDown', { byIp: true }), (req, res) => subSend(req, res, SB.subAsk(req.hrSub, { id: String(body(req).id || '') })));
+router.post('/api/sub/attendance', subGate, rateLimit('hr-sub-act', 600, 3600e3, 'errors.api.slowDown', { byIp: true }), async (req, res) => await subSend(req, res, await SB.subAttend(req.hrSub, { studentId: String(body(req).studentId || ''), status: String(body(req).status ?? ''), tz: String(body(req).tz || '') })));
+router.post('/api/sub/asks', subGate, rateLimit('hr-sub-act', 600, 3600e3, 'errors.api.slowDown', { byIp: true }), async (req, res) => await subSend(req, res, await SB.subAsk(req.hrSub, { id: String(body(req).id || '') })));
 router.post('/api/sub/leave', (req, res) => { quiet(res); cookie(res, '', 0); res.json({ ok: true, redirect: '/' }); });

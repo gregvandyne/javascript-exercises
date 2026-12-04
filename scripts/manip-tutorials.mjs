@@ -354,7 +354,7 @@ async function main() {
   const { config } = await import('../server/config.js');
   config.anthropicKey = '';
   config.companion = false;   // Oomba's round chat button sits over the board's right edge at 1280 x 720
-  const { q } = await import('../server/db.js');
+  const { q, qa } = await import('../server/db.js');
   const { createUser, getUser, startSession } = await import('../server/auth.js');
   const S = await import('../server/services/schools.js');
   const { TOOL_SLUGS } = await import('../public/js/manip-data.js');
@@ -366,16 +366,16 @@ async function main() {
     if (!SCENES[s]) throw new Error(`${s} has no scene yet in SCENES`);
   }
   // A made-up teacher, let in as a Manipulatives tester (config.manipulativesUsers).
-  const boss = createUser({ username: 'TutorialBoss', password: 'tutorial-secret-1', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Maple Grove Demo School' }).school;
-  const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Rivera', role: 'teacher' }).user.id);
-  q.run("UPDATE users SET display_name='Ms. Rivera', avatar='🦦', color='#1F9D63' WHERE id=?", T.id);
+  const boss = await createUser({ username: 'TutorialBoss', password: 'tutorial-secret-1', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Maple Grove Demo School' })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Rivera', role: 'teacher' })).user.id);
+  await qa.run("UPDATE users SET display_name='Ms. Rivera', avatar='🦦', color='#1F9D63' WHERE id=?", T.id);
   config.manipulativesUsers.push(String(T.username).toLowerCase());
 
   const { createApp } = await import('../server/app.js');
   const server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;
-  let cookie = ''; startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, T.id);
+  let cookie = ''; await startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, T.id);
   const [cn, cv] = cookie.split('=');
 
   fs.mkdirSync(OUT, { recursive: true });

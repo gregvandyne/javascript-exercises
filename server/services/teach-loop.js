@@ -18,13 +18,13 @@ import { canHost as liveCanHost } from './classlive-access.js';
 export const STEPS = ['plan', 'play', 'check', 'feedback'];
 const key = id => `teach.loop:${id}`;
 
-function stored(userId) {
-  try { const v = JSON.parse(setting(key(userId)) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+async function stored(userId) {
+  try { const v = JSON.parse((await setting(key(userId))) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
 }
-function save(userId, patch) {
-  const v = { ...stored(userId), ...patch };
+async function save(userId, patch) {
+  const v = { ...(await stored(userId)), ...patch };
   for (const k of Object.keys(v)) if (v[k] == null) delete v[k];
-  setting(key(userId), JSON.stringify(v));
+  await setting(key(userId), JSON.stringify(v));
   return v;
 }
 
@@ -32,7 +32,7 @@ function save(userId, patch) {
 export async function loopState(u) {
   if (!u) return null;
   const has = async (sql, ...p) => !!(await qa.get(sql, ...p));
-  const kept = stored(u.id);
+  const kept = await stored(u.id);
   const done = {
     plan: (await has('SELECT 1 FROM lessons WHERE owner_id=? LIMIT 1', u.id)) || (await has("SELECT 1 FROM games WHERE owner_id=? AND status!='deleted' LIMIT 1", u.id)) || (await has('SELECT 1 FROM game_folders WHERE owner_id=? LIMIT 1', u.id)),
     play: (await has('SELECT 1 FROM class_lessons WHERE assigned_by=? AND removed_at IS NULL LIMIT 1', u.id)) || (await has('SELECT 1 FROM live_runs WHERE host_id=? AND started_at<>0 LIMIT 1', u.id)),
@@ -45,29 +45,29 @@ export async function loopState(u) {
 
 /** The Check step: called by the gradebook, its CSV, a lesson's progress and the Standards tab, after their own class check.
  *  Writes once (the first time); later visits only read. */
-export function markCheck(u) {
-  if (!u || !S.isSchoolStaff(u)) return;
-  if (!stored(u.id).check) save(u.id, { check: now() });
+export async function markCheck(u) {
+  if (!u || !(await S.isSchoolStaff(u))) return;
+  if (!(await stored(u.id)).check) await save(u.id, { check: now() });
 }
 
 /** Hide the card on the Classroom home (hide = true), or bring it back (false). */
-export function setHidden(u, hide) { save(u.id, { hidden: hide ? now() : null }); }
+export async function setHidden(u, hide) { await save(u.id, { hidden: hide ? now() : null }); }
 
 /** Show the compact card on /teach? Until every step is done once, and not after the teacher hid it. */
 export const showCard = st => config.teachLoopCard && !!st && !st.all && !st.hidden;
 
 /** Links to the real tools for this teacher, for their first class (the class tools are null when they have none yet). Every link opens a
  *  page that checks the teacher's own access again; nothing here grants anything. */
-export function loopLinks(u) {
-  const mine = S.classesOf(u.id, 'teacher');
+export async function loopLinks(u) {
+  const mine = await S.classesOf(u.id, 'teacher');
   const c = mine[0] || null;
   // The most recent lesson assigned to the class: "Needs attention first" and its answers live on that lesson's page.
-  const latest = c ? L.classLessons(c.id).filter(cl => !cl.removed_at).sort((a, z) => (z.assigned_at || 0) - (a.assigned_at || 0))[0] : null;
-  const host = liveOn() && liveCanHost(u);
+  const latest = c ? (await L.classLessons(c.id)).filter(cl => !cl.removed_at).sort((a, z) => (z.assigned_at || 0) - (a.assigned_at || 0))[0] : null;
+  const host = liveOn() && (await liveCanHost(u));
   // No class yet: the class tools have nowhere to go, so they are left out (the view lists them as plain words) and one
   // "Make your first class" button goes to the form on the Classroom home. Where only the school admin makes classes,
   // there is no button (the form would refuse them): one calm line says the admin makes it instead.
-  const canMake = !c && S.classSchoolsFor(u).length > 0;
+  const canMake = !c && (await S.classSchoolsFor(u)).length > 0;
   return {
     class: c ? { id: c.id, name: c.name } : null,
     makeClass: canMake ? '/teach?new=class' : null,

@@ -141,23 +141,23 @@ async function setup() {
   const D = await import('../../server/services/dash.js');
   const { createApp } = await import('../../server/app.js');
   const { tFor } = await import('../../server/i18n/index.js');
-  const boss = createUser({ username: 'AlgBoss', password: 'secret123', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Algebra School' }).school;
-  const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' }).user.id);
-  const C = S.createClass(T, school.id, { name: 'Class 7A' }).class;
-  D.ensureLayouts(T, C, tFor('en'));
-  const first = D.layoutsOf(C.id, T.id)[0];
-  D.updateLayout(T, C, first.id, { name: 'Test', widgets: [
+  const boss = await createUser({ username: 'AlgBoss', password: 'secret123', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Algebra School' })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' })).user.id);
+  const C = (await S.createClass(T, school.id, { name: 'Class 7A' })).class;
+  await D.ensureLayouts(T, C, tFor('en'));
+  const first = (await D.layoutsOf(C.id, T.id))[0];
+  await D.updateLayout(T, C, first.id, { name: 'Test', widgets: [
     { id: 'wbal', type: 'algebra', x: 0, y: 0, w: 9, h: 9, s: { state: { tab: 'balance', balance: { x: 5, lx: 3, lu: 5, rx: 2, ru: 10, show: false, where: 'right', hist: [] } } } },
     { id: 'wtil', type: 'algebra', x: 0, y: 9, w: 9, h: 8, s: { state: { tiles: [{ k: 'x', neg: false }, { k: 'x', neg: true }, { k: '1', neg: false }] } } }] });
-  D.useLayout(T, C, first.id);
+  await D.useLayout(T, C, first.id);
   const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+  const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   const open = async (touch = false) => {
     const ctx = await browser.newContext(touch ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' } : { viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
-    const [cn, cv] = cookieFor(T.id).split('=');
+    const [cn, cv] = (await cookieFor(T.id)).split('=');
     await ctx.addCookies([{ name: cn, value: cv, url: base }, { name: 'lang', value: 'en', url: base }]);
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -165,8 +165,8 @@ async function setup() {
     await page.waitForSelector('.dt-bwrap');
     return { page, ctx, errors };
   };
-  const state = id => D.getLayout(first.id).widgets.find(w => w.id === id).s.state;
-  const reset = () => D.updateLayout(T, C, first.id, { name: 'Test', widgets: D.getLayout(first.id).widgets.map(w => (w.id === 'wbal' ? { ...w, s: { state: { tab: 'balance', balance: { x: 5, lx: 3, lu: 5, rx: 2, ru: 10, show: false, where: 'right', hist: [] } } } } : w)) });
+  const state = async id => (await D.getLayout(first.id)).widgets.find(w => w.id === id).s.state;
+  const reset = async () => await D.updateLayout(T, C, first.id, { name: 'Test', widgets: (await D.getLayout(first.id)).widgets.map(w => (w.id === 'wbal' ? { ...w, s: { state: { tab: 'balance', balance: { x: 5, lx: 3, lu: 5, rx: 2, ru: 10, show: false, where: 'right', hist: [] } } } } : w)) });
   env = { open, state, reset, done: async () => { await browser.close(); server.close(); } };
   return env;
 }
@@ -197,7 +197,7 @@ async function touchDrag(page, ctx, src, dst) {
 }
 
 test('the balance with a mouse: no side dropdown; drag off one side tips it, the other side levels it, Both sides, Check, Undo', { skip, timeout: 120e3 }, async () => {
-  const E = await setup(); E.reset();
+  const E = await setup(); await E.reset();
   const { page, ctx, errors } = await E.open();
   await page.locator(bal).scrollIntoViewIfNeeded();
   assert.equal(await page.locator(`${bal} select[aria-label="Do it to"]`).count(), 0);
@@ -225,8 +225,8 @@ test('the balance with a mouse: no side dropdown; drag off one side tips it, the
   await inp.fill('5'); await inp.press('Enter'); await page.locator(`${bal} .dt-bcheck`).click();
   assert.equal(await page.locator(`${bal} .dt-bres`).textContent(), 'Yes, x = 5: both sides make 11.');
   // Saved with the history; Undo goes back a step.
-  for (let i = 0; i < 40 && E.state('wbal').balance.tx !== 5; i++) await page.waitForTimeout(100);
-  const s = E.state('wbal').balance;
+  for (let i = 0; i < 40 && (await E.state('wbal')).balance.tx !== 5; i++) await page.waitForTimeout(100);
+  const s = (await E.state('wbal')).balance;
   assert.deepEqual([s.lx, s.lu, s.rx, s.ru, s.tx, s.hist.map(h => `${h.op}:${h.w}`).join(' ')], [1, 6, 0, 11, 5, 'subx:left subx:right add1:both subx:both']);
   await page.locator(`${bal} button[aria-label="Undo"]`).click();
   assert.equal(await eqText(page), '2x + 6 = x + 11');
@@ -237,7 +237,7 @@ test('the balance with a mouse: no side dropdown; drag off one side tips it, the
 });
 
 test('the balance with touch on a phone, by tapping, and with the keyboard', { skip, timeout: 120e3 }, async () => {
-  const E = await setup(); E.reset();
+  const E = await setup(); await E.reset();
   const { page, ctx, errors } = await E.open(true);
   await page.locator(bal).scrollIntoViewIfNeeded();
   // A finger drags a −1 (the sign switched) onto the right side: it tips to the left.

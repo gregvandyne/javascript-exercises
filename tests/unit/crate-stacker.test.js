@@ -26,6 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { forEachAsync } from '../../server/db/each.js';
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
@@ -301,7 +302,7 @@ test('words: every instruction, hint and answer line is a registered spoken line
   for (const text of Object.values(T)) assert.doesNotMatch(text, /\b(price|buy|sell|shop|money|coins?|dollars?|cents?|pay)\b/i, `a loading yard, not a shop: ${text}`);
 });
 
-test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', () => {
+test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', async () => {
   assert.ok(SEED_GAMES.includes('crate-stacker'));
   assert.equal(META.slug, 'crate-stacker'); assert.equal(META.title, 'Crate Stacker'); assert.equal(META.category, 'learning'); assert.equal(META.shelf, 'learn'); assert.equal(META.players_max, 1);
   assert.doesNotMatch(META.description + META.tags, /\b(price|buy|sell|shop|money)\b/i);
@@ -315,7 +316,7 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
   assert.ok(TAGS.LEVELLED.includes('crate-stacker'));
   assert.equal(UNIT.title, 'The Tens Trellis'); assert.equal(UNIT.stamp, 'Tens Seed'); assert.equal(UNIT.tool, 'crate-stacker');
   assert.deepEqual(STEPS.map(s => s.n), ['3.1', '3.2', '3.3']);
-  STEPS.forEach((s, i) => {
+  await forEachAsync(STEPS, async (s, i) => {
     const g = s.game.launchpad, st = s.standards.launchpad, id = CHAPTERS[i];
     assert.equal(g.slug, 'crate-stacker'); assert.equal(g.params, `chapter=${id}&lock=1`); assert.equal(g.chapterTitle, T[`ch.${id}`], `${s.n}: the chapter is named as the game names it`);
     // the step's lesson parameters reach the game as they were written
@@ -325,11 +326,11 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
     assert.deepEqual(CS.params(PP.parseParams(g.params)), { chapter: id, lock: true, same: false }, `${s.n}: a lesson step gets new questions every play`);
     // and the step is credited with exactly the chapter's codes, whatever grade the lesson names: its primary codes,
     // then the ones it also touches
-    for (const grade of ['K', '1', '']) assert.deepEqual(TAGS.stepGameCodes('crate-stacker', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
+    for (const grade of ['K', '1', '']) assert.deepEqual(await TAGS.stepGameCodes('crate-stacker', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
   });
-  assert.deepEqual(TAGS.stepGameCodes('crate-stacker', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
-  assert.deepEqual(TAGS.stepGameCodes('crate-stacker', 'ccss-math', '1', ''), Object.values(TAGS.CRATE_CHAPTERS).flat(), 'an unlocked grade 1 step claims the game’s grade 1 codes: all of them');
-  assert.deepEqual(TAGS.stepGameCodes('crate-stacker', 'ccss-math', 'K', ''), [], 'and nothing for kindergarten');
+  assert.deepEqual(await TAGS.stepGameCodes('crate-stacker', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
+  assert.deepEqual(await TAGS.stepGameCodes('crate-stacker', 'ccss-math', '1', ''), Object.values(TAGS.CRATE_CHAPTERS).flat(), 'an unlocked grade 1 step claims the game’s grade 1 codes: all of them');
+  assert.deepEqual(await TAGS.stepGameCodes('crate-stacker', 'ccss-math', 'K', ''), [], 'and nothing for kindergarten');
 });
 
 // ---------------------------------------------------------------------------------------------- the game, played

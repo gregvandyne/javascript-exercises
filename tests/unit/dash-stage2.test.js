@@ -12,7 +12,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, MIGRATIONS } = await import('../../server/db.js');
+const {
+  q,
+  MIGRATIONS,
+  qa
+} = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -25,9 +29,9 @@ const { tFor } = await import('../../server/i18n/index.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { D._setWeatherFetch(null); server.close(); });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body, headers: extra = {} } = {}) => {
-  const headers = { ...(who ? { cookie: cookieFor(who.id) } : {}), ...extra };
+  const headers = { ...(who ? { cookie: await cookieFor(who.id) } : {}), ...extra };
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
@@ -35,46 +39,46 @@ const as = who => async (p, { method = 'GET', body, headers: extra = {} } = {}) 
 };
 const POST = (body = {}) => ({ method: 'POST', body });
 
-const boss = createUser({ username: 'Dash2Boss', password: 'secret123', role: 'admin' });
+const boss = await createUser({ username: 'Dash2Boss', password: 'secret123', role: 'admin' });
 let worlds = 0;
-function world() {
+async function world() {
   const k = ++worlds;
-  const oak = S.createSchool(boss, { name: `Dash2 Oak ${k}` }).school;
-  const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user.id);
-  const T2 = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' }).user.id);
-  const SA = createUser({ username: `Dash2SA${k}`, password: 'secret123' }); S.addMember(boss, oak.id, SA.id, 'admin');
-  const A = S.createClass(T, oak.id, { name: '5A' }).class, B = S.createClass(T2, oak.id, { name: '5B' }).class;
-  const kid = (name, c) => { const u = S.createSchoolAccount(T, oak.id, { rosterName: name }).user; if (c) S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-  const a1 = kid('Ada Apple', A), a2 = kid('Abe Acorn', A), a3 = kid('Ali Aspen', A), b1 = kid('Bea Bloom', B);
-  const stranger = createUser({ username: `Dash2Str${k}`, password: 'secret123' });
+  const oak = (await S.createSchool(boss, { name: `Dash2 Oak ${k}` })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user.id);
+  const T2 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' })).user.id);
+  const SA = await createUser({ username: `Dash2SA${k}`, password: 'secret123' }); await S.addMember(boss, oak.id, SA.id, 'admin');
+  const A = (await S.createClass(T, oak.id, { name: '5A' })).class, B = (await S.createClass(T2, oak.id, { name: '5B' })).class;
+  const kid = async (name, c) => { const u = (await S.createSchoolAccount(T, oak.id, { rosterName: name })).user; if (c) await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+  const a1 = await kid('Ada Apple', A), a2 = await kid('Abe Acorn', A), a3 = await kid('Ali Aspen', A), b1 = await kid('Bea Bloom', B);
+  const stranger = await createUser({ username: `Dash2Str${k}`, password: 'secret123' });
   return { oak, T, T2, SA, A, B, a1, a2, a3, b1, stranger, REAL: /Ada Apple|Abe Acorn|Ali Aspen|Bea Bloom|Tia Teacher/ };
 }
 /** The teacher's first layout with these widgets (and the class following it). */
 async function layout(w, widgets) {
   await as(w.T)(`/class/${w.A.id}/dashboard`);
-  const l = D.layoutsOf(w.A.id, w.T.id)[0];
+  const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
   const r = await as(w.T)(`/api/dash/${w.A.id}/layouts/${l.id}`, POST({ widgets }));
   assert.equal(r.status, 200, r.text);
   return r.json.layout;
 }
-function publicGame(owner, title = 'Fraction Face-off', visibility = 'public') {
-  const g = games.createGame(owner.id, { title });
-  const v = games.addVersion(g.id, '<title>F</title><canvas></canvas>');
-  q.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id || v, g.id);
-  return games.getGame(g.id);
+async function publicGame(owner, title = 'Fraction Face-off', visibility = 'public') {
+  const g = await games.createGame(owner.id, { title });
+  const v = await games.addVersion(g.id, '<title>F</title><canvas></canvas>');
+  await qa.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id || v, g.id);
+  return await games.getGame(g.id);
 }
-function openLesson(w, title = 'Comparing fractions') {
-  const lesson = L.createLesson(w.T, w.oak.id, { title }).lesson;
-  L.assign(w.T, w.A.id, lesson.id);
-  return L.classLessons(w.A.id).find(x => x.lesson_id === lesson.id || x.title === title);
+async function openLesson(w, title = 'Comparing fractions') {
+  const lesson = (await L.createLesson(w.T, w.oak.id, { title })).lesson;
+  await L.assign(w.T, w.A.id, lesson.id);
+  return (await L.classLessons(w.A.id)).find(x => x.lesson_id === lesson.id || x.title === title);
 }
 
-test('migration 0079 follows 0078 and its tables and columns exist', () => {
+test('migration 0079 follows 0078 and its tables and columns exist', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0079_dash_everyday') === names.indexOf('0078_class_dashboards') + 1, 'stage 3 adds 0080');
   assert.equal(names.filter(n => n.startsWith('0079')).length, 1);
-  for (const tb of ['dash_help', 'dash_checks', 'dash_answers']) assert.ok(q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
-  const cols = q.all('PRAGMA table_info(dash_class)').map(c => c.name);
+  for (const tb of ['dash_help', 'dash_checks', 'dash_answers']) assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
+  const cols = (await qa.all('PRAGMA table_info(dash_class)')).map(c => c.name);
   assert.ok(cols.includes('timers') && cols.includes('picker'));
 });
 
@@ -134,9 +138,9 @@ test('settings are rebuilt on the server for every new type', () => {
 });
 
 test('access: every new address checks the class role (404 to others), needs sign-in, and refuses cross-site writes', async () => {
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 't1', type: 'timer', pin: true }, { id: 'h1', type: 'help', pin: true }]);
-  const ch = D.createCheck(w.T, w.A, { kind: 'thumbs' }).check;
+  const ch = (await D.createCheck(w.T, w.A, { kind: 'thumbs' })).check;
   const A = w.A.id;
   const teacherOnly = [
     ['POST', `/api/dash/${A}/timers/t1`, { action: 'start' }], ['GET', `/api/dash/${A}/picker`], ['POST', `/api/dash/${A}/picker`, { action: 'pick' }],
@@ -156,15 +160,15 @@ test('access: every new address checks the class role (404 to others), needs sig
     const r = await as(who)(p, { ...POST(b), headers: { 'sec-fetch-site': 'cross-site' } });
     assert.equal(r.status, 403, p);
   }
-  assert.equal(JSON.parse(D.classState(A).timers || '{}').t1, undefined, 'the cross-site start did nothing');
-  assert.equal(D.helpQueue(w.A).length, 0);
+  assert.equal(JSON.parse((await D.classState(A)).timers || '{}').t1, undefined, 'the cross-site start did nothing');
+  assert.equal((await D.helpQueue(w.A)).length, 0);
   // Rate limits are on every new write (the same helper as stage 1).
   const src = fs.readFileSync('server/routes/dash.js', 'utf8');
   for (const m of src.matchAll(/router\.(get|post)\('(\/api\/dash\/:id\/(?:timers|picker|help|checks|places|qr|tiles)[^']*)', requireUser, ([^,]+),/g)) assert.match(m[3], /rateLimit\(/, m[2]);
 });
 
 test('timers: a start time and a duration on the server; every screen works out the same time left', async () => {
-  const w = world(); const T = as(w.T);
+  const w = await world(); const T = as(w.T);
   await layout(w, [{ id: 'tpin', type: 'timer', s: { minutes: 10 }, pin: true }, { id: 'tmine', type: 'timer' }, { id: 'sw', type: 'stopwatch', pin: true }]);
   let r = await T(`/api/dash/${w.A.id}/timers/tpin`, POST({ action: 'set', ms: 5 * 60e3 }));
   assert.equal(r.status, 200); assert.deepEqual([r.json.timer.dur, r.json.timer.on], [300000, false]);
@@ -201,7 +205,7 @@ test('timers: a start time and a duration on the server; every screen works out 
   // A countdown that ran out says done; a stopwatch counts up.
   assert.deepEqual(D.timerView({ mode: 'down', dur: 1000, base: 0, start: 0, on: true }, 5000), { elapsed: 1000, left: 0, done: true });
   await T(`/api/dash/${w.A.id}/timers/sw`, POST({ action: 'start' }));
-  const sw = JSON.parse(D.classState(w.A.id).timers).sw;
+  const sw = JSON.parse((await D.classState(w.A.id)).timers).sw;
   assert.equal(sw.mode, 'up'); assert.equal(D.timerView(sw, sw.start + 65e3).elapsed, 65e3);
   assert.equal(W.mmss(65e3, true), '1:05'); assert.equal(W.mmss(299001), '5:00'); assert.equal(W.mmss(3725e3), '1:02:05');
   // Bad input and other people's widgets.
@@ -265,7 +269,7 @@ test('weather: fetched on the server, cached per place, failures and slow answer
 
   // Through the app: the teacher looks a city up on the server; the pinned widget's weather reaches students in /live.
   mode = 'ok';
-  const w = world();
+  const w = await world();
   await as(w.T)(`/class/${w.A.id}/dashboard`);
   const found = await as(w.T)(`/api/dash/${w.A.id}/places?q=${encodeURIComponent('Springfield')}`);
   assert.equal(found.status, 200);
@@ -286,31 +290,31 @@ test('weather: fetched on the server, cached per place, failures and slow answer
 });
 
 test('QR codes: only the class\'s approved links and Oomba pages; removed or foreign targets refuse', async () => {
-  const w = world(); const T = as(w.T);
+  const w = await world(); const T = as(w.T);
   await T(`/class/${w.A.id}/dashboard`);
-  const link = D.addLink(w.T, w.A, { url: 'https://library.example.org/kids/reading-corner', title: 'School library' }).link;
-  const other = D.addLink(w.T2, w.B, { url: 'https://other.example.org' }).link;
+  const link = (await D.addLink(w.T, w.A, { url: 'https://library.example.org/kids/reading-corner', title: 'School library' })).link;
+  const other = (await D.addLink(w.T2, w.B, { url: 'https://other.example.org' })).link;
   const r = await T(`/api/dash/${w.A.id}/qr?kind=link&ref=${link.id}`);
   assert.equal(r.status, 200, r.text);
   assert.match(r.json.svg, /^<svg [^>]*viewBox="0 0 \d+ \d+"/); assert.match(r.json.svg, /aria-label="QR code to scan"/);
   assert.equal(r.json.text, 'library.example.org/kids/reading-corner'); assert.equal(r.json.title, 'School library');
   // The code holds the approved website's own https address, so a tablet that isn't signed in opens it at once (the
   // class's /dashboard/link address needs a sign-in); it is only made while the link is approved (removed: 404 below).
-  const target = D.qrTarget(w.A, { kind: 'link', ref: link.id }, 'https://oomba.example');
+  const target = await D.qrTarget(w.A, { kind: 'link', ref: link.id }, 'https://oomba.example');
   assert.equal(target.url, 'https://library.example.org/kids/reading-corner');
   assert.equal(r.json.svg, (await import('../../server/services/qr.js')).qrSvg(target.url, { title: 'QR code to scan', max: 13 }), 'the code is of that address');
   assert.equal((await T(`/api/dash/${w.A.id}/qr?kind=link&ref=${other.id}`)).status, 404, 'another class\'s link');
   assert.equal((await T(`/api/dash/${w.A.id}/qr?kind=url&ref=${encodeURIComponent('https://evil.example')}`)).status, 404, 'any other address');
   assert.equal((await T(`/api/dash/${w.A.id}/qr?kind=live`)).status, 404, 'no live game open');
-  D.removeLink(w.T, w.A, link.id);
+  await D.removeLink(w.T, w.A, link.id);
   assert.equal((await T(`/api/dash/${w.A.id}/qr?kind=link&ref=${link.id}`)).status, 404, 'a removed link');
   // Oomba pages: a game every student can open, an open lesson of the class.
-  const g = publicGame(w.T);
+  const g = await publicGame(w.T);
   const gq = await T(`/api/dash/${w.A.id}/qr?kind=game&ref=${g.id}`);
   assert.equal(gq.status, 200); assert.match(gq.json.text, new RegExp(`/play/${g.slug}$`));
-  const priv = publicGame(w.T, 'Secret', 'private');
+  const priv = await publicGame(w.T, 'Secret', 'private');
   assert.equal((await T(`/api/dash/${w.A.id}/qr?kind=game&ref=${priv.id}`)).status, 404, 'a game students cannot open');
-  const cl = openLesson(w);
+  const cl = await openLesson(w);
   assert.equal((await T(`/api/dash/${w.A.id}/qr?kind=lesson&ref=${cl.id}`)).status, 200);
   assert.equal((await T(`/api/dash/${w.A.id}/qr?kind=lesson&ref=nope`)).status, 404);
   // The QR maker: versions up to 6 for a class link; too long throws (the route answers 404).
@@ -321,7 +325,7 @@ test('QR codes: only the class\'s approved links and Oomba pages; removed or for
 });
 
 test('QR code, a website: typed in the widget\'s settings, it becomes an approved link and the code opens the site itself', async () => {
-  const w = world(); const T = as(w.T);
+  const w = await world(); const T = as(w.T);
   await T(`/class/${w.A.id}/dashboard`);
   const QR = await import('../../server/services/qr.js');
   const V = await import('../../public/js/dash-video.js');
@@ -333,11 +337,11 @@ test('QR code, a website: typed in the widget\'s settings, it becomes an approve
   assert.equal(r.json.link.url, 'https://example.org/reading?level=2'); assert.equal(r.json.link.title, 'Reading corner');
   assert.deepEqual(r.json.target, { kind: 'link', ref: r.json.link.id });
   // An approved link like any other: on the class's list, audited, removable, counted toward MAX_LINKS.
-  assert.deepEqual(D.linksOf(w.A.id).map(l => l.url), ['https://example.org/reading?level=2']);
-  assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='dash.link_add' AND target=? AND actor_id=?", w.A.id, w.T.id));
+  assert.deepEqual((await D.linksOf(w.A.id)).map(l => l.url), ['https://example.org/reading?level=2']);
+  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='dash.link_add' AND target=? AND actor_id=?", w.A.id, w.T.id));
   // The same address again (typed with its scheme) is the same link: no second row.
   const again = await site(w.T, { url: 'https://example.org/reading?level=2', title: 'Other name' });
-  assert.equal(again.json.link.id, r.json.link.id); assert.equal(D.linksOf(w.A.id).length, 1);
+  assert.equal(again.json.link.id, r.json.link.id); assert.equal((await D.linksOf(w.A.id)).length, 1);
   // The widget keeps { kind, ref } only; the layout saves it.
   const lay = await layout(w, [{ id: 'qq', type: 'qr', x: 0, y: 0, w: 4, h: 4, s: { target: r.json.target } }]);
   assert.deepEqual(lay.widgets[0].s.target, r.json.target);
@@ -345,7 +349,7 @@ test('QR code, a website: typed in the widget\'s settings, it becomes an approve
   const code = await T(`/api/dash/${w.A.id}/qr?kind=link&ref=${r.json.link.id}`);
   assert.equal(code.status, 200, code.text);
   assert.equal(code.json.text, 'example.org/reading?level=2'); assert.equal(code.json.title, 'Reading corner');
-  assert.equal(D.qrTarget(w.A, r.json.target, 'https://oomba.example').url, 'https://example.org/reading?level=2');
+  assert.equal((await D.qrTarget(w.A, r.json.target, 'https://oomba.example')).url, 'https://example.org/reading?level=2');
   assert.equal(code.json.svg, QR.qrSvg('https://example.org/reading?level=2', { title: en('dash.w.qr.scan'), max: QR.MAX_DASH_VERSION }));
   // No name given: only the address shows (the host name alone isn't repeated as a title).
   const bare = await site(w.T, { url: 'museum.example.org' });
@@ -364,7 +368,7 @@ test('QR code, a website: typed in the widget\'s settings, it becomes an approve
   for (const x of [...refused, 'example.org', 'Example.ORG/Path', 'https://example.org:443/a', 'example.org:443/a', 'www.example.org/a?b=1#c', 'HTTPS://example.org', 'sub.example.co.uk/x'])
     assert.equal(V.webAddress(x), D.webAddress(x), x);
   assert.equal(D.webAddress('example.org:443/a'), 'https://example.org/a');
-  assert.equal(D.linksOf(w.A.id).length, 2, 'nothing refused was added');
+  assert.equal((await D.linksOf(w.A.id)).length, 2, 'nothing refused was added');
   // Long addresses: up to the dashboard's largest code (version 13, 331 bytes) work; longer ones say so and add nothing.
   assert.equal(V.QR_WEB_MAX, QR.capacity(QR.MAX_DASH_VERSION)); assert.equal(V.QR_WEB_MAX, 331);
   const url250 = `https://example.org/${'b'.repeat(230)}`; assert.equal(url250.length, 250);
@@ -377,27 +381,27 @@ test('QR code, a website: typed in the widget\'s settings, it becomes an approve
   const tooLong = `${max}d`;
   const tl = await site(w.T, { url: tooLong });
   assert.equal(tl.status, 400); assert.equal(tl.json.error, en('dash.errors.qrLong')); assert.equal(V.tooLongForQr(tooLong), true);
-  assert.ok(!D.linksOf(w.A.id).some(l => l.url === tooLong), 'not added');
+  assert.ok(!(await D.linksOf(w.A.id)).some(l => l.url === tooLong), 'not added');
   // A link approved elsewhere (Push to students takes up to 500 characters) that is too long: the widget is told so.
-  const big = D.addLink(w.T, w.A, { url: `https://example.org/${'e'.repeat(400)}` }).link;
+  const big = (await D.addLink(w.T, w.A, { url: `https://example.org/${'e'.repeat(400)}` })).link;
   const bigCode = await T(`/api/dash/${w.A.id}/qr?kind=link&ref=${big.id}`);
   assert.equal(bigCode.status, 422); assert.equal(bigCode.json.error, en('dash.errors.qrLong'));
   // Removed (here or in Push to students): no code any more.
-  D.removeLink(w.T, w.A, r.json.link.id);
+  await D.removeLink(w.T, w.A, r.json.link.id);
   assert.equal((await T(`/api/dash/${w.A.id}/qr?kind=link&ref=${r.json.link.id}`)).status, 404);
-  assert.equal(D.qrTarget(w.A, r.json.target, 'https://oomba.example'), null);
+  assert.equal(await D.qrTarget(w.A, r.json.target, 'https://oomba.example'), null);
   // Typing it again after removal approves it afresh.
   const back = await site(w.T, { url: 'example.org/reading?level=2' });
   assert.notEqual(back.json.link.id, r.json.link.id);
   // Only the class's teacher: students, other teachers, a school admin and strangers get 404; signed out 401.
-  const n = D.linksOf(w.A.id).length;
+  const n = (await D.linksOf(w.A.id)).length;
   for (const who of [w.a1, w.T2, w.SA, w.b1, w.stranger]) assert.equal((await site(who, { url: 'evil.example.org' })).status, 404, who.username);
   assert.equal((await site(null, { url: 'evil.example.org' })).status, 401);
-  assert.equal(D.linksOf(w.A.id).length, n);
+  assert.equal((await D.linksOf(w.A.id)).length, n);
   // The QR widget is still never pinned to student screens.
   assert.equal(D.canPin(D.widgetType('qr')), false);
   // A full list: the same address is still reused; a new one is refused.
-  let i = 0; while (D.linksOf(w.A.id).length < D.MAX_LINKS) D.addLink(w.T, w.A, { url: `https://fill${i++}.example.org` });
+  let i = 0; while ((await D.linksOf(w.A.id)).length < D.MAX_LINKS) await D.addLink(w.T, w.A, { url: `https://fill${i++}.example.org` });
   assert.equal((await site(w.T, { url: 'example.org/reading?level=2' })).json.link.id, back.json.link.id);
   const full = await site(w.T, { url: 'new.example.org' });
   assert.equal(full.status, 400); assert.equal(full.json.error, en('dash.errors.tooManyLinks'));
@@ -416,7 +420,7 @@ test('QR code, a website: every new string is translated into every locale', asy
 });
 
 test('the picker: Oomba names only (never real names), no repeats until everyone has had a turn, away students skipped', async () => {
-  const w = world(); const T = as(w.T);
+  const w = await world(); const T = as(w.T);
   await T(`/class/${w.A.id}/dashboard`);
   const view = (await T(`/api/dash/${w.A.id}/picker`)).json;
   assert.deepEqual(view.students.map(s => s.name).sort(), [w.a1, w.a2, w.a3].map(u => u.display_name).sort());
@@ -434,11 +438,11 @@ test('the picker: Oomba names only (never real names), no repeats until everyone
   assert.equal((await T(`/api/dash/${w.A.id}/picker`, POST({ action: 'pick' }))).status, 400, 'nobody left');
   assert.equal((await T(`/api/dash/${w.A.id}/picker`, POST({ action: 'away', user: w.b1.id, on: true }))).status, 404, 'not in this class');
   // A new school day starts fresh.
-  q.run("UPDATE dash_class SET picker=json_set(picker, '$.day', '2000-01-01') WHERE class_id=?", w.A.id);
+  await qa.run("UPDATE dash_class SET picker=json_set(picker, '$.day', '2000-01-01') WHERE class_id=?", w.A.id);
   assert.deepEqual((await T(`/api/dash/${w.A.id}/picker`)).json.away, []);
   // The picker is never on a student's screen or in anything a student reads.
   await layout(w, [{ id: 'pk', type: 'picker', pin: true }]);
-  assert.deepEqual(D.pinsOf(w.A.id), []);
+  assert.deepEqual(await D.pinsOf(w.A.id), []);
   assert.doesNotMatch((await as(w.a1)(`/api/dash/${w.A.id}/live`)).text, /picker|"pick"/);
   // The widget's names come from the same list (dash-widgets.js never reads a roster name).
   assert.doesNotMatch(fs.readFileSync('public/js/dash-widgets.js', 'utf8'), /roster_name|rosterName/);
@@ -446,9 +450,9 @@ test('the picker: Oomba names only (never real names), no repeats until everyone
 });
 
 test('help queue: fixed buttons only; the teacher sees the order; a student sees only their own place', async () => {
-  const w = world(); const T = as(w.T), A1 = as(w.a1), A2 = as(w.a2), A3 = as(w.a3);
+  const w = await world(); const T = as(w.T), A1 = as(w.a1), A2 = as(w.a2), A3 = as(w.a3);
   await layout(w, [{ id: 'hq', type: 'help', pin: true }]);
-  assert.equal(D.pinsOf(w.A.id)[0].type, 'help');
+  assert.equal((await D.pinsOf(w.A.id))[0].type, 'help');
   assert.equal((await A1(`/api/dash/${w.A.id}/help`, POST({ kind: 'help' }))).json.mine.place, 1);
   await new Promise(r => setTimeout(r, 5));
   assert.equal((await A2(`/api/dash/${w.A.id}/help`, POST({ kind: 'help' }))).json.mine.place, 2);
@@ -471,10 +475,10 @@ test('help queue: fixed buttons only; the teacher sees the order; a student sees
   await A2(`/api/dash/${w.A.id}/help`, POST({ kind: 'cancel' }));
   assert.equal((await A2(`/api/dash/${w.A.id}/live`)).json.help.mine, null);
   await T(`/api/dash/${w.A.id}/help/queue`, POST({ action: 'remove', user: w.a3.id }));
-  assert.deepEqual(D.helpQueue(w.A), []);
+  assert.deepEqual(await D.helpQueue(w.A), []);
   // Yesterday's queue is not today's.
   await A1(`/api/dash/${w.A.id}/help`, POST({ kind: 'help' }));
-  q.run("UPDATE dash_help SET day='2000-01-01' WHERE class_id=?", w.A.id);
+  await qa.run("UPDATE dash_help SET day='2000-01-01' WHERE class_id=?", w.A.id);
   assert.deepEqual((await T(`/api/dash/${w.A.id}/live`)).json.help.queue, []);
   // On the projector the teacher's widget hides names (CSS: .dash-projector .dw-private).
   assert.match(fs.readFileSync('public/css/dash.css', 'utf8'), /\.dash-projector \.dw-private\{display:none!important\}/);
@@ -482,11 +486,11 @@ test('help queue: fixed buttons only; the teacher sees the order; a student sees
 });
 
 test('quick checks: a push to students, taps only, totals for the teacher, nobody else\'s answers for students, names on the teacher\'s tap only', async () => {
-  const w = world(); const T = as(w.T), A1 = as(w.a1), A2 = as(w.a2);
+  const w = await world(); const T = as(w.T), A1 = as(w.a1), A2 = as(w.a2);
   await T(`/class/${w.A.id}/dashboard`);
   // The first visit's Morning start pins class jobs, whose crew (classmates' Oomba names) students see by design; follow
   // Quiet work (nothing pinned) so what a student's live answer holds is the check's alone.
-  D.useLayout(w.T, w.A, D.layoutsOf(w.A.id, w.T.id).find(l => l.name === 'Quiet work').id);
+  await D.useLayout(w.T, w.A, (await D.layoutsOf(w.A.id, w.T.id)).find(l => l.name === 'Quiet work').id);
   assert.equal((await T(`/api/dash/${w.A.id}/checks`, POST({ kind: 'essay' }))).status, 400);
   assert.equal((await T(`/api/dash/${w.A.id}/checks`, POST({ kind: 'choice', options: ['only one', '  '] }))).status, 400, 'a choice check needs two choices');
   const r = await T(`/api/dash/${w.A.id}/checks`, POST({ kind: 'choice', question: 'Which is bigger?', options: ['1/2', '1/3', '‮evil', 'x'.repeat(90), 'e', 'f', 'g', 'h'] }));
@@ -534,22 +538,22 @@ test('quick checks: a push to students, taps only, totals for the teacher, nobod
   assert.equal((await T(`/api/dash/${w.A.id}/pushes`, POST({ kind: 'check', ref: id2 }))).status, 400);
   // Kept for the day only, unless saved.
   await T(`/api/dash/${w.A.id}/checks/${id}/save`, POST({ saved: true }));
-  q.run("UPDATE dash_checks SET day='2000-01-01' WHERE class_id=?", w.A.id);
+  await qa.run("UPDATE dash_checks SET day='2000-01-01' WHERE class_id=?", w.A.id);
   await T(`/api/dash/${w.A.id}/checks`, POST({ kind: 'scale' }));
-  const left = q.all('SELECT id FROM dash_checks WHERE class_id=?', w.A.id).map(x => x.id);
+  const left = (await qa.all('SELECT id FROM dash_checks WHERE class_id=?', w.A.id)).map(x => x.id);
   assert.ok(left.includes(id) && !left.includes(id2), 'the unsaved check of an earlier day is gone, the saved one stays');
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_answers WHERE check_id=?', id2).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_answers WHERE check_id=?', id2)).n, 0);
   const saved = (await T(`/api/dash/${w.A.id}/checks/saved`)).json.checks;
   assert.deepEqual(saved.map(c => [c.id, c.tally.slice(0, 2)]), [[id, [2, 1]]]);
 });
 
 test('Oomba tiles: only games every student can open and the class\'s open lessons; no prices or plan words', async () => {
-  const w = world();
-  const g = publicGame(w.T, 'Number Line Hop');
-  const priv = publicGame(w.T, 'Teacher draft', 'private');
-  const cl = openLesson(w, 'Fractions on a line');
+  const w = await world();
+  const g = await publicGame(w.T, 'Number Line Hop');
+  const priv = await publicGame(w.T, 'Teacher draft', 'private');
+  const cl = await openLesson(w, 'Fractions on a line');
   await layout(w, [{ id: 'tl', type: 'tiles', s: { tiles: [{ kind: 'game', ref: g.id }, { kind: 'game', ref: priv.id }, { kind: 'lesson', ref: cl.id }, { kind: 'lesson', ref: 'nope' }] }, pin: true }]);
-  const pin = D.pinsOf(w.A.id)[0];
+  const pin = (await D.pinsOf(w.A.id))[0];
   const refs = pin.s.tiles.map(x => `${x.kind}:${x.ref}`).join(',');
   const r = await as(w.a1)(`/api/dash/${w.A.id}/tiles?refs=${encodeURIComponent(refs)}`);
   assert.equal(r.status, 200);
@@ -565,11 +569,11 @@ test('safety: student screens and the projector carry no prices, plans or real n
   assert.deepEqual(outside, [], 'nothing left the server: no AI, no upload, nothing about students');
 });
 async function safetyChecks() {
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'tp', type: 'timer', pin: true }, { id: 'hq', type: 'help', pin: true }, { id: 'sc', type: 'schedule', s: { periods: [{ name: 'Reading', start: '08:30', end: '09:15' }] }, pin: true },
     { id: 'ck', type: 'check' }, { id: 'pk', type: 'picker' }, { id: 'nz', type: 'noise' }, { id: 'qq', type: 'qr' }]);
   await as(w.a1)(`/api/dash/${w.A.id}/help`, POST({ kind: 'help' }));
-  D.createCheck(w.T, w.A, { kind: 'fist', question: 'How sure are you?' });
+  await D.createCheck(w.T, w.A, { kind: 'fist', question: 'How sure are you?' });
   const money = /\$\s?\d|€\s?\d|£\s?\d|\/plans|upgrade|free trial|Teacher plan|School plan|pricing|\bPro\b/i;
   for (const who of [w.a1, w.a2]) {
     const page = (await as(who)(`/class/${w.A.id}/dashboard`)).text, live = (await as(who)(`/api/dash/${w.A.id}/live`)).text;
@@ -603,7 +607,7 @@ async function safetyChecks() {
 }
 
 test('ending a quick check\'s push in "Sent today" ends the check: no answer card left on student screens', async () => {
-  const w = world(); const T = as(w.T), A1 = as(w.a1);
+  const w = await world(); const T = as(w.T), A1 = as(w.a1);
   await T(`/class/${w.A.id}/dashboard`);
   const id = (await T(`/api/dash/${w.A.id}/checks`, POST({ kind: 'thumbs', question: 'Ready?' }))).json.check;
   const p = (await A1(`/api/dash/${w.A.id}/live`)).json.pushes.find(x => x.kind === 'check');
@@ -616,16 +620,16 @@ test('ending a quick check\'s push in "Sent today" ends the check: no answer car
 });
 
 test('account deletion forgets a student\'s place in help queues, their check answers and picker marks', async () => {
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'hq', type: 'help', pin: true }]);
-  D.helpAsk(w.a1, w.A, 'help');
-  const id = D.createCheck(w.T, w.A, { kind: 'thumbs' }).check;
-  D.answerCheck(w.a1, w.A, id, 0);
-  D.pickerAction(w.T, w.A, { action: 'away', user: w.a1.id, on: true });
+  await D.helpAsk(w.a1, w.A, 'help');
+  const id = (await D.createCheck(w.T, w.A, { kind: 'thumbs' })).check;
+  await D.answerCheck(w.a1, w.A, id, 0);
+  await D.pickerAction(w.T, w.A, { action: 'away', user: w.a1.id, on: true });
   await D.forgetUser(w.a1.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_help WHERE user_id=?', w.a1.id).n, 0);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_answers WHERE user_id=?', w.a1.id).n, 0);
-  assert.ok(!D.classState(w.A.id).picker.includes(w.a1.id));
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_help WHERE user_id=?', w.a1.id)).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_answers WHERE user_id=?', w.a1.id)).n, 0);
+  assert.ok(!(await D.classState(w.A.id)).picker.includes(w.a1.id));
 });
 
 test('every stage 2 string is translated into every locale', async () => {
@@ -717,20 +721,20 @@ test('several countdowns in one card: the list is cleaned on the server, old sin
   assert.deepEqual(c({ label: '', date: '', time: '08:00' }).events, [], 'an untouched old countdown is an empty list');
   assert.deepEqual(c({ label: 'Old', date: '2026-12-04', events: [{ label: 'New', date: '2026-12-05' }] }).events.map(e => e.label), ['New'], 'the list wins over old keys');
   // Old shape in the database: the teacher's layout and the pinned copy on student screens read it as a list of one.
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'cd', type: 'countdown', s: { events: [] }, pin: true }]);
-  const l = D.layoutsOf(w.A.id, w.T.id)[0];
+  const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
   const old = [{ id: 'cd', type: 'countdown', x: 0, y: 0, w: 4, h: 3, s: { label: 'Science fair', date: '2026-12-04', time: '09:30' }, pin: true }];
-  q.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify(old), l.id);
-  q.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify(old.map(({ pin, ...x }) => x)), w.A.id);
+  await qa.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify(old), l.id);
+  await qa.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify(old.map(({ pin, ...x }) => x)), w.A.id);
   const want = [{ label: 'Science fair', date: '2026-12-04', time: '09:30' }];
-  assert.deepEqual(D.getLayout(l.id).widgets[0].s, { events: want });
+  assert.deepEqual((await D.getLayout(l.id)).widgets[0].s, { events: want });
   assert.deepEqual((await as(w.a1)(`/api/dash/${w.A.id}/pins`)).json.pins[0].s, { events: want });
   const page = await as(w.T)(`/class/${w.A.id}/dashboard`);
   assert.equal(page.status, 200); assert.match(page.text, /Science fair/); assert.match(page.text, /"s":\{"events":\[\{"label":"Science fair"/); assert.doesNotMatch(page.text, /"s":\{"label":"Science fair"/, 'the page gets the list, not the old shape');
   // Saved again from the browser, it is stored as the list; a student's screen can't hold a countdown of its own.
-  await layout(w, D.getLayout(l.id).widgets);
-  assert.deepEqual(JSON.parse(q.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id).widgets)[0].s, { events: want });
+  await layout(w, (await D.getLayout(l.id)).widgets);
+  assert.deepEqual(JSON.parse((await qa.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets)[0].s, { events: want });
   assert.equal(D.canAdd(D.widgetType('countdown'), 'student'), false); assert.ok(D.canPin(D.widgetType('countdown')));
   const mine = await as(w.a1)(`/api/dash/${w.A.id}/me`, POST({ widgets: [{ id: 'mycd', type: 'countdown', x: 0, y: 0, w: 4, h: 3, s: { events: [{ label: 'Party at mine', date: '2026-12-04' }] } }] }));
   assert.equal(mine.status, 200); assert.deepEqual(mine.json.state.widgets, []);
@@ -760,41 +764,41 @@ test('several countdowns in one card: the list is cleaned on the server, old sin
 });
 
 test('symbols, traffic light and scoreboard the teacher taps reach student screens when pinned; dice and groups never do; a stickers widget is dropped', async () => {
-  const w = world(); const T = as(w.T);
+  const w = await world(); const T = as(w.T);
   await layout(w, [{ id: 'sy', type: 'symbols', s: { mode: 'silent' }, pin: true }, { id: 'tl', type: 'light', s: { color: 'red', red: 'Eyes on me' }, pin: true },
     { id: 'sb', type: 'score', s: { teams: 'Comets\nRockets', scores: [2, 5] }, pin: true }, { id: 'st', type: 'stickers', s: { stamps: [{ e: 3, x: 50, y: 50 }] }, pin: true },
     { id: 'dc', type: 'dice', pin: true }, { id: 'gr', type: 'groups', pin: true }, { id: 'rn', type: 'random', pin: true }]);
   const pins = (await as(w.a1)(`/api/dash/${w.A.id}/pins`)).json.pins;
   assert.deepEqual(pins.map(p => p.type), ['symbols', 'light', 'score']);
   // An old emoji stickers widget (no sticker from the library) is dropped, never stored.
-  assert.ok(!D.layoutsOf(w.A.id, w.T.id)[0].widgets.some(x => x.type === 'stickers'));
+  assert.ok(!(await D.layoutsOf(w.A.id, w.T.id))[0].widgets.some(x => x.type === 'stickers'));
   assert.equal(pins.find(p => p.type === 'light').s.red, 'Eyes on me');
   assert.deepEqual(pins.find(p => p.type === 'score').s.scores, [2, 5]);
   // A student can add dice and a random number to their own screen, but not a scoreboard or a light.
   await as(w.a1)(`/api/dash/${w.A.id}/me`, POST({ widgets: [{ id: 'd1', type: 'dice' }, { id: 'r1', type: 'random' }, { id: 's1', type: 'score' }, { id: 'l1', type: 'light' }, { id: 'g1', type: 'groups' }] }));
-  assert.deepEqual(D.studentState(w.A.id, w.a1.id).widgets.map(x => x.type), ['dice', 'random']);
+  assert.deepEqual((await D.studentState(w.A.id, w.a1.id)).widgets.map(x => x.type), ['dice', 'random']);
 });
 
 test('a stored stickers widget (from before it was removed) is dropped when read: layouts, pins and student screens keep loading with nothing else lost', async () => {
-  const w = world(); const T = as(w.T), A1 = as(w.a1);
+  const w = await world(); const T = as(w.T), A1 = as(w.a1);
   const l = await layout(w, [{ id: 'cl', type: 'clock' }, { id: 'sb', type: 'score', x: 4, s: { teams: 'Comets\nRockets', scores: [2, 5] }, pin: true },
     { id: 'tl', type: 'light', y: 4, s: { color: 'red', red: 'Eyes on me' }, pin: true }]);
-  const kept = D.getLayout(l.id).widgets, keptPins = D.pinsOf(w.A.id);
+  const kept = (await D.getLayout(l.id)).widgets, keptPins = await D.pinsOf(w.A.id);
   assert.deepEqual(keptPins.map(p => p.id), ['sb', 'tl']);
   // As it was stored before the removal: a pinned stickers widget in the layout, the class's pins and a student's screen.
   const old = { id: 'st', type: 'stickers', x: 0, y: 6, w: 4, h: 3, s: { stamps: [{ e: 3, x: 50, y: 50 }] }, pin: true };
   const { pin, ...oldPin } = old;
-  q.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([kept[0], old, ...kept.slice(1)]), l.id);
-  q.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify([keptPins[0], oldPin, ...keptPins.slice(1)]), w.A.id);
+  await qa.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([kept[0], old, ...kept.slice(1)]), l.id);
+  await qa.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify([keptPins[0], oldPin, ...keptPins.slice(1)]), w.A.id);
   const dice = { id: 'd1', type: 'dice', x: 0, y: 2, w: 3, h: 3, s: { count: 2 } };
-  q.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
+  await qa.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
     JSON.stringify([dice, { ...oldPin, id: 'st2' }]), JSON.stringify({ st: { x: 6, y: 0, w: 4, h: 3 }, sb: { x: 0, y: 6, w: 5, h: 3 } }), JSON.stringify({ kind: 'color', id: 'mint' }), Date.now());
   // Read back: the stickers widget is gone, everything else exactly as it was.
-  assert.deepEqual(D.getLayout(l.id).widgets, kept);
-  assert.deepEqual(D.layoutsOf(w.A.id, w.T.id)[0].widgets, kept);
-  assert.deepEqual(D.pinsOf(w.A.id), keptPins);
-  assert.deepEqual(D.studentState(w.A.id, w.a1.id).widgets, [dice]);
-  assert.deepEqual(D.studentState(w.A.id, w.a1.id).bg, { kind: 'color', id: 'mint' });
+  assert.deepEqual((await D.getLayout(l.id)).widgets, kept);
+  assert.deepEqual((await D.layoutsOf(w.A.id, w.T.id))[0].widgets, kept);
+  assert.deepEqual(await D.pinsOf(w.A.id), keptPins);
+  assert.deepEqual((await D.studentState(w.A.id, w.a1.id)).widgets, [dice]);
+  assert.deepEqual((await D.studentState(w.A.id, w.a1.id)).bg, { kind: 'color', id: 'mint' });
   // Both screens and the API load.
   for (const who of [T, A1]) {
     const r = await who(`/class/${w.A.id}/dashboard`); assert.equal(r.status, 200);
@@ -807,14 +811,14 @@ test('a stored stickers widget (from before it was removed) is dropped when read
   // A student who moves the pinned widgets (the old stickers one among them) saves fine; only the real pins keep a place.
   const r = await A1(`/api/dash/${w.A.id}/me`, POST({ pins: { st: { x: 6, y: 0, w: 4, h: 3 }, sb: { x: 0, y: 6, w: 5, h: 3 } } }));
   assert.equal(r.status, 200, r.text);
-  assert.deepEqual(D.studentState(w.A.id, w.a1.id).pins, { sb: { x: 0, y: 6, w: 5, h: 3 } });
-  assert.deepEqual(D.studentState(w.A.id, w.a1.id).widgets, [dice]);
+  assert.deepEqual((await D.studentState(w.A.id, w.a1.id)).pins, { sb: { x: 0, y: 6, w: 5, h: 3 } });
+  assert.deepEqual((await D.studentState(w.A.id, w.a1.id)).widgets, [dice]);
   // The teacher saves the layout as it loaded: everything else kept, the stickers widget gone from storage too.
-  const again = await T(`/api/dash/${w.A.id}/layouts/${l.id}`, POST({ widgets: D.getLayout(l.id).widgets }));
+  const again = await T(`/api/dash/${w.A.id}/layouts/${l.id}`, POST({ widgets: (await D.getLayout(l.id)).widgets }));
   assert.equal(again.status, 200, again.text);
   assert.deepEqual(again.json.layout.widgets, kept);
-  assert.doesNotMatch(q.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id).widgets, /stickers/);
-  assert.doesNotMatch(D.classState(w.A.id).pins, /stickers/);
+  assert.doesNotMatch((await qa.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets, /stickers/);
+  assert.doesNotMatch((await D.classState(w.A.id)).pins, /stickers/);
 });
 
 test('the spinner wheel: names on the slices only when they are readable, else numbers; neighbouring slices never share a colour; the colours keep AA contrast', () => {

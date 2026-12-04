@@ -14,7 +14,7 @@ process.env.BRB_DATA_DIR = DATA;
 export const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 export const db = await import('../../server/db.js');
-export const { q } = db;
+export const { q, qa } = db;
 export const auth = await import('../../server/auth.js');
 export const S = await import('../../server/services/schools.js');
 export const L = await import('../../server/services/lessons.js');
@@ -42,29 +42,33 @@ export const liveHtml = (extra = '', { quiz = false, lobby = true } = {}) => `<!
 <script src="/vendor/oomba-kit/1.1.0/packs/live.js" integrity="${PACK_HASH}" crossorigin="anonymous"></script>
 <script>const live = Oomba.live; live.ready({ lobby: ${lobby}, quiz: ${quiz}, words: ['pick', 'red-gem', 'item', 'say', 'add_me_on_snap'] }); live.on('start', () => {}); live.score(1); ${extra}</script>`;
 
-export const boss = auth.createUser({ username: 'LiveBoss', password: 'secret123', role: 'admin' });
-export const school = S.createSchool(boss, { name: 'Live Oak' }).school;
-export const teacher = S.createSchoolAccount(boss, school.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user;
-export const teacher2 = S.createSchoolAccount(boss, school.id, { rosterName: 'Tom Teacher', role: 'teacher' }).user;
-export const cls = S.createClass(teacher, school.id, { name: 'Tia 6A' }).class;
-export const cls2 = S.createClass(teacher2, school.id, { name: 'Tom 6B' }).class;
-export const mia = S.createSchoolAccount(teacher, school.id, { rosterName: 'Mia Pupil' }).user; S.addToClass(teacher, cls.id, mia.id);
-export const leo = S.createSchoolAccount(teacher, school.id, { rosterName: 'Leo Pupil' }).user; S.addToClass(teacher, cls.id, leo.id);
-export const zed = S.createSchoolAccount(teacher2, school.id, { rosterName: 'Zed Pupil' }).user; S.addToClass(teacher2, cls2.id, zed.id);
-export const kid = auth.createUser({ username: 'LiveKid', password: 'secret123' });
-export const mum = auth.createUser({ username: 'LiveMum', password: 'a-long-password-1', accountType: 'grownup' });
+export const boss = await auth.createUser({ username: 'LiveBoss', password: 'secret123', role: 'admin' });
+export const school = (await S.createSchool(boss, { name: 'Live Oak' })).school;
+export const teacher = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user;
+export const teacher2 = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Tom Teacher', role: 'teacher' })).user;
+export const cls = (await S.createClass(teacher, school.id, { name: 'Tia 6A' })).class;
+export const cls2 = (await S.createClass(teacher2, school.id, { name: 'Tom 6B' })).class;
+export const mia = (await S.createSchoolAccount(teacher, school.id, { rosterName: 'Mia Pupil' })).user; await S.addToClass(teacher, cls.id, mia.id);
+export const leo = (await S.createSchoolAccount(teacher, school.id, { rosterName: 'Leo Pupil' })).user; await S.addToClass(teacher, cls.id, leo.id);
+export const zed = (await S.createSchoolAccount(teacher2, school.id, { rosterName: 'Zed Pupil' })).user; await S.addToClass(teacher2, cls2.id, zed.id);
+export const kid = await auth.createUser({ username: 'LiveKid', password: 'secret123' });
+export const mum = await auth.createUser({ username: 'LiveMum', password: 'a-long-password-1', accountType: 'grownup' });
 // The teachers' welcome above may already have made the team's account (services/team.js teamUser).
-export const official = auth.getUserByName('OombaAcademy') || auth.createUser({ username: 'OombaAcademy', password: 'secret123' });
+export const official = (await auth.getUserByName('OombaAcademy')) || (await auth.createUser({ username: 'OombaAcademy', password: 'secret123' }));
 
 /** A published game with this HTML. */
-export function publish(owner, html, { visibility = 'public', source = 'studio', slug = null, title = 'G' } = {}) {
-  const g = games.createGame(owner.id, { title, source, slug });
-  const v = games.addVersion(g.id, html, { createdBy: owner.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility=?, published_version_id=?, current_version_id=? WHERE id=?", visibility, v.id, v.id, g.id);
-  return games.getGame(g.id);
+export async function publish(
+  owner,
+  html,
+  { visibility = 'public', source = 'studio', slug = null, title = 'G' } = {}
+) {
+  const g = await games.createGame(owner.id, { title, source, slug });
+  const v = await games.addVersion(g.id, html, { createdBy: owner.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility=?, published_version_id=?, current_version_id=? WHERE id=?", visibility, v.id, v.id, g.id);
+  return await games.getGame(g.id);
 }
-export const questRace = publish(official, liveHtml("live.on('question', q => live.quiz.answer(0));", { quiz: true }), { source: 'seed', slug: 'quest-race', title: 'Quest Race' });
-export const battle = publish(official, liveHtml("live.quiz.answer(0);", { quiz: true }), { source: 'seed', slug: 'question-battle', title: 'Question Battle' });
+export const questRace = await publish(official, liveHtml("live.on('question', q => live.quiz.answer(0));", { quiz: true }), { source: 'seed', slug: 'quest-race', title: 'Quest Race' });
+export const battle = await publish(official, liveHtml("live.quiz.answer(0);", { quiz: true }), { source: 'seed', slug: 'question-battle', title: 'Question Battle' });
 
 let server;
 export const ctx = { base: '', port: 0 };
@@ -76,13 +80,13 @@ test.before(async () => {
   ctx.port = server.address().port; ctx.base = `http://127.0.0.1:${ctx.port}`;
 });
 const clients = [];
-test.after(async () => { for (const c of clients) { try { c.terminate(); } catch { /* gone */ } } LSock.drainLive(); LS._reset(); server.closeAllConnections(); server.close(); fs.rmSync(DATA, { recursive: true, force: true }); });
+test.after(async () => { for (const c of clients) { try { c.terminate(); } catch { /* gone */ } } await LSock.drainLive(); LS._reset(); server.closeAllConnections(); server.close(); fs.rmSync(DATA, { recursive: true, force: true }); });
 
-export const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+export const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 /** fetch with an optional user (signed in) and JSON. -> { status, text, json, headers, ms } */
 export async function call(path, { method = 'GET', body, user = null, cookie = null, headers = {} } = {}) {
   const h = { ...headers };
-  if (user) h.cookie = cookieFor(user.id); else if (cookie) h.cookie = cookie;
+  if (user) h.cookie = await cookieFor(user.id); else if (cookie) h.cookie = cookie;
   if (body !== undefined) h['content-type'] = 'application/json';
   const t0 = Date.now();
   const r = await fetch(ctx.base + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
@@ -118,14 +122,14 @@ export function socket({ cookie = null, origin = 'own', path = '/api/live/ws' } 
 }
 
 /** A session made by host (through the service). */
-export function open(host, opts) {
-  const r = LS.createSession(host, opts);
+export async function open(host, opts) {
+  const r = await LS.createSession(host, opts);
   if (!r.ok) throw new Error(`session refused: ${r.code}`);
   return r.session;
 }
 /** The host connected: -> socket client with its wel. */
 export async function hostSocket(s, host) {
-  const c = socket({ cookie: cookieFor(host.id) });
+  const c = socket({ cookie: await cookieFor(host.id) });
   c.wel = await c.hello(LS.hostToken(s));
   return c;
 }
@@ -133,7 +137,7 @@ export async function hostSocket(s, host) {
 export async function player(s, user = null, body = {}) {
   const join = await call('/api/live/join', { method: 'POST', body: { code: s.code, ...body }, user });
   if (join.status !== 200) throw new Error(`join ${join.status} ${join.text}`);
-  const c = socket({ cookie: user ? cookieFor(user.id) : null });
+  const c = socket({ cookie: user ? await cookieFor(user.id) : null });
   c.wel = await c.hello(join.json.tok);
   c.join = join.json;
   return c;

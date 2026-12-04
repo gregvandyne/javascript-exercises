@@ -16,7 +16,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const SC = await import('../../server/services/schools.js');
@@ -30,9 +30,9 @@ test.before(async () => { server = createApp().listen(0); server.keepAliveTimeou
 test.after(async () => { server.close(); await fake.close(); });
 test.beforeEach(() => { config.stripeApiKey = 'rk_test_fake'; resetLimits(); });
 
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function get(u, path, { lang } = {}) {
-  const cookie = [u ? cookieFor(u.id) : '', lang ? `lang=${lang}` : ''].filter(Boolean).join('; ');
+  const cookie = [u ? await cookieFor(u.id) : '', lang ? `lang=${lang}` : ''].filter(Boolean).join('; ');
   const r = await fetch(base + path, { headers: cookie ? { cookie } : {}, redirect: 'manual' });
   const raw = await r.text();
   // Icons are pictures now (docs/decisions.md "Icons: Fluent Emoji 3D"); read each one as the emoji it stands for.
@@ -44,17 +44,17 @@ const topbar = s => (/<header class="topbar[^"]*">[\s\S]*?<\/header>/.exec(s) ||
 const hrefs = (s, cls) => [...s.matchAll(new RegExp(`class="${cls}" href="([^"]+)"`, 'g'))].map(m => m[1]);
 
 // ---------------------------------------------------------------- one person per role
-const boss = auth.createUser({ username: 'RolesBoss', password: 'boss-password-1', role: 'admin' });
-const oak = SC.createSchool(boss, { name: 'Roles Oak School' }).school;
-const elm = SC.createSchool(boss, { name: 'Roles Elm School' }).school;
-const head = SC.createSchoolAccount(boss, oak.id, { rosterName: 'Mrs Head', role: 'admin' }).user;
-const teacher = SC.createSchoolAccount(head, oak.id, { rosterName: 'Mr Teach', role: 'teacher' }).user;
-const pupil = SC.createSchoolAccount(head, oak.id, { rosterName: 'Pupil One' }).user;          // a school account
-const ownKid = auth.createUser({ username: 'RolesOwnKid', password: 'rainbow-77' });            // own account, in a school
-SC.addMember(head, oak.id, ownKid.id, 'student');
-const kid = auth.createUser({ username: 'SnapKid', password: 'rainbow-77', avatar: '🦊', color: '#2f6bff' });
-const mum = auth.createUser({ username: 'RolesMum', password: 'a-long-password-1', accountType: 'grownup' }); F.ensureFamily(mum);
-const guest = auth.createGuest();
+const boss = await auth.createUser({ username: 'RolesBoss', password: 'boss-password-1', role: 'admin' });
+const oak = (await SC.createSchool(boss, { name: 'Roles Oak School' })).school;
+const elm = (await SC.createSchool(boss, { name: 'Roles Elm School' })).school;
+const head = (await SC.createSchoolAccount(boss, oak.id, { rosterName: 'Mrs Head', role: 'admin' })).user;
+const teacher = (await SC.createSchoolAccount(head, oak.id, { rosterName: 'Mr Teach', role: 'teacher' })).user;
+const pupil = (await SC.createSchoolAccount(head, oak.id, { rosterName: 'Pupil One' })).user;          // a school account
+const ownKid = await auth.createUser({ username: 'RolesOwnKid', password: 'rainbow-77' });            // own account, in a school
+await SC.addMember(head, oak.id, ownKid.id, 'student');
+const kid = await auth.createUser({ username: 'SnapKid', password: 'rainbow-77', avatar: '🦊', color: '#2f6bff' });
+const mum = await auth.createUser({ username: 'RolesMum', password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(mum);
+const guest = await auth.createGuest();
 
 // Learn is always /learn ('/' shows the same page to those who land on it: signed out, kids, the platform admin); Read is
 // /read (grown-ups too: they read, nothing is stored for them); Search is the top bar's field for everyone, never a tab; Live (hosting) only while Oomba Live is on (it is).
@@ -88,12 +88,12 @@ const playOf = role => (LANDS[role] ? '/learn' : '/');
 // Figures and the Manipulatives are free for every teacher since 29 Nov).
 const off = list => list.filter(h => h !== '/plans');
 
-test('shellFor: every role\'s tab keys, in order, the same with paid-plan pages on and off; never Plans or School', () => {
+test('shellFor: every role\'s tab keys, in order, the same with paid-plan pages on and off; never Plans or School', async () => {
   const req = {};
   for (const on of [true, false]) {
     if (!on) config.stripeApiKey = '';
     for (const [role, u] of PEOPLE) {
-      const s = shellFor(u, req);
+      const s = await shellFor(u, req);
       assert.equal(s.role, role, u ? u.username : 'signed out');
       assert.deepEqual(s.tabs.map(([k]) => k), KEYS[role], `${role}, plans ${on ? 'on' : 'off'}`);
       for (const k of ['plans', 'school']) assert.ok(!s.tabs.some(([x]) => x === k) && !s.top.some(([x]) => x === k), `${role}: no ${k} in either bar`);
@@ -101,11 +101,11 @@ test('shellFor: every role\'s tab keys, in order, the same with paid-plan pages 
   }
   // Plans off: Classroom · Teaching tools · Me for teachers and school admins (docs/decisions.md "Teaching tools holds
   // Build and My library"; no Live: "Live activities start in the Hub"); five for everyone else, as with plans on (above).
-  assert.equal(shellFor(mum, req).tabs.length, 5); assert.equal(shellFor(head, req).tabs.length, 3); assert.equal(shellFor(teacher, req).tabs.length, 3);
-  assert.equal(shellFor(pupil, req).tabs.length, 3); assert.equal(shellFor(kid, req).tabs.length, 3); assert.equal(shellFor(null, req).tabs.length, 5);
-  assert.equal(shellFor(boss, req).tabs.length, 5);
+  assert.equal((await shellFor(mum, req)).tabs.length, 5); assert.equal((await shellFor(head, req)).tabs.length, 3); assert.equal((await shellFor(teacher, req)).tabs.length, 3);
+  assert.equal((await shellFor(pupil, req)).tabs.length, 3); assert.equal((await shellFor(kid, req)).tabs.length, 3); assert.equal((await shellFor(null, req)).tabs.length, 5);
+  assert.equal((await shellFor(boss, req)).tabs.length, 5);
   // Search is never a tab: it is the top bar's field (and round button) for everyone.
-  for (const [role, u] of PEOPLE) assert.ok(!shellFor(u, req).tabs.some(([k]) => k === 'search') && !shellFor(u, req).top.some(([k]) => k === 'search'), role);
+  for (const [role, u] of PEOPLE) assert.ok(!(await shellFor(u, req)).tabs.some(([k]) => k === 'search') && !(await shellFor(u, req)).top.some(([k]) => k === 'search'), role);
 });
 
 test('every role\'s phone tab bar and desktop top bar on the page, plans on and off; search in every top bar', async () => {
@@ -129,12 +129,12 @@ test('every role\'s phone tab bar and desktop top bar on the page, plans on and 
 test('the kid\'s and the student\'s bars: Home · Study tools · Me, big labelled tabs, no search, no account menu, no Join', async () => {
   // A new kid's first sign-in brings the team's automatic welcome (services/team.js): one unread message, counted on Me
   // (Friends is under Me now).
-  const official = auth.getUserByName(auth.OFFICIAL);
+  const official = await auth.getUserByName(auth.OFFICIAL);
   await get(kid, '/home');
-  const unread = q.all('SELECT from_id FROM chat_messages WHERE to_id=? AND read_at IS NULL', kid.id);
+  const unread = await qa.all('SELECT from_id FROM chat_messages WHERE to_id=? AND read_at IS NULL', kid.id);
   assert.deepEqual(unread.map(m => m.from_id), [official.id], 'the team\'s welcome is the kid\'s only unread message');
   assert.match(tabbar((await get(kid, '/home')).text), /href="\/me" [^>]*>[\s\S]*?<span class="tab-t">Me<\/span><span class="badge" aria-label="1 new">1<\/span>/);
-  q.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND read_at IS NULL', Date.now(), kid.id);
+  await qa.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND read_at IS NULL', Date.now(), kid.id);
   for (const u of [kid, pupil]) {
     const got = await get(u, '/home'), page = got.text;
     assert.equal(got.status, 200, u.username);
@@ -156,7 +156,7 @@ test('\'/\' per role: Learn for the signed out, guests, kids and the platform ad
     const r = await get(u, '/');
     if (LANDS[role]) {
       assert.equal(r.status, 302, role); assert.equal(r.location, LANDS[role], role);
-      const raw = await fetch(base + '/', { headers: { cookie: cookieFor(u.id) }, redirect: 'manual' });
+      const raw = await fetch(base + '/', { headers: { cookie: await cookieFor(u.id) }, redirect: 'manual' });
       assert.match(raw.headers.get('cache-control') || '', /no-store/, `${role}: a redirect is never cached`);
       assert.match(raw.headers.get('cache-control') || '', /private/, role);
     } else {
@@ -183,8 +183,8 @@ test('\'/\' per role: Learn for the signed out, guests, kids and the platform ad
   const { homeFor } = await import('../../server/routes/auth.js');
   const { landingFor } = await import('../../server/views/layout.js');
   // (A school admin whose school is still to set up signs in to its setup page first: that is under /school too.)
-  for (const [role, u] of PEOPLE) if (u && !u.is_guest && role !== 'admin') assert.ok(homeFor(u) === (landingFor(u) || '/') || (role === 'schoolAdmin' && homeFor(u).startsWith('/school/')), role);
-  assert.equal(homeFor(boss), '/admin', 'the platform admin still signs in to /admin');
+  for (const [role, u] of PEOPLE) if (u && !u.is_guest && role !== 'admin') assert.ok((await homeFor(u)) === ((await landingFor(u)) || '/') || (role === 'schoolAdmin' && (await homeFor(u)).startsWith('/school/')), role);
+  assert.equal(await homeFor(boss), '/admin', 'the platform admin still signs in to /admin');
 });
 
 test('the avatar: signed in it opens the account menu (Me, or Account for a grown-up, first); signed out it is Sign in', async () => {
@@ -243,16 +243,16 @@ test('labels: the new words in English and in a translated language, and their t
 test('the current tab: Learn on the game pages, search and /learn, Read on the library, Classroom, Class, Live, Family, Account, and Me on School', async () => {
   const cur = s => [...tabbar(s).matchAll(/class="tab" href="([^"]+)" aria-current="page"/g)].map(m => m[1]);
   const curTop = s => [...topnav(s).matchAll(/class="navlink" href="([^"]+)" aria-current="page"/g)].map(m => m[1]);
-  const s0 = shellFor(mum, {});
+  const s0 = await shellFor(mum, {});
   for (const a of ['home', 'play', 'search', 'learn']) assert.equal(currentTab(s0, a), 'learn', a);
   assert.equal(currentTab(s0, 'family'), 'family');
   // Students and kids: the activity, reading and class pages are under Home, the Builder's under Study tools.
-  for (const a of ['home', 'play', 'search', 'learn', 'read', 'classes']) assert.equal(currentTab(shellFor(kid, {}), a), 'home', `a kid: ${a}`);
-  for (const a of ['build', 'stories']) assert.equal(currentTab(shellFor(pupil, {}), a), 'study', `a student: ${a}`);
-  assert.equal(currentTab(shellFor(pupil, {}), 'friends'), 'me');
-  assert.equal(currentTab(shellFor(teacher, {}), 'classes'), 'classroom'); assert.equal(currentTab(shellFor(teacher, {}), 'live'), 'classroom', 'hosting is Classroom: no Live tab');
-  assert.equal(currentTab(shellFor(pupil, {}), 'classes'), 'home');
-  assert.equal(currentTab(shellFor(boss, {}), 'classes'), 'schools', 'the Classes area is Schools for the platform admin');
+  for (const a of ['home', 'play', 'search', 'learn', 'read', 'classes']) assert.equal(currentTab(await shellFor(kid, {}), a), 'home', `a kid: ${a}`);
+  for (const a of ['build', 'stories']) assert.equal(currentTab(await shellFor(pupil, {}), a), 'study', `a student: ${a}`);
+  assert.equal(currentTab(await shellFor(pupil, {}), 'friends'), 'me');
+  assert.equal(currentTab(await shellFor(teacher, {}), 'classes'), 'classroom'); assert.equal(currentTab(await shellFor(teacher, {}), 'live'), 'classroom', 'hosting is Classroom: no Live tab');
+  assert.equal(currentTab(await shellFor(pupil, {}), 'classes'), 'home');
+  assert.equal(currentTab(await shellFor(boss, {}), 'classes'), 'schools', 'the Classes area is Schools for the platform admin');
   assert.deepEqual(cur((await get(kid, '/learn')).text), ['/home']);
   assert.deepEqual(cur((await get(kid, '/search')).text), ['/home'], 'a search is browsing the activities: Home');
   // Read: the Story Library's shelf and its books (/library/<id> stays the book's address).
@@ -280,7 +280,7 @@ test('the current tab: Learn on the game pages, search and /learn, Read on the l
   assert.deepEqual(cur((await get(teacher, '/live/sets')).text), ['/teach'], 'a live page is Classroom: no Live tab');
   assert.deepEqual(cur((await get(teacher, '/tools')).text), ['/tools'], 'staff: Build is in Teaching tools');
   assert.ok(!/class="navlink" href="\/(?:learn|play|read)"/.test(topnav((await get(teacher, '/teach')).text)), 'no Learn or Read in a teacher\'s top bar');
-  assert.deepEqual(shellFor(teacher, {}).tabs.map(([k]) => k).filter(k => ['learn', 'read', 'play'].includes(k)), [], 'staff bars unchanged: neither');
+  assert.deepEqual((await shellFor(teacher, {})).tabs.map(([k]) => k).filter(k => ['learn', 'read', 'play'].includes(k)), [], 'staff bars unchanged: neither');
   const sch = (await get(head, `/school/${oak.slug}`)).text;
   assert.deepEqual(cur(sch), ['/me'], 'a school admin on their school: Me (School is in its menu)');
   assert.match(sch, /<a href="\/school" aria-current="page"><span class="theme-ico" aria-hidden="true">🏛️<\/span><span>My school<\/span><\/a>/);
@@ -292,18 +292,18 @@ test('the current tab: Learn on the game pages, search and /learn, Read on the l
 });
 
 test('staff have no Friends tab and no friend requests (only unread Oomba team messages count on Me); students and kids count theirs on Me', async () => {
-  const pal = auth.createUser({ username: 'RolesPal', password: 'rainbow-77' });
-  for (const u of [teacher, kid, ownKid]) q.run("INSERT OR IGNORE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?, 'pending', ?)", pal.id, u.id, Date.now());
+  const pal = await auth.createUser({ username: 'RolesPal', password: 'rainbow-77' });
+  for (const u of [teacher, kid, ownKid]) await qa.run("INSERT OR IGNORE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?, 'pending', ?)", pal.id, u.id, Date.now());
   // The team's welcomes (services/team.js) are read, so the badges count the friend request alone.
-  for (const u of [teacher, kid, ownKid]) q.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND read_at IS NULL', Date.now(), u.id);
+  for (const u of [teacher, kid, ownKid]) await qa.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND read_at IS NULL', Date.now(), u.id);
   const t = tabbar((await get(teacher, '/learn')).text);
   assert.doesNotMatch(t, /href="\/friends"/);
   assert.doesNotMatch(t, /href="\/me" [^>]*>[\s\S]*?class="badge"/, 'a friend request row for a staff account (it should not exist) lights no badge');
   assert.doesNotMatch(tabbar((await get(boss, '/learn')).text) + topnav((await get(boss, '/learn')).text), /href="\/friends"/, 'the platform admin has no Friends tab either');
   const team = await import('../../server/services/team.js');
-  q.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES ('rolesteam1',?,?,'A note','team','ok',?)", team.teamUser().id, teacher.id, Date.now());
+  await qa.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES ('rolesteam1',?,?,'A note','team','ok',?)", (await team.teamUser()).id, teacher.id, Date.now());
   assert.match(tabbar((await get(teacher, '/learn')).text), /href="\/me" [^>]*>[\s\S]*?<span class="badge" aria-label="[^"]*">1<\/span><\/a>/, 'an unread message from the Oomba team is the teacher\'s Me badge');
-  q.run("DELETE FROM chat_messages WHERE id='rolesteam1'");
+  await qa.run("DELETE FROM chat_messages WHERE id='rolesteam1'");
   const st = (await get(ownKid, '/learn')).text;
   assert.doesNotMatch(tabbar(st), /href="\/friends"/, 'a student has no Friends tab');
   assert.match(tabbar(st), /href="\/me" [^>]*>[\s\S]*?<span class="badge" aria-label="[^"]*">1<\/span><\/a>/, 'the student\'s Me tab has the badge');
@@ -311,18 +311,18 @@ test('staff have no Friends tab and no friend requests (only unread Oomba team m
   const k = tabbar((await get(kid, '/home')).text);
   assert.doesNotMatch(k, /href="\/friends"/, 'a kid has no Friends tab either');
   assert.match(k, /href="\/me" [^>]*>[\s\S]*?<span class="badge" aria-label="[^"]*">1<\/span><\/a>/, 'the kid\'s Me tab has the badge');
-  q.run('DELETE FROM friends WHERE user_id=?', pal.id);
+  await qa.run('DELETE FROM friends WHERE user_id=?', pal.id);
 });
 
 test('/school: one school -> its overview (setup checklist and classes); several -> a chooser; anyone else -> 404', async () => {
   assert.equal((await get(head, '/school')).location, `/school/${oak.slug}`);
-  const both = auth.createUser({ username: 'RolesTwoSchools', password: 'a-long-password-1' });
-  assert.ok(SC.addMember(boss, oak.id, both.id, 'admin').ok); assert.ok(SC.addMember(boss, elm.id, both.id, 'admin').ok);
+  const both = await auth.createUser({ username: 'RolesTwoSchools', password: 'a-long-password-1' });
+  assert.ok((await SC.addMember(boss, oak.id, both.id, 'admin')).ok); assert.ok((await SC.addMember(boss, elm.id, both.id, 'admin')).ok);
   const two = await get(both, '/school');
   assert.equal(two.status, 200);
   assert.match(two.text, new RegExp(`href="/school/${oak.slug}"`)); assert.match(two.text, new RegExp(`href="/school/${elm.slug}"`));
   assert.deepEqual([...tabbar(two.text).matchAll(/href="([^"]+)" aria-current="page"/g)].map(m => m[1]), ['/me']);
-  SC.removeMember(boss, elm.id, both.id); SC.removeMember(boss, oak.id, both.id);
+  await SC.removeMember(boss, elm.id, both.id); await SC.removeMember(boss, oak.id, both.id);
   for (const u of [teacher, pupil, kid, boss]) assert.equal((await get(u, '/school')).status, 404, u.username);
   assert.equal((await get(mum, '/school')).status, 404);
   assert.match((await get(null, '/school')).location || '', /^\/login/);
@@ -343,9 +343,9 @@ test('footer and notices: a grown-up\'s language and password links go to their 
   const foot = s => (/<footer class="foot">[\s\S]*?<\/footer>/.exec(s) || [''])[0];
   assert.match(foot((await get(mum, '/learn')).text), /href="\/family\/account#language"/);
   assert.match(foot((await get(kid, '/home')).text), /href="\/me\/settings#language"/);
-  q.run('UPDATE users SET password_short=1 WHERE id=?', mum.id);
+  await qa.run('UPDATE users SET password_short=1 WHERE id=?', mum.id);
   assert.match((await get(mum, '/learn')).text, /href="\/family\/account#password"/);
-  q.run('UPDATE users SET password_short=0 WHERE id=?', mum.id);
+  await qa.run('UPDATE users SET password_short=0 WHERE id=?', mum.id);
 });
 
 // docs/decisions.md "A quieter top bar": the owner's "too busy" header. The theme menu, School and Plans left the bars;
@@ -406,9 +406,9 @@ test('a quieter top bar: no theme menu, School or Plans in any role\'s bars; the
   }
   assert.doesNotMatch(foot((await get(mum, '/learn')).text), /foot-theme|href="\/plans"/, 'signed in: the theme and Plans are in the account menu');
   // The chosen theme is ticked in the menu.
-  const dark = await fetch(base + '/learn', { headers: { cookie: `${cookieFor(teacher.id)}; theme=dark` } });
+  const dark = await fetch(base + '/learn', { headers: { cookie: `${await cookieFor(teacher.id)}; theme=dark` } });
   assert.match(menu(await dark.text()), /data-theme-choice="dark" data-label="Theme: Dark" title="Dark" aria-current="true">/, 'a teacher: Dark is on in the switch');
-  const darkMum = await fetch(base + '/learn', { headers: { cookie: `${cookieFor(mum.id)}; theme=dark` } });
+  const darkMum = await fetch(base + '/learn', { headers: { cookie: `${await cookieFor(mum.id)}; theme=dark` } });
   assert.match(menu(deicon(await darkMum.text())), /data-theme-choice="dark" data-label="Theme: Dark" aria-current="true"><span class="lang-check" aria-hidden="true">✓<\/span>/, 'a grown-up: Dark is ticked');
   // Paid-plan pages off: no Plans anywhere, the theme stays.
   config.stripeApiKey = '';
@@ -457,13 +457,13 @@ test('Teaching tools (docs/decisions.md "Teaching tools holds Build and My libra
   // The Story Builder on as well: Classroom · Tools · Stories · Me.
   config.storyBuilder = true;
   try {
-    assert.deepEqual(shellFor(teacher, {}).tabs.map(([k]) => k), ['classroom', 'tools', 'stories', 'me']);
+    assert.deepEqual((await shellFor(teacher, {})).tabs.map(([k]) => k), ['classroom', 'tools', 'stories', 'me']);
     assert.match(tabbar((await get(teacher, '/teach')).text), /href="\/tools"/);
   } finally { config.storyBuilder = false; }
   // FIGURES=0: Teaching tools stays (it holds the Builder too), without the Figures card.
   config.figures = false;
   try {
-    for (const u of [teacher, head]) assert.deepEqual(shellFor(u, {}).tabs.map(([k]) => k), ['classroom', 'tools', 'me']);
+    for (const u of [teacher, head]) assert.deepEqual((await shellFor(u, {})).tabs.map(([k]) => k), ['classroom', 'tools', 'me']);
     assert.doesNotMatch((await get(teacher, '/tools')).text, /data-tool="figures"/);
   } finally { config.figures = true; }
 });
@@ -473,10 +473,10 @@ test('the Story Builder on: Stories after Build in the top bar; where a sixth ta
   config.storyBuilder = true;
   try {
     // Students and kids: Stories is a card on Study tools, never a tab (Home · Study tools · Me).
-    for (const u of [kid, pupil]) { const s = shellFor(u, {}); assert.deepEqual(s.tabs.map(([k]) => k), ['home', 'study', 'me']); assert.ok(!s.top.some(([k]) => k === 'stories')); assert.equal(s.storiesInMenu, false); }
+    for (const u of [kid, pupil]) { const s = await shellFor(u, {}); assert.deepEqual(s.tabs.map(([k]) => k), ['home', 'study', 'me']); assert.ok(!s.top.some(([k]) => k === 'stories')); assert.equal(s.storiesInMenu, false); }
     const want = { admin: ['learn', 'read', 'build', 'schools', 'me'], grownup: ['family', 'learn', 'read', 'build', 'account'] };
     for (const [role, u] of [['admin', boss], ['grownup', mum]]) {
-      const s = shellFor(u, {});
+      const s = await shellFor(u, {});
       assert.deepEqual(s.tabs.map(([k]) => k), want[role], `${role}: five tabs at most`);
       const top = s.top.map(([k]) => k);
       assert.equal(top[top.indexOf('build') + 1], 'stories', `${role}: Stories after Build in the top bar`);

@@ -73,14 +73,14 @@ const { echoable, openServerTool } = await import('../../server/builder/claude.j
 const { TOOLS, SYSTEM_PROMPT } = await import('../../server/builder/prompt.js');
 const aiBudget = await import('../../server/services/ai-budget.js');
 const runner = await import('../../server/builder/runner.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 
 const GAME = '<title>Cheetah Dash</title><style>body{margin:0}</style><canvas id="c"></canvas><script>const CONFIG = { speed: 1 }; BRB.sfx.play("jump");</script>';
 const WRITE = { type: 'tool_use', name: 'write_game', input: { notes: 'A fast cheetah', html: GAME } };
 const streamed = () => requests.filter(x => x.body.stream);
 let n = 0;
 async function turn(text, rounds, { onEvent = null } = {}) {
-  const u = auth.createUser({ username: `SearchKid${++n}`, password: 'secret1' }); const g = games.createGame(u.id, {});
+  const u = await auth.createUser({ username: `SearchKid${++n}`, password: 'secret1' }); const g = await games.createGame(u.id, {});
   script.push(...rounds);
   const before = streamed().length; const events = [];
   const r = await runTurn({ user: u, gameId: g.id, text, emit: (nm, d) => { events.push([nm, d]); if (onEvent) onEvent(nm, d, g, u); } });
@@ -88,7 +88,7 @@ async function turn(text, rounds, { onEvent = null } = {}) {
   const said = events.filter(e => e[0] === 'text').map(e => e[1].text).join('');
   return { r, events, said, calls: streamed().slice(before).map(c => c.body), g, u, rows: events.filter(e => e[0] === 'step').map(e => e[1]) };
 }
-const logRows = gameId => q.all('SELECT * FROM builder_searches WHERE game_id=? ORDER BY created_at', gameId);
+const logRows = async gameId => await qa.all('SELECT * FROM builder_searches WHERE game_id=? ORDER BY created_at', gameId);
 
 test('tool parameters: direct calls only, a per-request cap, blocked sites, never a user location; the list is well-formed', () => {
   const tool = search.WEB_SEARCH_TOOL;
@@ -130,7 +130,7 @@ test('kill switch: off -> the tools and system prompt are exactly as before; on 
 });
 
 test('a search: a "search" row with no query, chat text without links, the admin log without the user, the search paid for', async () => {
-  const spent0 = aiBudget.status().today;
+  const spent0 = (await aiBudget.status()).today;
   const r = await turn('a game about how fast cheetahs run', [
     { blocks: [
       { type: 'text', text: 'Let me check one fact. ' },
@@ -149,7 +149,7 @@ test('a search: a "search" row with no query, chat text without links, the admin
   assert.match(r.said, /Cheetahs can run about 110 km\/h/);
   assert.doesNotMatch(r.said, /wikipedia|https?:|nationalgeographic|www\./i, 'no links or site names in the chat');
   assert.doesNotMatch(JSON.stringify(r.events), /cheetah top speed/, 'the query is never sent to the page');
-  const logged = logRows(r.g.id);
+  const logged = await logRows(r.g.id);
   assert.equal(logged.length, 1);
   assert.equal(logged[0].query, 'cheetah top speed');
   assert.deepEqual(JSON.parse(logged[0].domains), ['en.wikipedia.org', 'nationalgeographic.com']);
@@ -162,7 +162,7 @@ test('a search: a "search" row with no query, chat text without links, the admin
   // The round's assistant content goes back unchanged (search blocks included).
   const sent = r.calls[1].messages.at(-2).content.map(b => b.type);
   assert.deepEqual(sent.filter(t => t !== 'text'), ['server_tool_use', 'web_search_tool_result', 'tool_use']);
-  assert.ok(aiBudget.status().today - spent0 >= 0.01, 'the search itself is paid ($0.01)');
+  assert.ok((await aiBudget.status()).today - spent0 >= 0.01, 'the search itself is paid ($0.01)');
   assert.equal(aiBudget.costOf('claude-sonnet-5-5', { server_tool_use: { web_search_requests: 3 } }), 0.03);
 });
 
@@ -174,7 +174,7 @@ test('a bad query stops the round at once: logged as flagged (personal details r
   ]);
   assert.equal(r.r.ok, true);
   assert.doesNotMatch(r.said, /SECRET FOUND TEXT/);
-  const logged = logRows(r.g.id);
+  const logged = await logRows(r.g.id);
   assert.equal(logged.length, 1); assert.equal(logged[0].flagged, 1); assert.equal(logged[0].reason, 'personal');
   assert.equal(logged[0].query, '[redacted]', 'personal details never stored');
   const retry = r.calls[1];
@@ -190,7 +190,7 @@ test('a query the word rules refuse (gambling) is stopped too; after too many th
   const bad = id => ({ blocks: [{ type: 'server_tool_use', id, query: 'casino slots jackpot' }], searches: 1 });
   const r = await turn('a fruit game', [bad('s1'), bad('s2'), bad('s3')]);
   assert.match(r.said, /couldn't look that up/);
-  assert.equal(logRows(r.g.id).filter(x => x.flagged).length, 3);
+  assert.equal((await logRows(r.g.id)).filter(x => x.flagged).length, 3);
 });
 
 test('unsuitable results: the round\'s text after the search is dropped, the log is flagged, the next turn says not to use it', async () => {
@@ -203,12 +203,12 @@ test('unsuitable results: the round\'s text after the search is dropped, the log
     [{ type: 'text', text: 'Done!' }],
   ]);
   assert.doesNotMatch(r.said, /TEXT FROM BAD RESULTS/);
-  const logged = logRows(r.g.id);
+  const logged = await logRows(r.g.id);
   assert.equal(logged[0].flagged, 1); assert.equal(logged[0].reason, 'gambling');
   const next = r.calls[1].messages.at(-1).content;
   assert.equal(next[0].type, 'tool_result');
   assert.equal(next[0].is_error, true); assert.match(next[0].content, /^Not run/);
-  assert.equal(games.listVersions(r.g.id).length, 0, 'nothing made from unsuitable results is saved');
+  assert.equal((await games.listVersions(r.g.id)).length, 0, 'nothing made from unsuitable results is saved');
   assert.ok(!r.events.some(e => e[0] === 'version'));
   assert.match(JSON.stringify(next), /not suitable for a children's game/);
   // A blocked site should never come back; if it does, the round is flagged as well.
@@ -229,7 +229,7 @@ test('the per-build cap: once reached, the next user turn says no more searches 
     { blocks: [...s('b1', 'mars'), WRITE], searches: search.SEARCHES_PER_BUILD + search.SEARCH_BACKSTOP + 1 },
   ]);
   assert.equal(r2.calls.length, 1, 'no more model calls');
-  assert.equal(games.listVersions(r2.g.id).length, 1, 'the round\'s own write still ran');
+  assert.equal((await games.listVersions(r2.g.id)).length, 1, 'the round\'s own write still ran');
   // Far past it with no tool call: the build ends with a kind word, never silently.
   const r3 = await turn('a stars game', [{ blocks: [...s('c1', 'stars'), { type: 'text', text: 'Stars shine.' }], searches: search.SEARCHES_PER_BUILD + search.SEARCH_BACKSTOP + 1 }]);
   assert.match(r3.said, /couldn't look that up/);
@@ -256,7 +256,7 @@ test('a mixed turn (a search still running beside our tool): the next user turn 
     { blocks: [{ type: 'server_tool_use', id: 'm1', query: 'octopus arms' }, WRITE] },
     [{ type: 'text', text: 'Octopuses have eight arms. ' }, { type: 'tool_use', name: 'edit_game', input: { notes: 'Eight arms', edits: [{ find: 'speed: 1', replace: 'speed: 2' }] } }],
     [{ type: 'text', text: 'Done!' }],
-  ], { onEvent: (nm, d, g, u) => { if (!added && nm === 'step' && d.key === 'write') { added = true; runner._acceptScreened(g.id, auth.getUser(u.id), 'make it purple'); } } });
+  ], { onEvent: async (nm, d, g, u) => { if (!added && nm === 'step' && d.key === 'write') { added = true; await runner._acceptScreened(g.id, await auth.getUser(u.id), 'make it purple'); } } }); // db-async: awaited (an event)
   assert.equal(r.r.ok, true, JSON.stringify(r.events.filter(e => e[0] === 'error')));
   assert.ok(openServerTool(r.calls[1].messages.at(-2).content), 'the search was left running');
   assert.deepEqual(r.calls[1].messages.at(-1).content.map(b => b.type), ['tool_result'], 'only tool results');
@@ -303,12 +303,12 @@ test('the API refuses the tool on the first request: search turns itself off and
 
 test('admin list and retention: newest first, flagged filter, rows older than 90 days go', async () => {
   const id = await search.logSearch({ turnId: 't-old', gameId: null, query: 'call me at 0123 456789', domains: ['a.org'] });
-  assert.equal(q.get('SELECT query FROM builder_searches WHERE id=?', id).query, '[redacted]');
-  q.run('UPDATE builder_searches SET created_at=? WHERE id=?', Date.now() - 91 * 864e5, id);
+  assert.equal((await qa.get('SELECT query FROM builder_searches WHERE id=?', id)).query, '[redacted]');
+  await qa.run('UPDATE builder_searches SET created_at=? WHERE id=?', Date.now() - 91 * 864e5, id);
   assert.ok((await search.listSearches({ flagged: true })).every(x => x.flagged === 1));
   assert.ok((await search.listSearches()).length >= 3);
   assert.equal(await search.forget(), 1);
-  assert.equal(q.get('SELECT COUNT(*) AS n FROM builder_searches WHERE id=?', id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) AS n FROM builder_searches WHERE id=?', id)).n, 0);
 });
 
 test('a search result that arrives in the NEXT response (mixed turn) is held, screened and logged with its real query', async () => {
@@ -319,9 +319,9 @@ test('a search result that arrives in the NEXT response (mixed turn) is held, sc
     [{ type: 'text', text: 'Done!' }],
   ]);
   assert.doesNotMatch(r.said, /TEXT FROM BAD RESULTS/);
-  const logged = logRows(r.g.id);
+  const logged = await logRows(r.g.id);
   assert.equal(logged.length, 1); assert.equal(logged[0].query, 'fast race cars'); assert.equal(logged[0].flagged, 1);
-  assert.equal(games.listVersions(r.g.id).length, 1, 'the edit made from the unsuitable result did not run');
+  assert.equal((await games.listVersions(r.g.id)).length, 1, 'the edit made from the unsuitable result did not run');
   const last = JSON.stringify(r.calls[2].messages.at(-1).content);
   assert.match(last, /Not run/); assert.match(last, /not suitable for a children's game/);
 });
@@ -334,9 +334,9 @@ test('pause_turn whose paused answer ends on a search that has not run: the cont
   ]);
   assert.match(r.said, /Let me check\./);
   assert.doesNotMatch(r.said, /PAUSED BAD TEXT/);
-  const logged = logRows(r.g.id);
+  const logged = await logRows(r.g.id);
   assert.equal(logged.length, 1); assert.equal(logged[0].query, 'whale facts'); assert.equal(logged[0].flagged, 1);
-  assert.equal(games.listVersions(r.g.id).length, 0);
+  assert.equal((await games.listVersions(r.g.id)).length, 0);
 });
 
 test('text in later rounds of a build that searched is screened: a request for personal details is never shown', async () => {
@@ -370,17 +370,17 @@ test('queries with the builder\'s own names, or a full name at a school, are sto
   assert.equal(search.screenQuery('emma lee house', search.namesOf({ username: 'Emma_Lee' })), 'personal');
   assert.equal(search.screenQuery('lemmings facts', search.namesOf({ username: 'Emma_Lee', display_name: 'Emma' })), null, 'whole words only');
   const id = await search.logSearch({ query: 'zoomkid99 favourite games', names: ['zoomkid99'] });
-  assert.equal(q.get('SELECT query FROM builder_searches WHERE id=?', id).query, '[redacted]');
+  assert.equal((await qa.get('SELECT query FROM builder_searches WHERE id=?', id)).query, '[redacted]');
   const id2 = await search.logSearch({ query: 'some odd query' });
   await search.flag([id2], 'personal');
-  assert.equal(q.get('SELECT query FROM builder_searches WHERE id=?', id2).query, '[redacted]', 'redacted when the check says personal');
+  assert.equal((await qa.get('SELECT query FROM builder_searches WHERE id=?', id2)).query, '[redacted]', 'redacted when the check says personal');
   // In a build: the builder's own username in a query stops the round, and the log never holds it.
   const me = `SearchKid${n + 1}`;
   const r = await turn('a game about me', [
     { blocks: [{ type: 'server_tool_use', id: 'nm1', query: `${me.toLowerCase()} favourite animal` }], searches: 1 },
     [WRITE], [{ type: 'text', text: 'Done!' }],
   ]);
-  const logged = logRows(r.g.id);
+  const logged = await logRows(r.g.id);
   assert.equal(logged.length, 1); assert.equal(logged[0].reason, 'personal'); assert.equal(logged[0].query, '[redacted]');
   assert.match(JSON.stringify(r.calls[1].messages.at(-1).content), /that web search was not allowed/);
 });

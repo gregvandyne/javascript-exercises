@@ -196,29 +196,29 @@ export function ctlNonceOk(s, userId, nonce) {
  * host: the user; opts: { mode: 'game'|'quest-race'|'battle', gameId, setId, starter, items, audience, classId, clId,
  * stepId, maxPlayers, replace, lang, title }. -> { ok: true, session } | { ok: false, code, sid? }
  */
-export function createSession(host, opts = {}) {
+export async function createSession(host, opts = {}) {
   if (!liveOn()) return { ok: false, code: 'off' };
   if (lifecycle.draining) return { ok: false, code: 'busy' };
-  if (!A.canHost(host)) return { ok: false, code: 'notHost' };
+  if (!(await A.canHost(host))) return { ok: false, code: 'notHost' };
   const mode = ['game', ...Object.keys(A.MODES)].includes(opts.mode) ? opts.mode : null;
   if (!mode) return { ok: false, code: 'mode' };
   // Tug of Math Live is two teams or nothing: with teams switched off on this server (LIVE_TEAMS=0) it can't run.
   if (mode === 'tug' && !teamsOn()) return { ok: false, code: 'tugTeams' };
   const audience = opts.audience || 'open';
   const classId = audience === 'class' ? String(opts.classId || '') : null;
-  const refusal = A.audienceRefusal(host, audience, { classId });
+  const refusal = await A.audienceRefusal(host, audience, { classId });
   if (refusal) return { ok: false, code: refusal };
   const old = hostSession(host.id);
   if (old && open(old)) {
     if (!opts.replace) return { ok: false, code: 'hasOpen', sid: old.id };
-    endSession(old.id, 'ended');
+    await endSession(old.id, 'ended');
   }
   if (openCount() >= config.liveMaxSessions) return { ok: false, code: 'busy' };
-  const game = mode === 'game' ? games.getGame(opts.gameId) : games.getGameBySlug(A.MODES[mode]);
-  if (mode !== 'game' && (!game || !A.isOfficial(game) || !game.published_version_id)) return { ok: false, code: 'notFound' };
-  const h = A.hostable(host, game, audience, { classId });
+  const game = mode === 'game' ? await games.getGame(opts.gameId) : await games.getGameBySlug(A.MODES[mode]);
+  if (mode !== 'game' && (!game || !(await A.isOfficial(game)) || !game.published_version_id)) return { ok: false, code: 'notFound' };
+  const h = await A.hostable(host, game, audience, { classId });
   if (!h.ok) return { ok: false, code: h.code };
-  const check = C.liveCheck(h.versionId);
+  const check = await C.liveCheck(h.versionId);
   if (!check.ready) return { ok: false, code: 'notReady', issue: check.issues[0] || null };
   // Quiz modes, and games that declare quiz:true, need a question set (not the built-in game modes: Tug of Math Live).
   const quiz = (mode !== 'game' && !A.GAME_MODES.has(mode)) || check.quiz;
@@ -228,15 +228,15 @@ export function createSession(host, opts = {}) {
     // when none is given), never a question set.
     const own = A.OWN_QUESTIONS.has(mode);
     const ownStarter = own ? (opts.starter && String(opts.starter).startsWith(`${mode}:`) ? opts.starter : mode === 'wyr' ? 'wyr:mix:10:15' : 'atlas:world:easy:find:10:20') : null;
-    const loaded = own ? Q.loadItems(host, { starter: ownStarter, lang: opts.lang, trusted: opts.trusted || null })
-      : Q.loadItems(host, { setId: opts.setId, starter: opts.starter, items: opts.items, lang: opts.lang });
+    const loaded = own ? await Q.loadItems(host, { starter: ownStarter, lang: opts.lang, trusted: opts.trusted || null })
+      : await Q.loadItems(host, { setId: opts.setId, starter: opts.starter, items: opts.items, lang: opts.lang });
     if (!loaded.ok) return { ok: false, code: loaded.code };
     items = loaded.items; setId = loaded.setId || null;
   }
   // A class lesson step this run counts for: only a game step of this very game, in this class.
   let clId = null, stepId = null;
   if (audience === 'class' && opts.clId && opts.stepId) {
-    const cl = L.getClassLesson(String(opts.clId)), step = L.getStep(String(opts.stepId));
+    const cl = await L.getClassLesson(String(opts.clId)), step = await L.getStep(String(opts.stepId));
     if (cl && step && cl.class_id === classId && step.lesson_id === cl.lesson_id && step.kind === 'game' && step.game_id === game.id) { clId = cl.id; stepId = step.id; }
   }
   const t = now();
@@ -251,7 +251,7 @@ export function createSession(host, opts = {}) {
     // too, and players see nicknames only (docs/decisions.md "Live games start in the Hub")
     shared: false,
     createdAt: t, endsAt: t + config.liveHours * 3600e3, startedAt: null, endedAt: null, why: null,
-    audience, nameMode: A.nameMode(host, audience, classId), mode, quiz, official: !!h.official,
+    audience, nameMode: await A.nameMode(host, audience, classId), mode, quiz, official: !!h.official,
     gameId: game.id, versionId: h.versionId, setId, classId, clId, stepId,
     title: String(opts.title || game.title || '').slice(0, 80), lobbyByGame: !!check.lobby,
     cfg: { presence: { bounds: 100, maxSpeed: 12 }, maxScorePerSec: 1000, lobby: !!check.lobby, quiz: !!check.quiz, hostView: !!check.hostView, threeD: !!check.threeD, twoD: !!check.twoD },
@@ -265,11 +265,11 @@ export function createSession(host, opts = {}) {
     allItems: items, lang: opts.lang || 'en', teams: T.initial(), dash: null, eyes: false, eyesPaused: false, actAt: {}, again: null,
   };
   // The game settings extend the existing s.settings ({ maxPlayers, locked, autoLock }; late join = !autoLock).
-  s.host.tier = A.controlTier(s, host) || 'full';
-  s.names.set(host.id, A.adultName(s, host));
+  s.host.tier = (await A.controlTier(s, host)) || 'full';
+  s.names.set(host.id, await A.adultName(s, host));
   // How many players this game is made for (docs/live-capacity.md): the room never seats more.
   s.capacity = A.capacityFor({ mode: mode === 'game' ? null : mode, slug: game.slug, declared: check.maxPlayers });
-  s.settings = ST.initial({ maxPlayers: A.maxPlayersFor(host, audience, opts.maxPlayers, s.capacity), locked: false, autoLock: audience === 'open' }, audience, s.nameMode, opts.settings);
+  s.settings = ST.initial({ maxPlayers: await A.maxPlayersFor(host, audience, opts.maxPlayers, s.capacity), locked: false, autoLock: audience === 'open' }, audience, s.nameMode, opts.settings);
   // A team setup carried in (the landing's teams row, play again) and a plan (a rematch, a saved class run).
   // Tug of Math Live: always Blue Whales against Red Foxes by average (a plan still places a class's players).
   if (mode === 'tug') { TG.init(s, opts.starter); T.fromSetup(s, TUG.TEAMS, opts.plan || null); }
@@ -344,19 +344,19 @@ export function broadcastRoster(s) {
  * Take a seat. user: the signed-in account (null for a guest); opts: { asGuest, useMine, lang }.
  * -> { ok: true, seat, token, again } | { ok: false, code: 'ended'|'locked'|'full'|'signIn'|'notMember'|'removed'|'takenDown' }
  */
-export function join(s, user, { asGuest = false, useMine = false, lang = 'en' } = {}) {
+export async function join(s, user, { asGuest = false, useMine = false, lang = 'en' } = {}) {
   if (!open(s)) return { ok: false, code: 'ended' };
   // A removed account stays removed, even when it asks to play as a guest (its own sign-in is still on the request).
   if (user && !user.is_guest && s.banned.has(user.id)) return { ok: false, code: 'removed' };
   const u = user && !user.is_guest && !user.banned && !(asGuest && (s.audience === 'open' || s.shared)) ? user : null;
-  const ok = A.joinCheck(s, u);
+  const ok = await A.joinCheck(s, u);
   if (!ok.ok) return ok;
   if (u && s.banned.has(u.id)) return { ok: false, code: 'removed' };
   if (u && s.byUser.has(u.id)) {
     const seat = s.seats.get(s.byUser.get(u.id));
     if (seat) { seat.lang = lang; return { ok: true, seat, token: seatToken(s, seat), again: true }; }
   }
-  if (!A.seatCanView(s, u)) return { ok: false, code: 'takenDown' };
+  if (!(await A.seatCanView(s, u))) return { ok: false, code: 'takenDown' };
   // A signed-in player whose seat was freed (offline more than 60 s) gets that seat back, score and all: one seat per
   // account per session, so results and the gradebook never see them twice. Not when the room is locked or full.
   const back = u && s.gone ? s.gone.findIndex(x => x.userId === u.id) : -1;
@@ -368,7 +368,7 @@ export function join(s, user, { asGuest = false, useMine = false, lang = 'en' } 
     s.seats.set(seat.no, seat); s.byUser.set(u.id, seat.no);
     if (s.race && !s.race.has(seat.no)) s.race.set(seat.no, { prog: 0, gems: 0 });
     s.lastActive = now();
-    seated(s, seat);
+    await seated(s, seat);
     return { ok: true, seat, token: seatToken(s, seat), again: true };
   }
   if (s.settings.locked) return { ok: false, code: 'locked' };
@@ -389,15 +389,15 @@ export function join(s, user, { asGuest = false, useMine = false, lang = 'en' } 
   if (u) s.byUser.set(u.id, no);
   if (s.race) s.race.set(no, { prog: 0, gems: 0 });
   s.lastActive = t;
-  seated(s, seat);
+  await seated(s, seat);
   return { ok: true, seat, token: seatToken(s, seat), again: false };
 }
 /** A seat was taken (or taken back): saved support (class rooms, LIVE_SAVE_SUPPORT), its team, and everyone told. */
-function seated(s, seat) {
+async function seated(s, seat) {
   if (!seat.acc && seat.userId) {
     const kept = s.accByUser && s.accByUser.get(seat.userId);
     if (kept) s.accByUser.delete(seat.userId);
-    seat.acc = kept || savedSupport(s, seat.userId);
+    seat.acc = kept || (await savedSupport(s, seat.userId));
   }
   if (T.isOn(s)) T.place(s, seat);
   broadcastSeat(s, 'pj', seat);
@@ -409,19 +409,24 @@ function seated(s, seat) {
 // ---------------------------------------------------------------- support (accommodations; private to the seat)
 /** Support may be saved per class student only in class rooms, with LIVE_SAVE_SUPPORT on (legal-review item 42). */
 export const supportSaveOn = s => !!config.liveSaveSupport && s.audience === 'class' && !!s.classId;
-function savedSupport(s, userId) {
+async function savedSupport(s, userId) {
   if (!supportSaveOn(s)) return null;
-  const r = R.supportRow(s.classId, userId);
+  const r = await R.supportRow(s.classId, userId);
   return r && (r.extra_time > 100 || r.read_aloud || r.simple) ? { time: P.EXTRA_TIME.includes(r.extra_time) ? r.extra_time : 100, read: !!r.read_aloud, simple: !!r.simple, saved: true } : null;
 }
 /** The host sets a seat's support: { time: 100|150|200, read, simple }, save: remember it for the class; by: who set
  *  it (the host or a full-tier co-host). -> bool */
-export function setSupport(s, seat, { time = 100, read = false, simple = false, save = false } = {}, by = null) {
+export async function setSupport(
+  s,
+  seat,
+  { time = 100, read = false, simple = false, save = false } = {},
+  by = null
+) {
   if (!seat) return false;
   const acc = { time: P.EXTRA_TIME.includes(time) ? time : 100, read: !!read, simple: !!simple, saved: false };
   const any = acc.time > 100 || acc.read || acc.simple;
-  if (save && supportSaveOn(s) && seat.userId && S.classMember(s.classId, seat.userId)?.role === 'student') {
-    acc.saved = R.saveSupport(s.classId, seat.userId, acc, by || s.host.userId);
+  if (save && supportSaveOn(s) && seat.userId && (await S.classMember(s.classId, seat.userId))?.role === 'student') {
+    acc.saved = await R.saveSupport(s.classId, seat.userId, acc, by || s.host.userId);
   } else if (seat.acc && seat.acc.saved && supportSaveOn(s)) acc.saved = any;
   seat.acc = any ? acc : null;
   // Only the seat itself (PRIVATE: its page never relays it into the game frame) and the dashboard.
@@ -457,20 +462,20 @@ export function seatFor(s, tok) {
 }
 
 /** Remove a seat (the host's Remove): banned by nonce and account, told, closed. */
-export function kick(s, no) {
+export async function kick(s, no) {
   const seat = s.seats.get(no);
   if (!seat) return false;
   s.banned.add(seat.nonce);
   if (seat.userId) s.banned.add(seat.userId);
   seat.removed = true;
   if (seat.conn) { sendTo(seat.conn, { t: 'bye', why: 'removed' }); closeConn(seat.conn, 4403); seat.conn = null; }
-  freeSeat(s, seat, { keepSummary: true });
+  await freeSeat(s, seat, { keepSummary: true });
   hooks.log('info', 'live seat removed', { sid: s.id, seat: no });
   return true;
 }
 
 /** A seat leaves the session: its number and score stay in the summary (left: true). */
-function freeSeat(s, seat, { keepSummary = true } = {}) {
+async function freeSeat(s, seat, { keepSummary = true } = {}) {
   s.seats.delete(seat.no);
   if (seat.userId && s.byUser.get(seat.userId) === seat.no) s.byUser.delete(seat.userId);
   s.nicksUsed.delete(seat.nick);
@@ -486,7 +491,7 @@ function freeSeat(s, seat, { keepSummary = true } = {}) {
   if (T.isOn(s) && open(s)) broadcast(s, T.tmsMsg(s));
   toDash(s, D.dpMsg(s));
   checkBarrier(s);
-  if (open(s)) Q.maybeAllAnswered(s, io);
+  if (open(s)) await Q.maybeAllAnswered(s, io);
   // Doodle Hoot Live: a drawer who left ends their turn (the page is wiped everywhere)
   if (open(s) && s.doodle) DG.left(s, io, seat);
 }
@@ -578,10 +583,10 @@ export function attachSeat(s, seat, conn) {
   broadcastSeat(s, 'pu', seat, { except: seat.no });
   toDash(s, D.dpMsg(s));
 }
-export function detachSeat(s, seat, conn) {
+export async function detachSeat(s, seat, conn) {
   if (!seat || seat.conn !== conn) return;
   seat.conn = null; seat.leftAt = now(); seat.ready = false;
-  if (open(s)) { broadcastSeat(s, 'pu', seat); toDash(s, D.dpMsg(s)); checkBarrier(s); Q.maybeAllAnswered(s, io); if (s.doodle) DG.dropped(s, io, seat); }
+  if (open(s)) { broadcastSeat(s, 'pu', seat); toDash(s, D.dpMsg(s)); checkBarrier(s); await Q.maybeAllAnswered(s, io); if (s.doodle) DG.dropped(s, io, seat); }
 }
 /**
  * The projector connected (view 'projector'), or a controller's dashboard (view 'dash': attachDash). userId: the
@@ -725,13 +730,13 @@ function presence(s, userId) {
       if (s.host.away) { s.host.away = false; recordAct(s, userId, 'back'); }
     } else if (!s.host.goneAt) {
       s.host.goneAt = now();
-      if (s.cohosts.size && cohostOn()) { s.host.away = true; recordAct(s, userId, 'away'); setTimer(s, 'handoff', hooks.handoffMs, () => handoff(s)); }
+      if (s.cohosts.size && cohostOn()) { s.host.away = true; recordAct(s, userId, 'away'); setTimer(s, 'handoff', hooks.handoffMs, async () => await handoff(s)); }
     }
   } else {
     const c = s.cohosts.get(userId);
     if (c) c.goneAt = on ? 0 : c.goneAt || now();
     // a co-host came while the host was already away: the grace counts from when the host left
-    if (on && c && s.host.goneAt && !s.timers.handoff && cohostOn()) setTimer(s, 'handoff', Math.max(0, hooks.handoffMs - (now() - s.host.goneAt)), () => handoff(s));
+    if (on && c && s.host.goneAt && !s.timers.handoff && cohostOn()) setTimer(s, 'handoff', Math.max(0, hooks.handoffMs - (now() - s.host.goneAt)), async () => await handoff(s));
   }
   if (anyController(s)) s.ctlGoneAt = 0; else if (!s.ctlGoneAt) s.ctlGoneAt = now();
   sendCh(s);
@@ -751,9 +756,9 @@ function rewelcome(s, userId) {
  * (a limited one loses dp, sup, who answered and support at once). Co-hosts no longer eligible -> null (the caller
  * drops them); the host keeps the host role, at their live tier when they still have one. -> the tier now, or null.
  */
-export function retier(s, userId) {
+export async function retier(s, userId) {
   if (!s || !userId) return null;
-  const t = A.controlTier(s, getUser(userId));
+  const t = await A.controlTier(s, await getUser(userId));
   if (s.host.userId === userId) {
     if (t && t !== s.host.tier) { s.host.tier = t; rewelcome(s, userId); sendCh(s); }
     return s.host.tier;
@@ -780,17 +785,17 @@ export function dropCohost(s, userId) {
  * old nonce (their open page reconnects as a co-host), if still eligible. The tier stays with each person; s.owner never
  * changes. -> bool
  */
-export function promote(s, userId, why = 'handoff') {
+export async function promote(s, userId, why = 'handoff') {
   const c = s.cohosts.get(userId);
   if (!c || !open(s)) return false;
   const old = s.host, formerId = old.userId;
   s.cohosts.delete(userId);
-  const formerTier = A.controlTier(s, getUser(formerId));
+  const formerTier = await A.controlTier(s, await getUser(formerId));
   const formerDash = s.dash;
   if (formerTier) s.cohosts.set(formerId, { userId: formerId, nonce: old.nonce, tier: formerTier, since: now(), dash: formerDash, goneAt: formerDash ? 0 : now(), lang: old.lang });
   else if (formerDash) { sendTo(formerDash, { t: 'bye', why: 'cohostOff' }); closeConn(formerDash, 4403); }
   // the new host's tier as their access is now (a tier frozen at accept may have fallen since)
-  s.host = { ...old, userId, nonce: c.nonce, tier: A.controlTier(s, getUser(userId)) || 'limited', lang: c.lang || old.lang, goneAt: 0, away: false };
+  s.host = { ...old, userId, nonce: c.nonce, tier: (await A.controlTier(s, await getUser(userId))) || 'limited', lang: c.lang || old.lang, goneAt: 0, away: false };
   s.dash = c.dash; s.dashBuckets = P.buckets(hooks.now);
   if (!formerTier && s.host.conn && s.projBy === formerId) { sendTo(s.host.conn, { t: 'bye', why: 'cohostOff' }); closeConn(s.host.conn, 4403); s.host.conn = null; s.projBy = null; }
   if (hostOpen.get(formerId) === s.id) hostOpen.delete(formerId);
@@ -798,7 +803,7 @@ export function promote(s, userId, why = 'handoff') {
   clearTimer(s, 'handoff');
   if (!hostPresent(s)) s.host.goneAt = now();
   recordAct(s, userId, 'host', { other: formerId });
-  try { audit(userId, 'live.cohost.host', s.id, { other: formerId, why }); } catch { /* the audit is a record, not a gate */ }
+  try { await audit(userId, 'live.cohost.host', s.id, { other: formerId, why }); } catch { /* the audit is a record, not a gate */ }
   hooks.log('info', 'live host handed over', { sid: s.id, why, to: refOf(s, userId) });
   rewelcome(s, userId); rewelcome(s, formerId);
   sendCh(s);
@@ -807,33 +812,33 @@ export function promote(s, userId, why = 'handoff') {
 /** The host has been gone hooks.handoffMs: the longest-standing co-host who is connected, still eligible and not the
  *  host of another open session becomes host. None: nothing changes (the session runs on while any controller is
  *  connected). -> bool */
-export function handoff(s) {
+export async function handoff(s) {
   if (!open(s) || hostPresent(s) || !cohostOn()) return false;
   const cands = [...s.cohosts.values()].filter(c => connected(s, c.userId)).sort((a, b) => a.since - b.since);
   for (const c of cands) {
-    if (!A.controlTier(s, getUser(c.userId))) continue;
+    if (!(await A.controlTier(s, await getUser(c.userId)))) continue;
     const other = hostSession(c.userId);
     if (other && other !== s && open(other)) continue;
-    return promote(s, c.userId, 'handoff');
+    return await promote(s, c.userId, 'handoff');
   }
   return false;
 }
 /** A hello's controller credential: { ok: true } or { ok: false, why: 'notHost' | 'cohostOff' }. The signed-in
  *  account must be the token's, and the nonce the host's or that account's co-host nonce. */
-export function controllerFor(s, tok, u) {
+export async function controllerFor(s, tok, u) {
   if (!s || !tok || !u || tok.u !== u.id) return { ok: false, why: 'notHost' };
-  if (s.host.userId === u.id && s.host.nonce === tok.k) { if (cohostOn() && s.cohostEver) retier(s, u.id); return { ok: true }; }
+  if (s.host.userId === u.id && s.host.nonce === tok.k) { if (cohostOn() && s.cohostEver) await retier(s, u.id); return { ok: true }; }
   const c = cohostOn() && s.cohosts.get(u.id);
   if (c && c.nonce === tok.k) {
-    if (!retier(s, u.id)) { dropCohost(s, u.id); sendCh(s); return { ok: false, why: 'cohostOff' }; }
+    if (!(await retier(s, u.id))) { dropCohost(s, u.id); sendCh(s); return { ok: false, why: 'cohostOff' }; }
     return { ok: true };
   }
   return { ok: false, why: tok.r === 'c' && cohostOn() ? 'cohostOff' : 'notHost' };
 }
 
 // The way the quiz module talks to devices (no import cycle).
-const io = { broadcast, toSeat, toHost, toHosts, toDash, toPlayers, sendTo, toProjector: (s, msg) => toProjector(s, msg), teamScores: s => teamScores(s), now, setPhase: (s, phase, extra) => setPhase(s, phase, extra), end: (s, why) => endSession(s.id, why), raceList: s => raceList(s), boardChanged: s => boardChanged(s),
-  leaderboard: s => leaderboard(s), publish: (s, patch) => publish(s, patch), projectorState: (s, patch) => projectorState(s, patch), voted: (s, c, answers) => wyrVoted(s, c, answers), countryName };
+const io = { broadcast, toSeat, toHost, toHosts, toDash, toPlayers, sendTo, toProjector: (s, msg) => toProjector(s, msg), teamScores: s => teamScores(s), now, setPhase: (s, phase, extra) => setPhase(s, phase, extra), end: async (s, why) => await endSession(s.id, why), raceList: s => raceList(s), boardChanged: s => boardChanged(s),
+  leaderboard: s => leaderboard(s), publish: (s, patch) => publish(s, patch), projectorState: (s, patch) => projectorState(s, patch), voted: async (s, c, answers) => await wyrVoted(s, c, answers), countryName };
 
 /** Platform-made shared state (Atlas Quest Live's flag and region, Would You Rather Live's all-time split): merged into
  *  s.state and sent to every device and the projector, like the Brain Board. Only fixed codes and numbers. */
@@ -853,17 +858,17 @@ function projectorState(s, patch) {
  * then everyone sees the split of everyone on Oomba (shared state wyr: { i, a, b, n }; a and b are percentages, only
  * from POLLS.MIN_SHOWN votes on).
  */
-function wyrVoted(s, c, answers) {
+async function wyrVoted(s, c, answers) {
   if (!c.wyr || !POLLS.ITEM.test(c.wyr)) return;
   let tot = null;
   try {
-    const g = games.getGameBySlug(POLL_SLUG);
+    const g = await games.getGameBySlug(POLL_SLUG);
     if (!g) return;
     for (const [no, a] of answers) {
       const seat = s.seats.get(no);
-      if (seat && seat.userId && (a.c === 0 || a.c === 1)) POLLS.vote(g.id, seat.userId, c.wyr, a.c, 0);
+      if (seat && seat.userId && (a.c === 0 || a.c === 1)) await POLLS.vote(g.id, seat.userId, c.wyr, a.c, 0);
     }
-    tot = POLLS.totals(g.id, c.wyr);
+    tot = await POLLS.totals(g.id, c.wyr);
   } catch (e) { hooks.log('warn', 'live poll failed', { sid: s.id, error: e.message }); return; }
   const n = tot.total, a = n ? Math.round(tot.a * 100 / n) : 0;
   publish(s, { wyr: n >= POLLS.MIN_SHOWN ? { i: c.i, a, b: 100 - a, n } : { i: c.i, n } });
@@ -880,7 +885,7 @@ function publishBoard(s) {
 /** After a reveal or a skip: show the board again; a cleared board ends by itself after a moment for the podium. */
 function boardChanged(s) {
   publishBoard(s);
-  if (s.board && !B.remaining(s)) setTimer(s, 'boardEnd', B.END_MS, () => { if (open(s) && s.phase === 'between') endSession(s.id, 'ended'); });
+  if (s.board && !B.remaining(s)) setTimer(s, 'boardEnd', B.END_MS, async () => { if (open(s) && s.phase === 'between') await endSession(s.id, 'ended'); });
 }
 /** A tile picked (from the projector's game, or by the player whose turn it is): flip it, count down, ask. */
 export function boardPick(s, ci, r, seatNo = 0) {
@@ -894,7 +899,13 @@ export function boardTurns(s, on) { if (!B.setTurns(s, on)) return false; publis
 
 // ---------------------------------------------------------------- phases
 function clearTimer(s, k) { if (s.timers[k]) { clearTimeout(s.timers[k]); s.timers[k] = null; } }
-function setTimer(s, k, ms, fn) { clearTimer(s, k); s.timers[k] = setTimeout(() => { s.timers[k] = null; try { fn(); } catch (e) { hooks.log('error', 'live timer failed', { sid: s.id, error: e.message }); } }, ms); s.timers[k].unref?.(); }
+// fn may return a promise: a failure is logged the same way.
+function setTimer(s, k, ms, fn) {
+  clearTimer(s, k);
+  const failed = e => hooks.log('error', 'live timer failed', { sid: s.id, error: e && e.message });
+  s.timers[k] = setTimeout(() => { s.timers[k] = null; try { Promise.resolve(fn()).catch(failed); } catch (e) { failed(e); } }, ms);
+  s.timers[k].unref?.();
+}
 
 export function setPhase(s, phase, extra = {}) {
   const was = s.phase;
@@ -918,14 +929,14 @@ function countdown(s) {
   clearTimer(s, 'loading');
   const at = now() + hooks.countdownMs;
   setPhase(s, 'countdown', { at });
-  setTimer(s, 'countdown', hooks.countdownMs, () => play(s));
+  setTimer(s, 'countdown', hooks.countdownMs, async () => await play(s));
 }
-function play(s) {
+async function play(s) {
   if (s.phase !== 'countdown') return;
   s.round++;
   // Brain Board: the picked tile's question; with nothing picked (the first countdown), the board.
-  if (s.board) { const i = B.opening(s); if (i >= 0) Q.ask(s, io, i); else { setPhase(s, 'between'); publishBoard(s); } }
-  else if (s.quiz) Q.ask(s, io, s.qz ? s.qz.i + 1 : 0);
+  if (s.board) { const i = B.opening(s); if (i >= 0) await Q.ask(s, io, i); else { setPhase(s, 'between'); publishBoard(s); } }
+  else if (s.quiz) await Q.ask(s, io, s.qz ? s.qz.i + 1 : 0);
   else { setPhase(s, 'playing', { at: now() }); if (s.tug) TG.start(s, io); if (s.doodle) DG.start(s, io); }
   // Eyes up while the game moved into play (raised in the lobby, loading, the countdown or between questions): the
   // round opens paused, so no clock runs behind the cover; lowering eyes (or Resume) starts it.
@@ -992,11 +1003,11 @@ function actFields(s, a, m) {
  * hooks.conflictMs of the last change (nak conflict). next/skip carry the seq they were pressed at: a stale one (a
  * double tap, or two adults pressing at once) is ignored.
  */
-export function hostAction(s, a, m = {}, actor = null) {
+export async function hostAction(s, a, m = {}, actor = null) {
   if (!open(s)) return false;
   const who = actor || { userId: s.host.userId, role: 'host', tier: s.host.tier, conn: null };
   // support: the actor's tier as it is now (not as it was when they accepted)
-  if (a === 'acc' && actor && cohostOn() && s.cohostEver) who.tier = retier(s, who.userId) || null;
+  if (a === 'acc' && actor && cohostOn() && s.cohostEver) who.tier = (await retier(s, who.userId)) || null;
   if (a === 'acc' && who.tier !== 'full') { nak(s, who, a, 'notAllowed'); return false; }
   if (a === 'end' && who.role !== 'host' && m.sure !== 1) return false;
   const fam = FAMILY[a];
@@ -1029,7 +1040,7 @@ export function hostAction(s, a, m = {}, actor = null) {
   const before = { phase: s.phase, eyes: s.eyes };
   // the end is recorded first: the run (and its log) is saved inside it
   if (a === 'end') recordAct(s, who.userId, 'end');
-  const ok = doAction(s, a, m, who);
+  const ok = await doAction(s, a, m, who);
   if (!ok) return false;
   if (ACTION_GAP[a]) (s.actBy || (s.actBy = {}))[a] = who.userId;
   if (a === 'time' && s.qz && s.qz.cur) s.lastTime = { i: s.qz.cur.i, by: who.userId, at: now() };
@@ -1044,7 +1055,7 @@ export function hostAction(s, a, m = {}, actor = null) {
   else if (a !== 'end') recordAct(s, who.userId, a, f);
   return true;
 }
-function doAction(s, a, { n = null, at = null, ...m } = {}, who = null) {
+async function doAction(s, a, { n = null, at = null, ...m } = {}, who = null) {
   if (!open(s)) return false;
   s.lastActive = now();
   if (ACTION_GAP[a]) {
@@ -1064,7 +1075,7 @@ function doAction(s, a, { n = null, at = null, ...m } = {}, who = null) {
       if (T.isOn(s)) { for (const seat of s.seats.values()) if (!seat.team) T.place(s, seat); broadcast(s, T.tmsMsg(s)); }
       // Only the host's own start saves remembered defaults, to their own profile (a co-host's start saves nothing).
       // Tug of Math Live's two teams are the game's own: the host's remembered teams stay as they were.
-      if (!who || who.role === 'host') try { ST.savePrefs(s.host.userId, { settings: ST.view(s.settings), teams: s.tug ? ((ST.loadPrefs(s.host.userId) || {}).teams || { on: false }) : T.isOn(s) ? { on: true, ...T.setupOf(s) } : { on: false } }); } catch (e) { hooks.log('warn', 'live prefs not saved', { sid: s.id, error: e.message }); }
+      if (!who || who.role === 'host') try { await ST.savePrefs(s.host.userId, { settings: ST.view(s.settings), teams: s.tug ? (((await ST.loadPrefs(s.host.userId)) || {}).teams || { on: false }) : T.isOn(s) ? { on: true, ...T.setupOf(s) } : { on: false } }); } catch (e) { hooks.log('warn', 'live prefs not saved', { sid: s.id, error: e.message }); }
       if (s.settings.autoLock) s.settings.locked = true;
       for (const seat of s.seats.values()) seat.ready = false;
       setPhase(s, 'loading', { at: now(), locked: s.settings.locked });
@@ -1097,10 +1108,10 @@ function doAction(s, a, { n = null, at = null, ...m } = {}, who = null) {
       // Tug of Math Live runs on its own clock: there is nothing to move on to.
       if (at !== s.seq || s.tug) return false;
       if (s.quiz) {
-        if (s.phase === 'playing') return a === 'skip' ? Q.skip(s, io) : Q.reveal(s, io), true;
+        if (s.phase === 'playing') return a === 'skip' ? Q.skip(s, io) : await Q.reveal(s, io), true;
         // Brain Board: between questions the board waits for a pick; Next only ends a cleared board.
-        if (s.phase === 'between' && s.board) { if (!B.remaining(s)) { endSession(s.id, 'ended'); return true; } return false; }
-        if (s.phase === 'between') { if (!Q.hasNext(s)) { endSession(s.id, 'ended'); return true; } countdown(s); return true; }
+        if (s.phase === 'between' && s.board) { if (!B.remaining(s)) { await endSession(s.id, 'ended'); return true; } return false; }
+        if (s.phase === 'between') { if (!Q.hasNext(s)) { await endSession(s.id, 'ended'); return true; } countdown(s); return true; }
         return false;
       }
       if (s.phase === 'playing') { setPhase(s, 'between'); s.scoresDirty = true; return true; }
@@ -1115,7 +1126,7 @@ function doAction(s, a, { n = null, at = null, ...m } = {}, who = null) {
       return true;
     }
     case 'kick': {
-      if (!kick(s, n)) return false;
+      if (!(await kick(s, n))) return false;
       // Doodle Hoot Live: a removed guest could join again at once under a new nickname and draw again, so a Remove also
       // locks the room (the host sees it locked and can let people in again). Not by address: a family shares one.
       if (s.doodle && !s.settings.locked) { s.settings.locked = true; s.settings.autoLock = false; broadcast(s, { t: 'lk', locked: true }, { players: false }); }
@@ -1123,8 +1134,8 @@ function doAction(s, a, { n = null, at = null, ...m } = {}, who = null) {
     }
     // Doodle Hoot Live: the host wipes the drawing on every screen
     case 'clear': return !!s.doodle && (s.phase === 'playing' || s.phase === 'paused') && DG.hostClear(s, io);
-    case 'end': endSession(s.id, 'ended'); return true;
-    case 'eyes': return eyes(s, !!m.on);
+    case 'end': await endSession(s.id, 'ended'); return true;
+    case 'eyes': return await eyes(s, !!m.on);
     case 'say': {
       const x = P.sayText(m.x);
       if (!x || x.length > P.SAY_MAX || !shownOk(x)) return false;
@@ -1137,7 +1148,7 @@ function doAction(s, a, { n = null, at = null, ...m } = {}, who = null) {
     }
     case 'bonus': return bonus(s, { n, k: m.k, r: m.r });
     case 'rename': return rename(s, s.seats.get(n));
-    case 'acc': return (!who || who.tier === 'full') && setSupport(s, s.seats.get(n), { time: m.x, read: !!m.ra, simple: !!m.sv, save: !!m.save }, who && who.userId);
+    case 'acc': return (!who || who.tier === 'full') && (await setSupport(s, s.seats.get(n), { time: m.x, read: !!m.ra, simple: !!m.sv, save: !!m.save }, who && who.userId));
     default: return false;
   }
 }
@@ -1145,12 +1156,12 @@ function doAction(s, a, { n = null, at = null, ...m } = {}, who = null) {
 /** Eyes up: every screen shows "Eyes on your teacher". While playing it also pauses (like Pause), and a round that
  *  opens while eyes are up opens paused (play()); eyes off resumes only a pause that eyes up made (not one the host
  *  pressed meanwhile). Resume while eyes are up lowers them. */
-export function eyes(s, on) {
+export async function eyes(s, on) {
   if (s.eyes === on) return false;
   s.eyes = on;
   broadcast(s, { t: 'eyes', on });
-  if (on && s.phase === 'playing') { doAction(s, 'pause'); s.eyesPaused = true; }
-  else if (!on && s.eyesPaused && s.phase === 'paused') { s.eyesPaused = false; doAction(s, 'resume'); }
+  if (on && s.phase === 'playing') { await doAction(s, 'pause'); s.eyesPaused = true; }
+  else if (!on && s.eyesPaused && s.phase === 'paused') { s.eyesPaused = false; await doAction(s, 'resume'); }
   if (!on) s.eyesPaused = false;
   return true;
 }
@@ -1205,7 +1216,7 @@ export function setSettings(s, d, actor = null) {
 
 /** A team action from the host (tm). Phases: setup (on, off, count, preset, scoring, choose, shuffle, last) in the
  *  lobby; balance in the lobby or between; move any time (to no team only in the lobby); lock any time. -> bool */
-export function teamAction(s, m, actor = null) {
+export async function teamAction(s, m, actor = null) {
   if (!open(s) || !teamsOn()) return false;
   // Tug of Math Live: always two teams by average; the host may balance, shuffle, move and lock, nothing else.
   if (s.tug && !TG.teamActionOk(m)) return false;
@@ -1227,7 +1238,7 @@ export function teamAction(s, m, actor = null) {
     case 'move': ok = (m.k > 0 || lobby) && T.move(s, s.seats.get(m.s), m.k); break;
     case 'last': {
       if (!lobby || s.audience !== 'class' || !s.classId) break;
-      const saved = T.loadClassTeams(s.classId);
+      const saved = await T.loadClassTeams(s.classId);
       if (!saved) { toHosts(s, { t: 'tml', ok: false }); return false; }
       ok = T.usePlan(s, saved.cfg, saved.plan);
       extra = { t: 'tml', ok, uneven: T.uneven(s) };
@@ -1345,7 +1356,7 @@ export function item(s, seat, i, ok) {
   st.answered++; if (ok) st.right++;
   s.itemStats.set(i, st);
 }
-export const answer = (s, seat, m, recvAt) => Q.answer(s, io, seat, m, recvAt);
+export const answer = async (s, seat, m, recvAt) => await Q.answer(s, io, seat, m, recvAt);
 
 /** Shared state: a JSON merge patch from the host, at most MAX.state bytes in all. -> true when applied. */
 export function setState(s, patch) {
@@ -1372,7 +1383,7 @@ export const raceList = s => (s.race ? [...s.race].map(([no, r]) => [no, Math.mi
 // ---------------------------------------------------------------- the end
 /** End a session: save its summary, tell everyone, forget its code at once. The object stays keepEndedMs for the
  *  host's results page. -> the summary, or null if it was not open. */
-export function endSession(sid, why = 'ended') {
+export async function endSession(sid, why = 'ended') {
   const s = get(sid);
   if (!open(s)) return null;
   for (const k of Object.keys(s.timers)) clearTimer(s, k);
@@ -1382,16 +1393,18 @@ export function endSession(sid, why = 'ended') {
   // Who controlled it at the end (the in-memory results page: the class-safe part for all of them, details per tier).
   // Tiers as each adult's access is now (never a tier frozen at accept); a co-host no longer eligible gets nothing.
   // (no fresh wel here: the game is ending; the results page reads endCtl)
-  const liveTier = (id, was) => (s.cohostEver && cohostOn() ? A.controlTier(s, getUser(id)) : was);
-  s.endCtl = new Map([[s.host.userId, liveTier(s.host.userId, s.host.tier) || s.host.tier], ...[...s.cohosts.values()].map(c => [c.userId, liveTier(c.userId, c.tier)]).filter(([, t]) => t)]);
+  const liveTier = async (id, was) => (s.cohostEver && cohostOn() ? await A.controlTier(s, await getUser(id)) : was);
+  s.endCtl = new Map([[s.host.userId, (await liveTier(s.host.userId, s.host.tier)) || s.host.tier], ...(await Promise.all(
+    [...s.cohosts.values()].map(async c => [c.userId, await liveTier(c.userId, c.tier)])
+  )).filter(([, t]) => t)]);
   s.invites.clear();
   // Doodle Hoot Live: the drawing, the word and the tray go now, before anything is kept
   if (s.doodle) DG.wipe(s);
   let summary = null;
   // A class's room that ended before anyone played (chat audit 4: hosted from the chat, nobody joined) is kept too, as
   // a run with no players: the class's Live games history says "Ended, no one joined" (classlive-results.js emptyRun).
-  try { summary = R.summary(s); s.summary = summary; if (s.startedAt || R.emptyClassRun(s, summary)) R.save(s, summary); } catch (e) { hooks.log('error', 'live results not saved', { sid: s.id, error: e.message }); }
-  if (s.startedAt && T.isOn(s) && !s.tug) { try { T.saveClassTeams(s); } catch (e) { hooks.log('error', 'live class teams not saved', { sid: s.id, error: e.message }); } }
+  try { summary = R.summary(s); s.summary = summary; if (s.startedAt || R.emptyClassRun(s, summary)) await R.save(s, summary); } catch (e) { hooks.log('error', 'live results not saved', { sid: s.id, error: e.message }); }
+  if (s.startedAt && T.isOn(s) && !s.tug) { try { await T.saveClassTeams(s); } catch (e) { hooks.log('error', 'live class teams not saved', { sid: s.id, error: e.message }); } }
   // Team scores first (fin), then the end. No individual ranking anywhere (docs/decisions.md "No leaderboards"): `top`
   // stays an empty list (older games and the kit pack read it) and each player is told only their own result.
   teamScores(s, { fin: true });
@@ -1441,11 +1454,11 @@ export const lingering = s => (s && s.again && s.lingerUntil > now() ? [...s.sea
  * and team (or shuffled teams), then is sent { t: 'again', sid, tok } (PRIVATE: never into a frame) and closed.
  * -> { ok: true, session, moved } | { ok: false, code }
  */
-export function rematch(old, host, { shuffle = false } = {}) {
+export async function rematch(old, host, { shuffle = false } = {}) {
   if (!old || old.host.userId !== host.id || !old.again || !lingering(old)) return { ok: false, code: 'againGone' };
   const snap = old.again;
   const teams = T.setupOf(old);
-  const r = createSession(host, {
+  const r = await createSession(host, {
     mode: old.mode, gameId: old.gameId, ...(old.tug ? { starter: old.tug.id } : {}), ...(old.doodle ? { starter: old.doodle.id } : {}),
     // Would You Rather Live and Atlas Quest Live: the platform's own questions as they were (votes, map codes).
     ...(old.allItems && (old.mode === 'wyr' || old.mode === 'atlas') ? { trusted: old.allItems.map(it => ({ ...it, secs: it.own || it.secs })) }
@@ -1460,10 +1473,10 @@ export function rematch(old, host, { shuffle = false } = {}) {
   for (const [no, userId, nick, avatar, team] of snap.seats) {
     const seat = old.seats.get(no);
     if (!seat || !seat.conn) continue;
-    const u = userId ? getUser(userId) : null;
+    const u = userId ? await getUser(userId) : null;
     if ((userId && (!u || u.banned || snap.banned.has(userId))) || snap.banned.has(seat.nonce)) continue;
-    const chk = A.joinCheck(ns, u);
-    if (!chk.ok || !A.seatCanView(ns, u)) continue;
+    const chk = await A.joinCheck(ns, u);
+    if (!chk.ok || !(await A.seatCanView(ns, u))) continue;
     const t = now();
     const nseat = {
       no: ++ns.seatSeq, nonce: crypto.randomBytes(12).toString('base64url'), userId: u ? u.id : null, kind: chk.kind, nick: ns.nicksUsed.has(nick) ? N.pickNick(ns.nicksUsed) : nick,
@@ -1475,7 +1488,7 @@ export function rematch(old, host, { shuffle = false } = {}) {
     ns.seats.set(nseat.no, nseat);
     if (u) ns.byUser.set(u.id, nseat.no);
     if (ns.race) ns.race.set(nseat.no, { prog: 0, gems: 0 });
-    if (u) nseat.acc = savedSupport(ns, u.id) || (seat.acc ? { ...seat.acc } : null);
+    if (u) nseat.acc = (await savedSupport(ns, u.id)) || (seat.acc ? { ...seat.acc } : null);
     else if (seat.acc) nseat.acc = { ...seat.acc, saved: false };
     if (T.isOn(ns) && !shuffle && team >= 1 && team <= ns.teams.n) T.assign(ns, nseat, team);
     sendTo(seat.conn, { t: 'again', sid: ns.id, tok: seatToken(ns, nseat) });
@@ -1490,9 +1503,9 @@ export function rematch(old, host, { shuffle = false } = {}) {
 }
 
 /** Shutdown: every open session is saved and told (bye restart). -> how many. */
-export function drainLiveSessions() {
+export async function drainLiveSessions() {
   let n = 0;
-  for (const s of openSessions()) { endSession(s.id, 'restart'); n++; }
+  for (const s of openSessions()) { await endSession(s.id, 'restart'); n++; }
   for (const s of sessions.values()) { if (s.lingerUntil) endLinger(s, 'restart'); if (s.host.conn) closeConn(s.host.conn, 4503); for (const d of dashes(s)) closeConn(d.conn, 4503); }
   return n;
 }
@@ -1506,7 +1519,7 @@ export function stopTimers() { clearInterval(tickTimer); clearInterval(sweepTime
 
 /** One snapshot per session per tick: the seats that moved, serialised once, the same string for everyone. Above 40
  *  movers the session drops to every other tick (5 Hz). Slow connections skip a tick. Every 2 s: the score update (lb: own scores, never a ranking). */
-export function tick() {
+export async function tick() {
   tickNo++;
   for (const s of sessions.values()) {
     if (!open(s)) continue;
@@ -1523,8 +1536,8 @@ export function tick() {
         if (s.host.conn && (s.host.conn.bufferedAmount || 0) < MAX_BUFFERED) sendTo(s.host.conn, str);
       }
     }
-    if (s.tug && (s.phase === 'playing' || s.phase === 'paused')) TG.tick(s, io);
-    if (s.doodle && (s.phase === 'playing' || s.phase === 'paused')) { DG.tick(s, io); watchDoodle(s); }
+    if (s.tug && (s.phase === 'playing' || s.phase === 'paused')) await TG.tick(s, io);
+    if (s.doodle && (s.phase === 'playing' || s.phase === 'paused')) { await DG.tick(s, io); await watchDoodle(s); }
     if (s.scoresDirty && tickNo % 20 === 0) leaderboard(s);
     if (s.dpDirty && tickNo % 10 === 0 && dashes(s).some(d => d.tier === 'full')) { s.dpDirty = false; toDash(s, D.dpMsg(s)); }
   }
@@ -1534,16 +1547,16 @@ export function tick() {
  * live) open. A dashboard alone doesn't show the drawing, so it doesn't count. With no host page for unwatchedMs the
  * game pauses itself (strokes and guesses stop); it goes on by itself when the page is back, unless the host paused it.
  */
-function watchDoodle(s) {
+async function watchDoodle(s) {
   const t = now();
   if (s.host.conn) {
     s.ddAway = 0;
-    if (s.ddAutoPaused && s.phase === 'paused') { s.ddAutoPaused = false; doAction(s, 'resume'); }
+    if (s.ddAutoPaused && s.phase === 'paused') { s.ddAutoPaused = false; await doAction(s, 'resume'); }
     return;
   }
   if (s.phase !== 'playing') { if (s.phase !== 'paused') s.ddAutoPaused = false; return; }
   if (!s.ddAway) s.ddAway = t;
-  if (t - s.ddAway >= hooks.unwatchedMs && !s.doodle.done) { s.ddAutoPaused = doAction(s, 'pause') === true || s.phase === 'paused'; }
+  if (t - s.ddAway >= hooks.unwatchedMs && !s.doodle.done) { s.ddAutoPaused = (await doAction(s, 'pause')) === true || s.phase === 'paused'; }
 }
 /** The scores, every 2 s while they change: each player gets their own score (never a rank), the hosts only how many
  *  are playing; then the team scores. `top` stays an empty list for older games and the kit pack (no leaderboard:
@@ -1558,31 +1571,31 @@ export function leaderboard(s) {
 
 /** Every 30 s: ends sessions past their time, without a host for 10 minutes, or idle in the lobby for 30 minutes;
  *  frees seats disconnected for more than 60 s. */
-export function sweep() {
+export async function sweep() {
   const t = now();
   for (const s of [...sessions.values()]) {
     if (!open(s)) { if (s.lingerUntil && t >= s.lingerUntil) endLinger(s); continue; }
-    if (t >= s.endsAt) { endSession(s.id, 'expired'); continue; }
+    if (t >= s.endsAt) { await endSession(s.id, 'expired'); continue; }
     // Ends hostGoneMs after the last controller left (with no co-hosts: the host, as before part 4).
-    if (!anyController(s) && s.ctlGoneAt && t - s.ctlGoneAt > hooks.hostGoneMs) { endSession(s.id, 'ended'); continue; }
-    if (s.cohosts.size || s.invites.size) cohostSweep(s, t);
-    if (s.phase === 'lobby' && t - s.lastActive > hooks.idleLobbyMs) { endSession(s.id, 'expired'); continue; }
+    if (!anyController(s) && s.ctlGoneAt && t - s.ctlGoneAt > hooks.hostGoneMs) { await endSession(s.id, 'ended'); continue; }
+    if (s.cohosts.size || s.invites.size) await cohostSweep(s, t);
+    if (s.phase === 'lobby' && t - s.lastActive > hooks.idleLobbyMs) { await endSession(s.id, 'expired'); continue; }
     if (s.official === false && s.gameId && s.phase !== 'lobby') {
-      const g = games.getGame(s.gameId);
-      if (!g || g.hidden_reason || g.status === 'deleted') { endSession(s.id, 'takenDown'); continue; }
+      const g = await games.getGame(s.gameId);
+      if (!g || g.hidden_reason || g.status === 'deleted') { await endSession(s.id, 'takenDown'); continue; }
     }
-    for (const seat of [...s.seats.values()]) if (!seat.conn && seat.leftAt && t - seat.leftAt > hooks.holdMs) freeSeat(s, seat);
+    for (const seat of [...s.seats.values()]) if (!seat.conn && seat.leftAt && t - seat.leftAt > hooks.holdMs) await freeSeat(s, seat);
   }
 }
 
 /** Part 4, every 30 s: invites past their time go; a co-host who is no longer eligible (left the school) stops; a host
  *  away past the grace hands over (if the timer was missed). */
-function cohostSweep(s, t) {
+async function cohostSweep(s, t) {
   let changed = false;
   for (const [id, inv] of s.invites) if (inv.until <= t) { s.invites.delete(id); changed = true; }
-  for (const c of [...s.cohosts.values()]) if (!retier(s, c.userId)) { dropCohost(s, c.userId); recordAct(s, c.userId, 'left'); changed = true; }
-  retier(s, s.host.userId);
-  if (s.host.goneAt && s.cohosts.size && t - s.host.goneAt >= hooks.handoffMs && !hostPresent(s)) handoff(s);
+  for (const c of [...s.cohosts.values()]) if (!(await retier(s, c.userId))) { dropCohost(s, c.userId); recordAct(s, c.userId, 'left'); changed = true; }
+  await retier(s, s.host.userId);
+  if (s.host.goneAt && s.cohosts.size && t - s.host.goneAt >= hooks.handoffMs && !hostPresent(s)) await handoff(s);
   if (changed) sendCh(s);
 }
 

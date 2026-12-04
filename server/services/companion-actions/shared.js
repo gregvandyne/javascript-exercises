@@ -10,12 +10,14 @@
 // - ownIn(ctx, all, ref, what, here): one of the teacher's own worksheets, boards or lessons (ownLessons) the same way.
 // - Dates: dayParam (the AI's 'YYYY-MM-DD' | 'none'), isoDay (a stored day), fmtDay (the card, in the teacher's language).
 // - clean(ctx, s): words with the teacher's students' names taken out (builder/lesson.js scrub), for anything the AI reads.
-import { q, uid } from '../../db.js';
+import { uid, qa } from '../../db.js';
 import * as S from '../schools.js';
 import * as L from '../lessons.js';
 import * as GF from '../game-folders.js';
 import { scrub } from '../../builder/lesson.js';
 import { tFor } from '../../i18n/index.js';
+
+import { filterAsync, flatMapAsync } from '../../db/each.js';
 
 export const NOTHING = 'Nothing was changed.';
 export const no = msg => ({ error: `${msg} ${NOTHING}` });
@@ -61,10 +63,10 @@ export function idsOfToken(ctx, target) {
 }
 
 /** The classes the teacher manages (their own, and every class of a school they run), not archived. */
-export const classesOf = u => GF.assignClasses(u);
+export const classesOf = async u => await GF.assignClasses(u);
 /** Which class. fit: only classes this action can use. -> { c } | { ask } | { error } */
-export function whichClass(u, ctx, ref, { fit = null } = {}) {
-  const mine = classesOf(u).filter(c => !fit || fit(c));
+export async function whichClass(u, ctx, ref, { fit = null } = {}) {
+  const mine = await filterAsync(await classesOf(u), async c => !fit || (await fit(c)));
   if (!mine.length) return no(fit ? 'None of the teacher\'s classes fits.' : 'The teacher has no class of their own here.');
   const r = String(ref || '').trim();
   let c = null;
@@ -77,27 +79,27 @@ export function whichClass(u, ctx, ref, { fit = null } = {}) {
   return { ask: { id: uid(10), question: tFor(ctx.lang)('js.companion.act.whichClass'), options: mine.slice(0, 5).map(x => ({ label: clean(ctx, x.name, 60) })), state: 'open' } };
 }
 /** The class, only when this teacher may manage it (the class routes' loadClass rule), else null. */
-export const managed = (u, id) => { const c = S.getClass(id); return c && S.canManageClass(u, c) ? c : null; };
-export const className = id => (S.getClass(id) || {}).name || '';
+export const managed = async (u, id) => { const c = await S.getClass(id); return c && (await S.canManageClass(u, c)) ? c : null; };
+export const className = async id => ((await S.getClass(id)) || {}).name || '';
 /** One student of the class a placeholder stands for. -> { id } | { error } */
-export function studentIn(ctx, c, tok) {
+export async function studentIn(ctx, c, tok) {
   const ids = idsOfToken(ctx, tok);
   if (!ids) return no('That is not a student placeholder from the teacher\'s message (like [student 1]). If they wrote a name, it is not one of their students.');
-  const hit = S.roster(c.id).filter(p => p.role === 'student' && ids.includes(p.id));
+  const hit = (await S.roster(c.id)).filter(p => p.role === 'student' && ids.includes(p.id));
   if (hit.length !== 1) return no('That student is not in this class (or the name fits more than one): ask the teacher which student.');
   return { id: hit[0].id };
 }
 /** Some students of a class from placeholders. -> { ids } | { error } */
-export function someStudents(ctx, c, list) {
+export async function someStudents(ctx, c, list) {
   const out = [];
-  for (const tok of Array.isArray(list) ? list.slice(0, 30) : []) { const s = studentIn(ctx, c, tok); if (s.error) return s; if (!out.includes(s.id)) out.push(s.id); }
+  for (const tok of Array.isArray(list) ? list.slice(0, 30) : []) { const s = await studentIn(ctx, c, tok); if (s.error) return s; if (!out.includes(s.id)) out.push(s.id); }
   return { ids: out };
 }
 /** A student's name as the school knows it (for the teacher's own page only, never the AI). */
-export const studentName = (classId, userId) => { const c = S.getClass(classId), m = c && S.membership(c.school_id, userId); const u = q.get('SELECT display_name FROM users WHERE id=?', userId); return (m && m.roster_name) || (u && u.display_name) || ''; };
+export const studentName = async (classId, userId) => { const c = await S.getClass(classId), m = c && (await S.membership(c.school_id, userId)); const u = await qa.get('SELECT display_name FROM users WHERE id=?', userId); return (m && m.roster_name) || (u && u.display_name) || ''; };
 /** One of the class's assignments by its id or words of its title. -> { cl } | { error } */
-export function assignmentIn(ctx, c, ref) {
-  const all = L.classLessons(c.id);
+export async function assignmentIn(ctx, c, ref) {
+  const all = await L.classLessons(c.id);
   if (!all.length) return no('The class has nothing assigned.');
   const list = xs => xs.slice(0, 12).map(x => `"${titleOf(ctx, x.title, 60)}"`).join(', ');
   const r = String(ref || '').trim();
@@ -110,7 +112,7 @@ export function assignmentIn(ctx, c, ref) {
   return no(`More than one assignment fits: ${list(hit)}. Ask the teacher which one.`);
 }
 /** The class lesson as saved now (still in its class), or null. */
-export const clNow = id => q.get('SELECT * FROM class_lessons WHERE id=? AND removed_at IS NULL', String(id || '')) || null;
+export const clNow = async id => (await qa.get('SELECT * FROM class_lessons WHERE id=? AND removed_at IS NULL', String(id || ''))) || null;
 // Links for a change card.
 export const classLink = (classId, t, view = '') => ({ href: `/class/${encodeURIComponent(classId)}${view}`, label: t('js.companion.act.openClass') });
 /** The class's assigned list (?view=assigned holds every assignment), named for what was assigned (chat audit 3: the
@@ -171,7 +173,9 @@ export function madeIn(ctx) {
 }
 /** The teacher's own lesson plans (lessons.js kind 'lesson', or a ready-made course's copy): never the row an assigned
  *  game, book, worksheet or board is kept in (chat audit 4: "Word Hunt" was offered as a lesson plan). */
-export const ownPlans = (u, schoolId = '') => ownLessons(u, schoolId).filter(l => !l.kind || l.kind === 'lesson' || l.kind === 'course');
+export const ownPlans = async (u, schoolId = '') => (await ownLessons(u, schoolId)).filter(l => !l.kind || l.kind === 'lesson' || l.kind === 'course');
 /** The teacher's own lessons (they may edit) at every school they are staff of, or at one school; not archived. */
-export const ownLessons = (u, schoolId = '') => S.schoolsOf(u.id).filter(s => s.role !== 'student' && (!schoolId || s.id === schoolId))
-  .flatMap(s => L.allLessonsOf(u.id, s.id)).filter(l => L.canEditLesson(u, l));
+export const ownLessons = async (u, schoolId = '') => await filterAsync(await flatMapAsync(
+  (await S.schoolsOf(u.id)).filter(s => s.role !== 'student' && (!schoolId || s.id === schoolId)),
+  async s => await L.allLessonsOf(u.id, s.id)
+), async l => await L.canEditLesson(u, l));

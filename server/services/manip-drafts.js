@@ -76,7 +76,7 @@ export async function current(u) {
  * -> { ok, job, already? } | fail
  */
 export async function start(u, body = {}) {
-  const r = M.draftRequest(u, body); if (!r.ok) return r;
+  const r = await M.draftRequest(u, body); if (!r.ok) return r;
   await prune();
   const live = await liveFor(u.id);
   if (live) return ok({ job: view(live), already: true });
@@ -122,9 +122,9 @@ export function run(id) {
     const attempt = r0.attempt + 1, t0 = now();
     const begun = (await qa.run(`UPDATE manip_drafts SET status='running', attempt=?, step=0, steps='[0]', started_at=COALESCE(started_at, ?) WHERE id=? AND status IN ${LIVE_SQL}`, attempt, t0, id)).changes;
     if (!begun) return;
-    const owner = getUser(r0.owner_id);
+    const owner = await getUser(r0.owner_id);
     // 1. check: the words again (a student may have joined the class since), and that they may still draft.
-    const req = owner ? M.draftRequest(owner, { ...parse(r0.request, {}), tool: r0.tool }) : { ok: false, code: 'notFound' };
+    const req = owner ? await M.draftRequest(owner, { ...parse(r0.request, {}), tool: r0.tool }) : { ok: false, code: 'notFound' };
     if (!req.ok) { await finish(id, attempt, { status: 'failed', error: req.code }); return; }
     // 2. ai: the model chooses what goes on the board (or the tool's usual board without the AI: no key, the budget
     //    resting, or the AI failed or didn't answer within its budget; the summary's reason says which).
@@ -139,7 +139,7 @@ export function run(id) {
     if (!c.ok) { await finish(id, attempt, { status: 'failed', error: c.code }); return; }
     if (!(await setStep(id, attempt, 3, t0))) return;
     const cur = await get(id); if (!cur || cur.status !== 'running' || cur.attempt !== attempt) return;
-    const b = M.addRecent(owner, req.tool, d.title, c.state, { opened: 0 });
+    const b = await M.addRecent(owner, req.tool, d.title, c.state, { opened: 0 });
     const summary = { title: d.title, n: d.n, steps: (d.steps || []).length, capped: !!d.capped, ai: !!res.ai, ...(res.ai ? {} : { reason: res.reason || 'resting' }) };
     if (!(await finish(id, attempt, { status: 'done', board_id: b.id, result: JSON.stringify(summary) }))) await qa.run('DELETE FROM manip_boards WHERE id=?', b.id);
   })().catch(async e => {

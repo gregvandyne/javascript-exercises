@@ -46,7 +46,7 @@ const b = req => req.body || {};
 const GRADE_ICON = { k: '🌱', 1: '🌿', 2: '🪴', 3: '🌳', '4-5': '🌲' };
 const gradeKey = g => `library.grades.g${String(g).replace('-', '')}`;
 const gradeName = (t, g) => t(gradeKey(g));
-const isStaff = u => !!u && !u.is_guest && S.isSchoolStaff(u);
+const isStaff = async u => !!u && !u.is_guest && (await S.isSchoolStaff(u));
 const gradeChip = (t, g) => html`<span class="lb-lvl lb-g${String(g).replace('-', '')}"><span aria-hidden="true">${GRADE_ICON[g]}</span> ${gradeName(t, g)}</span>`;
 /** For teachers, under the grade on the book page: that it is Oomba's estimate, and the measures it comes from. */
 const gradeDetails = (t, bk) => { const m = bk.measures || {}; return html`<details class="lb-measures small muted"><summary>${t('library.gradeWhy')}</summary>
@@ -106,10 +106,10 @@ const meta = (t, bk) => t('library.meta', { pages: bk.pages.length, questions: b
 const sourceName = (t, bk) => (bk.source === 'classics' ? html`<span class="lb-src">${t('library.sources.classics')}</span>` : html`<span class="lb-src" dir="ltr">${bk.credits.platform}</span>`);
 
 /** The staff's class for Assign (?class=): one they may assign to. */
-function classParam(req) {
+async function classParam(req) {
   const id = String(req.query.class || '');
-  if (!id || !isStaff(req.user)) return null;
-  return LIB.assignClasses(req.user).find(c => c.id === id) || null;
+  if (!id || !(await isStaff(req.user))) return null;
+  return (await LIB.assignClasses(req.user)).find(c => c.id === id) || null;
 }
 const assignHref = (bk, c) => `/library/${bk.id}/assign${c ? `?class=${c.id}` : ''}`;
 
@@ -138,23 +138,23 @@ export function bookCard(t, bk, { read = null, staff = false, forClass = null } 
  *  shared with; Read and Open, and the less-used actions (Rename, Share, Duplicate, Delete) in a small More menu
  *  (public/js/storybook-books.js). A book whose first draft never came says so, with Try again and Delete; one being
  *  written says that. Only ever called with the teacher's own rows (storybook.js listBooks). */
-export function madeCard(req, row) {
-  const t = req.t, bk = SB.bookOf(row), setup = SB.setupOf(row), state = SB.stateOfBook(row, bk);
+export async function madeCard(req, row) {
+  const t = req.t, bk = SB.bookOf(row), setup = SB.setupOf(row), state = await SB.stateOfBook(row, bk);
   const title = bk.title || t('storybook.untitled');
   const g = SB.GRADES.includes(setup.grade) ? setup.grade : '';
-  const shared = state === 'ready' ? SB.sharedWith(row.id) : [];
+  const shared = state === 'ready' ? await SB.sharedWith(row.id) : [];
   const first = state !== 'ready' ? null : bk.kind === 'cyoa' ? pageOf(bk, bk.start) || bk.pages[0] : bk.pages[0];
-  let pic = first ? SB.pictureHtml(row, bk, first, { decorative: true, t }) : '';
+  let pic = first ? await SB.pictureHtml(row, bk, first, { decorative: true, t }) : '';
   // Oomba is still painting the book's pictures: "Painting pictures" in the meta line (the cover is the painting
   // placeholder until the first page's picture is there); the card's script swaps in the painted card when it is done.
-  const painting = state === 'ready' && SB.paintingOf(row).busy > 0;
+  const painting = state === 'ready' && (await SB.paintingOf(row)).busy > 0;
   if (pic.startsWith('<svg')) pic = pic.replace('<svg ', '<svg preserveAspectRatio="xMidYMid slice" ');
   const cover = pic ? raw(pic) : html`<span class="sb-bph" aria-hidden="true">${ico(state === 'unfinished' ? '⏳' : state === 'writing' ? '✨' : '📖', { size: 48 })}</span>`;
   const meta = [t('storybook.pages', { count: bk.pages.length }), ...(painting ? [t('storybook.books.painting')] : [req.fmt.ago(row.updated_at)]), ...(shared.length ? [t('storybook.sharedN', { count: shared.length })] : [])].join(' · ');
   const more = html`<details class="sb-bmore"><summary class="btn btn-sm btn-ghost sb-bmore-btn" aria-label="${t('storybook.books.moreFor', { title })}" title="${t('storybook.books.more')}"><span aria-hidden="true">⋯</span></summary>
     <div class="sb-bmenu">
       ${state === 'ready' ? html`<button type="button" class="sb-bitem" data-b="rename">${ico('✏️', { size: 18 })} ${t('storybook.books.rename')}</button>
-      ${SB.canShare(req.user) ? html`<button type="button" class="sb-bitem" data-b="share">${ico('📌', { size: 18 })} ${t('storybook.books.share')}</button>` : ''}
+      ${(await SB.canShare(req.user)) ? html`<button type="button" class="sb-bitem" data-b="share">${ico('📌', { size: 18 })} ${t('storybook.books.share')}</button>` : ''}
       <button type="button" class="sb-bitem" data-b="duplicate">${ico('📋', { size: 18 })} ${t('storybook.books.duplicate')}</button>` : ''}
       <button type="button" class="sb-bitem is-danger" data-b="delete">${ico('🗑️', { size: 18 })} ${t('storybook.books.delete')}</button></div></details>`;
   const acts = state === 'ready'
@@ -173,25 +173,25 @@ export function madeCard(req, row) {
 }
 /** The teacher's books as cards (the library page and /library/make), with what the cards' script needs: the classes
  *  they may share with. */
-export function madeGrid(req, rows, { id = 'sb-books' } = {}) {
-  return html`<ul class="lb-grid sb-books" id="${id}">${rows.map(r => madeCard(req, r))}</ul>
-    ${jsonData('sb-books-data', { classes: SB.shareClasses(req.user).map(c => ({ id: c.id, name: c.name })) })}`;
+export async function madeGrid(req, rows, { id = 'sb-books' } = {}) {
+  return html`<ul class="lb-grid sb-books" id="${id}">${await Promise.all(rows.map(async r => await madeCard(req, r)))}</ul>
+    ${jsonData('sb-books-data', { classes: (await SB.shareClasses(req.user)).map(c => ({ id: c.id, name: c.name })) })}`;
 }
 
 /** The book maker's books on the library page (services/storybook.js): for a teacher, their own newest books as cards
  *  (the same cards as the library's books, with their own actions); for a student, the books their teachers shared with
  *  their classes ("From your teacher"). Nobody else sees either. */
-function madeShelf(req) {
+async function madeShelf(req) {
   const t = req.t, u = req.user;
   if (!u || u.is_guest) return '';
-  if (SB.canMake(u)) {
-    const mine = SB.listBooks(u, 8);
+  if (await SB.canMake(u)) {
+    const mine = await SB.listBooks(u, 8);
     if (!mine.length) return '';
     return html`<section class="lb-made sb-mybooks" aria-labelledby="lb-made-h"><div class="sb-mybooks-h"><h2 id="lb-made-h">${ico('✨', { size: 24 })} ${t('storybook.shelfMine')}</h2>
       <a href="/library/make">${t('storybook.allMine')}</a></div>
-      ${madeGrid(req, mine)}</section>`;
+      ${await madeGrid(req, mine)}</section>`;
   }
-  const shared = SB.sharedBooks(u, 12).filter(x => x.book.pages.length);
+  const shared = (await SB.sharedBooks(u, 12)).filter(x => x.book.pages.length);
   if (!shared.length) return '';
   return html`<section class="lb-made" aria-labelledby="lb-made-h"><h2 id="lb-made-h">${ico('🧑‍🏫', { size: 24 })} ${t('storybook.shelfShared')}</h2>
     <ul class="lb-made-list">${shared.map(x => html`<li><a class="lb-made-item" href="/library/made/${x.row.id}/read"><span dir="auto">${x.book.title}</span><span class="small muted">${t(x.row.kind === 'cyoa' ? 'storybook.kind.cyoa' : 'storybook.kind.linear')}${x.read ? html` · ${x.read.finished_at ? t('storybook.readDone') : t('storybook.reading')}` : ''}</span></a></li>`)}</ul></section>`;
@@ -201,7 +201,7 @@ function madeShelf(req) {
 // The Read tab (docs/decisions.md "Learn and Read"): the library's shelf is at /read. /library was its address until then:
 // it answers 301 to /read with its query string (?grade=, ?q=, ?class=, ?make=). A book's own pages stay at /library/<id>.
 router.get('/library', (req, res) => { const i = req.originalUrl.indexOf('?'); res.redirect(301, `/read${i >= 0 ? req.originalUrl.slice(i) : ''}`); });
-router.get('/read', (req, res) => {
+router.get('/read', async (req, res) => {
   const t = req.t, u = req.user;
   const grade = LIB.gradeParam(req.query.grade, req.query.level);
   // An old ?level=N link (before US grades) goes to the grade most of that level's books now have.
@@ -211,15 +211,15 @@ router.get('/read', (req, res) => {
   }
   const words = String(req.query.q || '').slice(0, 60).trim();
   const list = LIB.search({ grade, q: words });
-  const staff = isStaff(u), forClass = classParam(req);
-  const reads = readerOf(u) ? new Map(LIB.myReads(u.id, 500).map(x => [x.book.id, x.read])) : new Map();
+  const staff = await isStaff(u), forClass = await classParam(req);
+  const reads = readerOf(u) ? new Map((await LIB.myReads(u.id, 500)).map(x => [x.book.id, x.read])) : new Map();
   const qs = over => { const p = new URLSearchParams(Object.entries({ grade: grade || '', q: words, class: forClass ? forClass.id : '', ...over }).filter(([, v]) => v)).toString(); return `/read${p ? `?${p}` : ''}`; };
   const chip = (on, href, label) => html`<a class="chip${on ? ' on' : ''}" href="${href}"${on ? raw(' aria-current="true"') : ''}>${label}</a>`;
   const card = bk => bookCard(t, bk, { read: reads.get(bk.id), staff, forClass });
   const body = html`<div class="slib">
     <div class="pagehead lb-head"><div><h1>${ico('📚', { size: 36 })} ${t('library.title')}</h1><p class="muted">${t('library.lead', { count: LIB.books().length })}</p></div>
-      ${SB.canMake(u) ? (companionFor(u) ? html`<a class="btn btn-primary" href="/library/make?new=1" id="lb-make" data-oc-book>${ico('✨', { size: 18 })} ${t('storybook.makeBook')}</a>` : html`<a class="btn btn-primary" href="/library/make" id="lb-make">${ico('✨', { size: 18 })} ${t('storybook.makeBook')}</a>`) : ''}</div>
-    ${madeShelf(req)}
+      ${(await SB.canMake(u)) ? ((await companionFor(u)) ? html`<a class="btn btn-primary" href="/library/make?new=1" id="lb-make" data-oc-book>${ico('✨', { size: 18 })} ${t('storybook.makeBook')}</a>` : html`<a class="btn btn-primary" href="/library/make" id="lb-make">${ico('✨', { size: 18 })} ${t('storybook.makeBook')}</a>`) : ''}</div>
+    ${await madeShelf(req)}
     ${forClass ? html`<p class="notice lb-forclass">${ico('📌', { size: 18 })} ${t('library.forClass', { class: forClass.name })} <a href="/class/${forClass.id}">${t('library.backToClass')}</a></p>` : ''}
     ${wishBox(t, grade, forClass)}
     <form class="lb-tools" method="get" action="/read" role="search" aria-label="${t('library.searchLabel')}">
@@ -236,7 +236,7 @@ router.get('/read', (req, res) => {
       : html`<section class="panel">${emptyState({ emoji: '🔎', title: t('library.none'), text: t('library.noneText'), action: html`<a class="btn" href="/read">${t('library.allGrades')}</a>` })}</section>`}
     <p class="small muted lb-foot">${t('library.footSources')} ${t('library.footClassics')} · ${t('library.footQuestions')}</p>
   </div>`;
-  page(req, res, { title: t('library.title'), active: 'read', body, head: raw(`${CSS}${WISH_CSS}`), scripts: ['/js/library-suggest.js', ...(SB.canMake(u) ? ['/js/storybook-books.js'] : [])], description: t('library.lead', { count: LIB.books().length }) });
+  await page(req, res, { title: t('library.title'), active: 'read', body, head: raw(`${CSS}${WISH_CSS}`), scripts: ['/js/library-suggest.js', ...((await SB.canMake(u)) ? ['/js/storybook-books.js'] : [])], description: t('library.lead', { count: LIB.books().length }) });
 });
 
 // ---------------------------------------------------------------- one book
@@ -244,11 +244,11 @@ router.get('/read', (req, res) => {
  *  Read": grown-ups read the library, nothing is stored for them, and they see no child's reading here), so a grown-up
  *  reads exactly as a signed-out visitor does. */
 export const readerOf = u => (u && !isGrownup(u) ? u : null);
-const bookOr404 = (req, res) => { const bk = LIB.getBook(req.params.id); if (!bk) { notFound(req, res); return null; } return bk; };
-router.get('/library/:id', (req, res) => {
-  const bk = bookOr404(req, res); if (!bk) return;
-  const t = req.t, u = req.user, forClass = classParam(req);
-  const rd = readerOf(u) ? LIB.readOf(u.id, bk.id) : null, st = LIB.stateOf(rd, bk);
+const bookOr404 = async (req, res) => { const bk = LIB.getBook(req.params.id); if (!bk) { await notFound(req, res); return null; } return bk; };
+router.get('/library/:id', async (req, res) => {
+  const bk = await bookOr404(req, res); if (!bk) return;
+  const t = req.t, u = req.user, forClass = await classParam(req);
+  const rd = readerOf(u) ? await LIB.readOf(u.id, bk.id) : null, st = LIB.stateOf(rd, bk);
   const go = st.state === 'reading' ? t('library.continue', { page: st.page }) : t('library.read');
   const body = html`<article class="lb-book panel">
     <div class="lb-book-top">
@@ -256,7 +256,7 @@ router.get('/library/:id', (req, res) => {
       <div class="lb-book-info">${gradeChip(t, bk.grade)}
         <h1 dir="auto">${bk.title}</h1>
         <p class="muted">${meta(t, bk)} · ${t('library.words', { count: bk.words })} · ${sourceName(t, bk)}</p>
-        <div class="row"><a class="btn btn-primary btn-big" href="/library/${bk.id}/read${st.state === 'reading' ? `?p=${st.page}` : ''}">${ico('📖', { size: 18 })} ${go}</a>${isStaff(u) ? html`<a class="btn" href="${assignHref(bk, forClass)}">${ico('📌', { size: 18 })} ${t('library.assign')}</a>` : ''}</div>
+        <div class="row"><a class="btn btn-primary btn-big" href="/library/${bk.id}/read${st.state === 'reading' ? `?p=${st.page}` : ''}">${ico('📖', { size: 18 })} ${go}</a>${(await isStaff(u)) ? html`<a class="btn" href="${assignHref(bk, forClass)}">${ico('📌', { size: 18 })} ${t('library.assign')}</a>` : ''}</div>
         ${gradeDetails(t, bk)}
         ${st.state === 'done' ? html`<p class="lb-state is-done">${ico('✅', { size: 18 })} ${t('library.state.done', { right: st.right, total: st.total })}</p>` : ''}
       </div></div>
@@ -265,7 +265,7 @@ router.get('/library/:id', (req, res) => {
     <section class="lb-about" aria-labelledby="ab-h"><h2 id="ab-h">${ico('📝', { size: 28 })} ${t('library.aboutTitle')}</h2><p class="small">${t('library.aboutQuestions')}</p>
       ${credits(t, bk, { full: true })}</section>
   </article>`;
-  page(req, res, { title: bk.title, active: 'read', body, head: CSS, back: forClass ? `/read?class=${forClass.id}` : '/read', backLabel: t('library.title') });
+  await page(req, res, { title: bk.title, active: 'read', body, head: CSS, back: forClass ? `/read?class=${forClass.id}` : '/read', backLabel: t('library.title') });
 });
 
 // ---------------------------------------------------------------- the reader
@@ -281,18 +281,18 @@ const lenOf = words => (words <= 20 ? 's' : words <= 50 ? 'm' : words <= 100 ? '
 export const hasTextPages = bk => bk.pages.some(p => !p.image);
 /** A Classics page's words with their paragraphs (a blank line) and line breaks (a poem), as public/js/library.js draws them. */
 const pageText = text => String(text).split('\n\n').map((para, i) => html`${i ? raw('<span class="rd-para"></span>') : ''}${para.split('\n').map((line, k) => html`${k ? raw('<br>') : ''}${line}`)}`);
-router.get('/library/:id/read', (req, res) => {
-  const bk = bookOr404(req, res); if (!bk) return;
+router.get('/library/:id/read', async (req, res) => {
+  const bk = await bookOr404(req, res); if (!bk) return;
   const t = req.t, u = readerOf(req.user);
   const embed = req.query.in === 'hr' && req.headers['sec-fetch-dest'] === 'iframe', routine = embed && req.query.hr === '1';
   if (embed) { res.set('Content-Security-Policy', String(res.get('Content-Security-Policy') || '').replace("frame-ancestors 'none'", "frame-ancestors 'self'")); res.removeHeader('X-Frame-Options'); }
   const big = embed && req.query.big === '1', aloud = embed && req.query.aloud === '1';
-  const ctx = embed ? null : LIB.assignmentCtx(u, bk, req.query.cl, req.query.step);
-  LIB.freshForAssignment(u, bk, ctx);
-  const rd = u ? LIB.readOf(u.id, bk.id) : null;
+  const ctx = embed ? null : await LIB.assignmentCtx(u, bk, req.query.cl, req.query.step);
+  await LIB.freshForAssignment(u, bk, ctx);
+  const rd = u ? await LIB.readOf(u.id, bk.id) : null;
   const n = bk.pages.length;
   const p0 = Math.max(1, Math.min(n + 1, Math.floor(+req.query.p || 1)));
-  const cls = ctx ? S.getClass(L.getClassLesson(ctx.clId).class_id) : null;
+  const cls = ctx ? await S.getClass((await L.getClassLesson(ctx.clId)).class_id) : null;
   const back = cls ? { href: `/class/${cls.id}`, label: cls.name } : { href: `/library/${bk.id}`, label: t('library.title') };
   const pg = bk.pages[Math.min(p0, n) - 1];
   // A book with pages that have no picture (the Classics) gets the book layout: on a wide, landscape screen two such
@@ -338,8 +338,8 @@ router.get('/library/:id/read', (req, res) => {
     ${credits(t, bk)}
   </div>
   ${jsonData('page-data', { book: LIB.forReader(bk), start: p0, ctx: ctx ? { cl: ctx.clId, step: ctx.stepId } : null, signedIn: !!u,
-    read: rd ? { page: rd.page, solved: rd.solved, aloud: !!rd.aloud } : null, tts: ttsOnLocales(), backHref: back.href, ...(embed ? { embed: true, routine, aloudSup: aloud } : {}) })}`;
-  page(req, res, { title: bk.title, active: 'read', body, head: CSS, scripts: ['/js/library.js'], mid: true, ...(embed ? { bare: true, bodyClass: 'rd-inhrpage' } : {}) });
+    read: rd ? { page: rd.page, solved: rd.solved, aloud: !!rd.aloud } : null, tts: await ttsOnLocales(), backHref: back.href, ...(embed ? { embed: true, routine, aloudSup: aloud } : {}) })}`;
+  await page(req, res, { title: bk.title, active: 'read', body, head: CSS, scripts: ['/js/library.js'], mid: true, ...(embed ? { bare: true, bodyClass: 'rd-inhrpage' } : {}) });
 });
 
 // The books as cards for Homeroom's pickers: one grade (or all), words to search for; the library is open to everyone.
@@ -348,27 +348,27 @@ router.get('/api/library/books', rateLimit('library-books', 1200, 3600e3), (req,
   const list = LIB.search({ grade, q: words });
   res.json({ books: list.slice(0, 120).map(bk => ({ id: bk.id, title: bk.title, grade: bk.grade, cover: bk.cover.src, w: bk.cover.w || 440, h: bk.cover.h || 330, pages: bk.pages.length })), count: list.length });
 });
-const ctxOf = (req, bk) => LIB.assignmentCtx(readerOf(req.user), bk, b(req).cl, b(req).step);
+const ctxOf = async (req, bk) => await LIB.assignmentCtx(readerOf(req.user), bk, b(req).cl, b(req).step);
 const whole = v => (typeof v === 'number' || (typeof v === 'string' && /^\d{1,4}$/.test(v)) ? +v : NaN);
-router.post('/api/library/:id/progress', rateLimit('library', 600, 60e3), (req, res) => {
+router.post('/api/library/:id/progress', rateLimit('library', 600, 60e3), async (req, res) => {
   const bk = LIB.getBook(req.params.id); if (!bk) return res.status(404).json({ error: req.t('errors.api.notFound') });
-  const r = LIB.progress(readerOf(req.user), bk.id, { page: whole(b(req).page), aloud: b(req).aloud === true }, ctxOf(req, bk));
+  const r = await LIB.progress(readerOf(req.user), bk.id, { page: whole(b(req).page), aloud: b(req).aloud === true }, await ctxOf(req, bk));
   res.json({ ok: r.ok });
 });
-router.post('/api/library/:id/answer', rateLimit('library', 600, 60e3), (req, res) => {
+router.post('/api/library/:id/answer', rateLimit('library', 600, 60e3), async (req, res) => {
   const bk = LIB.getBook(req.params.id); if (!bk) return res.status(404).json({ error: req.t('errors.api.notFound') });
-  const r = LIB.answer(readerOf(req.user), bk.id, whole(b(req).i), whole(b(req).c), ctxOf(req, bk));
+  const r = await LIB.answer(readerOf(req.user), bk.id, whole(b(req).i), whole(b(req).c), await ctxOf(req, bk));
   if (!r.ok) return res.status(400).json({ error: req.t(r.code === 'readFirst' ? 'library.errors.readFirst' : 'errors.api.badRequest'), code: r.code });
   res.json({ ok: true, right: r.right, page: r.page, solved: r.solved, done: r.done, marks: r.marks });
 });
 
 // ---------------------------------------------------------------- Assign
-router.get('/library/:id/assign', requireUser, (req, res) => {
+router.get('/library/:id/assign', requireUser, async (req, res) => {
   const t = req.t, u = req.user;
-  if (!isStaff(u)) return notFound(req, res);
-  const bk = bookOr404(req, res); if (!bk) return;
-  const classes = LIB.assignClasses(u), pre = String(req.query.class || '');
-  const gc = classes.map(c => gcAssignField(req, c)).find(Boolean) || '';
+  if (!(await isStaff(u))) return await notFound(req, res);
+  const bk = await bookOr404(req, res); if (!bk) return;
+  const classes = await LIB.assignClasses(u), pre = String(req.query.class || '');
+  const gc = (await Promise.all(classes.map(async c => await gcAssignField(req, c)))).find(Boolean) || '';
   const body = html`<div class="pagehead"><h1>${ico('📌', { size: 36 })} ${t('library.assignTitle', { title: bk.title })}</h1></div>
   <section class="panel assign-game lb-assign" aria-labelledby="as-h">
     <div class="lb-assign-book"><img src="${bk.cover.src}" alt="" width="${bk.cover.w || 440}" height="${bk.cover.h || 330}"><div>${gradeChip(t, bk.grade)}<p class="small muted">${meta(t, bk)} · ${t('library.words', { count: bk.words })}</p></div></div>
@@ -378,16 +378,16 @@ router.get('/library/:id/assign', requireUser, (req, res) => {
       <div class="field"><label for="as-d">${t('lessons.assign.due')}</label><input class="input" id="as-d" name="dueAt" type="date"></div>
       ${gc}
       <div class="field end"><button class="btn btn-primary" type="submit" id="as-go">${ico('📌', { size: 18 })} ${t('teach.assign.submit')}</button></div>
-      <p class="small muted wide">${t('library.assignNote')}</p>${classes[0] ? html`<p class="small muted wide">${zoneNote(t, classes[0].school_id, u)}</p>` : ''}<p class="form-err err wide" role="alert"></p></form>`
+      <p class="small muted wide">${t('library.assignNote')}</p>${classes[0] ? html`<p class="small muted wide">${await zoneNote(t, classes[0].school_id, u)}</p>` : ''}<p class="form-err err wide" role="alert"></p></form>`
       : html`<p class="muted">${t('teach.assign.none')}</p><p><a class="btn" href="/teach">${t('nav.classroom')}</a></p>`}
     <p class="row"><a class="btn" href="/library/${bk.id}/read">${ico('📖', { size: 18 })} ${t('library.preview')}</a></p>
   </section>`;
-  page(req, res, { title: t('library.assignTitle', { title: bk.title }), active: 'teach', body, head: raw(`${CSS}`), back: pre ? `/read?class=${encodeURIComponent(pre)}` : '/read', backLabel: t('library.title') });
+  await page(req, res, { title: t('library.assignTitle', { title: bk.title }), active: 'teach', body, head: raw(`${CSS}`), back: pre ? `/read?class=${encodeURIComponent(pre)}` : '/read', backLabel: t('library.title') });
 });
 router.post('/api/library/assign', requireUser, rateLimit('lesson-new', 120, 3600e3), async (req, res) => {
   const u = req.user;
-  if (!isStaff(u)) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
-  const r = LIB.assignStory(u, b(req).classId, b(req).bookId, { dueAt: b(req).dueAt || null });
+  if (!(await isStaff(u))) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
+  const r = await LIB.assignStory(u, b(req).classId, b(req).bookId, { dueAt: b(req).dueAt || null });
   if (!r.ok) {
     if (r.code === 'alreadyAssigned') return res.status(400).json({ error: req.t('library.errors.alreadyAssigned', { class: r.className }) });
     return res.status(r.code === 'notFound' ? 404 : 400).json({ error: req.t(r.code === 'notFound' ? 'lessons.errors.notFound' : 'library.errors.pickStory') });
@@ -399,10 +399,10 @@ router.post('/api/library/assign', requireUser, rateLimit('lesson-new', 120, 360
 
 // ---------------------------------------------------------------- results (from /class/:cid/progress/:clid)
 /** An assigned book's results page for the class's staff (routes/progress.js hands over when the lesson is a story). */
-export function storyResults(req, res, c, cl, l) {
+export async function storyResults(req, res, c, cl, l) {
   const t = req.t, f = req.fmt;
-  const r = LIB.results(cl);
-  if (!r) return notFound(req, res);
+  const r = await LIB.results(cl);
+  if (!r) return await notFound(req, res);
   const bk = r.book;
   const readCell = p => {
     if (p.state === 'done') return html`<span class="lr-read is-done">${ico('✅', { size: 18 })} ${p.aloud ? t('library.results.withAloud') : t('library.results.onOwn')}</span>`;
@@ -411,7 +411,7 @@ export function storyResults(req, res, c, cl, l) {
     return html`<span class="lr-read muted">${ico('⏳', { size: 18 })} ${t('library.results.notStarted')}</span>`;
   };
   const marks = p => html`<span class="lr-marks" aria-hidden="true">${[...p.marks].map((m, i) => html`<span class="${m === '1' ? 'ok' : 'no'}" title="${t('library.results.qN', { n: i + 1 })}">${m === '1' ? '✓' : '✗'}</span>`)}</span>`;
-  const body = html`${classHeader(req, c, 'progress')}
+  const body = html`${await classHeader(req, c, 'progress')}
   <div class="lphead"><div><h2 dir="auto">${ico('📖', { size: 28 })} ${bk.title}</h2>
     <p class="lr-grade">${gradeChip(t, bk.grade)}</p>
     <p class="muted lp-meta"><span>${t('library.results.summary', { started: r.started, finished: r.finished, total: r.students.length })}</span>${dueChip(t, f, cl, { done: r.students.length > 0 && r.finished >= r.students.length })}</p></div>
@@ -428,5 +428,5 @@ export function storyResults(req, res, c, cl, l) {
       ${r.hardest !== null ? html`<p class="notice">${t('library.results.hardest', { n: r.hardest + 1 })}</p>` : ''}
       <ol class="lr-qlist">${bk.questions.map((x, i) => html`<li><b dir="auto">${x.q}</b> <span class="small muted">${t('library.results.answer', { answer: x.choices[x.answer] })} · ${t('library.results.page', { page: x.page })} · ${t('library.results.missed', { count: r.misses[i] })}</span></li>`)}</ol>
       <p class="small muted">${t('library.aboutQuestions')}</p></section>`}`;
-  page(req, res, { title: `${bk.title} · ${c.name}`, active: 'classes', body, head: raw(`${SCHOOL_CSS}${CSS}`), scripts: ['/js/schools.js'], back: `/class/${c.id}/progress`, backLabel: t('progress.gradebook.title') });
+  await page(req, res, { title: `${bk.title} · ${c.name}`, active: 'classes', body, head: raw(`${SCHOOL_CSS}${CSS}`), scripts: ['/js/schools.js'], back: `/class/${c.id}/progress`, backLabel: t('progress.gradebook.title') });
 }

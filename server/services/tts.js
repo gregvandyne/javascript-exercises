@@ -70,9 +70,9 @@ export function ttsEnabled(cfg = config) {
   return cfg.ttsProvider === 'mock' || !!ttsKey(cfg);
 }
 /** May this locale speak now (TTS on, the locale in TTS_LOCALES and switched on at /admin/voices)? */
-export const localeOn = locale => ttsEnabled() && V.localeSwitchedOn(locale);
+export const localeOn = async locale => ttsEnabled() && (await V.localeSwitchedOn(locale));
 /** The locales pages may use now ([] when TTS is off). */
-export const onLocales = () => (ttsEnabled() ? V.onLocales() : []);
+export const onLocales = async () => (ttsEnabled() ? await V.onLocales() : []);
 
 // ---------------------------------------------------------------- what may be spoken
 /** NFC, no control or bidi-override characters, whitespace collapsed, trimmed. */
@@ -132,11 +132,13 @@ export const urlOf = hash => `/tts/${hash}.mp3`;
 export const HASH_RE = /^[0-9a-f]{64}$/;
 
 /** Everything that changes the sound, for one request: the provider, model, voice, instructions (or speed), locale. */
-export function plan({ text, locale, role = 'narrator', rate = 'normal', voice = null, accent = null }) {
+export async function plan(
+  { text, locale, role = 'narrator', rate = 'normal', voice = null, accent = null }
+) {
   const r = V.ROLES.includes(role) ? role : 'narrator';
   const bucket = V.RATES.includes(rate) ? rate : V.rateBucket(rate);
   const provider = config.ttsProvider, model = modelOf();
-  const v = voice && V.VOICES.includes(voice) ? voice : V.voiceFor(r, locale);
+  const v = voice && V.VOICES.includes(voice) ? voice : await V.voiceFor(r, locale);
   const instructions = isGptModel(model) ? V.instructionsFor(r, locale, bucket, accent) : '';
   const speed = isGptModel(model) ? null : V.SPEED[bucket];
   const s = spokenText(text);
@@ -176,7 +178,7 @@ export const _inflight = () => inflight.size;
  */
 export async function synthesize({ text, locale, role = 'narrator', rate = 'normal', voice = null, accent = null, ctx = 'game', pin = false, gate = null, signal = null }) {
   if (!ttsEnabled()) throw new TtsError('off');
-  const p = plan({ text, locale, role, rate, voice, accent });
+  const p = await plan({ text, locale, role, rate, voice, accent });
   if (!p.text || p.text.length > config.ttsMaxChars) throw new TtsError('long');
   const hit = await cached(p.hash);
   if (hit) {
@@ -188,8 +190,12 @@ export async function synthesize({ text, locale, role = 'narrator', rate = 'norm
   if (running) { const r = await running; if (pin) await qa.run('UPDATE tts_cache SET pinned=1 WHERE hash=?', p.hash); return { ...r, cached: true }; }
   const why = gate ? gate(p) : null;
   if (why) throw new TtsError(why);
-  if (await usage.blocked(p.text.length)) throw new TtsError('site');
-  const job = generate(p, { ctx, pin, signal });
+  // Claimed before anything is awaited, so identical requests arriving meanwhile join this one (single flight); the
+  // site's budget is checked inside it (a request that joins shares its answer).
+  const job = (async () => {
+    if (await usage.blocked(p.text.length)) throw new TtsError('site');
+    return generate(p, { ctx, pin, signal });
+  })();
   inflight.set(p.hash, job);
   try { return await job; } finally { inflight.delete(p.hash); }
 }

@@ -34,26 +34,28 @@ export function wishBox(t, grade = null, forClass = null) {
   </section>`;
 }
 
-const isStaff = u => !!u && !u.is_guest && S.isSchoolStaff(u);
+const isStaff = async u => !!u && !u.is_guest && (await S.isSchoolStaff(u));
 /** The reader's grade: the grade chip they are on, else a signed-in student's grade from their school. */
-function readerGrade(req, body) {
+async function readerGrade(req, body) {
   const g = LIB.gradeParam(body.grade);
   if (g) return g;
   const u = req.user; if (!u || u.is_guest) return null;
-  const m = S.schoolsOf(u.id).find(x => x.role === 'student' && x.grade);
+  const m = (await S.schoolsOf(u.id)).find(x => x.role === 'student' && x.grade);
   return m ? SUG.gradeOfText(m.grade) : null;
 }
 
 router.post('/api/library/suggest', rateLimit('library-suggest', 40, 60e3), async (req, res) => {
   const t = req.t, u = req.user, body = req.body || {};
   if (typeof body.wish !== 'string') return res.status(400).json({ error: t('errors.api.badRequest') });
-  const r = await SUG.suggest(body.wish, { grade: readerGrade(req, body) });
+  const r = await SUG.suggest(body.wish, { grade: await readerGrade(req, body) });
   if (!r.ok && r.code === 'empty') return res.status(400).json({ error: t('library.wish.empty'), code: 'empty' });
   if (!r.ok) return res.json({ ok: true, refused: true, ids: [], html: '', note: t('library.wish.tryOther') });
-  const staff = isStaff(u);
-  const forClass = staff && body.class ? LIB.assignClasses(u).find(c => c.id === String(body.class)) || null : null;
+  const staff = await isStaff(u);
+  const forClass = staff && body.class ? (await LIB.assignClasses(u)).find(c => c.id === String(body.class)) || null : null;
   const books = r.ids.map(id => LIB.getBook(id)).filter(Boolean);
-  const reads = new Map(books.map(bk => [bk.id, readerOf(u) ? LIB.readOf(u.id, bk.id) : null]));
+  const reads = new Map(await Promise.all(
+    books.map(async bk => [bk.id, readerOf(u) ? await LIB.readOf(u.id, bk.id) : null])
+  ));
   const cards = books.map(bk => bookCard(t, bk, { read: reads.get(bk.id), staff, forClass }));
   res.json({ ok: true, by: r.by, ids: books.map(bk => bk.id), none: r.none, refused: false,
     html: String(html`${cards}`), note: r.none ? t('library.wish.none') : t('library.wish.found', { count: books.length }) });

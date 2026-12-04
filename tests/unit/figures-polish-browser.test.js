@@ -26,10 +26,10 @@ let chromium = null; try { ({ chromium } = await import('playwright-core')); } c
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.FIG_SHOTS || '';
 
-const boss = createUser({ username: 'FigPolishB', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Polish Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Polish' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'FigPolishB', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Polish Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Polish' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -42,7 +42,7 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 async function open(path, opts = { viewport: { width: 1280, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 }) {
   const ctx = await browser.newContext(opts);
-  const [name, value] = cookieOf(boss.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(boss.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${path}`);
   return { ctx, page, errors };
@@ -94,8 +94,8 @@ test('the editor: Undo and Redo by button and by keyboard, the cannot-draw panel
 });
 
 test('the editor opened from a worksheet question has the same Undo and Redo, and saves back what is shown', { skip }, async () => {
-  const w = F.createWorksheet(boss, { title: 'Undo sheet', items: [{ kind: 'rectangle', data: { AB: 6, BC: 3, unit: 'cm' }, question: 'Area?', answerKey: 'area' }] });
-  const it = F.itemsOf(w.id)[0];
+  const w = await F.createWorksheet(boss, { title: 'Undo sheet', items: [{ kind: 'rectangle', data: { AB: 6, BC: 3, unit: 'cm' }, question: 'Area?', answerKey: 'area' }] });
+  const it = (await F.itemsOf(w.id))[0];
   const { ctx, page, errors } = await open(`/figures/rectangle?ws=${w.id}&item=${it.id}`);
   await page.waitForSelector('#fg-figure svg');
   await field(page, 'AB').fill('9'); await field(page, 'AB').blur(); await page.waitForTimeout(450);
@@ -103,7 +103,7 @@ test('the editor opened from a worksheet question has the same Undo and Redo, an
   await page.locator('h1').click(); await page.keyboard.press('Control+z');
   assert.equal(await field(page, 'AB').inputValue(), '9');
   await Promise.all([page.waitForURL(/\/figures\/worksheets\//), page.click('[data-act="saveback"]')]);
-  assert.equal(F.itemsOf(w.id)[0].data.AB, 9);
+  assert.equal((await F.itemsOf(w.id))[0].data.AB, 9);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -113,8 +113,8 @@ test('a question saved with an earlier definition of its generator (PAST_GENS) o
   let seed = 1, was = null;
   for (; seed < 200000; seed += 7) { const w = F.generate('freeBody', seed, undefined, past), now = F.generate('freeBody', seed); if (w && now && JSON.stringify(w.data) !== JSON.stringify(now.data)) { was = w; break; } }
   assert.ok(was, 'a seed the two definitions deal differently');
-  const w = F.createWorksheet(boss, { title: 'Old forces', items: [{ kind: 'freeBody', gen: 'freeBody', seed, data: was.data, hide: was.hide, question: was.question }] });
-  const it = F.itemsOf(w.id)[0];
+  const w = await F.createWorksheet(boss, { title: 'Old forces', items: [{ kind: 'freeBody', gen: 'freeBody', seed, data: was.data, hide: was.hide, question: was.question }] });
+  const it = (await F.itemsOf(w.id))[0];
   assert.equal(it.gen, 'freeBody', 'the server still links it to its generator');
   const { ctx, page, errors } = await open(`/figures/freeBody?ws=${w.id}&item=${it.id}`);
   await page.waitForSelector('#fg-figure svg');
@@ -150,7 +150,7 @@ test('the Presets menu: examples first, the keyboard, save as preset, apply it, 
   await btn.click(); await page.click('.fg-presetmenu [data-mi="preset"]');
   await page.fill('dialog.ob-dialog input', 'Wide one'); await page.keyboard.press('Enter');
   await page.waitForFunction(() => [...document.querySelectorAll('.fg-presetmenu [data-mi="apply"]')].some(b => b.textContent === 'Wide one'));
-  assert.equal(F.listPresets(boss, 'rectangle')[0].data.AB, 15);
+  assert.equal((await F.listPresets(boss, 'rectangle'))[0].data.AB, 15);
   // another example, then the teacher's own preset
   await btn.click(); await page.click('.fg-presetmenu [data-p="x0"]');
   assert.equal(await field(page, 'AB').inputValue(), '12');
@@ -169,15 +169,15 @@ test('the Presets menu: examples first, the keyboard, save as preset, apply it, 
   assert.match(await page.textContent('dialog.ob-dialog'), /Delete the preset "Wide one"\?/);
   await Promise.all([page.waitForResponse(r => /\/presets\/[^/]+\/delete$/.test(r.url())), page.click('dialog.ob-dialog [data-ob="ok"]')]);
   await page.waitForFunction(() => /no presets/.test(document.querySelector('.sheet').textContent));
-  assert.deepEqual(F.listPresets(boss, 'rectangle'), []);
+  assert.deepEqual(await F.listPresets(boss, 'rectangle'), []);
   await page.keyboard.press('Escape');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('the builder rows: quiet, the ⋯ More menu by keyboard, Alt+Arrow reorders, the row opens the editor, Delete last', { skip }, async () => {
-  const w = F.createWorksheet(boss, { title: 'Row sheet', items: [F.starterItem('rectangle'), F.starterItem('triangle'), F.starterItem('orbitals')] });
-  const ids = F.itemsOf(w.id).map(x => x.id);
+  const w = await F.createWorksheet(boss, { title: 'Row sheet', items: [F.starterItem('rectangle'), F.starterItem('triangle'), F.starterItem('orbitals')] });
+  const ids = (await F.itemsOf(w.id)).map(x => x.id);
   const { ctx, page, errors } = await open(`/figures/worksheets/${w.id}`);
   await page.waitForSelector('.fg-item:nth-child(3)');
   const row = n => page.locator(`.fg-item:nth-child(${n})`);
@@ -197,7 +197,7 @@ test('the builder rows: quiet, the ⋯ More menu by keyboard, Alt+Arrow reorders
   // Move down from the menu: the question moves, the keyboard stays on its ⋯
   await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
   await page.waitForFunction(id => document.querySelectorAll('.fg-item')[1].dataset.id === id, ids[0]);
-  assert.deepEqual(F.itemsOf(w.id).map(x => x.id), [ids[1], ids[0], ids[2]]);
+  assert.deepEqual((await F.itemsOf(w.id)).map(x => x.id), [ids[1], ids[0], ids[2]]);
   assert.equal(await focused(page), `fg-mb-${ids[0]}`);
   await page.waitForFunction(() => document.getElementById('fg-moved').textContent === 'Moved to question 2.');
   // Alt+Arrow Up from the figure link moves it back, and the link keeps the focus
@@ -206,7 +206,7 @@ test('the builder rows: quiet, the ⋯ More menu by keyboard, Alt+Arrow reorders
   assert.equal(await focused(page), `fg-e-${ids[0]}`);
   // not while typing in the question box
   await page.focus(`#fg-q-${ids[0]}`); await page.keyboard.press('Alt+ArrowDown'); await page.waitForTimeout(300);
-  assert.deepEqual(F.itemsOf(w.id).map(x => x.id), [ids[0], ids[1], ids[2]]);
+  assert.deepEqual((await F.itemsOf(w.id)).map(x => x.id), [ids[0], ids[1], ids[2]]);
   // a click outside closes an open menu
   await row(2).locator('.fg-mm-btn').click(); await page.locator('.fg-crumbs').click();
   assert.ok(await row(2).locator('.fg-mm-list').isHidden());
@@ -223,7 +223,7 @@ test('the builder rows: quiet, the ⋯ More menu by keyboard, Alt+Arrow reorders
   await row(3).locator('.fg-mm-btn').click(); await page.click('.fg-item:nth-child(3) [data-mi="del"]');
   await page.waitForSelector('dialog.ob-dialog[open]');
   await page.click('dialog.ob-dialog [data-ob="cancel"]');
-  assert.equal(F.itemsOf(w.id).length, 3, 'Cancel keeps it');
+  assert.equal((await F.itemsOf(w.id)).length, 3, 'Cancel keeps it');
   await row(3).locator('.fg-mm-btn').click(); await page.click('.fg-item:nth-child(3) [data-mi="del"]');
   await Promise.all([page.waitForResponse(r => /\/delete$/.test(r.url())), page.click('dialog.ob-dialog [data-ob="ok"]')]);
   await page.waitForFunction(() => document.querySelectorAll('.fg-item').length === 2);
@@ -234,7 +234,7 @@ test('the builder rows: quiet, the ⋯ More menu by keyboard, Alt+Arrow reorders
 });
 
 test('the builder rows fit a phone, and the delete button names a test and a lesson\'s questions', { skip }, async () => {
-  const t = F.createWorksheet(boss, { title: 'Unit test', purpose: 'test', items: [F.starterItem('rectangle')] });
+  const t = await F.createWorksheet(boss, { title: 'Unit test', purpose: 'test', items: [F.starterItem('rectangle')] });
   const p = await open(`/figures/worksheets/${t.id}`, { viewport: { width: 375, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await p.page.waitForSelector('.fg-item');
   assert.ok(await p.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll');
@@ -243,16 +243,16 @@ test('the builder rows fit a phone, and the delete button names a test and a les
   assert.match(await p.page.textContent('dialog.ob-dialog'), /Delete this test\?/);
   await p.page.click('dialog.ob-dialog [data-ob="cancel"]');
   await p.ctx.close();
-  const l = L.createLesson(boss, oak.id, { title: 'Shapes lesson', kind: 'lesson', grade: '6' }).lesson;
-  const set = FS.newLessonSet(boss, l.id);
-  F.addItem(boss, set.id, F.starterItem('rectangle'));
+  const l = (await L.createLesson(boss, oak.id, { title: 'Shapes lesson', kind: 'lesson', grade: '6' })).lesson;
+  const set = await FS.newLessonSet(boss, l.id);
+  await F.addItem(boss, set.id, F.starterItem('rectangle'));
   const q = await open(`/figures/worksheets/${set.id}`);
   await q.page.waitForSelector('.fg-item');
   assert.equal((await q.page.textContent('[data-act="remove"]')).trim(), 'Delete these questions');
   await q.page.click('[data-act="remove"]');
   assert.match(await q.page.textContent('dialog.ob-dialog'), /Delete these figure questions\?[\s\S]*Figure step keeps the questions/);
   await q.page.click('dialog.ob-dialog [data-ob="cancel"]');
-  const s = await open(`/figures/worksheets/${F.createWorksheet(boss, { title: 'Plain', items: [F.starterItem('rectangle')] }).id}`);
+  const s = await open(`/figures/worksheets/${(await F.createWorksheet(boss, { title: 'Plain', items: [F.starterItem('rectangle')] })).id}`);
   await s.page.waitForSelector('.fg-item');
   assert.equal((await s.page.textContent('[data-act="remove"]')).trim(), 'Delete worksheet');
   assert.deepEqual([...q.errors, ...s.errors, ...p.errors], []);

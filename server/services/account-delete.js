@@ -50,7 +50,7 @@ export const RESERVE_DAYS = 90;
 const TOMB = { avatar: '🙂', color: '#64748b' };
 
 /** An active member of any school or class (deleting is refused then). */
-export const inSchoolOrClass = async u => inAnySchool(u) || !!(await qa.get("SELECT 1 FROM class_members WHERE user_id=? AND status='active'", u.id));
+export const inSchoolOrClass = async u => (await inAnySchool(u)) || !!(await qa.get("SELECT 1 FROM class_members WHERE user_id=? AND status='active'", u.id));
 /** -> { ok, games: [ids] } (the caller stops any build in those games) | { ok:false, code:'notFound'|'inSchool' }
  *  leaveSchools (the platform admin deleting a grown-up's or teacher's account, adminDeleteAccount): instead of the
  *  refusal, the same transaction first ends their school and class memberships (marked 'left', their real name blanked),
@@ -60,7 +60,7 @@ export async function deleteAccount(
   actor,
   { by = 'grownup', parentMade = true, leaveSchools = false } = {}
 ) {
-  const u = getUser(childId);
+  const u = await getUser(childId);
   if (!u || !u.password_hash || /^deleted_/.test(u.username)) return { ok: false, code: 'notFound' };
   if (!leaveSchools && (await inSchoolOrClass(u))) return { ok: false, code: 'inSchool' };
   const t = now();
@@ -83,10 +83,10 @@ export async function deleteAccount(
     const addrs = (await qa.all("SELECT LOWER(email) e FROM google_identities WHERE user_id=? AND email<>'' UNION SELECT LOWER(email) e FROM email_prefs WHERE user_id=? AND email<>''", u.id, u.id)).map(r => r.e);
     await qa.run(`DELETE FROM staff_email_invites WHERE invited_by=? OR used_by=?${addrs.length ? ` OR email IN (${addrs.map(() => '?').join(',')})` : ''}`, u.id, u.id, ...addrs);
     // 1. sessions
-    endSessions(u.id);
+    await endSessions(u.id);
     await qa.run('DELETE FROM sessions WHERE user_id=?', u.id);
     // 2. family
-    unlinkAll(u.id, actor ? actor.id : null, 'deleted');
+    await unlinkAll(u.id, actor ? actor.id : null, 'deleted');
     await qa.run('DELETE FROM family_link_codes WHERE child_id=?', u.id);
     // 3. friends
     await qa.run('DELETE FROM friends WHERE user_id=? OR friend_id=?', u.id, u.id);
@@ -94,7 +94,7 @@ export async function deleteAccount(
     await qa.run('DELETE FROM chat_usage WHERE user_id=?', u.id);
     await qa.run('DELETE FROM stt_usage WHERE user_id=?', u.id);   // speech to text counts (never audio)
     await qa.run('DELETE FROM stt_live WHERE user_id=?', u.id);    // live speech to text session ids (never audio)
-    forgetLive(u.id);                                       // Oomba Live: scores, and anything they hosted
+    await forgetLive(u.id);                                       // Oomba Live: scores, and anything they hosted
     // 4. chat: reports the child filed go; a message of theirs someone else reported stays, blanked, for that report
     await qa.run('DELETE FROM chat_reports WHERE reporter_id=?', u.id);
     await qa.run("UPDATE chat_messages SET body='' WHERE from_id=? AND id IN (SELECT message_id FROM chat_reports)", u.id);
@@ -119,7 +119,7 @@ export async function deleteAccount(
     await qa.run("UPDATE builder_turns SET request='{}' WHERE user_id=?", u.id);
     // 9. Google and class join requests
     for (const tbl of ['google_identities', 'google_invites', 'join_requests']) await qa.run(`DELETE FROM ${tbl} WHERE user_id=?`, u.id);
-    forgetClassroom(u.id);   // Google Classroom: the stored token (revoked at Google best-effort)
+    await forgetClassroom(u.id);   // Google Classroom: the stored token (revoked at Google best-effort)
     // the teaching loop's row for a teacher (services/teach-loop.js: when they first opened a Check page or hid the card)
     await qa.run('DELETE FROM settings WHERE key=?', `teach.loop:${u.id}`);
     // 10. the tombstone (8: the photo's file goes after the commit, its flag here)
@@ -128,9 +128,9 @@ export async function deleteAccount(
     // 11. the old name, reserved
     await qa.run('INSERT INTO reserved_names(name, until) VALUES (?,?) ON CONFLICT(name) DO UPDATE SET until=excluded.until', u.username, t + RESERVE_DAYS * DAY);
     // 11b. question sets they kept in official games (their links stop opening a set)
-    forgetGameSets(u.id);
+    await forgetGameSets(u.id);
     // 11c. virtual math manipulatives: their saved boards, their work in sessions, the sessions they ran
-    forgetManipulatives(u.id);
+    await forgetManipulatives(u.id);
     // and their solo practice counts on Manipulatives tasks (docs/decisions.md "Manipulatives: tasks you can practice and
     // assign"; their answers on assigned sets are class work in step_progress, kept with the class as every lesson's)
     await qa.run('DELETE FROM manip_practice WHERE user_id=?', u.id);
@@ -191,13 +191,13 @@ export async function deleteAccount(
       await qa.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(left), r.class_id);
     }
     // 11d. Figures: their worksheets (question sets), presets and "Power with AI" switch
-    forgetFigures(u.id);
+    await forgetFigures(u.id);
     // 11e. Oomba, the teaching companion: their conversation, its attached texts and pictures (services/companion.js)
-    forgetCompanion(u.id);
+    await forgetCompanion(u.id);
     // 11f. the book maker: their books, the pictures in them, shares, readers' places and chats; their own reading places
-    forgetStorybooks(u.id);
+    await forgetStorybooks(u.id);
     // 12. the audit (ids only, never the old name)
-    audit(actor ? actor.id : null, 'user.delete', u.id, { by: actor ? actor.id : null, kind: by, ...(parentMade ? { parentMade: true } : {}) });
+    await audit(actor ? actor.id : null, 'user.delete', u.id, { by: actor ? actor.id : null, kind: by, ...(parentMade ? { parentMade: true } : {}) });
   });
   // The files, after the commit (a failure here leaves a file without a database row, never the other way round).
   await photos.removePhoto(u.id, actor ? actor.id : u.id);
@@ -234,7 +234,7 @@ async function billingOf(u) {
 }
 /** What the delete does, for the confirm page. -> null | { user, refusal, schools, createdSchools, classes, children, billing } */
 export async function adminDeletePlan(actor, userId) {
-  const u = getUser(userId); if (!u) return null;
+  const u = await getUser(userId); if (!u) return null;
   const fam = await qa.get('SELECT id FROM families WHERE owner_id=?', u.id);
   return {
     user: u,
@@ -249,7 +249,7 @@ export async function adminDeletePlan(actor, userId) {
 }
 /** The platform admin deletes a grown-up's or teacher's account. -> deleteAccount's result | { ok:false, code } */
 export async function adminDeleteAccount(actor, userId) {
-  const u = getUser(userId);
+  const u = await getUser(userId);
   const no = await adminDeleteRefusal(actor, u);
   if (no) return { ok: false, code: no };
   return await deleteAccount(u.id, actor, { by: 'admin', parentMade: false, leaveSchools: true });

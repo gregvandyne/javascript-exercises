@@ -14,21 +14,21 @@ const B = await import('../../public/js/board-shapes.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
-const boss = createUser({ username: 'HrToolsUnitBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Tools Unit Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Vale', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HrToolsUnitBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Tools Unit Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Vale', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: '3C', teacherId: teacher.id }).class;
-const save = state => { const r = H.saveArea(teacher, cls, state); assert.ok(r.ok, JSON.stringify(r)); return H.roomOf(cls.id).area; };
+const cls = (await S.createClass(boss, oak.id, { name: '3C', teacherId: teacher.id })).class;
+const save = async state => { const r = await H.saveArea(teacher, cls, state); assert.ok(r.ok, JSON.stringify(r)); return (await H.roomOf(cls.id)).area; };
 const ann = (x = {}) => ({ notes: [], texts: [], strokes: [], ...x });
 
-test('every shape kind is kept with every style field it may have', () => {
+test('every shape kind is kept with every style field it may have', async () => {
   const shapes = B.SHAPE_KINDS.map((k, i) => ({
     id: `s${i}`, k, x: 0.1, y: 0.2, x2: 0.3, y2: 0.4, c: B.PALETTE[i % B.PALETTE.length], w: B.WEIGHTS[i % 4], d: ['dash', 'dot'][i % 2], z: i, lk: i % 3 === 0 ? 1 : undefined,
     ...(B.isLine(k) ? { a: ['start', 'end', 'both'][i % 3] } : { f: '#FFD23F', fo: [50, 25][i % 2], r: 30 - i }),
   }));
-  const a = save({ __ann: ann(), shapes });
+  const a = await save({ __ann: ann(), shapes });
   assert.equal(a.shapes.length, B.SHAPE_KINDS.length);
   for (const [i, s] of a.shapes.entries()) {
     const want = shapes[i];
@@ -42,8 +42,8 @@ test('every shape kind is kept with every style field it may have', () => {
   for (const s of a.shapes) assert.match(B.shapeSvg(s, 1560, 380), /^<g[ >].*<\/g>$/s, s.k);
 });
 
-test('bad values are dropped or clamped: colors from the palette only, the lists, the numbers, the counts', () => {
-  const a = save({ __ann: ann(), shapes: [
+test('bad values are dropped or clamped: colors from the palette only, the lists, the numbers, the counts', async () => {
+  const a = await save({ __ann: ann(), shapes: [
     { id: 'a', k: 'rect', x: -3, y: 9, x2: 'x', y2: 0.5, c: '#123456', f: 'red', fo: 30, w: 'XXL', d: 'wavy', a: 'end', r: 400, z: 1e12, lk: 'yes', extra: 1, onclick: 'x' },
     { id: 'b', k: 'circle', x: 0, y: 0, x2: 1, y2: 1, c: 'none' },   // no outline and no fill: it would be invisible
     { id: 'c', k: 'heart', x: 0, y: 0, x2: 1, y2: 1, c: 'none', f: '#D6457A', r: -190, z: 'top' },
@@ -58,14 +58,14 @@ test('bad values are dropped or clamped: colors from the palette only, the lists
   assert.deepEqual(r4, { id: 'd', k: 'line', x: 0, y: 0, x2: 1, y2: 1, c: '#141414' }, 'a line has no fill, no rotation, no bad arrowheads');
   assert.equal(r5.c, '#141414'); assert.equal(a.shapes.length, 5, 'unknown kinds go');
   // at most SHAPES_MAX shapes
-  const many = save({ __ann: ann(), shapes: Array.from({ length: 200 }, (_, i) => ({ id: `m${i}`, k: 'star', x: 0, y: 0, x2: 0.1, y2: 0.1 })) });
+  const many = await save({ __ann: ann(), shapes: Array.from({ length: 200 }, (_, i) => ({ id: `m${i}`, k: 'star', x: 0, y: 0, x2: 0.1, y2: 0.1 })) });
   assert.equal(many.shapes.length, B.SHAPES_MAX);
   assert.ok(B.SHAPES_MAX >= 40, 'raised, never lowered');
 });
 
-test('pen lines, text boxes and notes keep their style fields; bad ones go', () => {
+test('pen lines, text boxes and notes keep their style fields; bad ones go', async () => {
   const pts = [{ x: 0.1, y: 0.1 }, { x: 0.2, y: 0.3 }];
-  const a = save({ __ann: ann({
+  const a = await save({ __ann: ann({
     strokes: [{ id: 'p1', c: '#8C6BD1', w: 'XL', d: 'dot', z: 4, lk: 1, pts }, { id: 'p2', c: '#123456', w: 'huge', d: 'zig', z: 'x', lk: 2, pts }, { c: '#1F9D63', pts }, { nope: true }],
     texts: [{ id: 'x1', text: 'Big', x: 0.1, y: 0.1, w: 300, h: 60, fs: 'XL', tc: '#E53935', b: 1, al: 'c', r: -15, lk: 1 }, { id: 'x2', text: 'Odd', x: 0.2, y: 0.2, tc: 'hotpink', b: 'yes', al: 'justify', r: 'spin' }],
     notes: [{ id: 'n1', text: 'Purple', x: 0.1, y: 0.1, w: 200, h: 120, nc: 'purple', lk: 1 }, { id: 'n2', text: 'Plaid', x: 0.1, y: 0.1, nc: 'plaid' }, { id: 'n3', text: 'Yellow', x: 0, y: 0, nc: 'yellow' }],
@@ -82,17 +82,17 @@ test('pen lines, text boxes and notes keep their style fields; bad ones go', () 
   assert.deepEqual([n1.nc, n1.lk, n1.w, n1.h], ['purple', 1, 200, 120]);
   assert.equal(n2.nc, undefined); assert.equal(n3.nc, undefined, 'yellow is the default: not stored');
   // the word rules still apply to every text
-  const rude = H.saveArea(teacher, cls, { __ann: ann({ texts: [{ id: 'x', text: 'email me at a@b.com', x: 0, y: 0, b: 1 }] }), shapes: [] });
+  const rude = await H.saveArea(teacher, cls, { __ann: ann({ texts: [{ id: 'x', text: 'email me at a@b.com', x: 0, y: 0, b: 1 }] }), shapes: [] });
   assert.equal(rude.ok, false);
 });
 
-test('a board saved before the new tools loads and saves exactly as it was, and draws as it did', () => {
+test('a board saved before the new tools loads and saves exactly as it was, and draws as it did', async () => {
   const old = {
     __ann: { notes: [{ id: 'n1', text: 'Warm-up', x: 0.1, y: 0.2, by: 't', w: 200, h: 120 }], texts: [{ id: 'x1', text: 'Hi', x: 0.3, y: 0.1, fs: 'L', w: 260, h: 40 }],
       strokes: [{ c: '#1E88E5', pts: [{ x: 0.1, y: 0.1 }, { x: 0.3, y: 0.4 }] }] },
     shapes: [{ id: 's1', k: 'rect', x: 0.5, y: 0.1, x2: 0.7, y2: 0.6, c: '#FF6B4A' }, { id: 's2', k: 'circle', x: 0.7, y: 0.1, x2: 0.9, y2: 0.6, c: '#1F9D63' }, { id: 's3', k: 'line', x: 0.1, y: 0.9, x2: 0.4, y2: 0.8, c: '#141414' }],
   };
-  const a = save(old);
+  const a = await save(old);
   assert.deepEqual(a.shapes, old.shapes, 'shapes unchanged');
   assert.deepEqual(a.__ann.strokes, old.__ann.strokes, 'pen lines unchanged');
   assert.deepEqual(a.__ann.notes, old.__ann.notes); assert.deepEqual(a.__ann.texts, old.__ann.texts);

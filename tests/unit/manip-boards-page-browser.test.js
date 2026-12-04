@@ -13,7 +13,7 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -21,32 +21,32 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'AllBoardsBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'AllBoardsBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const TOOLS = ['clock', 'base-ten-blocks', 'fraction-circles', 'number-lines'];
 let room, klass;
 /** 8 templates and 12 recent boards across four tools (older first), and a Money room that ended just now. */
-function seed() {
+async function seed() {
   const t0 = Date.now() - 3600e3;
   for (let i = 0; i < 8; i++) {
-    const id = M.saveBoard(boss, { tool: TOOLS[i % 4], title: `Template ${i + 1}`, state: {} }).board.id;
-    q.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
+    const id = (await M.saveBoard(boss, { tool: TOOLS[i % 4], title: `Template ${i + 1}`, state: {} })).board.id;
+    await qa.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
   }
   for (let i = 0; i < 12; i++) {
-    const id = M.autosave(boss, { tool: TOOLS[(i + 1) % 4], title: `Recent ${i + 1}`, state: {} }).board.id;
-    q.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + 60e3 + i * 1000, t0 + 60e3 + i * 1000, t0 + 60e3 + i * 1000, id);
+    const id = (await M.autosave(boss, { tool: TOOLS[(i + 1) % 4], title: `Recent ${i + 1}`, state: {} })).board.id;
+    await qa.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + 60e3 + i * 1000, t0 + 60e3 + i * 1000, t0 + 60e3 + i * 1000, id);
   }
-  const oak = S.createSchool(boss, { name: 'All Boards Oak' }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-  klass = S.createClass(boss, oak.id, { name: 'Boards 3A' }).class;
-  room = M.createSession(boss, { classId: klass.id, tool: 'money', title: 'Coins room' }).session;
-  M.end(boss, room.id);
+  const oak = (await S.createSchool(boss, { name: 'All Boards Oak' })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+  klass = (await S.createClass(boss, oak.id, { name: 'Boards 3A' })).class;
+  room = (await M.createSession(boss, { classId: klass.id, tool: 'money', title: 'Coins room' })).session;
+  await M.end(boss, room.id);
 }
 
 let server, BASE, browser;
 test.before(async () => {
   if (skip) return;
-  seed();
+  await seed();
   server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   // The room's socket, as in production (server/index.js), so a reopened or started room connects.
   const { attachUpgrades } = await import('../../server/services/upgrade.js');
@@ -61,7 +61,7 @@ const PHONE = () => { const d = devices['iPhone 13'] || {}; return { viewport: d
 const WIDE = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' };
 async function open(path, ctxOpts) {
   const ctx = await browser.newContext(ctxOpts);
-  const [name, value] = cookieOf(boss.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(boss.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -114,7 +114,7 @@ for (const [label, opts] of [['iPhone 13', PHONE()], ['1440', WIDE]]) {
     assert.ok(await link.isVisible(), 'the link shows');
     const [lb, cb] = [await link.boundingBox(), await card.boundingBox()];
     assert.ok(lb.y + lb.height <= cb.y + cb.height, 'inside the card');
-    assert.ok(await sideways(page) <= 0, 'no sideways scroll on the home');
+    assert.ok((await sideways(page)) <= 0, 'no sideways scroll on the home');
     if (SHOTS) await cardShot(page, card, `home-card-${w}`);
     await link.click();
     await page.waitForURL(/\/manipulatives\/boards$/);
@@ -129,14 +129,14 @@ for (const [label, opts] of [['iPhone 13', PHONE()], ['1440', WIDE]]) {
     assert.deepEqual(await groups(rec), ['Money 1 board', 'Clock 3 boards', 'Number Lines 3 boards', 'Fraction Circles 3 boards', 'Base Ten Blocks 3 boards']);
     assert.deepEqual(await titles(tpl.locator('.mp-tgroup[data-tool="clock"]')), ['Template 5', 'Template 1']);
     assert.deepEqual(await titles(rec.locator('.mp-tgroup[data-tool="clock"]')), ['Recent 12', 'Recent 8', 'Recent 4']);
-    assert.equal(await rec.locator('.mp-tgroup[data-tool="money"] .mp-brow:has-text("Coins room") .mp-ico svg, .mp-tgroup[data-tool="money"] .mp-brow:has-text("Coins room") .mp-ico img').count() > 0, true, 'the room keeps its icon');
+    assert.equal((await rec.locator('.mp-tgroup[data-tool="money"] .mp-brow:has-text("Coins room") .mp-ico svg, .mp-tgroup[data-tool="money"] .mp-brow:has-text("Coins room") .mp-ico img').count()) > 0, true, 'the room keeps its icon');
     assert.equal(await page.locator('.mp-tname .mp-ico').count(), 9, 'each tool heading has its icon');
     assert.equal(await page.locator('#mp-moretpl').count(), 0, 'no "Show all" for 8 templates');
     // Every tool group starts closed: its heading shows, its rows don't.
     assert.equal(await page.locator('details.mp-tgroup').count(), 9);
     assert.equal(await page.locator('details.mp-tgroup[open]').count(), 0, 'all closed');
     assert.equal(await visibleRows(page), 0, 'no rows showing');
-    assert.ok(await sideways(page) <= 0, 'no sideways scroll on the page');
+    assert.ok((await sideways(page)) <= 0, 'no sideways scroll on the page');
     if (SHOTS) await pageShots(page, `page-${w}-closed`, w < 800);
     // Opening one shows its rows only.
     const clock = tpl.locator('.mp-tgroup[data-tool="clock"]');
@@ -148,13 +148,13 @@ for (const [label, opts] of [['iPhone 13', PHONE()], ['1440', WIDE]]) {
     const row = clock.locator('.mp-brow:has(.mp-blink:text-is("Template 1"))');
     await row.locator('.mp-more').click();
     assert.deepEqual(await row.locator('[role="menuitem"]').allTextContents(), ['Start a live room with it', 'Rename', 'Duplicate', 'Delete']);
-    assert.ok(await sideways(page) <= 0, 'the open menu adds no sideways scroll');
+    assert.ok((await sideways(page)) <= 0, 'the open menu adds no sideways scroll');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/page-menu-${w}.png` });
     await row.locator('[data-act="duplicate"]').click();
     await page.waitForSelector('#mp-alltpl .mp-blink:text-is("Template 1 (copy)")');
     assert.equal(await page.locator('#mp-alltpl .mp-tgroup[data-tool="clock"]').getAttribute('open'), '', 'still open after the list is drawn again');
-    const copy = q.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='Template 1 (copy)'", boss.id);
-    assert.ok(copy, 'the copy is of the row the menu was on'); M.deleteBoard(boss, copy.id);
+    const copy = await qa.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='Template 1 (copy)'", boss.id);
+    assert.ok(copy, 'the copy is of the row the menu was on'); await M.deleteBoard(boss, copy.id);
     // Open stays open after a reload; the rest stay closed.
     await page.reload(); await page.waitForSelector('#mp-alltpl .mp-brow', { state: 'attached' });
     assert.deepEqual(await page.locator('details.mp-tgroup[open]').evaluateAll(ds => ds.map(d => d.dataset.key)), ['tpl:clock']);
@@ -169,7 +169,7 @@ for (const [label, opts] of [['iPhone 13', PHONE()], ['1440', WIDE]]) {
       await page.evaluate(() => document.activeElement?.blur());
       await pageShots(page, `page-${w}-open`, w < 800);
     }
-    assert.ok(await sideways(page) <= 0);
+    assert.ok((await sideways(page)) <= 0);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -180,7 +180,7 @@ test('dark: the home card and the page (pictures only when MANIP_SHOTS is set)',
   await page.waitForSelector('.mp-boards .mp-ball a');
   if (SHOTS) await cardShot(page, page.locator('.mp-boards'), 'home-card-390-dark');
   await page.goto(`${BASE}/manipulatives/boards`); await page.waitForSelector('#mp-allrecent .mp-brow', { state: 'attached' });
-  assert.ok(await sideways(page) <= 0);
+  assert.ok((await sideways(page)) <= 0);
   assert.equal(await page.locator('details.mp-tgroup[open]').count(), 0);
   if (SHOTS) {
     await pageShots(page, 'page-390-dark-closed', true);
@@ -220,7 +220,7 @@ test('the page\'s ⋯ menu: rename, duplicate and delete in place; a title opens
   // Cancel (Escape) keeps it.
   await page.keyboard.press('Escape');
   await box.waitFor({ state: 'detached' });
-  assert.equal(q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Recent 1'", boss.id).n, 1, 'cancel keeps the board');
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Recent 1'", boss.id)).n, 1, 'cancel keeps the board');
   assert.equal(await rec.locator('.mp-brow').count(), 13);
   // Delete deletes it.
   await menu(rec, 'Recent 1', 'delete');
@@ -228,9 +228,9 @@ test('the page\'s ⋯ menu: rename, duplicate and delete in place; a title opens
   await page.waitForFunction(() => ![...document.querySelectorAll('#mp-allrecent .mp-blink')].some(b => b.textContent === 'Recent 1'));
   assert.equal(await rec.locator('.mp-brow').count(), 12);
   assert.deepEqual(browserBoxes, [], 'no browser dialog');
-  assert.equal(q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Recent 1'", boss.id).n, 0);
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Recent 1'", boss.id)).n, 0);
   // A recent board's title opens it on the manipulatives page.
-  const r2 = q.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='Recent 2'", boss.id).id;
+  const r2 = (await qa.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='Recent 2'", boss.id)).id;
   await (await shown(rec, 'Recent 2')).locator('.mp-blink').click();
   await page.waitForURL(u => u.pathname === '/manipulatives' && u.hash === `#board/${r2}`);
   await page.waitForSelector('#mp-board');
@@ -239,19 +239,19 @@ test('the page\'s ⋯ menu: rename, duplicate and delete in place; a title opens
   await menu(page.locator('#mp-allrecent'), 'Coins room', 'reopen');
   await page.waitForURL(u => u.pathname === '/manipulatives' && u.hash === `#live/${room.id}`);
   await page.waitForSelector('.rm-live');
-  assert.equal(M.getSession(room.id).status, 'active');
-  M.end(boss, room.id);
+  assert.equal((await M.getSession(room.id)).status, 'active');
+  await M.end(boss, room.id);
   // Start a live room with a template (one class: straight into the room).
   await page.goto(`${BASE}/manipulatives/boards`); await page.waitForSelector('#mp-alltpl .mp-brow', { state: 'attached' });
   await menu(page.locator('#mp-alltpl'), 'Template 6', 'start');
   await page.waitForURL(u => u.pathname === '/manipulatives' && /^#live\//.test(u.hash));
   await page.waitForSelector('.rm-live');
-  const started = M.getSession((await page.evaluate(() => location.hash)).slice(6));
+  const started = await M.getSession((await page.evaluate(() => location.hash)).slice(6));
   assert.equal(started.class_id, klass.id); assert.equal(started.tool, 'base-ten-blocks');
-  M.end(boss, started.id);
+  await M.end(boss, started.id);
   // Several classes: the home's room form, with the template picked.
-  const oak = q.get('SELECT school_id FROM classrooms WHERE id=?', klass.id).school_id;
-  S.createClass(boss, oak, { name: 'Boards 3B' });
+  const oak = (await qa.get('SELECT school_id FROM classrooms WHERE id=?', klass.id)).school_id;
+  await S.createClass(boss, oak, { name: 'Boards 3B' });
   await page.goto(`${BASE}/manipulatives/boards`); await page.waitForSelector('#mp-alltpl .mp-brow', { state: 'attached' });
   await menu(page.locator('#mp-alltpl'), 'Template 7', 'start');
   await page.waitForURL(u => u.pathname === '/manipulatives');
@@ -262,9 +262,9 @@ test('the page\'s ⋯ menu: rename, duplicate and delete in place; a title opens
 });
 
 test('many templates: the page shows the newest 50, then "Show all" brings the rest; the home still 5', { skip }, async () => {
-  const before = M.countBoards(boss);
-  for (let i = 0; i < 52 - before + 1; i++) M.saveBoard(boss, { tool: 'geoboard', title: `Extra ${i + 1}`, state: {} });
-  const total = M.countBoards(boss);
+  const before = await M.countBoards(boss);
+  for (let i = 0; i < 52 - before + 1; i++) await M.saveBoard(boss, { tool: 'geoboard', title: `Extra ${i + 1}`, state: {} });
+  const total = await M.countBoards(boss);
   assert.ok(total > 50);
   const { ctx, page, errors } = await open('/manipulatives/boards', WIDE);
   await page.waitForSelector('#mp-moretpl');
@@ -282,14 +282,14 @@ test('many templates: the page shows the newest 50, then "Show all" brings the r
 test('without storage (blocked): the groups start closed, open and close, and nothing breaks', { skip }, async () => {
   const ctx = await browser.newContext(WIDE);
   await ctx.addInitScript(() => { for (const k of ['getItem', 'setItem']) Storage.prototype[k] = () => { throw new Error('blocked'); }; });
-  const [name, value] = cookieOf(boss.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(boss.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(`${BASE}/manipulatives/boards`); await page.waitForSelector('#mp-alltpl .mp-brow', { state: 'attached' });
   assert.equal(await page.locator('details.mp-tgroup[open]').count(), 0);
   await page.locator('#mp-allrecent .mp-tgroup[data-tool="clock"] summary').click();
   await page.waitForFunction(() => document.querySelector('#mp-allrecent .mp-tgroup[data-tool="clock"]').open);
-  assert.ok(await visibleRows(page) > 0);
+  assert.ok((await visibleRows(page)) > 0);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

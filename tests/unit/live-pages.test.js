@@ -4,7 +4,7 @@ import { reset, call, open, config, teacher, mum, kid, mia, cls, L, S, LS, publi
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const traffic = await import('../../server/services/traffic.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const SOLD = /plans|price|€|\$|upgrade|checkout|subscribe/i;
 const visible = html => html.replace(/<script type="application\/json"[\s\S]*?<\/script>/g, '');
 
@@ -67,7 +67,7 @@ test('/live: hosts only (others go to /join); the landing posts to /api/live/ses
 });
 
 test('/live/play: bare, nothing sold, fixed report reasons, emotes are buttons', async () => {
-  const s = open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
+  const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
   const r = await call(`/live/play/${s.id}`);
   assert.equal(r.status, 200);
   assert.doesNotMatch(visible(r.text), SOLD);
@@ -79,12 +79,12 @@ test('/live/play: bare, nothing sold, fixed report reasons, emotes are buttons',
 });
 
 test('reports: fixed reasons, never who sent them; the host hears about it', async () => {
-  const s = open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
+  const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
   const j = await call('/api/live/join', { method: 'POST', body: { code: s.code } });
   assert.equal((await call('/api/live/report', { method: 'POST', body: { tok: j.json.tok, reason: 'rude words here' } })).status, 400);
   const r = await call('/api/live/report', { method: 'POST', body: { tok: j.json.tok, reason: 'scary' } });
   assert.equal(r.status, 200);
-  const row = q.get('SELECT * FROM live_reports ORDER BY created_at DESC LIMIT 1');
+  const row = await qa.get('SELECT * FROM live_reports ORDER BY created_at DESC LIMIT 1');
   assert.equal(row.reason, 'scary'); assert.equal(row.host_id, teacher.id);
   assert.ok(!JSON.stringify(row).includes(j.json.tok.slice(0, 16)));
   assert.deepEqual(Object.keys(row).sort(), ['created_at', 'game_id', 'host_id', 'id', 'items', 'reason', 'resolved_at', 'resolved_by', 'set_id', 'version_id']);
@@ -110,13 +110,13 @@ test('question sets: hosts make, list and archive them; rude or personal text is
   const list = await call('/api/live/sets', { user: teacher });
   assert.equal(list.json.mine[0].title, 'Fractions'); assert.equal(list.json.mine[0].ready, true);
   assert.equal((await call(`/api/live/sets/${ok.json.id}`, { user: mum })).status, 404, 'not someone else\'s');
-  const s = LS.createSession(teacher, { mode: 'battle', setId: ok.json.id, audience: 'open' });
+  const s = await LS.createSession(teacher, { mode: 'battle', setId: ok.json.id, audience: 'open' });
   assert.ok(s.ok); assert.equal(s.session.items[0].q, 'Half of 8?');
   assert.equal((await call(`/api/live/sets/${ok.json.id}/archive`, { method: 'POST', user: teacher })).status, 200);
 });
 
 test('/live: the question bank by subject and level; the choice is remembered for next time', async () => {
-  publish(official, liveHtml("live.on('question', () => {});", { quiz: true }), { source: 'seed', slug: 'brain-board', title: 'Brain Board' });
+  await publish(official, liveHtml("live.on('question', () => {});", { quiz: true }), { source: 'seed', slug: 'brain-board', title: 'Brain Board' });
   const r = await call('/api/live/sessions', { method: 'POST', user: teacher, body: { pick: 'mode:battle', set: 'bank', bankSubject: 'history', bankLevel: 'a12', bankCount: '15', audience: 'open', replace: true } });
   assert.equal(r.status, 200, r.text);
   const s = LS.get(r.json.sid);
@@ -149,7 +149,7 @@ test('/live in steps like the Builder setup: play, questions, who, open; one for
   assert.match(page, /href="\/css\/build-setup\.css(\?v=[\w]+)?"/, 'the Builder setup\'s look');
   // opened with a game chosen: a quiz goes to its questions, a game that asks none to who is playing
   assert.match((await call('/live?mode=battle', { user: teacher })).text, /data-first="questions"/);
-  const plain = publish(teacher, liveHtml(), { visibility: 'unlisted', title: 'Plain Live' });
+  const plain = await publish(teacher, liveHtml(), { visibility: 'unlisted', title: 'Plain Live' });
   assert.match((await call(`/live?game=${plain.id}`, { user: teacher })).text, /data-first="who"/);
 });
 
@@ -197,14 +197,14 @@ test('/live: CS Quest\'s derived sets sit under their own group in the picker; a
   // or subject cs-quest); they are grouped so they do not bury the teacher's own question sets
   const SETS = await import('../../server/services/classlive-sets.js');
   const items = [{ q: 'Which block repeats what is inside it?', choices: ['forward', 'repeat', 'turn', 'stop'], answer: 1, secs: 15, cat: '1B-AP-10' }];
-  const lesson = L.createLesson(teacher, S.getClass(cls.id).school_id, { title: 'Again and again' }).lesson;
-  const own = SETS.createSet(teacher, { title: 'My robots quiz', items }).set;
-  const warm = SETS.createSet(teacher, { title: 'CSQ 1.2 warm-up · Loops (3-5)', items, lessonId: lesson.id }).set;
-  const review = SETS.createSet(teacher, { title: 'CSQ Unit 1 review (3-5)', subject: SETS.CSQ_SUBJECT, items }).set;
-  const draft = SETS.createSet(teacher, { title: 'Questions from my lesson', items: [{ q: 'Why does the robot stop?', choices: [], answer: 0, secs: 20 }], lessonId: lesson.id }).set;
+  const lesson = (await L.createLesson(teacher, (await S.getClass(cls.id)).school_id, { title: 'Again and again' })).lesson;
+  const own = (await SETS.createSet(teacher, { title: 'My robots quiz', items })).set;
+  const warm = (await SETS.createSet(teacher, { title: 'CSQ 1.2 warm-up · Loops (3-5)', items, lessonId: lesson.id })).set;
+  const review = (await SETS.createSet(teacher, { title: 'CSQ Unit 1 review (3-5)', subject: SETS.CSQ_SUBJECT, items })).set;
+  const draft = (await SETS.createSet(teacher, { title: 'Questions from my lesson', items: [{ q: 'Why does the robot stop?', choices: [], answer: 0, secs: 20 }], lessonId: lesson.id })).set;
   assert.ok(own && warm && review && draft, 'all four sets made');
   assert.ok(SETS.isCsQuest(warm) && SETS.isCsQuest(review) && !SETS.isCsQuest(own) && !SETS.isCsQuest(draft) && !SETS.isCsQuest(null));
-  assert.deepEqual(SETS.listFor(teacher).mine.filter(s => s.cs).map(s => s.id).sort(), [warm.id, review.id].sort());
+  assert.deepEqual((await SETS.listFor(teacher)).mine.filter(s => s.cs).map(s => s.id).sort(), [warm.id, review.id].sort());
   const page = (await call('/live', { user: teacher })).text;
   const group = /<optgroup label="CS Quest" data-csq="1">([\s\S]*?)<\/optgroup>/.exec(page);
   assert.ok(group, 'the CS Quest group');
@@ -214,6 +214,6 @@ test('/live: CS Quest\'s derived sets sit under their own group in the picker; a
   assert.ok(mine.includes(`value="set:${own.id}"`) && mine.includes(`value="set:${draft.id}" disabled`) && !mine.includes(`set:${warm.id}`), mine);
   // a lesson's "Host live" link still selects its set by id, wherever it is grouped
   assert.match((await call(`/live?set=${warm.id}`, { user: teacher })).text, new RegExp(`<option value="set:${warm.id}" selected>`));
-  for (const s of [own, warm, review, draft]) SETS.archiveSet(teacher, s.id);
+  for (const s of [own, warm, review, draft]) await SETS.archiveSet(teacher, s.id);
   assert.doesNotMatch((await call('/live', { user: teacher })).text, /data-csq="1"/, 'no group without CS Quest sets');
 });

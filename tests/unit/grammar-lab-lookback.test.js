@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -21,16 +21,16 @@ const read = f => fs.readFileSync(path.join(ROOT, 'seed-lessons/grammar-lab', f)
 let server, base;
 test.before(async () => { config.grammarLab = true; config.grammarLabUsers = ['*']; server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, cookie: cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
+const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, cookie: await cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 const post = async (p, u, body) => {
-  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie: cookieFor(u.id) }, body: JSON.stringify(body) });
+  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie: await cookieFor(u.id) }, body: JSON.stringify(body) });
   const text = await r.text(); return { status: r.status, text, json: JSON.parse(text) };
 };
 let n = 0;
-const newKid = () => auth.createUser({ username: `lbkid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = (u, id, band) => q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, ?, 1, 1, 0, NULL, 1)", u.id, id, band);
+const newKid = async () => await auth.createUser({ username: `lbkid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const master = async (u, id, band) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, ?, 1, 1, 0, NULL, 1)", u.id, id, band);
 const API = id => `/api/courses/grammar-lab/topic/${id}`;
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
@@ -61,7 +61,7 @@ test('the build: every question that shows a faulty sentence again has its fix, 
  *  page gets it is checked to carry no fix. */
 async function play(kid, band, unit, topic) {
   const p = GL.pathwaysOf(band).find(x => x.id === unit), before = p.topics.slice(0, p.topics.indexOf(topic));
-  for (const id of before) master(kid, id, band);
+  for (const id of before) await master(kid, id, band);
   let r = await post(`${API(topic)}/start`, kid, { unit, band });
   assert.equal(r.status, 200, r.text);
   const seen = [], all = GL.topic(topic).items;
@@ -85,7 +85,7 @@ async function play(kid, band, unit, topic) {
 
 for (const [band, unit, topic, kind] of [['6-8', 'modifiers', 'misplaced-meaning', 'modifier'], ['6-8', 'modifiers', 'dangling-meaning', 'modifier'], ['3-5', 'fixing-sentences', 'recognizing-fragments', 'fragment']]) {
   test(`a ${kind} question (${topic}): the right answer brings the fix; "look back" strikes the faulty sentence and shows the fix`, async () => {
-    const kid = newKid();
+    const kid = await newKid();
     const seen = await play(kid, band, unit, topic);
     const rights = seen.filter(x => !x.wrong);
     assert.ok(rights.some(x => x.it.after), 'a question with a fix was asked');

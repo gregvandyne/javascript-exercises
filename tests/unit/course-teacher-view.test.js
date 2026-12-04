@@ -15,22 +15,22 @@ const { createApp } = await import('../../server/app.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const get = async (path, u) => { const r = await fetch(base + path, { headers: { cookie: cookieFor(u.id), accept: 'text/html' }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const get = async (path, u) => { const r = await fetch(base + path, { headers: { cookie: await cookieFor(u.id), accept: 'text/html' }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 
-const boss = createUser({ username: 'T1Boss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Oak T1' }).school;
-const ana = S.createSchoolAccount(boss, oak.id, { rosterName: 'Ana Teacher', role: 'teacher' }).user;
-const ben = S.createSchoolAccount(boss, oak.id, { rosterName: 'Ben Teacher', role: 'teacher' }).user;
-const clsA = S.createClass(ana, oak.id, { name: 'Ana 5C' }).class;
-const clsB = S.createClass(ben, oak.id, { name: 'Ben 5D' }).class;
-const mia = S.createSchoolAccount(ana, oak.id, { rosterName: 'Mia Pupil' }).user; S.addToClass(ana, clsA.id, mia.id);
-const leo = S.createSchoolAccount(ana, oak.id, { rosterName: 'Leo Pupil' }).user; S.addToClass(ana, clsA.id, leo.id);
-const fin = S.createSchoolAccount(ana, oak.id, { rosterName: 'Fin Pupil' }).user; S.addToClass(ana, clsA.id, fin.id);
-const zed = S.createSchoolAccount(ben, oak.id, { rosterName: 'Zed Pupil' }).user; S.addToClass(ben, clsB.id, zed.id);
+const boss = await createUser({ username: 'T1Boss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Oak T1' })).school;
+const ana = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ana Teacher', role: 'teacher' })).user;
+const ben = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ben Teacher', role: 'teacher' })).user;
+const clsA = (await S.createClass(ana, oak.id, { name: 'Ana 5C' })).class;
+const clsB = (await S.createClass(ben, oak.id, { name: 'Ben 5D' })).class;
+const mia = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Mia Pupil' })).user; await S.addToClass(ana, clsA.id, mia.id);
+const leo = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Leo Pupil' })).user; await S.addToClass(ana, clsA.id, leo.id);
+const fin = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Fin Pupil' })).user; await S.addToClass(ana, clsA.id, fin.id);
+const zed = (await S.createSchoolAccount(ben, oak.id, { rosterName: 'Zed Pupil' })).user; await S.addToClass(ben, clsB.id, zed.id);
 
 const csq = C.getCourse('cs-quest'), cd = C.getCourse('cyber-defenders');
-const completeStep = (user, course, step, score = 3) => { C.recordCheck(user, course, step, { score, passed: true }); if (step.game) C.markCompleted(user, course, step); };
+const completeStep = async (user, course, step, score = 3) => { await C.recordCheck(user, course, step, { score, passed: true }); if (step.game) await C.markCompleted(user, course, step); };
 
 test('audit baseline: before this build, no service or page exposed course progress to teachers', () => {
   // the gap this theme closes, stated as the starting fact: course_progress was read only by the
@@ -38,22 +38,22 @@ test('audit baseline: before this build, no service or page exposed course progr
   assert.equal(typeof C.classCourseProgress, 'function', 'the class-level reader is the new piece');
 });
 
-test('classCourseProgress: status, steps done and check scores per student, for both courses', () => {
+test('classCourseProgress: status, steps done and check scores per student, for both courses', async () => {
   // Mia: CS Quest band 1b, two steps complete (scores 3 and 2), a third started (read only)
-  C.setBand(mia, csq, '1b');
+  await C.setBand(mia, csq, '1b');
   const steps = C.steps(csq, '1b');
-  completeStep(mia, csq, steps[0], 3);
-  completeStep(mia, csq, steps[1], 2);
-  C.markRead(mia, csq, steps[2]);
+  await completeStep(mia, csq, steps[0], 3);
+  await completeStep(mia, csq, steps[1], 2);
+  await C.markRead(mia, csq, steps[2]);
   // Fin: the whole CS Quest Explorer course complete
-  C.setBand(fin, csq, '1b');
-  for (const s of steps) completeStep(fin, csq, s, 3);
+  await C.setBand(fin, csq, '1b');
+  for (const s of steps) await completeStep(fin, csq, s, 3);
   // Zed (another class): Cyber Defenders band 2, one step complete
-  C.setBand(zed, cd, '2');
-  completeStep(zed, cd, C.steps(cd, '2')[0], 1);
+  await C.setBand(zed, cd, '2');
+  await completeStep(zed, cd, C.steps(cd, '2')[0], 1);
 
-  const rosterA = S.roster(clsA.id).filter(p => p.role === 'student');
-  const rows = C.classCourseProgress(rosterA, csq);
+  const rosterA = (await S.roster(clsA.id)).filter(p => p.role === 'student');
+  const rows = await C.classCourseProgress(rosterA, csq);
   assert.deepEqual(rows.map(r => r.user.id), rosterA.map(p => p.id), 'exactly the students given, in order');
   const byId = new Map(rows.map(r => [r.user.id, r]));
   const m = byId.get(mia.id);
@@ -68,7 +68,7 @@ test('classCourseProgress: status, steps done and check scores per student, for 
   assert.equal(l.status, 'not-started'); assert.equal(l.done, 0); assert.equal(l.band, null, 'no band, no rows: nothing stored to show (the guest rule\u2019s shape)');
   assert.ok(!rows.some(r => r.user.id === zed.id), 'a student from another class is never in this class\u2019s rows');
 
-  const cdRows = C.classCourseProgress([zed], cd);
+  const cdRows = await C.classCourseProgress([zed], cd);
   assert.equal(cdRows[0].status, 'in-progress'); assert.equal(cdRows[0].done, 1); assert.equal(cdRows[0].score, 1); assert.equal(cdRows[0].band, '2');
 });
 

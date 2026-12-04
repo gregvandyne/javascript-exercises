@@ -43,7 +43,8 @@
 // It needs a Chromium: BRB_CHROMIUM, else the repo's pinned browser where it is installed, else Playwright's own.
 import fs from 'node:fs';
 import os from 'node:os';
-process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_REQUESTS = '0';
+import { forEachAsync } from '../server/db/each.js';
+process.env.BRB_DB = ':memory:';process.env.BRB_SILENT = '1';process.env.LOG_REQUESTS = '0';
 process.env.BRB_DATA_DIR = fs.mkdtempSync(os.tmpdir() + '/brb-dashfit-');
 const { chromium } = await import('@playwright/test');
 const { config } = await import('../server/config.js');
@@ -68,28 +69,28 @@ if (OUT) fs.mkdirSync(OUT, { recursive: true });
 D._setWeatherFetch(async url => ({ ok: true, json: async () => (String(url).includes('geocoding') ? { results: [] } : { current: { temperature_2m: -12.4, weather_code: 95, is_day: 1 }, daily: { temperature_2m_max: [-3.1], temperature_2m_min: [-18.6] } }) }));
 
 // ---------------------------------------------------------------- a class with everything on it
-const boss = createUser({ username: 'FitBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Fit Check School' }).school;
-const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' }).user.id);
-const C = S.createClass(T, school.id, { name: 'Klasse 4B Ahornbaum' }).class;
+const boss = await createUser({ username: 'FitBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Fit Check School' })).school;
+const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' })).user.id);
+const C = (await S.createClass(T, school.id, { name: 'Klasse 4B Ahornbaum' })).class;
 const NAMES = ['WunderbarerOtter42', 'QuietPanda88', 'SuperSchnellerFuchs7', 'ZippyKoala31', 'MapleOwl55', 'CosmoTiger23', 'PixelHare64', 'LuckyWren19', 'BraveFox17', 'SunnyOtter12'];
 const kids = await Promise.all(
-  NAMES.map(async (n, i) => { const u = S.createSchoolAccount(T, school.id, { rosterName: `Real ${i}` }).user; S.addToClass(boss, C.id, u.id); await qa.run('UPDATE users SET display_name=? WHERE id=?', n, u.id); return getUser(u.id); })
+  NAMES.map(async (n, i) => { const u = (await S.createSchoolAccount(T, school.id, { rosterName: `Real ${i}` })).user; await S.addToClass(boss, C.id, u.id); await qa.run('UPDATE users SET display_name=? WHERE id=?', n, u.id); return await getUser(u.id); })
 );
-const game = async n => { const g = games.createGame(T.id, { title: n, icon: '🎮' }); const v = games.addVersion(g.id, '<title>G</title><canvas></canvas>'); await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id || v, g.id); return g; };
+const game = async n => { const g = await games.createGame(T.id, { title: n, icon: '🎮' }); const v = await games.addVersion(g.id, '<title>G</title><canvas></canvas>'); await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id || v, g.id); return g; };
 const g1 = await game('Bruchrechnen-Pizzabäckerei'), g2 = await game('Number Line Hop'), g3 = await game('Word Garden');
 // Stage 4: the official games "Practice it" links to (long titles, so the links are checked at their widest).
 {
-  const off = (await qa.get("SELECT * FROM users WHERE username='OombaAcademy'")) || createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' });
+  const off = (await qa.get("SELECT * FROM users WHERE username='OombaAcademy'")) || (await createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' }));
   for (const slug of new Set(Object.values(D.PRACTICE).flat())) {
-    const g = games.createGame(off.id, { title: `${slug.replace(/-/g, ' ')} Abenteuerspielplatz`, icon: '🎮' }); const v = games.addVersion(g.id, '<title>G</title><canvas></canvas>');
+    const g = await games.createGame(off.id, { title: `${slug.replace(/-/g, ' ')} Abenteuerspielplatz`, icon: '🎮' }); const v = await games.addVersion(g.id, '<title>G</title><canvas></canvas>');
     await qa.run('DELETE FROM games WHERE slug=? AND id<>?', slug, g.id);
     await qa.run("UPDATE games SET slug=?, source='seed', status='published', visibility='public', published_version_id=? WHERE id=?", slug, v.id || v, g.id);
   }
 }
-const lesson = L.createLesson(T, school.id, { title: 'Vergleichen von Brüchen mit ungleichen Nennern' }).lesson; L.assign(T, C.id, lesson.id);
-const cl = L.classLessons(C.id)[0];
-const link = D.addLink(T, C, { url: 'https://bibliothek.example.org/kinder/lesen/geschichten', title: 'Schulbibliothek und Leseecke' }).link;
+const lesson = (await L.createLesson(T, school.id, { title: 'Vergleichen von Brüchen mit ungleichen Nennern' })).lesson;await L.assign(T, C.id, lesson.id);
+const cl = (await L.classLessons(C.id))[0];
+const link = (await D.addLink(T, C, { url: 'https://bibliothek.example.org/kinder/lesen/geschichten', title: 'Schulbibliothek und Leseecke' })).link;
 const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 /** A day n days from today (school time zone), as YYYY-MM-DD. */
 const dayAt = n => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -255,8 +256,8 @@ const pack = (key, types) => { const out = []; let cur = [], x = 0, y = 0, rowH 
   for (const t of types) { const [w, h] = t[key]; if (x + w > 12) { x = 0; y += rowH; rowH = 0; } if (y + h > 24 || cur.length >= 24) { out.push(cur); cur = []; x = 0; y = 0; rowH = 0; }
     cur.push({ id: t.wid || `w${t.id}`, type: t.id, x, y, w, h, s: t.s || SETTINGS[t.id] || {}, pin: D.canPin(t) }); x += w; rowH = Math.max(rowH, h); }
   if (cur.length) out.push(cur); return out; };
-D.ensureLayouts(T, C, tFor('en'));
-const first = D.layoutsOf(C.id, T.id)[0];
+await D.ensureLayouts(T, C, tFor('en'));
+const first = (await D.layoutsOf(C.id, T.id))[0];
 const LAYOUTS = [];
 for (const size of ['size', 'min']) {
   const chunks = [...pack(size, D.WIDGETS.filter(t => !TOOLSET.has(t.id) && !STAGE5.has(t.id)).flatMap(t => (t.id === 'timer' ? [t, ...TIME_EXTRA] : [t]))), ...pack(size, [...D.WIDGETS.filter(t => STAGE3.has(t.id)), ...FRACTION_EXTRA, ...MODE3]), ...pack(size, [...D.WIDGETS.filter(t => STAGE4.has(t.id)), ...MODE4, ...STAGE4_EXTRA]), ...pack(size, [...BARS_EXTRA, ...RODS_EXTRA]),
@@ -326,7 +327,7 @@ const SCHED_AT = (process.env.SCHED_AT || '07:30,08:05,08:19,09:10,10:20,11:30,1
     LAYOUTS.push({ key: `timer-${key}`, widgets, own: [], chip: 1, stage5: false, timers });
   }
 }
-const ZONE = S.zoneOf(S.getSchool(school.id)) || D.FALLBACK_TZ;
+const ZONE = S.zoneOf(await S.getSchool(school.id)) || D.FALLBACK_TZ;
 /** Today's hh:mm in the school's time zone, as a time for the browser's clock. */
 const schoolTime = hhmm => {
   const [h, m] = hhmm.split(':').map(Number), want = h * 60 + m;
@@ -340,15 +341,15 @@ const schoolTime = hhmm => {
 };
 const wantSizes = (process.env.SIZES || '') ? process.env.SIZES.split(',') : null;
 const RUN = wantSizes ? LAYOUTS.filter(l => wantSizes.includes(l.key) || wantSizes.includes(l.key.split('-')[0]) || (wantSizes.includes('stage5') && l.stage5)) : LAYOUTS;
-D.updateLayout(T, C, first.id, { name: LAYOUTS[0].key, widgets: LAYOUTS[0].widgets });
-D.useLayout(T, C, first.id);
-D.timerAction(T, C, 'wtimer', { action: 'start' }, Date.now() - 65e3);
-D.timerAction(T, C, 'wstopwatch', { action: 'start' }, Date.now() - 3725e3);
-for (const k of kids.slice(0, 6)) D.helpAsk(k, C, 'help');
-for (const k of kids.slice(6, 9)) D.helpAsk(k, C, 'done');
-const check = D.createCheck(T, C, { kind: 'choice', question: 'Welche Bruchzahl ist größer, wenn die Nenner verschieden sind?', options: ['Dreiviertel', 'Zweidrittel', 'Fünfachtel', 'Beide sind genau gleich groß', 'Weiß ich nicht', 'Sechszehntel'] }).check;
-kids.forEach((k, i) => D.answerCheck(k, C, check, i % 6));
-D.pickerAction(T, C, { action: 'away', user: kids[9].id, on: true });
+await D.updateLayout(T, C, first.id, { name: LAYOUTS[0].key, widgets: LAYOUTS[0].widgets });
+await D.useLayout(T, C, first.id);
+await D.timerAction(T, C, 'wtimer', { action: 'start' }, Date.now() - 65e3);
+await D.timerAction(T, C, 'wstopwatch', { action: 'start' }, Date.now() - 3725e3);
+for (const k of kids.slice(0, 6)) await D.helpAsk(k, C, 'help');
+for (const k of kids.slice(6, 9)) await D.helpAsk(k, C, 'done');
+const check = (await D.createCheck(T, C, { kind: 'choice', question: 'Welche Bruchzahl ist größer, wenn die Nenner verschieden sind?', options: ['Dreiviertel', 'Zweidrittel', 'Fünfachtel', 'Beide sind genau gleich groß', 'Weiß ich nicht', 'Sechszehntel'] })).check;
+await forEachAsync(kids, async (k, i) => await D.answerCheck(k, C, check, i % 6));
+await D.pickerAction(T, C, { action: 'away', user: kids[9].id, on: true });
 D.weatherFor(SETTINGS.weather.place);
 // Stage 5: passes (two out, one long past its time; three asking), points, moods. The site check is stubbed: the
 // default-size window may be framed, the smallest one is refused (its fallback card is the bigger content).
@@ -356,23 +357,26 @@ let siteOk = true;
 DM._setSiteProbe(async url => ({ frame: siteOk ? 'ok' : 'blocked', origins: [new URL(url).origin] }));
 async function seed5() {
   await qa.run('DELETE FROM dash_passes WHERE class_id=?', C.id);
-  const t0 = Date.now(), day = D.dayOf(C);
+  const t0 = Date.now(), day = await D.dayOf(C);
   const pass = async (k, place, state, ago) => await qa.run('INSERT INTO dash_passes(id, class_id, user_id, place, day, state, asked_at, out_at) VALUES (?,?,?,?,?,?,?,?)', `p${k.id.slice(0, 8)}`, C.id, k.id, place, day, state, t0 - ago - 5e3, state === 'out' ? t0 - ago : null);
   await pass(kids[0], 'nurse', 'out', 11 * 60e3); await pass(kids[1], 'bathroom', 'out', 95e3); await pass(kids[2], 'library', 'asked', 30e3); await pass(kids[3], 'office', 'asked', 20e3); await pass(kids[4], 'water', 'asked', 10e3);
-  kids.forEach((k, i) => { for (let j = 0; j <= i % 4; j++) D.pointsAction(T, C, { action: 'award', user: k.id, reason: D.POINT_REASONS[(i + j) % D.POINT_REASONS.length] }); });
+  await forEachAsync(
+    kids,
+    async (k, i) => { for (let j = 0; j <= i % 4; j++) await D.pointsAction(T, C, { action: 'award', user: k.id, reason: D.POINT_REASONS[(i + j) % D.POINT_REASONS.length] }); }
+  );
   // Whole-class points with the longest reasons (their chips sit over the list).
   await qa.run('DELETE FROM dash_class_points WHERE class_id=?', C.id);
-  for (const r of ['example', 'participation', 'brave', 'leadership']) D.pointsAction(T, C, { action: 'award', user: 'class', reason: r });
+  for (const r of ['example', 'participation', 'brave', 'leadership']) await D.pointsAction(T, C, { action: 'award', user: 'class', reason: r });
   // A class goal with a long reward (the scoreboard's goal and its Change goal button take room on every screen).
-  D.goalAction(T, C, { action: 'set', name: 'Popcorn und ein Film am Freitagnachmittag', target: 40 });
-  kids.slice(0, 8).forEach((k, i) => D.setMood(k, C, i % 5));
+  await D.goalAction(T, C, { action: 'set', name: 'Popcorn und ein Film am Freitagnachmittag', target: 40 });
+  await forEachAsync(kids.slice(0, 8), async (k, i) => await D.setMood(k, C, i % 5));
 }
 await new Promise(r => setTimeout(r, 30));
 
 // ---------------------------------------------------------------- the browser checks
-const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+const server = createApp().listen(0);await new Promise(r => server.once('listening', r));
 const base = `http://127.0.0.1:${server.address().port}`;
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const exe = exe0;
 // Stage 5: Chromium's fake camera stands in for a document camera.
 const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
@@ -687,36 +691,36 @@ const VIEWS = process.env.VIEWS ? ALL_VIEWS.filter(v => process.env.VIEWS.split(
 const LANGS = (process.env.LANGS || 'en,de,ar').split(',');
 let total = 0;
 for (const L of RUN) {
- D.updateLayout(T, C, first.id, { name: L.key, widgets: L.widgets, bg: D.DEFAULT_BG });
- D.useLayout(T, C, first.id);
+ await D.updateLayout(T, C, first.id, { name: L.key, widgets: L.widgets, bg: D.DEFAULT_BG });
+ await D.useLayout(T, C, first.id);
  if (L.stage5) { await seed5(); siteOk = !L.key.startsWith('min'); }
  // Build it: this layout's sets (the last layout's are ended first, so a student's tray holds only these).
  const builds = [];
  if (L.buildit) {
-   for (const p of D.todaysPushes(C).filter(x => x.kind === 'build')) D.endPush(T, C, p.id);
+   for (const p of (await D.todaysPushes(C)).filter(x => x.kind === 'build')) await D.endPush(T, C, p.id);
    await qa.run("DELETE FROM dash_pushes WHERE class_id=? AND kind='build' AND ended_at IS NOT NULL", C.id);
    for (const w of L.widgets.filter(x => x.id.startsWith('wb-'))) {
      const mode = w.id.slice(3), st = (w.s.state && w.s.state[mode]) || (w.s.state && !w.s.state.tab ? w.s.state : {}), b = BLD.baseFor(mode, DT.cleanToolState(mode, st), 'en');
      const gen = BLD.gensFor(mode, b).slice(-1)[0];
-     const r = D.push(T, C, { kind: 'build', ref: w.id, build: { mode, base: b, targets: BLD.makeTargets(mode, gen, 12, b, BLD.seeded(5)), say: 'Benutze die Werkzeuge, um jede Zahl ganz genau nachzubauen, und drücke dann auf Prüfen.' } });
+     const r = await D.push(T, C, { kind: 'build', ref: w.id, build: { mode, base: b, targets: BLD.makeTargets(mode, gen, 12, b, BLD.seeded(5)), say: 'Benutze die Werkzeuge, um jede Zahl ganz genau nachzubauen, und drücke dann auf Prüfen.' } });
      if (r.push) builds.push(r.push); else console.log(`  build it: ${mode} could not be sent (${r.error})`);
    }
    // Fractions' equations (docs/decisions.md "Classroom dashboards: fractions, equations"): a set of all four operations,
    // its answers up to three wholes, opened by a student like the others.
    const fw = L.widgets.find(x => x.id === 'wb-fractions');
    if (fw) {
-     const k = { task: 'eq', ops: 'all' }, r = D.push(T, C, { kind: 'build', ref: fw.id, build: { mode: 'fractions', base: {}, targets: BLD.makeTargets('fractions', 'eqAny', 12, k, BLD.seeded(7)), say: '' } });
+     const k = { task: 'eq', ops: 'all' }, r = await D.push(T, C, { kind: 'build', ref: fw.id, build: { mode: 'fractions', base: {}, targets: BLD.makeTargets('fractions', 'eqAny', 12, k, BLD.seeded(7)), say: '' } });
      if (r.push) builds.push(r.push); else console.log(`  build it: fraction equations could not be sent (${r.error})`);
    }
  }
  // The timer layouts: each timer paused at its time (a countdown set to it, a stopwatch run that long and paused).
- for (const [id, m, ms] of L.timers || []) { const t0 = Date.now(); if (m === 'down') D.timerAction(T, C, id, { action: 'set', ms }, t0); else { D.timerAction(T, C, id, { action: 'start' }, t0 - ms); D.timerAction(T, C, id, { action: 'pause' }, t0); } }
- for (const k of [kids[1], kids[2]]) D.saveStudent(k, C, { widgets: L.own.length ? L.own : [{ id: 'clock1', type: 'clock', x: 0, y: 0, w: 4, h: 2 }], pins: {} });
+ for (const [id, m, ms] of L.timers || []) { const t0 = Date.now(); if (m === 'down') await D.timerAction(T, C, id, { action: 'set', ms }, t0); else { await D.timerAction(T, C, id, { action: 'start' }, t0 - ms); await D.timerAction(T, C, id, { action: 'pause' }, t0); } }
+ for (const k of [kids[1], kids[2]]) await D.saveStudent(k, C, { widgets: L.own.length ? L.own : [{ id: 'clock1', type: 'clock', x: 0, y: 0, w: 4, h: 2 }], pins: {} });
  for (const lang of LANGS) {
-  if (L.tpl) { D.updateLayout(T, C, first.id, { widgets: D.templateWidgets(L.tpl, tFor(lang)), bg: D.layoutTemplate(L.tpl).bg }); D.useLayout(T, C, first.id); }
+  if (L.tpl) { await D.updateLayout(T, C, first.id, { widgets: D.templateWidgets(L.tpl, tFor(lang)), bg: D.layoutTemplate(L.tpl).bg }); await D.useLayout(T, C, first.id); }
   for (const v of VIEWS) {
     const ctx = await browser.newContext({ timezoneId: ZONE, viewport: { width: v.size[0], height: v.size[1] }, deviceScaleFactor: Number(process.env.DSF) || 1, reducedMotion: 'reduce', colorScheme: v.dark ? 'dark' : 'light', permissions: ['camera'] });
-    const [cn, cv] = cookieFor(v.who.id).split('=');
+    const [cn, cv] = (await cookieFor(v.who.id)).split('=');
     await ctx.addCookies([{ name: cn, value: cv, url: base }, { name: 'lang', value: lang, url: base }]);
     const page = await ctx.newPage();
     // The page opens 40 s before the time checked and the clock then moves on a minute, past a minute's turn, as in a
@@ -888,7 +892,7 @@ for (const L of RUN) {
  }
 }
 DM._setSiteProbe(null);
-await browser.close(); server.close();
+await browser.close();server.close();
 console.log(`${RUN.length} layouts: ${RUN.map(l => l.key).join(', ')}`);
 console.log(total ? `${total} problem(s) found.` : 'No problems found.');
 process.exit(total ? 1 : 0);

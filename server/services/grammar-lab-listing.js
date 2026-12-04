@@ -26,9 +26,9 @@ export const TERMS = Object.freeze(['grammar', 'grammar lab', 'punctuation', 'co
   'homophones', 'sound-alike words', 'spelling', 'titles']);
 
 /** Is Grammar Lab listed for this visitor (null: a visitor with no session)? */
-export const listedFor = u => mayOpenGrammarLab(u || null);
+export const listedFor = async u => await mayOpenGrammarLab(u || null);
 /** Is it listed for everyone (the pages that are the same for every visitor: the sitemap)? */
-export const listedForAll = () => mayOpenGrammarLab(null);
+export const listedForAll = async () => await mayOpenGrammarLab(null);
 
 const fold = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s]+/gu, ' ').replace(/\s+/g, ' ').trim();
 const STOP = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'for', 'to', 'in', 'on', 'with', 'vs', 'practice', 'lesson', 'lessons', 'game', 'games', 'unit', 'units', 'topic', 'topics']);
@@ -47,19 +47,19 @@ function termsFor(t) {
 /** Does this search text find Grammar Lab: one of its own words (in English or this language), or two words or more
  *  that name a unit or a topic ("who whom", "identifying adjectives")? One word of a title alone is not enough: "math"
  *  or "space" is in a topic's title but is not a grammar search. */
-export function matches(text, t = null, u = null) {
+export async function matches(text, t = null, u = null) {
   const q = words(String(text || '').slice(0, 60));
   if (!q.length || q.join('').length < 3) return false;
-  return allIn(q, termsFor(t)) || (q.length >= 2 && unitsFor(text, u, { t }).length > 0);
+  return allIn(q, termsFor(t)) || (q.length >= 2 && (await unitsFor(text, u, { t })).length > 0);
 }
 
 /** The units a search names, for deep links: a unit whose title fits first, then a unit with a topic whose title fits
  *  (named: topic). Only for a grammar search (matches), and only units this visitor reaches.
  *  -> [{ unit, band, grades, title, topic?, href }] */
-export function unitsFor(text, u = null, { limit = 6, t = null } = {}) {
+export async function unitsFor(text, u = null, { limit = 6, t = null } = {}) {
   const q = words(String(text || '').slice(0, 60));
   if (!q.length || q.join('').length < 3 || (q.length < 2 && !allIn(q, termsFor(t)))) return [];
-  const reach = reachOf(u || null);
+  const reach = await reachOf(u || null);
   const byUnit = [], byTopic = [];
   for (const b of GL.bands()) for (const p of GL.pathwaysOf(b.id)) {
     if (!p || !unitInReach(reach, p.id)) continue;

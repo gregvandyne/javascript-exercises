@@ -21,7 +21,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const {
+  q,
+  qa
+} = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -41,30 +44,37 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/hr2b-${name}.png` }) : null);
 
-const boss = createUser({ username: 'HlbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Lesson Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HlbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Lesson Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id }).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id })).class;
 const NAMES = ['Ava', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana'];
-const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon, html = '<!doctype html><title>x</title><p>Game</p><script>1</script>') {
-  const g = games.createGame(official.id, { title, icon });
-  const v = games.addVersion(g.id, html, { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
-  return games.getGame(g.id);
+const kids = await Promise.all(
+  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(
+  title,
+  slug,
+  icon,
+  html = '<!doctype html><title>x</title><p>Game</p><script>1</script>'
+) {
+  const g = await games.createGame(official.id, { title, icon });
+  const v = await games.addVersion(g.id, html, { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  return await games.getGame(g.id);
 }
 // Arithmetic Lab is the real game (its built page), so the lesson plays for real.
-const LAB = made('Arithmetic Lab', 'arithmetic-lab', '🧮', fs.readFileSync(path.join(ROOT, 'seed-games/arithmetic-lab.html'), 'utf8'));
-made('Algebra Builder', 'algebra-builder', '🧩'); made('Crossword', 'crossword', '📝');
+const LAB = await made('Arithmetic Lab', 'arithmetic-lab', '🧮', fs.readFileSync(path.join(ROOT, 'seed-games/arithmetic-lab.html'), 'utf8'));
+await made('Algebra Builder', 'algebra-builder', '🧩'); await made('Crossword', 'crossword', '📝');
 // Flashcards is the real game too, so the student studies the teacher's cards in it.
-const FC = made('Flashcards', 'flashcards', '🗂️', fs.readFileSync(path.join(ROOT, 'seed-games/flashcards.html'), 'utf8'));
+const FC = await made('Flashcards', 'flashcards', '🗂️', fs.readFileSync(path.join(ROOT, 'seed-games/flashcards.html'), 'utf8'));
 // Groups: Stretch = Ava, Ben; On track = Cleo, Dev, Eli; Building = Fay, Gus; Hana none.
-const room = H.roomOf(cls.id), [g1, g2, g3] = room.groups;
-H.saveGroups(teacher, cls, { groups: room.groups, members: { [kids[0].id]: g1.id, [kids[1].id]: g1.id, [kids[2].id]: g2.id, [kids[3].id]: g2.id, [kids[4].id]: g2.id, [kids[5].id]: g3.id, [kids[6].id]: g3.id } });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const room = await H.roomOf(cls.id), [g1, g2, g3] = room.groups;
+await H.saveGroups(teacher, cls, { groups: room.groups, members: { [kids[0].id]: g1.id, [kids[1].id]: g1.id, [kids[2].id]: g2.id, [kids[3].id]: g2.id, [kids[4].id]: g2.id, [kids[5].id]: g3.id, [kids[6].id]: g3.id } });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -77,7 +87,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, p, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch && viewport.width < 600 });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${p}`);
   return { ctx, page, errors };
@@ -121,10 +131,10 @@ test('the teacher builds an Arithmetic Lab lesson with a version for each group 
   assert.ok(await noSideways(page));
   await page.click('[data-lb="save"]');
   await page.waitForSelector('.hr-lbsheet', { state: 'detached' });
-  const l = HL.listMine(teacher)[0];
+  const l = (await HL.listMine(teacher))[0];
   assert.equal(l.title, 'Long division practice'); assert.equal(l.versions.length, 3);
-  const bv = HL.getMine(teacher, l.id).versions.find(v => v.key === 'k:building');
-  assert.equal(G.get(LAB.id, bv.set).items[0].l, 'watch');
+  const bv = (await HL.getMine(teacher, l.id)).versions.find(v => v.key === 'k:building');
+  assert.equal((await G.get(LAB.id, bv.set)).items[0].l, 'watch');
   await page.waitForSelector(`[data-hritem="L:${l.id}"]`);
   assert.match(await page.locator(`[data-hritem="L:${l.id}"]`).innerText(), /10 problems · 3 versions/);
   await settle(page); await shot(page, 'my-lessons-laptop');
@@ -140,7 +150,7 @@ test('the teacher builds an Arithmetic Lab lesson with a version for each group 
   await settle(page); await shot(page, 'handout-sheet-laptop');
   await page.click('.hr-giveok');
   await page.waitForSelector(`.hr-desk[data-sid="${kids[0].id}"] .hr-card`);
-  const b = HO.boardView(cls);
+  const b = await HO.boardView(cls);
   assert.equal(b.handouts.length, 4, 'a class assignment per version');
   await settle(page); await shot(page, 'desks-laptop');
   // a desk's sheet names the version for the teacher
@@ -194,7 +204,7 @@ test('Algebra Builder and Crossword builders on a tablet; the builder full scree
   await settle(page); await shot(page, 'builder-crossword-tablet');
   await page.tap('[data-lb="save"]');
   await page.waitForSelector('.hr-lbsheet', { state: 'detached' });
-  assert.ok(HL.listMine(teacher).some(x => x.title === 'Habitats'));
+  assert.ok((await HL.listMine(teacher)).some(x => x.title === 'Habitats'));
   assert.deepEqual(errors, []);
   await ctx.close();
   config.anthropicKey = '';
@@ -231,7 +241,7 @@ test('Algebra Builder and Crossword builders on a tablet; the builder full scree
 test('the student\'s desk shows the lesson card; it plays that exact set in Arithmetic Lab', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const fay = kids[5];   // Building: the 2 ÷ 1 version
-  const l = HL.listMine(teacher).find(x => x.title === 'Long division practice'), set = HL.getMine(teacher, l.id).versions.find(v => v.key === 'k:building').set;
+  const l = (await HL.listMine(teacher)).find(x => x.title === 'Long division practice'), set = (await HL.getMine(teacher, l.id)).versions.find(v => v.key === 'k:building').set;
   for (const [name, vp, touch] of [['tablet', { width: 1180, height: 820 }, true], ['laptop', { width: 1366, height: 768 }, false], ['phone', { width: 390, height: 844 }, true]]) {
     const { ctx, page, errors } = await open(fay, `/class/${cls.id}/desk`, vp, touch);
     await page.waitForSelector('.hd-card');
@@ -263,7 +273,7 @@ test('the student\'s desk shows the lesson card; it plays that exact set in Arit
       // the first problem on screen is one of the version's own (2 ÷ 1 digits)
       const said = /does (\d+) go into (\d+)/.exec(await frame.locator('body').innerText());
       assert.ok(said, 'Watch says the first step');
-      assert.ok(G.get(LAB.id, set).items[0].p.some(([a, b]) => String(b) === said[1] && String(a).startsWith(said[2])), said[0]);
+      assert.ok((await G.get(LAB.id, set)).items[0].p.some(([a, b]) => String(b) === said[1] && String(a).startsWith(said[2])), said[0]);
       await shot(page, 'lesson-playing-tablet');
       // A set under way asks before it is left (#716, "every way out of a set asks"): Keep going stays in the set, Leave
       // the set closes the layer and goes back to the desk.
@@ -285,7 +295,7 @@ test('Flashcards: the teacher builds a lesson on a phone, hands it to a desk, th
   if (skip) return t.skip(skip);
   const P2 = await import('../../server/services/progress.js');
   // one of the teacher's own saved flashcard sets, to reuse in the builder
-  const mine = G.save(FC.id, teacher.id, [{ t: 'Pond life', c: [['frog', 'Lays eggs in the water', '🐸'], ['tadpole', 'A baby frog', ''], ['lily pad', 'A floating leaf', '']], a: 't' }], null, 'flashcards', { title: 'Pond life' });
+  const mine = await G.save(FC.id, teacher.id, [{ t: 'Pond life', c: [['frog', 'Lays eggs in the water', '🐸'], ['tadpole', 'A baby frog', ''], ['lily pad', 'A floating leaf', '']], a: 't' }], null, 'flashcards', { title: 'Pond life' });
   assert.ok(mine.id, JSON.stringify(mine));
   const P = await open(teacher, `/class/${cls.id}/hub`, { width: 390, height: 844 }, true);
   await P.page.waitForSelector('.hr-desk');
@@ -324,12 +334,12 @@ test('Flashcards: the teacher builds a lesson on a phone, hands it to a desk, th
   if (process.env.FLASH_SHOTS) await P.page.screenshot({ path: `${process.env.FLASH_SHOTS}/flashcards-editor-390.png` });
   await P.page.tap('[data-lb="save"]');
   await P.page.waitForSelector('.hr-lbsheet', { state: 'detached' });
-  const l = HL.listMine(teacher).find(x => x.title === 'Pond words');
+  const l = (await HL.listMine(teacher)).find(x => x.title === 'Pond words');
   assert.ok(l); assert.equal(l.n, 5); assert.equal(l.base.a, 'd');
-  const set = HL.getMine(teacher, l.id).base.set, items = G.get(FC.id, set).items;
+  const set = (await HL.getMine(teacher, l.id)).base.set, items = (await G.get(FC.id, set)).items;
   assert.deepEqual(items[0].c.map(c => c[0]), ['frog', 'tadpole', 'lily pad', 'reed', 'duck']);
   assert.equal(items[0].c[0][2], ''); /* an old emoji is no longer kept */ assert.equal(items[0].a, 'd');
-  assert.ok(G.get(FC.id, mine.id), 'the saved set is left as it was');
+  assert.ok(await G.get(FC.id, mine.id), 'the saved set is left as it was');
   assert.deepEqual(P.errors, []);
   await P.ctx.close();
   // Hand it out on a laptop: tap the lesson, then Hana's desk
@@ -348,7 +358,7 @@ test('Flashcards: the teacher builds a lesson on a phone, hands it to a desk, th
   await T.page.click('.hr-giveok');
   await T.page.waitForSelector('.hr-giveform', { state: 'detached' });
   await T.page.waitForSelector(`.hr-desk[data-sid="${hana.id}"] .hr-card`);
-  assert.ok(HO.deskView(cls, hana).some(x => x.title === 'Pond words' && x.unit === 'cards' && x.n === 5), 'on Hana\'s desk');
+  assert.ok((await HO.deskView(cls, hana)).some(x => x.title === 'Pond words' && x.unit === 'cards' && x.n === 5), 'on Hana\'s desk');
   assert.deepEqual(T.errors, []);
   await T.ctx.close();
   // The student's desk on a phone: the card, then the teacher's cards in Flashcards
@@ -391,7 +401,7 @@ test('Flashcards: the teacher builds a lesson on a phone, hands it to a desk, th
   await game.click('#fc-submit');
   await game.waitForFunction(() => window.__brbTest.fcState().screen === 'testdone');
   assert.equal(await game.textContent('#fc-score'), '100%');
-  const clId = HO.deskView(cls, hana).find(x => x.title === 'Pond words').id;
+  const clId = (await HO.deskView(cls, hana)).find(x => x.title === 'Pond words').id;
   const cell = async () => { const g = await P2.classProgress(cls.id), col = g.lessons.findIndex(x => x.id === clId); return g.students.find(p => p.id === hana.id).cells[col]; };
   for (let i = 0; i < 50 && !((await cell()).score && (await cell()).score.pct === 100); i++) await St.page.waitForTimeout(200);
   assert.equal((await cell()).done, 1); assert.deepEqual([(await cell()).score.earned, (await cell()).score.possible, (await cell()).score.pct], [5, 5, 100]);

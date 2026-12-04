@@ -38,6 +38,8 @@ import { nextFor, chosenPlan, planName } from './family.js';
 import * as TP from '../services/teacher-plan.js';
 import { trialLineHtml } from '../views/trial-lines.js';
 
+import { someAsync } from '../db/each.js';
+
 export const router = Router();
 const b = req => req.body || {};
 const G_LOGO = raw(`<svg class="gbtn-g" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`);
@@ -91,10 +93,10 @@ const signOutFirst = (req) => html`<div class="notice warn"><p style="margin-top
 // A ?next= on a grown-up or teacher page (Plans, the parent and teacher pages, the guides) still asks; any other page
 // (the Builder, joining a class, a game, Friends, Me) is a kid on their way somewhere, so the kid's step opens at once.
 const GROWNUP_NEXT = /^\/([a-z]{2}(-[A-Za-z]{2,4})?\/)?(plans|parents|teachers|grown-ups|family|safety|privacy|terms|refunds|learn)(\/|\?|#|$)/;
-router.get('/signup', (req, res) => {
+router.get('/signup', async (req, res) => {
   const t = req.t, u = req.user;
   const next = wantedNext(req.query.next);
-  if (u && !u.is_guest) return res.redirect(nextFor(u, next) || homeFor(u));
+  if (u && !u.is_guest) return res.redirect(nextFor(u, next) || (await homeFor(u)));
   const nq = next ? `?next=${enc(next)}` : '';
   // The old addresses: ?for=kid|grownup|teacher.
   if (req.query.for === 'kid') return res.redirect(302, `/signup/kid${nq}`);
@@ -111,16 +113,16 @@ router.get('/signup', (req, res) => {
     </div>
     ${haveAccount(req, next)}
     <p class="center small ob-guest"><button class="btn btn-sm btn-link" type="button" data-guest-play="${next || '/'}">${t('auth.page.playAsGuest')}</button></p>`;
-  screen(req, res, { title: t('auth.page.titleSignup'), heading: t('onboard.who.heading'), emoji: '🎉', body });
+  await screen(req, res, { title: t('auth.page.titleSignup'), heading: t('onboard.who.heading'), emoji: '🎉', body });
 });
 
 // ---------------------------------------------------------------- the kid's steps
 /** After the kid's account: the code step, unless they are already on their way to join a class with its code. */
 const kidAfter = next => (next && /^\/join(\?|$)/.test(next) ? next : `/signup/kid/code${next ? `?next=${enc(next)}` : ''}`);
-router.get('/signup/kid', (req, res) => {
+router.get('/signup/kid', async (req, res) => {
   const t = req.t, u = req.user;
   const next = wantedNext(req.query.next);
-  if (u && !u.is_guest) return res.redirect(nextFor(u, next) || homeFor(u));
+  if (u && !u.is_guest) return res.redirect(nextFor(u, next) || (await homeFor(u)));
   const upgrading = !!(u && u.is_guest);
   const body = html`${upgrading ? html`<p class="notice good">${tHtml(t, 'auth.page.upgradeNotice')}</p>` : ''}
     <form data-api="/api/auth/signup" data-next="${kidAfter(next)}" novalidate>
@@ -135,15 +137,15 @@ router.get('/signup/kid', (req, res) => {
       <button class="btn btn-primary btn-block btn-big" type="submit">${t('auth.page.submitSignup')}</button>
     </form>
     ${upgrading ? '' : haveAccount(req, next)}`;
-  screen(req, res, { title: t('auth.page.titleSignup'), back: upgrading ? '' : `/signup${next && GROWNUP_NEXT.test(next) ? `?next=${enc(next)}` : ''}`, at: 1, total: 2, emoji: '🧒',
+  await screen(req, res, { title: t('auth.page.titleSignup'), back: upgrading ? '' : `/signup${next && GROWNUP_NEXT.test(next) ? `?next=${enc(next)}` : ''}`, at: 1, total: 2, emoji: '🧒',
     heading: upgrading ? t('auth.page.headingUpgrade') : t('auth.page.headingSignup'), lead: t('auth.page.introSignup'), body });
 });
-router.get('/signup/kid/code', (req, res) => {
+router.get('/signup/kid/code', async (req, res) => {
   const t = req.t, u = req.user;
   const next = wantedNext(req.query.next);
   if (!u || u.is_guest) return res.redirect(302, '/signup/kid');
-  if (!F.isChildAccount(u)) return res.redirect(nextFor(u, next) || homeFor(u));
-  const fam = F.familiesOn(req) && !F.liveRowOf(u.id);
+  if (!(await F.isChildAccount(u))) return res.redirect(nextFor(u, next) || (await homeFor(u)));
+  const fam = F.familiesOn(req) && !(await F.liveRowOf(u.id));
   const where = `${siteHost(req)}/family/link`;
   const body = html`<form data-api="/api/classes/join" novalidate>
       <div class="field"><label for="ob-code">${t('onboard.kid.codeLabel')}</label>
@@ -159,21 +161,21 @@ router.get('/signup/kid/code', (req, res) => {
         <p class="small"><strong><span aria-hidden="true">🔒</span> ${t('me.family.codeWarn')}</strong></p></div>
       <button class="btn btn-block" type="button" data-family-code>${t('onboard.kid.familyButton')}</button></section>` : ''}
     <p class="ob-skip"><a class="btn btn-block" href="${next || '/'}" id="ob-skip">${t('onboard.kid.skip')}</a></p>`;
-  screen(req, res, { title: t('onboard.kid.codeHeading'), at: 2, total: 2, emoji: '🎒', heading: t('onboard.kid.codeHeading'), lead: t('onboard.kid.codeLead'), body });
+  await screen(req, res, { title: t('onboard.kid.codeHeading'), at: 2, total: 2, emoji: '🎒', heading: t('onboard.kid.codeHeading'), lead: t('onboard.kid.codeLead'), body });
 });
 
 // ---------------------------------------------------------------- the parent's step
 /** "Me (a grown-up)" while parents' accounts are off: an honest "coming soon", the parent page, and the kid's step. */
-function grownupSoon(req, res) {
+async function grownupSoon(req, res) {
   const t = req.t;
   const body = html`<p>${t('auth.page.soonText')}</p>
     <div class="soon-btns"><a class="btn btn-primary btn-block" href="/parents">${t('auth.page.soonParents')}</a>
     <a class="btn btn-block" href="/signup/kid">${t('auth.page.soonKid')}</a></div>`;
-  screen(req, res, { title: t('auth.page.titleSignup'), back: '/signup', emoji: '👪', heading: t('auth.page.soonHeading'), body });
+  await screen(req, res, { title: t('auth.page.titleSignup'), back: '/signup', emoji: '👪', heading: t('auth.page.soonHeading'), body });
 }
-router.get('/signup/parent', (req, res) => {
+router.get('/signup/parent', async (req, res) => {
   const t = req.t, u = req.user;
-  if (!F.familiesOn(req)) return grownupSoon(req, res);
+  if (!F.familiesOn(req)) return await grownupSoon(req, res);
   const chosen = chosenPlan(req.query);
   const choiceQ = chosen ? `?plan=${chosen.plan}&interval=${chosen.interval}` : '';
   if (auth.isGrownup(u)) return res.redirect(nextFor(u, wantedNext(req.query.next)) || `/family${choiceQ}`);
@@ -190,20 +192,20 @@ router.get('/signup/parent', (req, res) => {
       <button class="btn btn-primary btn-block btn-big" type="submit">${t('onboard.create')}</button>
     </form>
     ${haveAccount(req, wanted || (chosen ? `/family${choiceQ}` : null))}`;
-  screen(req, res, { title: t('family.signup.title'), back: chosen ? '/plans' : '/signup', at: 1, total: 2, emoji: '👪', heading: t('onboard.parent.heading'), lead: t('onboard.parent.lead'), body });
+  await screen(req, res, { title: t('family.signup.title'), back: chosen ? '/plans' : '/signup', at: 1, total: 2, emoji: '👪', heading: t('onboard.parent.heading'), lead: t('onboard.parent.lead'), body });
 });
 
 // ---------------------------------------------------------------- the teacher's steps
 /** Who may be on the teacher's steps after their account: an own account (never a grown-up's or a school-made one). */
 const teacherAccount = u => !!u && !u.is_guest && !u.banned && !auth.isGrownup(u) && !u.managed_school && !S.isPlatformAdmin(u);
-router.get('/signup/teacher', (req, res) => {
+router.get('/signup/teacher', async (req, res) => {
   const t = req.t, u = req.user;
   const tr = trialOf(req.query);
   const join = joinNext(req.query.next);
   if (u && !u.is_guest) {
-    if (join && (S.teacherToBe(u) || S.isSchoolStaff(u))) return res.redirect(join);
-    if (S.teacherToBe(u)) return res.redirect(`/signup/teacher/school${carry(tr)}`);
-    if (S.isSchoolStaff(u)) return res.redirect(tr ? `/trial${tr.seats ? `?seats=${tr.seats}` : ''}` : '/teach');
+    if (join && ((await S.teacherToBe(u)) || (await S.isSchoolStaff(u)))) return res.redirect(join);
+    if (await S.teacherToBe(u)) return res.redirect(`/signup/teacher/school${carry(tr)}`);
+    if (await S.isSchoolStaff(u)) return res.redirect(tr ? `/trial${tr.seats ? `?seats=${tr.seats}` : ''}` : '/teach');
   }
   const signedIn = u && !u.is_guest;
   const body = signedIn ? signOutFirst(req) : html`${googleNotice(req)}
@@ -215,7 +217,7 @@ router.get('/signup/teacher', (req, res) => {
       <button class="btn btn-primary btn-block btn-big" type="submit">${t('onboard.create')}</button>
     </form>
     ${haveAccount(req, join || (tr ? `/trial${tr.seats ? `?seats=${tr.seats}` : ''}` : null))}`;
-  screen(req, res, { title: t('onboard.teacher.heading'), back: '/signup', at: 1, total: teacherSteps(), emoji: '🍎', heading: t('onboard.teacher.heading'), lead: t('onboard.teacher.lead'), body });
+  await screen(req, res, { title: t('onboard.teacher.heading'), back: '/signup', at: 1, total: teacherSteps(), emoji: '🍎', heading: t('onboard.teacher.heading'), lead: t('onboard.teacher.lead'), body });
 });
 
 const yes = v => v === true || v === '1' || v === 'on';
@@ -224,7 +226,7 @@ const yes = v => v === true || v === '1' || v === 'on';
 router.post('/api/onboarding/teacher', async (req, res) => {
   const t = req.t, body = b(req), ip = ipOf(req);
   const tr = trialOf(body);
-  if (req.user && !req.user.is_guest) return res.status(409).json({ error: t('plans.trial.errors.signedIn'), redirect: homeFor(req.user) });
+  if (req.user && !req.user.is_guest) return res.status(409).json({ error: t('plans.trial.errors.signedIn'), redirect: await homeFor(req.user) });
   if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
   if (count(`signup:${ip}`) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
   if (!yes(body.adult)) return res.status(400).json({ error: t('plans.trial.errors.adult'), field: 'adult' });
@@ -235,7 +237,7 @@ router.post('/api/onboarding/teacher', async (req, res) => {
   const errors = {};
   const n = auth.cleanName(body.username, t);
   if (!n.ok) errors.username = n.error;
-  else if (auth.getUserByName(n.value) || auth.isRetiredName(n.value)) errors.username = t('auth.api.nameTaken');
+  else if ((await auth.getUserByName(n.value)) || (await auth.isRetiredName(n.value))) errors.username = t('auth.api.nameTaken');
   const pw = String(body.password ?? '');
   const pe = auth.checkStaffPassword(pw, n.ok ? n.value : '', t, t('plans.trial.errors.password', { min: auth.STAFF_PASSWORD_MIN }));
   if (pe) errors.password = pe;
@@ -243,32 +245,32 @@ router.post('/api/onboarding/teacher', async (req, res) => {
   const fields = ['username', 'password', 'confirm'].filter(k => errors[k]);
   if (fields.length) return res.status(400).json({ error: errors[fields[0]], field: fields[0], errors });
   let u;
-  try { u = await txa(async () => { const made = auth.createUser({ username: n.value, password: pw }); await qa.run("UPDATE users SET signup_as='teacher' WHERE id=?", made.id); return auth.getUser(made.id); }); }
+  try { u = await txa(async () => { const made = await auth.createUser({ username: n.value, password: pw }); await qa.run("UPDATE users SET signup_as='teacher' WHERE id=?", made.id); return await auth.getUser(made.id); }); }
   catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
-  if (req.user) auth.endSession(req, res);   // a guest playing on this device: their sign-in ends, their account stays
-  audit(u.id, 'user.signup', u.id, { via: 'teacher' });
+  if (req.user) await auth.endSession(req, res);   // a guest playing on this device: their sign-in ends, their account stays
+  await audit(u.id, 'user.signup', u.id, { via: 'teacher' });
   auth.clearTeacherWay(req, res);
-  auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay: true });
-  auth.notePasswordLength(u, pw);
+  await auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay: true });
+  await auth.notePasswordLength(u, pw);
   allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   // From a staff invite's link: back to it (accepting it makes them staff; the school step isn't needed).
   res.json({ ok: true, redirect: joinNext(body.next) || `/signup/teacher/school${carry(tr)}` });
 });
 
 /** A teacher's step after the account, or a redirect to where they belong. -> the user, or null when redirected. */
-function teacherStep(req, res) {
+async function teacherStep(req, res) {
   const u = req.user;
   if (!u || u.is_guest) { res.redirect(302, `/signup/teacher${carry(trialOf(req.query))}`); return null; }
   // Only an account made on the teacher's step (users.signup_as) or one that is staff already: a kid's own account never
   // makes itself a school admin here.
-  if (!teacherAccount(u) || !(S.teacherToBe(u) || S.isSchoolStaff(u))) { res.redirect(302, homeFor(u)); return null; }
+  if (!teacherAccount(u) || !((await S.teacherToBe(u)) || (await S.isSchoolStaff(u)))) { res.redirect(302, await homeFor(u)); return null; }
   return u;
 }
-router.get('/signup/teacher/school', (req, res) => {
-  const t = req.t, u = teacherStep(req, res); if (!u) return;
+router.get('/signup/teacher/school', async (req, res) => {
+  const t = req.t, u = await teacherStep(req, res); if (!u) return;
   const tr = trialOf(req.query);
   // Staff already (made or joined a school, or a teacher of another school): on to the classes.
-  if (S.isSchoolStaff(u) && req.query.how !== 'join') return res.redirect(302, `/signup/teacher/classes${carry(tr)}`);
+  if ((await S.isSchoolStaff(u)) && req.query.how !== 'join') return res.redirect(302, `/signup/teacher/classes${carry(tr)}`);
   const how = ['create', 'join', 'own'].includes(req.query.how) ? req.query.how : '';
   const total = teacherSteps();
   const here = `/signup/teacher/school${carry(tr)}`;
@@ -277,7 +279,7 @@ router.get('/signup/teacher/school', (req, res) => {
       <input class="input" id="ob-name" name="name" maxlength="60" autocomplete="name" aria-describedby="ob-name-hint"><span class="hint" id="ob-name-hint">${t('onboard.school.yourNameHint')}</span>${errSpan('ob-name')}</div>`;
   const tz = html`<input type="hidden" name="tz" data-browser-tz>`;
   if (how === 'create') {
-    const known = (addressOf(u.id) || {}).email || '';
+    const known = ((await addressOf(u.id)) || {}).email || '';
     const body = html`<form data-api="/api/onboarding/school" novalidate><input type="hidden" name="how" value="create">${tz}${carryInputs(tr)}
         <div class="field"><label for="ob-school">${t('onboard.school.schoolName')}</label>
           <input class="input" id="ob-school" name="school" maxlength="80" autocomplete="organization">${errSpan('ob-school')}</div>
@@ -289,16 +291,16 @@ router.get('/signup/teacher/school', (req, res) => {
         <button class="btn btn-primary btn-block btn-big" type="submit">${t('onboard.school.createSubmit')}</button>
         <p class="small muted">${tHtml(t, 'onboard.school.privacy', { privacy: '/privacy?for=grownups#schoolSetup' })}</p>
       </form>`;
-    return screen(req, res, { title: t('onboard.school.createHeading'), back: here, at: 2, total, emoji: '🏫', heading: t('onboard.school.createHeading'), lead: t('onboard.school.createLead'), body });
+    return await screen(req, res, { title: t('onboard.school.createHeading'), back: here, at: 2, total, emoji: '🏫', heading: t('onboard.school.createHeading'), lead: t('onboard.school.createLead'), body });
   }
   if (how === 'own') {
     const body = html`<form data-api="/api/onboarding/school" novalidate><input type="hidden" name="how" value="own">${tz}${carryInputs(tr)}
         ${nameField}${formErr}
         <button class="btn btn-primary btn-block btn-big" type="submit">${t('onboard.school.ownSubmit')}</button></form>`;
-    return screen(req, res, { title: t('onboard.school.ownHeading'), back: here, at: 2, total, emoji: '🍎', heading: t('onboard.school.ownHeading'), lead: t('onboard.school.ownLead'), body });
+    return await screen(req, res, { title: t('onboard.school.ownHeading'), back: here, at: 2, total, emoji: '🍎', heading: t('onboard.school.ownHeading'), lead: t('onboard.school.ownLead'), body });
   }
   if (how === 'join') {
-    const invites = S.invitesFor(u.id);
+    const invites = await S.invitesFor(u.id);
     const list = invites.length ? html`<ul class="plain ob-invites">${invites.map(i => html`<li class="ob-invite"><p>${t('school.invite.text', { school: i.school_name, role: t(`school.roles.${i.role}`) })}</p>
         <p class="small muted">⚠️ ${t('school.invite.warn')}</p>
         <form data-api="/api/onboarding/invite/${i.school_id}" novalidate>${carryInputs(tr)}${formErr}<button class="btn btn-primary btn-block" type="submit">✅ ${t('school.invite.accept')}</button></form></li>`)}</ul>` : '';
@@ -308,25 +310,25 @@ router.get('/signup/teacher/school', (req, res) => {
         <p class="small">${t('onboard.join.where')}</p>
         ${googleEnabled() ? html`<p class="small muted">${t('onboard.join.google')}</p>` : ''}
         <p><a class="btn btn-primary btn-block" href="${howHref('join')}">${t('onboard.join.check')}</a></p>`}
-      ${S.isSchoolStaff(u) ? html`<p><a class="btn btn-block" href="/signup/teacher/classes${carry(tr)}">${t('onboard.classes.continue')}</a></p>`
+      ${(await S.isSchoolStaff(u)) ? html`<p><a class="btn btn-block" href="/signup/teacher/classes${carry(tr)}">${t('onboard.classes.continue')}</a></p>`
         : html`<p><a class="btn btn-block" href="${howHref('own')}">${t('onboard.join.own')}</a></p>`}`;
-    return screen(req, res, { title: t('onboard.join.heading'), back: here, at: 2, total, emoji: '🤝', heading: t('onboard.join.heading'), body });
+    return await screen(req, res, { title: t('onboard.join.heading'), back: here, at: 2, total, emoji: '🤝', heading: t('onboard.join.heading'), body });
   }
   const body = html`<div class="doors whofor ob-doors" role="group" aria-labelledby="ob-h">
       ${choice({ href: howHref('create'), emoji: '🏫', title: t('onboard.school.create'), sub: t('onboard.school.createSub'), cls: 'ob-create' })}
       ${choice({ href: howHref('join'), emoji: '🤝', title: t('onboard.school.join'), sub: t('onboard.school.joinSub'), cls: 'ob-join' })}
       ${choice({ href: howHref('own'), emoji: '⏭️', title: t('onboard.school.own'), sub: t('onboard.school.ownSub'), cls: 'ob-own' })}
     </div>`;
-  screen(req, res, { title: t('onboard.school.heading'), at: 2, total, emoji: '🏫', heading: t('onboard.school.heading'), lead: t('onboard.school.lead'), body });
+  await screen(req, res, { title: t('onboard.school.heading'), at: 2, total, emoji: '🏫', heading: t('onboard.school.heading'), lead: t('onboard.school.lead'), body });
 });
 
 const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 /** The school step: { how: 'create', school, name, email?, tz } makes their school (they are its admin at once) and,
  *  with an email, a request already linked to it for our team to look over; { how: 'own', name, tz } makes their own
  *  classroom (a school of their own, named after them). */
-router.post('/api/onboarding/school', rateLimit('onboard-school', 20, 3600e3), (req, res) => {
+router.post('/api/onboarding/school', rateLimit('onboard-school', 20, 3600e3), async (req, res) => {
   const t = req.t, body = b(req), u = req.user;
-  if (!teacherAccount(u) || !S.teacherToBe(u)) return res.status(409).json({ error: t('errors.api.notFound'), redirect: u && !u.is_guest ? homeFor(u) : '/signup/teacher' });
+  if (!teacherAccount(u) || !(await S.teacherToBe(u))) return res.status(409).json({ error: t('errors.api.notFound'), redirect: u && !u.is_guest ? await homeFor(u) : '/signup/teacher' });
   const tr = trialOf(body);
   const how = body.how === 'create' ? 'create' : 'own';
   const errors = {};
@@ -338,13 +340,13 @@ router.post('/api/onboarding/school', rateLimit('onboard-school', 20, 3600e3), (
   if (email && (email.length > SR.LIMITS.email || !SR.looksLikeEmail(email))) errors.email = t('teachers.setup.errors.email');
   const fields = ['school', 'name', 'email'].filter(k => errors[k]);
   if (fields.length) return res.status(400).json({ error: errors[fields[0]], field: fields[0], errors: Object.fromEntries(fields.map(k => [k, errors[k]])) });
-  const r = S.setUpOwnSchool(u, { name, school, tz: typeof body.tz === 'string' ? body.tz.trim().slice(0, 64) : '' });
+  const r = await S.setUpOwnSchool(u, { name, school, tz: typeof body.tz === 'string' ? body.tz.trim().slice(0, 64) : '' });
   if (!r.ok) return res.status(400).json({ error: t('plans.trial.errors.school'), field: 'school' });
-  audit(u.id, 'onboard.school', r.school.id, { how });
+  await audit(u.id, 'onboard.school', r.school.id, { how });
   // A school of their own with a work email: our team looks it over ("Looks good" sends the welcome guide there).
   if (how === 'create' && email) {
-    rememberAddress(u.id, email, 'school-request');
-    SR.createForSchool({ school, name, email }, { by: auth.getUser(u.id), locale: req.locale, schoolId: r.school.id });
+    await rememberAddress(u.id, email, 'school-request');
+    await SR.createForSchool({ school, name, email }, { by: await auth.getUser(u.id), locale: req.locale, schoolId: r.school.id });
   }
   res.json({ ok: true, redirect: `/signup/teacher/classes${carry(tr)}` });
 });
@@ -352,7 +354,7 @@ router.post('/api/onboarding/school', rateLimit('onboard-school', 20, 3600e3), (
 router.post('/api/onboarding/invite/:sid', rateLimit('onboard-school', 20, 3600e3), async (req, res) => {
   const t = req.t, u = req.user;
   if (!teacherAccount(u)) return res.status(404).json({ error: t('errors.api.notFound') });
-  const r = S.answerInvite(u, String(req.params.sid), true);
+  const r = await S.answerInvite(u, String(req.params.sid), true);
   if (!r.ok) return res.status(r.code === 'notFound' ? 404 : 400).json({ error: t(`school.errors.${r.code}`) });
   await qa.run("UPDATE users SET signup_as='' WHERE id=?", u.id);
   res.json({ ok: true, toast: t('school.invite.accepted', { school: r.school.name }), redirect: `/signup/teacher/classes${carry(trialOf(b(req)))}` });
@@ -372,19 +374,19 @@ function classRow(t, i) {
     <button class="btn btn-sm ob-remove" type="button" data-ob-remove hidden>✕ ${t('onboard.classes.remove')}</button>
   </fieldset>`;
 }
-router.get('/signup/teacher/classes', (req, res) => {
-  const t = req.t, u = teacherStep(req, res); if (!u) return;
+router.get('/signup/teacher/classes', async (req, res) => {
+  const t = req.t, u = await teacherStep(req, res); if (!u) return;
   const tr = trialOf(req.query);
-  if (!S.isSchoolStaff(u)) return res.redirect(302, `/signup/teacher/school${carry(tr)}`);
+  if (!(await S.isSchoolStaff(u))) return res.redirect(302, `/signup/teacher/school${carry(tr)}`);
   const total = teacherSteps();
   const next = `/signup/teacher/${GC.enabled() ? 'classroom' : 'done'}${carry(tr)}`;
-  const mine = S.classesOf(u.id, 'teacher');
-  const schools = S.classSchoolsFor(u);
+  const mine = await S.classesOf(u.id, 'teacher');
+  const schools = await S.classSchoolsFor(u);
   if (!schools.length) {
     // Joined a school whose admin makes the classes: nothing to add here.
-    const s = S.schoolsOf(u.id).find(x => x.role !== 'student');
+    const s = (await S.schoolsOf(u.id)).find(x => x.role !== 'student');
     const body = html`<p>${t('onboard.classes.noCreate', { school: s ? s.name : '' })}</p><p><a class="btn btn-primary btn-block btn-big" href="${next}">${t('onboard.classes.continue')}</a></p>`;
-    return screen(req, res, { title: t('onboard.classes.heading'), at: 3, total, emoji: '📚', heading: t('onboard.classes.heading'), body });
+    return await screen(req, res, { title: t('onboard.classes.heading'), at: 3, total, emoji: '📚', heading: t('onboard.classes.heading'), body });
   }
   const have = mine.length ? html`<div class="ob-have"><p class="small"><b>${t('onboard.classes.have')}</b></p><ul class="plain ob-have-list">${mine.map(c => html`<li>📘 <bdi>${c.name}</bdi>${c.grade ? html` <span class="muted small">· ${GRADES.includes(c.grade) ? gradeLabel(t, c.grade) : c.grade}</span>` : ''}</li>`)}</ul>
     <p><a class="btn btn-primary btn-block btn-big" href="${next}" id="ob-classes-next">${t('onboard.classes.continue')}</a></p>
@@ -400,15 +402,15 @@ router.get('/signup/teacher/classes', (req, res) => {
       <button class="btn ${mine.length ? '' : 'btn-primary '}btn-block btn-big" type="submit">${t(mine.length ? 'onboard.classes.submitMore' : 'onboard.classes.submit')}</button>
     </form>`;
   // No way back: the school is chosen (made or joined) by now.
-  screen(req, res, { title: t('onboard.classes.heading'), at: 3, total, emoji: '📚', heading: t('onboard.classes.heading'), lead: mine.length ? '' : t('onboard.classes.lead'), body, wide: true });
+  await screen(req, res, { title: t('onboard.classes.heading'), at: 3, total, emoji: '📚', heading: t('onboard.classes.heading'), lead: mine.length ? '' : t('onboard.classes.lead'), body, wide: true });
 });
 /** { schoolId, name: [..], grade: [..] }: every row with something typed needs a name and a grade, and at least one
  *  class in all. The classes are made with the teacher as their teacher (services/schools.js createClass). */
 router.post('/api/onboarding/classes', rateLimit('class-new', 60, 3600e3), async (req, res) => {
   const t = req.t, body = b(req), u = req.user;
-  if (!teacherAccount(u) || !S.isSchoolStaff(u)) return res.status(404).json({ error: t('errors.api.notFound') });
+  if (!teacherAccount(u) || !(await S.isSchoolStaff(u))) return res.status(404).json({ error: t('errors.api.notFound') });
   const tr = trialOf(body);
-  const s = S.classSchoolsFor(u).find(x => x.id === String(body.schoolId || '')) || null;
+  const s = (await S.classSchoolsFor(u)).find(x => x.id === String(body.schoolId || '')) || null;
   if (!s) return res.status(400).json({ error: t('school.errors.notFound') });
   const names = [].concat(body.name ?? []).map(v => clip(v, 60));
   const grades = [].concat(body.grade ?? []).map(v => String(v ?? ''));
@@ -418,45 +420,45 @@ router.post('/api/onboarding/classes', rateLimit('class-new', 60, 3600e3), async
   if (rows.some(r => !r.name)) return res.status(400).json({ error: t('school.errors.className'), field: 'name' });
   if (rows.some(r => !GRADES.includes(r.grade))) return res.status(400).json({ error: t('onboard.classes.errors.grade'), field: 'grade' });
   const made = [];
-  await txa(async () => { for (const r of rows) { const c = S.createClass(u, s.id, r); if (c.ok) made.push(c.class); } });
+  await txa(async () => { for (const r of rows) { const c = await S.createClass(u, s.id, r); if (c.ok) made.push(c.class); } });
   // The first class saved: the teacher's own free trial starts (not for a school's seat trial, ?seats=N, which /trial
   // starts next). It never stops the sign-up: Stripe trouble is logged, and /trial or /plans offer it again.
-  if (made.length && !(tr && tr.seats) && F.familiesOn(req)) await TP.autoStartTrial(auth.getUser(u.id), { ip: ipOf(req) });
+  if (made.length && !(tr && tr.seats) && F.familiesOn(req)) await TP.autoStartTrial(await auth.getUser(u.id), { ip: ipOf(req) });
   res.json({ ok: true, toast: t('onboard.classes.made', { count: made.length }), redirect: `/signup/teacher/${GC.enabled() ? 'classroom' : 'done'}${carry(tr)}` });
 });
 
 // ---- Google Classroom, then done
-router.get('/signup/teacher/classroom', (req, res) => {
-  const t = req.t, u = teacherStep(req, res); if (!u) return;
+router.get('/signup/teacher/classroom', async (req, res) => {
+  const t = req.t, u = await teacherStep(req, res); if (!u) return;
   const tr = trialOf(req.query);
   const done = `/signup/teacher/done${carry(tr)}`;
-  if (!GC.enabled() || !S.isSchoolStaff(u)) return res.redirect(302, done);
-  const first = S.classesOf(u.id, 'teacher')[0];
-  const connected = !!GC.connectionOf(u.id);
+  if (!GC.enabled() || !(await S.isSchoolStaff(u))) return res.redirect(302, done);
+  const first = (await S.classesOf(u.id, 'teacher'))[0];
+  const connected = !!(await GC.connectionOf(u.id));
   const body = html`<ul class="lp-list small ob-gc-list">${['li1', 'li2', 'li3'].map(k => html`<li>${t(`onboard.classroom.${k}`)}</li>`)}</ul>
     ${connected ? html`<p class="notice good" role="status">${t('onboard.classroom.connected')}</p>`
-      : GC.mayConnect(u) && GC.canStore() ? html`<form data-api="/api/google-classroom/connect" novalidate>${first ? html`<input type="hidden" name="back" value="${first.id}">` : ''}${formErr}
+      : (await GC.mayConnect(u)) && GC.canStore() ? html`<form data-api="/api/google-classroom/connect" novalidate>${first ? html`<input type="hidden" name="back" value="${first.id}">` : ''}${formErr}
         <button class="gbtn ob-gc" type="submit"><span>${G_LOGO}</span><span>${t('onboard.classroom.connect')}</span></button></form>` : html`<p class="small muted">${t('onboard.classroom.later')}</p>`}
     <p class="ob-skip"><a class="btn btn-block${connected ? ' btn-primary' : ''}" href="${done}" id="ob-skip">${t(connected ? 'onboard.classes.continue' : 'onboard.classroom.skip')}</a></p>`;
-  screen(req, res, { title: t('onboard.classroom.heading'), back: `/signup/teacher/classes${carry(tr)}`, at: 4, total: 4, emoji: '🔗', heading: t('onboard.classroom.heading'), lead: t('onboard.classroom.lead'), body });
+  await screen(req, res, { title: t('onboard.classroom.heading'), back: `/signup/teacher/classes${carry(tr)}`, at: 4, total: 4, emoji: '🔗', heading: t('onboard.classroom.heading'), lead: t('onboard.classroom.lead'), body });
 });
-router.get('/signup/teacher/done', (req, res) => {
-  const t = req.t, u = teacherStep(req, res); if (!u) return;
+router.get('/signup/teacher/done', async (req, res) => {
+  const t = req.t, u = await teacherStep(req, res); if (!u) return;
   const tr = trialOf(req.query);
-  if (!S.isSchoolStaff(u)) return res.redirect(302, `/signup/teacher/school${carry(tr)}`);
+  if (!(await S.isSchoolStaff(u))) return res.redirect(302, `/signup/teacher/school${carry(tr)}`);
   // The classes are required: a teacher who may make one and has none goes back to that step.
-  if (S.classSchoolsFor(u).length && !S.classesOf(u.id, 'teacher').length) return res.redirect(302, `/signup/teacher/classes${carry(tr)}`);
+  if ((await S.classSchoolsFor(u)).length && !(await S.classesOf(u.id, 'teacher')).length) return res.redirect(302, `/signup/teacher/classes${carry(tr)}`);
   const plans = F.familiesOn(req);
   if (tr && tr.seats && plans) return res.redirect(302, `/trial?seats=${tr.seats}`);
   // "{school} is ready ... we'll look over your school and email you a short guide": only when our team has its request.
-  const next = S.adminSchools(u).some(s => SR.latestForSchool(s.id)) ? '/teach?welcome=school' : '/teach';
+  const next = (await someAsync(await S.adminSchools(u), async s => await SR.latestForSchool(s.id))) ? '/teach?welcome=school' : '/teach';
   // One line about the Teacher plan: the trial started at the classes step, or the school covers them / has a seat.
-  const line = plans ? TP.trialLine(u.id) : null;
+  const line = plans ? await TP.trialLine(u.id) : null;
   if (!line) return res.redirect(302, tr && plans ? '/trial' : next);
   const own = line.state === 'started';
   const go = next;
   // No email yet (a password sign-up): an optional one for the trial reminders; the in-app notices come either way.
-  const ask = own && !(addressOf(u.id) || {}).email;
+  const ask = own && !((await addressOf(u.id)) || {}).email;
   const body = html`${trialLineHtml(t, line)}
     ${ask ? html`<form data-api="/api/trial/email" novalidate>
         <div class="field"><label for="ob-temail">${t('plans.auto.emailLabel')}</label>
@@ -466,7 +468,7 @@ router.get('/signup/teacher/done', (req, res) => {
         <button class="btn btn-primary btn-block" type="submit">${t('plans.auto.emailSave')}</button></form>
       <p class="ob-skip"><a class="btn btn-block" href="${go}" id="ob-done-go">${t('onboard.classroom.skip')}</a></p>`
       : html`<p><a class="btn btn-primary btn-block btn-big" href="${go}" id="ob-done-go">${t('onboard.classes.continue')}</a></p>`}`;
-  screen(req, res, { title: t('plans.auto.doneHeading'), emoji: '🎉', heading: t('plans.auto.doneHeading'), body });
+  await screen(req, res, { title: t('plans.auto.doneHeading'), emoji: '🎉', heading: t('plans.auto.doneHeading'), body });
 });
 
 export { GROWNUP_NEXT };

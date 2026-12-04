@@ -45,8 +45,8 @@ const defaults = { stripeApiKey: 'rk_test_fake', stripeWebhookSecret: SECRET, st
 test.beforeEach(() => { Object.assign(config, defaults); resetLimits(); fake.violations.length = 0; fake.webhookUrl = base + B.WEBHOOK_PATH; });
 
 // ---------------------------------------------------------------- helpers
-function signIn(u) {
-  let c = ''; const sid = auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id);
+async function signIn(u) {
+  let c = ''; const sid = await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id);
   return { cookie: c, sid, user: u };
 }
 async function call(who, path, { method = 'GET', body } = {}) {
@@ -57,19 +57,21 @@ async function call(who, path, { method = 'GET', body } = {}) {
 }
 const decode = s => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 let n = 0;
-const boss = auth.createUser({ username: `TBoss${uid(4)}`, password: 'boss-password-12', role: 'admin' });
-const kid = () => auth.createUser({ username: `Tkid${++n}${uid(4)}`, password: 'rainbow-77' });
+const boss = await auth.createUser({ username: `TBoss${uid(4)}`, password: 'boss-password-12', role: 'admin' });
+const kid = async () => await auth.createUser({ username: `Tkid${++n}${uid(4)}`, password: 'rainbow-77' });
 /** A school with a teacher (a billing tester), a school admin and `students` students in the teacher's class. */
 async function school({ students = 2, tester = true } = {}) {
-  const s = SC.createSchool(boss, { name: `TSch ${++n} ${uid(4)}` }).school;
-  const admin = SC.createSchoolAccount(boss, s.id, { rosterName: 'Ms Admin', role: 'admin' }).user;
-  const teacher = SC.createSchoolAccount(boss, s.id, { rosterName: 'Mr Teach', role: 'teacher' }).user;
-  auth.setPassword(teacher.id, PW); auth.setPassword(admin.id, PW);
+  const s = (await SC.createSchool(boss, { name: `TSch ${++n} ${uid(4)}` })).school;
+  const admin = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Ms Admin', role: 'admin' })).user;
+  const teacher = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Mr Teach', role: 'teacher' })).user;
+  await auth.setPassword(teacher.id, PW); await auth.setPassword(admin.id, PW);
   if (tester) await qa.run('UPDATE users SET billing_tester=1 WHERE id IN (?,?)', teacher.id, admin.id);
-  const cls = SC.createClass(auth.getUser(teacher.id), s.id, { name: 'Class A' }).class;
-  const kids = Array.from({ length: students }, (_, i) => SC.createSchoolAccount(admin, s.id, { rosterName: `Stu ${i}` }).user);
-  for (const k of kids) SC.addToClass(admin, cls.id, k.id, 'student');
-  return { s: SC.getSchool(s.id), admin: auth.getUser(admin.id), teacher: auth.getUser(teacher.id), kids, cls, who: signIn(auth.getUser(teacher.id)), adminWho: signIn(auth.getUser(admin.id)) };
+  const cls = (await SC.createClass(await auth.getUser(teacher.id), s.id, { name: 'Class A' })).class;
+  const kids = await Promise.all(
+    Array.from({ length: students }, async (_, i) => (await SC.createSchoolAccount(admin, s.id, { rosterName: `Stu ${i}` })).user)
+  );
+  for (const k of kids) await SC.addToClass(admin, cls.id, k.id, 'student');
+  return { s: await SC.getSchool(s.id), admin: await auth.getUser(admin.id), teacher: await auth.getUser(teacher.id), kids, cls, who: await signIn(await auth.getUser(teacher.id)), adminWho: await signIn(await auth.getUser(admin.id)) };
 }
 const lastPost = path => fake.requests.filter(r => r.method === 'POST' && r.path === path).at(-1);
 const audits = async (action, target) => await qa.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
@@ -86,15 +88,15 @@ async function trialTeacher(opts = {}) {
   const r = await call(x.who, '/api/trial/start', { method: 'POST', body: { email: opts.email || `t${++n}@school.example`, trial: '1' } });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.redirect, '/me/settings?plan=welcome#teacher-plan');
-  const sub = TP.teacherPlan(x.teacher.id).subscription;
+  const sub = (await TP.teacherPlan(x.teacher.id)).subscription;
   return { ...x, subId: sub && sub.stripe_subscription_id };
 }
 /** One Builder message charged like agent.js does. -> the charge or false */
 async function build(user) {
   return await txa(async () => {
-    const c = usage.takeTurn(user, today());
+    const c = await usage.takeTurn(user, today());
     if (!c) return false;
-    turns.create({ gameId: uid(10), userId: user.id, status: 'done', chargedDay: today(), chargedTo: c.source, weight: c.weight });
+    await turns.create({ gameId: uid(10), userId: user.id, status: 'done', chargedDay: today(), chargedTo: c.source, weight: c.weight });
     return c;
   });
 }
@@ -132,7 +134,7 @@ test('the teacher trial\'s Checkout: the Teacher price by lookup key, quantity 1
   // The Customer carries the work email (Stripe's trial reminder and receipts go there) and is ours.
   const cus = fake.st.customers.get(p.customer);
   assert.equal(cus.email, 'ms.teach@school.example');
-  assert.equal(B.ownerOfCustomer(p.customer).owner_kind, 'teacher');
+  assert.equal((await B.ownerOfCustomer(p.customer)).owner_kind, 'teacher');
   // With Stripe Tax the address is asked for.
   config.stripeTax = true;
   co = await TP.startTeacherCheckout({ user: x.teacher, email: 'ms.teach@school.example', base, trial: true });
@@ -151,7 +153,7 @@ test('the teacher trial\'s Checkout: the Teacher price by lookup key, quantity 1
   const y = await school({ tester: false });
   assert.equal((await call(y.who, '/api/trial/start', { method: 'POST', body: { email: 'y@school.example', trial: '1' } })).status, 403);
   // Students and kids: no.
-  assert.equal((await call(signIn(x.kids[0]), '/api/trial/start', { method: 'POST', body: { email: 'k@x.example', trial: '1' } })).status, 404);
+  assert.equal((await call(await signIn(x.kids[0]), '/api/trial/start', { method: 'POST', body: { email: 'k@x.example', trial: '1' } })).status, 404);
   assert.deepEqual(fake.violations, []);
 });
 
@@ -159,7 +161,7 @@ test('the teacher trial\'s Checkout: the Teacher price by lookup key, quantity 1
 test('trial lifecycle: trialing (full plan) → trial_will_end notice → a card turns it active; without one it is canceled and nothing is lost', async () => {
   const before = (await qa.get("SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step='teacher.trial'")).n;
   const x = await trialTeacher();
-  const plan = TP.teacherPlan(x.teacher.id);
+  const plan = await TP.teacherPlan(x.teacher.id);
   assert.equal(plan.entitled, true); assert.equal(plan.via, 'own'); assert.equal(plan.trialing, true);
   const row = plan.subscription;
   assert.equal(row.status, 'trialing'); assert.equal(row.plan, 'teacher'); assert.equal(row.payment_pending, 0, 'no payment was required');
@@ -174,7 +176,7 @@ test('trial lifecycle: trialing (full plan) → trial_will_end notice → a card
   // Stripe's trial_will_end (3 days before): the notice in Settings and one Team inbox message with the link.
   fake.update(x.subId, {}); fake.st.subscriptions.get(x.subId).trial_end = Math.floor((Date.now() + 3 * DAY) / 1000);
   assert.equal((await fake.emit('customer.subscription.trial_will_end', x.subId)).status, 200);
-  assert.ok(TP.teacherPlan(x.teacher.id).subscription.trial_notice_at);
+  assert.ok((await TP.teacherPlan(x.teacher.id)).subscription.trial_notice_at);
   let msgs = await inbox(x.teacher.id);
   assert.equal(msgs.length, 1);
   assert.match(msgs[0], /free trial ends in 3 days\. To keep it, add a card here: https?:\/\/[^ ]+\/me\/settings#teacher-plan/);
@@ -193,7 +195,7 @@ test('trial lifecycle: trialing (full plan) → trial_will_end notice → a card
   // The trial ends with a card: active, paid, counted, thanked.
   const plans0 = (await qa.get("SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step='teacher.plan'")).n;
   assert.equal((await fake.endTrial(x.subId, { card: true })).status, 200);
-  const on = TP.teacherPlan(x.teacher.id);
+  const on = await TP.teacherPlan(x.teacher.id);
   assert.equal(on.entitled, true); assert.equal(on.trialing, false); assert.equal(on.subscription.status, 'active');
   assert.equal(on.subscription.latest_amount_paid, 11900);
   assert.equal((await qa.get("SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step='teacher.plan'")).n, plans0 + 1, 'a converted trial counts as a paid plan');
@@ -203,13 +205,13 @@ test('trial lifecycle: trialing (full plan) → trial_will_end notice → a card
 
   // Another teacher's trial ends without a card: canceled by Stripe; the plan's extras stop; classes stay.
   const y = await trialTeacher();
-  assert.equal(usage.allowanceFor(y.kids[0]).source, `teacher:${y.teacher.id}`);
+  assert.equal((await usage.allowanceFor(y.kids[0])).source, `teacher:${y.teacher.id}`);
   assert.equal((await fake.endTrial(y.subId, { card: false })).status, 200);
-  assert.equal(TP.teacherPlan(y.teacher.id).entitled, false);
-  assert.equal(B.ownerPlan('teacher', y.teacher.id).subscription.status, 'canceled');
-  assert.equal(usage.allowanceFor(y.kids[0]).source, 'free');
-  assert.equal(SC.classesOf(y.teacher.id, 'teacher').length, 1, 'the class is still there');
-  assert.equal(SC.members(y.s.id, 'student').length, 2, 'and its students');
+  assert.equal((await TP.teacherPlan(y.teacher.id)).entitled, false);
+  assert.equal((await B.ownerPlan('teacher', y.teacher.id)).subscription.status, 'canceled');
+  assert.equal((await usage.allowanceFor(y.kids[0])).source, 'free');
+  assert.equal((await SC.classesOf(y.teacher.id, 'teacher')).length, 1, 'the class is still there');
+  assert.equal((await SC.members(y.s.id, 'student')).length, 2, 'and its students');
   assert.match((await inbox(y.teacher.id)).at(-1), /free trial has ended\. Your classes, students and their activities are all still here/);
   assert.equal((await audits('billing.trial.ended', `teacher:${y.teacher.id}`)).length, 1);
   // Back on /trial: the trial is used, so it offers the paid plan (card) instead.
@@ -228,7 +230,7 @@ test('one free trial per teacher, per email and per school, ever (per Stripe mod
   const y = await school();
   r = await call(y.who, '/api/trial/start', { method: 'POST', body: { email: 'ONCE@school.example', trial: '1' } });
   assert.equal(r.status, 409);
-  assert.equal(TP.trialUsed({ email: 'once@school.example' }), true);
+  assert.equal(await TP.trialUsed({ email: 'once@school.example' }), true);
   // A fresh teacher and email: fine. (A colleague at the same school can have their own trial.)
   assert.equal((await call(y.who, '/api/trial/start', { method: 'POST', body: { email: 'fresh@school.example', trial: '1' } })).status, 200);
   // A school's seat trial: once per school.
@@ -239,9 +241,9 @@ test('one free trial per teacher, per email and per school, ever (per Stripe mod
   assert.deepEqual(sp.line_items, [{ price: 'price_fake_teacher_yearly', quantity: '3' }]);
   assert.equal(sp.subscription_data.trial_period_days, '14'); assert.equal(sp.payment_method_collection, 'if_required');
   await pay(r.json.redirect);
-  const row = B.ownerPlan('school', z.s.id).subscription;
+  const row = (await B.ownerPlan('school', z.s.id)).subscription;
   assert.equal(row.status, 'trialing'); assert.equal(row.plan, 'teacher'); assert.equal(row.quantity, 3);
-  assert.equal(TP.trialUsed({ schoolId: z.s.id }), true);
+  assert.equal(await TP.trialUsed({ schoolId: z.s.id }), true);
   fake.update(row.stripe_subscription_id, { status: 'canceled' });
   await fake.emit('customer.subscription.deleted', row.stripe_subscription_id);
   r = await call(z.adminWho, '/api/trial/start', { method: 'POST', body: { school: z.s.id, seats: '3' } });
@@ -262,8 +264,8 @@ test('/trial routing: signed out → teacher sign-up; a teacher → start; trial
   assert.match(t, /Make your teacher account/); assert.match(t, /<input type="hidden" name="trial" value="1">/);
   assert.doesNotMatch(t, /\$\d/, 'no prices on the sign-up (prices are on /plans and /trial)');
   // A guest is signed out too.
-  const guest = auth.createGuest();
-  assert.equal((await call(signIn(guest), '/trial')).location, '/signup/teacher?trial=1');
+  const guest = await auth.createGuest();
+  assert.equal((await call(await signIn(guest), '/trial')).location, '/signup/teacher?trial=1');
   // A teacher with no plan: the start form with the work email; ?cancelled=1 says nothing started.
   const x = await school();
   t = decode((await call(x.who, '/trial?cancelled=1')).text);
@@ -276,7 +278,7 @@ test('/trial routing: signed out → teacher sign-up; a teacher → start; trial
   await fake.endTrial(y.subId, { card: true });
   assert.equal((await call(y.who, '/trial')).location, '/me/settings?plan=on#teacher-plan');
   // A kid (own account) and a school student: a friendly page for teachers, with the families' plans.
-  for (const who of [signIn(kid()), signIn(x.kids[0])]) {
+  for (const who of [await signIn(await kid()), await signIn(x.kids[0])]) {
     r = await call(who, '/trial');
     assert.equal(r.status, 200);
     t = decode(r.text);
@@ -284,8 +286,8 @@ test('/trial routing: signed out → teacher sign-up; a teacher → start; trial
     assert.doesNotMatch(t, /data-api="\/api\/trial/);
   }
   // A grown-up: the same friendly page (the fence lets /trial through).
-  const g = auth.createUser({ username: `TGrown${uid(4)}`, password: 'a-long-password-1', accountType: 'grownup' });
-  r = await call(signIn(g), '/trial');
+  const g = await auth.createUser({ username: `TGrown${uid(4)}`, password: 'a-long-password-1', accountType: 'grownup' });
+  r = await call(await signIn(g), '/trial');
   assert.equal(r.status, 200); assert.match(decode(r.text), /The Teacher plan is for teachers/);
   // A school admin with ?seats=N: the school's free trial for that many teachers.
   t = decode((await call(x.adminWho, '/trial?seats=4')).text);
@@ -304,12 +306,12 @@ test('the teacher sign-up: an account, their own classroom (they can make a clas
   const r = await call(null, '/api/trial/signup', { method: 'POST', body: { name: 'Ms Rivera', school: 'Hill Primary', email: 'rivera@hill.example', username: 'MsRiveraHill', password: PW, adult: '1' } });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.redirect, '/trial', 'test key and not a billing tester: /trial says it isn\'t open yet');
-  const u = auth.getUserByName('MsRiveraHill');
+  const u = await auth.getUserByName('MsRiveraHill');
   assert.equal(u.display_name, 'Ms Rivera'); assert.equal(u.account_type, 'kid', 'teachers\' accounts are ordinary accounts that are school staff');
-  assert.equal(TP.isTeacher(u), true);
-  const s = SC.schoolsOf(u.id)[0];
+  assert.equal(await TP.isTeacher(u), true);
+  const s = (await SC.schoolsOf(u.id))[0];
   assert.equal(s.name, 'Hill Primary'); assert.equal(s.role, 'admin'); assert.equal(s.roster_name, 'Ms Rivera');
-  assert.equal(SC.canCreateClass(u, s.id), true, 'a teacher account that can make a class');
+  assert.equal(await SC.canCreateClass(u, s.id), true, 'a teacher account that can make a class');
   assert.equal(await qa.get('SELECT 1 FROM users WHERE id=? AND username LIKE ?', u.id, '%rivera@%'), undefined, 'the email is not kept on the account');
   // Signed in by the sign-up (a session cookie came back).
   assert.match(r.cookie, /=/);
@@ -317,7 +319,7 @@ test('the teacher sign-up: an account, their own classroom (they can make a clas
   // Child safety (the audit's bug 0): the teacher this sign-up makes has no friend code and cannot send a friend request
   // to a child's account, by the API it would use; the child sees no request. (tests/unit/staff-no-friends.test.js)
   assert.equal(u.friend_code, null, 'a trial teacher has no friend code');
-  const child = auth.createUser({ username: 'TrialChild1', password: 'secret123' });
+  const child = await auth.createUser({ username: 'TrialChild1', password: 'secret123' });
   const ask = await call(who, '/api/friends/add', { method: 'POST', body: { code: child.friend_code } });
   assert.equal(ask.status, 403, ask.text); assert.equal(ask.json.code, 'staff');
   assert.equal((await qa.get('SELECT COUNT(*) n FROM friends WHERE user_id=? OR friend_id=?', u.id, u.id)).n, 0);
@@ -340,15 +342,15 @@ test('Checkout\'s return page starts the trial even when the webhook is slow (it
   fake.webhookUrl = `${base}/nowhere-yet`;   // Stripe's webhooks don't arrive (yet)
   const back = await pay(co.url);
   fake.webhookUrl = base + B.WEBHOOK_PATH;
-  assert.equal(TP.teacherPlan(x.teacher.id).entitled, false, 'nothing synced yet');
+  assert.equal((await TP.teacherPlan(x.teacher.id)).entitled, false, 'nothing synced yet');
   const sid = new URL(back).searchParams.get('checkout');
   // Someone else's session is not theirs.
   const y = await school();
   assert.deepEqual((await call(y.who, `/api/trial/status?checkout=${sid}`)).json, { state: 'not_yours' });
   const th = await call(x.who, `/trial/thanks?checkout=${sid}`);
   assert.equal(th.status, 302); assert.equal(th.location, '/me/settings?plan=welcome#teacher-plan');
-  assert.equal(TP.teacherPlan(x.teacher.id).trialing, true);
-  assert.equal(TP.trialUsed({ userId: x.teacher.id }), true);
+  assert.equal((await TP.teacherPlan(x.teacher.id)).trialing, true);
+  assert.equal(await TP.trialUsed({ userId: x.teacher.id }), true);
   // Signed out: sign in first, then back here.
   const out = await call(null, `/trial/thanks?checkout=${sid}`);
   assert.equal(out.status, 302); assert.match(out.location, /^\/login\?next=/);
@@ -400,8 +402,8 @@ test('the Settings page\'s Teacher plan card: a seat from the school (Manage sch
   // The school buys teacher seats (a seat trial) and gives one to the teacher and one to its admin.
   const r = await call(x.adminWho, '/api/trial/start', { method: 'POST', body: { school: x.s.id, seats: '2' } });
   assert.equal(r.status, 200, r.text); await pay(r.json.redirect);
-  assert.ok(TP.assignSeat(x.admin, x.s.id, x.teacher.id).ok);
-  assert.ok(TP.assignSeat(x.admin, x.s.id, x.admin.id).ok);
+  assert.ok((await TP.assignSeat(x.admin, x.s.id, x.teacher.id)).ok);
+  assert.ok((await TP.assignSeat(x.admin, x.s.id, x.admin.id)).ok);
   c = await meCard(x.who);
   assert.match(c, new RegExp(`A seat from ${x.s.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.`));
   assert.match(c, /id="tp-seat-note">The admins of [^<]+ look after this plan\./);
@@ -425,36 +427,36 @@ test('the class AI pool: the teacher and their students share TEACHER_DAILY_MESS
   const x = await trialTeacher({ students: 2 });
   const [a, b] = x.kids;
   // Never the family's extras or Spark Packs in a paid class.
-  const al = usage.allowanceFor(a);
+  const al = await usage.allowanceFor(a);
   assert.equal(al.source, `teacher:${x.teacher.id}`); assert.equal(al.pool, 'paid'); assert.equal(al.daily, 4); assert.equal(al.left, 4);
   assert.equal(al.classContext, true); assert.equal(al.extraLeft, null); assert.equal(al.sparkLeft, null);
-  assert.equal(usage.familyOf(a.id), null);
-  assert.equal(usage.allowanceFor(x.teacher).source, `teacher:${x.teacher.id}`, 'the teacher builds from it too');
+  assert.equal(await usage.familyOf(a.id), null);
+  assert.equal((await usage.allowanceFor(x.teacher)).source, `teacher:${x.teacher.id}`, 'the teacher builds from it too');
   // Shared: two students and the teacher use the same 4.
   assert.equal((await build(a)).source, `teacher:${x.teacher.id}`);
   assert.equal((await build(b)).source, `teacher:${x.teacher.id}`);
   assert.equal((await build(x.teacher)).source, `teacher:${x.teacher.id}`);
-  assert.equal(TP.poolOf(x.teacher.id).left, 1);
-  assert.equal(usage.allowanceFor(b).left, 1);
+  assert.equal((await TP.poolOf(x.teacher.id)).left, 1);
+  assert.equal((await usage.allowanceFor(b)).left, 1);
   assert.equal((await build(a)).source, `teacher:${x.teacher.id}`);
   // Used up: the free daily messages that are left (none: they were counted today), the class limit message, and the
   // limit card says "ask your teacher" to a student and "more tomorrow" to the teacher. Never a family upsell.
-  const after = usage.allowanceFor(a);
+  const after = await usage.allowanceFor(a);
   assert.equal(after.source, 'free'); assert.equal(after.classContext, true);
   assert.deepEqual(usage.limitKey({ ...after, left: 0 }), ['builder.errors.limitClass']);
-  assert.deepEqual(upsellFor(auth.getUser(a.id), fakeReq), { kind: 'class' });
-  assert.deepEqual(upsellFor(x.teacher, fakeReq), { kind: 'teacher' });
+  assert.deepEqual(await upsellFor(await auth.getUser(a.id), fakeReq), { kind: 'class' });
+  assert.deepEqual(await upsellFor(x.teacher, fakeReq), { kind: 'teacher' });
   // The paid AI pool's ceiling counts the teacher.
-  assert.ok(TP.teachersPaidMonthlyUsd() >= 10);
-  assert.ok(aiBudget.paidMonthly() >= 10);
+  assert.ok((await TP.teachersPaidMonthlyUsd()) >= 10);
+  assert.ok((await aiBudget.paidMonthly()) >= 10);
   // A teacher without a plan: their students are on the free messages, and the card offers them the trial.
   const y = await school();
-  assert.equal(usage.allowanceFor(y.kids[0]).source, 'free');
-  assert.deepEqual(upsellFor(y.teacher, fakeReq), { kind: 'plan', who: 'staff', href: '/trial' });
+  assert.equal((await usage.allowanceFor(y.kids[0])).source, 'free');
+  assert.deepEqual(await upsellFor(y.teacher, fakeReq), { kind: 'plan', who: 'staff', href: '/trial' });
   // The paid pool spent: nobody builds from the Teacher plan (the site's caps still apply).
   config.aiPaidMonthlyBudgetUsd = 0;
   const z = await trialTeacher();
-  assert.notEqual(usage.allowanceFor(z.kids[0]).source, `teacher:${z.teacher.id}`);
+  assert.notEqual((await usage.allowanceFor(z.kids[0])).source, `teacher:${z.teacher.id}`);
 });
 
 test('a student in several paid teachers\' classes builds from the first class they joined, then the next one with messages left', async () => {
@@ -462,16 +464,16 @@ test('a student in several paid teachers\' classes builds from the first class t
   const x = await trialTeacher({ students: 1 });
   const stu = x.kids[0];
   // A second teacher at the same school, with their own plan, and a class this student joins later.
-  const t2 = SC.createSchoolAccount(boss, x.s.id, { rosterName: 'Ms Two', role: 'teacher' }).user;
+  const t2 = (await SC.createSchoolAccount(boss, x.s.id, { rosterName: 'Ms Two', role: 'teacher' })).user;
   await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', t2.id);
-  const c2 = SC.createClass(auth.getUser(t2.id), x.s.id, { name: 'Class B' }).class;
-  SC.addToClass(x.admin, c2.id, stu.id, 'student');
-  const r = await call(signIn(auth.getUser(t2.id)), '/api/trial/start', { method: 'POST', body: { email: 't2@school.example', trial: '1' } });
+  const c2 = (await SC.createClass(await auth.getUser(t2.id), x.s.id, { name: 'Class B' })).class;
+  await SC.addToClass(x.admin, c2.id, stu.id, 'student');
+  const r = await call(await signIn(await auth.getUser(t2.id)), '/api/trial/start', { method: 'POST', body: { email: 't2@school.example', trial: '1' } });
   assert.equal(r.status, 200, r.text);
-  assert.equal(TP.teachersOfStudent(stu.id)[0], x.teacher.id);
+  assert.equal((await TP.teachersOfStudent(stu.id))[0], x.teacher.id);
   assert.equal((await build(stu)).source, `teacher:${x.teacher.id}`, 'the first class they joined');
   assert.equal((await build(stu)).source, `teacher:${t2.id}`, 'then the next paid one with messages left');
-  assert.equal(usage.allowanceFor(stu).source, 'free');
+  assert.equal((await usage.allowanceFor(stu)).source, 'free');
 });
 
 // ---------------------------------------------------------------- schools: legacy plan, admin, copy
@@ -480,9 +482,9 @@ test('a school on the legacy per-student plan keeps it (pool, renewal price) and
   const customer = await C.ownerCustomer('school', x.s.id);
   const sub = fake.subscription({ customer, lookupKey: 'oomba_school_seat_yearly', quantity: 25, metadata: { owner_kind: 'school', owner_id: x.s.id } });
   await B.syncSubscription(sub.id);
-  const plan = B.ownerPlan('school', x.s.id);
+  const plan = await B.ownerPlan('school', x.s.id);
   assert.equal(plan.plan, 'school'); assert.equal(SB.isLegacy(plan), true);
-  assert.equal(usage.allowanceFor(x.kids[0]).source, `school:${x.s.id}`, 'the legacy school pool still pays');
+  assert.equal((await usage.allowanceFor(x.kids[0])).source, `school:${x.s.id}`, 'the legacy school pool still pays');
   const tab = decode((await call(x.adminWho, `/school/${x.s.slug}?tab=billing`)).text);
   assert.match(tab, /Legacy plan\./); assert.match(tab, /priced per student\. It keeps that price when it renews/);
   assert.match(tab, /School plan for 25 students/);
@@ -490,10 +492,10 @@ test('a school on the legacy per-student plan keeps it (pool, renewal price) and
   // A renewal stays on the legacy price: nothing moves it.
   fake.renew(sub.id);
   await B.syncSubscription(sub.id);
-  assert.equal(B.ownerPlan('school', x.s.id).subscription.price_lookup_key, 'oomba_school_seat_yearly');
+  assert.equal((await B.ownerPlan('school', x.s.id)).subscription.price_lookup_key, 'oomba_school_seat_yearly');
   // /admin/billing lists it as a legacy plan; Teacher plans have their own section with trial dates.
   await trialTeacher();
-  const admin = decode((await call(signIn(boss), '/admin/billing')).text);
+  const admin = decode((await call(await signIn(boss), '/admin/billing')).text);
   assert.match(admin, /id="teachers"/); assert.match(admin, /Teacher plans/);
   assert.match(admin, /Trialing/); assert.match(admin, /Trials started/); assert.match(admin, /Trial ends/);
   assert.match(admin, /legacy plan/); assert.match(admin, /school \(legacy per-student\)/);

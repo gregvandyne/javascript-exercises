@@ -16,7 +16,7 @@ const { createUser, startSession, getUser } = await import('../../server/auth.js
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
 const F = await import('../../server/services/figures.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -24,13 +24,13 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.FIG_SHOTS || '';
 
-const boss = createUser({ username: 'FigChoiceB', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Choice Browser Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-const A = S.createClass(boss, oak.id, { name: 'Grade 9 Science' }).class;
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Kim Kid' }).user.id);
-S.addToClass(boss, A.id, kid.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'FigChoiceB', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Choice Browser Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+const A = (await S.createClass(boss, oak.id, { name: 'Grade 9 Science' })).class;
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Kim Kid' })).user.id);
+await S.addToClass(boss, A.id, kid.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -44,7 +44,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 const LAPTOP = () => ({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
 async function open(who, path, opts = LAPTOP()) {
   const ctx = await browser.newContext(opts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${path}`);
   return { ctx, page, errors };
@@ -54,7 +54,7 @@ const isoDay = ms => new Date(ms).toISOString().slice(0, 10);
 const saved = page => page.waitForResponse(r => /\/items\/[^/]+$/.test(r.url()) && r.request().method() === 'POST' && r.status() === 200);
 
 test('the builder: Multiple choice, options typed, added, removed and marked right; print letters them', { skip }, async () => {
-  const id = F.createWorksheet(boss, { title: 'Cells and markets', grade: '9', items: [{ kind: 'pedigree', gen: 'pedigree', seed: 7932 }, { kind: 'triangle', data: { AB: 3, BC: 4, B: 90 }, question: 'What kind of triangle is this?' }] }).id;
+  const id = (await F.createWorksheet(boss, { title: 'Cells and markets', grade: '9', items: [{ kind: 'pedigree', gen: 'pedigree', seed: 7932 }, { kind: 'triangle', data: { AB: 3, BC: 4, B: 90 }, question: 'What kind of triangle is this?' }] })).id;
   const t = await open(boss, `/figures/worksheets/${id}`);
   await t.page.waitForSelector('.fg-item:nth-child(2)');
   // The generator's question is multiple choice already, its right option from the figure.
@@ -83,7 +83,7 @@ test('the builder: Multiple choice, options typed, added, removed and marked rig
   await Promise.all([saved(t.page), tri().locator('[data-oright][value="1"]').check()]);
   await t.page.waitForFunction(() => /B\) right/.test(document.querySelectorAll('.fg-item')[1].textContent));
   await Promise.all([saved(t.page), tri().locator('[data-act="odel"][data-k="3"]').click()]);
-  let it = F.itemsOf(id)[1];
+  let it = (await F.itemsOf(id))[1];
   assert.deepEqual([it.answerType, it.choices, it.correct, it.answer], ['choice', ['acute', 'right', 'obtuse'], 1, 'B) right']);
   // The preview's key marks it; the print page letters the options.
   await t.page.click('[data-tab="key"]');
@@ -96,9 +96,9 @@ test('the builder: Multiple choice, options typed, added, removed and marked rig
   // Back to Number: the options are kept for later.
   await Promise.all([saved(t.page), tri().locator('[data-atype][value="number"]').check()]);
   assert.equal(await tri().locator('[data-otext]').count(), 0);
-  it = F.itemsOf(id)[1]; assert.deepEqual([it.answerType, it.choices], ['number', ['acute', 'right', 'obtuse']]);
+  it = (await F.itemsOf(id))[1]; assert.deepEqual([it.answerType, it.choices], ['number', ['acute', 'right', 'obtuse']]);
   await Promise.all([saved(t.page), tri().locator('[data-atype][value="choice"]').check()]);
-  assert.equal(F.itemsOf(id)[1].answer, 'B) right');
+  assert.equal((await F.itemsOf(id))[1].answer, 'B) right');
   assert.deepEqual(t.errors, []);
   await t.ctx.close();
   const p = await open(boss, `/figures/worksheets/${id}/print?key=1`);
@@ -112,10 +112,10 @@ test('the builder: Multiple choice, options typed, added, removed and marked rig
 });
 
 test('the student step: radio options with the keyboard, the ± button, hand in, the right option after the due date', { skip }, async () => {
-  const id = F.createWorksheet(boss, { title: 'Choices and cold', grade: '9', items: [
-    { kind: 'pedigree', gen: 'pedigree', seed: 7932 }, { kind: 'reading', gen: 'reading.thermometer', seed: 297 }, { kind: 'moneyMarket', gen: 'moneyMarket', seed: 7919 * 2 + 13 }] }).id;
-  const r = await fetch(`${BASE}/api/figures/worksheets/${id}/assign`, { method: 'POST', headers: { cookie: cookieOf(boss.id), 'content-type': 'application/json' }, body: JSON.stringify({ classId: A.id, dueAt: isoDay(Date.now() + 7 * 24 * 3600e3), showAnswers: true }) }).then(x => x.json());
-  const cl = L.getClassLesson(r.classLessonId);
+  const id = (await F.createWorksheet(boss, { title: 'Choices and cold', grade: '9', items: [
+    { kind: 'pedigree', gen: 'pedigree', seed: 7932 }, { kind: 'reading', gen: 'reading.thermometer', seed: 297 }, { kind: 'moneyMarket', gen: 'moneyMarket', seed: 7919 * 2 + 13 }] })).id;
+  const r = await fetch(`${BASE}/api/figures/worksheets/${id}/assign`, { method: 'POST', headers: { cookie: await cookieOf(boss.id), 'content-type': 'application/json' }, body: JSON.stringify({ classId: A.id, dueAt: isoDay(Date.now() + 7 * 24 * 3600e3), showAnswers: true }) }).then(x => x.json());
+  const cl = await L.getClassLesson(r.classLessonId);
   const phone = await open(kid, r.view, { ...devices['iPhone 13'], deviceScaleFactor: SHOTS ? 2 : 1 });
   await phone.page.waitForSelector('.fs-choices');
   assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll');
@@ -148,7 +148,7 @@ test('the student step: radio options with the keyboard, the ± button, hand in,
   const want = F.generate('moneyMarket', 7919 * 2 + 13).correct === 0 ? 3 : 2;
   assert.match(await s.page.textContent('.fs-score'), new RegExp(`You got ${want} of 3 right`));
   assert.equal(await s.page.locator('.fs-right').count(), 0, 'not before the due date');
-  q.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * 24 * 3600e3)}T00:00:00Z`), cl.id);
+  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * 24 * 3600e3)}T00:00:00Z`), cl.id);
   await s.page.reload();
   await s.page.waitForSelector('.fs-right');
   assert.equal(await s.page.locator('.fs-right').count(), 2);

@@ -23,7 +23,7 @@ const HS = await import('../../server/services/homeroom-staged.js');
 const L = await import('../../server/services/lessons.js');
 const P = await import('../../server/services/progress.js');
 const games = await import('../../server/services/games.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
@@ -35,22 +35,24 @@ async function launchChromium() { try { return await pw.chromium.launch(); } cat
 const SHOTS = process.env.HRVIEWS_SHOTS || '';
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'HvBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Views Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-const plain = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Plain', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HvBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Views Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+const plain = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Plain', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: '4B Math', teacherId: teacher.id }).class;
-const cls2 = S.createClass(boss, oak.id, { name: '5C Science', teacherId: teacher.id }).class;
-const plainCls = S.createClass(boss, oak.id, { name: '3A Plain', teacherId: plain.id }).class;
-const kids = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo', 'Kai', 'Lu'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
+const cls = (await S.createClass(boss, oak.id, { name: '4B Math', teacherId: teacher.id })).class;
+const cls2 = (await S.createClass(boss, oak.id, { name: '5C Science', teacherId: teacher.id })).class;
+const plainCls = (await S.createClass(boss, oak.id, { name: '3A Plain', teacherId: plain.id })).class;
+const kids = await Promise.all(
+  ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo', 'Kai', 'Lu'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
 // a game to stage on My desk and to hand out (the playing layer)
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-const game = games.createGame(official.id, { title: 'Fraction Pizza' });
-const gv = games.addVersion(game.id, '<!doctype html><title>x</title><p>Pizza game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-hv', icon='🍕' WHERE id=?", gv.id, game.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+const game = await games.createGame(official.id, { title: 'Fraction Pizza' });
+const gv = await games.addVersion(game.id, '<!doctype html><title>x</title><p>Pizza game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-hv', icon='🍕' WHERE id=?", gv.id, game.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -64,7 +66,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(url, { viewport = { width: 1366, height: 768 }, who = teacher, touch = false, reduced = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch, reducedMotion: reduced ? 'reduce' : 'no-preference' });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -128,7 +130,7 @@ test('Homeroom -> Classroom -> Dashboard -> Homeroom without loading the page ag
 
 test('keys go to the view on screen, once: Delete on Homeroom deletes one note, never while Classroom is on screen', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'One', x: 0.1, y: 0.2 }, { id: 'n2', text: 'Two', x: 0.5, y: 0.2 }], texts: [], strokes: [] }, shapes: [] });
+  await H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'One', x: 0.1, y: 0.2 }, { id: 'n2', text: 'Two', x: 0.5, y: 0.2 }], texts: [], strokes: [] }, shapes: [] });
   const { ctx, page, errors } = await open(`/class/${cls.id}/hub`);
   await page.waitForSelector('.hr-desk');
   // there and back twice: nothing bound twice
@@ -141,11 +143,11 @@ test('keys go to the view on screen, once: Delete on Homeroom deletes one note, 
   await goView(page, 'classroom');
   await page.locator('body').press('Delete');
   await page.waitForTimeout(700);
-  assert.equal(H.roomOf(cls.id).area.__ann.notes.length, 2, 'not deleted from another view');
+  assert.equal((await H.roomOf(cls.id)).area.__ann.notes.length, 2, 'not deleted from another view');
   await goView(page, 'homeroom');
   await page.locator('#hr-board').press('Delete');
-  for (let i = 0; i < 30 && H.roomOf(cls.id).area.__ann.notes.length === 2; i++) await page.waitForTimeout(100);
-  assert.equal(H.roomOf(cls.id).area.__ann.notes.length, 1, 'one key, one note');
+  for (let i = 0; i < 30 && (await H.roomOf(cls.id)).area.__ann.notes.length === 2; i++) await page.waitForTimeout(100);
+  assert.equal((await H.roomOf(cls.id)).area.__ann.notes.length, 1, 'one key, one note');
   // the dashboard's live check runs only while it is on screen
   let checks = 0; page.on('request', r => { if (/\/api\/dash\/[^/]+\/live/.test(r.url())) checks++; });
   await page.waitForTimeout(5000);
@@ -239,7 +241,7 @@ const clippedInBar = page => page.evaluate(() => {
 
 test('the shared bar fits at 390, 820, 1024 and 1366 on every view (and live): no button cut off, nothing sideways', { timeout: 180000 }, async t => {
   if (skip) return t.skip(skip);
-  H.setLive(teacher, cls2, 'start');
+  await H.setLive(teacher, cls2, 'start');
   try {
     for (const width of [390, 820, 1024, 1366]) {
       const viewport = { width, height: width < 600 ? 844 : width === 820 ? 1180 : 768 }, touch = width < 1366;
@@ -267,7 +269,7 @@ test('the shared bar fits at 390, 820, 1024 and 1366 on every view (and live): n
       assert.deepEqual(live.errors, [], `${width} live`);
       await live.ctx.close();
     }
-  } finally { H.setLive(teacher, cls2, 'end'); }
+  } finally { await H.setLive(teacher, cls2, 'end'); }
 });
 
 test('Classroom on a phone is calm: no Live button, Build and Find in one row, Oomba clear of the switch; All classes; Host a live activity in Homeroom\'s ⋯ menu', { timeout: 120000 }, async t => {
@@ -367,9 +369,9 @@ test('play inside Homeroom: Play on a My desk card opens the game over the board
 test('a student plays a handout inside the desk: one pulse, Pause screens over it, closing shows the progress', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const ada = kids[0];
-  const ho = HO.handOut(teacher, cls, { gameId: game.id, to: { kind: 'desk', id: ada.id } });
+  const ho = await HO.handOut(teacher, cls, { gameId: game.id, to: { kind: 'desk', id: ada.id } });
   assert.ok(ho.ok, ho.code);
-  H.setLive(teacher, cls, 'start');
+  await H.setLive(teacher, cls, 'start');
   try {
     const { ctx, page, errors } = await open(`/class/${cls.id}/desk`, { who: ada, viewport: { width: 1180, height: 820 }, touch: true });
     await page.waitForSelector('a.hd-card');
@@ -385,16 +387,16 @@ test('a student plays a handout inside the desk: one pulse, Pause screens over i
     assert.equal(pulses.desk, 0, 'the desk rests while the game page pulses'); assert.ok(pulses.game >= 1, 'the game pulses');
     await shot(page, 'player-desk');
     // Pause screens: over the game
-    H.setLive(teacher, cls, 'pause');
+    await H.setLive(teacher, cls, 'pause');
     await page.waitForSelector('#hd-over .hd-pause', { timeout: 10000 });
     const onTop = await page.evaluate(() => { const r = document.querySelector('.hr-player').getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!el.closest('#hd-over'); });
     assert.ok(onTop, 'Pause screens covers the game');
     await shot(page, 'player-desk-paused');
-    H.setLive(teacher, cls, 'resume');
+    await H.setLive(teacher, cls, 'resume');
     await page.waitForSelector('#hd-over .hd-pause', { state: 'detached', timeout: 10000 });
     // they play a while; closing brings the card's progress
-    const step = L.steps(L.getClassLesson(ho.classLesson.id).lesson_id)[0];
-    assert.ok(P.gameTime(ada, ho.classLesson.id, step.id, 60).ok);
+    const step = (await L.steps((await L.getClassLesson(ho.classLesson.id)).lesson_id))[0];
+    assert.ok((await P.gameTime(ada, ho.classLesson.id, step.id, 60)).ok);
     await page.click('.hr-playback');
     await page.waitForSelector('.hr-player', { state: 'detached' });
     await page.waitForFunction(() => { const i = document.querySelector('a.hd-card .hd-cbar i'); return i && parseFloat(i.style.width) > 0; }, null, { timeout: 8000 });
@@ -405,5 +407,5 @@ test('a student plays a handout inside the desk: one pulse, Pause screens over i
     await page.goBack(); await page.waitForSelector('.hr-player', { state: 'detached' });
     assert.deepEqual(errors, []);
     await ctx.close();
-  } finally { H.setLive(teacher, cls, 'end'); }
+  } finally { await H.setLive(teacher, cls, 'end'); }
 });

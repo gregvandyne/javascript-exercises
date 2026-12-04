@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -24,57 +24,57 @@ const Fig = await import('../../server/services/figures.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
-const boss = createUser({ username: 'HtsBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Present Oak' }).school;
-const ana = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Ana', role: 'teacher' }).user.id);
-const ben = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Ben', role: 'teacher' }).user.id);
-TOOLS.givePlan(ana.id); TOOLS.givePlan(ben.id);
+const boss = await createUser({ username: 'HtsBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Present Oak' })).school;
+const ana = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Ana', role: 'teacher' })).user.id);
+const ben = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Ben', role: 'teacher' })).user.id);
+await TOOLS.givePlan(ana.id); await TOOLS.givePlan(ben.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [ana.username.toLowerCase(), ben.username.toLowerCase()], manipulativesUsers: [ana.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: ana.id }).class;
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Kim' }).user.id); S.addToClass(boss, cls.id, kid.id);
-const ws = Fig.createWorksheet(ana, { title: 'Two angles', grade: '4' });
-for (const k of ['angles', 'rectangle']) assert.ok(Fig.addItem(ana, ws.id, Fig.starterItem(k)).ok);
-const bensWs = Fig.createWorksheet(ben, { title: 'Not hers', grade: '4' });
-assert.ok(Fig.addItem(ben, bensWs.id, Fig.starterItem('angles')).ok);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: ana.id })).class;
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Kim' })).user.id); await S.addToClass(boss, cls.id, kid.id);
+const ws = await Fig.createWorksheet(ana, { title: 'Two angles', grade: '4' });
+for (const k of ['angles', 'rectangle']) assert.ok((await Fig.addItem(ana, ws.id, Fig.starterItem(k))).ok);
+const bensWs = await Fig.createWorksheet(ben, { title: 'Not hers', grade: '4' });
+assert.ok((await Fig.addItem(ben, bensWs.id, Fig.starterItem('angles'))).ok);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); BASE = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.closeAllConnections(); server.close(); });
 const call = async (url, { who = ana, body = null, headers = {} } = {}) => {
-  const r = await fetch(`${BASE}${url}`, { method: body ? 'POST' : 'GET', headers: { cookie: cookieOf(who.id), ...(body ? { 'content-type': 'application/json', origin: BASE } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(`${BASE}${url}`, { method: body ? 'POST' : 'GET', headers: { cookie: await cookieOf(who.id), ...(body ? { 'content-type': 'application/json', origin: BASE } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* a page */ }
   return { status: r.status, json, text };
 };
 
-test('classRoomView: the whole-class tool room only, its teacher\'s area without keys, the version alone when unchanged', () => {
-  assert.equal(HT.classRoomView(cls), null, 'nothing runs');
+test('classRoomView: the whole-class tool room only, its teacher\'s area without keys, the version alone when unchanged', async () => {
+  assert.equal(await HT.classRoomView(cls), null, 'nothing runs');
   // a tool on one desk only is not the class's room on the board
-  const one = HT.handOutTool(ana, cls, { tool: 'rekenreks', to: { kind: 'desk', id: kid.id } }); assert.ok(one.ok);
-  assert.equal(HT.classRoomView(cls), null);
-  assert.ok(HT.removeTool(ana, cls, one.item.id).ok);
-  const r = HT.handOutTool(ana, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true }); assert.ok(r.ok, JSON.stringify(r));
+  const one = await HT.handOutTool(ana, cls, { tool: 'rekenreks', to: { kind: 'desk', id: kid.id } }); assert.ok(one.ok);
+  assert.equal(await HT.classRoomView(cls), null);
+  assert.ok((await HT.removeTool(ana, cls, one.item.id)).ok);
+  const r = await HT.handOutTool(ana, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true }); assert.ok(r.ok, JSON.stringify(r));
   // the teacher's area with an answer box and its key, and the deck's position
   const st = { v: 2, objects: [{ id: 'o1', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '7', size: 'M', key: '7' } }], __deckAt: { cur: 1 }, __ann: { notes: [], strokes: [], texts: [] } };
-  q.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(st), Date.now(), r.session.id);
-  const v = HT.classRoomView(cls);
+  await qa.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(st), Date.now(), r.session.id);
+  const v = await HT.classRoomView(cls);
   assert.equal(v.session, r.session.id); assert.equal(v.tool, 'base-ten-blocks'); assert.equal(v.title, 'Base Ten Blocks');
   assert.equal(typeof v.state, 'string');
   assert.doesNotMatch(v.state, /__deckAt|"key"/);
-  const same = HT.classRoomView(cls, v.v);
+  const same = await HT.classRoomView(cls, v.v);
   assert.equal(same.state, undefined, 'the version alone when the page has it');
-  assert.ok(HT.removeTool(ana, cls, r.item.id).ok);
-  assert.equal(HT.classRoomView(cls), null, 'ended with End, back to desks');
+  assert.ok((await HT.removeTool(ana, cls, r.item.id)).ok);
+  assert.equal(await HT.classRoomView(cls), null, 'ended with End, back to desks');
   // a tool handed out to Whole class from the sheet is not the board's room; Start with my class makes it so, same room
-  const sheet = HT.handOutTool(ana, cls, { tool: 'clock', to: { kind: 'all' } }); assert.ok(sheet.ok);
-  assert.equal(HT.classRoomView(cls), null);
-  const mine = HT.handOutTool(ana, cls, { tool: 'clock', to: { kind: 'all' }, board: true }); assert.ok(mine.ok);
-  assert.equal(mine.session.id, sheet.session.id); assert.equal(HT.classRoomView(cls).session, sheet.session.id);
-  assert.ok(HT.removeTool(ana, cls, sheet.item.id).ok);
+  const sheet = await HT.handOutTool(ana, cls, { tool: 'clock', to: { kind: 'all' } }); assert.ok(sheet.ok);
+  assert.equal(await HT.classRoomView(cls), null);
+  const mine = await HT.handOutTool(ana, cls, { tool: 'clock', to: { kind: 'all' }, board: true }); assert.ok(mine.ok);
+  assert.equal(mine.session.id, sheet.session.id); assert.equal((await HT.classRoomView(cls)).session, sheet.session.id);
+  assert.ok((await HT.removeTool(ana, cls, sheet.item.id)).ok);
 });
 
 test('the projector state and the hub carry the room; the room page gets mp-onhub only in a Hub frame', async () => {
-  const r = HT.handOutTool(ana, cls, { tool: 'rekenreks', to: { kind: 'all' }, board: true }); assert.ok(r.ok);
+  const r = await HT.handOutTool(ana, cls, { tool: 'rekenreks', to: { kind: 'all' }, board: true }); assert.ok(r.ok);
   const s1 = await call(`/api/homeroom/${cls.id}/state`);
   assert.equal(s1.status, 200); assert.equal(s1.json.room.tool, 'rekenreks'); assert.equal(typeof s1.json.room.state, 'string');
   const s2 = await call(`/api/homeroom/${cls.id}/state?rv=${encodeURIComponent(s1.json.room.v)}`);
@@ -90,7 +90,7 @@ test('the projector state and the hub carry the room; the room page gets mp-onhu
   const hub = await call(`/class/${cls.id}/hub`);
   assert.match(hub.text, /data-hritem="T:manip:rekenreks"/);
   assert.match(hub.text, /data-k="tool"[^>]*data-subject="math"/);
-  assert.ok(HT.removeTool(ana, cls, r.item.id).ok);
+  assert.ok((await HT.removeTool(ana, cls, r.item.id)).ok);
 });
 
 test('Figures on the class screen: own worksheet only, the answer once shown, stop', async () => {

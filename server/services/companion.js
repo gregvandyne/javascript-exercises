@@ -28,7 +28,7 @@
 // - Uploads (oomba_files, migration 0108): a document's text (the Builder's lesson reader, scrubbed and screened, at most
 //   10,000 characters; the file itself is never kept) stays with the conversation; a picture (a cleaned JPEG, no
 //   metadata, no people) is kept only until the answer that reads it is done, at most a day.
-import { q, db, uid, now, audit } from '../db.js';
+import { q, uid, now, audit, qa, txa } from '../db.js';
 import { config } from '../config.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
@@ -87,6 +87,8 @@ import * as SA from './set-assign.js';
 import * as CA from './companion-assign.js';
 import { ownPlans, fitsWords, madeIn, termsOf as namingWords, aiTitle as AC_aiTitle, sameTitle, titleHas, titleFits, wordsHave } from './companion-actions/shared.js';
 
+import { filterAsync } from '../db/each.js';
+
 export const SURFACE = 'companion';
 export const KEY = 'main';
 /** Test hooks: create(params) stands in for the AI; screenImage(buf) for the picture check; tool(name, input) is awaited
@@ -100,15 +102,25 @@ const clip = C.clip;
 /** May this account use Oomba? The Teacher plan rule, the switch, and their school's own switch. */
 export const companionFor = CS.companionFor;
 /** This teacher's limits (their school's settings, or the defaults). */
-export const limitsOf = u => CS.settingsFor(u);
+export const limitsOf = async u => await CS.settingsFor(u);
 
 // ---------------------------------------------------------------- names and words
 /** The teacher's words with their students' names, emails, phone numbers and links taken out. */
-export function cleanText(u, text, names = studentNames(u)) { return scrub(String(text || ''), names).text; }
+export async function cleanText(u, text, names) {
+  if (names === undefined)
+    names = await studentNames(u);
+
+  return scrub(String(text || ''), names).text;
+}
 /** A title of the teacher's own thing the app gives the AI (a lesson plan, an activity, a game, a board, a worksheet):
  *  filtered exactly like a message, surnames included (the owner, audit 7b follow-up: one helper for every title,
  *  companion-actions/shared.js aiTitle); the teacher's own class and school names stay whole. Cards show it as written. */
-export function titleText(u, text, names = studentNames(u)) { return AC_aiTitle(names, text); }
+export async function titleText(u, text, names) {
+  if (names === undefined)
+    names = await studentNames(u);
+
+  return AC_aiTitle(names, text);
+}
 
 // Placeholders (docs/decisions.md "Points from the Oomba chat"): in a teacher's message each student's name becomes
 // "[student 1]", "[student 2]"... instead of "[student]", so Oomba can say which student a point is for without ever
@@ -119,13 +131,13 @@ export function titleText(u, text, names = studentNames(u)) { return AC_aiTitle(
 const nameKey = s => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
 /** Every way a name can be written that the scrubber takes out -> the ids of the students it may be (the classes
  *  studentNames reads: the teacher's own, and every class of a school they run). */
-export function nameIndex(u) {
+export async function nameIndex(u) {
   const out = new Map();
   if (!u || u.is_guest) return out;
-  const ids = new Set(S.classesOf(u.id, 'teacher').map(c => c.id));
-  for (const s of S.schoolsOf(u.id)) if (s.role === 'admin') for (const c of S.classesOfSchool(s.id)) ids.add(c.id);
+  const ids = new Set((await S.classesOf(u.id, 'teacher')).map(c => c.id));
+  for (const s of await S.schoolsOf(u.id)) if (s.role === 'admin') for (const c of await S.classesOfSchool(s.id)) ids.add(c.id);
   for (const id of [...ids].slice(0, 200)) {
-    for (const r of S.roster(id)) {
+    for (const r of await S.roster(id)) {
       if (r.role !== 'student') continue;
       for (const n of namesFrom([r.roster_name, r.display_name, r.username].filter(Boolean))) {
         const k = nameKey(n.name); if (!out.has(k)) out.set(k, new Set()); out.get(k).add(r.id);
@@ -136,13 +148,25 @@ export function nameIndex(u) {
 }
 export const TOKEN = /\[student (\d{1,3})\]/g;
 /** The numbers already used in this conversation: { n: [ids] } from its messages' meta._who. */
-export function chatWho(u, row = chatRow(u)) {
+export async function chatWho(u, row) {
+  if (row === undefined)
+    row = await chatRow(u);
+
   const out = {};
   for (const x of (row ? parse(row.turns, []) : []) || []) if (x.role === 'me' && x.meta && x.meta._who) for (const [n, ids] of Object.entries(x.meta._who)) if (!out[n]) out[n] = ids;
   return out;
 }
 /** The words with each name as its placeholder. -> { text, who: { n: [ids] } (only the numbers in these words) } */
-export function tokenize(u, text, { names = studentNames(u), index = nameIndex(u), prev = chatWho(u) } = {}) {
+export async function tokenize(u, text, { names, index, prev } = {}) {
+  if (names === undefined)
+    names = await studentNames(u);
+
+  if (index === undefined)
+    index = await nameIndex(u);
+
+  if (prev === undefined)
+    prev = await chatWho(u);
+
   const known = new Map(Object.entries(prev).map(([n, ids]) => [ids.join(','), n]));
   let next = Math.max(0, ...Object.keys(prev).map(Number));
   const who = {};
@@ -181,63 +205,68 @@ export const TOOLS_VIEWS = Object.freeze(['make', 'library', 'oomba']);
 const TOOLS_HREF = Object.freeze({ make: '/tools', library: '/tools?view=library', oomba: '/tools?view=oomba' });
 const TOOLS_NAME = Object.freeze({ make: 'Teaching tools (Make: the Builder and every tool)', library: 'My library (everything they made, and its collections)', oomba: 'Find Oomba activities' });
 /** The page context as the browser sent it, checked: only a class this teacher teaches, only their own layout. */
-export function pageOf(u, raw) {
+export async function pageOf(u, raw) {
   const p = raw && typeof raw === 'object' ? raw : {};
   const type = PAGES.includes(p.type) ? p.type : 'other';
   const out = { type };
   if (typeof p.classId === 'string' && ID.test(p.classId)) {
-    const c = S.getClass(p.classId);
-    if (c && !c.archived_at && S.teaches(u, c.id)) out.classId = c.id;
+    const c = await S.getClass(p.classId);
+    if (c && !c.archived_at && (await S.teaches(u, c.id))) out.classId = c.id;
   }
   if (out.classId && typeof p.layoutId === 'string' && ID.test(p.layoutId)) {
-    const l = D.getLayout(p.layoutId);
+    const l = await D.getLayout(p.layoutId);
     if (l && l.class_id === out.classId && l.owner_id === u.id) out.layoutId = l.id;
   }
   if (type === 'dashboard' && !out.classId) out.type = 'other';
   // homeroom: a class's Homeroom (docs/decisions.md "Homeroom: the day plan"): only a class Homeroom lets this teacher
   // into (services/homeroom.js canUseClass); anyone else is on its class page.
-  if (type === 'homeroom' && !(out.classId && HR.canUseClass(u, S.getClass(out.classId)))) out.type = out.classId ? 'class' : 'other';
+  if (type === 'homeroom' && !(out.classId && (await HR.canUseClass(u, await S.getClass(out.classId))))) out.type = out.classId ? 'class' : 'other';
   if (type === 'figures-sheet') {
-    const w = typeof p.sheetId === 'string' && ID.test(p.sheetId) && F.canMake(u) ? F.ownWorksheet(u, p.sheetId) : null;
+    const w = typeof p.sheetId === 'string' && ID.test(p.sheetId) && (await F.canMake(u)) ? await F.ownWorksheet(u, p.sheetId) : null;
     if (w) out.sheetId = w.id; else out.type = 'figures';
   }
   // book: the book maker's editor of one of the teacher's own books (docs/storybook-builder.md "In the Oomba chat").
   if (type === 'book') {
-    const row = typeof p.bookId === 'string' && ID.test(p.bookId) ? SB.ownBook(u, p.bookId) : null;
+    const row = typeof p.bookId === 'string' && ID.test(p.bookId) ? await SB.ownBook(u, p.bookId) : null;
     if (row) out.bookId = row.id; else out.type = 'library';
   }
   if (type === 'manip' || type === 'manip-live') {
-    const tl = M.canHost(u) ? toolOf(p.tool) : null;
-    if (tl) { out.tool = tl.slug; if (type === 'manip' && typeof p.boardId === 'string' && ID.test(p.boardId) && M.ownBoard(u, p.boardId)) out.boardId = p.boardId; }
+    const tl = (await M.canHost(u)) ? toolOf(p.tool) : null;
+    if (tl) { out.tool = tl.slug; if (type === 'manip' && typeof p.boardId === 'string' && ID.test(p.boardId) && (await M.ownBoard(u, p.boardId))) out.boardId = p.boardId; }
     else out.type = 'tools';
   }
   if (type === 'game') {
-    const g = typeof p.gameId === 'string' && ID.test(p.gameId) ? CB.pageGame(u, p.gameId) : null;
+    const g = typeof p.gameId === 'string' && ID.test(p.gameId) ? await CB.pageGame(u, p.gameId) : null;
     if (g) { out.gameId = g.gameId; out.version = g.version; } else out.type = 'build';
   }
   // Teaching tools' tab (Make, My library, Find Oomba activities): only school staff have it.
-  if (out.type === 'build' && TOOLS_VIEWS.includes(p.view) && S.isSchoolStaff(u)) out.view = p.view;
+  if (out.type === 'build' && TOOLS_VIEWS.includes(p.view) && (await S.isSchoolStaff(u))) out.view = p.view;
   return out;
 }
 
 // ---------------------------------------------------------------- the conversation row
-const chatRow = u => q.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key=?', u.id, SURFACE, KEY) || null;
+const chatRow = async u => (await qa.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key=?', u.id, SURFACE, KEY)) || null;
 /** The conversation, made when there is none yet (an upload before the first message). */
-export function ensureChat(u) {
-  let row = chatRow(u);
+export async function ensureChat(u) {
+  let row = await chatRow(u);
   if (!row) {
-    try { q.run("INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,'[]',?)", uid(14), u.id, SURFACE, KEY, now()); } catch { /* made meanwhile */ }
-    row = chatRow(u);
+    try { await qa.run("INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,'[]',?)", uid(14), u.id, SURFACE, KEY, now()); } catch { /* made meanwhile */ }
+    row = await chatRow(u);
   }
   return row;
 }
 export const optsOf = row => ({ web: true, ...parse(row && row.opts, {}) });
 /** Web search for this conversation: the switch, the school's, the site's. */
-export const webOn = (u, row = chatRow(u)) => !!config.companionWebSearch && limitsOf(u).web && optsOf(row).web !== false;
-export function setWeb(u, on) {
-  const row = ensureChat(u);
-  q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), web: !!on }), row.id);
-  return { ok: true, web: webOn(u) };
+export const webOn = async (u, row) => {
+  if (row === undefined)
+    row = await chatRow(u);
+
+  return !!config.companionWebSearch && (await limitsOf(u)).web && optsOf(row).web !== false;
+};
+export async function setWeb(u, on) {
+  const row = await ensureChat(u);
+  await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), web: !!on }), row.id);
+  return { ok: true, web: await webOn(u) };
 }
 
 // ---------------------------------------------------------------- the teacher's own chat settings
@@ -250,11 +279,11 @@ export const { prefsOf, setPrefs, PREFS_DEFAULTS } = CS;
  * the AI wrote it. Off: exactly as the AI wrote it. Either way the chat's check (search.js chatTextOk) still holds back
  * an answer only for unsafe content.
  */
-export function answerText(u, text, lang = 'en', names = null) {
+export async function answerText(u, text, lang = 'en', names = null) {
   const s = String(text || '');
-  if (!CS.prefsOf(u).hideNames) return s;
+  if (!(await CS.prefsOf(u)).hideNames) return s;
   const one = tFor(lang)('js.companion.aStudent');
-  const out = scrub(s, names || answerNames(u), { token: () => '' }).text;
+  const out = scrub(s, names || (await answerNames(u)), { token: () => '' }).text;
   // "A student" at the start of a sentence or a line, "a student" anywhere else.
   const cap = `${one.charAt(0).toLocaleUpperCase(lang)}${one.slice(1)}`;
   return out.replace(/([.!?]\s+|\n[\t ]*(?:[-*]\s+|\d+\.\s+)?|)/gu, (m, before, at) => `${before}${before || at === 0 ? cap : one}`);
@@ -263,24 +292,24 @@ export function answerText(u, text, lang = 'en', names = null) {
 // ---------------------------------------------------------------- files
 export const IMAGE_KEEP_MS = DAY;
 // Only the open conversation's files (a past chat's come back with it when it is opened again).
-export const fileOf = (u, id) => (typeof id === 'string' && ID.test(id) ? q.get('SELECT f.* FROM oomba_files f JOIN oomba_chats c ON c.id=f.chat_id WHERE f.id=? AND f.owner_id=? AND c.surface=? AND c.ctx_key=?', id, u.id, SURFACE, KEY) || null : null);
+export const fileOf = async (u, id) => (typeof id === 'string' && ID.test(id) ? (await qa.get('SELECT f.* FROM oomba_files f JOIN oomba_chats c ON c.id=f.chat_id WHERE f.id=? AND f.owner_id=? AND c.surface=? AND c.ctx_key=?', id, u.id, SURFACE, KEY)) || null : null);
 /** What a message (and the page) says about a file: never its text or bytes. */
 export const fileRef = f => (f ? { id: f.id, kind: f.kind, name: f.name, ...parse(f.meta, {}) } : null);
 /** A document's text, read on upload (routes/companion.js through builder/lesson.js readLessonFile), kept with the chat. */
-export function addDoc(u, { name, kind, pages, words, cut, text }) {
-  const row = ensureChat(u), id = uid(12);
-  q.run('INSERT INTO oomba_files(id, chat_id, owner_id, kind, name, meta, text, created_at) VALUES (?,?,?,?,?,?,?,?)', id, row.id, u.id, 'doc', clip(name, 120), JSON.stringify({ type: kind, pages, words, cut: !!cut }), text, now());
-  audit(u.id, 'companion.upload', id, { kind, pages, words });
-  return fileRef(fileOf(u, id));
+export async function addDoc(u, { name, kind, pages, words, cut, text }) {
+  const row = await ensureChat(u), id = uid(12);
+  await qa.run('INSERT INTO oomba_files(id, chat_id, owner_id, kind, name, meta, text, created_at) VALUES (?,?,?,?,?,?,?,?)', id, row.id, u.id, 'doc', clip(name, 120), JSON.stringify({ type: kind, pages, words, cut: !!cut }), text, now());
+  await audit(u.id, 'companion.upload', id, { kind, pages, words });
+  return fileRef(await fileOf(u, id));
 }
 /** A picture that passed the checks (routes/companion.js): kept until its answer is done, at most a day. */
-export function addImage(u, { name, bytes, width, height }) {
-  const row = ensureChat(u), id = uid(12);
-  q.run('INSERT INTO oomba_files(id, chat_id, owner_id, kind, name, meta, bytes, created_at) VALUES (?,?,?,?,?,?,?,?)', id, row.id, u.id, 'image', clip(name, 120), JSON.stringify({ type: 'jpeg', width, height, size: bytes.length }), bytes, now());
-  audit(u.id, 'companion.image', id, { size: bytes.length });
-  return fileRef(fileOf(u, id));
+export async function addImage(u, { name, bytes, width, height }) {
+  const row = await ensureChat(u), id = uid(12);
+  await qa.run('INSERT INTO oomba_files(id, chat_id, owner_id, kind, name, meta, bytes, created_at) VALUES (?,?,?,?,?,?,?,?)', id, row.id, u.id, 'image', clip(name, 120), JSON.stringify({ type: 'jpeg', width, height, size: bytes.length }), bytes, now());
+  await audit(u.id, 'companion.image', id, { size: bytes.length });
+  return fileRef(await fileOf(u, id));
 }
-const dropBytes = id => q.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE id=?', now(), id);
+const dropBytes = async id => await qa.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE id=?', now(), id);
 
 // ---------------------------------------------------------------- the picture check
 const IMAGE_SCHEMA = { type: 'object', additionalProperties: false, required: ['verdict'], properties: { verdict: { type: 'string', enum: ['allow', 'person', 'personal_info', 'unsafe'] } } };
@@ -291,7 +320,7 @@ export const IMAGE_RULES = 'You check pictures that teachers upload to a kid-saf
  *  -> 'allow' | 'person' | 'personal_info' | 'unsafe' | 'resting' (no check possible). */
 export async function screenImage(buf, mime = 'image/jpeg') {
   if (hooks.screenImage) return hooks.screenImage(buf, mime);
-  const client = anthropic();
+  const client = await anthropic();
   if (!client) return 'resting';
   const model = config.companionScreenModel || config.companionModel || config.builderModel;
   try {
@@ -299,7 +328,7 @@ export async function screenImage(buf, mime = 'image/jpeg') {
       model, max_tokens: 200, system: IMAGE_RULES, output_config: { effort: 'low', format: { type: 'json_schema', schema: IMAGE_SCHEMA } },
       messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: ['image/png', 'image/webp', 'image/gif'].includes(mime) ? mime : 'image/jpeg', data: Buffer.from(buf).toString('base64') } }, { type: 'text', text: 'Check this picture.' }] }],
     }, { timeout: 20000, maxRetries: 1 });
-    aiBudget.recordUsage(res.model || model, res.usage);
+    await aiBudget.recordUsage(res.model || model, res.usage);
     if (res.stop_reason === 'refusal') return 'unsafe';
     const block = (res.content || []).find(c => c.type === 'text');
     const v = parse(block ? block.text : '{}', {}).verdict;
@@ -338,18 +367,21 @@ const termsOf = s => fold(s).split(' ').filter(w => w.length > 1 && !STOP.has(w)
 /** Official games that fit. -> [{ id, title, grades, subject, standards, minutes, live, summary }] (best first) */
 /** user: a hidden game one of this teacher's classes has assigned (game-focus.js mayListHidden) is found too, as assign
  *  allows it; never one just because the teacher is the platform admin. */
-export function searchGames({ topic = '', grade = null, subject = '', standard = '', minutes = null, live = null } = {}, user = null) {
+export async function searchGames(
+  { topic = '', grade = null, subject = '', standard = '', minutes = null, live = null } = {},
+  user = null
+) {
   const range = gradeRange(grade), g = range ? range[0] : null, terms = termsOf(`${topic} ${subject}`), std = String(standard || '').trim().toUpperCase();
   const out = [];
-  const open = slug => { const row = games.getGameBySlug(slug); return row && row.status === 'published' && !unlisted(user, row) ? row : null; };
+  const open = async slug => { const row = await games.getGameBySlug(slug); return row && row.status === 'published' && !(await unlisted(user, row)) ? row : null; };
   for (const m of GAMES_META) {
     // One card per activity (the owner, 1 Dec 2026): an activity with a live version beside it ("Atlas Quest" and
     // "atlas-quest-live") is one item, the regular one, that can also be played live (liveId, liveGameId); the live
     // version's own words count toward it. Open in Hub hosts the live version; Play and Assign use the regular one.
     const base = m.live && m.slug.endsWith('-live') ? GAMES_META.find(x => x.slug === m.slug.slice(0, -5)) : null;
-    if (base && open(base.slug)) continue;
-    const twinM = !m.live ? GAMES_META.find(x => x.live && x.slug === `${m.slug}-live`) : null, twin = twinM ? open(twinM.slug) : null;
-    const row = open(m.slug);
+    if (base && (await open(base.slug))) continue;
+    const twinM = !m.live ? GAMES_META.find(x => x.live && x.slug === `${m.slug}-live`) : null, twin = twinM ? await open(twinM.slug) : null;
+    const row = await open(m.slug);
     if (!row) continue;   // hidden (game-focus.js), or not published
     let score = 0;
     // The grades it fits: its own here, widened to its Learn shelf's band (learn.js SHELF_INFO, what the shelf shows), so
@@ -422,23 +454,29 @@ export function safeSettings(type, s = {}) {
 }
 const widgetName = (t, type) => t(`dash.w.${type}.name`);
 /** What getPageContext tells the AI: the page's kind and safe facts. -> object */
-export function pageContext(u, page, { lang = 'en', names = studentNames(u) } = {}) {
+export async function pageContext(u, page, { lang = 'en', names } = {}) {
+  if (names === undefined)
+    names = await studentNames(u);
+
   const t = tFor(lang);
   const out = { page: page.type };
   if (page.type === 'game' && page.gameId) {
-    const g = CB.pageGame(u, page.gameId);
-    if (g) out.game = { id: g.gameId, title: titleText(u, g.title, names), version: g.version, versions: g.versions, note: 'Studio: the activity\'s big preview is beside this chat. A change to this activity goes to changeGame.' };
+    const g = await CB.pageGame(u, page.gameId);
+    if (g) out.game = { id: g.gameId, title: await titleText(u, g.title, names), version: g.version, versions: g.versions, note: 'Studio: the activity\'s big preview is beside this chat. A change to this activity goes to changeGame.' };
   }
   if (page.classId) {
-    const c = S.getClass(page.classId);
-    const students = S.roster(c.id).filter(r => r.role === 'student').length;
-    out.class = { id: c.id, name: cleanText(u, c.name, names), grade: c.grade || '', subject: cleanText(u, c.subject || '', names), students };
+    const c = await S.getClass(page.classId);
+    const students = (await S.roster(c.id)).filter(r => r.role === 'student').length;
+    out.class = { id: c.id, name: await cleanText(u, c.name, names), grade: c.grade || '', subject: await cleanText(u, c.subject || '', names), students };
     if (page.type === 'dashboard') {
-      const list = D.layoutsOf(c.id, u.id);
-      const cur = (page.layoutId && list.find(l => l.id === page.layoutId)) || D.currentLayout(u, c, list);
+      const list = await D.layoutsOf(c.id, u.id);
+      const cur = (page.layoutId && list.find(l => l.id === page.layoutId)) || (await D.currentLayout(u, c, list));
       if (cur) {
         out.dashboard = {
-          layoutId: cur.id, name: cleanText(u, cur.name, names), layouts: list.map(l => ({ id: l.id, name: cleanText(u, l.name, names) })),
+          layoutId: cur.id, name: await cleanText(u, cur.name, names), layouts: await Promise.all(list.map(async l => ({
+          id: l.id,
+          name: await cleanText(u, l.name, names)
+        }))),
           widgets: cur.widgets.filter(w => !D.widgetType(w.type).free).map(w => ({ id: w.id, type: w.type, name: widgetName(t, w.type), w: w.w, h: w.h, settings: safeSettings(w.type, w.s) })),
         };
       }
@@ -449,12 +487,12 @@ export function pageContext(u, page, { lang = 'en', names = studentNames(u) } = 
 }
 
 // A proposal: what would change on one layout. ops: [{ op: 'set', id, settings } | { op: 'add', type, settings } | { op: 'remove', id }]
-function proposalOf(u, page, input, t) {
+async function proposalOf(u, page, input, t) {
   if (!page.classId) return { error: 'Open a class\'s Class screen first: changes are only made on the dashboard of a class you teach.' };
-  const c = S.getClass(page.classId);
-  if (!D.isTeacher(u, c)) return { error: 'Only the class teacher can change this dashboard.' };
-  const list = D.layoutsOf(c.id, u.id);
-  const lid = typeof input.layoutId === 'string' && list.some(l => l.id === input.layoutId) ? input.layoutId : (page.layoutId || (D.currentLayout(u, c, list) || {}).id);
+  const c = await S.getClass(page.classId);
+  if (!(await D.isTeacher(u, c))) return { error: 'Only the class teacher can change this dashboard.' };
+  const list = await D.layoutsOf(c.id, u.id);
+  const lid = typeof input.layoutId === 'string' && list.some(l => l.id === input.layoutId) ? input.layoutId : (page.layoutId || ((await D.currentLayout(u, c, list)) || {}).id);
   const l = list.find(x => x.id === lid);
   if (!l) return { error: 'No layout to change.' };
   const ops = [], lines = [], notes = [];
@@ -492,7 +530,7 @@ function proposalOf(u, page, input, t) {
     }
   }
   if (!ops.length) return { error: notes.join('; ') || 'Nothing to change.' };
-  return { proposal: { id: uid(10), classId: c.id, layoutId: l.id, layoutName: cleanText(u, l.name), ops, lines, state: 'open' }, notes };
+  return { proposal: { id: uid(10), classId: c.id, layoutId: l.id, layoutName: await cleanText(u, l.name), ops, lines, state: 'open' }, notes };
 }
 
 /** Where a box fits on a layout: the first free spot from the top (the grid's 12 columns). */
@@ -503,10 +541,10 @@ function freeSpot(widgets, w, h) {
 }
 const wkey = w => JSON.stringify(w ? [w.type, w.s, w.x, w.y, w.w, w.h, !!w.pin] : null);
 /** The teacher tapped Apply: the proposal written to their layout (inside the engine's transaction). -> { change, undo } | { code } */
-export function applyProposal(u, p) {
-  const c = S.getClass(p.classId);
-  if (!c || !D.isTeacher(u, c)) return { code: 'notFound' };
-  const l = D.getLayout(p.layoutId);
+export async function applyProposal(u, p) {
+  const c = await S.getClass(p.classId);
+  if (!c || !(await D.isTeacher(u, c))) return { code: 'notFound' };
+  const l = await D.getLayout(p.layoutId);
   if (!l || l.owner_id !== u.id || l.class_id !== c.id) return { code: 'notFound' };
   const widgets = l.widgets.map(w => ({ ...w, s: { ...w.s } }));
   const touched = [];
@@ -527,10 +565,10 @@ export function applyProposal(u, p) {
       widgets.splice(i, 1);
     }
   }
-  const r = D.updateLayout(u, c, l.id, { widgets });
+  const r = await D.updateLayout(u, c, l.id, { widgets });
   if (r.error) return { code: r.error === 'notFound' ? 'notFound' : 'error' };
   const after = new Map(r.layout.widgets.map(w => [w.id, w]));
-  audit(u.id, 'companion.dash.apply', l.id, { classId: c.id, ops: p.ops.map(o => `${o.op}:${o.type}`) });
+  await audit(u.id, 'companion.dash.apply', l.id, { classId: c.id, ops: p.ops.map(o => `${o.op}:${o.type}`) });
   // Checked work: the layout as saved. A widget removed or changed by hand since the card was made is not touched; the
   // card says how many of the planned changes did not land (the lines list what was planned).
   // Each change is checked by its value as saved, not by the widget being there: an added widget is there, a removed one
@@ -549,10 +587,10 @@ export function applyProposal(u, p) {
   };
 }
 /** Undo: each widget still as Oomba left it goes back; one changed since stays. -> { ok, skipped } */
-export function undoProposal(u, data) {
-  const c = S.getClass(data.classId);
-  if (!c || !D.isTeacher(u, c)) return { ok: false, code: 'notFound' };
-  const l = D.getLayout(data.layoutId);
+export async function undoProposal(u, data) {
+  const c = await S.getClass(data.classId);
+  if (!c || !(await D.isTeacher(u, c))) return { ok: false, code: 'notFound' };
+  const l = await D.getLayout(data.layoutId);
   if (!l || l.owner_id !== u.id || l.class_id !== c.id) return { ok: false, code: 'notFound' };
   let widgets = l.widgets.map(w => ({ ...w })), skipped = 0;
   for (const x of [...data.items].reverse()) {
@@ -562,27 +600,27 @@ export function undoProposal(u, data) {
     else if (!cur) widgets.splice(Math.min(x.index ?? widgets.length, widgets.length), 0, x.before);
     else Object.assign(cur, x.before);
   }
-  const r = D.updateLayout(u, c, l.id, { widgets });
+  const r = await D.updateLayout(u, c, l.id, { widgets });
   if (r.error) return { ok: false, code: 'notFound' };
-  audit(u.id, 'companion.dash.undo', l.id, { skipped });
+  await audit(u.id, 'companion.dash.undo', l.id, { skipped });
   return { ok: true, skipped };
 }
 
 // Hand-offs: where a general build goes. The teacher opens it there with the brief filled in and presses its button.
 export const HANDOFF_TOOLS = Object.freeze(['builder', 'figures', 'manipulatives']);
-function handoffOf(u, page, input) {
+async function handoffOf(u, page, input) {
   // A worksheet and a board are made in the chat now (makeWorksheet, makeBoard: companion-make.js).
   if (input.tool === 'figures') return { error: 'Make the worksheet yourself with makeWorksheet (figuresKinds first): it is made now, checked and opened from the card.' };
   if (input.tool === 'manipulatives') return { error: 'Make the board yourself with makeBoard: it is made now, checked and opened from the card.' };
   const tool = 'builder';
-  const names = studentNames(u);
-  const brief = clip(cleanText(u, input.brief, names), 1500).trim();
+  const names = await studentNames(u);
+  const brief = clip(await cleanText(u, input.brief, names), 1500).trim();
   if (brief.length < 10) return { error: 'Write a longer brief.' };
   if (wordsProblem(brief) || screenLesson(brief)) return { error: 'That brief has words that are not allowed.' };
-  const title = clip(cleanText(u, input.title || '', names), 80).trim();
+  const title = clip(await cleanText(u, input.title || '', names), 80).trim();
   const grade = gradeNum(input.grade);
   const facts = [];
-  for (const k of ['practice', 'help', 'length', 'fromPlan']) if (typeof input[k] === 'string' && input[k].trim()) facts.push({ k, v: clip(cleanText(u, input[k], names), 160) });
+  for (const k of ['practice', 'help', 'length', 'fromPlan']) if (typeof input[k] === 'string' && input[k].trim()) facts.push({ k, v: clip(await cleanText(u, input[k], names), 160) });
   // The Builder opens on "Classroom game" (chat audit 3: it opened on "Classroom lesson", and the brief landed in that
   // card's lesson box). A plain URL for location.href: '&', never the HTML '&amp;'.
   const href = page.classId ? `/build/new?for=class&class=${encodeURIComponent(page.classId)}&kind=classgame` : '/build/new?kind=classgame';
@@ -599,8 +637,10 @@ function handoffOf(u, page, input) {
 export const POINTS_PER_HOUR = 1200;   // the dashboard's own limit (routes/dash.js 'dash-points'), the same bucket
 const MAX_POINTS_PER_ANSWER = 5;
 /** May this teacher give points in this class? */
-export const mayPoint = (u, c) => !!c && !c.archived_at && D.isTeacher(u, c) && S.canManageClass(u, c);
-const pointClasses = u => S.classesOf(u.id, 'teacher').map(c => S.getClass(c.id)).filter(c => mayPoint(u, c));
+export const mayPoint = async (u, c) => !!c && !c.archived_at && (await D.isTeacher(u, c)) && (await S.canManageClass(u, c));
+const pointClasses = async u => await filterAsync(await Promise.all(
+  (await S.classesOf(u.id, 'teacher')).map(async c => await S.getClass(c.id))
+), async c => await mayPoint(u, c));
 // Close words for a reason, besides services/dash.js POINT_ALIASES.
 const REASON_WORDS = { 'team work': 'teamwork', 'working together': 'teamwork', 'being kind': 'kind', kindness: 'kind', concentration: 'focus', concentrating: 'focus', focusing: 'focus',
   'hard work': 'effort', 'working hard': 'effort', 'trying hard': 'effort', help: 'helpful', helping: 'helpful', 'helping others': 'helpful', 'good listening': 'listening', listen: 'listening',
@@ -614,13 +654,13 @@ export function reasonOf(v) {
 /** The students a placeholder stands for: this message's numbers first, then the conversation's. -> ids | null */
 const idsOfToken = AC.idsOfToken;
 /** What to do with a givePoint call. -> { give: { classId, user, reason } } | { pick } | { error } */
-export function pointPlan(u, ctx, input) {
+export async function pointPlan(u, ctx, input) {
   const target = String(input.target || '').trim();
   const cls = /^(class|the class|whole class|the whole class|everyone|all)$/i.test(target);
   const cand = cls ? null : idsOfToken(ctx, target);
   if (!cls && !cand) return { error: 'That is not a student placeholder from the teacher\'s message (like [student 1]) or "class". Nothing was given. If the teacher wrote a name, it is not one of their students: tell them calmly.' };
   const reason = reasonOf(input.reason);
-  const mine = pointClasses(u);
+  const mine = await pointClasses(u);
   if (!mine.length) return { error: 'The teacher has no class of their own to give points in. Nothing was given.' };
   // Which class: the one asked for, the page's, or the teacher's only class (for a student: the only one they are in).
   let classId = null, classes = [];
@@ -628,13 +668,13 @@ export function pointPlan(u, ctx, input) {
   if (ref) { const c = mine.find(x => x.id === ref) || mine.find(x => fold(x.name) === fold(ref)) || (mine.filter(x => fold(x.name).includes(fold(ref))).length === 1 ? mine.find(x => fold(x.name).includes(fold(ref))) : null); if (!c) return { error: 'Not a class this teacher can give points in. Nothing was given.' }; classId = c.id; }
   else if (ctx.page.classId && mine.some(x => x.id === ctx.page.classId)) classId = ctx.page.classId;
   else {
-    const list = cand ? mine.filter(c => D.studentsOf(c).some(k => cand.includes(k.id))) : mine;
+    const list = cand ? await filterAsync(mine, async c => (await D.studentsOf(c)).some(k => cand.includes(k.id))) : mine;
     if (!list.length) return { error: 'That student is not in any of the teacher\'s classes. Nothing was given.' };
     if (list.length === 1) classId = list[0].id; else classes = list.map(c => c.id);
   }
   const pick = { id: uid(10), cand, classId, classes, users: [], user: cls ? 'class' : null, reason: reason || null, state: 'open', v: 1 };
   if (classId && !cls) {
-    const kids = D.studentsOf(S.getClass(classId)).filter(k => cand.includes(k.id));
+    const kids = (await D.studentsOf(await S.getClass(classId))).filter(k => cand.includes(k.id));
     if (!kids.length) return { error: 'That student is not in this class. Nothing was given.' };
     if (kids.length === 1) pick.user = kids[0].id; else pick.users = kids.map(k => k.id);
   }
@@ -653,31 +693,31 @@ function later(fn) {
 }
 export const settledPosts = () => Promise.all([...posts]);
 /** Gives the points (inside the engine's transaction). -> { change, undo } | null */
-export function awardPoints(u, items, lang = 'en') {
+export async function awardPoints(u, items, lang = 'en') {
   const done = [];
   for (const it of items) {
-    const c = S.getClass(it.classId);
-    if (!mayPoint(u, c)) continue;
-    const r = D.pointsAction(u, c, { action: 'award', user: it.user || 'class', reason: it.reason });
+    const c = await S.getClass(it.classId);
+    if (!(await mayPoint(u, c))) continue;
+    const r = await D.pointsAction(u, c, { action: 'award', user: it.user || 'class', reason: it.reason });
     if (r.error || !r.award) continue;
     const award = r.award;
-    const gc = D.pointsGcOn(c) && D.gcState(u, c).show;
+    const gc = (await D.pointsGcOn(c)) && (await D.gcState(u, c)).show;
     done.push({ classId: c.id, user: award.user || null, reason: award.reason, gc });
-    audit(u.id, 'companion.point', c.id, { to: award.user ? 'student' : 'class', reason: award.reason, award: award.id });
-    if (gc) later(() => (q.get('SELECT 1 FROM dash_point_awards WHERE id=?', award.id) ? D.postPoint(u, c, award, tFor(lang)) : null));
+    await audit(u.id, 'companion.point', c.id, { to: award.user ? 'student' : 'class', reason: award.reason, award: award.id });
+    if (gc) later(async () => ((await qa.get('SELECT 1 FROM dash_point_awards WHERE id=?', award.id)) ? D.postPoint(u, c, award, tFor(lang)) : null));
   }
   if (!done.length) return null;
   return { change: { kind: 'point', items: done }, undo: { kind: 'point', items: done.map(({ classId, user, reason }) => ({ classId, user, reason })) } };
 }
 /** Undo: the same as the dashboard's (the latest matching award goes, and its Classroom post). -> { ok, skipped } */
-export function undoPoints(u, data) {
+export async function undoPoints(u, data) {
   let skipped = 0;
   for (const it of [...(data.items || [])].reverse()) {
-    const c = S.getClass(it.classId);
-    if (!mayPoint(u, c)) { skipped++; continue; }
-    const r = D.pointsAction(u, c, { action: 'undo', user: it.user || 'class', reason: it.reason });
+    const c = await S.getClass(it.classId);
+    if (!(await mayPoint(u, c))) { skipped++; continue; }
+    const r = await D.pointsAction(u, c, { action: 'undo', user: it.user || 'class', reason: it.reason });
     if (r.error) { skipped++; continue; }
-    audit(u.id, 'companion.point.undo', c.id, { to: it.user ? 'student' : 'class', reason: it.reason });
+    await audit(u.id, 'companion.point.undo', c.id, { to: it.user ? 'student' : 'class', reason: it.reason });
     if (r.award && r.award.gcId) { const award = r.award; later(() => D.unpostPoint(u, c, award)); }
   }
   return { ok: true, skipped };
@@ -685,12 +725,12 @@ export function undoPoints(u, data) {
 /** What the page shows on a point card or a choice card: the names (the student's as on the class list, the class's),
  *  the reason's word and icon, in the teacher's language. Added for the page only, never kept, never sent to the AI. */
 /** The teacher's own students (the classes nameIndex reads): id -> the name the teacher sees on the class list. */
-function ownStudents(u) {
+async function ownStudents(u) {
   const out = new Map();
   if (!u || u.is_guest) return out;
-  const ids = new Set(S.classesOf(u.id, 'teacher').map(c => c.id));
-  for (const s of S.schoolsOf(u.id)) if (s.role === 'admin') for (const c of S.classesOfSchool(s.id)) ids.add(c.id);
-  for (const id of [...ids].slice(0, 200)) for (const r of S.roster(id)) if (r.role === 'student' && !out.has(r.id)) out.set(r.id, r.display_name);
+  const ids = new Set((await S.classesOf(u.id, 'teacher')).map(c => c.id));
+  for (const s of await S.schoolsOf(u.id)) if (s.role === 'admin') for (const c of await S.classesOfSchool(s.id)) ids.add(c.id);
+  for (const id of [...ids].slice(0, 200)) for (const r of await S.roster(id)) if (r.role === 'student' && !out.has(r.id)) out.set(r.id, r.display_name);
   return out;
 }
 /** The placeholders in words, as names: { n: [ids] } -> the names of the teacher's own students ("A or B" when a
@@ -701,65 +741,75 @@ export function namesIn(text, who, own) {
     return names.length ? names.join(' / ') : m;
   });
 }
-export function dress(u, chat, t) {
+export async function dress(u, chat, t) {
   if (!chat || !Array.isArray(chat.turns)) return chat;
   // The names back in the teacher's own words and in Oomba's (for this page only: what is kept and what the AI gets
   // stay the placeholders). The page's turns have no meta._who: it is read from the stored conversation.
-  const row = chatRow(u), stored = row ? parse(row.turns, []) || [] : [];
+  const row = await chatRow(u), stored = row ? parse(row.turns, []) || [] : [];
   const whoOf = new Map(stored.filter(x => x.role === 'me' && x.meta && x.meta._who).map(x => [x.id, x.meta._who]));
-  const all = chatWho(u, row);
+  const all = await chatWho(u, row);
   let own = null;
-  const named = (text, who) => { if (!TOKEN.test(String(text || ''))) return text; TOKEN.lastIndex = 0; own ||= ownStudents(u); return namesIn(text, who, own); };
+  const named = async (text, who) => { if (!TOKEN.test(String(text || ''))) return text; TOKEN.lastIndex = 0; own ||= await ownStudents(u); return namesIn(text, who, own); };
   const classes = new Map(), kidsOf = new Map();
-  const cls = id => { if (!classes.has(id)) { const c = S.getClass(id); classes.set(id, mayPoint(u, c) ? c : null); } return classes.get(id); };
-  const kid = (classId, id) => { const c = cls(classId); if (!c) return ''; if (!kidsOf.has(classId)) kidsOf.set(classId, new Map(D.studentsOf(c).map(k => [k.id, k.name]))); return kidsOf.get(classId).get(id) || ''; };
+  const cls = async id => { if (!classes.has(id)) { const c = await S.getClass(id); classes.set(id, (await mayPoint(u, c)) ? c : null); } return classes.get(id); };
+  const kid = async (classId, id) => { const c = await cls(classId); if (!c) return ''; if (!kidsOf.has(classId)) kidsOf.set(classId, new Map((await D.studentsOf(c)).map(k => [k.id, k.name]))); return kidsOf.get(classId).get(id) || ''; };
   const word = r => ({ word: t(`dash.w.score.r_${r}`), icon: REASON_ICON[r] || '⭐' });
   const asgMemo = new Map();
-  const turns = chat.turns.map(x => {
+  const turns = await Promise.all(chat.turns.map(async x => {
     let y = x;
     if (x.text && typeof x.text === 'string') {
-      const text = named(x.text, x.role === 'me' ? { ...all, ...(whoOf.get(x.id) || {}) } : all);
+      const text = await named(x.text, x.role === 'me' ? { ...all, ...(whoOf.get(x.id) || {}) } : all);
       if (text !== x.text) y = { ...y, text };
     }
     if (x.change && x.change.kind === 'point') {
-      y = { ...y, change: { ...x.change, items: (x.change.items || []).map(it => ({ ...it, ...word(it.reason), name: it.user ? kid(it.classId, it.user) : '', className: (cls(it.classId) || {}).name || '' })) } };
+      y = { ...y, change: { ...x.change, items: await Promise.all((x.change.items || []).map(async it => ({
+        ...it,
+        ...word(it.reason),
+        name: it.user ? await kid(it.classId, it.user) : '',
+        className: ((await cls(it.classId)) || {}).name || ''
+      }))) } };
     }
     // The book maker: the card in the teacher's language, a book change's lines, and which book a turn was about.
     if (x.note && (x.note.book || x.note.bookRef)) {
       const n = { ...y.note };
       if (x.note.book) n.book = BK.viewOf(x.note.book, t);
-      if (x.note.bookRef) { const r = SB.ownBook(u, x.note.bookRef); n.bookRef = r ? { id: r.id, title: r.title || t('storybook.untitled'), href: `/library/make/${r.id}` } : null; }
+      if (x.note.bookRef) { const r = await SB.ownBook(u, x.note.bookRef); n.bookRef = r ? { id: r.id, title: r.title || t('storybook.untitled'), href: `/library/make/${r.id}` } : null; }
       y = { ...y, note: n };
     }
     if (x.change && x.change.kind === 'book') y = { ...y, change: { ...x.change, lines: bookLines(x.change, t) } };
     // An action's card and its change (services/companion-actions/): what it does, in the teacher's language, with the
     // names, for this page only.
-    if (x.note && x.note.action) { const v = AC.cardView(u, x.note.action, t); y = { ...y, note: { ...y.note, action: v } }; }
-    if (x.change && x.change.kind === 'action') y = { ...y, change: AC.changeView(u, x.change, t) };
+    if (x.note && x.note.action) { const v = await AC.cardView(u, x.note.action, t); y = { ...y, note: { ...y.note, action: v } }; }
+    if (x.change && x.change.kind === 'action') y = { ...y, change: await AC.changeView(u, x.change, t) };
     // A day plan's card: what each part hands out, the groups' names, where the class's plan of today stands.
-    if (x.note && x.note.plan) y = { ...y, note: { ...y.note, plan: HP.cardView(u, x.note.plan, t) } };
+    if (x.note && x.note.plan) y = { ...y, note: { ...y.note, plan: await HP.cardView(u, x.note.plan, t) } };
     // A week plan's card: Monday to Friday, each day's parts and what they hand out.
-    if (x.note && x.note.week) y = { ...y, note: { ...y.note, week: HW.weekCardView(u, x.note.week, t) } };
+    if (x.note && x.note.week) y = { ...y, note: { ...y.note, week: await HW.weekCardView(u, x.note.week, t) } };
     // An Oomba follow-up after Finish class (services/homeroom-follow.js): counts, the students to look at as ids (the page
     // puts their names in, in the browser), and the suggestions with what each will do.
-    if (x.note && x.note.follow) y = { ...y, note: { ...y.note, follow: FU.cardView(u, x.note.follow, t) } };
+    if (x.note && x.note.follow) y = { ...y, note: { ...y.note, follow: await FU.cardView(u, x.note.follow, t) } };
     // An activity's card: Assign as it stands now (a teacher who saved an activity since sees it enabled on reopening).
     if (x.note && Array.isArray(x.note.cards) && x.note.cards.some(c => c && c.kind === 'game' && c.gameId)) {
-      y = { ...y, note: { ...y.note, cards: x.note.cards.map(c => (c && c.kind === 'game' && c.gameId && !(c.live && !c.liveGameId) ? { ...withoutAssign(c), ...assignState(u, c.gameId, asgMemo) } : c)) } };
+      y = { ...y, note: { ...y.note, cards: await Promise.all(
+        x.note.cards.map(async c => (c && c.kind === 'game' && c.gameId && !(c.live && !c.liveGameId) ? { ...withoutAssign(c), ...(await assignState(u, c.gameId, asgMemo)) } : c))
+      ) } };
     }
     const p = x.note && x.note.pick;
     if (p) {
       const need = pickNeeds(p);
-      const c = p.classId ? cls(p.classId) : null;
+      const c = p.classId ? await cls(p.classId) : null;
       const options = p.state !== 'open' ? []
-        : need === 'class' ? p.classes.map(id => cls(id)).filter(Boolean).map(k => ({ v: k.id, label: k.name }))
-          : need === 'student' ? p.users.map(id => ({ v: id, label: kid(p.classId, id) })).filter(o => o.label)
+        : need === 'class' ? (await Promise.all(p.classes.map(async id => await cls(id)))).filter(Boolean).map(k => ({ v: k.id, label: k.name }))
+          : need === 'student' ? (await Promise.all(p.users.map(async id => ({
+        v: id,
+        label: await kid(p.classId, id)
+      })))).filter(o => o.label)
             : need === 'reason' ? D.POINT_REASONS.map(r => ({ v: r, label: word(r).word, icon: word(r).icon })) : [];
-      const show = { id: p.id, state: p.state, need, options, cls: p.user === 'class', className: c ? c.name : '', name: p.user && p.user !== 'class' && p.classId ? kid(p.classId, p.user) : '', ...(p.reason ? word(p.reason) : {}) };
+      const show = { id: p.id, state: p.state, need, options, cls: p.user === 'class', className: c ? c.name : '', name: p.user && p.user !== 'class' && p.classId ? await kid(p.classId, p.user) : '', ...(p.reason ? word(p.reason) : {}) };
       y = { ...y, note: { ...x.note, pick: show } };
     }
     return y;
-  });
+  }));
   return { ...chat, turns };
 }
 /** What a book change did, in the teacher's language (the book page's own words). */
@@ -778,15 +828,15 @@ export function bookLines(c, t) {
 }
 /** A tap on a choice card: the class, the student or the reason. Once the card has all three the point is given (a turn
  *  of its own, with Undo). -> the conversation | fail */
-function pickOne(u, row, turn, value) {
+async function pickOne(u, row, turn, value) {
   const p = turn.note.pick;
   if (!p || p.state !== 'open') return { ok: false, code: 'notFound' };
   const v = String(value || ''), need = pickNeeds(p), next = { ...p, v: (p.v || 1) + 1 };
   if (need === 'class') {
-    if (!p.classes.includes(v) || !mayPoint(u, S.getClass(v))) return { ok: false, code: 'notFound' };
+    if (!p.classes.includes(v) || !(await mayPoint(u, await S.getClass(v)))) return { ok: false, code: 'notFound' };
     next.classId = v;
     if (p.cand) {
-      const kids = D.studentsOf(S.getClass(v)).filter(k => p.cand.includes(k.id));
+      const kids = (await D.studentsOf(await S.getClass(v))).filter(k => p.cand.includes(k.id));
       if (!kids.length) return { ok: false, code: 'notFound' };
       if (kids.length === 1) next.user = kids[0].id; else next.users = kids.map(k => k.id);
     }
@@ -797,13 +847,13 @@ function pickOne(u, row, turn, value) {
     if (!D.POINT_REASONS.includes(v)) return { ok: false, code: 'notFound' };
     next.reason = v;
   } else return { ok: false, code: 'notFound' };
-  if (pickNeeds(next)) return markNote(u, row, turn.id, { ...turn.note, pick: next });
-  if (!mayPoint(u, S.getClass(next.classId))) return { ok: false, code: 'notFound' };
+  if (pickNeeds(next)) return await markNote(u, row, turn.id, { ...turn.note, pick: next });
+  if (!(await mayPoint(u, await S.getClass(next.classId)))) return { ok: false, code: 'notFound' };
   if (!allow(`dash-points:${u.id}`, POINTS_PER_HOUR, 3600e3)) return { ok: false, code: 'slow' };
   const lang = (turn.note && turn.note.lang) || 'en';
-  return C.addTurn(u, SURFACE, KEY, {
+  return await C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, pick: { ...next, state: 'done' } } } }, text: '',
-    apply: () => awardPoints(u, [{ classId: next.classId, user: next.user === 'class' ? null : next.user, reason: next.reason }], lang) || { code: 'notFound' },
+    apply: async () => (await awardPoints(u, [{ classId: next.classId, user: next.user === 'class' ? null : next.user, reason: next.reason }], lang)) || { code: 'notFound' },
   });
 }
 
@@ -847,7 +897,7 @@ export const NAV_TYPES = Object.freeze(['dashboard', 'class', 'homeroom', 'figur
 const TOOLS_MORE = [
   { name: 'findMyPages', description: 'The teacher\'s own places to go: their classes (each with its dashboard, and its Hub when they have one), their Figures worksheets and tests, their Manipulatives boards, their books, and Teaching tools\' three tabs (teaching-tools: make, library, oomba). Ids, names and grades only. Use it before proposeNavigation when you need a target.', input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['class', 'dashboard', 'homeroom', 'figures-sheet', 'manip', 'book', 'teaching-tools'] } } } },
   { name: 'proposeNavigation', description: 'When the request needs a page the teacher is not on (their class dashboard, a class, a Figures worksheet, a Manipulatives board, or a tab of Teaching tools: pageType teaching-tools with id make to make something new with the Builder or a tool, library for My library (everything they made, with its collections), oomba for Find Oomba activities; pageType homeroom is a class\'s Hub: the day plan, week plans, Needs a look, simpler wording and the Assigned drawer (what students have now, Take back) are there), offer to open it and do the request there: the teacher sees "I\'ll open <page> and do this there" with Go there and Not now, and once that page opens the same request continues by itself. Never tell the teacher to go there and ask again. Leave id out when you do not know which one: the app asks the teacher to pick when there are several.', input_schema: { type: 'object', required: ['pageType'], properties: { pageType: { type: 'string', enum: NAV_TYPES }, id: str('The class, worksheet or board id (from findMyPages), when you know it.'), request: str('The teacher\'s request to carry out there, in their own words (when it was not their last message).') } } },
-  howToTool(H.tasksFor(null)),
+  howToTool(await H.tasksFor(null)),
   { name: 'createClass', description: 'Make a new class for the teacher (they are its teacher; no students are added). The teacher sees "Create class ...?" with Create and Not now; nothing is made until they tap Create, and Undo deletes it while it has no students. Use it when they ask for a class, a test class or a practice class. When they did not say a name, use "Test class" for a test or practice class.', input_schema: { type: 'object', properties: { name: str('The class name, short, no student names.'), grade: str('K or 1 to 12, optional.'), school: str('The school\'s name, only when the teacher is at more than one.') } } },
   { name: 'assign', description: 'Assign an activity, a Story Library book or (when findLesson lists Grammar Lab) a Grammar Lab unit or topic to one of the teacher\'s classes, to the whole class or to some of its students, optionally due on a day, when the teacher asks ("assign Word Hunt to 4B, due Friday", "give [student 1] and [student 2] the fractions activity"). Use the id of an activity from searchGames or a book from searchBooks (search first when you have none). An activity that opens at the teacher\'s own activity or set (Arithmetic Lab, Algebra Builder, Crossword, Atlas Quest, Mistake Hunt) is assigned with one of their saved ones: pass set (findLesson lists them as yourActivities; with none named, assign lists them to offer). The teacher sees the Assign card (Who gets it: Whole class, A group or Pick students; a due day; Assign and Cancel), starting with the students and day you passed: they may change who and when on the card, nothing is assigned until they tap Assign, and Undo takes it off the class again. Cancel takes the card away. When the teacher has several classes and did not say which, the app asks them.', input_schema: { type: 'object', required: ['kind', 'id'], properties: { kind: { type: 'string', enum: ['game', 'book', 'grammar'] }, id: str('The activity\'s id (searchGames or findLesson), the book\'s id (searchBooks), or a Grammar Lab id (findLesson).'), classRef: str('The class: its id or its name as the teacher wrote it. Leave out to use the page\'s class or ask.'), students: { type: 'array', maxItems: 30, items: { type: 'string' }, description: 'Only for some students: the placeholders exactly as written, like [student 1]. Leave out for the whole class.' }, due: str('The due day as YYYY-MM-DD, only when the teacher gave one (work out the date from today).'), set: str('For an activity that opens at the teacher\'s own activity or set: its id or title (findLesson yourActivities, or the list assign gave).') } } },
   { name: 'findLesson', description: 'Find an activity or lesson plan the teacher names ("assign Sum Racer", "where is Identifying Adjectives", "the regrouping lesson plan"): their own lesson plans (lessonPlans, assigned with doAction assignLesson), their saved sets in activities like Arithmetic Lab (yourActivities, assigned with assign and set: by their name, or every one made for the class\'s grades of an activity the words name by its topic, like "telling time"), their own activity folders, the class\'s assignments (by title, or of an activity the words name by its topic), Oomba\'s activities (with activities that are turned off right now) and, when the teacher has it, Grammar Lab units and topics. Each result says its type. Use it whenever the teacher names one, before saying it is not on Oomba. Its result says what to tell the teacher.', input_schema: { type: 'object', required: ['name'], properties: { name: str('The lesson\'s name as the teacher wrote it.'), classRef: str('A class id or name, optional.') } } },
@@ -864,28 +914,52 @@ export const TOOLS = Object.freeze([...TOOLS_BASE, ...TOOLS_MORE]);
 export const NAV_KEEP_MS = 10 * 60e3;   // a request carried to another page runs only within this
 const NAV_MAX = 5;
 /** The teacher's own places of one kind, newest first: [{ pageType, id, name, grade?, tool? }] (names scrubbed). */
-export function navTargets(u, pageType, names = studentNames(u)) {
+export async function navTargets(u, pageType, names) {
+  if (names === undefined)
+    names = await studentNames(u);
+
   if (pageType === 'dashboard' || pageType === 'class' || pageType === 'homeroom') {
-    return S.classesOf(u.id, 'teacher').filter(c => !c.archived_at && (pageType === 'class' || (pageType === 'homeroom' ? HR.canUseClass(u, c) : D.isTeacher(u, c))))
-      .map(c => ({ pageType, id: c.id, name: cleanText(u, c.name, names), grade: c.grade || '' }));
+    return await Promise.all((await filterAsync(
+      await S.classesOf(u.id, 'teacher'),
+      async c => !c.archived_at && (pageType === 'class' || (pageType === 'homeroom' ? await HR.canUseClass(u, c) : await D.isTeacher(u, c)))
+    ))
+      .map(async c => ({
+      pageType,
+      id: c.id,
+      name: await cleanText(u, c.name, names),
+      grade: c.grade || ''
+    })));
   }
-  if (pageType === 'figures-sheet') return F.canMake(u) ? F.listWorksheets(u).slice(0, 20).map(w => ({ pageType, id: w.id, name: cleanText(u, w.title || '', names) })) : [];
-  if (pageType === 'manip') return M.listRecent(u).slice(0, 20).map(b => ({ pageType, id: b.id, name: cleanText(u, b.title || '', names), tool: b.tool }));
-  if (pageType === 'book') return SB.myBooks(u, 20).map(r => ({ pageType, id: r.id, name: cleanText(u, r.title || '', names) || tFor('en')('storybook.untitled') }));
-  if (pageType === 'teaching-tools') return S.isSchoolStaff(u) ? TOOLS_VIEWS.map(id => ({ pageType, id, name: TOOLS_NAME[id] })) : [];
+  if (pageType === 'figures-sheet') return (await F.canMake(u)) ? await Promise.all((await F.listWorksheets(u)).slice(0, 20).map(async w => ({
+    pageType,
+    id: w.id,
+    name: await cleanText(u, w.title || '', names)
+  }))) : [];
+  if (pageType === 'manip') return await Promise.all((await M.listRecent(u)).slice(0, 20).map(async b => ({
+    pageType,
+    id: b.id,
+    name: await cleanText(u, b.title || '', names),
+    tool: b.tool
+  })));
+  if (pageType === 'book') return await Promise.all((await SB.myBooks(u, 20)).map(async r => ({
+    pageType,
+    id: r.id,
+    name: (await cleanText(u, r.title || '', names)) || tFor('en')('storybook.untitled')
+  })));
+  if (pageType === 'teaching-tools') return (await S.isSchoolStaff(u)) ? TOOLS_VIEWS.map(id => ({ pageType, id, name: TOOLS_NAME[id] })) : [];
   return [];
 }
 /** A page's name as the teacher wrote it, for their card only (navTargets gives the AI's copy). */
-function shownName(u, pageType, id) {
-  if (pageType === 'dashboard' || pageType === 'class' || pageType === 'homeroom') { const c = S.getClass(id); return c ? c.name : ''; }
-  if (pageType === 'figures-sheet') { const w = F.canMake(u) ? F.ownWorksheet(u, id) : null; return w ? w.title || '' : ''; }
-  if (pageType === 'manip') { const b = M.ownBoard(u, id); return b ? b.title || '' : ''; }
-  if (pageType === 'book') { const b = SB.ownBook(u, id); return b ? b.title || '' : ''; }
+async function shownName(u, pageType, id) {
+  if (pageType === 'dashboard' || pageType === 'class' || pageType === 'homeroom') { const c = await S.getClass(id); return c ? c.name : ''; }
+  if (pageType === 'figures-sheet') { const w = (await F.canMake(u)) ? await F.ownWorksheet(u, id) : null; return w ? w.title || '' : ''; }
+  if (pageType === 'manip') { const b = await M.ownBoard(u, id); return b ? b.title || '' : ''; }
+  if (pageType === 'book') { const b = await SB.ownBook(u, id); return b ? b.title || '' : ''; }
   return '';   // teaching-tools: the card names the tab in the teacher's language (public/js/companion.js navName)
 }
 /** One place to go, only the teacher's own: { pageType, id, name, href, page } | null. */
-export function navTarget(u, pageType, id, names) {
-  const t = navTargets(u, pageType, names).find(x => x.id === String(id || ''));
+export async function navTarget(u, pageType, id, names) {
+  const t = (await navTargets(u, pageType, names)).find(x => x.id === String(id || ''));
   if (!t) return null;
   if (pageType === 'teaching-tools') return { ...t, href: TOOLS_HREF[t.id], page: { type: 'build', view: t.id } };
   const href = pageType === 'dashboard' ? `/class/${t.id}/dashboard` : pageType === 'homeroom' ? `/class/${t.id}/hub` : pageType === 'class' ? `/class/${t.id}` : pageType === 'figures-sheet' ? `/figures/worksheets/${t.id}` : pageType === 'book' ? `/library/make/${t.id}` : `/manipulatives#board/${t.id}`;
@@ -894,32 +968,47 @@ export function navTarget(u, pageType, id, names) {
 }
 /** The page a request was carried to is the page the teacher is on now (the same kind and the same id). */
 export const samePage = (a, b) => !!a && !!b && a.type === b.type && ['classId', 'sheetId', 'boardId', 'bookId', 'view'].every(k => (a[k] || '') === (b[k] || ''));
-const navNote = (t, request, u = null) => ({ id: uid(10), pageType: t.pageType, targetId: t.id, name: (u && shownName(u, t.pageType, t.id)) || t.name, href: t.href, page: t.page, request, state: 'open', at: now() });
+const navNote = async (t, request, u = null) => ({
+  id: uid(10),
+  pageType: t.pageType,
+  targetId: t.id,
+  name: (u && (await shownName(u, t.pageType, t.id))) || t.name,
+  href: t.href,
+  page: t.page,
+  request,
+  state: 'open',
+  at: now()
+});
 // A new class (docs/decisions.md "Oomba companion: how-to answers with links, Create class and Copy"): the same rule and
 // service as My classes' New class (routes/schools.js POST /api/classes: canCreateClass, createClass, its rate limit).
-export const createSchools = u => S.schoolsOf(u.id).filter(s => s.role && s.role !== 'student' && S.canCreateClass(u, s.id));
-function classPlan(u, ctx, i) {
-  const all = createSchools(u);
-  if (!all.length) return { error: S.isSchoolStaff(u) ? 'At this school only a school admin can make classes.' : 'The teacher has no school on Oomba yet.' };
-  const name = clip(cleanText(u, String(i.name || ''), ctx.names), 60).replace(/\s+/g, ' ').trim() || tFor(ctx.lang)('js.companion.cls.default');
+export const createSchools = async u => await filterAsync(
+  await S.schoolsOf(u.id),
+  async s => s.role && s.role !== 'student' && (await S.canCreateClass(u, s.id))
+);
+async function classPlan(u, ctx, i) {
+  const all = await createSchools(u);
+  if (!all.length) return { error: (await S.isSchoolStaff(u)) ? 'At this school only a school admin can make classes.' : 'The teacher has no school on Oomba yet.' };
+  const name = clip(await cleanText(u, String(i.name || ''), ctx.names), 60).replace(/\s+/g, ' ').trim() || tFor(ctx.lang)('js.companion.cls.default');
   if (/\[student/.test(name)) return { error: 'A class name cannot be a student\'s name.' };
   const g = gradeNum(i.grade);
   let s = all.length === 1 ? all[0] : null;
   if (!s && i.school) { const w = fold(i.school); s = all.find(x => x.id === String(i.school) || fold(x.name) === w) || null; }
-  if (!s && ctx.page.classId) { const c = S.getClass(ctx.page.classId); s = c ? all.find(x => x.id === c.school_id) || null : null; }
-  if (!s) return { ask: { id: uid(10), question: tFor(ctx.lang)('js.companion.cls.whichSchool'), options: all.slice(0, 5).map(x => ({ label: cleanText(u, x.name, ctx.names) })), state: 'open' } };
-  return { plan: { id: uid(10), schoolId: s.id, school: all.length > 1 ? cleanText(u, s.name, ctx.names) : '', name, grade: g === null ? '' : gradeLabel(g), state: 'open' } };
+  if (!s && ctx.page.classId) { const c = await S.getClass(ctx.page.classId); s = c ? all.find(x => x.id === c.school_id) || null : null; }
+  if (!s) return { ask: { id: uid(10), question: tFor(ctx.lang)('js.companion.cls.whichSchool'), options: await Promise.all(all.slice(0, 5).map(async x => ({
+    label: await cleanText(u, x.name, ctx.names)
+  }))), state: 'open' } };
+  return { plan: { id: uid(10), schoolId: s.id, school: all.length > 1 ? await cleanText(u, s.name, ctx.names) : '', name, grade: g === null ? '' : gradeLabel(g), state: 'open' } };
 }
 // ---------------------------------------------------------------- assign from the chat (docs/decisions.md "Oomba assigns")
 // The same services as the Assign pages: game-folders.js assignGame (a game; its checks: published, visible, not live-only,
 // not a game that opens at a teacher's set) and library.js assignStory (a Story Library book). The AI picks what and
 // for whom; the teacher's tap on the card assigns it, checked in a dry run first and read back after, with Undo
 // (lessons.js unassign: students' work is kept).
-const assignClassesOf = u => GF.assignClasses(u);
+const assignClassesOf = async u => await GF.assignClasses(u);
 const DUE_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** What a card would assign. -> { plan } | { ask } | { error } */
-export function assignPlan(u, ctx, i) {
-  if (!S.isSchoolStaff(u)) return { error: 'Only school staff assign. Nothing was assigned.' };
+export async function assignPlan(u, ctx, i) {
+  if (!(await S.isSchoolStaff(u))) return { error: 'Only school staff assign. Nothing was assigned.' };
   const kind = i.kind === 'book' ? 'book' : i.kind === 'grammar' ? 'grammar' : 'game';
   let item = null, gl = null, picked = null;
   if (kind === 'grammar') {
@@ -931,8 +1020,8 @@ export function assignPlan(u, ctx, i) {
     gl = w; item = { id: String(i.id), title: w.title };
   } else if (kind === 'game') {
     const seen = ctx.seen && ctx.seen.get(`game:${i.id}`);
-    const g = seen && seen.gameId ? games.getGame(seen.gameId) : games.getGameBySlug(String(i.id || '')) || games.getGame(String(i.id || ''));
-    if (!g || unlisted(u, g)) return { error: 'There is no activity with that id: search for it first. Nothing was assigned.' };
+    const g = seen && seen.gameId ? await games.getGame(seen.gameId) : (await games.getGameBySlug(String(i.id || ''))) || (await games.getGame(String(i.id || '')));
+    if (!g || (await unlisted(u, g))) return { error: 'There is no activity with that id: search for it first. Nothing was assigned.' };
     const lg = liveGameOf(g);
     if (lg && !lg.play) return { error: 'That activity is played live, with the teacher hosting: it cannot be assigned. Offer to host it live instead: live activities start in the class\'s Hub. Nothing was assigned.' };
     item = { id: g.id, title: games.localizeGame(g).title || g.title };
@@ -940,17 +1029,24 @@ export function assignPlan(u, ctx, i) {
     // one of their saved activities, exactly as its Assign page assigns it (set-assign.js: the same options, the
     // activity's name, its label under it). None saved: refused, with the activity editor to open.
     if (SA.needsSet(g)) {
-      const sets = GSETS.listMine(g.id, u.id, g.slug);
+      const sets = await GSETS.listMine(g.id, u.id, g.slug);
       if (!sets.length) {
         const href = SA.editorHref(g); if (ctx.links) ctx.links.add(href);
         return { error: `The teacher has no saved activities for ${item.title} yet, so there is nothing of theirs to assign. Say so, and offer to open the activity editor, where they make one and can assign it: [Open the activity editor](${href}). Nothing was assigned.` };
       }
       const set = pickSet(sets, i.set, ctx.text, ctx);
       if (!set) {
-        if (i.set) return { error: `None of the teacher's saved activities for ${item.title} has that name. Theirs: ${sets.slice(0, 8).map(x => `"${titleText(u, x.title || x.label, ctx.names)}"`).join(', ')}. Nothing was assigned.` };
-        return { offer: { game: item.title, activities: sets.slice(0, 8).map(x => ({ set: x.id, title: titleText(u, x.title || x.label, ctx.names), label: x.label, shown: clip(x.title || x.label || '', 80) })) } };
+        if (i.set) return { error: `None of the teacher's saved activities for ${item.title} has that name. Theirs: ${(await Promise.all(
+          sets.slice(0, 8).map(async x => `"${await titleText(u, x.title || x.label, ctx.names)}"`)
+        )).join(', ')}. Nothing was assigned.` };
+        return { offer: { game: item.title, activities: await Promise.all(sets.slice(0, 8).map(async x => ({
+          set: x.id,
+          title: await titleText(u, x.title || x.label, ctx.names),
+          label: x.label,
+          shown: clip(x.title || x.label || '', 80)
+        }))) } };
       }
-      const sa = SA.setAssign(tFor(ctx.lang), g, SA.setOptions(set.id));
+      const sa = await SA.setAssign(tFor(ctx.lang), g, SA.setOptions(set.id));
       if (!sa || !sa.what) return { error: 'That activity could not be read. Nothing was assigned.' };
       picked = { g, set, sets, named: !!(set.title && wordsHave(ctx, ctx.said || ctx.text || '', set.title)) };
       item = { id: g.id, title: sa.title || item.title, opts: sa.opts, summary: sa.summary || '' };
@@ -960,7 +1056,7 @@ export function assignPlan(u, ctx, i) {
     if (!b) return { error: 'There is no book with that id: search for it first. Nothing was assigned.' };
     item = { id: b.id, title: b.title };
   }
-  const mine = assignClassesOf(u);
+  const mine = await assignClassesOf(u);
   if (!mine.length) return { error: 'The teacher has no class to assign to. Nothing was assigned.' };
   const ref = String(i.classRef || '').trim();
   let c = null;
@@ -981,7 +1077,9 @@ export function assignPlan(u, ctx, i) {
     if (band && cg !== null && (cg < band[0] || cg > band[1])) {
       const fit = picked.sets.filter(x => { const b = setGrades(picked.g.slug, x); return b && cg >= b[0] && cg <= b[1]; });
       if (!fit.length && ctx.links) ctx.links.add(SA.editorHref(picked.g));
-      return { error: `That saved activity is made for grades ${bandText(band[0], band[1])}, and this class is grade ${gradeLabel(cg)}. Nothing was assigned. ${fit.length ? `The teacher's ones for grade ${gradeLabel(cg)}: ${fit.slice(0, 8).map(x => `"${titleText(u, x.title || x.label, ctx.names)}" (set ${x.id})`).join(', ')}. Offer those for this class.` : `The teacher has none for grade ${gradeLabel(cg)} yet: say so, and offer to open the activity editor: [Open the activity editor](${SA.editorHref(picked.g)}).`} Never describe this class with another class's grade or ages.` };
+      return { error: `That saved activity is made for grades ${bandText(band[0], band[1])}, and this class is grade ${gradeLabel(cg)}. Nothing was assigned. ${fit.length ? `The teacher's ones for grade ${gradeLabel(cg)}: ${(await Promise.all(
+        fit.slice(0, 8).map(async x => `"${await titleText(u, x.title || x.label, ctx.names)}" (set ${x.id})`)
+      )).join(', ')}. Offer those for this class.` : `The teacher has none for grade ${gradeLabel(cg)} yet: say so, and offer to open the activity editor: [Open the activity editor](${SA.editorHref(picked.g)}).`} Never describe this class with another class's grade or ages.` };
     }
   }
   // Some students: each placeholder must be one student of this class.
@@ -989,7 +1087,7 @@ export function assignPlan(u, ctx, i) {
   for (const tok of Array.isArray(i.students) ? i.students.slice(0, 30) : []) {
     const ids = idsOfToken(ctx, tok);
     if (!ids) return { error: 'That is not a student placeholder from the teacher\'s message (like [student 1]). Nothing was assigned.' };
-    const inClass = S.roster(c.id).filter(p => p.role === 'student' && ids.includes(p.id));
+    const inClass = (await S.roster(c.id)).filter(p => p.role === 'student' && ids.includes(p.id));
     if (inClass.length !== 1) return { error: 'That student is not in this class (or the name fits more than one). Nothing was assigned: ask the teacher which student.' };
     if (!students.includes(inClass[0].id)) students.push(inClass[0].id);
   }
@@ -997,8 +1095,8 @@ export function assignPlan(u, ctx, i) {
   // The card shows the titles as written (the teacher's own words); the AI gets titleText (tool result below).
   const plan = { id: uid(10), kind, itemId: item.id, title: clip(item.title, 200), ...(item.opts ? { opts: item.opts, optTitle: item.title, summary: item.summary || '' } : {}), classId: c.id, className: clip(c.name, 80), students, due, state: 'open', ...(gl ? { gl: { what: gl.what, unit: gl.unit, band: gl.band, topic: gl.topic || null } } : {}) };
   // A draft the teacher built in the chat: the card's Assign shares it with this class first (companion-build.js).
-  if (kind === 'game' && CB.needsShare(u, item.id, c.id)) return { plan: { ...plan, share: true, lang: ctx.lang || 'en' } };
-  const tried = VC.dryRun(() => runAssign(u, plan));
+  if (kind === 'game' && (await CB.needsShare(u, item.id, c.id))) return { plan: { ...plan, share: true, lang: ctx.lang || 'en' } };
+  const tried = await VC.dryRunAsync(async () => await runAssign(u, plan));
   if (!tried.ok) return { error: assignWhy(tried.code), code: tried.code };
   return { plan };
 }
@@ -1015,18 +1113,18 @@ const assignIntent = (kind, i) => ({ tool: 'assign', input: { kind, id: String(i
  *  says both in the app's own words in the teacher's language ("Recheck clocks set (grades 3-5, already assigned)"), never
  *  the AI's: the recheck on staging f729722 showed the AI's "Recheck clocks set again (3-5)", "again" read as the
  *  set's name. */
-function setAsk(ctx, offer, i) {
+async function setAsk(ctx, offer, i) {
   const { set, ...rest } = i;
-  const u = ctx.user, g = games.getGameBySlug(String(i.id || '')) || games.getGame(String(i.id || ''));
-  const c = u && g ? cardClass(u, ctx, i) : null;
-  const here = new Set(c ? classAssignedFor(u, ctx, [g.slug], c.id).map(x => x.set).filter(Boolean) : []);
-  const opt = a => { const s = g ? GSETS.get(g.id, a.set) : null, b = s ? setGrades(g.slug, s) : null; return { label: a.shown || a.title, set: a.set, ...(b ? { grades: bandText(b[0], b[1]) } : {}), ...(here.has(a.set) ? { here: true } : {}) }; };
-  return { id: uid(10), kind: 'set', question: tFor(ctx.lang || 'en')('js.companion.asg.whichSet'), options: offer.activities.map(opt), intent: assignIntent('game', rest), page: ctx.page, lang: ctx.lang || 'en', state: 'open' };
+  const u = ctx.user, g = (await games.getGameBySlug(String(i.id || ''))) || (await games.getGame(String(i.id || '')));
+  const c = u && g ? await cardClass(u, ctx, i) : null;
+  const here = new Set(c ? (await classAssignedFor(u, ctx, [g.slug], c.id)).map(x => x.set).filter(Boolean) : []);
+  const opt = async a => { const s = g ? await GSETS.get(g.id, a.set) : null, b = s ? setGrades(g.slug, s) : null; return { label: a.shown || a.title, set: a.set, ...(b ? { grades: bandText(b[0], b[1]) } : {}), ...(here.has(a.set) ? { here: true } : {}) }; };
+  return { id: uid(10), kind: 'set', question: tFor(ctx.lang || 'en')('js.companion.asg.whichSet'), options: await Promise.all(offer.activities.map(opt)), intent: assignIntent('game', rest), page: ctx.page, lang: ctx.lang || 'en', state: 'open' };
 }
 /** The class an assign card is for before its class is asked: the one named (its id or name), else the page's, else the
  *  teacher's only one. -> the class | null */
-function cardClass(u, ctx, i) {
-  const mine = assignClassesOf(u), ref = String(i.classRef || '').trim();
+async function cardClass(u, ctx, i) {
+  const mine = await assignClassesOf(u), ref = String(i.classRef || '').trim();
   if (ref) return mine.find(x => x.id === ref) || mine.find(x => fold(x.name) === fold(ref)) || null;
   const pc = ctx.page && ctx.page.classId;
   return (pc && mine.find(x => x.id === pc)) || (mine.length === 1 ? mine[0] : null);
@@ -1041,17 +1139,17 @@ function heldSet(sets, words, ctx) {
  *  without the AI's note after it): the app's own set card instead (setAsk), so each set reads in the app's words and a
  *  tap gives its Assign card at once, never another round through the AI (the recheck on staging f729722: a tap on the
  *  AI's "Recheck KR clocks (3-5)" went back to the AI, whose first assign with that label failed). -> the card | null */
-function setChoice(ctx, opts) {
+async function setChoice(ctx, opts) {
   const u = ctx.user;
-  if (!u || opts.length < 2 || !S.isSchoolStaff(u)) return null;
+  if (!u || opts.length < 2 || !(await S.isSchoolStaff(u))) return null;
   for (const slug of GSETS.SET_GAMES.keys()) {
-    const g = games.getGameBySlug(slug);
-    if (!g || !SA.needsSet(g) || g.status !== 'published' || unlisted(u, g)) continue;
-    const sets = GSETS.listMine(g.id, u.id, slug);
+    const g = await games.getGameBySlug(slug);
+    if (!g || !SA.needsSet(g) || g.status !== 'published' || (await unlisted(u, g))) continue;
+    const sets = await GSETS.listMine(g.id, u.id, slug);
     if (sets.length < 2) continue;
     const hit = opts.map(o => heldSet(sets, o, ctx));
     if (!hit.every(Boolean) || new Set(hit.map(x => x.id)).size !== hit.length) continue;
-    return setAsk(ctx, { game: games.localizeGame(g).title || g.title, activities: hit.map(x => ({ set: x.id, title: x.title, shown: clip(x.title, 80) })) }, { kind: 'game', id: slug });
+    return await setAsk(ctx, { game: games.localizeGame(g).title || g.title, activities: hit.map(x => ({ set: x.id, title: x.title, shown: clip(x.title, 80) })) }, { kind: 'game', id: slug });
   }
   return null;
 }
@@ -1074,73 +1172,72 @@ function GLA_clean({ what, unit, band, topic }) {
 }
 const assignWhy = code => ({ alreadyAssigned: 'The class already has it assigned. Nothing was assigned.', badDate: 'That due day is not a date. Nothing was assigned.', publishFirst: 'That activity is not shared with this class yet: the teacher publishes it first. Nothing was assigned.', someStudents: 'A book goes to the whole class: it cannot be assigned to only some students. Offer the whole class instead. Nothing was assigned.' }[code] || 'It could not be assigned. Nothing was assigned.');
 /** The assignment itself (the Assign pages' own services). -> { ok, classLesson } | { ok: false, code } */
-function runAssign(u, p) {
+async function runAssign(u, p) {
   const dueAt = p.due || null;
-  if (p.kind === 'game') return GF.assignGame(u, p.classId, p.itemId, { dueAt, students: p.students, ...(p.opts ? { options: p.opts, title: p.optTitle || p.title, summary: p.summary || '' } : {}) });
-  if (p.kind === 'grammar') { if (!CM.mayGrammar(u)) return { ok: false, code: 'notFound' }; return CM.runGrammar(u, { ...p.gl, classId: p.classId, students: p.students, due: dueAt }); }
+  if (p.kind === 'game') return await GF.assignGame(u, p.classId, p.itemId, { dueAt, students: p.students, ...(p.opts ? { options: p.opts, title: p.optTitle || p.title, summary: p.summary || '' } : {}) });
+  if (p.kind === 'grammar') { if (!CM.mayGrammar(u)) return { ok: false, code: 'notFound' }; return await CM.runGrammar(u, { ...p.gl, classId: p.classId, students: p.students, due: dueAt }); }
   if (p.students.length) return { ok: false, code: 'someStudents' };
-  return LIB.assignStory(u, p.classId, p.itemId, { dueAt });
+  return await LIB.assignStory(u, p.classId, p.itemId, { dueAt });
 }
 /** Cancel on an assign or action card (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): the card
  *  goes from the chat entirely, never "Not done". A turn the app made for the card alone goes with it (oomba-chat.js
  *  removeTurn), so the AI's history never sees it; an answer of the AI's keeps its words and loses only the card. */
-function cancelCard(u, row, turn, field) {
+async function cancelCard(u, row, turn, field) {
   const { [field]: _gone, ...rest } = turn.note || {};
   const alone = appMade(turn) && !String(turn.text || '').trim() && !Object.keys(rest).length && !turn.change;
-  if (alone) return C.removeTurn(u, SURFACE, KEY, turn.id, x => !!(x.note && x.note[field] && x.note[field].state === 'open'));
-  return markNote(u, row, turn.id, rest);
+  if (alone) return await C.removeTurn(u, SURFACE, KEY, turn.id, x => !!(x.note && x.note[field] && x.note[field].state === 'open'));
+  return await markNote(u, row, turn.id, rest);
 }
 /** After Assign: the card's own turn (the app's, holding the card alone) goes, so the done card stands in its place. */
-function dropDone(u, turn, field, r) {
+async function dropDone(u, turn, field, r) {
   const { [field]: _gone, ...rest } = turn.note || {};
   if (!r || !r.ok || !appMade(turn) || String(turn.text || '').trim() || Object.keys(rest).length || turn.change) return r;
-  const d = C.removeTurn(u, SURFACE, KEY, turn.id, x => !!(x.note && x.note[field] && x.note[field].state !== 'open'));
+  const d = await C.removeTurn(u, SURFACE, KEY, turn.id, x => !!(x.note && x.note[field] && x.note[field].state !== 'open'));
   return d.ok ? d : r;
 }
 /** The class a card's tap names: the card's own, or one of its class menu's (checked again: still one the teacher may
  *  assign to). -> the class | null */
-function tapClass(u, p, classId) {
+async function tapClass(u, p, classId) {
   const own = p.classId || (p.data && p.data.classId);
   if (classId && classId !== own && !(p.classes || []).some(x => x.id === classId)) return null;
   const id = classId || own;
-  const c = assignClassesOf(u).find(x => x.id === id) || null;
-  return c && CA.mayTarget(u, c) ? c : null;
+  const c = (await assignClassesOf(u)).find(x => x.id === id) || null;
+  return c && (await CA.mayTarget(u, c)) ? c : null;
 }
 /** Who and when, as the change card and the AI's history keep it: ids and counts only, never names. */
 const whoOf = (who, due) => ({ to: { kind: who.kind, n: who.n, ...(who.group ? { group: who.group } : {}) }, ids: who.students, due: due || null });
 /** Assign on the card: who and when from the tap ({ to, due, classId }: services/companion-assign.js), checked again;
  *  assigned now, read back (the class's assignment as saved), with Undo. A tap that would not work changes nothing:
  *  the card stays, and says why (already assigned, an empty group, a book for some students). */
-function assignAct(u, row, turn, a, value = '', shared = false) {
+async function assignAct(u, row, turn, a, value = '', shared = false) {
   const p0 = turn.note.assign;
   if (!p0 || p0.state !== 'open') return { ok: false, code: 'notFound' };
-  if (a === 'assignNo') return cancelCard(u, row, turn, 'assign');
+  if (a === 'assignNo') return await cancelCard(u, row, turn, 'assign');
   let p = p0;
   if (!shared) {
-    const tap = CA.readTap(value, p0), c = tapClass(u, p0, tap.classId);
+    const tap = CA.readTap(value, p0), c = await tapClass(u, p0, tap.classId);
     if (!c) return { ok: false, code: 'notFound' };
-    const who = CA.checkTap(c, tap); if (!who.ok) return { ok: false, code: who.code };
+    const who = await CA.checkTap(c, tap); if (!who.ok) return { ok: false, code: who.code };
     if (p0.kind === 'book' && who.students.length) return { ok: false, code: 'someStudents' };
-    p = { ...p0, classId: c.id, className: clip(c.name, 80), students: who.students, due: who.due || '', who: whoOf(who, who.due).to, ...(p0.share !== undefined || p0.kind === 'game' ? { share: CB.needsShare(u, p0.itemId, c.id) } : {}) };
-    if (!p.share) { const tried = VC.dryRun(() => runAssign(u, p)); if (!tried.ok) return { ok: false, code: ['alreadyAssigned', 'someStudents', 'badDate', 'publishFirst'].includes(tried.code) ? tried.code : 'notAssigned' }; }
+    p = { ...p0, classId: c.id, className: clip(c.name, 80), students: who.students, due: who.due || '', who: whoOf(who, who.due).to, ...(p0.share !== undefined || p0.kind === 'game' ? { share: await CB.needsShare(u, p0.itemId, c.id) } : {}) };
+    if (!p.share) { const tried = await VC.dryRunAsync(async () => await runAssign(u, p)); if (!tried.ok) return { ok: false, code: ['alreadyAssigned', 'someStudents', 'badDate', 'publishFirst'].includes(tried.code) ? tried.code : 'notAssigned' }; }
     if (!allow(`asg-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
   }
   // A game built in the chat, not shared with the class yet: shared with it first (publish.js's checks), or the plain
   // reason why not (companion-build.js shareForAssign).
-  if (p.share && !shared && CB.needsShare(u, p.itemId, p.classId)) {
-    return CB.shareForAssign(u, p).then(s => (s.ok ? assignAct(u, row, { ...turn, note: { ...turn.note, assign: p } }, a, '', true)
-      : C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p0, state: 'failed' } } } }, text: s.message, apply: () => ({}) })));
+  if (p.share && !shared && (await CB.needsShare(u, p.itemId, p.classId))) {
+    return CB.shareForAssign(u, p).then(async s => (s.ok ? await assignAct(u, row, { ...turn, note: { ...turn.note, assign: p } }, a, '', true) : await C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p0, state: 'failed' } } } }, text: s.message, apply: () => ({}) })));
   }
-  return dropDone(u, turn, 'assign', C.addTurn(u, SURFACE, KEY, {
+  return await dropDone(u, turn, 'assign', await C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p, state: 'assigned' } } } }, text: '',
-    apply: () => {
-      const r = runAssign(u, p);
+    apply: async () => {
+      const r = await runAssign(u, p);
       if (!r.ok) return { code: r.code === 'notFound' ? 'notFound' : 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'gone' }] } };
       // Checked work: the assignment read back as saved (open, in this class, for the students asked for).
-      const cl = q.get('SELECT id, class_id, due_at, removed_at FROM class_lessons WHERE id=?', r.classLesson.id);
-      const who = q.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', r.classLesson.id).map(x => x.user_id);
+      const cl = await qa.get('SELECT id, class_id, due_at, removed_at FROM class_lessons WHERE id=?', r.classLesson.id);
+      const who = (await qa.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', r.classLesson.id)).map(x => x.user_id);
       const landed = !!cl && !cl.removed_at && cl.class_id === p.classId && who.length === p.students.length && p.students.every(x => who.includes(x));
-      audit(u.id, 'companion.assign', p.classId, { kind: p.kind, item: p.itemId, students: p.students.length, due: !!p.due });
+      await audit(u.id, 'companion.assign', p.classId, { kind: p.kind, item: p.itemId, students: p.students.length, due: !!p.due });
       if (!landed) return { code: 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'other' }] } };
       const to = p.who || { kind: p.students.length ? 'students' : 'all', n: p.students.length };
       return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'assign', what: p.kind, classId: p.classId, className: p.className, title: p.title, students: p.students.length, to, ids: p.students, due: cl.due_at || null, clId: cl.id }, undo: { kind: 'assign', clId: cl.id } };
@@ -1152,37 +1249,37 @@ function assignAct(u, row, turn, a, value = '', shared = false) {
  *  service as the page's route in the engine's transaction, read back, with Undo where the action has one. A tap that
  *  would not work changes nothing and the card says why. An assign action (target: its card is the Assign card) takes
  *  who and when from the tap, as assignAct does. */
-function actionAct(u, row, turn, a, value) {
+async function actionAct(u, row, turn, a, value) {
   let p = turn.note.action;
   if (!p || p.state !== 'open') return { ok: false, code: 'notFound' };
-  if (a === 'actionNo') return cancelCard(u, row, turn, 'action');
+  if (a === 'actionNo') return await cancelCard(u, row, turn, 'action');
   if (AC.isTarget(p)) {
-    const tap = CA.readTap(value, { students: p.data.students, due: p.data.due }), c = tapClass(u, p, tap.classId);
+    const tap = CA.readTap(value, { students: p.data.students, due: p.data.due }), c = await tapClass(u, p, tap.classId);
     if (!c) return { ok: false, code: 'notFound' };
-    const who = CA.checkTap(c, tap); if (!who.ok) return { ok: false, code: who.code };
+    const who = await CA.checkTap(c, tap); if (!who.ok) return { ok: false, code: who.code };
     p = { ...p, data: { ...p.data, classId: c.id, students: who.students, due: who.due, who: whoOf(who, who.due) } };
-    const tried = AC.tryRun(u, p);
+    const tried = await AC.tryRun(u, p);
     if (!tried.ok) return { ok: false, code: ['alreadyAssigned', 'badDate', 'notInClass'].includes(tried.code) ? tried.code : 'notAssigned' };
     value = '';
   }
   if (!allow(`act-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
-  const tried = AC.tryAction(u, p, value);
+  const tried = await AC.tryAction(u, p, value);
   if (tried.fail === 'needText' || tried.fail === 'liveSetup') return { ok: false, code: tried.fail };
-  if (tried.fail) return markNote(u, row, turn.id, { ...turn.note, action: { ...p, state: 'failed', why: tried.fail, ...(tried.count ? { count: tried.count } : {}) } });
-  const finish = sent => { const r = C.addTurn(u, SURFACE, KEY, {
+  if (tried.fail) return await markNote(u, row, turn.id, { ...turn.note, action: { ...p, state: 'failed', why: tried.fail, ...(tried.count ? { count: tried.count } : {}) } });
+  const finish = async sent => { const r = await C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, action: { ...p, state: 'done' } } } }, text: '',
-    apply: () => {
-      const r = AC.runAction(u, p, value, sent);
-      audit(u.id, 'companion.action', (p.data && p.data.classId) || '', { action: p.action, ok: !r.code });
+    apply: async () => {
+      const r = await AC.runAction(u, p, value, sent);
+      await audit(u.id, 'companion.action', (p.data && p.data.classId) || '', { action: p.action, ok: !r.code });
       return r;
     },
-  }); return AC.isTarget(p) ? dropDone(u, turn, 'action', r) : r; };
+  }); return AC.isTarget(p) ? await dropDone(u, turn, 'action', r) : r; };
   // An action that posts outside the site (Google Classroom): the call is made now, awaited, and only then is the change
   // written and read back; a call that did not work leaves the card "Not done" and nothing is changed here.
   if (AC.sends(p)) {
-    return AC.sendAction(u, p).then(s => (s.ok ? finish(s.sent) : markNote(u, row, turn.id, { ...turn.note, action: { ...p, state: 'failed', why: 'other' } })));
+    return AC.sendAction(u, p).then(async s => (s.ok ? await finish(s.sent) : await markNote(u, row, turn.id, { ...turn.note, action: { ...p, state: 'failed', why: 'other' } })));
   }
-  return finish();
+  return await finish();
 }
 /** Host live in an activity card's Open in Hub (docs/decisions.md "Chat: live setup in the chat (1 Dec 2026)"): the live
  *  setup card for that activity at once, without another answer, as doAction hostLive would plan it (the same checks);
@@ -1194,51 +1291,51 @@ async function hostLiveCard(u, row, turn, value) {
   const card = (turn.note.cards || []).find(c => c.kind === 'game' && (c.gameId === gameId || c.liveGameId === gameId || String(c.host || '').endsWith(`game=${gameId}`)));
   if (!gameId || !card) return { ok: false, code: 'notFound' };
   if (!allow(`act-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
-  const page = classId && S.getClass(classId) ? { type: 'class', classId } : { type: 'other' };
-  const ctx = { user: u, page, lang, names: studentNames(u), seen: new Map(), out: {}, meta: {}, who: chatWho(u, row), text: '', links: new Set(), history: parse(row.turns, []) };
+  const page = classId && (await S.getClass(classId)) ? { type: 'class', classId } : { type: 'other' };
+  const ctx = { user: u, page, lang, names: await studentNames(u), seen: new Map(), out: {}, meta: {}, who: await chatWho(u, row), text: '', links: new Set(), history: parse(row.turns, []) };
   const r = await AC.planAction(u, ctx, 'hostLive', { gameId });
-  audit(u.id, 'companion.live.card', classId, { ok: !!r.plan });
-  if (!r.plan) return C.addTurn(u, SURFACE, KEY, { text: tFor(lang)('js.companion.act.live.setup.cannot'), apply: () => ({}) });
-  return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { action: r.plan } }) });
+  await audit(u.id, 'companion.live.card', classId, { ok: !!r.plan });
+  if (!r.plan) return await C.addTurn(u, SURFACE, KEY, { text: tFor(lang)('js.companion.act.live.setup.cannot'), apply: () => ({}) });
+  return await C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { action: r.plan } }) });
 }
 /** Undo: the assignment comes off the class (lessons.js unassign; students' work is kept). */
-function undoAssign(u, data) {
-  const cl = q.get('SELECT removed_at FROM class_lessons WHERE id=?', String(data.clId || ''));
+async function undoAssign(u, data) {
+  const cl = await qa.get('SELECT removed_at FROM class_lessons WHERE id=?', String(data.clId || ''));
   if (!cl || cl.removed_at) return { ok: true, skipped: 1 };
-  const r = LES.unassign(u, data.clId);
+  const r = await LES.unassign(u, data.clId);
   return r.ok ? { ok: true, skipped: 0 } : { ok: false, code: 'notFound' };
 }
 /** Create on the card: made now, as My classes' New class makes it, with Undo (delete while it has no students) and a
  *  Go there card for its dashboard. */
-function createAct(u, row, turn, a) {
+async function createAct(u, row, turn, a) {
   const p = turn.note.classNew;
   if (!p || p.state !== 'open') return { ok: false, code: 'notFound' };
-  if (a === 'createNo') return markNote(u, row, turn.id, { ...turn.note, classNew: { ...p, state: 'declined' } });
-  if (!S.canCreateClass(u, p.schoolId)) return markNote(u, row, turn.id, { ...turn.note, classNew: { ...p, state: 'denied' } });
+  if (a === 'createNo') return await markNote(u, row, turn.id, { ...turn.note, classNew: { ...p, state: 'declined' } });
+  if (!(await S.canCreateClass(u, p.schoolId))) return await markNote(u, row, turn.id, { ...turn.note, classNew: { ...p, state: 'denied' } });
   if (!allow(`class-new:${u.id}`, 60, 3600e3)) return { ok: false, code: 'slow' };
-  return C.addTurn(u, SURFACE, KEY, {
+  return await C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, classNew: { ...p, state: 'created' } } } }, text: '',
-    apply: () => {
-      const r = S.createClass(u, p.schoolId, { name: p.name, grade: p.grade });
+    apply: async () => {
+      const r = await S.createClass(u, p.schoolId, { name: p.name, grade: p.grade });
       if (!r.ok) return { code: r.code === 'className' ? 'error' : r.code };
       // Checked work: the class read back as saved (in the school asked for, with this teacher on it) before the card
       // says it was made; its name and grade on the card are the saved ones (the name filter may have changed them).
-      const back = S.getClass(r.class.id);
-      if (!back || back.school_id !== p.schoolId || !S.classesOf(u.id, 'teacher').some(x => x.id === back.id)) return { code: 'error' };
-      audit(u.id, 'companion.class.create', back.id, { school: p.schoolId });
-      const t = navTarget(u, 'dashboard', back.id);
-      return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'class', classId: back.id, name: back.name, grade: back.grade || '' }, undo: { kind: 'class', classId: back.id }, ...(t ? { note: { nav: { ...navNote(t, ''), open: true } } } : {}) };
+      const back = await S.getClass(r.class.id);
+      if (!back || back.school_id !== p.schoolId || !(await S.classesOf(u.id, 'teacher')).some(x => x.id === back.id)) return { code: 'error' };
+      await audit(u.id, 'companion.class.create', back.id, { school: p.schoolId });
+      const t = await navTarget(u, 'dashboard', back.id);
+      return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'class', classId: back.id, name: back.name, grade: back.grade || '' }, undo: { kind: 'class', classId: back.id }, ...(t ? { note: { nav: { ...(await navNote(t, '')), open: true } } } : {}) };
     },
   });
 }
 /** Undo a class Oomba made: deleted while no student was ever in it (as My classes' Delete); otherwise it stays. */
-export function undoClass(u, data) {
-  const c = S.getClass(data.classId);
-  if (!c || !S.canManageClass(u, c)) return { ok: false, code: 'notFound' };
-  if (S.everHadStudents(c.id)) return { ok: false, code: 'classHasStudents' };
-  const r = S.deleteClass(u, c.id);
+export async function undoClass(u, data) {
+  const c = await S.getClass(data.classId);
+  if (!c || !(await S.canManageClass(u, c))) return { ok: false, code: 'notFound' };
+  if (await S.everHadStudents(c.id)) return { ok: false, code: 'classHasStudents' };
+  const r = await S.deleteClass(u, c.id);
   if (!r.ok) return { ok: false, code: r.code };
-  audit(u.id, 'companion.class.undo', c.id, {});
+  await audit(u.id, 'companion.class.undo', c.id, {});
   return { ok: true, skipped: 0 };
 }
 export const PAGE_TOOLS = Object.freeze({
@@ -1269,31 +1366,37 @@ export const PLAN_TOOLS = Object.freeze([
 ]);
 export const PLAN_TOOL_NAMES = Object.freeze(PLAN_TOOLS.map(x => x.name));
 /** The newest plan card in this teacher's chat for a class (the draft a change is made to), or null. */
-export function latestPlan(u, classId, row = chatRow(u)) {
+export async function latestPlan(u, classId, row) {
+  if (row === undefined)
+    row = await chatRow(u);
+
   const turns = row ? parse(row.turns, []) || [] : [];
   for (let k = turns.length - 1; k >= 0; k--) { const p = turns[k].note && turns[k].note.plan; if (p && p.classId === classId && p.plan) return p; }
   return null;
 }
 /** The newest week card in this teacher's chat for a class (the week a change is made to), or null. */
-export function latestWeek(u, classId, row = chatRow(u)) {
+export async function latestWeek(u, classId, row) {
+  if (row === undefined)
+    row = await chatRow(u);
+
   const turns = row ? parse(row.turns, []) || [] : [];
   for (let k = turns.length - 1; k >= 0; k--) { const w = turns[k].note && turns[k].note.week; if (w && w.classId === classId && w.week) return w; }
   return null;
 }
 /** The tools for a page: the general ones and, on a worksheet or board, that page's own. */
-export function toolsFor(page, u = null) {
+export async function toolsFor(page, u = null) {
   const base = page.type === 'homeroom' ? [...TOOLS, ...PLAN_TOOLS] : PAGE_TOOLS[page.type] ? [...TOOLS, PAGE_TOOLS[page.type]] : [...TOOLS];
   // The book maker's tools: teachers only (storybook.canMake), checked again when each one runs.
-  const all = u && SB.canMake(u) ? [...base, ...BOOK_TOOLS()] : base;
+  const all = u && (await SB.canMake(u)) ? [...base, ...BOOK_TOOLS()] : base;
   // The Builder in the chat (companion-build.js): startBuild builds here, and changeGame changes a game made here.
   // Boards, worksheets and tests in the chat (companion-tools.js): makeBoard and makeWorksheet start their cards, changeItem.
-  const made = u ? CT.toolsFor(u, CB.toolsFor(u, all)) : all;
+  const made = u ? await CT.toolsFor(u, await CB.toolsFor(u, all)) : all;
   // Reading fluency passages (companion-fluency.js): only for a class teacher or school admin the tool lets in
   // (mayWrite), never named otherwise.
-  const out = FL.mayWrite(u) ? [...made, FL.TOOL] : made;
+  const out = (await FL.mayWrite(u)) ? [...made, FL.TOOL] : made;
   // howTo names only the tasks this teacher has (a flagged-off tool, reading fluency, is never named)
-  const tasks = H.tasksFor(u);
-  return tasks.length === H.tasksFor(null).length ? out : out.map(x => (x.name === 'howTo' ? howToTool(tasks) : x));
+  const tasks = await H.tasksFor(u);
+  return tasks.length === (await H.tasksFor(null)).length ? out : out.map(x => (x.name === 'howTo' ? howToTool(tasks) : x));
 }
 function howToTool(tasks) { return { name: 'howTo', description: `How to do something on Oomba Academy that you cannot do yourself: the real steps, with links to the teacher's own pages and the buttons' real names. Show the steps as a numbered list exactly as given (links and bold kept; translate the plain words only). Tasks: ${tasks.join(', ')}.`, input_schema: { type: 'object', required: ['task'], properties: { task: { type: 'string', enum: tasks } } } }; }
 /** The book tools (companion-book.js), built when asked for. */
@@ -1323,9 +1426,9 @@ export const HUB_WINDOWS_LINE = 'Hub windows (this teacher has them, and they re
  *  writes passages (docs/decisions.md "Reading fluency: the chat writes passages (2 Dec 2026)"). */
 export const FLUENCY_WRITE_LINE = 'Reading fluency passages written by you: when the teacher asks for a new passage at a level (on their scale, or another scale) or a grade, with a topic and fiction or nonfiction if they say, call makeFluencyPassage. The app writes an original passage (whole sentences, plain US English, no digits, familiar names, right for children, a safety check), measures its level from the text the way the starters are levelled (an estimate, never the writer\'s claim), writes it once more when it is more than one level off, and saves it to the teacher\'s own passages, private to them (never another teacher\'s, never a starter), grouped by its level on the page, to edit or remove like any of their passages. Its card shows the title, the word count, the measured level and a preview, with Open in Reading fluency (the page with that passage picked) and Edit; there is no Assign (the teacher runs the check). A passage is never written for a named student: no student\'s name goes in it or its title.';
 /** What explainOomba says to this teacher: Grammar Lab and reading fluency named only where they let them in. */
-export const explainFor = u => {
+export const explainFor = async u => {
   const gl = CM.mayGrammar(u);
-  return EXPLAIN.replace('<<GL>>', gl ? ', Grammar Lab (K-12 grammar and writing)' : '') + (gl ? `\n${GRAMMAR_LAB_LINE}` : '') + (u && fluencyFor(u) ? `\n${FLUENCY_LINE}` : '') + (u && hubWindowsFor(u) ? `\n${HUB_WINDOWS_LINE}` : '') + (FL.mayWrite(u) ? `\n${FLUENCY_WRITE_LINE}` : '');
+  return EXPLAIN.replace('<<GL>>', gl ? ', Grammar Lab (K-12 grammar and writing)' : '') + (gl ? `\n${GRAMMAR_LAB_LINE}` : '') + (u && (await fluencyFor(u)) ? `\n${FLUENCY_LINE}` : '') + (u && hubWindowsFor(u) ? `\n${HUB_WINDOWS_LINE}` : '') + ((await FL.mayWrite(u)) ? `\n${FLUENCY_WRITE_LINE}` : '');
 };
 
 /** Two editWorksheet calls in one answer, written as one change (one Undo): the second's numbers are the worksheet's
@@ -1343,18 +1446,18 @@ export async function runTool(name, input, ctx) {
   const i = input && typeof input === 'object' ? input : {};
   const u = ctx.user, t = tFor(ctx.lang);
   switch (name) {
-    case 'explainOomba': return { result: { text: explainFor(u) }, step: { k: 'explain' } };
+    case 'explainOomba': return { result: { text: await explainFor(u) }, step: { k: 'explain' } };
     case 'getPageContext': {
-      const r = pageContext(u, ctx.page, { lang: ctx.lang, names: ctx.names });
-      if (ctx.page.type === 'figures-sheet') { const w = F.ownWorksheet(u, ctx.page.sheetId); if (w) r.worksheet = FC.sheetContext(u, w); }
+      const r = await pageContext(u, ctx.page, { lang: ctx.lang, names: ctx.names });
+      if (ctx.page.type === 'figures-sheet') { const w = await F.ownWorksheet(u, ctx.page.sheetId); if (w) r.worksheet = await FC.sheetContext(u, w); }
       if (ctx.page.type === 'manip' && ctx.page.board) r.board = { tool: ctx.page.board.tool, title: ctx.page.board.title, ...ctx.page.board.board };
       if (ctx.page.type === 'homeroom') {
-        const c = S.getClass(ctx.page.classId), d = latestPlan(u, c.id), w = latestWeek(u, c.id);
-        r.homeroom = HP.aiContext(u, c, { lang: ctx.lang, draft: d && d.plan });
+        const c = await S.getClass(ctx.page.classId), d = await latestPlan(u, c.id), w = await latestWeek(u, c.id);
+        r.homeroom = await HP.aiContext(u, c, { lang: ctx.lang, draft: d && d.plan });
         // week plans: this school week's dates and, when there is one, the week on the newest card
-        const wk = HW.weekOf(c);
+        const wk = await HW.weekOf(c);
         r.homeroom.schoolWeek = { thisWeek: wk.start, today: wk.today, days: wk.days.map(x => HW.dayName(x, 'en', true)) };
-        if (w) r.homeroom.weekOnCard = HW.readBackWeek(u, c, w.week, ctx.lang);
+        if (w) r.homeroom.weekOnCard = await HW.readBackWeek(u, c, w.week, ctx.lang);
         return { result: r, step: { k: 'page', n: 0 } };
       }
       if (ctx.page.type === 'manip-live') r.liveRoom = { tool: ctx.page.tool, note: 'The live room is running: Oomba does not change the room\'s boards.' };
@@ -1362,7 +1465,7 @@ export async function runTool(name, input, ctx) {
       return { result: r, step: { k: r.dashboard ? 'dash' : 'page', n: r.dashboard ? r.dashboard.widgets.length : 0, q: r.dashboard ? r.dashboard.name : '' } };
     }
     case 'searchGames': {
-      const list = searchGames(i, u);
+      const list = await searchGames(i, u);
       // (a card marker with the live version's id is the same one card)
       for (const g of list) { const it = { kind: 'game', ...g }; ctx.seen.set(`game:${g.id}`, it); if (g.liveId) ctx.seen.set(`game:${g.liveId}`, it); }
       ctx.lastList = list.map(g => `game:${g.id}`);
@@ -1371,8 +1474,8 @@ export async function runTool(name, input, ctx) {
       const gl = CM.mayGrammar(u) && String(i.topic || '').trim() ? await glFound(u, String(i.topic), ctx, i.grade) : [];
       // The teacher's own saved activities and this class's assignments of these games, by topic, game and grade (the
       // recheck on staging 1a767ee: "no saved telling-time sets of yours" while "Recheck clocks set" was on 4R's page).
-      const slugs = [...new Set([...list.map(g => g.id), ...setGamesFor(`${i.topic || ''} ${i.subject || ''}`)])];
-      const mine = ownSetsFor(u, ctx, slugs, gradesAsked(ctx, i.grade)), here = classAssignedFor(u, ctx, slugs);
+      const slugs = [...new Set([...list.map(g => g.id), ...(await setGamesFor(`${i.topic || ''} ${i.subject || ''}`))])];
+      const mine = await ownSetsFor(u, ctx, slugs, await gradesAsked(ctx, i.grade)), here = await classAssignedFor(u, ctx, slugs);
       const ownNote = mine.length || here.length ? 'yourActivities are the teacher\'s own saved sets of these activities for these grades, and assignedToThisClass what the class open now already has assigned of them: name them first in a recommendation (assign a saved activity with assign kind "game", its id and set; say when the class already has one). Never say the teacher has none of their own when these list some.' : '';
       return { result: { games: list.map(({ gameId, ...g }) => g), ...(mine.length ? { yourActivities: mine } : {}), ...(here.length ? { assignedToThisClass: here } : {}), ...(ownNote ? { ownNote } : {}), ...(gl.length ? { grammarLab: gl.map(x => ({ id: glId(x), what: x.what, title: x.title, band: x.band })), grammarLabNote: 'Grammar Lab fits too: offer the unit or topic for the class\'s grade band. To assign it, call assign with kind "grammar" and its id.' } : {}) }, step: { k: 'games', n: list.length, q: [i.grade ? `grade ${i.grade}` : '', i.topic || i.subject || '', i.standard || ''].filter(Boolean).join(' · ').slice(0, 60) } };
     }
@@ -1389,14 +1492,14 @@ export async function runTool(name, input, ctx) {
       return { result: r, step: { k: 'lessons', n: r.lessons.length + r.figures.length + r.layouts.length, q: String(i.topic || '').slice(0, 40) } };
     }
     case 'proposeDashboardChange': {
-      const r = proposalOf(u, ctx.page, i, t);
+      const r = await proposalOf(u, ctx.page, i, t);
       if (r.error) return { result: { error: r.error }, step: { k: 'dashNo' } };
       ctx.out.proposal = r.proposal;
       return { result: { proposalId: r.proposal.id, waitingForTeacher: true, changes: r.proposal.lines.map(l => ({ op: l.op, type: l.type, settings: l.settings })), notes: r.notes }, step: { k: 'propose', n: r.proposal.ops.length } };
     }
     case 'startBuild': {
-      if (CB.on(u)) return CB.startTool(i, ctx);
-      const r = handoffOf(u, ctx.page, i);
+      if (await CB.on(u)) return await CB.startTool(i, ctx);
+      const r = await handoffOf(u, ctx.page, i);
       if (r.error) return { result: { error: r.error }, step: { k: 'briefNo' } };
       ctx.out.handoff = r.handoff;
       return { result: { handoffId: r.handoff.id, waitingForTeacher: true }, step: { k: 'brief', q: r.handoff.tool } };
@@ -1409,14 +1512,14 @@ export async function runTool(name, input, ctx) {
     }
     case 'givePoint': {
       if (ctx.out.figures || ctx.out.pick || (ctx.out.points || []).length >= MAX_POINTS_PER_ANSWER) return { result: { error: 'Not in this answer: ask the teacher to send that point in a new message. Nothing was given.' }, step: { k: 'pointNo' } };
-      const r = pointPlan(u, ctx, i);
+      const r = await pointPlan(u, ctx, i);
       if (r.error) return { result: { error: r.error }, step: { k: 'pointNo' } };
       // The owner's live audit: an empty class is said at once, before any choice card, with how to add students.
       const pcid = r.give ? r.give.classId : r.pick && r.pick.classId;
-      if (pcid && !D.studentsOf(S.getClass(pcid)).length) {
-        const pc0 = S.getClass(pcid), help = H.howTo(u, 'add-students', { page: { type: 'class', classId: pcid }, lang: ctx.lang });
+      if (pcid && !(await D.studentsOf(await S.getClass(pcid))).length) {
+        const pc0 = await S.getClass(pcid), help = await H.howTo(u, 'add-students', { page: { type: 'class', classId: pcid }, lang: ctx.lang });
         useHelp(ctx, help);
-        lead(ctx, t('js.companion.pts.empty', { name: cleanText(u, pc0.name, ctx.names) }), 'empty');
+        lead(ctx, t('js.companion.pts.empty', { name: await cleanText(u, pc0.name, ctx.names) }), 'empty');
         return { result: { given: 0, error: 'The class has no students yet, so no point can be given. The app already said so in its own line above your answer: do not repeat or rephrase it. Add the steps to add students as a numbered list, links kept.', steps: (help.steps || []).map((x, k) => `${k + 1}. ${x}`) }, step: { k: 'pointEmpty' } };
       }
       // N points: the dashboard gives one point at a time, said first in the app's words (never 10 silently made 1).
@@ -1428,17 +1531,17 @@ export async function runTool(name, input, ctx) {
       if (!allow(`dash-points:${u.id}`, POINTS_PER_HOUR, 3600e3)) return { result: { error: 'Too many points this hour. Nothing was given.' }, step: { k: 'pointNo' } };
       // Checked before the AI answers (verify-change.js): the award written in a dry run and read back. A point that
       // could not be given now is never reported as given; the real award is written with the answer and counted again.
-      const pc = S.getClass(r.give.classId);
-      const dry = VC.dryRun(() => (mayPoint(u, pc) ? D.pointsAction(u, pc, { action: 'award', user: r.give.user || 'class', reason: r.give.reason }) : { error: 'notAllowed' }));
+      const pc = await S.getClass(r.give.classId);
+      const dry = await VC.dryRunAsync(async () => ((await mayPoint(u, pc)) ? await D.pointsAction(u, pc, { action: 'award', user: r.give.user || 'class', reason: r.give.reason }) : { error: 'notAllowed' }));
       if (!dry || dry.error || !dry.award) return { result: { landed: [], notLanded: [{ why: dry && dry.error === 'nobody' ? 'the class has no students yet' : 'the class or student is not there for points' }], note: `Nothing was given. ${VC.NOTE}` }, step: { k: 'pointNo' } };
       (ctx.out.points ||= []).push(r.give);
       const note = r.give.user === 'class' ? 'The whole class gets one point (checked: it can be given), saved with your answer.' : 'One student (not the whole class) gets the point (checked: it can be given), saved with your answer: speak of one student, not of everyone.';
       return { result: { landed: [{ to: r.give.user === 'class' ? 'the whole class' : 'one student', reason: r.give.reason }], notLanded: [], note: `${note} The card in the chat shows who got it, with Undo; if it did not land after all, the app says so under your answer. In your answer, never write a name or a placeholder like [student 1].` }, step: { k: 'point', n: ctx.out.points.length } };
     }
     case 'findMyPages': {
-      const kinds = i.kind && NAV_TYPES.includes(i.kind) ? [i.kind] : ['dashboard', ...(HR.canUse(u) ? ['homeroom'] : []), 'figures-sheet', 'manip', ...(SB.canMake(u) ? ['book'] : [])];
+      const kinds = i.kind && NAV_TYPES.includes(i.kind) ? [i.kind] : ['dashboard', ...((await HR.canUse(u)) ? ['homeroom'] : []), 'figures-sheet', 'manip', ...((await SB.canMake(u)) ? ['book'] : [])];
       const out = {};
-      for (const k of kinds) out[k] = navTargets(u, k, ctx.names).slice(0, 20).map(({ pageType, ...x }) => x);
+      for (const k of kinds) out[k] = (await navTargets(u, k, ctx.names)).slice(0, 20).map(({ pageType, ...x }) => x);
       return { result: out, step: { k: 'places' } };
     }
     case 'proposeNavigation': {
@@ -1446,51 +1549,57 @@ export async function runTool(name, input, ctx) {
       // (an internal slip of the AI, not a page the teacher asked for: no "Couldn't find that page" step; chat audit 7b)
       if (!type) return { result: { error: 'Unknown kind of page.' }, step: null };
       // (the teacher's own words when the AI gave none: shown on the card, and cleaned again when they are sent there)
-      const request = clip(typeof i.request === 'string' && i.request.trim() ? cleanText(u, i.request, ctx.names) : ctx.said || ctx.text || '', 1000).replace(/\s+/g, ' ').trim();
+      const request = clip(typeof i.request === 'string' && i.request.trim() ? await cleanText(u, i.request, ctx.names) : ctx.said || ctx.text || '', 1000).replace(/\s+/g, ' ').trim();
       if (request.length < 2) return { result: { error: 'Say what to do there.' }, step: null };
-      const one = i.id ? navTarget(u, type, i.id, ctx.names) : null;
-      const all = one ? [one] : navTargets(u, type, ctx.names);
+      const one = i.id ? await navTarget(u, type, i.id, ctx.names) : null;
+      const all = one ? [one] : await navTargets(u, type, ctx.names);
       if (!all.length) return { result: { error: 'The teacher has no such page of their own.' }, step: { k: 'navNo' } };
-      const pick = all.length === 1 ? navTarget(u, type, all[0].id, ctx.names) : null;
+      const pick = all.length === 1 ? await navTarget(u, type, all[0].id, ctx.names) : null;
       // Already there (a class's Progress answered on that class's page, chat audit 7b): nothing failed, no step.
       if (pick && samePage(pick.page, ctx.page)) return { result: { error: 'The teacher is on that page already: do it here.' }, step: null };
-      if (pick) { ctx.out.nav = navNote(pick, request, u); return { result: { offered: true, page: pick.name, note: 'The teacher sees Go there / Not now. Say in one short sentence that you will do it there.' }, step: { k: 'nav' } }; }
+      if (pick) { ctx.out.nav = await navNote(pick, request, u); return { result: { offered: true, page: pick.name, note: 'The teacher sees Go there / Not now. Say in one short sentence that you will do it there.' }, step: { k: 'nav' } }; }
       // Several fit: the teacher picks first; each option carries its target, so the tap goes straight to Go there.
-      ctx.out.ask = { id: uid(10), kind: type, question: '', options: all.slice(0, NAV_MAX).map(t => ({ label: shownName(u, type, t.id) || t.name || t.id, sub: t.grade ? `grade ${t.grade}` : '', nav: { pageType: type, id: t.id } })), request, state: 'open' };
-      return { result: { askedWhich: true, options: ctx.out.ask.options.map(o => titleText(u, o.label, ctx.names)), note: 'The teacher sees a choice card. Ask which one in one short sentence.' }, step: { k: 'which' } };
+      ctx.out.ask = { id: uid(10), kind: type, question: '', options: await Promise.all(all.slice(0, NAV_MAX).map(async t => ({
+        label: (await shownName(u, type, t.id)) || t.name || t.id,
+        sub: t.grade ? `grade ${t.grade}` : '',
+        nav: { pageType: type, id: t.id }
+      }))), request, state: 'open' };
+      return { result: { askedWhich: true, options: await Promise.all(ctx.out.ask.options.map(async o => await titleText(u, o.label, ctx.names))), note: 'The teacher sees a choice card. Ask which one in one short sentence.' }, step: { k: 'which' } };
     }
     case 'askChoice': {
       // The card always ends with its own "Something else" (askHtml), so an option that says the same is dropped:
       // the owner saw it twice (23 Nov 2026, "make sure this doesn't happen").
-      const opts = (Array.isArray(i.options) ? i.options : []).map(o => clip(cleanText(u, String(o || ''), ctx.names), 80).trim()).filter(Boolean).filter(o => !isOtherOption(o)).filter((o, k, a) => a.indexOf(o) === k).slice(0, 5);
+      const opts = (await Promise.all(
+        (Array.isArray(i.options) ? i.options : []).map(async o => clip(await cleanText(u, String(o || ''), ctx.names), 80).trim())
+      )).filter(Boolean).filter(o => !isOtherOption(o)).filter((o, k, a) => a.indexOf(o) === k).slice(0, 5);
       if (opts.length < 2) return { result: { error: 'Give 2 to 5 options.' }, step: { k: 'askNo' } };
       if (ctx.out.ask && ctx.out.ask.intent) return { result: { shown: true, note: 'A card already asks this: do not repeat its options in words. Ask in one short sentence.' }, step: null };
       // The teacher's own saved activities offered: the app's own set card (setChoice), with its own words on each one.
-      const sets = !ctx.out.ask && !ctx.out.assign ? setChoice(ctx, opts) : null;
+      const sets = !ctx.out.ask && !ctx.out.assign ? await setChoice(ctx, opts) : null;
       if (sets) { ctx.out.ask = sets; return { result: { shown: true, askedWhich: true, note: 'The app shows its own card of these saved activities, with the grades each is made for and which ones this class already has; a tap gives that one\'s Assign card. Ask which one in one short sentence; do not repeat the titles. Nothing is assigned yet.' }, step: { k: 'assignPick', n: sets.options.length } }; }
       // The request it answers and its page go with the card: a tap after other turns is answered against this request.
-      ctx.out.ask = { id: uid(10), question: clip(cleanText(u, String(i.question || ''), ctx.names), 200), options: opts.map(label => ({ label })), request: clip(ctx.text || '', 1000), page: ctx.page, lang: ctx.lang || 'en', state: 'open' };
+      ctx.out.ask = { id: uid(10), question: clip(await cleanText(u, String(i.question || ''), ctx.names), 200), options: opts.map(label => ({ label })), request: clip(ctx.text || '', 1000), page: ctx.page, lang: ctx.lang || 'en', state: 'open' };
       return { result: { shown: true, note: 'Do not repeat the options in words; the card shows them. Ask the question in one short sentence.' }, step: null };
     }
     case 'howTo': {
-      const r = H.howTo(u, String(i.task || ''), { page: ctx.page, lang: ctx.lang });
+      const r = await H.howTo(u, String(i.task || ''), { page: ctx.page, lang: ctx.lang });
       if (r.error) return { result: { error: r.error }, step: { k: 'howNo' } };
       useHelp(ctx, r);
       return { result: { title: r.title, steps: r.steps.map((x, k) => `${k + 1}. ${x}`), ...(r.go ? { go: r.go, note: 'One page covers it: you may also call proposeNavigation with this pageType and id.' } : {}), ...(r.action === 'createClass' && !r.noSchool && !r.denied ? { note: 'You can make the class yourself with createClass.' } : {}), ...(r.action === 'assign' ? { note: 'You can assign it yourself: find the activity or book (searchGames, searchBooks), then call assign; the teacher taps Assign on the card. Offer that first, and give these steps only if they want to do it by hand.' } : {}), ...(r.action && AC.actionIds().includes(r.action) ? { note: `You can do this yourself with doAction ${r.action}${r.action === 'addStudents' ? ' (the teacher types the names on the card, never in the chat)' : ''}: the teacher taps Do it on the card. Offer that first, and give these steps only if they want to do it by hand.` } : {}) }, step: { k: 'howto' } };
     }
     case 'assign': {
       if (ctx.out.assign || ctx.out.ask) return { result: { error: 'One assignment per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'assignNo' } };
-      const r = assignPlan(u, ctx, i);
+      const r = await assignPlan(u, ctx, i);
       if (r.error) return { result: { error: r.error }, step: { k: 'assignNo' } };
       if (r.ask) { ctx.out.ask = r.ask; return { result: { askedWhich: true, note: 'The teacher picks the class on the card. Ask in one short sentence; nothing is assigned yet.' }, step: { k: 'which' } }; }
       if (r.offer) {
         // Chat audit 7b: the card is the app's own, with what it is for (intent), so a tap on it, however many turns
         // later, gives this game's Assign card for the activity picked (askPick), never a guess from the newest message.
-        ctx.out.ask = setAsk(ctx, r.offer, i);
+        ctx.out.ask = await setAsk(ctx, r.offer, i);
         return { result: { assigned: false, askedWhich: true, game: r.offer.game, activities: r.offer.activities.map(({ shown, ...a }) => a), note: `${r.offer.game} is assigned with one of the teacher's own saved activities: the teacher picks one on a card and gets its Assign card. Ask which one in one short sentence; do not call askChoice and do not repeat the titles. Nothing is assigned yet.` }, step: { k: 'assignPick', n: r.offer.activities.length } };
       }
       ctx.out.assign = r.plan;
-      return { result: { waitingForTeacher: true, checked: true, title: titleText(u, r.plan.title, ctx.names), className: cleanText(u, r.plan.className, ctx.names), classGrade: (S.getClass(r.plan.classId) || {}).grade || 'not set', students: r.plan.students.length ? `${r.plan.students.length} students` : 'the whole class', due: r.plan.due || null, ...(r.plan.share ? { sharesFirst: 'The activity is not shared with that class yet: Assign on the card shares it with that class only (never public), then assigns it.' } : {}), note: 'Checked: this can be assigned. Nothing is assigned yet: the teacher sees Assign and Not now on a card. Say so in one short sentence, never that it is assigned. Say who it suits only from classGrade (this class\'s own grade), never from another class.' }, step: { k: 'assign', q: clip(r.plan.title, 40) } };
+      return { result: { waitingForTeacher: true, checked: true, title: await titleText(u, r.plan.title, ctx.names), className: await cleanText(u, r.plan.className, ctx.names), classGrade: ((await S.getClass(r.plan.classId)) || {}).grade || 'not set', students: r.plan.students.length ? `${r.plan.students.length} students` : 'the whole class', due: r.plan.due || null, ...(r.plan.share ? { sharesFirst: 'The activity is not shared with that class yet: Assign on the card shares it with that class only (never public), then assigns it.' } : {}), note: 'Checked: this can be assigned. Nothing is assigned yet: the teacher sees Assign and Not now on a card. Say so in one short sentence, never that it is assigned. Say who it suits only from classGrade (this class\'s own grade), never from another class.' }, step: { k: 'assign', q: clip(r.plan.title, 40) } };
     }
     // Oomba does it (services/companion-actions/): checked like the page's own route and in a dry run; a card, and
     // nothing changes until the teacher taps Do it. One action per answer.
@@ -1498,14 +1607,16 @@ export async function runTool(name, input, ctx) {
       if (ctx.out.action || ctx.out.ask) return { result: { error: 'One action per answer: ask the teacher to send the next one in a new message. Nothing was changed.' }, step: { k: 'actionNo' } };
       const r = await AC.planAction(u, ctx, i.action, i.params);
       if (r.error) return { result: { error: r.error }, step: { k: 'actionNo' } };
-      if (r.ask) { ctx.out.ask = r.ask; return { result: { askedWhich: true, note: r.ask.edit ? `More than one fits: ${r.ask.options.map(o => `"${titleText(u, o.label, ctx.names)}"`).join(', ')}. The teacher picks which one on the card, then sees what will change. Ask in one short sentence; nothing is done yet.` : 'The teacher picks the class on the card. Ask in one short sentence; nothing is done yet.' }, step: { k: 'which' } }; }
+      if (r.ask) { ctx.out.ask = r.ask; return { result: { askedWhich: true, note: r.ask.edit ? `More than one fits: ${(await Promise.all(
+        r.ask.options.map(async o => `"${await titleText(u, o.label, ctx.names)}"`)
+      )).join(', ')}. The teacher picks which one on the card, then sees what will change. Ask in one short sentence; nothing is done yet.` : 'The teacher picks the class on the card. Ask in one short sentence; nothing is done yet.' }, step: { k: 'which' } }; }
       ctx.out.action = r.plan;
       return { result: { waitingForTeacher: true, checked: true, action: r.plan.action, what: r.ai, note: 'Checked: this can be done. Nothing is done yet: the teacher taps Do it on the card. Say so in one short sentence, never that it is done.' }, step: { k: 'action', q: r.plan.action } };
     }
     case 'createClass': {
-      const r = classPlan(u, ctx, i);
+      const r = await classPlan(u, ctx, i);
       if (r.error) {
-        const help = H.howTo(u, 'create-class', { page: ctx.page, lang: ctx.lang });
+        const help = await H.howTo(u, 'create-class', { page: ctx.page, lang: ctx.lang });
         useHelp(ctx, help);
         return { result: { error: r.error, steps: (help.steps || []).map((x, k) => `${k + 1}. ${x}`), note: 'Give these steps as a numbered list, links kept.' }, step: { k: 'classNo' } };
       }
@@ -1515,7 +1626,7 @@ export async function runTool(name, input, ctx) {
     }
     case 'editWorksheet': {
       if (ctx.out.points || ctx.out.pick) return { result: { error: 'Change the worksheet in a new message, not with a point.' }, step: { k: 'editNo' } };
-      const w = ctx.page.type === 'figures-sheet' ? F.ownWorksheet(u, ctx.page.sheetId) : null;
+      const w = ctx.page.type === 'figures-sheet' ? await F.ownWorksheet(u, ctx.page.sheetId) : null;
       if (!w) return { result: { error: 'There is no worksheet open on this page.' }, step: { k: 'editNo' } };
       // Checked work (services/verify-change.js): the change is written in a dry run on top of this answer's earlier
       // changes, read back as the page shows it, and THAT is the result; the real write comes with the reply.
@@ -1523,22 +1634,22 @@ export async function runTool(name, input, ctx) {
       const calls = prev ? prev.calls + 1 : 1;
       const gate = formatGate(ctx);
       if (gate.out) return gate.out;
-      const r = VC.dryRun(() => {
-        if (prev) FC.applyPlan(u, w, prev.plan, { first: prev.first });
-        const items = F.itemsOf(w.id), before = FC.readBack(u, w);
+      const r = await VC.dryRunAsync(async () => {
+        if (prev) await FC.applyPlan(u, w, prev.plan, { first: prev.first });
+        const items = await F.itemsOf(w.id), before = await FC.readBack(u, w);
         let plan;
         try { plan = FC.readAnswer({ reply: 'ok', ...i }, w, items, { facts: gate.facts }); } catch { return { empty: true }; }
         if (!plan.ops.length && !plan.title && !plan.grade && !plan.units) return { plan, v: FC.verifyPlan(plan, null, before, before), back: before };
-        let a = FC.applyPlan(u, w, plan, { first: false });
+        let a = await FC.applyPlan(u, w, plan, { first: false });
         // The title follows the number lines' range when it names one (the owner's audit: "Number Line 0 to 10" stayed).
-        const nt = plan.title ? '' : FC.retitle(F.ownWorksheet(u, w.id).title, F.itemsOf(w.id));
-        if (nt) { plan.title = nt; const a2 = FC.applyPlan(u, w, { ops: [], title: nt, grade: '', units: '' }, { first: false }); if (a2.change) a = { ...a, change: { ...(a.change || {}), title: nt } }; }
-        const back = FC.readBack(u, w);
+        const nt = plan.title ? '' : FC.retitle((await F.ownWorksheet(u, w.id)).title, await F.itemsOf(w.id));
+        if (nt) { plan.title = nt; const a2 = await FC.applyPlan(u, w, { ops: [], title: nt, grade: '', units: '' }, { first: false }); if (a2.change) a = { ...a, change: { ...(a.change || {}), title: nt } }; }
+        const back = await FC.readBack(u, w);
         return { plan, v: FC.verifyPlan(plan, a, before, back), back };
       });
       if (r.empty) return { result: { error: 'Nothing to change: give edits.' }, step: { k: 'editNo' } };
       sayAll(ctx, r.v);
-      const first = prev ? prev.first : F.itemsOf(w.id).length === 0;
+      const first = prev ? prev.first : (await F.itemsOf(w.id)).length === 0;
       const merged = prev ? mergePlans(prev.plan, r.plan) : r.plan;
       if (r.v.nothing) {
         // Kept for the card (what did not land, and why); nothing new is written.
@@ -1546,7 +1657,7 @@ export async function runTool(name, input, ctx) {
         return { result: { ...FC.verifyResult(r.v, r.back), ...tellOf(r.v, ctx.lang), note: `Nothing on the worksheet changed. ${VC.NOTE} Say each reason under tellTeacher in one line, and offer what can be drawn (or call editWorksheet again now with data that can be drawn). Never put another question in its place.` }, step: { k: 'editNo' } };
       }
       // What the AI is told landed for the whole answer (every call so far), to compare with the real write.
-      const told = VC.dryRun(() => { const before = FC.readBack(u, w); const a = FC.applyPlan(u, w, merged, { first }); return FC.verifyPlan(merged, a, before, FC.readBack(u, w)); });
+      const told = await VC.dryRunAsync(async () => { const before = await FC.readBack(u, w); const a = await FC.applyPlan(u, w, merged, { first }); return FC.verifyPlan(merged, a, before, await FC.readBack(u, w)); });
       ctx.out.figures = { sheetId: w.id, plan: merged, first, calls, told };
       return { result: { ...FC.verifyResult(r.v, r.back), ...tellOf(r.v, ctx.lang), note: `${VC.NOTE} It is saved with your answer; the teacher can Undo it.` }, step: { k: 'edit', n: r.v.landed.length } };
     }
@@ -1568,129 +1679,135 @@ export async function runTool(name, input, ctx) {
     }
     // ---------------------------------------------------------------- the book maker (companion-book.js)
     case 'makeBook': {
-      if (!SB.canMake(u)) return { result: { error: 'Books are made by teachers only. Say kindly that the book maker is for teachers.' }, step: { k: 'bookNo' } };
+      if (!(await SB.canMake(u))) return { result: { error: 'Books are made by teachers only. Say kindly that the book maker is for teachers.' }, step: { k: 'bookNo' } };
       if (ctx.out.book || ctx.out.bookChange) return { result: { error: 'One book at a time: the card is already in the chat.' }, step: { k: 'bookNo' } };
-      const open = openDraft(u);
+      const open = await openDraft(u);
       ctx.out.book = { ...(await BK.fromInput(u, ctx, i, open ? open.d : null)), page: pageKey(ctx.page) };
       if (open) ctx.out.bookPrev = open.turn.id;
       return { result: { waitingForTeacher: true, asking: ctx.out.book.state, note: 'The teacher answers on the card in the chat, then checks exactly what will be sent and taps Make my book. Nothing is made before that. Say so in one short sentence; do not ask the card\'s questions yourself and do not repeat its options.' }, step: { k: 'book' } };
     }
     case 'findMyBooks': {
-      if (!SB.canMake(u)) return { result: { error: 'Books are made by teachers only.' }, step: { k: 'bookNo' } };
-      const list = BK.findBooks(u, String(i.words || '')).slice(0, 10);
-      return { result: { books: list.map(b => ({ id: b.id, title: cleanText(u, b.title, ctx.names) || '(untitled)', kind: b.kind === 'cyoa' ? 'choose-your-own-adventure' : 'picture book', updated: new Date(b.updated).toISOString().slice(0, 10), pages: b.pages })) }, step: { k: 'booksMine', n: list.length } };
+      if (!(await SB.canMake(u))) return { result: { error: 'Books are made by teachers only.' }, step: { k: 'bookNo' } };
+      const list = (await BK.findBooks(u, String(i.words || ''))).slice(0, 10);
+      return { result: { books: await Promise.all(list.map(async b => ({
+        id: b.id,
+        title: (await cleanText(u, b.title, ctx.names)) || '(untitled)',
+        kind: b.kind === 'cyoa' ? 'choose-your-own-adventure' : 'picture book',
+        updated: new Date(b.updated).toISOString().slice(0, 10),
+        pages: b.pages
+      }))) }, step: { k: 'booksMine', n: list.length } };
     }
     case 'changeBook': {
-      if (!SB.canMake(u)) return { result: { error: 'Books are made by teachers only.' }, step: { k: 'bookNo' } };
+      if (!(await SB.canMake(u))) return { result: { error: 'Books are made by teachers only.' }, step: { k: 'bookNo' } };
       if (ctx.out.bookChange || ctx.out.book || ctx.out.ask) return { result: { error: 'One book change per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'bookNo' } };
-      const request = clip(cleanText(u, String(i.request || ctx.text || ''), ctx.names), 1000).replace(/\s+/g, ' ').trim();
+      const request = clip(await cleanText(u, String(i.request || ctx.text || ''), ctx.names), 1000).replace(/\s+/g, ' ').trim();
       if (request.length < 2) return { result: { error: 'Say what to change.' }, step: { k: 'bookNo' } };
       let row = null;
-      if (i.bookId) { row = SB.ownBook(u, String(i.bookId)); if (!row) return { result: { error: 'That is not one of the teacher\'s books.' }, step: { k: 'bookNo' } }; }
-      else if (ctx.page.type === 'book' && !i.which) row = SB.ownBook(u, ctx.page.bookId);
+      if (i.bookId) { row = await SB.ownBook(u, String(i.bookId)); if (!row) return { result: { error: 'That is not one of the teacher\'s books.' }, step: { k: 'bookNo' } }; }
+      else if (ctx.page.type === 'book' && !i.which) row = await SB.ownBook(u, ctx.page.bookId);
       if (!row) {
-        const all = BK.findBooks(u, ''), fit = i.which ? BK.findBooks(u, String(i.which)) : all;
+        const all = await BK.findBooks(u, ''), fit = i.which ? await BK.findBooks(u, String(i.which)) : all;
         if (!fit.length) { ctx.out.bookNone = true; return { result: { error: all.length ? 'None of the teacher\'s books fits those words. Say so in one sentence; the card offers Make a book and their books are on the library page.' : 'The teacher has no books yet. Say so in one sentence; the card offers Make a book.' }, step: { k: 'bookNo' } }; }
         if (fit.length > 1) {
           const tt = tFor(ctx.lang);
           ctx.out.ask = { id: uid(10), kind: 'book', question: '', request, page: ctx.page, lang: ctx.lang, options: fit.slice(0, NAV_MAX).map(b => ({ label: clip(b.title || '', 120) || tt('storybook.untitled'), kindText: tt(`storybook.kind.${b.kind}`), at: b.updated, book: b.id })), state: 'open' };
-          return { result: { askedWhich: true, options: ctx.out.ask.options.map(o => titleText(u, o.label, ctx.names)), note: 'The teacher picks the book on a card; the change is made once they tap. Ask which book in one short sentence.' }, step: { k: 'which' } };
+          return { result: { askedWhich: true, options: await Promise.all(ctx.out.ask.options.map(async o => await titleText(u, o.label, ctx.names))), note: 'The teacher picks the book on a card; the change is made once they tap. Ask which book in one short sentence.' }, step: { k: 'which' } };
         }
-        row = SB.ownBook(u, fit[0].id);
+        row = await SB.ownBook(u, fit[0].id);
       }
-      if (!SB.take(u)) return { result: { error: 'The teacher has used today\'s book turns (the same daily number as on the book page). Nothing was changed. They can still edit the book by hand.' }, step: { k: 'bookNo' } };
+      if (!(await SB.take(u))) return { result: { error: 'The teacher has used today\'s book turns (the same daily number as on the book page). Nothing was changed. They can still edit the book by hand.' }, step: { k: 'bookNo' } };
       ctx.out.bookChange = { bookId: row.id, request };
-      return { result: { done: true, book: cleanText(u, row.title, ctx.names) || '(untitled)' }, step: { k: 'bookEdit', q: clip(cleanText(u, row.title, ctx.names), 40) } };
+      return { result: { done: true, book: (await cleanText(u, row.title, ctx.names)) || '(untitled)' }, step: { k: 'bookEdit', q: clip(await cleanText(u, row.title, ctx.names), 40) } };
     }
     case 'renameBook': case 'duplicateBook': case 'deleteBook': case 'repaintBook': {
-      if (!SB.canMake(u)) return { result: { error: 'Books are made by teachers only.' }, step: { k: 'bookNo' } };
+      if (!(await SB.canMake(u))) return { result: { error: 'Books are made by teachers only.' }, step: { k: 'bookNo' } };
       if (ctx.out.bookChange || ctx.out.book || ctx.out.ask || ctx.out.bookDelete || ctx.out.bookOp) return { result: { error: 'One book action per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'bookNo' } };
       const op = { renameBook: 'rename', duplicateBook: 'duplicate', deleteBook: 'delete', repaintBook: 'repaint' }[name];
-      const title = op === 'rename' ? clip(cleanText(u, String(i.title || ''), ctx.names), 200).replace(/\s+/g, ' ').trim() : '';
+      const title = op === 'rename' ? clip(await cleanText(u, String(i.title || ''), ctx.names), 200).replace(/\s+/g, ' ').trim() : '';
       if (op === 'rename' && !title) return { result: { error: 'Give the new title.' }, step: { k: 'bookNo' } };
-      const w = whichBook(u, ctx, i, { op, title });
+      const w = await whichBook(u, ctx, i, { op, title });
       if (w.out) return w.out;
       if (op === 'delete') {
-        ctx.out.bookDelete = { id: uid(10), bookId: w.row.id, title: cleanText(u, w.row.title, ctx.names) || tFor(ctx.lang)('storybook.untitled'), state: 'open' };
+        ctx.out.bookDelete = { id: uid(10), bookId: w.row.id, title: (await cleanText(u, w.row.title, ctx.names)) || tFor(ctx.lang)('storybook.untitled'), state: 'open' };
         return { result: { waitingForTeacher: true, book: ctx.out.bookDelete.title, note: 'Nothing is deleted yet: the teacher sees Delete and Keep on a card. Say so in one short sentence.' }, step: { k: 'bookDelAsk', q: clip(ctx.out.bookDelete.title, 40) } };
       }
       // Checked work (verify-change.js): run in a dry run and read back for the AI; the real change is made with the
       // answer, in the engine's transaction, and read back again (laterRun below).
       const args = { title, lang: ctx.lang, all: i.all === true }, bookId = w.row.id;
-      const r = VC.dryRun(() => BK.runOp(u, op, bookId, args));
+      const r = await VC.dryRunAsync(async () => await BK.runOp(u, op, bookId, args));
       if (r.error) return { result: { error: r.error }, step: { k: 'bookNo' } };
       ctx.out.bookOp = true; ctx.out.bookRef = op === 'duplicate' ? null : r.ref;
-      ctx.out.later = { told: r.result, run: () => BK.runOp(u, op, bookId, args), ref: true };
-      return { result: { ...r.result, note: `${r.result.note ? `${r.result.note} ` : ''}Checked: this is what the change makes; it is saved with your answer.` }, step: { k: `book_${op}`, q: clip(cleanText(u, w.row.title, ctx.names), 40) } };
+      ctx.out.later = { told: r.result, land: async () => await BK.runOp(u, op, bookId, args), ref: true };
+      return { result: { ...r.result, note: `${r.result.note ? `${r.result.note} ` : ''}Checked: this is what the change makes; it is saved with your answer.` }, step: { k: `book_${op}`, q: clip(await cleanText(u, w.row.title, ctx.names), 40) } };
     }
     case 'redrawPicture': {
-      if (!SB.canMake(u)) return { result: { error: 'Books are made by teachers only.' }, step: { k: 'bookNo' } };
+      if (!(await SB.canMake(u))) return { result: { error: 'Books are made by teachers only.' }, step: { k: 'bookNo' } };
       const id = i.bookId ? String(i.bookId) : ctx.page.type === 'book' ? ctx.page.bookId : '';
-      const rn = clip(cleanText(u, String(i.note || ''), ctx.names), 200);
+      const rn = clip(await cleanText(u, String(i.note || ''), ctx.names), 200);
       if (ctx.out.later) return { result: { error: 'One change of this kind per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'bookNo' } };
-      const r = VC.dryRun(() => BK.redrawPage(u, id, i.page, rn));
+      const r = await VC.dryRunAsync(async () => await BK.redrawPage(u, id, i.page, rn));
       if (r.error) return { result: { error: r.error }, step: { k: 'bookNo' } };
       ctx.out.bookRef = id;
-      ctx.out.later = { told: r, run: () => BK.redrawPage(u, id, i.page, rn) };
+      ctx.out.later = { told: r, land: async () => await BK.redrawPage(u, id, i.page, rn) };
       return { result: { ...r, note: 'Queued, not painted yet: the picture goes in the painting queue with your answer and the book page shows it when it is ready. Say it is being painted, never that it is done.' }, step: { k: 'redraw', n: Number(i.page) || 0 } };
     }
     // ---------------------------------------------------------------- the day plan (services/homeroom-plan.js)
     case 'draftDayPlan': case 'useSavedPlan': {
-      const c = ctx.page.type === 'homeroom' ? S.getClass(ctx.page.classId) : null;
-      if (!c || !HR.canUseClass(u, c)) return { result: { error: 'Day plans are made on a class\'s Hub.' }, step: { k: 'planNo' } };
+      const c = ctx.page.type === 'homeroom' ? await S.getClass(ctx.page.classId) : null;
+      if (!c || !(await HR.canUseClass(u, c))) return { result: { error: 'Day plans are made on a class\'s Hub.' }, step: { k: 'planNo' } };
       let r;
       if (name === 'useSavedPlan') {
-        const row = HP.findSaved(u, String(i.name || ''));
-        if (!row) return { result: { error: 'No saved plan has that name.', saved: HP.listSaved(u).slice(0, 10).map(x => x.name) }, step: { k: 'planNo' } };
-        r = HP.fromSaved(u, c, row, { lang: ctx.lang });
+        const row = await HP.findSaved(u, String(i.name || ''));
+        if (!row) return { result: { error: 'No saved plan has that name.', saved: (await HP.listSaved(u)).slice(0, 10).map(x => x.name) }, step: { k: 'planNo' } };
+        r = await HP.fromSaved(u, c, row, { lang: ctx.lang });
       } else {
-        const d = latestPlan(u, c.id);
-        r = HP.cleanPlan(u, c, i, { lang: ctx.lang, names: ctx.names });
+        const d = await latestPlan(u, c.id);
+        r = await HP.cleanPlan(u, c, i, { lang: ctx.lang, names: ctx.names });
         if (d && !r.plan.name) r.plan.name = d.plan.name || '';
       }
       if (!r.plan.parts.length) return { result: { error: 'No part could be kept. Use the kinds slides, work, break, exit with minutes.', notLanded: r.notes }, step: { k: 'planNo' } };
       ctx.out.plan = HP.newCard(c, r, ctx.lang, r.savedFrom ? { from: r.savedFrom } : {});
-      return { result: { shownOnCard: true, plan: HP.readBack(u, c, r.plan, ctx.lang), ...(r.notes.length ? { changedByTheApp: r.notes } : {}), note: 'The teacher sees the plan as a card with Use this plan, Save plan and Copy. Nothing is on desks yet. Do not repeat every part in words.' }, step: { k: r.savedFrom ? 'planSaved' : 'plan', n: r.plan.parts.length, q: clip(r.savedFrom ? r.savedFrom.name : r.plan.name, 40) } };
+      return { result: { shownOnCard: true, plan: await HP.readBack(u, c, r.plan, ctx.lang), ...(r.notes.length ? { changedByTheApp: r.notes } : {}), note: 'The teacher sees the plan as a card with Use this plan, Save plan and Copy. Nothing is on desks yet. Do not repeat every part in words.' }, step: { k: r.savedFrom ? 'planSaved' : 'plan', n: r.plan.parts.length, q: clip(r.savedFrom ? r.savedFrom.name : r.plan.name, 40) } };
     }
     // A week plan (services/homeroom-week.js): Monday to Friday, a day plan each, checked like a day plan.
     case 'draftWeekPlan': {
-      const c = ctx.page.type === 'homeroom' ? S.getClass(ctx.page.classId) : null;
-      if (!c || !HR.canUseClass(u, c)) return { result: { error: 'Week plans are made on a class\'s Hub.' }, step: { k: 'planNo' } };
-      const prev = latestWeek(u, c.id);
-      const r = HW.cleanWeek(u, c, i, { lang: ctx.lang, names: ctx.names });
+      const c = ctx.page.type === 'homeroom' ? await S.getClass(ctx.page.classId) : null;
+      if (!c || !(await HR.canUseClass(u, c))) return { result: { error: 'Week plans are made on a class\'s Hub.' }, step: { k: 'planNo' } };
+      const prev = await latestWeek(u, c.id);
+      const r = await HW.cleanWeek(u, c, i, { lang: ctx.lang, names: ctx.names });
       if (prev && !r.week.name) r.week.name = prev.week.name || '';
       const n = r.week.days.filter(d => d.plan).length;
       if (!n) return { result: { error: 'No day could be kept. Give Monday to Friday, each with parts (slides, work, break, exit) and minutes.', notLanded: r.notes }, step: { k: 'planNo' } };
       ctx.out.week = HW.newWeekCard(c, r, ctx.lang);
-      return { result: { shownOnCard: true, week: HW.readBackWeek(u, c, r.week, ctx.lang), ...(r.notes.length ? { changedByTheApp: r.notes } : {}), note: 'The teacher sees the week as a card with Use this week, Copy to another class and Copy to next week. Nothing is saved yet. Do not repeat every day in words.' }, step: { k: 'week', n, q: clip(r.week.name, 40) } };
+      return { result: { shownOnCard: true, week: await HW.readBackWeek(u, c, r.week, ctx.lang), ...(r.notes.length ? { changedByTheApp: r.notes } : {}), note: 'The teacher sees the week as a card with Use this week, Copy to another class and Copy to next week. Nothing is saved yet. Do not repeat every day in words.' }, step: { k: 'week', n, q: clip(r.week.name, 40) } };
     }
     // Needs a look (services/homeroom-look.js): the list with every student as a placeholder; the turn keeps which
     // placeholder is which student (note.who) for the page to put the names back in the browser. The AI never sees one.
     case 'needsLook': {
-      const c = ctx.page.type === 'homeroom' ? S.getClass(ctx.page.classId) : null;
-      if (!c || !HR.canUseClass(u, c)) return { result: { error: 'Needs a look is on a class\'s Hub.' }, step: { k: 'needsNo' } };
-      const v = NL.shown(c, NL.compute(c, { lang: ctx.lang }));
-      const r = NL.forAi(u, v.items);
+      const c = ctx.page.type === 'homeroom' ? await S.getClass(ctx.page.classId) : null;
+      if (!c || !(await HR.canUseClass(u, c))) return { result: { error: 'Needs a look is on a class\'s Hub.' }, step: { k: 'needsNo' } };
+      const v = await NL.shown(c, await NL.compute(c, { lang: ctx.lang }));
+      const r = await NL.forAi(u, v.items);
       ctx.out.who = { ...(ctx.out.who || {}), ...r.who };
       return { result: { students: r.students, seenOrSnoozed: v.hidden, note: r.students.length ? 'Write "Student A" and so on exactly as given: the page shows the teacher the real names. No ranking, no comparing.' : 'Nobody is on the list right now: say so in one calm sentence.' }, step: { k: 'needs', n: r.students.length } };
     }
     // Simpler wording for a handout (Homeroom supports; services/homeroom-supports.js): the text is checked for names.
     case 'writeSimplerWording': {
-      const c = ctx.page.type === 'homeroom' ? S.getClass(ctx.page.classId) : null;
-      if (!c || !HR.canUseClass(u, c)) return { result: { error: 'Simpler wording is written on a class\'s Hub.' }, step: { k: 'simplerNo' } };
+      const c = ctx.page.type === 'homeroom' ? await S.getClass(ctx.page.classId) : null;
+      if (!c || !(await HR.canUseClass(u, c))) return { result: { error: 'Simpler wording is written on a class\'s Hub.' }, step: { k: 'simplerNo' } };
       if (ctx.out.later) return { result: { error: 'One change of this kind per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'simplerNo' } };
-      const hid = String(i.handoutId || ''), words = cleanText(u, String(i.text || '').slice(0, SUP.SIMPLE_MAX), ctx.names);
+      const hid = String(i.handoutId || ''), words = await cleanText(u, String(i.text || '').slice(0, SUP.SIMPLE_MAX), ctx.names);
       // Checked work: written in a dry run and read back; saved for real with the answer (laterRun) and read back again.
-      const r = VC.dryRun(() => SUP.setSimple(u, c, hid, words, { by: 'oomba' }));
+      const r = await VC.dryRunAsync(async () => await SUP.setSimple(u, c, hid, words, { by: 'oomba' }));
       if (!r.ok) return { result: { error: r.code === 'notFound' ? 'No handout of this class has that id.' : 'That wording could not be saved.' }, step: { k: 'simplerNo' } };
-      ctx.out.later = { told: { text: r.text }, run: () => { const x = SUP.setSimple(u, S.getClass(c.id), hid, words, { by: 'oomba' }); return x.ok ? { result: { text: x.text } } : { error: x.code }; }, wrap: true };
+      ctx.out.later = { told: { text: r.text }, land: async () => { const x = await SUP.setSimple(u, await S.getClass(c.id), hid, words, { by: 'oomba' }); return x.ok ? { result: { text: x.text } } : { error: x.code }; }, wrap: true };
       return { result: { landed: [{ text: r.text }], note: 'Checked: this is the wording as it will be saved, with your answer. Students with Simpler wording see this on their desk and over the activity. Say so in one sentence.' }, step: { k: 'simpler' } };
     }
     // ---------------------------------------------------------------- made in the chat (companion-make.js)
     case 'findLesson': return await findLessonTool(i, ctx);
     case 'classProgress': return await reportTool(i, ctx);
     case 'figuresKinds': {
-      if (!F.canMake(u)) return { result: { error: 'Figures is not available for this account.' }, step: { k: 'sheetNo' } };
+      if (!(await F.canMake(u))) return { result: { error: 'Figures is not available for this account.' }, step: { k: 'sheetNo' } };
       const want = F.topicKinds(`${i.topic || ''}`), g = gradeNum(i.grade);
       const cat = F.figureCatalog().filter(k => (want.length ? want.includes(k.id) : k.subject === 'math') && (g === null || true)).slice(0, 8);
       const gens = F.genCatalog({ grade: g === null ? '' : gradeLabel(g) }).filter(x => cat.some(k => k.id === x.kind)).slice(0, 12);
@@ -1701,28 +1818,28 @@ export async function runTool(name, input, ctx) {
     case 'makeBoard': {
       // Every board made in the chat goes through the plan card and Make it (companion-tools.js); behind COMPANION_TOOLS=0
       // the old make, which also waits for Make it on its own card (audit 7b: nothing is saved without the teacher's tap).
-      if (config.companionTools !== false) return CT.startTool('board', i, ctx);
+      if (config.companionTools !== false) return await CT.startTool('board', i, ctx);
       if (ctx.out.makeAsk) return { result: { error: 'One board per answer: ask the teacher to send the next one in a new message. Nothing was made.' }, step: { k: 'boardNo' } };
-      const r = CM.boardPlan(u, i);
+      const r = await CM.boardPlan(u, i);
       if (r.error) { ctx.out.manipMiss = true; return { result: { made: false, error: r.error, ...(r.help ? { thisTool: r.help } : {}) }, step: { k: 'boardNo' } }; }
       // Checked work: saved in a dry run and read back; saved for real on the tap and read back again.
-      const dry = VC.dryRun(() => CM.saveBoard(u, r.plan));
+      const dry = await VC.dryRunAsync(async () => await CM.saveBoard(u, r.plan));
       if (!dry || !dry.ok) return { result: { made: false, error: 'The board could not be saved. Nothing was made.' }, step: { k: 'boardNo' } };
       ctx.out.makeAsk = { id: uid(10), kind: 'board', title: r.plan.title, n: r.plan.n, plan: r.plan, lang: ctx.lang, state: 'open' };
-      return { result: { made: false, waitingForTeacher: true, checked: true, title: titleText(u, r.plan.title, ctx.names), willHave: { board: r.back, items: r.plan.n }, notLanded: r.plan.dropped ? [{ items: r.plan.dropped, why: 'they failed this tool\'s checks (a setting it does not have, a number out of range, or a repeat)' }] : [], note: 'Checked: this board can be made. Nothing is made or saved yet: the teacher sees Make it and Not now on a card, and the board goes in My library (Boards) only when they tap Make it. Say in one or two sentences what it will show, from willHave, and that they tap Make it; never that it is made or saved.' }, step: { k: 'boardReady', n: r.plan.n } };
+      return { result: { made: false, waitingForTeacher: true, checked: true, title: await titleText(u, r.plan.title, ctx.names), willHave: { board: r.back, items: r.plan.n }, notLanded: r.plan.dropped ? [{ items: r.plan.dropped, why: 'they failed this tool\'s checks (a setting it does not have, a number out of range, or a repeat)' }] : [], note: 'Checked: this board can be made. Nothing is made or saved yet: the teacher sees Make it and Not now on a card, and the board goes in My library (Boards) only when they tap Make it. Say in one or two sentences what it will show, from willHave, and that they tap Make it; never that it is made or saved.' }, step: { k: 'boardReady', n: r.plan.n } };
     }
     case 'makeWorksheet': {
-      if (config.companionTools !== false) return CT.startTool('sheet', i, ctx);
+      if (config.companionTools !== false) return await CT.startTool('sheet', i, ctx);
       const asJob = jobMode(ctx);
       if (ctx.out.made && !asJob) return { result: { error: 'One thing made per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'sheetNo' } };
       const gate = formatGate(ctx);
       if (gate.out) return gate.out;
-      const r = CM.sheetPlan(u, i, { lang: ctx.lang, facts: gate.facts });
+      const r = await CM.sheetPlan(u, i, { lang: ctx.lang, facts: gate.facts });
       if (r.error) return { result: { made: false, error: r.error }, step: { k: 'sheetNo' } };
       sayAll(ctx, r.v);
       if (r.v.nothing) return { result: { made: false, ...FC.verifyResult(r.v, r.back), ...tellOf(r.v, ctx.lang), note: 'Nothing was made: none of the questions can be put on a worksheet as sent. Say each reason under tellTeacher in one line and offer what can be drawn, or call makeWorksheet again now with questions that can be drawn.' }, step: { k: 'sheetNo' } };
       if (asJob) {
-        const jb = queueJob(ctx, 'sheet', { plan: r.plan }, r.plan.title);
+        const jb = await queueJob(ctx, 'sheet', { plan: r.plan }, r.plan.title);
         if (jb.error) return { result: { made: false, error: jb.error }, step: { k: 'sheetNo' } };
         const { landed, ...rest } = FC.verifyResult(r.v, r.back);
         return { result: { started: true, made: false, willHave: landed, ...rest, ...tellOf(r.v, ctx.lang), note: `${JOB_STARTED} Say each reason under tellTeacher in one line.` }, step: { k: 'job', q: clip(r.plan.title, 40) } };
@@ -1733,7 +1850,7 @@ export async function runTool(name, input, ctx) {
     case 'makeLesson': return lessonTool(i, ctx);
     case 'makeFluencyPassage': return fluencyTool(i, ctx);
     case 'changeGame': return await CB.changeTool(i, ctx);
-    case 'changeItem': return CT.changeTool(i, ctx);
+    case 'changeItem': return await CT.changeTool(i, ctx);
     default: return { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
   }
 }
@@ -1751,11 +1868,11 @@ export const READ_ONLY_TOOLS = Object.freeze(['explainOomba', 'getPageContext', 
  *  makes in one model response, or a make after one was already made or started in this answer. */
 const jobMode = ctx => !!(ctx.jobs && (ctx.jobMode || ctx.out.made || (ctx.out.jobs || []).length));
 /** A job for this answer (created with Oomba's turn, in apply). -> { card } | { error } */
-function queueJob(ctx, kind, input, title) {
+async function queueJob(ctx, kind, input, title) {
   const list = (ctx.out.jobs ||= []);
   if (list.length >= J.LIMITS.PER_ANSWER) return { error: `At most ${J.LIMITS.PER_ANSWER} things are made from one message: ask the teacher to send the rest in a new message. Nothing more was started.` };
-  if (J.liveCount(ctx.user.id) + list.length >= J.LIMITS.QUEUE_MAX) return { error: 'The teacher already has many things being made: ask them to send this again once some cards are done. Nothing more was started.' };
-  const card = J.cardOf(uid(14), kind, clip(cleanText(ctx.user, title, ctx.names), 120));
+  if ((await J.liveCount(ctx.user.id)) + list.length >= J.LIMITS.QUEUE_MAX) return { error: 'The teacher already has many things being made: ask them to send this again once some cards are done. Nothing more was started.' };
+  const card = J.cardOf(uid(14), kind, clip(await cleanText(ctx.user, title, ctx.names), 120));
   list.push({ ...card, input });
   return { card };
 }
@@ -1792,27 +1909,27 @@ async function findLessonTool(i, ctx) {
   // The name of one of the teacher's own things: only a student's whole name comes out of it (titleText), never a part
   // of one ("Smoke test addition" came back as "[student] test addition" while a student's username is smoke_teacher:
   // docs/decisions.md "Chat edits from anywhere (29 Nov)").
-  const name0 = clip(titleText(u, String(i.name || ''), ctx.names), 120).replace(/\s+/g, ' ').trim();
+  const name0 = clip(await titleText(u, String(i.name || ''), ctx.names), 120).replace(/\s+/g, ' ').trim();
   if (name0.length < 3) return { result: { error: 'Give the lesson\'s name.' }, step: { k: 'findNo' } };
-  const cls = CM.classOf(u, ctx.page, String(i.classRef || ''));
+  const cls = await CM.classOf(u, ctx.page, String(i.classRef || ''));
   const f = await CM.findByName(u, name0, { classId: cls.c ? cls.c.id : ctx.page.classId || null, names: ctx.names });
   const want = fold(name0);
-  const catalog = searchGames({ topic: name0 }).filter(g => fold(g.title) === want || fold(g.title).includes(want) || want.includes(fold(g.title)));
+  const catalog = (await searchGames({ topic: name0 })).filter(g => fold(g.title) === want || fold(g.title).includes(want) || want.includes(fold(g.title)));
   for (const g of catalog) ctx.seen.set(`game:${g.id}`, { kind: 'game', ...g });
   const off = [...f.mine.filter(x => x.turnedOff), ...f.hidden];
   const closest = [];
   for (const x of off) {
     lead(ctx, CM.hiddenLine(t, x), `off:${x.id}`, { title: x.title });
     (ctx.out.offTitles ||= []).push(x.title);
-    for (const c of CM.closestOpen(x.id)) { const g = searchGames({}).find(y => y.id === c.id || y.liveId === c.id) || null; if (g) { ctx.seen.set(`game:${g.id}`, { kind: 'game', ...g }); closest.push({ id: g.id, title: g.title, sameTopic: c.shared }); } }
+    for (const c of await CM.closestOpen(x.id)) { const g = (await searchGames({})).find(y => y.id === c.id || y.liveId === c.id) || null; if (g) { ctx.seen.set(`game:${g.id}`, { kind: 'game', ...g }); closest.push({ id: g.id, title: g.title, sameTopic: c.shared }); } }
   }
   for (const gl of f.grammarLab) ctx.seen.set(`gl:${glId(gl)}`, gl);
   // Chat audit 4: the teacher's own lesson plans (one made in this chat a moment ago too) and their saved activities of
   // a set game (Arithmetic Lab's "Test 881 Assign"): what the assign tools can take, each labelled with its type.
-  const plans = lessonPlansFor(u, name0, ctx);
-  const acts = activitiesFor(u, name0, ctx);
+  const plans = await lessonPlansFor(u, name0, ctx);
+  const acts = await activitiesFor(u, name0, ctx);
   // The class's own assignments of the games these words name by topic too (not only by the assignment's title)
-  const onClass = classAssignedFor(u, ctx, [...new Set([...setGamesFor(name0), ...catalog.map(g => g.id)])], cls.c ? cls.c.id : ctx.page.classId || null);
+  const onClass = await classAssignedFor(u, ctx, [...new Set([...(await setGamesFor(name0)), ...catalog.map(g => g.id)])], cls.c ? cls.c.id : ctx.page.classId || null);
   for (const a of onClass) if (!f.assigned.some(x => fold(x.title) === fold(a.title))) f.assigned.push({ title: a.title, kind: 'game', game: a.game, ...(a.set ? { set: a.set } : {}), ...(a.grades ? { grades: a.grades } : {}) });
   const found = catalog.length + f.mine.length + f.assigned.length + f.hidden.length + f.grammarLab.length + plans.length + acts.length;
   if (found) ctx.out.found = true;
@@ -1828,27 +1945,34 @@ async function findLessonTool(i, ctx) {
 const glId = x => `${x.what}:${x.unit}:${x.band}${x.topic ? `:${x.topic}` : ''}`;
 /** The teacher's own lesson plans that fit the words (the one this conversation made first; "the lesson plan you just
  *  made": that one). Titles keep everything but a student's whole name. */
-function lessonPlansFor(u, words, ctx) {
-  const all = ownPlans(u), made = madeIn(ctx), w = fold(words);
+async function lessonPlansFor(u, words, ctx) {
+  const all = await ownPlans(u), made = madeIn(ctx), w = fold(words);
   let hit = all.filter(l => sameTitle(ctx, l.title, words) || (w.length >= 3 && titleHas(ctx, l.title, words, 3)) || titleFits(ctx, l.title, words));
   if (!hit.length && !namingWords(words).length) hit = made.map(id => all.find(l => l.id === id)).filter(Boolean).slice(0, 1);
   hit.sort((a, b) => (made.includes(b.id) ? 1 : 0) - (made.includes(a.id) ? 1 : 0));
-  return hit.slice(0, 6).map(l => ({ type: 'lesson plan', title: titleText(u, l.title, ctx.names), steps: l.steps || 0, ...(l.grade ? { grade: l.grade } : {}), ...(l.assigned ? { assignedToClasses: l.assigned } : {}), ...(made.includes(l.id) ? { madeInThisChat: true } : {}) }));
+  return await Promise.all(hit.slice(0, 6).map(async l => ({
+    type: 'lesson plan',
+    title: await titleText(u, l.title, ctx.names),
+    steps: l.steps || 0,
+    ...(l.grade ? { grade: l.grade } : {}),
+    ...(l.assigned ? { assignedToClasses: l.assigned } : {}),
+    ...(made.includes(l.id) ? { madeInThisChat: true } : {})
+  })));
 }
 /** The teacher's saved activities and sets of the games that open at one (game-sets.js SET_GAMES) that fit the words:
  *  by the activity's title, or every one of a game the words name ("Arithmetic Lab"). */
-function activitiesFor(u, words, ctx) {
+async function activitiesFor(u, words, ctx) {
   const out = [], w = fold(words);
   // By the game's own topic too ("telling time" is Time Master's), only the ones made for this class's grades (#764)
-  const byTopic = new Set(setGamesFor(words)), range = gradesAsked(ctx, null);
+  const byTopic = new Set(await setGamesFor(words)), range = await gradesAsked(ctx, null);
   for (const slug of GSETS.SET_GAMES.keys()) {
-    const g = games.getGameBySlug(slug);
-    if (!g || !SA.needsSet(g) || g.status !== 'published' || unlisted(u, g)) continue;
+    const g = await games.getGameBySlug(slug);
+    if (!g || !SA.needsSet(g) || g.status !== 'published' || (await unlisted(u, g))) continue;
     const gt = games.localizeGame(g).title || g.title, named = w.includes(fold(gt)) || w.includes(fold(slug.replace(/-/g, ' ')));
-    for (const x of GSETS.listMine(g.id, u.id, slug)) {
+    for (const x of await GSETS.listMine(g.id, u.id, slug)) {
       const t = x.title || x.label;
       const byName = named || sameTitle(ctx, t, words) || (w.length >= 3 && titleHas(ctx, t, words, 3)) || (x.title && titleFits(ctx, x.title, words));
-      if (byName || (byTopic.has(slug) && setFits(slug, x, range))) { const b = setGrades(slug, x); out.push({ type: 'saved activity', game: gt, id: slug, set: x.id, title: titleText(u, t, ctx.names), label: x.label, ...(b ? { grades: bandText(b[0], b[1]) } : {}) }); }
+      if (byName || (byTopic.has(slug) && setFits(slug, x, range))) { const b = setGrades(slug, x); out.push({ type: 'saved activity', game: gt, id: slug, set: x.id, title: await titleText(u, t, ctx.names), label: x.label, ...(b ? { grades: bandText(b[0], b[1]) } : {}) }); }
       if (out.length >= 8) return out;
     }
   }
@@ -1856,30 +1980,30 @@ function activitiesFor(u, words, ctx) {
 }
 /** The set games whose own topic, title or slug the words name (by topic, not the set's name: the recheck on staging
  *  1a767ee, "a good telling-time set" missed "Recheck clocks set"). -> [slug] */
-export function setGamesFor(words) {
+export async function setGamesFor(words) {
   const terms = termsOf(words); if (!terms.length) return [];
-  return [...GSETS.SET_GAMES.keys()].filter(slug => {
-    const m = GAMES_META.find(x => x.slug === slug), g = games.getGameBySlug(slug);
+  return await filterAsync([...GSETS.SET_GAMES.keys()], async slug => {
+    const m = GAMES_META.find(x => x.slug === slug), g = await games.getGameBySlug(slug);
     const hay = fold(`${g ? g.title : ''} ${slug.replace(/-/g, ' ')} ${m ? m.topics.join(' ') : ''}`);
     return terms.some(t => hay.includes(t) || hay.includes(t.replace(/s$/, '')));
   });
 }
 /** The grades a grade or band asked for, else the page's class's grade. -> [lo, hi] | null */
-const gradesAsked = (ctx, grade) => gradeRange(grade) || (ctx.page && ctx.page.classId ? gradeRange((S.getClass(ctx.page.classId) || {}).grade) : null);
+const gradesAsked = async (ctx, grade) => gradeRange(grade) || (ctx.page && ctx.page.classId ? gradeRange(((await S.getClass(ctx.page.classId)) || {}).grade) : null);
 /** Does a saved activity made for a band fit these grades (one with no band fits any)? */
 const setFits = (slug, set, range) => { const b = setGrades(slug, set); return !b || !range || (range[0] <= b[1] && range[1] >= b[0]); };
 /** The teacher's own saved activities of these set games that fit the grades (#764's grade filter: a K-2 set is never
  *  offered for a grade 4 class), each with what the assign tool takes. -> [{ type, game, id, set, title, grades? }] */
-export function ownSetsFor(u, ctx, slugs, range = null) {
+export async function ownSetsFor(u, ctx, slugs, range = null) {
   const out = [];
   for (const slug of slugs) {
-    const g = games.getGameBySlug(slug);
-    if (!g || !SA.needsSet(g) || g.status !== 'published' || unlisted(u, g)) continue;
+    const g = await games.getGameBySlug(slug);
+    if (!g || !SA.needsSet(g) || g.status !== 'published' || (await unlisted(u, g))) continue;
     const gt = games.localizeGame(g).title || g.title;
-    for (const x of GSETS.listMine(g.id, u.id, slug)) {
+    for (const x of await GSETS.listMine(g.id, u.id, slug)) {
       if (!setFits(slug, x, range)) continue;
       const b = setGrades(slug, x);
-      out.push({ type: 'saved activity', game: gt, id: slug, set: x.id, title: titleText(u, x.title || x.label, ctx.names), ...(x.label ? { label: x.label } : {}), ...(b ? { grades: bandText(b[0], b[1]) } : {}) });
+      out.push({ type: 'saved activity', game: gt, id: slug, set: x.id, title: await titleText(u, x.title || x.label, ctx.names), ...(x.label ? { label: x.label } : {}), ...(b ? { grades: bandText(b[0], b[1]) } : {}) });
       if (out.length >= 8) return out;
     }
   }
@@ -1887,10 +2011,10 @@ export function ownSetsFor(u, ctx, slugs, range = null) {
 }
 /** What the page's class has assigned now of these games (its own assignments: a set's name, the game, its grades),
  *  so a recommendation names them ("Recheck clocks set" is already this class's). -> [{ title, game, id, set?, grades? }] */
-export function classAssignedFor(u, ctx, slugs, cid = ctx.page && ctx.page.classId) {
-  const c = cid ? S.getClass(cid) : null;
-  if (!c || !slugs.length || !(S.canManageClass(u, c))) return [];
-  const rows = q.all(`SELECT cl.id, l.title, g.id gid, g.slug, s.options FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id
+export async function classAssignedFor(u, ctx, slugs, cid = ctx.page && ctx.page.classId) {
+  const c = cid ? await S.getClass(cid) : null;
+  if (!c || !slugs.length || !((await (S.canManageClass(u, c))))) return [];
+  const rows = await qa.all(`SELECT cl.id, l.title, g.id gid, g.slug, s.options FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id
     JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind='game' JOIN games g ON g.id=s.game_id
     WHERE cl.class_id=? AND cl.removed_at IS NULL ORDER BY cl.assigned_at DESC LIMIT 200`, c.id);
   const out = [], seen = new Set();
@@ -1898,9 +2022,9 @@ export function classAssignedFor(u, ctx, slugs, cid = ctx.page && ctx.page.class
     if (!slugs.includes(r.slug) || seen.has(r.id)) continue;
     seen.add(r.id);
     const setId = (/(?:^|&)chapter=(s-[a-z0-9]{10})(?:&|$)/.exec(String(r.options || '')) || [])[1] || '';
-    const set = setId ? GSETS.get(r.gid, setId) : null, b = set ? setGrades(r.slug, set) : null;
-    const g = games.getGame(r.gid);
-    out.push({ title: titleText(u, r.title, ctx.names), game: g ? games.localizeGame(g).title || g.title : r.slug, id: r.slug, ...(set ? { set: set.id } : {}), ...(b ? { grades: bandText(b[0], b[1]) } : {}) });
+    const set = setId ? await GSETS.get(r.gid, setId) : null, b = set ? setGrades(r.slug, set) : null;
+    const g = await games.getGame(r.gid);
+    out.push({ title: await titleText(u, r.title, ctx.names), game: g ? games.localizeGame(g).title || g.title : r.slug, id: r.slug, ...(set ? { set: set.id } : {}), ...(b ? { grades: bandText(b[0], b[1]) } : {}) });
     if (out.length >= 8) break;
   }
   return out;
@@ -1909,7 +2033,7 @@ export function classAssignedFor(u, ctx, slugs, cid = ctx.page && ctx.page.class
  *  the grade asked for), each kept for assign. */
 async function glFound(u, words, ctx, grade = null) {
   const g = GL.gradeNumber(grade), band = g === null ? null : GL.bandOfGrade(g);
-  let list = (await CM.findByName(u, clip(titleText(u, words, ctx.names), 120), { classId: ctx.page.classId || null, names: ctx.names })).grammarLab;
+  let list = (await CM.findByName(u, clip(await titleText(u, words, ctx.names), 120), { classId: ctx.page.classId || null, names: ctx.names })).grammarLab;
   if (band) list = [...list.filter(x => x.band === band), ...list.filter(x => x.band !== band)];
   list = list.slice(0, 4);
   for (const x of list) ctx.seen.set(`gl:${glId(x)}`, x);
@@ -1918,21 +2042,23 @@ async function glFound(u, words, ctx, grade = null) {
 /** classProgress: counts only, students as placeholders the page names (note.who), never supports. */
 async function reportTool(i, ctx) {
   const u = ctx.user, t = tFor(ctx.lang);
-  const r = CM.classOf(u, ctx.page, String(i.classRef || ''));
+  const r = await CM.classOf(u, ctx.page, String(i.classRef || ''));
   if (r.none) return { result: { error: 'The teacher has no class of their own yet.' }, step: { k: 'reportNo' } };
   if (r.ask) {
     if (ctx.out.ask) return { result: { error: 'Ask one thing at a time.' }, step: { k: 'reportNo' } };
-    ctx.out.ask = { id: uid(10), question: t('js.companion.rep.which'), options: r.ask.slice(0, 5).map(c => ({ label: cleanText(u, c.name, ctx.names) })), state: 'open' };
+    ctx.out.ask = { id: uid(10), question: t('js.companion.rep.which'), options: await Promise.all(r.ask.slice(0, 5).map(async c => ({
+      label: await cleanText(u, c.name, ctx.names)
+    }))), state: 'open' };
     return { result: { askedWhich: true, note: 'The teacher picks the class on the card. Ask in one short sentence.' }, step: { k: 'which' } };
   }
   const c = r.c;
   // One student's Home for this class ("What does [student 1] see on their Home?", "what's on [student 1]'s To do?").
-  if (i.student) return studentHomeTool(i, ctx, c);
+  if (i.student) return await studentHomeTool(i, ctx, c);
   const rep = await CM.classReport(u, c, { lang: ctx.lang, names: ctx.names });
   if (!rep.students) {
-    const help = H.howTo(u, 'add-students', { page: { type: 'class', classId: c.id }, lang: ctx.lang });
+    const help = await H.howTo(u, 'add-students', { page: { type: 'class', classId: c.id }, lang: ctx.lang });
     useHelp(ctx, help);
-    lead(ctx, t('js.companion.rep.empty', { name: cleanText(u, c.name, ctx.names) }), 'empty');
+    lead(ctx, t('js.companion.rep.empty', { name: await cleanText(u, c.name, ctx.names) }), 'empty');
     return { result: { students: 0, note: 'The class has no students yet, so there is no progress to report. The app already said so in its own line above your answer: do not repeat or rephrase it. Give the steps to add students as a numbered list, links kept.', steps: (help.steps || []).map((x, k) => `${k + 1}. ${x}`) }, step: { k: 'report', n: 0 } };
   }
   const { who, ...shown } = rep;
@@ -1940,10 +2066,10 @@ async function reportTool(i, ctx) {
   // Chat audit 3: right after a student was added, the reply said "Once [student] is added...". The class is read now:
   // it has students. With nothing assigned yet the app says so first, in the class's full name.
   if (!rep.assignments.length) {
-    lead(ctx, t('js.companion.rep.noWork', { name: cleanText(u, c.name, ctx.names), count: rep.students }), 'noWork');
-    return { result: { ...shown, className: cleanText(u, c.name, ctx.names), note: `Read just now: the class has ${rep.students} student${rep.students === 1 ? '' : 's'} and nothing assigned yet. The app already said so in its own line above your answer: do not repeat or rephrase it. Never say the class has no students or "once ... is added"; offer one next step (assign an activity, a lesson plan or a worksheet).` }, step: { k: 'report', n: rep.students } };
+    lead(ctx, t('js.companion.rep.noWork', { name: await cleanText(u, c.name, ctx.names), count: rep.students }), 'noWork');
+    return { result: { ...shown, className: await cleanText(u, c.name, ctx.names), note: `Read just now: the class has ${rep.students} student${rep.students === 1 ? '' : 's'} and nothing assigned yet. The app already said so in its own line above your answer: do not repeat or rephrase it. Never say the class has no students or "once ... is added"; offer one next step (assign an activity, a lesson plan or a worksheet).` }, step: { k: 'report', n: rep.students } };
   }
-  return { result: { ...shown, className: cleanText(u, c.name, ctx.names), note: 'Counts only. Name the class by its full name (className). Write "Student A" and so on exactly as given (the page shows the teacher the names). No ranking, no comparing; a short summary and one or two next steps.' }, step: { k: 'report', n: rep.students } };
+  return { result: { ...shown, className: await cleanText(u, c.name, ctx.names), note: 'Counts only. Name the class by its full name (className). Write "Student A" and so on exactly as given (the page shows the teacher the names). No ranking, no comparing; a short summary and one or two next steps.' }, step: { k: 'report', n: rep.students } };
 }
 /**
  * What one student of the teacher's own class sees on their Home for that class (docs/decisions.md "Students: Home,
@@ -1952,11 +2078,11 @@ async function reportTool(i, ctx) {
  * class goal. The student is only a "[student N]" placeholder; titles go through the name scrub. Never another
  * teacher's class (CM.classOf reads only the teacher's own), never another student.
  */
-function studentHomeTool(i, ctx, c) {
+async function studentHomeTool(i, ctx, c) {
   const u = ctx.user;
   const cand = AC.idsOfToken(ctx, String(i.student || '').trim());
   if (!cand) return { result: { error: 'student must be a placeholder from the teacher\'s message, like [student 1]. If the teacher wrote a name, it is not one of their students in this class: say so calmly.' }, step: { k: 'reportNo' } };
-  const kid = D.studentsOf(c).find(k => cand.includes(k.id));
+  const kid = (await D.studentsOf(c)).find(k => cand.includes(k.id));
   if (!kid) return { result: { error: 'That student is not in this class. Ask which class, or check the name.' }, step: { k: 'reportNo' } };
   // A due date is a stored calendar day (00:00 UTC meaning "this date": services/lessons.js), so its UTC day IS the day
   // every screen shows (lessons.js dueChip formats it in UTC); a moment in time (when the goal was set) is the day in
@@ -1964,14 +2090,19 @@ function studentHomeTool(i, ctx, c) {
   const day = at => (at ? new Date(at).toISOString().slice(0, 10) : null);
   // The goal's day as the screens write it ("Mon, Nov 30"), in the school's time zone and the teacher's language, so the
   // reply never gives an ISO date.
-  const sinceDay = at => fmt(ctx.lang || 'en').date(at, { weekday: 'short', month: 'short', day: 'numeric', timeZone: S.zoneOf(S.getSchool(c.school_id)) || D.FALLBACK_TZ });
-  const todo = PR.toDoFor(c.id, kid.id).slice(0, 12).map(x => ({ title: cleanText(u, x.title, ctx.names), due: day(x.due_at), stepsLeft: x.left, steps: x.cl.steps }));
-  const desk = !HR.canUseDesk({ id: kid.id }, c) ? 'none: this class has no Hub desks, so Home shows no My desk for it'
-    : HR.liveOf(c.id) ? 'open: the class is live in the Hub, so My desk is dark with Open my desk' : 'greyed out: the class is not started in the Hub right now ("Your class isn\'t on right now"); it opens when the teacher taps Start class in the Hub';
-  const goal = D.goalView(c);
-  const wk = D.pointsPeriod(c, kid.id, 'week'), all = D.pointsPeriod(c, kid.id, 'all');
-  const points = D.isStudent({ id: kid.id }, c) && (D.hasPoints(c) || goal) ? { ownThisWeek: wk.n, ownAllTime: all.n, wholeClassThisWeek: wk.cls, wholeClassAllTime: all.cls } : null;
-  return { result: { className: cleanText(u, c.name, ctx.names), student: 'the student (never name them; say "they")', home: { toDo: todo, allDone: !todo.length, myDesk: desk, myPoints: points, classGoal: goal ? { reward: cleanText(u, goal.name, ctx.names), wholeClassPointsSinceSet: `${goal.n} of ${goal.target}`, since: goal.since ? sinceDay(goal.since) : null, reached: goal.reached } : null },
+  const sinceDay = async at => fmt(ctx.lang || 'en').date(at, { weekday: 'short', month: 'short', day: 'numeric', timeZone: S.zoneOf(await S.getSchool(c.school_id)) || D.FALLBACK_TZ });
+  const todo = await Promise.all((await PR.toDoFor(c.id, kid.id)).slice(0, 12).map(async x => ({
+    title: await cleanText(u, x.title, ctx.names),
+    due: day(x.due_at),
+    stepsLeft: x.left,
+    steps: x.cl.steps
+  })));
+  const desk = !(await HR.canUseDesk({ id: kid.id }, c)) ? 'none: this class has no Hub desks, so Home shows no My desk for it'
+    : (await HR.liveOf(c.id)) ? 'open: the class is live in the Hub, so My desk is dark with Open my desk' : 'greyed out: the class is not started in the Hub right now ("Your class isn\'t on right now"); it opens when the teacher taps Start class in the Hub';
+  const goal = await D.goalView(c);
+  const wk = await D.pointsPeriod(c, kid.id, 'week'), all = await D.pointsPeriod(c, kid.id, 'all');
+  const points = (await D.isStudent({ id: kid.id }, c)) && ((await D.hasPoints(c)) || goal) ? { ownThisWeek: wk.n, ownAllTime: all.n, wholeClassThisWeek: wk.cls, wholeClassAllTime: all.cls } : null;
+  return { result: { className: await cleanText(u, c.name, ctx.names), student: 'the student (never name them; say "they")', home: { toDo: todo, allDone: !todo.length, myDesk: desk, myPoints: points, classGoal: goal ? { reward: await cleanText(u, goal.name, ctx.names), wholeClassPointsSinceSet: `${goal.n} of ${goal.target}`, since: goal.since ? await sinceDay(goal.since) : null, reached: goal.reached } : null },
     note: 'Points, as Home and the Class screen count them: own points are the ones given to this student; whole-class points are the ones given to the whole class (the Class screen\'s "Whole-class points"); the class goal counts the whole-class points earned since it was set (classGoal.since: say that day as given, like "since Mon, Nov 30", never as a number date). Never add own and whole-class points together. This is the student\'s Home for this class only (other classes they are in may add more To do). To do lists only work open now and assigned to them: work that opens later, is assigned to other students, or that they finished is not there (finished work is in History). Say it briefly; never name or compare the student.' }, step: { k: 'report', n: 1 } };
 }
 /** makeFluencyPassage (companion-fluency.js; docs/decisions.md "Reading fluency: the chat writes passages (2 Dec
@@ -1979,15 +2110,15 @@ function studentHomeTool(i, ctx, c) {
  *  opens it in Reading fluency. Only where the tool lets the teacher in; never a name to the writer or back to the AI. */
 async function fluencyTool(i, ctx) {
   const u = ctx.user;
-  if (!FL.mayWrite(u)) return { result: { error: FL.toolResult('notAllowed') }, step: { k: 'passageNo' } };
+  if (!(await FL.mayWrite(u))) return { result: { error: FL.toolResult('notAllowed') }, step: { k: 'passageNo' } };
   if (ctx.out.made || ctx.out.makeAsk) return { result: { error: 'One thing made per answer: ask the teacher to send the next one in a new message. Nothing was made.' }, step: { k: 'passageNo' } };
   const r = await FL.writePassage(u, i, { names: ctx.names });
   if (!r.ok) return { result: { made: false, error: FL.toolResult(r.why) }, step: { k: 'passageNo' } };
-  const dry = VC.dryRun(() => FL.savePlan(u, r.plan, tFor(ctx.lang)) || { ok: false });
+  const dry = await VC.dryRunAsync(async () => (await FL.savePlan(u, r.plan, tFor(ctx.lang))) || { ok: false });
   if (!dry || dry.ok === false) return { result: { made: false, error: FL.toolResult('tooMany') }, step: { k: 'passageNo' } };
   ctx.out.made = { kind: 'passage', plan: r.plan };
   const p = r.plan;
-  return { result: { made: true, title: titleText(u, p.title, ctx.names), words: p.words, level: p.level, scale: p.scale, asked: { level: p.target.level, scale: p.target.scale }, measuredOnAskedScale: p.levels[p.target.scale], off: p.off,
+  return { result: { made: true, title: await titleText(u, p.title, ctx.names), words: p.words, level: p.level, scale: p.scale, asked: { level: p.target.level, scale: p.target.scale }, measuredOnAskedScale: p.levels[p.target.scale], off: p.off,
     note: `Saved with your answer to the teacher's own Reading fluency passages, private to them; the card under it has Open in Reading fluency and Edit. The level was measured from the text: say it as an estimate.${p.off ? ' It came out more than one level away from what was asked even after a second try: say plainly that it was saved at the measured level, and that they can edit it or ask again.' : ''} Never quote the whole passage.` }, step: { k: 'passageMade', n: p.words } };
 }
 /** makeLesson: the library's Draft with AI (services/lesson-draft.js), checked in a dry run and saved with the answer.
@@ -1996,12 +2127,12 @@ async function lessonTool(i, ctx) {
   const u = ctx.user;
   // (one Make it card per answer: a board or a lesson plan)
   if (ctx.out.makeAsk) return { result: { error: 'One thing to make per answer: ask the teacher to send the next one in a new message. Nothing was made.' }, step: { k: 'lessonNo' } };
-  const topic = clip(cleanText(u, String(i.topic || ''), ctx.names), 120).replace(/\s+/g, ' ').trim();
+  const topic = clip(await cleanText(u, String(i.topic || ''), ctx.names), 120).replace(/\s+/g, ' ').trim();
   const words = `${ctx.text} ${fileText(ctx)}`;
   if (!topic || !CM.topicInWords(topic, words)) return { result: { error: 'The topic is not in the teacher\'s message. Ask them in one short question which topic and grade the lesson is for. Never guess a topic from earlier messages. Nothing was made.' }, step: { k: 'lessonAsk' } };
   if (!CM.asksToBuild(words)) return { result: { error: 'The teacher asked to find a lesson plan, not to build one. Say what you found (or that it is not there) and offer to build one. Nothing was made.' }, step: { k: 'lessonNo' } };
-  const pc = ctx.page.classId ? S.getClass(ctx.page.classId) : null;
-  const schools = S.schoolsOf(u.id).filter(x => x.role === 'admin' || x.role === 'teacher');
+  const pc = ctx.page.classId ? await S.getClass(ctx.page.classId) : null;
+  const schools = (await S.schoolsOf(u.id)).filter(x => x.role === 'admin' || x.role === 'teacher');
   const school = (pc && schools.find(x => x.id === pc.school_id)) || schools[0];
   if (!school) return { result: { error: 'The teacher has no school on Oomba, so a lesson cannot be saved. Nothing was made.' }, step: { k: 'lessonNo' } };
   // Chat audit 4: on a class page the class's grade when the teacher gave none ("I didn't set a grade for it").
@@ -2012,65 +2143,72 @@ async function lessonTool(i, ctx) {
   // Make it on its card (makeAct), never a background job (a job would save it without a tap).
   let d;
   try { d = await LD.draft(u, school.id, { ...args, locale: ctx.lang, t: tFor(ctx.lang) }); } catch { return { result: { error: 'The lesson could not be drafted right now. Nothing was made.' }, step: { k: 'lessonNo' } }; }
-  const dry = VC.dryRun(() => LD.save(u, school.id, d, { ...args, lang: ctx.lang }));
+  const dry = await VC.dryRunAsync(async () => await LD.save(u, school.id, d, { ...args, lang: ctx.lang }));
   if (!dry || !dry.ok) return { result: { error: 'The lesson could not be saved. Nothing was made.' }, step: { k: 'lessonNo' } };
   const title = d.draft.title || topic;
   ctx.out.makeAsk = { id: uid(10), kind: 'lesson', title: clip(title, 120), n: dry.saved, plan: { schoolId: school.id, d, args }, lang: ctx.lang, state: 'open' };
-  return { result: { made: false, waitingForTeacher: true, checked: true, title: titleText(u, title, ctx.names), grade: args.grade || null, steps: (d.draft.steps || []).map(s => ({ kind: s.kind, title: cleanText(u, s.title || '', ctx.names), minutes: s.minutes || null })), willSave: dry.saved, planned: dry.planned, note: `Checked: this lesson plan can be made. Nothing is made or saved yet: the teacher sees Make it and Not now on a card, and it goes in My library (Lesson plans) only when they tap Make it. Say in one or two sentences what it covers and that they tap Make it; never that it is made or saved.${gradeNote}` }, step: { k: 'lessonReady', n: dry.saved } };
+  return { result: { made: false, waitingForTeacher: true, checked: true, title: await titleText(u, title, ctx.names), grade: args.grade || null, steps: await Promise.all((d.draft.steps || []).map(async s => ({
+    kind: s.kind,
+    title: await cleanText(u, s.title || '', ctx.names),
+    minutes: s.minutes || null
+  }))), willSave: dry.saved, planned: dry.planned, note: `Checked: this lesson plan can be made. Nothing is made or saved yet: the teacher sees Make it and Not now on a card, and it goes in My library (Lesson plans) only when they tap Make it. Say in one or two sentences what it covers and that they tap Make it; never that it is made or saved.${gradeNote}` }, step: { k: 'lessonReady', n: dry.saved } };
 }
 /** Which of the teacher's own books a rename, duplicate, delete or paint-again means: bookId (checked: their own), the
  *  book of the page they are on, or their words (findMyBooks' matching). Several that fit: a choice card of their titles
  *  (the tap runs the action, askPick); none: says so. -> { row } | { out: a tool result } */
-function whichBook(u, ctx, i, extra) {
-  if (i.bookId) { const row = SB.ownBook(u, String(i.bookId)); return row ? { row } : { out: { result: { error: 'That is not one of the teacher\'s books.' }, step: { k: 'bookNo' } } }; }
-  if (ctx.page.type === 'book' && !i.which) { const row = SB.ownBook(u, ctx.page.bookId); if (row) return { row }; }
-  const all = BK.findBooks(u, ''), fit = i.which ? BK.findBooks(u, String(i.which)) : all;
+async function whichBook(u, ctx, i, extra) {
+  if (i.bookId) { const row = await SB.ownBook(u, String(i.bookId)); return row ? { row } : { out: { result: { error: 'That is not one of the teacher\'s books.' }, step: { k: 'bookNo' } } }; }
+  if (ctx.page.type === 'book' && !i.which) { const row = await SB.ownBook(u, ctx.page.bookId); if (row) return { row }; }
+  const all = await BK.findBooks(u, ''), fit = i.which ? await BK.findBooks(u, String(i.which)) : all;
   if (!fit.length) { ctx.out.bookNone = true; return { out: { result: { error: all.length ? 'None of the teacher\'s books fits those words. Say so in one sentence.' : 'The teacher has no books yet. Say so in one sentence; the card offers Make a book.' }, step: { k: 'bookNo' } } }; }
   if (fit.length > 1) {
     const tt = tFor(ctx.lang);
     ctx.out.ask = { id: uid(10), kind: 'book', question: '', op: extra.op, ...(extra.title ? { title: extra.title } : {}), lang: ctx.lang, options: fit.slice(0, NAV_MAX).map(b => ({ label: clip(b.title || '', 120) || tt('storybook.untitled'), kindText: tt(`storybook.kind.${b.kind}`), at: b.updated, book: b.id })), state: 'open' };
-    return { out: { result: { askedWhich: true, options: ctx.out.ask.options.map(o => titleText(u, o.label, ctx.names)), note: 'The teacher picks the book on a card; nothing happens until they tap. Ask which book in one short sentence.' }, step: { k: 'which' } } };
+    return { out: { result: { askedWhich: true, options: await Promise.all(ctx.out.ask.options.map(async o => await titleText(u, o.label, ctx.names))), note: 'The teacher picks the book on a card; nothing happens until they tap. Ask which book in one short sentence.' }, step: { k: 'which' } } };
   }
-  return { row: SB.ownBook(u, fit[0].id) };
+  return { row: await SB.ownBook(u, fit[0].id) };
 }
 /** Delete / Keep on the chat's delete card: Delete runs the cards' own delete (storybook.js deleteBook: pictures,
  *  shares, readers' places, its chat). Teachers only, their own book only. */
-function deleteAct(u, row, turn, a) {
+async function deleteAct(u, row, turn, a) {
   const d = turn.note.bookDelete;
-  if (!d || d.state !== 'open' || !SB.canMake(u)) return { ok: false, code: 'notFound' };
-  if (a === 'bookKeep') return markNote(u, row, turn.id, { ...turn.note, bookDelete: { ...d, state: 'kept' } });
-  if (!SB.ownBook(u, d.bookId)) return markNote(u, row, turn.id, { ...turn.note, bookDelete: { ...d, state: 'gone' } });
-  const r = SB.deleteBook(u, d.bookId);
+  if (!d || d.state !== 'open' || !(await SB.canMake(u))) return { ok: false, code: 'notFound' };
+  if (a === 'bookKeep') return await markNote(u, row, turn.id, { ...turn.note, bookDelete: { ...d, state: 'kept' } });
+  if (!(await SB.ownBook(u, d.bookId))) return await markNote(u, row, turn.id, { ...turn.note, bookDelete: { ...d, state: 'gone' } });
+  const r = await SB.deleteBook(u, d.bookId);
   if (!r.ok) return { ok: false, code: 'notFound' };
-  audit(u.id, 'companion.book.delete', d.bookId, {});
-  return markNote(u, row, turn.id, { ...turn.note, bookDelete: { ...d, state: 'deleted' } });
+  await audit(u.id, 'companion.book.delete', d.bookId, {});
+  return await markNote(u, row, turn.id, { ...turn.note, bookDelete: { ...d, state: 'deleted' } });
 }
 /** Try again on a book whose first draft never came (the cards' and the book page's Try again, for a teacher with the
  *  companion): one of today's turns, then the first draft as a turn of this chat on the book's page, as Make my book
  *  does. -> the conversation | fail ('notFound' | 'notEmpty' | 'cap' | the engine's) */
-export function retryBook(u, bookId, { lang = 'en' } = {}) {
-  if (!companionFor(u) || !SB.canMake(u)) return { ok: false, code: 'notFound' };
-  const row = SB.ownBook(u, bookId); if (!row) return { ok: false, code: 'notFound' };
-  if (SB.stateOfBook(row) !== 'unfinished') return { ok: false, code: 'notEmpty' };
-  if (!SB.take(u)) return { ok: false, code: 'cap' };
-  ensureChat(u);
-  const r = send(u, { text: tFor(lang)('storybook.firstMessage'), page: { type: 'book', bookId: row.id }, lang, _bookFirst: row.id });
-  if (!r.ok) { SB.refund(u); return r; }
-  audit(u.id, 'storybook.retry', row.id, { companion: true });
+export async function retryBook(u, bookId, { lang = 'en' } = {}) {
+  if (!(await companionFor(u)) || !(await SB.canMake(u))) return { ok: false, code: 'notFound' };
+  const row = await SB.ownBook(u, bookId); if (!row) return { ok: false, code: 'notFound' };
+  if ((await SB.stateOfBook(row)) !== 'unfinished') return { ok: false, code: 'notEmpty' };
+  if (!(await SB.take(u))) return { ok: false, code: 'cap' };
+  await ensureChat(u);
+  const r = await send(u, { text: tFor(lang)('storybook.firstMessage'), page: { type: 'book', bookId: row.id }, lang, _bookFirst: row.id });
+  if (!r.ok) { await SB.refund(u); return r; }
+  await audit(u.id, 'storybook.retry', row.id, { companion: true });
   return r;
 }
 /** The book being set up in this chat (opts.book): { turn, d } | null. */
-export function openDraft(u, row = chatRow(u)) {
+export async function openDraft(u, row) {
+  if (row === undefined)
+    row = await chatRow(u);
+
   const id = row && (optsOf(row).book || {}).id;
   if (!id) return null;
   const turns = parse(row.turns, []) || [];
   for (let k = turns.length - 1; k >= 0; k--) { const d = turns[k].note && turns[k].note.book; if (d && d.id === id) return BK.isOpen(d) ? { turn: turns[k], d } : null; }
   return null;
 }
-const setOpen = (u, id) => { const row = ensureChat(u); q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), book: id ? { id } : null }), row.id); };
+const setOpen = async (u, id) => { const row = await ensureChat(u); await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), book: id ? { id } : null }), row.id); };
 
 // ---------------------------------------------------------------- the answer: the tool-use loop
-function system(u, lang, page, settings) {
+async function system(u, lang, page, settings) {
   const L = { en: 'English (US)', 'en-GB': 'English (UK)', es: 'Spanish', fr: 'French', de: 'German', it: 'Italian', pt: 'Portuguese', nl: 'Dutch', ru: 'Russian', ar: 'Arabic', he: 'Hebrew', ja: 'Japanese', 'zh-Hant': 'Traditional Chinese' };
   return [
     'You are Oomba, a warm and practical teaching sidekick on Oomba Academy, talking with a teacher. Help them find activities, books, lesson plans and worksheets on Oomba, change their Class screen, and plan their teaching. Be brief: two to five short sentences, or a short list.',
@@ -2098,7 +2236,7 @@ function system(u, lang, page, settings) {
     'Changing what the teacher made, from any page (never "I can\'t change it from here"): a saved set in an activity like Arithmetic Lab or Time Master (doAction editActivity), one of their lesson plans (doAction editLessonPlan), an activity they built in the Builder (changeGame). Pass the title words they used and only what they asked to change; the app finds it (a pick card when several fit) and shows a card before anything changes. When the tool says the item cannot do that change, say exactly that and offer the closest option it gives.',
     'Help modes, the same in Arithmetic Lab and the Builder\'s Oomba Canvas activities (a Classroom lesson on each student\'s device, or a Classroom activity on the board): Guided judges each step or digit as it is typed (a right one moves on by itself with no Check or Enter; a wrong one is only marked not right yet and never counts as wrong); On my own, Watch and Count up judge only when the student presses Check, and a problem counts once. A column sum\'s last column takes its whole total either way (980 + 631: 1 then 6 makes 16). Say this when a teacher asks how a mode works; never promise a mode that works another way, in one activity or a Builder brief.',
     'Offers: offer to assign only what the assign tools can take: an activity or book from a search, a lesson plan of the teacher\'s own (findLesson lessonPlans, doAction assignLesson; one makeLesson just made is one of them), a saved set in an activity like Arithmetic Lab (assign with set) or a Grammar Lab unit or topic. Never offer something and then take it back: check with findLesson first when unsure.',
-    ...(u && fluencyFor(u) ? [FLUENCY_LINE] : []), ...(FL.mayWrite(u) ? [FLUENCY_WRITE_LINE] : []),
+    ...(u && (await fluencyFor(u)) ? [FLUENCY_LINE] : []), ...((await FL.mayWrite(u)) ? [FLUENCY_WRITE_LINE] : []),
     ...(u && hubWindowsFor(u) ? [HUB_WINDOWS_LINE] : []),
     ...(CM.mayGrammar(u) ? [`${GRAMMAR_LAB_LINE} Recommend it for grammar, punctuation, capitalization and sentence work ("practice for commas" is its Commas unit): findLesson and searchGames list its units and topics (pick the class's grade band), assign takes kind "grammar" with that id, and classProgress counts what students mastered. Only offer units and topics a tool returned.`] : []),
     'Progress: for how a class is doing or a progress report, call classProgress (counts only; students are placeholders like "Student A" the page names). It reads the class now: only when it says students: 0 is the class empty, and then the app says so in its own line above your answer, so do not repeat or rephrase it: give only how to add students. Otherwise never say the class has no students.',
@@ -2109,7 +2247,7 @@ function system(u, lang, page, settings) {
     ...(page.now ? [`The page now: ${page.now}`] : []),
     // The recheck on staging f4e39a2: on Room 4R's page the chat offered a K-2 set "for your 5 and 6 year olds" (Room
     // KR's), carried over from an earlier message on KR's page.
-    ...(page.classId ? [`This page is one class's own page: that class is grade ${(S.getClass(page.classId) || {}).grade || 'not set'}. "My class", "this class", "my students" and any request that names no other class mean this class: use its own grade (or the band it is in, like K-2 or 3-5) for searches, activities and anything you say about its students. Earlier messages marked [Sent on another class's page] were about a different class: never carry that class's grade, ages or activities over to this one.`] : []),
+    ...(page.classId ? [`This page is one class's own page: that class is grade ${((await S.getClass(page.classId)) || {}).grade || 'not set'}. "My class", "this class", "my students" and any request that names no other class mean this class: use its own grade (or the band it is in, like K-2 or 3-5) for searches, activities and anything you say about its students. Earlier messages marked [Sent on another class's page] were about a different class: never carry that class's grade, ages or activities over to this one.`] : []),
     'Never pretend: if you could not find something on Oomba, say so.',
     'Read aloud: each activity searchGames or findLesson returns says what it reads aloud (readAloud, from the activity\'s own data; spoken with the site\'s AI voice where it reads the language). Answer from it plainly; never say you cannot confirm whether an activity reads aloud.',
     VC.RULE,
@@ -2117,7 +2255,7 @@ function system(u, lang, page, settings) {
     'Questions: when you need a decision or a missing detail, call askChoice with 2 to 5 short options instead of asking in a long sentence.',
     'The app\'s own results: "[The app, not you, then showed ...]" and "[With this answer the app itself showed ...]" are Oomba Academy\'s own cards and steps (book cards and "Added to your book", how-to steps, pickers listing the teacher\'s sets, Assign cards, changes it made and read back). They are verified and they are not your words: never retract them, never doubt them or call them unchecked, never say an earlier answer did not show what they list. When the teacher says something is wrong, first check it against these results; correct only your own claims, and say plainly what the app shows.',
     'Earlier answers: "[Shown with this answer, in order: ...]" after one of your earlier answers lists what it showed, in order, with ids. "The first one you suggested" is the first of the latest such list: assign it when it can be assigned (as the list says how); when it cannot, say so plainly and offer the ones in the list that can. Never say you cannot find something the list shows.',
-    ...(SB.canMake(u) ? [
+    ...((await SB.canMake(u)) ? [
       'Books (the book maker: a picture book or a choose-your-own-adventure, every page illustrated): when the teacher asks for a book, a story or an adventure, or to turn their own story into one, call makeBook with only what they said. The card asks the rest, then shows exactly what will be sent; nothing is made until they tap Make my book. Never write a book in the chat. Students\' names and work never go into a book.',
       'Their books, made now or in the past: for a change ("make page 3 scarier", "add an ending to my dragon adventure"), call changeBook (findMyBooks first when you need to know which book; on a book\'s page it is that book). To paint one picture again, call redrawPicture. Say which book you changed; the card offers Undo and Open the book.',
       'To rename a book call renameBook, to copy one duplicateBook, to paint again every picture that did not get painted repaintBook (all: true for every picture of the book), and to delete one deleteBook (it only shows a Delete / Keep card; the teacher decides there). Each finds the book as changeBook does.',
@@ -2131,8 +2269,8 @@ function system(u, lang, page, settings) {
   ].join('\n');
 }
 /** The page's own workflow rules, built from the teacher's own worksheet or board (or none). */
-function pageRules(u, page) {
-  if (page.type === 'figures-sheet') { const w = F.ownWorksheet(u, page.sheetId); return w ? FC.workflowRules(u, w) : ''; }
+async function pageRules(u, page) {
+  if (page.type === 'figures-sheet') { const w = await F.ownWorksheet(u, page.sheetId); return w ? await FC.workflowRules(u, w) : ''; }
   if (page.type === 'manip' && page.board) return MC.workflowRules(page.board);
   if (page.type === 'homeroom') return `${HP.workflowRules()}\n${HW.weekRules()}`;
   return '';
@@ -2199,19 +2337,19 @@ const appShownNote = x => { const l = appShown(x); return l.length ? `\n[With th
 const quoted = (q, words) => (q ? `(About question ${q.n}${q.text ? `: "${q.text}"` : ''}) ${words}` : words);
 /** An earlier message sent on another class's page than the one open now: said, with that class's grade (never its
  *  name), so the AI does not carry one class's grade over to another (the recheck on staging f4e39a2). */
-export function otherClassNote(x, page = {}) {
+export async function otherClassNote(x, page = {}) {
   const was = x && x.meta && x.meta.page && x.meta.page.classId;
   if (!was || was === page.classId) return '';
-  const c = S.getClass(was);
+  const c = await S.getClass(was);
   return `\n[Sent on another class's page (that class: grade ${(c && c.grade) || 'not set'}), not the ${page.classId ? 'class open now' : 'page open now'}.]`;
 }
-function messagesFor(history, text, meta, image, quote = null, names = [], page = {}) {
+async function messagesFor(history, text, meta, image, quote = null, names = [], page = {}) {
   const out = [];
   const add = (role, content) => { if (out.length && out[out.length - 1].role === role && typeof content === 'string' && typeof out[out.length - 1].content === 'string') out[out.length - 1].content += `\n${content}`; else out.push({ role, content }); };
   for (const x of history) {
     // The teacher's words for a book being set up went into the book, never to the AI: only that they were sent.
     if (x.role === 'me' && x.meta && x.meta.book) add('user', '[The teacher sent words for the book being set up; they went into the book draft, not to you.]');
-    else if (x.role === 'me') add('user', `${quoted(x.quote, x.text)}${x.meta && x.meta.file ? `\n[Attached earlier: ${x.meta.file.kind === 'image' ? 'a picture' : `"${x.meta.file.name}", file id ${x.meta.file.id}`}]` : ''}${otherClassNote(x, page)}`);
+    else if (x.role === 'me') add('user', `${quoted(x.quote, x.text)}${x.meta && x.meta.file ? `\n[Attached earlier: ${x.meta.file.kind === 'image' ? 'a picture' : `"${x.meta.file.name}", file id ${x.meta.file.id}`}]` : ''}${await otherClassNote(x, page)}`);
     // A turn the app wrote itself (a card's answer, a book card, a how-to's steps, a picker): the app's verified
     // result, said as such, never as the AI's own words (the recheck on staging 1a767ee: the AI took them back).
     else if (appMade(x)) {
@@ -2259,19 +2397,19 @@ async function collectWeb(content, web) {
 const MD_LINK = /\[([^\]\n]{1,120})\]\(([^)\s]{1,300})\)/g;
 /** The answer's main suggestion: the game or book on its Assign card, or the game whose saved activities its card
  *  offers. -> { kind, ids: Set, title } | null */
-function mainOf(ctx) {
+async function mainOf(ctx) {
   const a = ctx.out.assign, k = ctx.out.ask;
-  const game = id => { const g = games.getGame(String(id || '')) || games.getGameBySlug(String(id || '')); return g ? { kind: 'game', ids: new Set([g.id, g.slug]), title: games.localizeGame(g).title || g.title } : null; };
-  if (a && a.kind === 'game') return game(a.itemId);
+  const game = async id => { const g = (await games.getGame(String(id || ''))) || (await games.getGameBySlug(String(id || ''))); return g ? { kind: 'game', ids: new Set([g.id, g.slug]), title: games.localizeGame(g).title || g.title } : null; };
+  if (a && a.kind === 'game') return await game(a.itemId);
   if (a && a.kind === 'book') return { kind: 'book', ids: new Set([a.itemId]), title: a.title };
-  if (k && k.kind === 'set' && k.intent && k.intent.input) return game(k.intent.input.id);
+  if (k && k.kind === 'set' && k.intent && k.intent.input) return await game(k.intent.input.id);
   return null;
 }
 /** Never the main suggestion again among the alternatives (the recheck on staging f4e39a2: "Two other options" for a
  *  K-2 time activity repeated "Assign Time Master"): its own card goes from the cards, and a choice card's option that
  *  names it goes (the card stays while it has an option left). */
-export function dropMain(ctx, fin) {
-  const m = mainOf(ctx); if (!m) return;
+export async function dropMain(ctx, fin) {
+  const m = await mainOf(ctx); if (!m) return;
   fin.cards = fin.cards.filter(c => !(c.kind === m.kind && m.ids.has(c.id)));
   const k = ctx.out.ask, t = fold(m.title);
   if (k && !k.intent && !k.kind && t && Array.isArray(k.options)) {
@@ -2287,10 +2425,13 @@ function useHelp(ctx, help) {
 }
 /** What is shown instead of a reply that must be held back (services/companion.js answer): the how-to's own steps, else
  *  one plain line (the cards, when there are any, stay). */
-export function heldBack(user, ctx, hasCard = false, names = studentNames(user)) {
+export async function heldBack(user, ctx, hasCard = false, names) {
+  if (names === undefined)
+    names = await studentNames(user);
+
   const h = ctx.out.help;
   if (h) {
-    const s = cleanText(user, `${h.title ? `${h.title}:\n` : ''}${h.steps.map((x, k) => `${k + 1}. ${x}`).join('\n')}`, names);
+    const s = await cleanText(user, `${h.title ? `${h.title}:\n` : ''}${h.steps.map((x, k) => `${k + 1}. ${x}`).join('\n')}`, names);
     if (SR.chatTextOk(s)) return s;
   }
   return tFor(ctx.lang || 'en')(hasCard ? 'js.companion.held.cards' : 'js.companion.held.plain');
@@ -2310,7 +2451,7 @@ export function ownSite(text) {
     return `Oomba Academy${tail ? tail[0] : ''}`;
   });
 }
-export function finalText(content, ctx, web) {
+export async function finalText(content, ctx, web) {
   const sources = [];
   const num = c => {
     const url = c && c.url; if (!url || !web.found.has(url)) return null;
@@ -2343,7 +2484,7 @@ export function finalText(content, ctx, web) {
   const kept = [];
   text = text.replace(MD_LINK, (m, words, href) => (ctx.links && ctx.links.has(href) && words.trim() ? `\u0001${kept.push(`[${words.replace(/[[\]\u0001]/g, '').trim()}](${href})`) - 1}\u0001` : m));
   text = SR.stripLinks(text).replace(/\u0001(\d+)\u0001/g, (m, n) => kept[Number(n)] || '').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').trim();
-  return { text, cards: cards.filter(Boolean).map(it => cardOf(it, ctx.user)), sources: sources.slice(0, 5) };
+  return { text, cards: await Promise.all(cards.filter(Boolean).map(async it => await cardOf(it, ctx.user))), sources: sources.slice(0, 5) };
 }
 /**
  * Why an activity's card can't be assigned yet, decided here when the card is built (docs/decisions.md "Chat: Assign
@@ -2351,25 +2492,25 @@ export function finalText(content, ctx, web) {
  * (Atlas Quest, Arithmetic Lab... set-assign.js needsSet), and they have none in it yet. -> 'needsActivity' | ''
  * cardAssign still refuses it the same way (a card from before the rule, or one built before the activity was deleted).
  */
-export function cardAssignWhy(u, gameId, memo = null) {
+export async function cardAssignWhy(u, gameId, memo = null) {
   if (!u || !gameId) return '';
   if (memo && memo.has(gameId)) return memo.get(gameId);
-  const g = games.getGame(gameId);
-  const why = g && SA.needsSet(g) && !GSETS.listMine(g.id, u.id, g.slug).length ? 'needsActivity' : '';
+  const g = await games.getGame(gameId);
+  const why = g && SA.needsSet(g) && !(await GSETS.listMine(g.id, u.id, g.slug)).length ? 'needsActivity' : '';
   if (memo) memo.set(gameId, why);
   return why;
 }
 /** A game card's Assign as it stands now: { assignable } and, when it can't be, { assignWhy }. */
-const assignState = (u, gameId, memo) => { const why = cardAssignWhy(u, gameId, memo); return why ? { assignable: false, assignWhy: why } : { assignable: true }; };
+const assignState = async (u, gameId, memo) => { const why = await cardAssignWhy(u, gameId, memo); return why ? { assignable: false, assignWhy: why } : { assignable: true }; };
 const withoutAssign = ({ assignable, assignWhy: why, ...c }) => c;
 /** What a card carries to the page (ids, titles, safe facts and links). u: the teacher (whether Assign can be used yet). */
-function cardOf(it, u = null) {
+async function cardOf(it, u = null) {
   // (noHand: a classroom tool (Popcorn Hush, a noise meter for the teacher's screen), which the Hub's drawer does not
   // hand out, so Open in Hub has no Hand out. Arithmetic Lab and Algebra Builder are handed out like the Learn games:
   // routes/homeroom.js deskLists, the owner, 1 Dec 2026)
   // (Play, Open in Hub, Assign: the chat's own Assign card for Assign, and for Open in Hub the regular one to hand out
   // and the live one to host; docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)")
-  if (it.kind === 'game') return { kind: 'game', id: it.id, gameId: it.gameId, title: it.title, grades: it.grades, standards: it.standards, minutes: it.minutes, live: it.live, ...(it.liveGameId ? { liveGameId: it.liveGameId, canLive: true } : {}), ...(it.handOut === false ? { noHand: true } : {}), ...(it.quiet ? { quiet: true } : {}), summary: it.summary, cover: `/covers/${it.id}.jpg`, play: `/play/${it.id}`, host: `/live?game=${it.liveGameId || it.gameId}`, assign: `/teach/assign?id=${it.gameId}`, ...(u ? assignState(u, it.gameId) : {}) };
+  if (it.kind === 'game') return { kind: 'game', id: it.id, gameId: it.gameId, title: it.title, grades: it.grades, standards: it.standards, minutes: it.minutes, live: it.live, ...(it.liveGameId ? { liveGameId: it.liveGameId, canLive: true } : {}), ...(it.handOut === false ? { noHand: true } : {}), ...(it.quiet ? { quiet: true } : {}), summary: it.summary, cover: `/covers/${it.id}.jpg`, play: `/play/${it.id}`, host: `/live?game=${it.liveGameId || it.gameId}`, assign: `/teach/assign?id=${it.gameId}`, ...(u ? await assignState(u, it.gameId) : {}) };
   if (it.kind === 'book') return { kind: 'book', id: it.id, title: it.title, grade: it.grade, pages: it.pages, cover: it.cover, read: `/library/${it.id}/read`, assign: `/library/${it.id}/assign` };
   if (it.kind === 'lesson') return { kind: 'lesson', id: it.id, title: it.title, grades: it.grades, href: '/teach/cs-quest' };
   return { kind: 'gen', id: it.id, title: it.question, grades: it.grades, subject: it.subject, href: '/figures' };
@@ -2378,14 +2519,14 @@ function cardOf(it, u = null) {
 // The API refused the web search tool: off for this process (as the Builder's, builder/search.js disable).
 let webBroken = null;
 export const _resetWeb = () => { webBroken = null; };
-const aiClient = () => (hooks.create ? (aiBudget.ok() ? { messages: { create: hooks.create } } : null) : anthropic());
+const aiClient = async () => (hooks.create ? ((await aiBudget.ok()) ? { messages: { create: hooks.create } } : null) : await anthropic());
 /**
  * A book's turn in this chat: the book maker's own writer (storybook.js writeBook: its prompt, checks, retry and repair,
  * the AI budget) and applyBook (the merge, Undo, the picture queue), exactly as the book page's own chat did. The day's
  * turn was spent before (createBook for a first draft; changeBook or the book card's pick for a change).
  */
 async function bookAnswer(user, bookId, { text, history, step, reply0 = '' }) {
-  const row = SB.ownBook(user, bookId); if (!row) return { failed: 'notFound' };
+  const row = await SB.ownBook(user, bookId); if (!row) return { failed: 'notFound' };
   const base = SB.bookOf(row);
   step(2);
   const r = await SB.writeBook(user, row, { text, history: (history || []).filter(x => x.text && !x.failed).slice(-8).map(x => ({ role: x.role, text: x.text })) });
@@ -2395,8 +2536,8 @@ async function bookAnswer(user, bookId, { text, history, step, reply0 = '' }) {
   if (!r.book) return { reply: r.reply || reply0, apply: () => ({ note: ref }) };
   return {
     reply: r.reply || reply0,
-    apply: () => {
-      const a = SB.applyBook(user, bookId, base, r.book, { repaired: r.repaired });
+    apply: async () => {
+      const a = await SB.applyBook(user, bookId, base, r.book, { repaired: r.repaired });
       // Checked work: the book as written. Gone meanwhile, or every page the writer changed was changed by the teacher
       // meanwhile (theirs stays): the app says so after the writer's words, and the card says what did not land.
       if (a.code) return { note: ref, verify: { ok: false, landed: 0, notLanded: [{ code: 'gone' }] }, correction: 'The book did not change after all: it is not there anymore.' };
@@ -2418,23 +2559,23 @@ function withNote(m, note) {
 /** The day plan without the AI (it is resting, or no model is set up): on a class's Homeroom, a request about the plan
  *  still gets a card (services/homeroom-plan.js fallbackDraft: a saved plan named in the words, a small change to the
  *  newest card, or a starting plan from the teacher's own lessons and games). null: anything else, or another page. */
-export function planFallback(user, meta, text) {
-  const page = pageOf(user, meta && meta.page);
+export async function planFallback(user, meta, text) {
+  const page = await pageOf(user, meta && meta.page);
   if (page.type !== 'homeroom' || !/plan|minute|\bmin\b|break|exit|slides|work ?time|again|week|half[ -]?day|move|swap/i.test(String(text || ''))) return null;
-  const c = S.getClass(page.classId), lang = (meta && meta.lang) || 'en', t = tFor(lang);
+  const c = await S.getClass(page.classId), lang = (meta && meta.lang) || 'en', t = tFor(lang);
   // A week (services/homeroom-week.js fallbackWeek): a change to the newest week card, a saved plan all week, or the
   // teacher's lessons spread over the days.
-  const w = latestWeek(user, c.id);
+  const w = await latestWeek(user, c.id);
   if (HW.aboutWeek(text) || (w && /\b(move|swap)\b/i.test(String(text || '')))) {
-    const r = HW.fallbackWeek(user, c, text, { lang, draft: w && w.week });
+    const r = await HW.fallbackWeek(user, c, text, { lang, draft: w && w.week });
     const n = r.week.days.filter(d => d.plan).length;
     if (!n) return null;
     if (w && !r.week.name) r.week.name = w.week.name || '';
     const card = HW.newWeekCard(c, r, lang, { how: r.how, ...(r.savedFrom ? { from: r.savedFrom } : {}) });
     return { reply: t(`js.companion.plan.fb.${r.how}`, { name: r.savedFrom ? r.savedFrom.name : '' }), apply: () => ({ from: 'app', note: { steps: [{ k: 'week', n, q: clip(r.week.name, 40) }], ms: 0, cards: [], week: card } }) };
   }
-  const d = latestPlan(user, c.id);
-  const r = HP.fallbackDraft(user, c, text, { lang, draft: d && d.plan });
+  const d = await latestPlan(user, c.id);
+  const r = await HP.fallbackDraft(user, c, text, { lang, draft: d && d.plan });
   if (!r.plan.parts.length) return null;
   if (d && r.how !== 'saved' && r.how !== 'start') r.plan.name = d.plan.name || r.plan.name;
   const card = HP.newCard(c, r, lang, { how: r.how, ...(r.savedFrom ? { from: r.savedFrom } : {}) });
@@ -2512,46 +2653,46 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   if (ans && ans.stale && ans.request) text = `${text}\n(The teacher tapped "${ans.label}" on your earlier card${ans.question ? ` that asked "${ans.question}"` : ''}, in answer to their message: "${ans.request}". Answer that request with this choice, as if nothing had been said since. If it no longer fits, say so plainly and offer what is there now.)`;
   const quick = ans && ans.stale ? null : quickAnswer(user, text, meta, history);
   if (quick) return quick;
-  const client = aiClient();
-  if (!client) return planFallback(user, meta, text) || { failed: 'resting' };
-  const settings = limitsOf(user), lang = (meta && meta.lang) || 'en';
-  const page = pageOf(user, meta && meta.page);
+  const client = await aiClient();
+  if (!client) return (await planFallback(user, meta, text)) || { failed: 'resting' };
+  const settings = await limitsOf(user), lang = (meta && meta.lang) || 'en';
+  const page = await pageOf(user, meta && meta.page);
   if (page.type === 'manip' && meta.page && meta.page.board && meta.page.board.tool === page.tool) page.board = meta.page.board;
-  page.rules = pageRules(user, page);
-  const names = studentNames(user);
-  const row = chatRow(user);
-  const files = row ? q.all('SELECT * FROM oomba_files WHERE chat_id=? ORDER BY created_at', row.id) : [];
+  page.rules = await pageRules(user, page);
+  const names = await studentNames(user);
+  const row = await chatRow(user);
+  const files = row ? await qa.all('SELECT * FROM oomba_files WHERE chat_id=? ORDER BY created_at', row.id) : [];
   const file = meta && meta.file ? files.find(f => f.id === meta.file.id) : null;
   const image = file && file.kind === 'image' && file.bytes ? Buffer.from(file.bytes) : null;
-  const ctx = { user, page, lang, names, files, seen: new Map(), out: {}, lastList: null, meta: meta || {}, who: chatWho(user, row), text, said: said || text, links: new Set(), history: history || [], jobs: true };
+  const ctx = { user, page, lang, names, files, seen: new Map(), out: {}, lastList: null, meta: meta || {}, who: await chatWho(user, row), text, said: said || text, links: new Set(), history: history || [], jobs: true };
   // The page the teacher has open goes with the first call (what getPageContext gives), so most answers need no round
   // trip just to look (latency, 27 Nov 2026).
   // (Without the class's name: the AI gets a class's name only when it asks for the page with getPageContext.)
-  try { const pc = pageContext(user, page, { lang, names }); if (pc.class) delete pc.class.name; page.now = JSON.stringify(pc).slice(0, 6000); } catch { page.now = ''; }
+  try { const pc = await pageContext(user, page, { lang, names }); if (pc.class) delete pc.class.name; page.now = JSON.stringify(pc).slice(0, 6000); } catch { page.now = ''; }
   const web = { turnId, names: [...names.map(n => n.name), ...SR.namesOf(user)], searches: 0, queries: new Map(), found: new Map(), flagged: false };
-  let useWeb = webOn(user, row) && !webBroken;
-  const tools = () => (useWeb ? [...toolsFor(page, user), { ...SR.WEB_SEARCH_TOOL, max_uses: 3 }] : toolsFor(page, user));
-  const msgs = messagesFor(history, text, meta, image, quote, names, page);
+  let useWeb = (await webOn(user, row)) && !webBroken;
+  const tools = async () => (useWeb ? [...(await toolsFor(page, user)), { ...SR.WEB_SEARCH_TOOL, max_uses: 3 }] : await toolsFor(page, user));
+  const msgs = await messagesFor(history, text, meta, image, quote, names, page);
   const steps = [], stepTool = new WeakMap();
   const model = config.companionModel || config.builderModel;
   const t0 = Date.now();
   // Where the time goes (the owner's audit: 5 to 60 seconds): model calls and their time, tool time, prompt sizes.
   const perf = { calls: 0, modelMs: 0, toolMs: 0, sys: 0, tools: 0 };
-  const sys = system(user, lang, page, settings) + (await CB.systemExtra(user, page)) + CT.systemExtra(user);
-  perf.sys = sys.length; perf.tools = JSON.stringify(tools()).length;
+  const sys = (await system(user, lang, page, settings)) + (await CB.systemExtra(user, page)) + (await CT.systemExtra(user));
+  perf.sys = sys.length; perf.tools = JSON.stringify(await tools()).length;
   let res = null, cutOff = false, cutShort = false;
   try {
     for (let n = 0; ; n++) {
       const last = n >= settings.steps;
       // cache_control: the tools, the system prompt and the turns so far are read from the cache on the next call of
       // the same answer (one tool round trip costs only its new tokens).
-      const params = { model, max_tokens: MAX_REPLY_TOKENS, cache_control: { type: 'ephemeral' }, system: sys, tools: tools(), messages: msgs, ...(last ? { tool_choice: { type: 'none' } } : {}) };
+      const params = { model, max_tokens: MAX_REPLY_TOKENS, cache_control: { type: 'ephemeral' }, system: sys, tools: await tools(), messages: msgs, ...(last ? { tool_choice: { type: 'none' } } : {}) };
       const tc = Date.now(); perf.calls++;
       try { res = await callAi(client, params); } catch (e) {
-        if (useWeb && SR.isToolRefusal(e)) { webBroken = String(e.message || 'refused').slice(0, 200); log('error', 'companion web search turned off', { reason: webBroken }); useWeb = false; res = await callAi(client, { ...params, tools: tools() }); } else throw e;
+        if (useWeb && SR.isToolRefusal(e)) { webBroken = String(e.message || 'refused').slice(0, 200); log('error', 'companion web search turned off', { reason: webBroken }); useWeb = false; res = await callAi(client, { ...params, tools: await tools() }); } else throw e;
       }
       perf.modelMs += Date.now() - tc;
-      if (res && res.usage) aiBudget.recordUsage(res.model || model, res.usage);
+      if (res && res.usage) await aiBudget.recordUsage(res.model || model, res.usage);
       await collectWeb(res.content, web);
       if (res.stop_reason === 'pause_turn' && !last) { msgs.push({ role: 'assistant', content: res.content }); continue; }
       // Cut off (a very long change, like many questions at once): its half-written tool call is never run. Asked once
@@ -2603,15 +2744,15 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
     if (b.failed) return b;
     const extra = { steps: steps.slice(0, 16), ms: Date.now() - t0 };
     log('info', 'companion changed a book', { turn: turnId, page: page.type });
-    return { reply: answerText(user, b.reply, lang), apply: () => { const a = b.apply(); return { ...a, note: { ...extra, ...(a.note || {}) } }; } };
+    return { reply: await answerText(user, b.reply, lang), apply: async () => { const a = await b.apply(); return { ...a, note: { ...extra, ...(a.note || {}) } }; } };
   }
   step(3);
   if (web.searches) steps.unshift({ k: web.flagged ? 'webNo' : 'web', n: web.searches });
-  const fin = finalText(res && res.content, ctx, web);
-  dropMain(ctx, fin);
+  const fin = await finalText(res && res.content, ctx, web);
+  await dropMain(ctx, fin);
   // Oomba's words as the teacher sees them (answerText: their students' full names and usernames out unless they turned
   // that off; docs/decisions.md "Oomba chat answers like a normal chat (1 Dec)").
-  let reply = guardReply(answerText(user, fin.text, lang), ctx);
+  let reply = guardReply(await answerText(user, fin.text, lang), ctx);
   // The words are the app's own, not the AI's (a build card's words, a how-to's steps given instead of a held-back
   // reply): the turn says so (from: 'app'), and the AI later reads them as the app's verified result (messagesFor).
   let appWords = false;
@@ -2626,32 +2767,32 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   // topic or a personal detail; the 1 Dec cause: "Tell me about Abraham Lincoln" was held back for "slavery"). A reply
   // that really must be held back gives the app's own steps when a how-to gave them, else a plain line that keeps the
   // cards; never "couldn't answer". This is the only place the "I couldn't show the words" lines are used.
-  if (!SR.chatTextOk(reply)) { log('warn', 'companion reply held back', { turn: turnId, page: page.type }); reply = heldBack(user, ctx, hasCard, names); appWords = true; }
+  if (!SR.chatTextOk(reply)) { log('warn', 'companion reply held back', { turn: turnId, page: page.type }); reply = await heldBack(user, ctx, hasCard, names); appWords = true; }
   // help: the how-to's own steps this answer used (Oomba's help, checked): the AI later reads them as the app's, never
   // as words of its own to doubt (the recheck on staging 1a767ee: "I gave the class code steps without checking them").
   const note = { steps: steps.slice(0, 16), ms: Date.now() - t0, perf, cards: fin.cards, ...(ctx.out.help ? { help: { title: clip(ctx.out.help.title || '', 120), steps: ctx.out.help.steps.slice(0, 12).map(x => clip(x, 400)) } } : {}), ...(fin.sources.length ? { sources: fin.sources } : {}), ...(ctx.out.proposal ? { proposal: ctx.out.proposal } : {}), ...(ctx.out.handoff ? { handoff: ctx.out.handoff } : {}),
     ...(ctx.out.manip ? { manip: ctx.out.manip } : {}), ...(ctx.out.pick ? { pick: ctx.out.pick, lang } : {}), ...(ctx.out.nav ? { nav: ctx.out.nav } : {}), ...(ctx.out.ask ? { ask: ctx.out.ask.request || ctx.out.ask.intent ? ctx.out.ask : { ...ctx.out.ask, request: clip(ctx.text || '', 1000), page: ctx.page, lang } } : {}), ...(ctx.out.assign ? { assign: ctx.out.assign } : {}), ...(ctx.out.action ? { action: ctx.out.action } : {}), ...(ctx.out.classNew ? { classNew: ctx.out.classNew } : {}),
     ...(ctx.out.book ? { book: ctx.out.book } : {}), ...(ctx.out.bookNone ? { bookNone: true } : {}), ...(ctx.out.bookRef ? { bookRef: ctx.out.bookRef } : {}), ...(ctx.out.bookDelete ? { bookDelete: ctx.out.bookDelete } : {}), ...(ctx.out.plan ? { plan: ctx.out.plan } : {}), ...(ctx.out.week ? { week: ctx.out.week } : {}), ...(ctx.out.who ? { who: ctx.out.who } : {}), ...(ctx.out.build ? { build: ctx.out.build } : {}), ...(ctx.out.makeAsk ? { makeAsk: ctx.out.makeAsk } : {}), ...(ctx.out.make ? { make: ctx.out.make } : {}) };
   log('info', 'companion answered', { turn: turnId, ms: note.ms, steps: steps.length, web: web.searches, page: page.type, calls: perf.calls, modelMs: perf.modelMs, toolMs: perf.toolMs, sys: perf.sys, tools: perf.tools });
-  if (ctx.out.manip) audit(user.id, 'manip.chat', ctx.out.manip.tool, { changed: true });
+  if (ctx.out.manip) await audit(user.id, 'manip.chat', ctx.out.manip.tool, { changed: true });
   const fig = ctx.out.figures;
   return {
-    reply, apply: () => { const o = withLater(withJobs(applyAll())); return appWords ? { ...o, from: 'app' } : o; },
+    reply, apply: async () => { const o = await withLater(await withJobs(await applyAll())); return appWords ? { ...o, from: 'app' } : o; },
   };
   /** The jobs this answer started (several makes): created here, in the engine's transaction with Oomba's turn, each
    *  with its card in the note; they start once it has committed (services/oomba-jobs.js). */
-  function withJobs(o) {
+  async function withJobs(o) {
     const list = ctx.out.jobs || []; if (!list.length) return o;
-    const chat = chatRow(user); if (!chat) return o;
-    J.enqueue(user.id, chat.id, turnId, list);
+    const chat = await chatRow(user); if (!chat) return o;
+    await J.enqueue(user.id, chat.id, turnId, list);
     log('info', 'companion started jobs', { turn: turnId, jobs: list.length });
     return { ...o, note: { ...(o.note || note), jobs: list.map(({ input, ...card }) => card) } };
   }
   /** The change a tool checked in a dry run (ctx.out.later: a book's rename, copy or pictures, simpler wording), made for
    *  real here and read back: the card shows whether it landed, and the reply is corrected when it differs. */
-  function withLater(o) {
+  async function withLater(o) {
     const lt = ctx.out.later; if (!lt) return o;
-    const r = lt.run(), okay = r && !r.error && r.ok !== false;
+    const r = await lt.land(), okay = r && !r.error && r.ok !== false;
     if (okay && lt.ref && r.ref) note.bookRef = r.ref;
     const final = lt.wrap ? r.result : okay ? (r.result || r) : null;
     const same = okay && JSON.stringify(lt.told) === JSON.stringify(final);
@@ -2660,20 +2801,20 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
     const verify = okay ? { ok: true, landed: 1, notLanded: [] } : { ok: false, landed: 0, notLanded: [{ code: 'gone' }] };
     return { ...o, note: o.note || note, verify: o.verify && !o.verify.ok ? o.verify : verify, ...(fix || o.correction ? { correction: [o.correction, fix].filter(Boolean).join(' ') } : {}) };
   }
-  function applyAll() {
+  async function applyAll() {
     {
       // A picture taken into a book being set up stays until Make my book (at most a day); any other goes now.
-      if (image && file && !(ctx.out.book && ctx.out.book.pics.some(p => p.id === file.id))) dropBytes(file.id);
+      if (image && file && !(ctx.out.book && ctx.out.book.pics.some(p => p.id === file.id))) await dropBytes(file.id);
       if (ctx.out.book) {
-        if (ctx.out.bookPrev) moveCard(user, ctx.out.bookPrev);
-        setOpen(user, ctx.out.book.id);
-        audit(user.id, 'companion.book.draft', ctx.out.book.id, { asking: ctx.out.book.state });
+        if (ctx.out.bookPrev) await moveCard(user, ctx.out.bookPrev);
+        await setOpen(user, ctx.out.book.id);
+        await audit(user.id, 'companion.book.draft', ctx.out.book.id, { asking: ctx.out.book.state });
       }
       // Points: given here, in the engine's transaction with Oomba's turn, with Undo (Google Classroom after it).
       // Checked: the points actually given (a class that went, or a student who left, gives none); fewer than Oomba was
       // told are said in the app's own words after its reply, and on the card.
       if (points.length) {
-        const a = awardPoints(user, points.map(x => ({ ...x, user: x.user === 'class' ? null : x.user })), lang);
+        const a = await awardPoints(user, points.map(x => ({ ...x, user: x.user === 'class' ? null : x.user })), lang);
         const got = a ? a.change.items.length : 0;
         const verify = { ok: got === points.length, landed: got, notLanded: got < points.length ? [{ code: 'other', count: points.length - got }] : [] };
         const fix = got === points.length ? '' : got ? 'Not every point was given after all. The card below shows the ones that were.' : 'The point was not given after all: the class or student is not there anymore. Please try again.';
@@ -2683,7 +2824,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
       // exact board, worksheet or lesson; when it did not land, the app says so after Oomba's words.
       if (ctx.out.made) {
         const m = ctx.out.made;
-        const made = saveMade(user, m, lang);
+        const made = await saveMade(user, m, lang);
         if (!made) log('warn', 'companion make did not land', { turn: turnId, kind: m.kind });
         const verify = made ? { ok: true, landed: 1, notLanded: [] } : { ok: false, landed: 0, notLanded: [{ code: 'gone' }] };
         // A board made here has Undo like any other board change (chat audit 4): it comes off My boards again while it is
@@ -2699,12 +2840,12 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
       }
       // A worksheet's change: written in the engine's transaction, with its Undo (only what is still as Oomba left it),
       // then read back: the card shows what landed, and the reply is corrected when it differs from what Oomba was told.
-      const w = F.ownWorksheet(user, fig.sheetId);
+      const w = await F.ownWorksheet(user, fig.sheetId);
       if (!w) return { note, verify: { ok: false, landed: 0, notLanded: [{ code: 'gone' }] }, correction: 'Nothing changed after all: the worksheet is not there anymore.' };
-      const before = FC.readBack(user, w);
+      const before = await FC.readBack(user, w);
       const writes = fig.plan.ops.length || fig.plan.title || fig.plan.grade || fig.plan.units;
-      const a = writes ? FC.applyPlan(user, w, fig.plan, { first: fig.first }) : {};
-      const v = FC.verifyPlan(fig.plan, a, before, FC.readBack(user, w));
+      const a = writes ? await FC.applyPlan(user, w, fig.plan, { first: fig.first }) : {};
+      const v = FC.verifyPlan(fig.plan, a, before, await FC.readBack(user, w));
       const verify = FC.verifyCard(v), changed = VC.correction(fig.told, v);
       // A question swapped for one from its figure's generator is said in the app's own words under the reply, whatever
       // the reply says (the card lists it too).
@@ -2720,87 +2861,87 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
 
 /** Undo a board Oomba made: deleted (manipulatives.js deleteBoard, My boards' own Delete) while it is still as made;
  *  a board the teacher has changed since stays (kept). */
-function undoMade(u, data) {
-  if (data.what === 'lesson') return undoLesson(u, data);
+async function undoMade(u, data) {
+  if (data.what === 'lesson') return await undoLesson(u, data);
   if (data.what !== 'board') return { ok: false, code: 'notFound' };
-  const b = M.ownBoard(u, data.id);
+  const b = await M.ownBoard(u, data.id);
   if (!b) return { ok: true, skipped: 1 };
   if (b.state !== data.state) return { ok: true, skipped: 1 };
-  const r = M.deleteBoard(u, b.id);
+  const r = await M.deleteBoard(u, b.id);
   if (!r.ok) return { ok: false, code: 'notFound' };
-  audit(u.id, 'companion.board.undo', b.id, {});
+  await audit(u.id, 'companion.board.undo', b.id, {});
   return { ok: true, skipped: 0 };
 }
 /** Make it on a board's card (chat audit 7b): the board checked in the answer is saved now, read back, with Undo (it
  *  comes off My boards again while it is still as made). Not now: nothing is made. */
-function makeAct(u, row, turn, a) {
+async function makeAct(u, row, turn, a) {
   const p = turn.note.makeAsk;
   if (!p || p.state !== 'open' || !['board', 'lesson'].includes(p.kind) || !p.plan) return { ok: false, code: 'notFound' };
   const { plan, ...card } = p;
-  if (a === 'makeNo') return markNote(u, row, turn.id, { ...turn.note, makeAsk: { ...card, state: 'declined' } });
-  if (p.kind === 'board' && !M.canHost(u)) return { ok: false, code: 'notFound' };
+  if (a === 'makeNo') return await markNote(u, row, turn.id, { ...turn.note, makeAsk: { ...card, state: 'declined' } });
+  if (p.kind === 'board' && !(await M.canHost(u))) return { ok: false, code: 'notFound' };
   if (!allow(`make-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
   const lang = p.lang || 'en';
-  return C.addTurn(u, SURFACE, KEY, {
+  return await C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, makeAsk: { ...card, state: 'made' } } } }, text: '',
-    apply: () => {
-      const made = saveMade(u, p.kind === 'board' ? { kind: 'board', plan } : { kind: 'lesson', ...plan }, lang);
+    apply: async () => {
+      const made = await saveMade(u, p.kind === 'board' ? { kind: 'board', plan } : { kind: 'lesson', ...plan }, lang);
       if (!made) { log('warn', 'companion make did not land', { turn: turn.id, kind: p.kind }); return { note: { made: { kind: p.kind, failed: true } }, verify: { ok: false, landed: 0, notLanded: [{ code: 'gone' }] }, correction: tFor(lang)('js.companion.made.failed') }; }
       // Undo: a board while it is still as made; a lesson plan while it is unchanged and nowhere assigned (undoMade).
-      const undo = p.kind === 'board' ? { kind: 'made', what: 'board', id: made.id, state: plan.state } : { kind: 'made', what: 'lesson', id: made.id, at: lessonStamp(made.id) };
+      const undo = p.kind === 'board' ? { kind: 'made', what: 'board', id: made.id, state: plan.state } : { kind: 'made', what: 'lesson', id: made.id, at: await lessonStamp(made.id) };
       return { note: { made }, verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'made', what: p.kind, id: made.id, title: made.title }, undo };
     },
   });
 }
 /** A lesson plan's state for Undo: it and its steps as they are now. */
-function lessonStamp(id) {
-  const l = q.get('SELECT title, summary, grade, subject, updated_at FROM lessons WHERE id=?', id) || {};
-  const st = q.all('SELECT kind, title, minutes, game_id, length(body) b FROM lesson_steps WHERE lesson_id=? ORDER BY position, rowid', id);
+async function lessonStamp(id) {
+  const l = (await qa.get('SELECT title, summary, grade, subject, updated_at FROM lessons WHERE id=?', id)) || {};
+  const st = await qa.all('SELECT kind, title, minutes, game_id, length(body) b FROM lesson_steps WHERE lesson_id=? ORDER BY position, rowid', id);
   return JSON.stringify([l.title, l.summary, l.grade, l.subject, l.updated_at, st]);
 }
 /** Undo a lesson plan Oomba made on Make it: deleted (lessons.js deleteLesson, the page's own Delete) while it is still
  *  as made and assigned to no class; one the teacher has changed or assigned since stays (kept). */
-function undoLesson(u, data) {
-  const l = LES.getLesson(data.id);
+async function undoLesson(u, data) {
+  const l = await LES.getLesson(data.id);
   if (!l || l.owner_id !== u.id) return { ok: true, skipped: 1 };
-  if (lessonStamp(l.id) !== data.at || q.get('SELECT 1 FROM class_lessons WHERE lesson_id=? AND removed_at IS NULL', l.id)) return { ok: true, skipped: 1 };
-  const r = LES.deleteLesson(u, l.id);
+  if ((await lessonStamp(l.id)) !== data.at || (await qa.get('SELECT 1 FROM class_lessons WHERE lesson_id=? AND removed_at IS NULL', l.id))) return { ok: true, skipped: 1 };
+  const r = await LES.deleteLesson(u, l.id);
   if (!r || r.ok === false) return { ok: false, code: 'notFound' };
-  audit(u.id, 'companion.lesson.undo', l.id, {});
+  await audit(u.id, 'companion.lesson.undo', l.id, {});
   return { ok: true, skipped: 0 };
 }
 /** A make saved for real and read back (companion-make.js saveBoard / saveSheet, lesson-draft.js save): the card's
  *  made, or null when it did not land. The same for a make in the answer and a make in a job. m: { kind, plan } or, for a
  *  lesson, { kind, schoolId, d, args }. */
-function saveMade(user, m, lang) {
+async function saveMade(user, m, lang) {
   let made = null;
-  if (m.kind === 'board') { const r = CM.saveBoard(user, m.plan); if (r.ok) made = { kind: 'board', id: r.board.id, title: r.board.title, tool: r.board.tool, n: m.plan.n, href: CM.boardHref(r.board.id) }; }
-  if (m.kind === 'sheet') { const r = CM.saveSheet(user, m.plan); if (r.ok) made = { kind: 'sheet', id: r.sheet.id, title: r.sheet.title, n: r.sheet.count, href: CM.sheetHref(r.sheet.id) }; }
-  if (m.kind === 'passage') made = FL.savePlan(user, m.plan, tFor(lang));
-  if (m.kind === 'lesson') { const r = LD.save(user, m.schoolId, m.d, { ...m.args, lang }); if (r.ok) made = { kind: 'lesson', id: r.lesson.id, title: r.lesson.title, n: r.saved, href: `/teach/lessons/${encodeURIComponent(r.lesson.id)}?drafted=${m.d.ai ? 'ai' : 'template'}${r.chk ? `&chk=${r.chk}` : ''}` }; }
-  if (made) audit(user.id, 'companion.made', made.id, { kind: made.kind });
+  if (m.kind === 'board') { const r = await CM.saveBoard(user, m.plan); if (r.ok) made = { kind: 'board', id: r.board.id, title: r.board.title, tool: r.board.tool, n: m.plan.n, href: CM.boardHref(r.board.id) }; }
+  if (m.kind === 'sheet') { const r = await CM.saveSheet(user, m.plan); if (r.ok) made = { kind: 'sheet', id: r.sheet.id, title: r.sheet.title, n: r.sheet.count, href: CM.sheetHref(r.sheet.id) }; }
+  if (m.kind === 'passage') made = await FL.savePlan(user, m.plan, tFor(lang));
+  if (m.kind === 'lesson') { const r = await LD.save(user, m.schoolId, m.d, { ...m.args, lang }); if (r.ok) made = { kind: 'lesson', id: r.lesson.id, title: r.lesson.title, n: r.saved, href: `/teach/lessons/${encodeURIComponent(r.lesson.id)}?drafted=${m.d.ai ? 'ai' : 'template'}${r.chk ? `&chk=${r.chk}` : ''}` }; }
+  if (made) await audit(user.id, 'companion.made', made.id, { kind: made.kind });
   return made;
 }
 // The companion's job kinds (services/oomba-jobs.js): the three makes, each only MAKING a new thing the teacher owns
 // (a worksheet, a lesson plan, a board). Nothing that changes a class is a job. Each saves with the same function as the
 // inline path, in the runner's transaction, and reads it back; the card gets the same made the inline path shows.
-const madeJob = (user, m, lang) => {
-  if (!companionFor(user)) return { ok: false, code: 'notAllowed' };
-  const made = saveMade(user, m, lang);
+const madeJob = async (user, m, lang) => {
+  if (!(await companionFor(user))) return { ok: false, code: 'notAllowed' };
+  const made = await saveMade(user, m, lang);
   return made ? { ok: true, result: made, card: { made } } : { ok: false, code: 'gone' };
 };
-J.defineKind('sheet', { run: async (user, input) => ({ apply: () => madeJob(user, { kind: 'sheet', plan: input.plan }, (input.plan && input.plan.lang) || 'en') }) });
-J.defineKind('board', { run: async (user, input) => ({ apply: () => madeJob(user, { kind: 'board', plan: input.plan }, 'en') }) });
+J.defineKind('sheet', { run: async (user, input) => ({ apply: async () => await madeJob(user, { kind: 'sheet', plan: input.plan }, (input.plan && input.plan.lang) || 'en') }) });
+J.defineKind('board', { run: async (user, input) => ({ apply: async () => await madeJob(user, { kind: 'board', plan: input.plan }, 'en') }) });
 J.defineKind('lesson', {
   async run(user, input) {
-    if (!companionFor(user)) return { failed: 'notAllowed' };
+    if (!(await companionFor(user))) return { failed: 'notAllowed' };
     // The AI budget, as every AI call here: spent for today or the month, the job ends with that reason.
-    const b = aiBudget.status();
+    const b = await aiBudget.status();
     if (!b.ok) return { failed: b.reason === 'daily' ? 'budgetDay' : 'budgetMonth' };
     const lang = input.lang || 'en';
     let d;
     try { d = await LD.draft(user, input.schoolId, { ...input.args, locale: lang, t: tFor(lang) }); } catch { return { failed: 'ai' }; }
-    return { apply: () => madeJob(user, { kind: 'lesson', schoolId: input.schoolId, d, args: input.args }, lang) };
+    return { apply: async () => await madeJob(user, { kind: 'lesson', schoolId: input.schoolId, d, args: input.args }, lang) };
   },
 });
 
@@ -2812,91 +2953,91 @@ export const surface = C.defineSurface({
   steps: ['check', 'ai', 'tools', 'answer'],
   eta: { p50: 15e3, p75: 30e3 },
   keepDays: CS.BOUNDS.retentionDays[1],
-  may: u => companionFor(u),
+  may: async u => await companionFor(u),
   context: (u, key) => (key === KEY ? { key } : null),
   // Names become placeholders ("[student 1]") in the copy the AI gets; which students each stands for is kept by meta()
   // below, server-side. The teacher's own words are kept and shown as typed (keepWords: the owner's "Keep your words",
   // chat audit 7b): only the teacher reads their chat (owner_id), and the AI only ever gets the cleaned copy.
-  clean: (u, text) => tokenize(u, text).text,
+  clean: async (u, text) => (await tokenize(u, text)).text,
   keepWords: true,
   // Checked again when the job starts: a student may have joined a class since (the words were cleaned on sending).
-  check: (u, text) => wordsProblem(text) || (cleanText(u, text) !== text ? 'names' : null),
-  meta(u, ctx, body) {
-    const out = { page: pageOf(u, body.page), lang: typeof body.lang === 'string' && /^[a-zA-Z-]{2,8}$/.test(body.lang) ? body.lang : 'en' };
+  check: async (u, text) => wordsProblem(text) || ((await cleanText(u, text)) !== text ? 'names' : null),
+  async meta(u, ctx, body) {
+    const out = { page: await pageOf(u, body.page), lang: typeof body.lang === 'string' && /^[a-zA-Z-]{2,8}$/.test(body.lang) ? body.lang : 'en' };
     // The placeholders' students (ids only; the same words and conversation as clean() saw, so the same numbers). A
     // message sent again (Try again) keeps the numbers its words already carry.
-    const row = chatRow(u), prev = chatWho(u, row), tk = tokenize(u, wordsOf(body.text), { prev });
+    const row = await chatRow(u), prev = await chatWho(u, row), tk = await tokenize(u, wordsOf(body.text), { prev });
     const who = { ...tk.who };
     for (const [, n] of tk.text.matchAll(TOKEN)) if (!who[n] && prev[n]) who[n] = prev[n];
     if (Object.keys(who).length) out._who = who;
     // A tap on a choice card (askPick's answers): which card, and the request it answers.
     if (typeof body.answers === 'string' && body.answers) { const a = answerOf(row, body.answers, body.text); if (a) out._answer = a; }
-    if (body.file) { const f = fileOf(u, String(body.file)); if (!f) return { code: 'fileGone' }; out.file = fileRef(f); }
+    if (body.file) { const f = await fileOf(u, String(body.file)); if (!f) return { code: 'fileGone' }; out.file = fileRef(f); }
     // Set only by this file (Make my book, a book picked on a card), never from a request's body (routes/companion.js
     // passes named fields only): the turn goes straight to that book's own writer.
-    if (body._bookFirst && SB.ownBook(u, body._bookFirst)) out._bookFirst = body._bookFirst;
-    if (body._bookTarget && SB.ownBook(u, body._bookTarget)) out._bookTarget = body._bookTarget;
+    if (body._bookFirst && (await SB.ownBook(u, body._bookFirst))) out._bookFirst = body._bookFirst;
+    if (body._bookTarget && (await SB.ownBook(u, body._bookTarget))) out._bookTarget = body._bookTarget;
     // On a board: the board as the AI may see it, built here from what the page sent (manip-chat.js pageBoard).
-    if (out.page.type === 'manip' && body.board && typeof body.board === 'object') { const b = MC.pageBoard(u, { ...body.board, tool: out.page.tool, boardId: out.page.boardId }); if (b) out.page.board = b; }
+    if (out.page.type === 'manip' && body.board && typeof body.board === 'object') { const b = await MC.pageBoard(u, { ...body.board, tool: out.page.tool, boardId: out.page.boardId }); if (b) out.page.board = b; }
     return out;
   },
-  limits: u => { const l = limitsOf(u); return { history: l.keep, historyToAi: l.send }; },
+  limits: async u => { const l = await limitsOf(u); return { history: l.keep, historyToAi: l.send }; },
   answer,
-  undo: (u, ctx, data) => {
-    if (data && data.kind === 'figures') { const w = F.ownWorksheet(u, data.sheetId); return w ? FC.undoPlan(u, w, data) : { ok: false, code: 'notFound' }; }
-    if (data && data.kind === 'point') return undoPoints(u, data);
-    if (data && data.kind === 'class') return undoClass(u, data);
-    if (data && data.kind === 'assign') return undoAssign(u, data);
-    if (data && data.kind === 'action') return AC.undoAction(u, data);
-    if (data && data.kind === 'book') return SB.undoChange(u, data.bookId, data);
-    if (data && data.kind === 'made') return undoMade(u, data);
-    return undoProposal(u, data);
+  undo: async (u, ctx, data) => {
+    if (data && data.kind === 'figures') { const w = await F.ownWorksheet(u, data.sheetId); return w ? await FC.undoPlan(u, w, data) : { ok: false, code: 'notFound' }; }
+    if (data && data.kind === 'point') return await undoPoints(u, data);
+    if (data && data.kind === 'class') return await undoClass(u, data);
+    if (data && data.kind === 'assign') return await undoAssign(u, data);
+    if (data && data.kind === 'action') return await AC.undoAction(u, data);
+    if (data && data.kind === 'book') return await SB.undoChange(u, data.bookId, data);
+    if (data && data.kind === 'made') return await undoMade(u, data);
+    return await undoProposal(u, data);
   },
   // "Ask Oomba about this" on a Figures question: ref "<worksheet>:<question>", only the teacher's own.
-  quote(u, ctx, ref) {
+  async quote(u, ctx, ref) {
     const [sid, iid] = String(ref || '').split(':');
-    const w = sid && ID.test(sid) && F.canMake(u) ? F.ownWorksheet(u, sid) : null;
-    return w ? FC.quoteOf(u, w, iid) : null;
+    const w = sid && ID.test(sid) && (await F.canMake(u)) ? await F.ownWorksheet(u, sid) : null;
+    return w ? await FC.quoteOf(u, w, iid) : null;
   },
-  prune: t => prune(t),
+  prune: async t => await prune(t),
 });
 
 /** Conversations left longer than their teacher's school keeps them go (with their files); pictures go after a day. */
-export function prune(t = now()) {
-  q.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE bytes IS NOT NULL AND created_at<?', t, t - IMAGE_KEEP_MS);
-  const stale = q.all(`SELECT c.id, c.owner_id, c.updated_at FROM oomba_chats c WHERE c.surface=? AND c.updated_at<? AND c.id NOT IN (SELECT chat_id FROM oomba_turns WHERE status IN ('queued','running','interrupted'))`, SURFACE, t - CS.BOUNDS.retentionDays[0] * DAY);
+export async function prune(t = now()) {
+  await qa.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE bytes IS NOT NULL AND created_at<?', t, t - IMAGE_KEEP_MS);
+  const stale = await qa.all(`SELECT c.id, c.owner_id, c.updated_at FROM oomba_chats c WHERE c.surface=? AND c.updated_at<? AND c.id NOT IN (SELECT chat_id FROM oomba_turns WHERE status IN ('queued','running','interrupted'))`, SURFACE, t - CS.BOUNDS.retentionDays[0] * DAY);
   let n = 0;
   for (const r of stale) {
-    const days = CS.settingsFor({ id: r.owner_id }).retentionDays;
-    if (r.updated_at < t - days * DAY) n += q.run('DELETE FROM oomba_chats WHERE id=?', r.id).changes;
+    const days = (await CS.settingsFor({ id: r.owner_id })).retentionDays;
+    if (r.updated_at < t - days * DAY) n += (await qa.run('DELETE FROM oomba_chats WHERE id=?', r.id)).changes;
   }
   // The old per-worksheet Figures chats and per-board Manipulatives chats (before one chat everywhere): no longer
   // written, kept readable in the database until their own 60 days.
-  q.run("DELETE FROM oomba_chats WHERE surface=? AND updated_at<? AND id NOT IN (SELECT chat_id FROM oomba_turns WHERE status IN ('queued','running','interrupted'))", FC.SURFACE, t - 60 * DAY);
-  MC.prune(null, t);
+  await qa.run("DELETE FROM oomba_chats WHERE surface=? AND updated_at<? AND id NOT IN (SELECT chat_id FROM oomba_turns WHERE status IN ('queued','running','interrupted'))", FC.SURFACE, t - 60 * DAY);
+  await MC.prune(null, t);
   return n;
 }
-register('companion-retention', 3600e3, () => { C.prune(); J.prune(); }, { firstAfterMs: 11 * 60e3 });
+register('companion-retention', 3600e3, async () => { await C.prune(); await J.prune(); }, { firstAfterMs: 11 * 60e3 });
 
 // ---------------------------------------------------------------- the routes' calls
 /** The conversation. peek: a page loading in the background, the bubble closed: endings are not marked as seen (so the
  *  bubble can show its dot and the Figures menu its notice). */
-export function current(u, { peek = false } = {}) {
-  const n = peek ? unseen(u) : 0;
-  const r = C.current(u, SURFACE, KEY, { see: !peek }); if (!r.ok) return r;
-  const row = chatRow(u);
+export async function current(u, { peek = false } = {}) {
+  const n = peek ? await unseen(u) : 0;
+  const r = await C.current(u, SURFACE, KEY, { see: !peek }); if (!r.ok) return r;
+  const row = await chatRow(u);
   const p = row && optsOf(row).pending;
-  return { ...r, web: webOn(u, row), webAllowed: !!config.companionWebSearch && limitsOf(u).web, unseen: n, pending: !!(p && now() - p.at <= NAV_KEEP_MS) };
+  return { ...r, web: await webOn(u, row), webAllowed: !!config.companionWebSearch && (await limitsOf(u)).web, unseen: n, pending: !!(p && now() - p.at <= NAV_KEEP_MS) };
 }
-export function send(u, body) {
-  if (!companionFor(u)) return { ok: false, code: 'notFound' };
-  if (typeof body.book === 'string' && body.book) { const r = bookWords(u, body); if (r) return r; }
-  const per = limitsOf(u).perHour;
-  const n = q.get("SELECT COUNT(*) n FROM oomba_turns WHERE owner_id=? AND surface=? AND created_at>?", u.id, SURFACE, now() - 3600e3).n;
+export async function send(u, body) {
+  if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
+  if (typeof body.book === 'string' && body.book) { const r = await bookWords(u, body); if (r) return r; }
+  const per = (await limitsOf(u)).perHour;
+  const n = (await qa.get("SELECT COUNT(*) n FROM oomba_turns WHERE owner_id=? AND surface=? AND created_at>?", u.id, SURFACE, now() - 3600e3)).n;
   if (n >= per && !S.unlimitedAi(u)) return { ok: false, code: 'slow' };
-  return C.send(u, SURFACE, KEY, body);
+  return await C.send(u, SURFACE, KEY, body);
 }
-export const undo = (u, turnId) => C.undo(u, SURFACE, KEY, turnId);
+export const undo = async (u, turnId) => await C.undo(u, SURFACE, KEY, turnId);
 // ---------------------------------------------------------------- chat history
 // New chat keeps the conversation (with its files) in the teacher's chat history instead of deleting it: the row stays,
 // under a history key ("h:<its id>"), so the same retention (prune: the school's days after it was last used) and the
@@ -2904,130 +3045,129 @@ export const undo = (u, turnId) => C.undo(u, SURFACE, KEY, turnId);
 // Delete takes one for good. A chat with nothing said in it is not kept.
 export const HISTORY_PREFIX = 'h:';
 export const HISTORY_MAX = 50;
-const busyChat = id => !!q.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", id);
-const histRow = (u, id) => (typeof id === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(id)
-  ? q.get('SELECT * FROM oomba_chats WHERE id=? AND owner_id=? AND surface=? AND ctx_key LIKE ?', id, u.id, SURFACE, `${HISTORY_PREFIX}%`) || null : null);
+const busyChat = async id => !!(await qa.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", id));
+const histRow = async (u, id) => (typeof id === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(id) ? (await qa.get('SELECT * FROM oomba_chats WHERE id=? AND owner_id=? AND surface=? AND ctx_key LIKE ?', id, u.id, SURFACE, `${HISTORY_PREFIX}%`)) || null : null);
 const saidIn = row => (parse(row && row.turns, []) || []).some(x => x.role === 'me' && String(x.text || '').trim());
 /** The open conversation into the history (or gone, when nothing was said in it). Inside a transaction. */
-function shelve(row) {
-  if (!saidIn(row)) { q.run('DELETE FROM oomba_chats WHERE id=?', row.id); return; }
+async function shelve(row) {
+  if (!saidIn(row)) { await qa.run('DELETE FROM oomba_chats WHERE id=?', row.id); return; }
   const o = optsOf(row);
-  q.run('UPDATE oomba_chats SET ctx_key=?, opts=? WHERE id=?', HISTORY_PREFIX + row.id, JSON.stringify({ ...o, pending: null }), row.id);
-  q.run('UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND seen_at IS NULL', now(), row.id);   // no "new answer" dot for it
+  await qa.run('UPDATE oomba_chats SET ctx_key=?, opts=? WHERE id=?', HISTORY_PREFIX + row.id, JSON.stringify({ ...o, pending: null }), row.id);
+  await qa.run('UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND seen_at IS NULL', now(), row.id);   // no "new answer" dot for it
 }
 /** More than HISTORY_MAX past chats: the ones used longest ago go. */
-function trimHistory(u) {
-  const old = q.all('SELECT id FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key LIKE ? ORDER BY updated_at DESC LIMIT -1 OFFSET ?', u.id, SURFACE, `${HISTORY_PREFIX}%`, HISTORY_MAX);
-  for (const r of old) if (!busyChat(r.id)) q.run('DELETE FROM oomba_chats WHERE id=?', r.id);
+async function trimHistory(u) {
+  const old = await qa.all('SELECT id FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key LIKE ? ORDER BY updated_at DESC LIMIT -1 OFFSET ?', u.id, SURFACE, `${HISTORY_PREFIX}%`, HISTORY_MAX);
+  for (const r of old) if (!(await busyChat(r.id))) await qa.run('DELETE FROM oomba_chats WHERE id=?', r.id);
 }
 /** New chat: the conversation goes to the chat history (never while Oomba is answering). */
-export function reset(u) {
-  const row = chatRow(u); if (!row) return { ok: true };
-  if (busyChat(row.id)) return { ok: false, code: 'chatBusy' };
+export async function reset(u) {
+  const row = await chatRow(u); if (!row) return { ok: true };
+  if (await busyChat(row.id)) return { ok: false, code: 'chatBusy' };
   const o = optsOf(row);
-  db.transaction(() => {
-    shelve(row);
+  await txa(async () => {
+    await shelve(row);
     // The web search switch stays as the teacher left it.
-    if (o.web === false) { ensureChat(u); q.run('UPDATE oomba_chats SET opts=? WHERE owner_id=? AND surface=? AND ctx_key=?', JSON.stringify({ web: false }), u.id, SURFACE, KEY); }
-    trimHistory(u);
-  })();
-  audit(u.id, 'companion.reset', '', {});
+    if (o.web === false) { await ensureChat(u); await qa.run('UPDATE oomba_chats SET opts=? WHERE owner_id=? AND surface=? AND ctx_key=?', JSON.stringify({ web: false }), u.id, SURFACE, KEY); }
+    await trimHistory(u);
+  });
+  await audit(u.id, 'companion.reset', '', {});
   return { ok: true };
 }
 /** The teacher's past chats, newest first: { id, title, at, n } (the title is their first message, names as they wrote them). */
-export function history(u) {
-  if (!companionFor(u)) return { ok: false, code: 'notFound' };
-  const rows = q.all('SELECT id, turns, updated_at FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key LIKE ? ORDER BY updated_at DESC LIMIT ?', u.id, SURFACE, `${HISTORY_PREFIX}%`, HISTORY_MAX);
+export async function history(u) {
+  if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
+  const rows = await qa.all('SELECT id, turns, updated_at FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key LIKE ? ORDER BY updated_at DESC LIMIT ?', u.id, SURFACE, `${HISTORY_PREFIX}%`, HISTORY_MAX);
   let own = null;
-  const chats = rows.map(r => {
+  const chats = await Promise.all(rows.map(async r => {
     const turns = parse(r.turns, []) || [];
     const mine = turns.filter(x => x.role === 'me' && String(x.text || '').trim());
     let title = mine.length ? String(mine[0].text).replace(/\s+/g, ' ').trim() : '';
-    if (TOKEN.test(title)) { TOKEN.lastIndex = 0; own ||= ownStudents(u); title = namesIn(title, chatWho(u, r), own); }
+    if (TOKEN.test(title)) { TOKEN.lastIndex = 0; own ||= await ownStudents(u); title = namesIn(title, await chatWho(u, r), own); }
     TOKEN.lastIndex = 0;
     return { id: r.id, title: clip(title, 90), at: r.updated_at, n: mine.length };
-  });
+  }));
   return { ok: true, chats };
 }
 /** Open a past chat: it becomes the conversation again; the open one goes to the history. */
-export function openPast(u, id) {
-  if (!companionFor(u)) return { ok: false, code: 'notFound' };
-  const past = histRow(u, id); if (!past) return { ok: false, code: 'notFound' };
-  const row = chatRow(u);
-  if (row && busyChat(row.id)) return { ok: false, code: 'chatBusy' };
-  db.transaction(() => {
-    if (row) shelve(row);
-    q.run('UPDATE oomba_chats SET ctx_key=? WHERE id=?', KEY, past.id);
-    trimHistory(u);
-  })();
-  audit(u.id, 'companion.history.open', past.id, {});
+export async function openPast(u, id) {
+  if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
+  const past = await histRow(u, id); if (!past) return { ok: false, code: 'notFound' };
+  const row = await chatRow(u);
+  if (row && (await busyChat(row.id))) return { ok: false, code: 'chatBusy' };
+  await txa(async () => {
+    if (row) await shelve(row);
+    await qa.run('UPDATE oomba_chats SET ctx_key=? WHERE id=?', KEY, past.id);
+    await trimHistory(u);
+  });
+  await audit(u.id, 'companion.history.open', past.id, {});
   return { ok: true };
 }
 /** Delete a past chat (and its files) for good. */
-export function deletePast(u, id) {
-  if (!companionFor(u)) return { ok: false, code: 'notFound' };
-  const past = histRow(u, id); if (!past) return { ok: false, code: 'notFound' };
-  if (busyChat(past.id)) return { ok: false, code: 'chatBusy' };
-  q.run('DELETE FROM oomba_chats WHERE id=?', past.id);
-  audit(u.id, 'companion.history.delete', past.id, {});
+export async function deletePast(u, id) {
+  if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
+  const past = await histRow(u, id); if (!past) return { ok: false, code: 'notFound' };
+  if (await busyChat(past.id)) return { ok: false, code: 'chatBusy' };
+  await qa.run('DELETE FROM oomba_chats WHERE id=?', past.id);
+  await audit(u.id, 'companion.history.delete', past.id, {});
   return { ok: true };
 }
 
 /** A tap on a card. act: 'apply' | 'decline' (a dashboard proposal), 'handoff' (the teacher opens a hand-off), 'pick'
  *  (a point's choice card: value is the class, the student or the reason). */
 export async function act(u, turnId, a, value = '', lang = '') {
-  if (!companionFor(u)) return { ok: false, code: 'notFound' };
-  const row = chatRow(u); if (!row) return { ok: false, code: 'notFound' };
+  if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
+  const row = await chatRow(u); if (!row) return { ok: false, code: 'notFound' };
   const turns = parse(row.turns, []);
-  if (a === 'starter') return starter(u, turns, String(turnId || ''));
+  if (a === 'starter') return await starter(u, turns, String(turnId || ''));
   const turn = turns.find(x => x.id === String(turnId || '') && x.role === 'oomba' && x.note);
   if (!turn) return { ok: false, code: 'notFound' };
   const note = turn.note;
   if (a === 'apply' || a === 'decline') {
     const p = note.proposal;
     if (!p || p.state !== 'open') return { ok: false, code: 'notFound' };
-    if (a === 'decline') return markNote(u, row, turn.id, { ...note, proposal: { ...p, state: 'declined' } });
-    return C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...note, proposal: { ...p, state: 'applied' } } } }, apply: () => applyProposal(u, p), text: '' });
+    if (a === 'decline') return await markNote(u, row, turn.id, { ...note, proposal: { ...p, state: 'declined' } });
+    return await C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...note, proposal: { ...p, state: 'applied' } } } }, apply: async () => await applyProposal(u, p), text: '' });
   }
-  if (a === 'pick') return pickOne(u, row, turn, value);
+  if (a === 'pick') return await pickOne(u, row, turn, value);
   // Try again on a failed job's card: the same job queued again, once (services/oomba-jobs.js retry).
   if (a === 'jobRetry') {
     const j = (note.jobs || []).find(x => x.id === String(value || ''));
-    if (!j || !J.retry(u.id, j.id)) return { ok: false, code: 'notFound' };
-    return C.current(u, SURFACE, KEY);
+    if (!j || !(await J.retry(u.id, j.id))) return { ok: false, code: 'notFound' };
+    return await C.current(u, SURFACE, KEY);
   }
-  if (/^plan[A-Z]/.test(a)) return planAct(u, row, turn, a, value);
+  if (/^plan[A-Z]/.test(a)) return await planAct(u, row, turn, a, value);
   if (/^follow[A-Z]/.test(a)) return await followAct(u, row, turn, a, value);
-  if (a === 'go' || a === 'notNow') return navAct(u, row, turn, a);
+  if (a === 'go' || a === 'notNow') return await navAct(u, row, turn, a);
   if (a === 'askPick') return await askPick(u, row, turn, value);
-  if (a === 'create' || a === 'createNo') return createAct(u, row, turn, a);
-  if (a === 'assign' || a === 'assignNo') return assignAct(u, row, turn, a, value);
-  if (a === 'cardAssign') return cardAssign(u, row, turn, value, lang);
-  if (a === 'makeDo' || a === 'makeNo') return makeAct(u, row, turn, a);
-  if (a === 'actionDo' || a === 'actionNo') return actionAct(u, row, turn, a, value);
+  if (a === 'create' || a === 'createNo') return await createAct(u, row, turn, a);
+  if (a === 'assign' || a === 'assignNo') return await assignAct(u, row, turn, a, value);
+  if (a === 'cardAssign') return await cardAssign(u, row, turn, value, lang);
+  if (a === 'makeDo' || a === 'makeNo') return await makeAct(u, row, turn, a);
+  if (a === 'actionDo' || a === 'actionNo') return await actionAct(u, row, turn, a, value);
   if (a === 'hostLiveCard') return await hostLiveCard(u, row, turn, value);
-  if (a === 'bookDelete' || a === 'bookKeep') return deleteAct(u, row, turn, a);
+  if (a === 'bookDelete' || a === 'bookKeep') return await deleteAct(u, row, turn, a);
   if (/^book[A-Z]/.test(a)) return bookAct(u, row, turn, a, value);
   // The page could not put the board on (or it read back unchanged): the turn says so under Oomba's words, whatever the
   // reply said, and the card stays "could not be put on" after a refresh.
   if (a === 'manipFailed') {
     const m = note.manip; if (!m || m.applied || m.failed) return { ok: false, code: 'notFound' };
     const fix = 'That board change did not go on your board after all, so the board is as it was. Please try again.';
-    db.transaction(() => {
-      const turns = parse(q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id).turns, []);
+    await txa(async () => {
+      const turns = parse((await qa.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
       const t = turns.find(x => x.id === turn.id);
       if (t) { t.note = { ...note, manip: { ...m, failed: true, failedAt: Date.now() } }; if (!String(t.text || '').includes(fix)) t.text = `${String(t.text || '').trim()}\n\n${fix}`.trim(); }
-      q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
-    })();
-    return C.current(u, SURFACE, KEY);
+      await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+    });
+    return await C.current(u, SURFACE, KEY);
   }
   if (a === 'manipApplied') {
     const m = note.manip; if (!m) return { ok: false, code: 'notFound' };
-    return markNote(u, row, turn.id, { ...note, manip: { ...m, applied: true, appliedAt: Date.now() } });
+    return await markNote(u, row, turn.id, { ...note, manip: { ...m, applied: true, appliedAt: Date.now() } });
   }
   if (a === 'handoff') {
     const h = note.handoff; if (!h) return { ok: false, code: 'notFound' };
-    audit(u.id, 'companion.handoff', h.id, { tool: h.tool });
+    await audit(u.id, 'companion.handoff', h.id, { tool: h.tool });
     return { ok: true, handoff: h };
   }
   return { ok: false, code: 'notFound' };
@@ -3036,50 +3176,55 @@ export async function act(u, turnId, a, value = '', lang = '') {
  *  handouts on desks, and the plan of today), planStart (part 1; Use first when it isn't today's plan yet), planSave
  *  (value: its name), planPick (value: a saved plan: a new card), planCopy (value: another class of theirs: a new card for
  *  that class). Only on a class Homeroom lets them into. -> the conversation, and plan (the pill's view), summary, toast */
-function planAct(u, row, turn, a, value) {
-  if (/^planWeek/.test(a)) return weekAct(u, row, turn, a, value);
+async function planAct(u, row, turn, a, value) {
+  if (/^planWeek/.test(a)) return await weekAct(u, row, turn, a, value);
   const card = turn.note.plan;
   if (!card) return { ok: false, code: 'notFound' };
-  const c = card && S.getClass(card.classId);
-  if (!c || !HR.canUseClass(u, c)) return { ok: false, code: 'notFound' };
+  const c = card && (await S.getClass(card.classId));
+  if (!c || !(await HR.canUseClass(u, c))) return { ok: false, code: 'notFound' };
   const lang = card.lang || 'en', t = tFor(lang);
-  const mark = fields => markNote(u, row, turn.id, { ...turn.note, plan: { ...card, ...fields } });
-  const told = (r, extra = {}) => ({ ...r, plan: HP.teacherView(c), classId: c.id, ...extra });
+  const mark = async fields => await markNote(u, row, turn.id, { ...turn.note, plan: { ...card, ...fields } });
+  const told = async (r, extra = {}) => ({
+    ...r,
+    plan: await HP.teacherView(c),
+    classId: c.id,
+    ...extra
+  });
   if (a === 'planUse' || a === 'planStart') {
     let used = null;
-    const today = HP.todayOf(c);
+    const today = await HP.todayOf(c);
     if (!today || today.id !== card.plan.id) {
-      used = HP.usePlan(u, c, card.plan, { lang });
+      used = await HP.usePlan(u, c, card.plan, { lang });
       if (!used.ok) return used;
       card.plan = { ...card.plan, parts: used.plan.parts.map(({ handouts, ...p }) => p) };
     }
     const msg = used ? [t('js.companion.plan.used', { count: used.given }), used.already ? t('js.companion.plan.already', { count: used.already }) : '', used.failed.length ? t('js.companion.plan.notGiven', { count: used.failed.length }) : ''].filter(Boolean).join(' ') : '';
-    if (a === 'planUse') return told(mark({ state: 'used', plan: card.plan }), { toast: msg });
-    const r = HP.runAction(u, c, 'start');
+    if (a === 'planUse') return await told(await mark({ state: 'used', plan: card.plan }), { toast: msg });
+    const r = await HP.runAction(u, c, 'start');
     if (!r.ok) return r;
-    return told(mark({ state: 'used', plan: card.plan }), { toast: [msg, t('js.companion.plan.started')].filter(Boolean).join(' ') });
+    return await told(await mark({ state: 'used', plan: card.plan }), { toast: [msg, t('js.companion.plan.started')].filter(Boolean).join(' ') });
   }
   if (a === 'planSave') {
-    const r = HP.savePlan(u, c, card.plan, value);
+    const r = await HP.savePlan(u, c, card.plan, value);
     if (!r.ok) return r;
-    return told(mark({ savedAs: r.saved }), { toast: t('js.companion.plan.savedToast', { name: r.saved.name }) });
+    return await told(await mark({ savedAs: r.saved }), { toast: t('js.companion.plan.savedToast', { name: r.saved.name }) });
   }
   if (a === 'planPick') {
-    const s = HP.savedById(u, value); if (!s) return { ok: false, code: 'notFound' };
-    const r = HP.fromSaved(u, c, s, { lang });
+    const s = await HP.savedById(u, value); if (!s) return { ok: false, code: 'notFound' };
+    const r = await HP.fromSaved(u, c, s, { lang });
     if (!r.plan.parts.length) return { ok: false, code: 'noPlan' };
-    return told(C.addTurn(u, SURFACE, KEY, { text: t('js.companion.plan.fromSaved', { name: s.name }), apply: () => ({ note: { plan: HP.newCard(c, r, lang, { from: r.savedFrom }) } }) }));
+    return await told(await C.addTurn(u, SURFACE, KEY, { text: t('js.companion.plan.fromSaved', { name: s.name }), apply: () => ({ note: { plan: HP.newCard(c, r, lang, { from: r.savedFrom }) } }) }));
   }
   // The copy preview (nothing changes): what each part hands out to whom in that class, and the groups it doesn't have.
   if (a === 'planCopyPreview') {
-    const r = HP.copyTo(u, c, card.plan, value, { lang });
+    const r = await HP.copyTo(u, c, card.plan, value, { lang });
     if (!r.ok) return r;
-    return { ok: true, preview: { kind: 'day', classId: r.c.id, className: r.c.name, name: r.plan.name || '', ...HP.previewOf(u, r.c, r.plan, r.notes, lang) } };
+    return { ok: true, preview: { kind: 'day', classId: r.c.id, className: r.c.name, name: r.plan.name || '', ...(await HP.previewOf(u, r.c, r.plan, r.notes, lang)) } };
   }
   if (a === 'planCopy') {
-    const r = HP.copyTo(u, c, card.plan, value, { lang });
+    const r = await HP.copyTo(u, c, card.plan, value, { lang });
     if (!r.ok) return r;
-    return told(C.addTurn(u, SURFACE, KEY, { text: t('js.companion.plan.copied', { name: r.c.name }), apply: () => ({ note: { plan: HP.newCard(r.c, r, lang, { copiedFrom: c.id }) } }) }));
+    return await told(await C.addTurn(u, SURFACE, KEY, { text: t('js.companion.plan.copied', { name: r.c.name }), apply: () => ({ note: { plan: HP.newCard(r.c, r, lang, { copiedFrom: c.id }) } }) }));
   }
   return { ok: false, code: 'notFound' };
 }
@@ -3091,69 +3236,74 @@ async function followAct(u, row, turn, a, value) {
   if (!card) return { ok: false, code: 'notFound' };
   const r = a === 'followNote' ? await FU.doSuggestion(u, card, 'note', value) : a === 'followDo' && value !== 'note' ? await FU.doSuggestion(u, card, value) : { ok: false, code: 'notFound' };
   if (!r.ok) return r;
-  return { ...markNote(u, row, turn.id, { ...turn.note, follow: r.card }), plan: HP.teacherView(r.c), classId: r.c.id, toast: r.toast };
+  return { ...(await markNote(u, row, turn.id, { ...turn.note, follow: r.card })), plan: await HP.teacherView(r.c), classId: r.c.id, toast: r.toast };
 }
 /**
  * After Finish class on a class's Homeroom (routes/homeroom.js): Oomba's follow-up card in the teacher's chat, made by
  * rules from the finished plan (no AI call). Its words are counts only, never a name (the AI reads past turns' words).
  * -> { ok } | { ok: false, code }
  */
-export function offerFollowUp(u, c, { lang = 'en' } = {}) {
-  if (!companionFor(u) || !HR.canUseClass(u, c)) return { ok: false, code: 'notFound' };
-  const card = FU.cardFor(u, c, { lang });
+export async function offerFollowUp(u, c, { lang = 'en' } = {}) {
+  if (!(await companionFor(u)) || !(await HR.canUseClass(u, c))) return { ok: false, code: 'notFound' };
+  const card = await FU.cardFor(u, c, { lang });
   if (!card) return { ok: false, code: 'noPlan' };
-  ensureChat(u);
+  await ensureChat(u);
   const t = tFor(lang);
-  return C.addTurn(u, SURFACE, KEY, { text: t(card.weekEnd ? 'js.companion.follow.textWeek' : 'js.companion.follow.text'), apply: () => ({ note: { follow: card } }) });
+  return await C.addTurn(u, SURFACE, KEY, { text: t(card.weekEnd ? 'js.companion.follow.textWeek' : 'js.companion.follow.text'), apply: () => ({ note: { follow: card } }) });
 }
 /** A tap on a week plan's card (services/homeroom-week.js): planWeekUse (the five dated day plans saved for the class;
  *  the pill picks each up on its day), planWeekCopyPreview / planWeekCopy (value: another class of theirs: what it would
  *  hand out there, then a new card for that class), planWeekNext (a new card for the week after). -> the conversation,
  *  plan (the pill's view), toast, preview */
-function weekAct(u, row, turn, a, value) {
+async function weekAct(u, row, turn, a, value) {
   const card = turn.note.week;
-  const c = card && S.getClass(card.classId);
-  if (!c || !HR.canUseClass(u, c)) return { ok: false, code: 'notFound' };
+  const c = card && (await S.getClass(card.classId));
+  if (!c || !(await HR.canUseClass(u, c))) return { ok: false, code: 'notFound' };
   const lang = card.lang || 'en', t = tFor(lang);
-  const told = (r, extra = {}) => ({ ...r, plan: HP.teacherView(c), classId: c.id, ...extra });
+  const told = async (r, extra = {}) => ({
+    ...r,
+    plan: await HP.teacherView(c),
+    classId: c.id,
+    ...extra
+  });
   if (a === 'planWeekUse') {
-    const r = HW.useWeek(u, c, card.week, { lang });
+    const r = await HW.useWeek(u, c, card.week, { lang });
     if (!r.ok) return r;
-    return told(markNote(u, row, turn.id, { ...turn.note, week: { ...card, state: 'used', usedAt: now() } }), { toast: [t('js.companion.week.usedToast', { count: r.saved }), r.skipped ? t('js.companion.week.skipped', { count: r.skipped }) : ''].filter(Boolean).join(' ') });
+    return await told(await markNote(u, row, turn.id, { ...turn.note, week: { ...card, state: 'used', usedAt: now() } }), { toast: [t('js.companion.week.usedToast', { count: r.saved }), r.skipped ? t('js.companion.week.skipped', { count: r.skipped }) : ''].filter(Boolean).join(' ') });
   }
   if (a === 'planWeekCopyPreview') {
-    const r = HW.copyWeek(u, c, card.week, value, { lang });
+    const r = await HW.copyWeek(u, c, card.week, value, { lang });
     if (!r.ok) return r;
-    return { ok: true, preview: { kind: 'week', classId: r.c.id, className: r.c.name, name: r.week.name || '', ...HW.previewWeek(u, r.c, r.week, r.notes, lang) } };
+    return { ok: true, preview: { kind: 'week', classId: r.c.id, className: r.c.name, name: r.week.name || '', ...(await HW.previewWeek(u, r.c, r.week, r.notes, lang)) } };
   }
   if (a === 'planWeekCopy') {
-    const r = HW.copyWeek(u, c, card.week, value, { lang });
+    const r = await HW.copyWeek(u, c, card.week, value, { lang });
     if (!r.ok) return r;
-    return told(C.addTurn(u, SURFACE, KEY, { text: t('js.companion.week.copied', { name: r.c.name }), apply: () => ({ note: { week: HW.newWeekCard(r.c, r, lang, { copiedFrom: c.id }) } }) }));
+    return await told(await C.addTurn(u, SURFACE, KEY, { text: t('js.companion.week.copied', { name: r.c.name }), apply: () => ({ note: { week: HW.newWeekCard(r.c, r, lang, { copiedFrom: c.id }) } }) }));
   }
   if (a === 'planWeekNext') {
-    const r = HW.nextWeek(u, c, card.week, { lang });
+    const r = await HW.nextWeek(u, c, card.week, { lang });
     if (!r.ok) return r;
-    return told(C.addTurn(u, SURFACE, KEY, { text: t('js.companion.week.nextDone'), apply: () => ({ note: { week: HW.newWeekCard(c, r, lang) } }) }));
+    return await told(await C.addTurn(u, SURFACE, KEY, { text: t('js.companion.week.nextDone'), apply: () => ({ note: { week: HW.newWeekCard(c, r, lang) } }) }));
   }
   return { ok: false, code: 'notFound' };
 }
 /** Go there / Not now on a navigation card. Go there: the request is kept with the conversation for that exact page
  *  (opts.pending), for NAV_KEEP_MS; -> { href }. Not now: nothing is pending. */
-function navAct(u, row, turn, a) {
+async function navAct(u, row, turn, a) {
   const n = turn.note.nav;
   if (!n || n.state !== 'open') return { ok: false, code: 'notFound' };
-  const t = navTarget(u, n.pageType, n.targetId);   // still theirs
+  const t = await navTarget(u, n.pageType, n.targetId);   // still theirs
   if (a === 'notNow' || !t) {
-    q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), pending: null }), row.id);
-    return markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: t ? 'declined' : 'gone' } });
+    await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), pending: null }), row.id);
+    return await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: t ? 'declined' : 'gone' } });
   }
-  if (now() - n.at > NAV_KEEP_MS && !n.open) return markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'expired' } });
+  if (now() - n.at > NAV_KEEP_MS && !n.open) return await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'expired' } });
   // Only opening a page (a class just made): nothing to carry there.
-  if (!n.request) { audit(u.id, 'companion.nav', t.id, { pageType: t.pageType }); return { ...markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'going' } }), href: t.href }; }
-  q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), pending: { nav: n.id, turn: turn.id, page: t.page, request: n.request, at: now() } }), row.id);
-  audit(u.id, 'companion.nav', t.id, { pageType: t.pageType });
-  const r = markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'going' } });
+  if (!n.request) { await audit(u.id, 'companion.nav', t.id, { pageType: t.pageType }); return { ...(await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'going' } })), href: t.href }; }
+  await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), pending: { nav: n.id, turn: turn.id, page: t.page, request: n.request, at: now() } }), row.id);
+  await audit(u.id, 'companion.nav', t.id, { pageType: t.pageType });
+  const r = await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'going' } });
   return { ...r, href: t.href };
 }
 /** A tap on a choice card: the option is marked; one that carries a target makes the navigation card at once (a turn
@@ -3167,69 +3317,75 @@ async function askPick(u, row, turn, value) {
   // A book picked for a rename, a copy, a paint-again (run now, the cards' own functions) or a delete (its Delete / Keep
   // card first).
   if (o.book && k.op) {
-    if (!SB.canMake(u) || !SB.ownBook(u, o.book)) return { ok: false, code: 'notFound' };
+    if (!(await SB.canMake(u)) || !(await SB.ownBook(u, o.book))) return { ok: false, code: 'notFound' };
     const mark = { id: turn.id, fields: { note: { ...turn.note, ask: { ...k, state: 'answered', chosen: i } } } };
     if (k.op === 'delete') {
-      const b = SB.ownBook(u, o.book);
-      return C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { bookDelete: { id: uid(10), bookId: b.id, title: cleanText(u, b.title) || tFor(k.lang || 'en')('storybook.untitled'), state: 'open' } } }) });
+      const b = await SB.ownBook(u, o.book);
+      return await C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: async () => ({
+        note: { bookDelete: { id: uid(10), bookId: b.id, title: (await cleanText(u, b.title)) || tFor(k.lang || 'en')('storybook.untitled'), state: 'open' } }
+      }) });
     }
     if (!BK.BOOK_OPS.includes(k.op)) return { ok: false, code: 'notFound' };
-    if (q.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id)) return { ok: false, code: 'chatBusy' };
-    const r = BK.runOp(u, k.op, o.book, { title: k.title || '', lang: k.lang || 'en' });
-    return C.addTurn(u, SURFACE, KEY, { mark, text: r.error ? tFor(k.lang || 'en')('storybook.chat.opFailed') : r.text, apply: () => ({ note: { bookRef: r.ref || o.book } }) });
+    if (await qa.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id)) return { ok: false, code: 'chatBusy' };
+    const r = await BK.runOp(u, k.op, o.book, { title: k.title || '', lang: k.lang || 'en' });
+    return await C.addTurn(u, SURFACE, KEY, { mark, text: r.error ? tFor(k.lang || 'en')('storybook.chat.opFailed') : r.text, apply: () => ({ note: { bookRef: r.ref || o.book } }) });
   }
   if (o.book) {
-    if (!SB.canMake(u) || !SB.ownBook(u, o.book)) return { ok: false, code: 'notFound' };
-    if (!SB.take(u)) return { ok: false, code: 'cap' };
-    markNote(u, row, turn.id, { ...turn.note, ask: { ...k, state: 'answered', chosen: i } });
-    const r = send(u, { text: k.request, page: k.page, lang: k.lang || 'en', _bookTarget: o.book });
-    if (!r.ok) SB.refund(u);
+    if (!(await SB.canMake(u)) || !(await SB.ownBook(u, o.book))) return { ok: false, code: 'notFound' };
+    if (!(await SB.take(u))) return { ok: false, code: 'cap' };
+    await markNote(u, row, turn.id, { ...turn.note, ask: { ...k, state: 'answered', chosen: i } });
+    const r = await send(u, { text: k.request, page: k.page, lang: k.lang || 'en', _bookTarget: o.book });
+    if (!r.ok) await SB.refund(u);
     return r;
   }
   // One of several of the teacher's things picked for a change (companion-actions/edits.js pickCard): the same change
   // planned and checked again for that one, and its card (Do it / Not now) at once, without another answer.
   if (o.edit && k.edit && AC.ACTIONS[k.edit.action]) {
     const lang = k.lang || 'en', mark = { id: turn.id, fields: { note: { ...turn.note, ask: { ...k, state: 'answered', chosen: i } } } };
-    const ctx = { user: u, page: k.page || { type: 'other' }, lang, names: studentNames(u), seen: new Map(), out: {}, meta: {}, who: chatWho(u, row), text: '', links: new Set(), history: parse(row.turns, []) };
+    const ctx = { user: u, page: k.page || { type: 'other' }, lang, names: await studentNames(u), seen: new Map(), out: {}, meta: {}, who: await chatWho(u, row), text: '', links: new Set(), history: parse(row.turns, []) };
     const r = await AC.planAction(u, ctx, k.edit.action, { ...(k.edit.params || {}), [k.edit.key]: String(o.edit) });
-    if (!r.plan) return C.addTurn(u, SURFACE, KEY, { mark, text: tFor(lang)('js.companion.act.edits.cannot'), apply: () => ({}) });
-    audit(u.id, 'companion.edit.pick', '', { action: k.edit.action });
-    return C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { action: r.plan } }) });
+    if (!r.plan) return await C.addTurn(u, SURFACE, KEY, { mark, text: tFor(lang)('js.companion.act.edits.cannot'), apply: () => ({}) });
+    await audit(u.id, 'companion.edit.pick', '', { action: k.edit.action });
+    return await C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { action: r.plan } }) });
   }
   if (o.nav) {
-    const t = navTarget(u, o.nav.pageType, o.nav.id);
+    const t = await navTarget(u, o.nav.pageType, o.nav.id);
     if (!t) return { ok: false, code: 'notFound' };
-    return C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, ask: { ...k, state: 'answered', chosen: i } } } }, text: '', apply: () => ({ note: { nav: navNote(t, k.request, u) } }) });
+    return await C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, ask: { ...k, state: 'answered', chosen: i } } } }, text: '', apply: async () => ({
+      note: { nav: await navNote(t, k.request, u) }
+    }) });
   }
-  if (k.intent && k.intent.tool === 'assign' && (o.set || o.classRef)) return assignPick(u, row, turn, k, i);
+  if (k.intent && k.intent.tool === 'assign' && (o.set || o.classRef)) return await assignPick(u, row, turn, k, i);
   // Chat audit 7b: a card answered after other turns is answered against its own request (meta _answer: the request
   // and the question go to the AI with the choice), never as a free message in the newest context. A card from before
   // it kept its request cannot be: it says so instead of guessing.
   const turns = parse(row.turns, []) || [], latest = turns[turns.length - 1] && turns[turns.length - 1].id === turn.id;
   if (!latest && !k.request) {
     const tt = tFor(k.lang || 'en');
-    return C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, ask: { ...k, state: 'stale' } } } }, text: tt('js.companion.ask.staleOld') });
+    return await C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, ask: { ...k, state: 'stale' } } } }, text: tt('js.companion.ask.staleOld') });
   }
-  const r = markNote(u, row, turn.id, { ...turn.note, ask: { ...k, state: 'answered', chosen: i, ...(latest ? {} : { stale: true }) } });
+  const r = await markNote(u, row, turn.id, { ...turn.note, ask: { ...k, state: 'answered', chosen: i, ...(latest ? {} : { stale: true }) } });
   return { ...r, text: o.label, answers: turn.id };
 }
 /** A choice on an assign card (a saved activity, or the class): the same assign, with the choice, gives its Assign card
  *  now, without the AI (chat audit 7b: "TM set 2" on an earlier card). The choice gone or changed since: the list is out
  *  of date, and a fresh one comes instead. Nothing is assigned until the teacher taps Assign. */
-function assignPick(u, row, turn, k, i) {
+async function assignPick(u, row, turn, k, i) {
   const o = k.options[i], tt = tFor(k.lang || 'en');
-  const ctx = { user: u, page: pageOf(u, k.page), lang: k.lang || 'en', names: studentNames(u), seen: new Map(), links: new Set(), out: {}, meta: {}, who: chatWho(u, row), text: '' };
+  const ctx = { user: u, page: await pageOf(u, k.page), lang: k.lang || 'en', names: await studentNames(u), seen: new Map(), links: new Set(), out: {}, meta: {}, who: await chatWho(u, row), text: '' };
   const input = { ...k.intent.input, ...(o.set ? { set: o.set } : {}), ...(o.classRef ? { classRef: o.classRef } : {}) };
-  let r = assignPlan(u, ctx, input);
+  let r = await assignPlan(u, ctx, input);
   const mark = state => ({ id: turn.id, fields: { note: { ...turn.note, ask: { ...k, state, ...(state === 'answered' ? { chosen: i } : {}) } } } });
-  if (r.plan) return C.addTurn(u, SURFACE, KEY, { mark: mark('answered'), text: '', apply: () => ({ note: { assign: r.plan } }) });
-  if (r.ask) return C.addTurn(u, SURFACE, KEY, { mark: mark('answered'), text: '', apply: () => ({ note: { ask: r.ask } }) });
+  if (r.plan) return await C.addTurn(u, SURFACE, KEY, { mark: mark('answered'), text: '', apply: () => ({ note: { assign: r.plan } }) });
+  if (r.ask) return await C.addTurn(u, SURFACE, KEY, { mark: mark('answered'), text: '', apply: () => ({ note: { ask: r.ask } }) });
   // Already assigned to that class (the card says so on the set): said plainly, never "out of date", nothing twice.
-  if (r.code === 'alreadyAssigned' && o.set) return C.addTurn(u, SURFACE, KEY, { mark: mark('answered'), text: tt('js.companion.asg.already', { title: o.label }) });
+  if (r.code === 'alreadyAssigned' && o.set) return await C.addTurn(u, SURFACE, KEY, { mark: mark('answered'), text: tt('js.companion.asg.already', { title: o.label }) });
   // The activity picked is not there any more: a fresh list of what is (even one), never a guess.
-  const fresh = r.error && o.set ? freshSets(u, input) : null;
-  if (fresh) return C.addTurn(u, SURFACE, KEY, { mark: mark('stale'), text: tt('js.companion.ask.stale'), apply: () => ({ note: { ask: setAsk(ctx, fresh, input) } }) });
-  return C.addTurn(u, SURFACE, KEY, { mark: mark('stale'), text: tt('js.companion.ask.staleNone') });
+  const fresh = r.error && o.set ? await freshSets(u, input) : null;
+  if (fresh) return await C.addTurn(u, SURFACE, KEY, { mark: mark('stale'), text: tt('js.companion.ask.stale'), apply: async () => ({
+    note: { ask: await setAsk(ctx, fresh, input) }
+  }) });
+  return await C.addTurn(u, SURFACE, KEY, { mark: mark('stale'), text: tt('js.companion.ask.staleNone') });
 }
 /**
  * Assign on an activity's card (docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)"): the
@@ -3238,13 +3394,13 @@ function assignPick(u, row, turn, k, i) {
  * game assigned with one of the teacher's saved activities asks which one first; one that can't be assigned says why in
  * plain words. Nothing is assigned until the teacher taps Assign on the card.
  */
-function cardAssign(u, row, turn, value, lang) {
+async function cardAssign(u, row, turn, value, lang) {
   const [id, classId] = String(value || '').split(' ');
   const card = (turn.note.cards || []).find(c => c && c.kind === 'game' && c.id === id);
   if (!card) return { ok: false, code: 'notFound' };
   const l = lang || u.lang || 'en', tt = tFor(l);
-  const ctx = { user: u, page: pageOf(u, classId ? { type: 'class', classId } : null), lang: l, names: studentNames(u), seen: new Map(), links: new Set(), out: {}, meta: {}, who: chatWho(u, row), text: '' };
-  const g = card.gameId ? games.getGame(card.gameId) : null;
+  const ctx = { user: u, page: await pageOf(u, classId ? { type: 'class', classId } : null), lang: l, names: await studentNames(u), seen: new Map(), links: new Set(), out: {}, meta: {}, who: await chatWho(u, row), text: '' };
+  const g = card.gameId ? await games.getGame(card.gameId) : null;
   if (g) ctx.seen.set(`game:${id}`, { kind: 'game', id, gameId: g.id });
   const input = { kind: 'game', id };
   // (an activity assigned with one of the teacher's own saved activities, and they have none yet: what to do first)
@@ -3253,24 +3409,26 @@ function cardAssign(u, row, turn, value, lang) {
   // Said once: a second tap (the answer lands below the card, out of sight in a short chat, so the teacher taps again)
   // never adds the same lines again (docs/decisions.md "Studio builds in the Oomba chat; one version for a first build
   // (3 Dec 2026)": the owner saw it twice in Studio's chat).
-  if (g && cardAssignWhy(u, g.id) === 'needsActivity') {
+  if (g && (await cardAssignWhy(u, g.id)) === 'needsActivity') {
     const text = tt('js.companion.asg.cardNeedsSet', { title: card.title || '' });
     const last = (parse(row.turns, []) || []).at(-1);
-    if (last && last.role === 'oomba' && last.from === 'app' && last.text === text) return C.current(u, SURFACE, KEY);
-    return C.addTurn(u, SURFACE, KEY, { text });
+    if (last && last.role === 'oomba' && last.from === 'app' && last.text === text) return await C.current(u, SURFACE, KEY);
+    return await C.addTurn(u, SURFACE, KEY, { text });
   }
-  const r = assignPlan(u, ctx, input);
-  if (r.plan) return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { assign: r.plan } }) });
-  if (r.ask) return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { ask: r.ask } }) });
-  if (r.offer) return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { ask: setAsk(ctx, r.offer, input) } }) });
-  if (r.code === 'alreadyAssigned') return C.addTurn(u, SURFACE, KEY, { text: tt('js.companion.asg.already', { title: card.title || '' }) });
-  return C.addTurn(u, SURFACE, KEY, { text: tt('js.companion.asg.cardNo', { title: card.title || '' }) });
+  const r = await assignPlan(u, ctx, input);
+  if (r.plan) return await C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { assign: r.plan } }) });
+  if (r.ask) return await C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { ask: r.ask } }) });
+  if (r.offer) return await C.addTurn(u, SURFACE, KEY, { text: '', apply: async () => ({
+    note: { ask: await setAsk(ctx, r.offer, input) }
+  }) });
+  if (r.code === 'alreadyAssigned') return await C.addTurn(u, SURFACE, KEY, { text: tt('js.companion.asg.already', { title: card.title || '' }) });
+  return await C.addTurn(u, SURFACE, KEY, { text: tt('js.companion.asg.cardNo', { title: card.title || '' }) });
 }
 /** A set game's saved activities now, as assign offers them. -> offer | null (none, or not a set game) */
-function freshSets(u, input) {
-  const g = input.kind === 'game' ? games.getGameBySlug(String(input.id || '')) || games.getGame(String(input.id || '')) : null;
+async function freshSets(u, input) {
+  const g = input.kind === 'game' ? (await games.getGameBySlug(String(input.id || ''))) || (await games.getGame(String(input.id || ''))) : null;
   if (!g || !SA.needsSet(g)) return null;
-  const sets = GSETS.listMine(g.id, u.id, g.slug);
+  const sets = await GSETS.listMine(g.id, u.id, g.slug);
   return sets.length ? { game: g.title, activities: sets.slice(0, 8).map(x => ({ set: x.id, title: x.title || x.label, label: x.label, shown: clip(x.title || x.label || '', 80) })) } : null;
 }
 /** The card a teacher's message answers (askPick's answers: the card's turn), when it is this chat's card and the words
@@ -3284,98 +3442,98 @@ function answerOf(row, cardId, words) {
 }
 /** The page loaded: a request carried here runs now, once, if this is the exact page it was carried to and it is not
  *  older than NAV_KEEP_MS. body: the page and what goes with a message there (a board). -> { ok, resumed, chat? } */
-export function resume(u, body = {}) {
-  if (!companionFor(u)) return { ok: false, code: 'notFound' };
-  const row = chatRow(u); const p = row && optsOf(row).pending;
+export async function resume(u, body = {}) {
+  if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
+  const row = await chatRow(u); const p = row && optsOf(row).pending;
   if (!p) return { ok: true, resumed: false };
-  const clear = () => q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(chatRow(u)), pending: null }), row.id);
-  if (now() - p.at > NAV_KEEP_MS) { clear(); return { ok: true, resumed: false, expired: true }; }
-  const here = pageOf(u, body.page);
+  const clear = async () => await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(await chatRow(u)), pending: null }), row.id);
+  if (now() - p.at > NAV_KEEP_MS) { await clear(); return { ok: true, resumed: false, expired: true }; }
+  const here = await pageOf(u, body.page);
   if (!samePage(here, p.page)) return { ok: true, resumed: false };
-  clear();
-  const r = send(u, { ...body, text: p.request, page: body.page });
+  await clear();
+  const r = await send(u, { ...body, text: p.request, page: body.page });
   return r.ok ? { ok: true, resumed: true, chat: r.chat } : r;
 }
 /** "Add a starter set instead" after a first draft Oomba couldn't make on an empty worksheet: the generators its words
  *  point at, without the AI, once per failed answer, with Undo. */
-function starter(u, turns, turnId) {
+async function starter(u, turns, turnId) {
   const failed = turns.find(x => x.id === turnId && x.failed && !x.starter);
   const me = failed && turns.find(x => x.id === failed.for);
   const sid = me && me.meta && me.meta.page && me.meta.page.type === 'figures-sheet' ? me.meta.page.sheetId : null;
-  const w = sid && F.canMake(u) ? F.ownWorksheet(u, sid) : null;
+  const w = sid && (await F.canMake(u)) ? await F.ownWorksheet(u, sid) : null;
   if (!w) return { ok: false, code: 'notFound' };
-  const plan = FC.starterPlan(w, me.text);
-  if (!plan) return { ok: false, code: F.itemsOf(w.id).length ? 'notEmpty' : 'notFound' };
-  return C.addTurn(u, SURFACE, KEY, {
+  const plan = await FC.starterPlan(w, me.text);
+  if (!plan) return { ok: false, code: (await F.itemsOf(w.id)).length ? 'notEmpty' : 'notFound' };
+  return await C.addTurn(u, SURFACE, KEY, {
     mark: { id: failed.id, fields: { starter: true } }, text: '',
-    apply: () => { const a = FC.applyPlan(u, w, plan, { first: true }); return { change: { kind: 'figures', sheetId: w.id, ...a.change }, undo: { kind: 'figures', sheetId: w.id, ...a.undo }, note: { starter: true } }; },
+    apply: async () => { const a = await FC.applyPlan(u, w, plan, { first: true }); return { change: { kind: 'figures', sheetId: w.id, ...a.change }, undo: { kind: 'figures', sheetId: w.id, ...a.undo }, note: { starter: true } }; },
   });
 }
 /** Worksheets whose answer ended while the teacher was away (the Figures menu's "finished while you were away"). */
-export function readySheets(u) {
-  const rows = q.all(`SELECT t.id, t.me_id, t.status, t.error, c.turns FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id
+export async function readySheets(u) {
+  const rows = await qa.all(`SELECT t.id, t.me_id, t.status, t.error, c.turns FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id
     WHERE t.owner_id=? AND t.surface=? AND t.status IN ('done','failed') AND t.seen_at IS NULL AND t.ended_at>? ORDER BY t.ended_at DESC LIMIT 6`, u.id, SURFACE, now() - 7 * DAY);
   const out = [];
   for (const r of rows) {
     const me = parse(r.turns, []).find(x => x.id === r.me_id);
     const sid = me && me.meta && me.meta.page && me.meta.page.type === 'figures-sheet' ? me.meta.page.sheetId : null;
-    const w = sid ? F.ownWorksheet(u, sid) : null;
-    if (w && !out.some(x => x.id === w.id)) out.push({ id: w.id, job: r.id, title: w.title, n: F.itemsOf(w.id).length, status: r.status, error: r.error || null });
+    const w = sid ? await F.ownWorksheet(u, sid) : null;
+    if (w && !out.some(x => x.id === w.id)) out.push({ id: w.id, job: r.id, title: w.title, n: (await F.itemsOf(w.id)).length, status: r.status, error: r.error || null });
   }
   return out.slice(0, 3);
 }
 /** The teacher dismissed a worksheet's "finished while you were away". */
-export function dismissSheet(u, sheetId) {
-  for (const r of readySheets(u)) if (r.id === String(sheetId || '')) q.run('UPDATE oomba_turns SET seen_at=? WHERE id=?', now(), r.job);
+export async function dismissSheet(u, sheetId) {
+  for (const r of await readySheets(u)) if (r.id === String(sheetId || '')) await qa.run('UPDATE oomba_turns SET seen_at=? WHERE id=?', now(), r.job);
   return { ok: true };
 }
 /** Unseen endings (the bubble's dot when the teacher comes back). */
-export const unseen = u => q.get("SELECT COUNT(*) n FROM oomba_turns WHERE owner_id=? AND surface=? AND status IN ('done','failed') AND seen_at IS NULL AND ended_at>?", u.id, SURFACE, now() - 7 * DAY).n;
+export const unseen = async u => (await qa.get("SELECT COUNT(*) n FROM oomba_turns WHERE owner_id=? AND surface=? AND status IN ('done','failed') AND seen_at IS NULL AND ended_at>?", u.id, SURFACE, now() - 7 * DAY)).n;
 // (The Figures menu's "Describe what you need" used to start a worksheet here with the chat's first turn on it; it puts the
 // request in the chat with the draft card now: services/companion-tools.js startFromPage.)
 // ---------------------------------------------------------------- the book maker's card (companion-book.js)
 /** The card's buttons: a pick, Edit, Clear my words, Check, Stop, a file attached, Make my book. Teachers only, only
  *  the open draft. -> the conversation (| { href } after Make my book) | fail */
 async function bookAct(u, row, turn, a, value) {
-  if (!SB.canMake(u)) return { ok: false, code: 'notFound' };
+  if (!(await SB.canMake(u))) return { ok: false, code: 'notFound' };
   const d = turn.note.book;
   if (!d || !BK.isOpen(d) || (optsOf(row).book || {}).id !== d.id) return { ok: false, code: 'notFound' };
   const tt = tFor(d.lang || 'en');
-  const save = n => markNote(u, row, turn.id, { ...turn.note, book: n });
-  const oops = key => save({ ...d, v: (d.v || 1) + 1, error: tt(key) });
+  const save = async n => await markNote(u, row, turn.id, { ...turn.note, book: n });
+  const oops = async key => await save({ ...d, v: (d.v || 1) + 1, error: tt(key) });
   if (a === 'bookPick' || a === 'bookEdit') {
     const n = a === 'bookPick' ? BK.pick(d, value) : BK.edit(d, value);
     if (n.error) return { ok: false, code: 'notFound' };
-    return save(n.state === 'check' ? await BK.runCheck(u, n) : n);
+    return await save(n.state === 'check' ? await BK.runCheck(u, n) : n);
   }
   if (a === 'bookTheme') {
     const n = BK.ownTheme(d, value);
     if (n.error) return { ok: false, code: 'notFound' };
-    return save(n.state === 'check' ? await BK.runCheck(u, n) : n);
+    return await save(n.state === 'check' ? await BK.runCheck(u, n) : n);
   }
-  if (a === 'bookClear') return save(BK.clearWords(d));
-  if (a === 'bookCheck') { if (BK.needOf({ ...d, ctxDone: true }) !== 'check') return { ok: false, code: 'notFound' }; return save(await BK.runCheck(u, d)); }
-  if (a === 'bookStop') { setOpen(u, null); audit(u.id, 'companion.book.stop', d.id, {}); return save({ ...d, v: (d.v || 1) + 1, state: 'cancelled' }); }
+  if (a === 'bookClear') return await save(BK.clearWords(d));
+  if (a === 'bookCheck') { if (BK.needOf({ ...d, ctxDone: true }) !== 'check') return { ok: false, code: 'notFound' }; return await save(await BK.runCheck(u, d)); }
+  if (a === 'bookStop') { await setOpen(u, null); await audit(u.id, 'companion.book.stop', d.id, {}); return await save({ ...d, v: (d.v || 1) + 1, state: 'cancelled' }); }
   if (a === 'bookFile') {
     const n = JSON.parse(JSON.stringify(d));
-    const why = BK.attach(u, n, fileOf(u, value));
-    if (why) return oops(`storybook.chat.${why}`);
+    const why = BK.attach(u, n, await fileOf(u, value));
+    if (why) return await oops(`storybook.chat.${why}`);
     n.ctxDone = true; n.state = BK.needOf(n);   // a file or picture added: straight on to the check
     n.v = (d.v || 1) + 1; n.error = ''; n.check = null;
-    if (n.state === 'check') return save(await BK.runCheck(u, n));
-    return save(n);
+    if (n.state === 'check') return await save(await BK.runCheck(u, n));
+    return await save(n);
   }
   if (a === 'bookStart') {
     if (d.state !== 'check' || !d.check || !d.check.ok) return { ok: false, code: 'notFound' };
-    if (q.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id)) return { ok: false, code: 'chatBusy' };
+    if (await qa.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id)) return { ok: false, code: 'chatBusy' };
     const r = await BK.start(u, d);
-    if (r.error) return save({ ...d, v: (d.v || 1) + 1, error: r.error });
-    setOpen(u, null);
+    if (r.error) return await save({ ...d, v: (d.v || 1) + 1, error: r.error });
+    await setOpen(u, null);
     const lang = d.lang || 'en';
-    C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, book: { ...d, v: (d.v || 1) + 1, state: 'started', bookId: r.id, check: null } } } }, text: tt('storybook.chat.started'), apply: () => ({ note: { bookRef: r.id } }) });
+    await C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, book: { ...d, v: (d.v || 1) + 1, state: 'started', bookId: r.id, check: null } } } }, text: tt('storybook.chat.started'), apply: () => ({ note: { bookRef: r.id } }) });
     // The first draft: a turn of this chat on the book's page (bookAnswer), so the book's conversation is this one.
-    const sent = send(u, { text: tt('storybook.firstMessage'), page: { type: 'book', bookId: r.id }, lang, _bookFirst: r.id });
-    if (!sent.ok) { SB.refund(u); log('warn', 'companion book first draft not stored', { book: r.id, code: sent.code }); return { ...C.current(u, SURFACE, KEY), href: `/library/make/${r.id}` }; }
+    const sent = await send(u, { text: tt('storybook.firstMessage'), page: { type: 'book', bookId: r.id }, lang, _bookFirst: r.id });
+    if (!sent.ok) { await SB.refund(u); log('warn', 'companion book first draft not stored', { book: r.id, code: sent.code }); return { ...(await C.current(u, SURFACE, KEY)), href: `/library/make/${r.id}` }; }
     return { ...sent, href: `/library/make/${r.id}` };
   }
   return { ok: false, code: 'notFound' };
@@ -3383,48 +3541,48 @@ async function bookAct(u, row, turn, a, value) {
 /** Make a book (the library's button, /library/make): the first card of a new book in this chat, without the AI. A book
  *  already being set up here is carried on instead. -> the conversation | fail */
 export async function newBook(u, { lang = 'en', page = { type: 'library' } } = {}) {
-  if (!companionFor(u) || !SB.canMake(u)) return { ok: false, code: 'notFound' };
-  ensureChat(u);
-  if (openDraft(u)) return C.current(u, SURFACE, KEY);
-  const d = { ...(await BK.fromInput(u, { lang, meta: {} }, {}, null)), page: pageKey(pageOf(u, page)) };
-  return C.addTurn(u, SURFACE, KEY, { text: tFor(lang)('storybook.chat.hello'), apply: () => { setOpen(u, d.id); audit(u.id, 'companion.book.new', d.id, {}); return { note: { book: d } }; } });
+  if (!(await companionFor(u)) || !(await SB.canMake(u))) return { ok: false, code: 'notFound' };
+  await ensureChat(u);
+  if (await openDraft(u)) return await C.current(u, SURFACE, KEY);
+  const d = { ...(await BK.fromInput(u, { lang, meta: {} }, {}, null)), page: pageKey(await pageOf(u, page)) };
+  return await C.addTurn(u, SURFACE, KEY, { text: tFor(lang)('storybook.chat.hello'), apply: async () => { await setOpen(u, d.id); await audit(u.id, 'companion.book.new', d.id, {}); return { note: { book: d } }; } });
 }
 /** A book from the Story Builder (routes/stories.js POST /api/stories/book; docs/story-builder.md "Picture books"): a new
  *  card in this chat with what the Story Builder already knew (companion-book.js fromStory, through fromInput like a
  *  teacher's first message), so it asks only the rest. A book already being set up here gives way to it (its card is
  *  marked moved). -> the conversation | fail */
 export async function storyBook(u, { lang = 'en', input = {}, page = { type: 'other' } } = {}) {
-  if (!companionFor(u) || !SB.canMake(u) || !SB.pictureBooksFor(u)) return { ok: false, code: 'notFound' };
-  ensureChat(u);
-  const open = openDraft(u);
-  const d = { ...(await BK.fromInput(u, { lang, meta: {} }, input, null)), page: pageKey(pageOf(u, page)) };
-  return C.addTurn(u, SURFACE, KEY, {
+  if (!(await companionFor(u)) || !(await SB.canMake(u)) || !(await SB.pictureBooksFor(u))) return { ok: false, code: 'notFound' };
+  await ensureChat(u);
+  const open = await openDraft(u);
+  const d = { ...(await BK.fromInput(u, { lang, meta: {} }, input, null)), page: pageKey(await pageOf(u, page)) };
+  return await C.addTurn(u, SURFACE, KEY, {
     ...(open ? { mark: { id: open.turn.id, fields: { note: { ...open.turn.note, book: { ...open.d, state: 'moved' } } } } } : {}),
     text: tFor(lang)('storybook.chat.fromStory'),
-    apply: () => { setOpen(u, d.id); audit(u.id, 'companion.book.fromStory', d.id, { kind: d.setup.kind, asks: d.state }); return { note: { book: d } }; },
+    apply: async () => { await setOpen(u, d.id); await audit(u.id, 'companion.book.fromStory', d.id, { kind: d.setup.kind, asks: d.state }); return { note: { book: d } }; },
   });
 }
 /** The teacher's words while the card waits for them (the client sends them with book: <draft id>): into the book, never
  *  to the AI. Their message shows in the chat; a fresh card (with what it has now) follows. -> the conversation | null */
-function bookWords(u, body) {
-  const row = chatRow(u);
-  const open = SB.canMake(u) ? openDraft(u, row) : null;
+async function bookWords(u, body) {
+  const row = await chatRow(u);
+  const open = (await SB.canMake(u)) ? await openDraft(u, row) : null;
   if (!open || open.d.id !== body.book || (open.d.state !== 'context' && open.d.state !== 'check')) return null;   // at the check: added, checked again
-  if (!bookTakes(u, row, open, body)) return null;   // the normal chat answers it; the draft stays as it is
-  const text = tokenize(u, wordsOf(body.text)).text.trim();
+  if (!(await bookTakes(u, row, open, body))) return null;   // the normal chat answers it; the draft stays as it is
+  const text = (await tokenize(u, wordsOf(body.text))).text.trim();
   if (text.length < 2) return { ok: false, code: 'brief' };
   if (wordsProblem(text)) return { ok: false, code: 'words' };
   const n = JSON.parse(JSON.stringify(open.d));
   BK.addWords(n, text);
-  const f = typeof body.file === 'string' && body.file ? fileOf(u, body.file) : null;
+  const f = typeof body.file === 'string' && body.file ? await fileOf(u, body.file) : null;
   if (f) BK.attach(u, n, f);
   // Their words go straight on to the check (no "Check" button; the owner, 23 Nov 2026): the card that follows is the
   // check card, which checks itself once (public/js/companion.js autoCheck). Edit on it brings the words back.
   n.ctxDone = true; n.check = null; n.state = BK.needOf(n);
   n.v = (n.v || 1) + 1; n.error = '';
   const lang = typeof body.lang === 'string' ? body.lang : 'en';
-  return C.addTurn(u, SURFACE, KEY, {
-    me: { text, meta: { page: pageOf(u, body.page), lang, book: n.id, ...(f ? { file: fileRef(f) } : {}) } },
+  return await C.addTurn(u, SURFACE, KEY, {
+    me: { text, meta: { page: await pageOf(u, body.page), lang, book: n.id, ...(f ? { file: fileRef(f) } : {}) } },
     mark: { id: open.turn.id, fields: { note: { ...open.turn.note, book: { ...open.d, state: 'moved' } } } },
     text: tFor(lang)('storybook.chat.added'), apply: () => ({ note: { book: n } }),
   });
@@ -3439,28 +3597,28 @@ export const BOOK_TALK = /\b(?:my|the|this|our|that)\s+(?:picture\s+)?(?:book|st
  *  next message on any page, "Adding to your book")? Only when its card is the chat's newest turn and the teacher is on
  *  the page where it was set up, or when the words are clearly about the book. Anything else goes to the normal chat,
  *  and the draft stays as it is (its card still works). A card from before cards kept their page goes by the words. */
-export function bookTakes(u, row, open, body) {
+export async function bookTakes(u, row, open, body) {
   const turns = parse(row && row.turns, []) || [];
   const newest = turns.length && turns[turns.length - 1].id === open.turn.id;
-  if (newest && open.d.page && open.d.page === pageKey(pageOf(u, body.page))) return true;
+  if (newest && open.d.page && open.d.page === pageKey(await pageOf(u, body.page))) return true;
   return BOOK_TALK.test(String(body.text || ''));
 }
 /** An earlier card of the same book, replaced by a newer one (inside the engine's transaction). */
-function moveCard(u, turnId) {
-  const row = chatRow(u); if (!row) return;
+async function moveCard(u, turnId) {
+  const row = await chatRow(u); if (!row) return;
   const turns = parse(row.turns, []), x = turns.find(y => y.id === turnId);
   if (!x || !x.note || !x.note.book) return;
   x.note = { ...x.note, book: { ...x.note.book, state: 'moved' } };
-  q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+  await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
 }
-function markNote(u, row, turnId, note) {
-  db.transaction(() => {
-    const turns = parse(q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id).turns, []);
+async function markNote(u, row, turnId, note) {
+  await txa(async () => {
+    const turns = parse((await qa.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
     const t = turns.find(x => x.id === turnId); if (t) t.note = note;
-    q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
-  })();
-  return C.current(u, SURFACE, KEY);
+    await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+  });
+  return await C.current(u, SURFACE, KEY);
 }
 /** The account is deleted: the engine's forgetUser and the foreign keys take the rest (files go with their chats). */
-export function forgetUser(userId) { q.run('DELETE FROM oomba_files WHERE owner_id=?', userId); J.forgetUser(userId); C.forgetUser(userId); }
+export async function forgetUser(userId) { await qa.run('DELETE FROM oomba_files WHERE owner_id=?', userId); await J.forgetUser(userId); await C.forgetUser(userId); }
 export { C as engine };

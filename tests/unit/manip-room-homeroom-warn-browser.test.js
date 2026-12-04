@@ -29,17 +29,17 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'HrwBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Warn Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Wren', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HrwBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Warn Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Wren', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id }).class;
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada' }).user.id); S.addToClass(boss, cls.id, kid.id);
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
-const cards = () => HT.deskCards(cls, kid);
-const active = () => M.hostSessions(teacher).filter(s => s.status === 'active');
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id })).class;
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada' })).user.id); await S.addToClass(boss, cls.id, kid.id);
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cards = async () => await HT.deskCards(cls, kid);
+const active = async () => (await M.hostSessions(teacher)).filter(s => s.status === 'active');
 
 let server, BASE;
 test.before(async () => {
@@ -53,7 +53,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function openHome() {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = [], native = [];
   page.on('pageerror', e => errors.push(String(e))); page.on('dialog', d => { native.push(d.type()); d.dismiss(); });
   await page.goto(`${BASE}/manipulatives`);
@@ -67,9 +67,9 @@ async function startFor(page, tool) {
 }
 
 test('starting a room for a class with a Homeroom tool on the desks asks first; Cancel keeps it, Start room replaces it', { skip }, async () => {
-  const given = HT.handOutTool(teacher, cls, { tool: 'rekenreks', to: { kind: 'all' } });
+  const given = await HT.handOutTool(teacher, cls, { tool: 'rekenreks', to: { kind: 'all' } });
   assert.ok(given.ok, JSON.stringify(given));
-  assert.equal(cards().length, 1); assert.ok(cards()[0].ready);
+  assert.equal((await cards()).length, 1); assert.ok((await cards())[0].ready);
   const hrSession = given.session.id;
 
   const T = await openHome();
@@ -85,8 +85,8 @@ test('starting a room for a class with a Homeroom tool on the desks asks first; 
     if (process.env.WARN_SHOT) { await T.page.waitForTimeout(600); await T.page.screenshot({ path: process.env.WARN_SHOT }); }
     await dlg.locator('[data-ob="cancel"]').click();
     await dlg.waitFor({ state: 'detached' });
-    assert.equal(cards().length, 1, 'Cancel: the card stays on the desk'); assert.ok(cards()[0].ready);
-    assert.deepEqual(active().map(s => s.id), [hrSession], 'Cancel: the Homeroom room still runs, no new room');
+    assert.equal((await cards()).length, 1, 'Cancel: the card stays on the desk'); assert.ok((await cards())[0].ready);
+    assert.deepEqual((await active()).map(s => s.id), [hrSession], 'Cancel: the Homeroom room still runs, no new room');
     assert.ok(!(await T.page.evaluate(() => location.hash)).startsWith('#live/'));
 
     // Start room: the new room runs, the Homeroom tool comes off the desks.
@@ -94,36 +94,36 @@ test('starting a room for a class with a Homeroom tool on the desks asks first; 
     await dlg.waitFor();
     await dlg.locator('[data-ob="ok"]').click();
     await T.page.waitForFunction(() => location.hash.startsWith('#live/'));
-    const now = active();
+    const now = await active();
     assert.equal(now.length, 1); assert.notEqual(now[0].id, hrSession); assert.equal(now[0].tool, 'money');
-    assert.equal(cards().length, 0, 'confirmed: the Homeroom tool is off the desks');
+    assert.equal((await cards()).length, 0, 'confirmed: the Homeroom tool is off the desks');
     assert.deepEqual(T.native, [], 'never the browser\'s own dialogs');
     assert.deepEqual(T.errors, []);
   } finally { await T.ctx.close(); }
 });
 
 test('no Homeroom tool on the desks: the room starts with no question', { skip }, async () => {
-  assert.equal(cards().length, 0);
-  const before = active().map(s => s.id);
+  assert.equal((await cards()).length, 0);
+  const before = (await active()).map(s => s.id);
   const T = await openHome();
   try {
     await startFor(T.page, 'clock');
     await T.page.waitForFunction(() => location.hash.startsWith('#live/'));
     assert.equal(await T.page.locator('dialog.ob-dialog').count(), 0);
-    const now = active();
+    const now = await active();
     assert.equal(now.length, 1); assert.ok(!before.includes(now[0].id)); assert.equal(now[0].tool, 'clock');
     assert.deepEqual(T.native, []); assert.deepEqual(T.errors, []);
   } finally { await T.ctx.close(); }
 });
 
 test('the route: 409 homeroomTool with the tool\'s name unless { replace: true }', { skip }, async () => {
-  const given = HT.handOutTool(teacher, cls, { tool: 'rekenreks', to: { kind: 'all' } });
+  const given = await HT.handOutTool(teacher, cls, { tool: 'rekenreks', to: { kind: 'all' } });
   assert.ok(given.ok, JSON.stringify(given));
-  const post = b => fetch(`${BASE}/api/manipulatives/live`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: cookieOf(teacher.id) }, body: JSON.stringify(b) }).then(async r => ({ status: r.status, json: await r.json() }));
+  const post = async b => fetch(`${BASE}/api/manipulatives/live`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: await cookieOf(teacher.id) }, body: JSON.stringify(b) }).then(async r => ({ status: r.status, json: await r.json() }));
   const no = await post({ classId: cls.id, tool: 'money' });
   assert.equal(no.status, 409); assert.equal(no.json.code, 'homeroomTool'); assert.match(no.json.tool, /Rekenrek/i);
-  assert.equal(cards().length, 1);
+  assert.equal((await cards()).length, 1);
   const yes = await post({ classId: cls.id, tool: 'money', replace: true });
   assert.equal(yes.status, 200, JSON.stringify(yes.json)); assert.ok(yes.json.session.id);
-  assert.equal(cards().length, 0);
+  assert.equal((await cards()).length, 0);
 });

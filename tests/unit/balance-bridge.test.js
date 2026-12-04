@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { forEachAsync } from '../../server/db/each.js';
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
@@ -228,7 +229,7 @@ test('words: every instruction, story, hint and answer line is a registered spok
   for (const text of Object.values(T)) assert.doesNotMatch(text, /\b(price|buy|bought|sell|sold|shop|money|coins?|dollars?|cents?|pay|cost)\b/i, `a castle, not a shop: ${text}`);
 });
 
-test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', () => {
+test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', async () => {
   assert.ok(SEED_GAMES.includes('balance-bridge'));
   assert.equal(META.slug, 'balance-bridge'); assert.equal(META.title, 'Balance Bridge'); assert.equal(META.category, 'learning'); assert.equal(META.shelf, 'learn'); assert.equal(META.players_max, 1); assert.equal(META.featured, true);
   assert.doesNotMatch(META.description + META.tags, /\b(price|buy|sell|shop|money)\b/i);
@@ -242,7 +243,7 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
   assert.ok(TAGS.LEVELLED.includes('balance-bridge'));
   assert.equal(UNIT.title, 'The Balance Bridge'); assert.equal(UNIT.stamp, 'Balance Seed'); assert.equal(UNIT.tool, 'balance-bridge');
   assert.deepEqual(STEPS.map(s => s.n), ['4.1', '4.2', '4.3']);
-  STEPS.forEach((s, i) => {
+  await forEachAsync(STEPS, async (s, i) => {
     const g = s.game.launchpad, st = s.standards.launchpad, id = CHAPTERS[i];
     assert.equal(g.slug, 'balance-bridge'); assert.equal(g.params, `chapter=${id}&lock=1`); assert.equal(g.chapterTitle, T[`ch.${id}`], `${s.n}: the chapter is named as the game names it`);
     // the step's lesson parameters reach the game as they were written
@@ -252,12 +253,12 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
     assert.deepEqual(BB.params(PP.parseParams(g.params)), { chapter: id, lock: true });
     // and the step is credited with exactly the chapter's codes, whatever grade the lesson names: its primary codes,
     // then the ones it also touches
-    for (const grade of ['K', '1', '2', '']) assert.deepEqual(TAGS.stepGameCodes('balance-bridge', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
+    for (const grade of ['K', '1', '2', '']) assert.deepEqual(await TAGS.stepGameCodes('balance-bridge', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
   });
-  assert.deepEqual(TAGS.stepGameCodes('balance-bridge', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
-  assert.deepEqual(TAGS.stepGameCodes('balance-bridge', 'ccss-math', '1', ''), ['1.OA.D.7', '1.OA.D.8', '1.OA.A.1'], 'an unlocked grade 1 step claims the game’s grade 1 codes');
-  assert.deepEqual(TAGS.stepGameCodes('balance-bridge', 'ccss-math', '2', ''), ['2.OA.A.1', '2.OA.C.3', '2.OA.C.4'], 'an unlocked grade 2 step its grade 2 codes');
-  assert.deepEqual(TAGS.stepGameCodes('balance-bridge', 'ccss-math', 'K', ''), [], 'and nothing for kindergarten');
+  assert.deepEqual(await TAGS.stepGameCodes('balance-bridge', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
+  assert.deepEqual(await TAGS.stepGameCodes('balance-bridge', 'ccss-math', '1', ''), ['1.OA.D.7', '1.OA.D.8', '1.OA.A.1'], 'an unlocked grade 1 step claims the game’s grade 1 codes');
+  assert.deepEqual(await TAGS.stepGameCodes('balance-bridge', 'ccss-math', '2', ''), ['2.OA.A.1', '2.OA.C.3', '2.OA.C.4'], 'an unlocked grade 2 step its grade 2 codes');
+  assert.deepEqual(await TAGS.stepGameCodes('balance-bridge', 'ccss-math', 'K', ''), [], 'and nothing for kindergarten');
 });
 
 // ---------------------------------------------------------------------------------------------- the game, played

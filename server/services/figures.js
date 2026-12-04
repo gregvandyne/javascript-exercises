@@ -15,7 +15,7 @@
 // worked out here: from OF.solve (a generator's answer is the OF.solve value it names), never from the browser or the AI.
 // Text a teacher types (a title, a question, a brief) is checked with the site's word and personal-information rules.
 // The AI never sees students' names: a brief that names a student of the teacher's classes is refused.
-import { q, uid, now, audit } from '../db.js';
+import { q, uid, now, audit, qa } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import { freeToolAccess, toolAccess } from './teacher-tools.js';
@@ -30,6 +30,8 @@ import { forgetKey as forgetChat, forgetUser as forgetChats } from './oomba-chat
 import { tEn } from '../i18n/index.js';
 import { KINDS, SUBJECTS, GRADE_BANDS, kindOf, genOf, flatSolve, solveOf, numText, PAST_GENS } from '../../public/js/figures-catalog.js';
 import { localGen, genLang, labelLangs, isGenChoices, GEN_LANGS } from '../../public/js/figures-gen-words/index.js';
+
+import { flatMapAsync, forEachAsync } from '../db/each.js';
 
 export { KINDS, SUBJECTS, GRADE_BANDS, kindOf, genOf, genLang, GEN_LANGS };
 /** The language the AI writes in, for each site language (the lesson drafter uses the same). */
@@ -46,12 +48,12 @@ const clipStr = (s, n) => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u0
 export const on = () => !!config.figures;
 /** May this account make figures and worksheets? (services/teacher-tools.js freeToolAccess, shared with the
  *  Manipulatives: every school staff member and the platform admin.) */
-export const canMake = u => freeToolAccess(u, on()) === 'yes';
+export const canMake = async u => (await freeToolAccess(u, on())) === 'yes';
 /** May this teacher have the AI draft a worksheet or test (the one-shot drafts)? Figures is free for every teacher, but
  *  its AI drafting stays a Teacher plan feature (services/teacher-tools.js toolAccess, the Oomba chat's rule). */
-export const canDraft = u => canMake(u) && toolAccess(u, on()) === 'yes';
+export const canDraft = async u => (await canMake(u)) && (await toolAccess(u, on())) === 'yes';
 /** 'teacher' | null (the normal 404). */
-export const roleOf = u => (canMake(u) ? 'teacher' : null);
+export const roleOf = async u => ((await canMake(u)) ? 'teacher' : null);
 
 // ---------------------------------------------------------------- Oomba Figures on the server
 export const OF_VERSION = FIG_LATEST['oomba-figures'];
@@ -292,115 +294,124 @@ const cleanGrade = g => (GRADE_BANDS.includes(g) || /^(K|[1-9]|1[0-2])$/.test(St
 const rowItem = r => ({ id: r.id, kind: r.kind, data: json(r.data, {}), gen: r.gen || null, seed: r.seed || null, hide: r.hide === null || r.hide === undefined ? false : r.hide === 'true' ? true : r.hide,
   question: r.question, answerKey: r.answer_key || null, answer: shownAnswer(r.answer), work: json(r.work, []),
   answerType: r.answer_type === 'choice' ? 'choice' : 'number', choices: json(r.choices, []).filter(x => typeof x === 'string'), correct: Number.isInteger(r.correct) ? r.correct : null });
-export const itemsOf = setId => q.all('SELECT * FROM question_set_items WHERE set_id=? ORDER BY pos, id', setId).map(rowItem);
+export const itemsOf = async setId => (await qa.all('SELECT * FROM question_set_items WHERE set_id=? ORDER BY pos, id', setId)).map(rowItem);
 /** The owner's own worksheet, or null (anyone else: null, the same as a wrong id). */
-export function ownWorksheet(u, id) {
-  if (!canMake(u)) return null;
-  return q.get("SELECT * FROM question_sets WHERE id=? AND owner_id=? AND purpose IN ('worksheet','test','lesson')", String(id || ''), u.id) || null;
+export async function ownWorksheet(u, id) {
+  if (!(await canMake(u))) return null;
+  return (await qa.get("SELECT * FROM question_sets WHERE id=? AND owner_id=? AND purpose IN ('worksheet','test','lesson')", String(id || ''), u.id)) || null;
 }
 /** The teacher's worksheets and tests (newest first; a lesson's sets belong to their lesson and are not listed). */
-export function listWorksheets(u, { purposes = ['worksheet', 'test'] } = {}) {
-  if (!canMake(u)) return [];
+export async function listWorksheets(u, { purposes = ['worksheet', 'test'] } = {}) {
+  if (!(await canMake(u))) return [];
   const ps = purposes.filter(p => PURPOSES.includes(p)); if (!ps.length) return [];
-  return q.all(`SELECT s.id, s.title, s.grade, s.subject, s.purpose, s.updated_at, (SELECT COUNT(*) FROM question_set_items i WHERE i.set_id=s.id) n
+  return await qa.all(`SELECT s.id, s.title, s.grade, s.subject, s.purpose, s.updated_at, (SELECT COUNT(*) FROM question_set_items i WHERE i.set_id=s.id) n
     FROM question_sets s WHERE s.owner_id=? AND s.purpose IN (${ps.map(() => '?').join(',')}) ORDER BY s.updated_at DESC LIMIT 100`, u.id, ...ps);
 }
 /** Store a question at a position. -> its id. */
-const storeItem = (setId, pos, it, id = uid(12)) => (q.run(`INSERT INTO question_set_items(id, set_id, pos, kind, data, gen, seed, hide, question, answer_key, answer, work, answer_type, choices, correct, points)
+const storeItem = async (setId, pos, it, id = uid(12)) => (await qa.run(`INSERT INTO question_set_items(id, set_id, pos, kind, data, gen, seed, hide, question, answer_key, answer, work, answer_type, choices, correct, points)
   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`, id, setId, pos, it.kind, JSON.stringify(it.data), it.gen, it.seed, it.hide === false ? null : String(it.hide), it.question, it.answerKey, it.answer, JSON.stringify(it.work),
   it.answerType === 'choice' ? 'choice' : 'number', JSON.stringify(it.choices || []), Number.isInteger(it.correct) ? it.correct : null), id);
 /** A new question's id (chosen before it is stored: Oomba's change is checked in a dry run, then written with the same ids). */
 export const newItemId = () => uid(12);
 /** Write a question's worked-out fields back to its row. */
-const rewrite = (id, it) => q.run('UPDATE question_set_items SET data=?, gen=?, seed=?, hide=?, question=?, answer_key=?, answer=?, work=?, answer_type=?, choices=?, correct=? WHERE id=?',
+const rewrite = async (id, it) => await qa.run('UPDATE question_set_items SET data=?, gen=?, seed=?, hide=?, question=?, answer_key=?, answer=?, work=?, answer_type=?, choices=?, correct=? WHERE id=?',
   JSON.stringify(it.data), it.gen, it.seed, it.hide === false ? null : String(it.hide), it.question, it.answerKey, it.answer, JSON.stringify(it.work),
   it.answerType === 'choice' ? 'choice' : 'number', JSON.stringify(it.choices || []), Number.isInteger(it.correct) ? it.correct : null, id);
-const touch = id => q.run('UPDATE question_sets SET updated_at=? WHERE id=?', now(), id);
+const touch = async id => await qa.run('UPDATE question_sets SET updated_at=? WHERE id=?', now(), id);
 /** The subject a worksheet is mostly about (its items' kinds). */
-function subjectOf(setId) {
-  const n = {}; for (const r of q.all('SELECT kind FROM question_set_items WHERE set_id=?', setId)) { const K = kindOf(r.kind); if (K) n[K.subject] = (n[K.subject] || 0) + 1; }
+async function subjectOf(setId) {
+  const n = {}; for (const r of await qa.all('SELECT kind FROM question_set_items WHERE set_id=?', setId)) { const K = kindOf(r.kind); if (K) n[K.subject] = (n[K.subject] || 0) + 1; }
   return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
 }
-const resubject = id => q.run('UPDATE question_sets SET subject=? WHERE id=?', subjectOf(id), id);
+const resubject = async id => await qa.run('UPDATE question_sets SET subject=? WHERE id=?', await subjectOf(id), id);
 
 /** A new worksheet, test or lesson set (purpose; a lesson set names its lesson: lessonId, checked by the caller). */
-export function createWorksheet(u, { title, grade, items = [], purpose = 'worksheet', lessonId = null, lang = 'en' } = {}) {
-  if (!canMake(u)) return fail('notFound');
+export async function createWorksheet(
+  u,
+  { title, grade, items = [], purpose = 'worksheet', lessonId = null, lang = 'en' } = {}
+) {
+  if (!(await canMake(u))) return fail('notFound');
   const pp = PURPOSES.includes(purpose) ? purpose : 'worksheet';
   if (pp === 'lesson' && !lessonId) return fail('notFound');
-  if (q.get('SELECT COUNT(*) n FROM question_sets WHERE owner_id=? AND purpose=?', u.id, pp).n >= LIMITS.worksheets) return fail('tooMany');
+  if ((await qa.get('SELECT COUNT(*) n FROM question_sets WHERE owner_id=? AND purpose=?', u.id, pp)).n >= LIMITS.worksheets) return fail('tooMany');
   const list = [], L = genLang(lang);
   for (const raw of (Array.isArray(items) ? items : []).slice(0, LIMITS.items)) { const c = cleanItem(raw, undefined, L); if (!c.ok) return c; list.push(c.item); }
   const id = uid(12), t = now();
-  q.run("INSERT INTO question_sets(id, owner_id, title, grade, subject, purpose, of_version, created_at, updated_at, lesson_id, lang) VALUES (?,?,?,?,'',?,?,?,?,?,?)",
+  await qa.run("INSERT INTO question_sets(id, owner_id, title, grade, subject, purpose, of_version, created_at, updated_at, lesson_id, lang) VALUES (?,?,?,?,'',?,?,?,?,?,?)",
     id, u.id, cleanTitle(title, tEn(pp === 'test' ? 'figures.sheet.untitledTest' : 'figures.sheet.untitled')), cleanGrade(grade), pp, OF_VERSION, t, t, pp === 'lesson' ? String(lessonId) : null, L);
-  list.forEach((it, i) => storeItem(id, i, it));
-  resubject(id);
-  audit(u.id, 'figures.worksheet.create', id, { items: list.length, purpose: pp });
+  await forEachAsync(list, async (it, i) => await storeItem(id, i, it));
+  await resubject(id);
+  await audit(u.id, 'figures.worksheet.create', id, { items: list.length, purpose: pp });
   return ok({ id });
 }
-export function updateWorksheet(u, id, { title, grade } = {}) {
-  const w = ownWorksheet(u, id); if (!w) return fail('notFound');
-  if (title !== undefined) { const v = clipStr(title, LIMITS.titleChars).replace(/\s+/g, ' ').trim(); const p = textProblem(v); if (p) return fail(p); if (v) q.run('UPDATE question_sets SET title=? WHERE id=?', v, w.id); }
-  if (grade !== undefined) q.run('UPDATE question_sets SET grade=? WHERE id=?', cleanGrade(grade), w.id);
-  touch(w.id);
+export async function updateWorksheet(u, id, { title, grade } = {}) {
+  const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
+  if (title !== undefined) { const v = clipStr(title, LIMITS.titleChars).replace(/\s+/g, ' ').trim(); const p = textProblem(v); if (p) return fail(p); if (v) await qa.run('UPDATE question_sets SET title=? WHERE id=?', v, w.id); }
+  if (grade !== undefined) await qa.run('UPDATE question_sets SET grade=? WHERE id=?', cleanGrade(grade), w.id);
+  await touch(w.id);
   return ok({ id: w.id });
 }
-export function deleteWorksheet(u, id) {
-  const w = ownWorksheet(u, id); if (!w) return fail('notFound');
-  q.run('DELETE FROM question_set_items WHERE set_id=?', w.id);
-  q.run('DELETE FROM question_sets WHERE id=?', w.id);
-  q.run("DELETE FROM game_folder_items WHERE kind='worksheet' AND game_id=?", w.id);   // out of every collection (game-folders.js)
-  forgetChat('figures', w.id);
-  q.run("DELETE FROM chat_item_versions WHERE kind='sheet' AND item_id=?", w.id);   // its versions from the Oomba chat (companion-tools.js)
-  audit(u.id, 'figures.worksheet.delete', w.id, {});
+export async function deleteWorksheet(u, id) {
+  const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
+  await qa.run('DELETE FROM question_set_items WHERE set_id=?', w.id);
+  await qa.run('DELETE FROM question_sets WHERE id=?', w.id);
+  await qa.run("DELETE FROM game_folder_items WHERE kind='worksheet' AND game_id=?", w.id);   // out of every collection (game-folders.js)
+  await forgetChat('figures', w.id);
+  await qa.run("DELETE FROM chat_item_versions WHERE kind='sheet' AND item_id=?", w.id);   // its versions from the Oomba chat (companion-tools.js)
+  await audit(u.id, 'figures.worksheet.delete', w.id, {});
   return ok();
 }
-export function addItem(u, id, raw) {
-  const w = ownWorksheet(u, id); if (!w) return fail('notFound');
-  if (q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id).n >= LIMITS.items) return fail('fullSheet');
+export async function addItem(u, id, raw) {
+  const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
+  if ((await qa.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n >= LIMITS.items) return fail('fullSheet');
   const c = cleanItem(raw, w.of_version, w.lang); if (!c.ok) return c;
-  storeItem(w.id, q.get('SELECT COALESCE(MAX(pos), -1) + 1 p FROM question_set_items WHERE set_id=?', w.id).p, c.item);
-  resubject(w.id); touch(w.id);
+  await storeItem(w.id, (await qa.get('SELECT COALESCE(MAX(pos), -1) + 1 p FROM question_set_items WHERE set_id=?', w.id)).p, c.item);
+  await resubject(w.id); await touch(w.id);
   return ok({ id: w.id });
 }
-const ownItem = (w, itemId) => q.get('SELECT * FROM question_set_items WHERE id=? AND set_id=?', String(itemId || ''), w.id) || null;
+const ownItem = async (w, itemId) => (await qa.get('SELECT * FROM question_set_items WHERE id=? AND set_id=?', String(itemId || ''), w.id)) || null;
 /** A change to one question: any of data, hide, question, answerKey, answerType, choices, correct (the rest is kept),
  *  worked out again. */
-export function updateItem(u, id, itemId, patch = {}) {
-  const w = ownWorksheet(u, id); if (!w) return fail('notFound');
-  const r = ownItem(w, itemId); if (!r) return fail('notFound');
+export async function updateItem(u, id, itemId, patch = {}) {
+  const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
+  const r = await ownItem(w, itemId); if (!r) return fail('notFound');
   const old = rowItem(r), p = patch && typeof patch === 'object' ? patch : {};
   const next = { kind: old.kind, gen: old.gen, seed: old.seed, data: 'data' in p ? p.data : old.data, hide: 'hide' in p ? p.hide : old.hide,
     question: 'question' in p ? p.question : old.question, answerKey: 'answerKey' in p ? p.answerKey : old.answerKey,
     answerType: 'answerType' in p ? p.answerType : old.answerType, choices: 'choices' in p ? p.choices : old.choices, correct: 'correct' in p ? p.correct : old.correct };
   const c = cleanItem(next, w.of_version, w.lang); if (!c.ok) return c;
-  rewrite(r.id, c.item);
-  touch(w.id);
+  await rewrite(r.id, c.item);
+  await touch(w.id);
   return ok({ id: w.id });
 }
-export function deleteItem(u, id, itemId) {
-  const w = ownWorksheet(u, id); if (!w) return fail('notFound');
-  const r = ownItem(w, itemId); if (!r) return fail('notFound');
-  q.run('DELETE FROM question_set_items WHERE id=?', r.id);
-  itemsOf(w.id).forEach((it, i) => q.run('UPDATE question_set_items SET pos=? WHERE id=?', i, it.id));
-  resubject(w.id); touch(w.id);
+export async function deleteItem(u, id, itemId) {
+  const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
+  const r = await ownItem(w, itemId); if (!r) return fail('notFound');
+  await qa.run('DELETE FROM question_set_items WHERE id=?', r.id);
+  await forEachAsync(
+    await itemsOf(w.id),
+    async (it, i) => await qa.run('UPDATE question_set_items SET pos=? WHERE id=?', i, it.id)
+  );
+  await resubject(w.id); await touch(w.id);
   return ok({ id: w.id });
 }
-export function moveItem(u, id, itemId, dir) {
-  const w = ownWorksheet(u, id); if (!w) return fail('notFound');
-  const list = itemsOf(w.id), i = list.findIndex(x => x.id === itemId);
+export async function moveItem(u, id, itemId, dir) {
+  const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
+  const list = await itemsOf(w.id), i = list.findIndex(x => x.id === itemId);
   if (i < 0) return fail('notFound');
   const j = i + (dir === 'up' ? -1 : 1);
-  if (j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; list.forEach((it, k) => q.run('UPDATE question_set_items SET pos=? WHERE id=?', k, it.id)); touch(w.id); }
+  if (j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; await forEachAsync(
+    list,
+    async (it, k) => await qa.run('UPDATE question_set_items SET pos=? WHERE id=?', k, it.id)
+  ); await touch(w.id); }
   return ok({ id: w.id });
 }
 /** "Regenerate numbers": the same generator with a new seed (a question from a generator only). Without a seed given,
  *  a fresh random one, drawn again (up to 12 times) while it deals the same figure and question as now, so a re-deal
  *  always changes the question when its generator can make another. */
-export function regenItem(u, id, itemId, seed) {
-  const w = ownWorksheet(u, id); if (!w) return fail('notFound');
-  const r = ownItem(w, itemId); if (!r) return fail('notFound');
+export async function regenItem(u, id, itemId, seed) {
+  const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
+  const r = await ownItem(w, itemId); if (!r) return fail('notFound');
   const gid = r.gen || (kindOf(r.kind) && kindOf(r.kind).gens[0] && kindOf(r.kind).gens[0].id);
   if (!gid) return fail('noGen');
   const deal = s => cleanItem({ kind: r.kind, gen: gid, seed: s }, w.of_version, w.lang);
@@ -408,19 +419,19 @@ export function regenItem(u, id, itemId, seed) {
   let c = deal(seed === undefined ? newSeed() : seed);
   for (let i = 0; seed === undefined && i < 12 && c.ok && same(c); i++) c = deal(newSeed());
   if (!c.ok) return c;
-  rewrite(r.id, c.item);
-  touch(w.id);
+  await rewrite(r.id, c.item);
+  await touch(w.id);
   return ok({ id: w.id });
 }
 /** "Swap figure": the question becomes a fresh one of another kind (from its generator, else its example), in place. */
-export function swapItem(u, id, itemId, kind) {
-  const w = ownWorksheet(u, id); if (!w) return fail('notFound');
-  const r = ownItem(w, itemId); if (!r) return fail('notFound');
+export async function swapItem(u, id, itemId, kind) {
+  const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
+  const r = await ownItem(w, itemId); if (!r) return fail('notFound');
   const raw = starterItem(kind); if (!raw) return fail('badKind');
   const c = cleanItem(raw, w.of_version, w.lang); if (!c.ok) return c;
-  q.run('UPDATE question_set_items SET kind=? WHERE id=?', c.item.kind, r.id);
-  rewrite(r.id, c.item);
-  resubject(w.id); touch(w.id);
+  await qa.run('UPDATE question_set_items SET kind=? WHERE id=?', c.item.kind, r.id);
+  await rewrite(r.id, c.item);
+  await resubject(w.id); await touch(w.id);
   return ok({ id: w.id });
 }
 /** A new question of this kind for "Add figure question": a fresh one from its generator, else its example. */
@@ -460,10 +471,10 @@ export function answerOf(it, v) {
 export const kitFor = v => kit(v);
 
 /** A worksheet for its owner's page: its questions with their figures drawn (the screen's colors). */
-export function worksheetView(u, id, { lang = 'en' } = {}) {
-  const w = ownWorksheet(u, id); if (!w) return null;
+export async function worksheetView(u, id, { lang = 'en' } = {}) {
+  const w = await ownWorksheet(u, id); if (!w) return null;
   const F = kit(w.of_version);
-  const items = itemsOf(w.id).map(it => ({ ...it, svg: F.svg(it.kind, it.data, { lang, hide: it.hide, title: it.question.slice(0, 120) || it.kind, width: 220 }), hasGen: !!(it.gen || kindOf(it.kind).gens.length) }));
+  const items = (await itemsOf(w.id)).map(it => ({ ...it, svg: F.svg(it.kind, it.data, { lang, hide: it.hide, title: it.question.slice(0, 120) || it.kind, width: 220 }), hasGen: !!(it.gen || kindOf(it.kind).gens.length) }));
   return { id: w.id, title: w.title, grade: w.grade, subject: w.subject, purpose: w.purpose, lessonId: w.lesson_id || null, ofVersion: w.of_version, lang: genLang(w.lang), updatedAt: w.updated_at, items };
 }
 
@@ -507,49 +518,52 @@ export function cleanDraw(d) {
   const n = DRAW_SIZES.includes(d.n) ? d.n : 10, o = Array.isArray(d.o) && d.o.length === 2 && d.o.every(whole) ? d.o : [0, 0];
   return { pts: d.pts.map(p => [p[0], p[1]]), n, o: [o[0], o[1]] };
 }
-export function listPresets(u, kind) {
-  if (!canMake(u) || !kindOf(kind)) return [];
-  return q.all('SELECT id, name, data FROM figure_presets WHERE owner_id=? AND kind=? ORDER BY created_at DESC LIMIT ?', u.id, kind, LIMITS.presets).map(r => {
+export async function listPresets(u, kind) {
+  if (!(await canMake(u)) || !kindOf(kind)) return [];
+  return (await qa.all('SELECT id, name, data FROM figure_presets WHERE owner_id=? AND kind=? ORDER BY created_at DESC LIMIT ?', u.id, kind, LIMITS.presets)).map(r => {
     const data = json(r.data, {}), draw = cleanDraw(data._draw); delete data._draw;
     return { id: r.id, name: r.name, data, ...(draw ? { draw } : {}) };
   });
 }
-export function savePreset(u, { kind, name, data, draw } = {}) {
-  if (!canMake(u)) return fail('notFound');
+export async function savePreset(u, { kind, name, data, draw } = {}) {
+  if (!(await canMake(u))) return fail('notFound');
   const K = kindOf(kind); if (!K) return fail('badKind');
   const nm = clipStr(name, LIMITS.nameChars).replace(/\s+/g, ' ').trim();
   if (!nm) return fail('name');
   const tp = textProblem(nm); if (tp) return fail(tp);
   const c = cleanData(data); if (!c.data) return fail(c.code);
   const problems = checkFigure(K.id, c.data); if (problems.length) return fail('cannotDraw', { problems });
-  if (q.get('SELECT COUNT(*) n FROM figure_presets WHERE owner_id=? AND kind=?', u.id, K.id).n >= LIMITS.presets) return fail('tooMany');
+  if ((await qa.get('SELECT COUNT(*) n FROM figure_presets WHERE owner_id=? AND kind=?', u.id, K.id)).n >= LIMITS.presets) return fail('tooMany');
   const id = uid(12);
   const dr = cleanDraw(draw);
-  q.run('INSERT INTO figure_presets(id, owner_id, kind, name, data, created_at) VALUES (?,?,?,?,?,?)', id, u.id, K.id, nm, JSON.stringify(dr ? { ...c.data, _draw: dr } : c.data), now());
+  await qa.run('INSERT INTO figure_presets(id, owner_id, kind, name, data, created_at) VALUES (?,?,?,?,?,?)', id, u.id, K.id, nm, JSON.stringify(dr ? { ...c.data, _draw: dr } : c.data), now());
   return ok({ preset: { id, name: nm, data: c.data, ...(dr ? { draw: dr } : {}) } });
 }
-export function deletePreset(u, id) {
-  if (!canMake(u)) return fail('notFound');
-  const r = q.run('DELETE FROM figure_presets WHERE id=? AND owner_id=?', String(id || ''), u.id);
+export async function deletePreset(u, id) {
+  if (!(await canMake(u))) return fail('notFound');
+  const r = await qa.run('DELETE FROM figure_presets WHERE id=? AND owner_id=?', String(id || ''), u.id);
   return r.changes ? ok() : fail('notFound');
 }
 /** "Power with AI", remembered per teacher (on until they turn it off). */
-export const aiPref = u => { const r = u && q.get('SELECT ai FROM figure_prefs WHERE user_id=?', u.id); return r ? !!r.ai : true; };
-export function setAiPref(u, onOff) {
-  if (!canMake(u)) return fail('notFound');
-  q.run('INSERT INTO figure_prefs(user_id, ai, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET ai=excluded.ai, updated_at=excluded.updated_at', u.id, onOff ? 1 : 0, now());
+export const aiPref = async u => { const r = u && (await qa.get('SELECT ai FROM figure_prefs WHERE user_id=?', u.id)); return r ? !!r.ai : true; };
+export async function setAiPref(u, onOff) {
+  if (!(await canMake(u))) return fail('notFound');
+  await qa.run('INSERT INTO figure_prefs(user_id, ai, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET ai=excluded.ai, updated_at=excluded.updated_at', u.id, onOff ? 1 : 0, now());
   return ok({ ai: !!onOff });
 }
 
 // ---------------------------------------------------------------- "Power with AI": draft a worksheet from a brief
 /** Does the brief name one of the teacher's students (roster name, display name or username)? Names never go to the AI. */
-export function namesIn(u, brief) {
+export async function namesIn(u, brief) {
   const words = new Set(String(brief || '').toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(w => w.length >= 3));
   const text = ` ${String(brief || '').toLowerCase().replace(/\s+/g, ' ')} `;
-  const mine = S.classesOf(u.id, 'teacher');
-  const admin = S.schoolsOf(u.id).filter(s => s.role === 'admin').flatMap(s => S.classesOfSchool(s.id));
+  const mine = await S.classesOf(u.id, 'teacher');
+  const admin = await flatMapAsync(
+    (await S.schoolsOf(u.id)).filter(s => s.role === 'admin'),
+    async s => await S.classesOfSchool(s.id)
+  );
   for (const c of [...mine, ...admin]) {
-    for (const p of S.roster(c.id).filter(x => x.role === 'student')) {
+    for (const p of (await S.roster(c.id)).filter(x => x.role === 'student')) {
       for (const n of [p.roster_name, p.display_name, p.username]) {
         const v = String(n || '').toLowerCase().trim(); if (v.length < 3) continue;
         if (words.has(v) || text.includes(` ${v} `) || v.split(/\s+/).some(part => part.length >= 3 && words.has(part))) return true;
@@ -732,17 +746,17 @@ export function repairDraft(raw, { max = LIMITS.draftMax, lang = 'en' } = {}) {
  * while the AI budget is resting, or when the call fails, a template set from the generators is added instead (ai: false).
  */
 export async function draftWorksheet(u, id, { brief, grade = '', count = 6 } = {}) {
-  const w = ownWorksheet(u, id); if (!w) return fail('notFound');
-  if (!canDraft(u)) return fail('teacherPlan');
+  const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
+  if (!(await canDraft(u))) return fail('teacherPlan');
   const b = clipStr(brief, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
   if (b.length < 3) return fail('brief');
   const p = textProblem(b); if (p) return fail(p);
-  if (namesIn(u, b)) return fail('names');
-  const have = q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id).n;
+  if (await namesIn(u, b)) return fail('names');
+  const have = (await qa.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n;
   const n = Math.max(1, Math.min(LIMITS.draftMax, LIMITS.items - have, Number.isInteger(+count) ? +count : 6));
   if (LIMITS.items - have <= 0) return fail('fullSheet');
   const g = cleanGrade(grade) || w.grade;
-  const client = hooks.create ? { messages: { create: hooks.create } } : anthropic();
+  const client = hooks.create ? { messages: { create: hooks.create } } : await anthropic();
   let items = null, ai = false, repaired = 0, dropped = 0, title = '', reason = client ? 'error' : 'resting';
   if (client) {
     const t0 = Date.now();
@@ -752,7 +766,7 @@ export async function draftWorksheet(u, id, { brief, grade = '', count = 6 } = {
         output_config: { effort: 'low', format: { type: 'json_schema', schema: DRAFT_SCHEMA() } },
         messages: [{ role: 'user', content: draftPrompt({ brief: b, grade: g, count: n, lang: w.lang }) }],
       });
-      if (res && res.usage) aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+      if (res && res.usage) await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
       const block = ((res && res.content) || []).find(c => c.type === 'text');
       const d = JSON.parse(block ? block.text : '');
       const r = repairDraft(d && d.items, { max: n, lang: w.lang });
@@ -760,11 +774,11 @@ export async function draftWorksheet(u, id, { brief, grade = '', count = 6 } = {
     } catch (e) { reason = fallbackReason(logAiFail('figures worksheet draft ai failed', { sheet: w.id }, e, t0)); }
   }
   if (!items) items = templateItems({ brief: b, grade: g, count: n, lang: w.lang });
-  items.forEach((it, i) => storeItem(w.id, have + i, it));
-  if (title && w.title === tEn('figures.sheet.untitled')) { const tt = cleanTitle(title, ''); if (tt) q.run('UPDATE question_sets SET title=? WHERE id=?', tt, w.id); }
-  if (g && !w.grade) q.run('UPDATE question_sets SET grade=? WHERE id=?', g, w.id);
-  resubject(w.id); touch(w.id);
-  audit(u.id, 'figures.draft', w.id, { ai, added: items.length, repaired, dropped });
+  await forEachAsync(items, async (it, i) => await storeItem(w.id, have + i, it));
+  if (title && w.title === tEn('figures.sheet.untitled')) { const tt = cleanTitle(title, ''); if (tt) await qa.run('UPDATE question_sets SET title=? WHERE id=?', tt, w.id); }
+  if (g && !w.grade) await qa.run('UPDATE question_sets SET grade=? WHERE id=?', g, w.id);
+  await resubject(w.id); await touch(w.id);
+  await audit(u.id, 'figures.draft', w.id, { ai, added: items.length, repaired, dropped });
   return ok({ ai, added: items.length, repaired, dropped, ...(ai ? {} : { reason }) });
 }
 
@@ -776,7 +790,7 @@ export async function draftWorksheet(u, id, { brief, grade = '', count = 6 } = {
 // topic's words point at, within the subject and grade band. Either way the test is only a draft: nothing is assigned
 // until the teacher assigns it (services/figures-steps.js assignWorksheet).
 /** The AI client: the test hook (only while the AI budget is not resting, like the real client), or the real one. */
-const aiClient = () => (hooks.create ? (aiBudget.ok() ? { messages: { create: hooks.create } } : null) : anthropic());
+const aiClient = async () => (hooks.create ? ((await aiBudget.ok()) ? { messages: { create: hooks.create } } : null) : await anthropic());
 /** The generators the test drafter may pick: id, kind, subject, grade bands, number or choice, and its question. */
 export function genCatalog({ subject = '', grade = '' } = {}) {
   const band = bandOf(grade);
@@ -851,18 +865,18 @@ export function templateTest({ topic = '', subject = '', grade = '', count = 6, 
  * or while it rests, or when the call fails, a starter test is dealt from the generators instead (ai: false).
  */
 export async function draftTest(u, id, { topic, grade = '', subject = '', count = 8 } = {}) {
-  const w = ownWorksheet(u, id); if (!w || w.purpose !== 'test') return fail('notFound');
-  if (!canDraft(u)) return fail('teacherPlan');
+  const w = await ownWorksheet(u, id); if (!w || w.purpose !== 'test') return fail('notFound');
+  if (!(await canDraft(u))) return fail('teacherPlan');
   const b = clipStr(topic, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
   if (b.length < 3) return fail('topic');
   const p = textProblem(b); if (p) return fail(p);
-  if (namesIn(u, b)) return fail('names');
+  if (await namesIn(u, b)) return fail('names');
   const subj = SUBJECTS.includes(subject) ? subject : '';
-  const have = q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id).n;
+  const have = (await qa.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n;
   if (LIMITS.items - have <= 0) return fail('fullSheet');
   const n = Math.max(1, Math.min(LIMITS.draftMax, LIMITS.items - have, Number.isInteger(+count) ? +count : 8));
   const g = cleanGrade(grade) || w.grade;
-  const client = aiClient();
+  const client = await aiClient();
   let items = null, ai = false, repaired = 0, dropped = 0, title = '', reason = client ? 'error' : 'resting';
   if (client) {
     const t0 = Date.now();
@@ -872,7 +886,7 @@ export async function draftTest(u, id, { topic, grade = '', subject = '', count 
         output_config: { effort: 'low', format: { type: 'json_schema', schema: TEST_SCHEMA() } },
         messages: [{ role: 'user', content: testPrompt({ topic: b, grade: g, subject: subj, count: n, lang: w.lang }) }],
       });
-      if (res && res.usage) aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+      if (res && res.usage) await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
       const block = ((res && res.content) || []).find(c => c.type === 'text');
       const d = JSON.parse(block ? block.text : '');
       const r = repairTestDraft(d && d.items, { max: n, subject: subj, grade: g, lang: w.lang });
@@ -880,11 +894,11 @@ export async function draftTest(u, id, { topic, grade = '', subject = '', count 
     } catch (e) { reason = fallbackReason(logAiFail('figures test draft ai failed', { sheet: w.id, subject: subj }, e, t0)); }
   }
   if (!items) { items = templateTest({ topic: b, subject: subj, grade: g, count: n, lang: w.lang }); if (!title) title = b; }
-  items.forEach((it, i) => storeItem(w.id, have + i, it));
-  if (title && w.title === tEn('figures.sheet.untitledTest')) { const tt = cleanTitle(title, ''); if (tt) q.run('UPDATE question_sets SET title=? WHERE id=?', tt, w.id); }
-  if (g && !w.grade) q.run('UPDATE question_sets SET grade=? WHERE id=?', g, w.id);
-  resubject(w.id); touch(w.id);
-  audit(u.id, 'figures.test.draft', w.id, { ai, added: items.length, repaired, dropped });
+  await forEachAsync(items, async (it, i) => await storeItem(w.id, have + i, it));
+  if (title && w.title === tEn('figures.sheet.untitledTest')) { const tt = cleanTitle(title, ''); if (tt) await qa.run('UPDATE question_sets SET title=? WHERE id=?', tt, w.id); }
+  if (g && !w.grade) await qa.run('UPDATE question_sets SET grade=? WHERE id=?', g, w.id);
+  await resubject(w.id); await touch(w.id);
+  await audit(u.id, 'figures.test.draft', w.id, { ai, added: items.length, repaired, dropped });
   return ok({ ai, added: items.length, repaired, dropped, ...(ai ? {} : { reason }) });
 }
 
@@ -903,15 +917,15 @@ export const currentLines = (items = []) => items.slice(0, LIMITS.items).map((it
  *   'personal' | 'names' | 'resting' | 'ai' | 'empty' }
  */
 export async function draftItems(u, { purpose = 'worksheet', brief, grade = '', count = 6, lang = 'en', subject = '', current = '' } = {}) {
-  if (!canDraft(u)) return fail('teacherPlan');
+  if (!(await canDraft(u))) return fail('teacherPlan');
   const b = clipStr(brief, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
   if (b.length < 3) return fail('brief');
   const p = textProblem(b); if (p) return fail(p);
-  if (namesIn(u, b)) return fail('names');
+  if (await namesIn(u, b)) return fail('names');
   const test = purpose === 'test', subj = SUBJECTS.includes(subject) ? subject : '';
   const n = Math.max(1, Math.min(LIMITS.draftMax, Number.isInteger(+count) && +count > 0 ? +count : test ? 8 : 6));
   const g = cleanGrade(grade);
-  const client = aiClient();
+  const client = await aiClient();
   if (!client) return fail('resting');
   const now0 = String(current || '').trim();
   const change = now0 ? `\n\nThe ${test ? 'test' : 'worksheet'} has these questions now:\n<now>\n${clipStr(now0, 6000)}\n</now>\nChange it as the brief asks and send the WHOLE new set (${n} questions): keep the questions the brief does not ask to change as close to these as you can.` : '';
@@ -922,13 +936,13 @@ export async function draftItems(u, { purpose = 'worksheet', brief, grade = '', 
       output_config: { effort: 'low', format: { type: 'json_schema', schema: test ? TEST_SCHEMA() : DRAFT_SCHEMA() } },
       messages: [{ role: 'user', content: (test ? testPrompt({ topic: b, grade: g, subject: subj, count: n, lang }) : draftPrompt({ brief: b, grade: g, count: n, lang })) + change }],
     });
-    if (res && res.usage) aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+    if (res && res.usage) await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
     const block = ((res && res.content) || []).find(c => c.type === 'text');
     const d = JSON.parse(block ? block.text : '');
     const r = test ? repairTestDraft(d && d.items, { max: n, subject: subj, grade: g, lang }) : repairDraft(d && d.items, { max: n, lang });
     if (!r.items.length) return fail('empty');
     const title = d && typeof d.title === 'string' ? cleanTitle(d.title, '') : '';
-    audit(u.id, test ? 'figures.test.draft' : 'figures.draft', '', { ai: true, added: r.items.length, repaired: r.repaired, dropped: r.dropped, chat: true });
+    await audit(u.id, test ? 'figures.test.draft' : 'figures.draft', '', { ai: true, added: r.items.length, repaired: r.repaired, dropped: r.dropped, chat: true });
     return ok({ ...r, title });
   } catch (e) {
     logAiFail('figures chat draft ai failed', { purpose }, e, t0);
@@ -997,12 +1011,12 @@ export function thumbnail(kind, lang = 'en') {
 
 // ---------------------------------------------------------------- cleanup
 /** An account is deleted (services/account-delete.js): their worksheets, presets and switch. */
-export function forgetUser(userId) {
-  q.run('DELETE FROM question_set_items WHERE set_id IN (SELECT id FROM question_sets WHERE owner_id=?)', userId);
-  q.run('DELETE FROM question_sets WHERE owner_id=?', userId);
-  q.run('DELETE FROM figure_presets WHERE owner_id=?', userId);
-  q.run('DELETE FROM figure_prefs WHERE user_id=?', userId);
-  forgetChats(userId);
+export async function forgetUser(userId) {
+  await qa.run('DELETE FROM question_set_items WHERE set_id IN (SELECT id FROM question_sets WHERE owner_id=?)', userId);
+  await qa.run('DELETE FROM question_sets WHERE owner_id=?', userId);
+  await qa.run('DELETE FROM figure_presets WHERE owner_id=?', userId);
+  await qa.run('DELETE FROM figure_prefs WHERE user_id=?', userId);
+  await forgetChats(userId);
 }
 /** For Oomba's chat on a worksheet (services/figures-chat.js): the sheet's own writers, used inside its transactions. */
 export const _sheet = Object.freeze({ storeItem, rewrite, touch, resubject, cleanGrade, cleanTitle, canon, rowItem });

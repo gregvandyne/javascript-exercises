@@ -17,14 +17,14 @@ const { createApp } = await import('../../server/app.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const get = async (who, path) => (await fetch(base + path, { headers: { cookie: cookieFor(who.id) }, redirect: 'manual' })).text();
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const get = async (who, path) => (await fetch(base + path, { headers: { cookie: await cookieFor(who.id) }, redirect: 'manual' })).text();
 
-const boss = createUser({ username: 'TilesBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Tile Hill Primary' }).school;
-const head = S.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Head', role: 'admin' }).user;
-const teacher = S.createSchoolAccount(head, school.id, { rosterName: 'Ms Tile', role: 'teacher' }).user;
-const c = S.createClass(teacher, school.id, { name: '4b math', grade: '4' }).class;
+const boss = await createUser({ username: 'TilesBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Tile Hill Primary' })).school;
+const head = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Head', role: 'admin' })).user;
+const teacher = (await S.createSchoolAccount(head, school.id, { rosterName: 'Ms Tile', role: 'teacher' })).user;
+const c = (await S.createClass(teacher, school.id, { name: '4b math', grade: '4' })).class;
 
 const tilesOf = text => { const m = text.match(/<div class="classtiles[^"]*">([\s\S]*?)<\/div>/); return m ? [...m[1].matchAll(/<a class="classtile([^"]*)" href="([^"]*)">[\s\S]*?<span class="classtile-l">([^<]*)<\/span><\/a>/g)].map(x => ({ hot: x[1].includes('is-hot'), href: x[2].replace(/&amp;/g, '&'), label: x[3] })) : []; };
 
@@ -58,15 +58,15 @@ test('Google Classroom: in the sidebar foot and, for phones, in the Assigned car
   assert.match(text, /<div class="shelf-foot"><a class="btn" href="\/class\/[^"]+\/google-classroom"/);
   assert.match(text, /<div class="shelf-tools shelf-phone-tools"><a class="btn" href="\/class\/[^"]+\/google-classroom"/);
   // The fragment the sidebar swaps in (public/js/shelf.js) has it too.
-  const r = await fetch(`${base}/class/${c.id}?view=assigned`, { headers: { cookie: cookieFor(teacher.id), 'X-Shelf': '1' } });
+  const r = await fetch(`${base}/class/${c.id}?view=assigned`, { headers: { cookie: await cookieFor(teacher.id), 'X-Shelf': '1' } });
   assert.match((await r.json()).html, /shelf-phone-tools/);
 });
 
 test('tiles follow the buttons: an archived class keeps only what it shows today; other class pages have them too', async () => {
   const text = await get(teacher, `/class/${c.id}/progress`);
   assert.equal(tilesOf(text).length, 4, 'the Progress page has the tiles as well');
-  const old = S.createClass(teacher, school.id, { name: 'Old class' }).class;
-  S.archiveClass(teacher, old.id);
+  const old = (await S.createClass(teacher, school.id, { name: 'Old class' })).class;
+  await S.archiveClass(teacher, old.id);
   const arch = await get(teacher, `/class/${old.id}`);
   assert.equal(tilesOf(arch).length, 0, 'archived: no Host live, no dashboard, no Build or Find');
   assert.doesNotMatch(arch, /class="classtiles/);

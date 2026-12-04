@@ -122,15 +122,15 @@ test('the coordinate grid: any polygon of 3 to 10 corners, and the drawn shape\'
 test('a preset saved in Draw it keeps its drawing; the figure data never carries it', async () => {
   const { createUser } = await import('../../server/auth.js');
   const F = await import('../../server/services/figures.js');
-  const u = createUser({ username: 'FigDrawPreset', password: 'secret123', role: 'admin' });
-  const r = F.savePreset(u, { kind: 'triangle', name: 'Drawn', data: { AB: 3, BC: { sqrt: 13 }, CA: 2, A: 90 }, draw: { pts: [[1, 1], [4, 1], [1, 3]], n: 10, o: [0, 0] } });
+  const u = await createUser({ username: 'FigDrawPreset', password: 'secret123', role: 'admin' });
+  const r = await F.savePreset(u, { kind: 'triangle', name: 'Drawn', data: { AB: 3, BC: { sqrt: 13 }, CA: 2, A: 90 }, draw: { pts: [[1, 1], [4, 1], [1, 3]], n: 10, o: [0, 0] } });
   assert.equal(r.ok, true);
   assert.deepEqual(r.preset.draw, { pts: [[1, 1], [4, 1], [1, 3]], n: 10, o: [0, 0] });
-  const p = F.listPresets(u, 'triangle')[0];
+  const p = (await F.listPresets(u, 'triangle'))[0];
   assert.deepEqual(p.data, { AB: 3, BC: { sqrt: 13 }, CA: 2, A: 90 });
   assert.deepEqual(p.draw.pts, [[1, 1], [4, 1], [1, 3]]);
-  F.savePreset(u, { kind: 'triangle', name: 'Typed', data: { AB: 3, BC: 4, B: 90 }, draw: { pts: [[1, 1], ['x', 2]] } });
-  assert.equal(F.listPresets(u, 'triangle').find(x => x.name === 'Typed').draw, undefined, 'a bad drawing is left out');
+  await F.savePreset(u, { kind: 'triangle', name: 'Typed', data: { AB: 3, BC: 4, B: 90 }, draw: { pts: [[1, 1], ['x', 2]] } });
+  assert.equal((await F.listPresets(u, 'triangle')).find(x => x.name === 'Typed').draw, undefined, 'a bad drawing is left out');
   assert.equal(F.cleanDraw({ pts: [[1, 1], [2, 2], [3, 1]], n: 7, o: [0.5, 0] }).n, 10);
 });
 

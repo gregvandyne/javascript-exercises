@@ -33,13 +33,13 @@ function rows(t, c) {
  * opts: { locale, base, unsubscribeUrl, postalAddress, firstName } (defaults from the account and the settings).
  * -> { subject, preview, html, text, locale, dir }
  */
-export function renderDigest(u, sum, slot, opts = {}) {
+export async function renderDigest(u, sum, slot, opts = {}) {
   const locale = opts.locale || u?.lang || 'en';
   const t = tFor(locale), f = fmt(locale), dir = localeInfo(t.locale).dir;
   const base = opts.base || E.siteBase();
   const unsub = opts.unsubscribeUrl ?? E.unsubscribeUrl(u?.id || '', 'digest');
   const addr = opts.postalAddress ?? E.emailStatus().postalAddress ?? '';
-  const name = opts.firstName ?? firstNameOf(u, u?.id ? staffName(u) : '');
+  const name = opts.firstName ?? firstNameOf(u, u?.id ? await staffName(u) : '');
   const date = f.day(slot.day, { weekday: 'long', month: 'long', day: 'numeric' });
   const subject = t('digest.email.subject', { date });
   const preview = t('digest.email.preview', { count: sum.active.length });

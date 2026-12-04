@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { call, publish, official, teacher, teacher2, kid, mum, mia, auth, q, RL } from './_live.js';
+import { call, publish, official, teacher, teacher2, kid, mum, mia, auth, q, RL, qa } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import { cleanProofPrintDoc } from '../../server/services/proof-print.js';
 import { proofCore } from '../../server/services/proof-core.js';
@@ -25,7 +25,7 @@ import { makeDocx, makePdf } from './_crossword-files.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const P = proofCore();
-const MH = publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
+const MH = await publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
 const X1 = "A volcano is an opening in Earth's crust. Hot melted rock, called magma, rises from deep underground. When magma reaches the surface, it is called lava. Some volcanoes erupt with a loud boom, while others ooze lava slowly.";
 const clone = x => JSON.parse(JSON.stringify(x));
 const item = (x, extra = {}, n = 4, seed = 3) => ({ t: 'Inside a volcano', x, g: 4, m: clone(P.plant(x, { types: P.preset(5), n, seed })), ...extra });
@@ -93,7 +93,7 @@ test('cleaner: refuses the wrong shape, sizes, overlaps, a wrong text that is th
 
 // ---------------------------------------------------------------- saving and My worksheets
 test('save, find by class code, My worksheets: list, rename, duplicate, delete; owner only; guests refused', async () => {
-  q.run('DELETE FROM game_sets');
+  await qa.run('DELETE FROM game_sets');
   const r = await save(ITEMS, teacher, { title: 'Volcanoes: find the mistakes' });
   assert.equal(r.status, 200, JSON.stringify(r.json)); const id = r.json.id;
   // anyone with the code gets the set to play (a practice game: its key is in the page, as Crossword's)
@@ -108,7 +108,7 @@ test('save, find by class code, My worksheets: list, rename, duplicate, delete; 
   assert.deepEqual((await call(base, { user: teacher2 })).json.sets, [], 'nobody else\'s');
   // a bad set is turned down as 'bad'; a guest may not save
   assert.equal((await save([{ ...ITEMS[0], m: [] }])).json.code, 'bad');
-  assert.equal((await save(ITEMS, auth.createGuest())).status, 403);
+  assert.equal((await save(ITEMS, await auth.createGuest())).status, 403);
   // saving again under its code changes it; someone else can't
   const again = await save([ITEMS[1]], teacher, { id });
   assert.equal(again.json.id, id);
@@ -124,7 +124,7 @@ test('save, find by class code, My worksheets: list, rename, duplicate, delete; 
   assert.equal((await call(`${base}/${id}`, { method: 'DELETE', user: teacher })).status, 200);
   assert.equal((await call(`${base}/${id}`, { user: mia })).status, 404, 'its class code stops working');
   // the assign page's label
-  assert.deepEqual(G.describe(MH.id, { chapter: dup.json.id, lock: '1' }, 'mistake-hunt'), { kind: 'one', label: 'Library day: 1 passage, 3 mistakes' });
+  assert.deepEqual(await G.describe(MH.id, { chapter: dup.json.id, lock: '1' }, 'mistake-hunt'), { kind: 'one', label: 'Library day: 1 passage, 3 mistakes' });
 });
 
 test('the frame: a teacher gets My worksheets, Print, Assign and Upload a passage; a student only Print; a parent no document upload', async () => {
@@ -139,7 +139,7 @@ test('the frame: a teacher gets My worksheets, Print, Assign and Upload a passag
 // ---------------------------------------------------------------- print
 test('print: a worksheet for anyone, the answer key for school staff only; the server writes the wrong text and the key', async () => {
   const doc = { T: 'Volcanoes', p: clone(ITEMS), key: false, set: '', note: 'Use a pencil.\nRead it out loud first.' };
-  const guest = auth.createGuest();
+  const guest = await auth.createGuest();
   for (const u of [teacher, mia, kid, mum, guest, null]) {
     const r = await print(u, doc);
     assert.equal(r.status, 200, `${u ? u.username : 'a visitor'}: ${r.text}`);
@@ -176,7 +176,7 @@ test('print: a worksheet for anyone, the answer key for school staff only; the s
   }
   RL._reset();   // the route allows 20 a minute per address
   // a saved set: its class code and link in the footer
-  const saved = G.save(MH.id, teacher.id, clone(ITEMS), null, 'mistake-hunt');
+  const saved = await G.save(MH.id, teacher.id, clone(ITEMS), null, 'mistake-hunt');
   const s = await print(mia, { ...doc, set: saved.id });
   const code = saved.id.slice(2).toUpperCase();
   assert.ok(s.json.html.includes(`Class code: ${code.slice(0, 5)} ${code.slice(5)}`));
@@ -215,7 +215,7 @@ test('text from a document: a Word or PDF file\'s text, no AI; grown-ups who may
   assert.equal((await call(url, { method: 'POST', body: { kind: 'docx', data: docx.toString('base64') }, user: mum })).status >= 403, true, 'the grown-up fence');
   assert.ok([401, 403].includes((await call(url, { method: 'POST', body: { kind: 'docx', data: docx.toString('base64') } })).status));
   // not for other games
-  const cw = publish(official, '<!doctype html><title>t</title>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
+  const cw = await publish(official, '<!doctype html><title>t</title>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
   assert.equal((await call(`/api/games/${cw.id}/text-from-doc`, { method: 'POST', body: { kind: 'docx', data: docx.toString('base64') }, user: teacher })).status, 404);
 });
 
@@ -233,13 +233,13 @@ test('the SDK and the play page carry BRB.textFromDoc; the page checks the messa
 });
 
 // ---------------------------------------------------------------- standards
-test('standards: a lesson step that opens a passage set practises its mistakes\' Common Core codes; no set, none', () => {
-  const saved = G.save(MH.id, teacher.id, clone(ITEMS), null, 'mistake-hunt');
+test('standards: a lesson step that opens a passage set practises its mistakes\' Common Core codes; no set, none', async () => {
+  const saved = await G.save(MH.id, teacher.id, clone(ITEMS), null, 'mistake-hunt');
   const want = [...new Set(ITEMS.flatMap(it => it.m.map(m => P.BY[m.k].cc)))].sort();
-  assert.deepEqual(stepGameCodes('mistake-hunt', 'ccss-ela', '', `chapter=${saved.id}&lock=1`), want);
-  assert.deepEqual(stepGameCover('mistake-hunt', 'ccss-ela', '4', `chapter=${saved.id}&lock=1`), want);
-  assert.deepEqual(stepGameCodes('mistake-hunt', 'ccss-math', '', `chapter=${saved.id}&lock=1`), []);
-  assert.deepEqual(stepGameCodes('mistake-hunt', 'ccss-ela', '4', ''), []);
-  assert.deepEqual(stepGameCodes('mistake-hunt', 'ccss-ela', '', 'chapter=s-zzzzzzzzzz&lock=1'), []);
+  assert.deepEqual(await stepGameCodes('mistake-hunt', 'ccss-ela', '', `chapter=${saved.id}&lock=1`), want);
+  assert.deepEqual(await stepGameCover('mistake-hunt', 'ccss-ela', '4', `chapter=${saved.id}&lock=1`), want);
+  assert.deepEqual(await stepGameCodes('mistake-hunt', 'ccss-math', '', `chapter=${saved.id}&lock=1`), []);
+  assert.deepEqual(await stepGameCodes('mistake-hunt', 'ccss-ela', '4', ''), []);
+  assert.deepEqual(await stepGameCodes('mistake-hunt', 'ccss-ela', '', 'chapter=s-zzzzzzzzzz&lock=1'), []);
   assert.deepEqual(G.proofCodes(ITEMS), want);
 });

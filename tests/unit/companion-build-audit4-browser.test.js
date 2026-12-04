@@ -33,23 +33,23 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'A4Boss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Audit Oak' }).school;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'A4Boss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Audit Oak' })).school;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 let tn = 0;
-function teacherNow() {
-  const t = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Vega ${++tn}`, role: 'teacher' }).user.id);
-  TOOLS.givePlan(t.id);
+async function teacherNow() {
+  const t = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Vega ${++tn}`, role: 'teacher' })).user.id);
+  await TOOLS.givePlan(t.id);
   config.manipulativesUsers = [...(config.manipulativesUsers || []), t.username.toLowerCase()];
-  const cls = S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: t.id }).class;
-  const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Lin' }).user.id); S.addToClass(boss, cls.id, u.id);
+  const cls = (await S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: t.id })).class;
+  const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Lin' })).user.id); await S.addToClass(boss, cls.id, u.id);
   return t;
 }
 const page = (h1, bg) => `<!doctype html><title>Pizza</title><style>html,body{margin:0;height:100%;background:${bg};font-family:system-ui,sans-serif}h1{margin:0;padding:20px;color:#E2553C}</style><h1>${h1}</h1><button>3/4</button><script>document.querySelector('button').onclick = () => BRB.gameOver({ won: true, score: 1 });</script>`;
 agent.registerProvider('a4shots', {
   async run(ctx) {
     ctx.steps.start('write');
-    const n = (turns.newestVersion(ctx.game.id) || 0) + 1;
+    const n = ((await turns.newestVersion(ctx.game.id)) || 0) + 1;
     await ctx.tools.exec('write_game', { html: page(`Pizza V${n}`, '#FFF6D8'), notes: `Version ${n} change` });
     return { model: 'a4shots', tokensIn: 0, tokensOut: 0 };
   },
@@ -74,7 +74,7 @@ test.after(async () => { CO.hooks.create = null; CB.hooks.provider = null; PT.ho
 
 async function open(viewport, scheme, user) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: scheme });
-  const c = cookieOf(user.id);
+  const c = await cookieOf(user.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }]);
   const p = await ctx.newPage();
   const errors = [];
@@ -83,19 +83,19 @@ async function open(viewport, scheme, user) {
 }
 /** A game of the teacher's with version 1, changed once in the chat (so it is a game made in the chat: version 2). */
 async function chatGame(u) {
-  const g = games.createGame(u.id, { title: 'Fraction Pizza', icon: '🍕' });
-  games.addVersion(g.id, page('Pizza V1', '#FFF6D8'), { notes: 'First version', createdBy: u.id, safetyStatus: 'pass' });
-  CO.ensureChat(u);
+  const g = await games.createGame(u.id, { title: 'Fraction Pizza', icon: '🍕' });
+  await games.addVersion(g.id, page('Pizza V1', '#FFF6D8'), { notes: 'First version', createdBy: u.id, safetyStatus: 'pass' });
+  await CO.ensureChat(u);
   const r = await CB.studioSend(u, g.id, 'Make the slices bigger.', 'en');
   assert.ok(r.ok, JSON.stringify(r));
   await J.idle(); await runner.idle(g.id); await J.idle();
-  turns.markSeen(g.id);   // seen: the next page has no notice of its own
-  return games.getGame(g.id);
+  await turns.markSeen(g.id);   // seen: the next page has no notice of its own
+  return await games.getGame(g.id);
 }
 
 test('a change built while on another page: the ready notice once, the card\'s Versions, Assign shares first', { skip, timeout: 180000 }, async () => {
   for (const [vp, scheme] of [[{ width: 1280, height: 800 }, 'light'], [{ width: 390, height: 844 }, 'dark']]) {
-    const teacher = teacherNow(), g = await chatGame(teacher);
+    const teacher = await teacherNow(), g = await chatGame(teacher);
     const { ctx, page: p, errors } = await open(vp, scheme, teacher);
     await p.goto(`${BASE}/teach`);
     assert.equal(await p.locator('.pagenote:has-text("is ready")').count(), 0, 'no notice when the page opens');
@@ -125,11 +125,11 @@ test('a change built while on another page: the ready notice once, the card\'s V
     await p.locator('.ocb-done').last().locator('[data-act="buildAssign"]').click();
     await p.waitForSelector('.oc-cls [data-act="assign"]', { timeout: 15000 });
     assert.match(await p.textContent('#oc'), /isn.t shared with 4b math yet/);
-    assert.equal(games.getGame(g.id).status, 'draft', 'nothing shared before Assign');
+    assert.equal((await games.getGame(g.id)).status, 'draft', 'nothing shared before Assign');
     await p.click('.oc-cls [data-act="assign"]');
     await p.waitForFunction(() => /Assigned|assigned/.test(document.getElementById('oc').textContent), null, { timeout: 15000 });
-    assert.equal(games.getGame(g.id).visibility, 'class');
-    assert.equal(games.gameLiveInClass(g.id, S.classesOf(teacher.id, 'teacher')[0].id), true);
+    assert.equal((await games.getGame(g.id)).visibility, 'class');
+    assert.equal(await games.gameLiveInClass(g.id, (await S.classesOf(teacher.id, 'teacher'))[0].id), true);
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, 'no sideways scroll');
     assert.deepEqual(errors, [], 'no page errors');
     await ctx.close();
@@ -137,9 +137,9 @@ test('a change built while on another page: the ready notice once, the card\'s V
 });
 
 test('Studio\'s version picker: a failed switch goes back; a switch shows that version and its safety line', { skip, timeout: 120000 }, async () => {
-  const teacher = teacherNow();
-  const g = games.createGame(teacher.id, { title: 'Fraction Pizza', icon: '🍕' });
-  for (let i = 1; i <= 3; i++) games.addVersion(g.id, page(`Pizza V${i}`, '#E6F4FF'), { notes: `v${i}`, createdBy: teacher.id, safetyStatus: 'pass' });
+  const teacher = await teacherNow();
+  const g = await games.createGame(teacher.id, { title: 'Fraction Pizza', icon: '🍕' });
+  for (let i = 1; i <= 3; i++) await games.addVersion(g.id, page(`Pizza V${i}`, '#E6F4FF'), { notes: `v${i}`, createdBy: teacher.id, safetyStatus: 'pass' });
   const { ctx, page: p, errors } = await open({ width: 1280, height: 800 }, 'light', teacher);
   await p.goto(`${BASE}/studio/${g.id}`);
   await p.frameLocator('#st-frame').locator('h1', { hasText: 'Pizza V3' }).waitFor({ timeout: 15000 });

@@ -36,25 +36,25 @@ test('hello within 5 s or 4401; a bad token says the session is gone; a host tok
   const was = LSock.hooks.helloMs; LSock.hooks.helloMs = 100;
   try { const c = socket(); await c.opened; assert.equal(await c.closed, 4401); } finally { LSock.hooks.helloMs = was; }
   const c2 = socket(); await c2.opened; c2.send({ t: 'hello', v: 1, tok: 'junk' }); assert.equal(await c2.closed, 4404);
-  const s = open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
-  const other = socket({ cookie: cookieFor(teacher2.id) }); await other.opened; other.send({ t: 'hello', v: 1, tok: LS.hostToken(s) });
+  const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
+  const other = socket({ cookie: await cookieFor(teacher2.id) }); await other.opened; other.send({ t: 'hello', v: 1, tok: LS.hostToken(s) });
   assert.equal(await other.closed, 4401);
   const nobody = socket(); await nobody.opened; nobody.send({ t: 'hello', v: 1, tok: LS.hostToken(s) });
   assert.equal(await nobody.closed, 4401);
-  const wrongV = socket({ cookie: cookieFor(teacher.id) }); await wrongV.opened; wrongV.send({ t: 'hello', v: 2, tok: LS.hostToken(s) });
+  const wrongV = socket({ cookie: await cookieFor(teacher.id) }); await wrongV.opened; wrongV.send({ t: 'hello', v: 2, tok: LS.hostToken(s) });
   assert.equal(await wrongV.closed, 4400);
-  const host = socket({ cookie: cookieFor(teacher.id) });
+  const host = socket({ cookie: await cookieFor(teacher.id) });
   assert.equal((await host.hello(LS.hostToken(s))).role, 'host');
   host.ws.close();
   void ctx;
 });
 
 test('a flood (3x the rate for 5 s) closes with 4429; an oversized message 4413', async () => {
-  const s = open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
-  const host = socket({ cookie: cookieFor(teacher.id) }); await host.hello(LS.hostToken(s));
+  const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
+  const host = socket({ cookie: await cookieFor(teacher.id) }); await host.hello(LS.hostToken(s));
   host.send('x'.repeat(17 * 1024));
   assert.equal(await host.closed, 1009, 'over the socket\'s own 16 KB cap');
-  const h2 = socket({ cookie: cookieFor(teacher.id) }); await h2.hello(LS.hostToken(s));
+  const h2 = socket({ cookie: await cookieFor(teacher.id) }); await h2.hello(LS.hostToken(s));
   h2.send(JSON.stringify({ t: 'pi', c: 1, pad: 'y'.repeat(16 * 1024 - 40) }).slice(0, 16 * 1024 - 1) + '}');
   const P = await import('../../server/services/classlive-protocol.js');
   let t = 0; const b = P.buckets(() => t);

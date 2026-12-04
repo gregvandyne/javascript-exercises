@@ -344,3 +344,27 @@ test('a method or callback on a line marked `// db-async: awaited` is made async
   assert.match(out['server/services/a.js'], /async save\(x\) \{ \/\/ db-async: awaited\n\s+return await qa\.run/);
   assert.match(out['server/services/a.js'], /export const as = u => async p => await qa\.get\('SELECT \?', p\);/);
 });
+
+test('a named function passed to .map/.filter or a timer, an alias, and an import of the alias', () => {
+  const { out, problems } = go({
+    'server/services/a.js': "import { q } from '../db.js';\nconst row = id => q.get('SELECT * FROM t WHERE id=?', id);\nexport const get = row;\nexport const many = ids => ids.map(row).filter(Boolean);\nexport const some = ids => ids.filter(row);\nconst kick = () => { q.run('DELETE FROM t'); };\nexport function later() { setImmediate(kick); }\n",
+    'server/services/b.js': "import { get } from './a.js';\nexport function name(id) { return get(id).name; }\n",
+  }, ['server/services/a.js']);
+  assert.deepEqual(problems, []);
+  const a = out['server/services/a.js'];
+  assert.match(a, /export const many = async ids => \(await Promise\.all\(ids\.map\(row\)\)\)\.filter\(Boolean\);/);
+  assert.match(a, /export const some = async ids => await filterAsync\(ids, row\);/);
+  assert.match(a, /setImmediate\(kick\);/);
+  assert.match(out['server/services/b.js'], /export async function name\(id\) \{ return \(await get\(id\)\)\.name; \}/);
+});
+
+test('a function passed to another module\'s function: that function awaits its calls of the parameter', () => {
+  const { out, problems } = go({
+    'server/services/chat.js': "import { q } from '../db.js';\nexport function present(m) { return q.get('SELECT ? n', m).n; }\n",
+    'server/services/team.js': "export function inboxRow(me, t, present) { const shown = present(me); return shown + t; }\n",
+    'server/routes/chat.js': "import * as chat from '../services/chat.js';\nimport * as team from '../services/team.js';\nexport const row = u => team.inboxRow(u, 1, chat.present);\n",
+  }, ['server/services/chat.js']);
+  assert.deepEqual(problems, []);
+  assert.match(out['server/services/team.js'], /export async function inboxRow\(me, t, present\) \{ const shown = await present\(me\);/);
+  assert.match(out['server/routes/chat.js'], /export const row = async u => await team\.inboxRow\(u, 1, chat\.present\);/);
+});

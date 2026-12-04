@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { forEachAsync } from '../../server/db/each.js';
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
@@ -165,7 +166,7 @@ test('words: every instruction, hint and answer line is a registered spoken line
   for (const text of Object.values(T)) assert.doesNotMatch(text, /[–—]/, text);
 });
 
-test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', () => {
+test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', async () => {
   assert.ok(SEED_GAMES.includes('lily-hop'));
   assert.equal(META.slug, 'lily-hop'); assert.equal(META.title, 'Lily Hop'); assert.equal(META.category, 'learning'); assert.equal(META.shelf, 'learn'); assert.equal(META.players_max, 1);
   assert.deepEqual(SHELF_INFO['lily-hop'], SHELF_INFO['garden-count'], 'on the Learn shelf as math for kindergarten to grade 1, like Garden Count');
@@ -178,7 +179,7 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
   assert.ok(TAGS.LEVELLED.includes('lily-hop'));
   assert.equal(UNIT.title, 'The Joining Pond'); assert.equal(UNIT.stamp, 'Joining Seed'); assert.equal(UNIT.tool, 'lily-hop');
   assert.deepEqual(STEPS.map(s => s.n), ['2.1', '2.2', '2.3']);
-  STEPS.forEach((s, i) => {
+  await forEachAsync(STEPS, async (s, i) => {
     const g = s.game.launchpad, st = s.standards.launchpad, id = CHAPTERS[i];
     assert.equal(g.slug, 'lily-hop'); assert.equal(g.params, `chapter=${id}&lock=1`); assert.equal(g.chapterTitle, T[`ch.${id}`], `${s.n}: the chapter is named as the game names it`);
     // the step's lesson parameters reach the game as they were written
@@ -188,10 +189,10 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
     assert.deepEqual(LH.params(PP.parseParams(g.params)), { chapter: id, lock: true });
     // and the step is credited with exactly the chapter's codes, whatever grade the lesson names: its primary codes,
     // then the ones it also touches
-    for (const grade of ['K', '1', '']) assert.deepEqual(TAGS.stepGameCodes('lily-hop', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
+    for (const grade of ['K', '1', '']) assert.deepEqual(await TAGS.stepGameCodes('lily-hop', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
   });
-  assert.deepEqual(TAGS.stepGameCodes('lily-hop', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
-  assert.deepEqual(TAGS.stepGameCodes('lily-hop', 'ccss-math', '1', ''), ['1.OA.C.6', '1.OA.B.3'], 'an unlocked grade 1 step claims only the grade 1 chapter');
+  assert.deepEqual(await TAGS.stepGameCodes('lily-hop', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
+  assert.deepEqual(await TAGS.stepGameCodes('lily-hop', 'ccss-math', '1', ''), ['1.OA.C.6', '1.OA.B.3'], 'an unlocked grade 1 step claims only the grade 1 chapter');
 });
 
 // ---------------------------------------------------------------------------------------------- the game, played

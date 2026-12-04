@@ -34,21 +34,21 @@ const MAX = 200;
  * [{ id (the pick id), kind, icon, title, kindLine (what it is: the library's own line), sub (search words), subject?,
  *    grades? ({ from, to }), updatedAt, and for a board, worksheet or quiz set: ref (its own id), openHref, tool? }].
  */
-export function hubLibrary(u, c, { t, locale = 'en' } = {}) {
+export async function hubLibrary(u, c, { t, locale = 'en' } = {}) {
   if (!c) return [];
   // the teacher's own files kept in My library (services/hub-files.js): they open over the board, in any class
-  const files = HF.listMine(u).map(f => ({ id: `F:${f.id}`, kind: 'file', icon: f.kind === 'image' ? '🖼️' : f.kind === 'docx' ? '📝' : '📄', title: f.title,
+  const files = (await HF.listMine(u)).map(f => ({ id: `F:${f.id}`, kind: 'file', icon: f.kind === 'image' ? '🖼️' : f.kind === 'docx' ? '📝' : '📄', title: f.title,
     kindLine: t ? t(`homeroom.files.kind.${f.kind}`) : f.kind, sub: `${t ? t(`homeroom.files.kind.${f.kind}`) : f.kind} file ${f.kind} upload`, updatedAt: f.at, file: { id: f.id, kind: f.kind } }));
-  if (!ML.hasLibrary(u)) return files;
+  if (!(await ML.hasLibrary(u))) return files;
   const opts = { limit: MAX, shared: false, ...(t ? { t } : {}), locale };
   const gameOk = new Map();
-  const listed = id => { if (!gameOk.has(id)) gameOk.set(id, HO.listable(u, games.getGame(id))); return gameOk.get(id); };
+  const listed = async id => { if (!gameOk.has(id)) gameOk.set(id, await HO.listable(u, await games.getGame(id))); return gameOk.get(id); };
   const out = [...files];
   for (const kind of HUB_KINDS) {
-    for (const it of ML.libraryOf(u, { ...opts, type: kind }).items) {
+    for (const it of (await ML.libraryOf(u, { ...opts, type: kind })).items) {
       if (it.readOnly) continue;
-      if (kind === 'game' && !HO.listable(u, it.row)) continue;
-      if (kind === 'activity' && !(it.cover && listed(it.cover.gameId))) continue;
+      if (kind === 'game' && !(await HO.listable(u, it.row))) continue;
+      if (kind === 'activity' && !(it.cover && (await listed(it.cover.gameId)))) continue;
       if (kind === 'plan' && it.schoolId !== c.school_id) continue;
       const slug = kind === 'activity' && it.cover ? it.cover.slug : '';
       const info = slug ? SHELF_INFO[slug] : null;

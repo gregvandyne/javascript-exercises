@@ -1,7 +1,7 @@
 // Game queries: visibility rules, rails for the home page, search, ratings, saves, scores, versions.
 // Reused from the starter. Changes: canView is the single visibility gate (also respects report auto-hide),
 // search also returns builders, and versions carry review status for updates to published games.
-import { q, uid, now, tx } from '../db.js';
+import { uid, now, qa, txa } from '../db.js';
 import * as presence from './presence.js';
 import { current } from '../i18n/index.js';
 import { queueShot } from './shots.js';
@@ -27,23 +27,23 @@ export const VISIBILITIES = ['private', 'family', 'friends', 'class', 'school', 
 export const ORIENTATIONS = ['any', 'portrait', 'landscape'];
 
 export const slugify = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'game';
-export function uniqueSlug(title, exceptId = null) {
+export async function uniqueSlug(title, exceptId = null) {
   const base = slugify(title); let s = base, i = 2;
-  while (SLUG_ALIASES.has(s) || q.get('SELECT 1 FROM games WHERE slug=? AND id IS NOT ?', s, exceptId)) s = `${base}-${i++}`;
+  while (SLUG_ALIASES.has(s) || (await qa.get('SELECT 1 FROM games WHERE slug=? AND id IS NOT ?', s, exceptId))) s = `${base}-${i++}`;
   return s;
 }
 
-export const getGame = id => (id ? q.get('SELECT * FROM games WHERE id=?', id) : null) || null;
+export const getGame = async id => (id ? await qa.get('SELECT * FROM games WHERE id=?', id) : null) || null;
 // An old slug (services/slug-aliases.js) finds the game under its new one.
-export const getGameBySlug = slug => q.get('SELECT * FROM games WHERE slug=?', String(canonicalSlug(slug) || '')) || null;
-export const getVersion = id => (id ? q.get('SELECT * FROM game_versions WHERE id=?', id) : null) || null;
-export const getOwner = game => q.get('SELECT id, username, display_name, avatar, color, photo_at, account_type, is_guest FROM users WHERE id=?', game.owner_id) || null;
+export const getGameBySlug = async slug => (await qa.get('SELECT * FROM games WHERE slug=?', String(canonicalSlug(slug) || ''))) || null;
+export const getVersion = async id => (id ? await qa.get('SELECT * FROM game_versions WHERE id=?', id) : null) || null;
+export const getOwner = async game => (await qa.get('SELECT id, username, display_name, avatar, color, photo_at, account_type, is_guest FROM users WHERE id=?', game.owner_id)) || null;
 
 /** Same school (both active members)? Games shared with 'My school' are for schoolmates. */
-export const sameSchool = (a, b) => !!(a && b && q.get("SELECT 1 FROM school_members x JOIN school_members y ON y.school_id=x.school_id WHERE x.user_id=? AND y.user_id=? AND x.status='active' AND y.status='active'", a, b));
-export function areFriends(a, b) {
+export const sameSchool = async (a, b) => !!(a && b && (await qa.get("SELECT 1 FROM school_members x JOIN school_members y ON y.school_id=x.school_id WHERE x.user_id=? AND y.user_id=? AND x.status='active' AND y.status='active'", a, b)));
+export async function areFriends(a, b) {
   if (!a || !b) return false;
-  return !!q.get("SELECT 1 FROM friends WHERE user_id=? AND friend_id=? AND status='accepted'", a, b);
+  return !!(await qa.get("SELECT 1 FROM friends WHERE user_id=? AND friend_id=? AND status='accepted'", a, b));
 }
 
 // ---------------------------------------------------------------- "Share with my classes" (visibility 'class')
@@ -79,7 +79,7 @@ export const CLASS_SQL = `(g.visibility='class' AND g.id IN (SELECT gc.game_id F
     JOIN school_members osm ON osm.school_id=c.school_id AND osm.user_id=og.owner_id AND osm.status='active'
     WHERE gc.removed_at IS NULL AND gc.class_id IN (${VIEWER_CLASSES})))`;
 /** Does this game reach this viewer through one of its classes? (The same SQL as listings use.) */
-const classReach = (userId, gameId) => !!q.get(`SELECT 1 FROM games g WHERE g.id=? AND ${CLASS_SQL}`, gameId, userId, userId);
+const classReach = async (userId, gameId) => !!(await qa.get(`SELECT 1 FROM games g WHERE g.id=? AND ${CLASS_SQL}`, gameId, userId, userId));
 
 // ---------------------------------------------------------------- "My family" (visibility 'family', grown-up builders)
 // The one place that knows the family rule, used by canView AND visibleWhere: a grown-up's 'family' game reaches the
@@ -89,7 +89,7 @@ const classReach = (userId, gameId) => !!q.get(`SELECT 1 FROM games g WHERE g.id
 const LINKED_CHILD = "fc.status='linked' AND fc.unlinked_at IS NULL";
 const FAMILY_SQL = `SELECT 1 FROM families f JOIN family_children fc ON fc.family_id=f.id WHERE f.owner_id=? AND fc.child_id=? AND ${LINKED_CHILD}`;
 /** Is viewerId a linked child of the family ownerId owns? */
-export const inFamilyOf = (ownerId, viewerId) => !!(ownerId && viewerId && q.get(FAMILY_SQL, ownerId, viewerId));
+export const inFamilyOf = async (ownerId, viewerId) => !!(ownerId && viewerId && (await qa.get(FAMILY_SQL, ownerId, viewerId)));
 /** The family branch of visibleWhere. Params: viewerId. */
 const FAMILY_WHERE = `(g.visibility='family' AND g.owner_id IN (SELECT f.owner_id FROM families f JOIN family_children fc ON fc.family_id=f.id WHERE fc.child_id=? AND ${LINKED_CHILD}))`;
 
@@ -126,12 +126,12 @@ const CONNECTED_SQL = (ownerExpr, who = '?') => `(${ownerExpr} IN (SELECT friend
 const publicWhere = () => (config.publicGames ? { sql: "g.visibility='public'", params: 0 }
   : { sql: `((g.visibility='public' AND g.source='seed') OR (g.visibility IN ('public','school') AND ${CONNECTED_SQL('g.owner_id')}))`, params: 4 });
 /** Is viewerId one of ownerId's connections (friends, family link, a live class together)? */
-export const connected = (ownerId, viewerId) => !!(ownerId && viewerId && ownerId !== viewerId
-  && q.get(`SELECT 1 WHERE ${CONNECTED_SQL('?')}`, ownerId, viewerId, ownerId, viewerId, ownerId, viewerId, ownerId, viewerId));
+export const connected = async (ownerId, viewerId) => !!(ownerId && viewerId && ownerId !== viewerId
+  && (await qa.get(`SELECT 1 WHERE ${CONNECTED_SQL('?')}`, ownerId, viewerId, ownerId, viewerId, ownerId, viewerId, ownerId, viewerId)));
 /** Does a 'public' (or, while PUBLIC_GAMES is off, a 'school') game reach class classId (the class can play it)? Open to
  *  everyone, or (left from before) its maker is a live member of the class. */
-export const publicReachesClass = (g, classId) => openToAll(g) || (legacyWide(g) && !!classId
-  && !!q.get("SELECT 1 FROM class_members m JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL WHERE m.class_id=? AND m.user_id=? AND m.status='active'", classId, g.owner_id));
+export const publicReachesClass = async (g, classId) => openToAll(g) || (legacyWide(g) && !!classId
+  && !!(await qa.get("SELECT 1 FROM class_members m JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL WHERE m.class_id=? AND m.user_id=? AND m.status='active'", classId, g.owner_id)));
 
 /** THE visibility rule. Can this user open/play this game's published version?
  *  Private: owner and admins. Family: the grown-up owner's linked children. Friends: owner, admins, accepted friends (a
@@ -139,27 +139,27 @@ export const publicReachesClass = (g, classId) => openToAll(g) || (legacyWide(g)
  *  school admins) of the classes the owner chose, while the owner is still in them (CLASS_SQL). Public: everyone for an
  *  official game (and every game while PUBLIC_GAMES is on); else the maker's connections and classes (openToAll above).
  *  Everything except owner/admin only while published and not hidden. */
-export function canView(user, game) {
+export async function canView(user, game) {
   if (!game) return false;
   if (user && user.role === 'admin') return true;
   if (game.status === 'deleted') return false;
   if (user && user.id === game.owner_id) return true;
   if (game.status !== 'published' || !game.published_version_id || game.hidden_reason) return false;
-  if (game.visibility === 'public') return openToAll(game) || (!!user && connected(game.owner_id, user.id));
-  if (game.visibility === 'family') return !!user && inFamilyOf(game.owner_id, user.id);
-  if (game.visibility === 'friends') return !!user && areFriends(game.owner_id, user.id);
-  if (game.visibility === 'school') return !!user && (config.publicGames ? sameSchool(game.owner_id, user.id) : connected(game.owner_id, user.id));
-  if (game.visibility === 'class') return !!user && classReach(user.id, game.id);
+  if (game.visibility === 'public') return openToAll(game) || (!!user && (await connected(game.owner_id, user.id)));
+  if (game.visibility === 'family') return !!user && (await inFamilyOf(game.owner_id, user.id));
+  if (game.visibility === 'friends') return !!user && (await areFriends(game.owner_id, user.id));
+  if (game.visibility === 'school') return !!user && (config.publicGames ? await sameSchool(game.owner_id, user.id) : await connected(game.owner_id, user.id));
+  if (game.visibility === 'class') return !!user && (await classReach(user.id, game.id));
   return false;
 }
 export const canEdit = (user, game) => !!user && !!game && game.status !== 'deleted' && (user.id === game.owner_id || user.role === 'admin');
 
 /** A builder deletes their game. Kept in the database (reports and the audit trail still point at it) but gone
  *  for everyone: off every list, out of the review queue, and the Studio and play page say not found. Starter games can't be deleted. */
-export function deleteGame(gameId) {
-  tx(() => {
-    q.run("UPDATE games SET status='deleted', visibility='private', pending_version_id=NULL, pending_visibility='', pending_classes='', featured=0, updated_at=? WHERE id=?", now(), gameId);
-    q.run('DELETE FROM game_classes WHERE game_id=?', gameId);
+export async function deleteGame(gameId) {
+  await txa(async () => {
+    await qa.run("UPDATE games SET status='deleted', visibility='private', pending_version_id=NULL, pending_visibility='', pending_classes='', featured=0, updated_at=? WHERE id=?", now(), gameId);
+    await qa.run('DELETE FROM game_classes WHERE game_id=?', gameId);
   });
 }
 
@@ -220,7 +220,10 @@ export const SHELF_SQL = `(CASE WHEN g.shelf<>'' THEN g.shelf WHEN g.category IN
 export const shelfOf = g => (g && (g.shelf === 'play' || g.shelf === 'learn') ? g.shelf : g && LEARN_CATEGORIES.includes(g.category) ? 'learn' : 'play');
 const shelfWhere = (shelf, params) => { if (!SHELVES.includes(shelf)) return ''; params.push(shelf); return ` AND ${SHELF_SQL}=?`; };
 /** shelf: 'play' | 'learn' (SHELF_SQL); minPlayers: only games for at least that many players on one screen (2 to 8). */
-export function listVisible(user, { order = 'popular', limit = 24, category = null, ownerId = null, featured = false, offset = 0, official = false, shelf = null, minPlayers = 0 } = {}) {
+export async function listVisible(
+  user,
+  { order = 'popular', limit = 24, category = null, ownerId = null, featured = false, offset = 0, official = false, shelf = null, minPlayers = 0 } = {}
+) {
   const v = visibleWhere(user); const params = [...v.params]; let where = v.sql + NOT_COURSE();
   if (official) { where += " AND g.source='seed' AND u.username=?"; params.push(OFFICIAL); }   // launch games only
   if (category) { where += ' AND g.category=?'; params.push(category); }
@@ -228,45 +231,45 @@ export function listVisible(user, { order = 'popular', limit = 24, category = nu
   if (minPlayers) { where += ' AND g.players_max BETWEEN ? AND 8'; params.push(minPlayers); }
   if (ownerId) { where += ' AND g.owner_id=?'; params.push(ownerId); }
   if (featured) where += ' AND g.featured>0';   // 1 = featured, 2 = also the home-page hero (seed JSON "hero": true)
-  return decorate(q.all(`${SELECT} WHERE ${where} ORDER BY ${ORDERS[order] || ORDERS.popular} LIMIT ? OFFSET ?`, ...params, limit, offset));
+  return decorate(await qa.all(`${SELECT} WHERE ${where} ORDER BY ${ORDERS[order] || ORDERS.popular} LIMIT ? OFFSET ?`, ...params, limit, offset));
 }
-export function playingNow(user, limit = 12, { shelf = null } = {}) {
+export async function playingNow(user, limit = 12, { shelf = null } = {}) {
   const top = presence.top(60); if (!top.length) return [];
   const ids = top.map(t => t[0]); const v = visibleWhere(user); const sp = []; const sw = shelfWhere(shelf, sp);
-  const rows = q.all(`${SELECT} WHERE ${v.sql}${NOT_COURSE()}${sw} AND g.id IN (${ids.map(() => '?').join(',')})`, ...v.params, ...sp, ...ids);
+  const rows = await qa.all(`${SELECT} WHERE ${v.sql}${NOT_COURSE()}${sw} AND g.id IN (${ids.map(() => '?').join(',')})`, ...v.params, ...sp, ...ids);
   const order = new Map(top); return decorate(rows).sort((a, b) => (order.get(b.id) || 0) - (order.get(a.id) || 0)).slice(0, limit);
 }
-export function fromFriends(user, limit = 12, { shelf = null } = {}) {
+export async function fromFriends(user, limit = 12, { shelf = null } = {}) {
   if (!user) return [];
   const sp = []; const sw = shelfWhere(shelf, sp);
-  return decorate(q.all(`${SELECT} WHERE g.status='published' AND g.published_version_id IS NOT NULL AND g.hidden_reason=''${NOT_COURSE()}${sw} AND g.visibility IN ('public','friends') AND g.owner_id IN (SELECT friend_id FROM friends WHERE user_id=? AND status='accepted') ORDER BY g.published_at DESC LIMIT ?`, ...sp, user.id, limit));
+  return decorate(await qa.all(`${SELECT} WHERE g.status='published' AND g.published_version_id IS NOT NULL AND g.hidden_reason=''${NOT_COURSE()}${sw} AND g.visibility IN ('public','friends') AND g.owner_id IN (SELECT friend_id FROM friends WHERE user_id=? AND status='accepted') ORDER BY g.published_at DESC LIMIT ?`, ...sp, user.id, limit));
 }
 /** "Keep playing": the games this player opened most recently (one row per game), that they may still see. */
-export function recentlyPlayed(user, limit = 12, { shelf = null } = {}) {
+export async function recentlyPlayed(user, limit = 12, { shelf = null } = {}) {
   if (!user || user.is_guest) return [];
   const v = visibleWhere(user); const sp = []; const sw = shelfWhere(shelf, sp);
-  return decorate(q.all(`${SELECT} JOIN (SELECT game_id, MAX(started_at) AS last_at FROM plays WHERE user_id=? GROUP BY game_id) p ON p.game_id=g.id
+  return decorate(await qa.all(`${SELECT} JOIN (SELECT game_id, MAX(started_at) AS last_at FROM plays WHERE user_id=? GROUP BY game_id) p ON p.game_id=g.id
     WHERE ${v.sql}${NOT_COURSE()}${sw} ORDER BY p.last_at DESC LIMIT ?`, user.id, ...v.params, ...sp, limit));
 }
 /** A player's favorites (the games they tapped ❤️ on), newest first. Only games this viewer may still see. */
-export function favorites(viewer, userId, limit = 24, offset = 0) {
+export async function favorites(viewer, userId, limit = 24, offset = 0) {
   const v = visibleWhere(viewer);
   // A child's likes on their own grown-up's games (left from when the game was 'family') are shown only to that family:
   // anyone else would learn whose child they are.
   const fam = viewer && (viewer.role === 'admin' || viewer.id === userId) ? '' : ` AND NOT (${OWNERS_CHILD('l.user_id', 'g.owner_id')} AND g.owner_id IS NOT ? AND ${viewer ? `NOT ${OWNERS_CHILD('?', 'g.owner_id')}` : '1'})`;
   const famParams = fam ? (viewer ? [viewer.id, viewer.id] : [null]) : [];
-  return decorate(q.all(`${SELECT} JOIN likes l ON l.game_id=g.id AND l.user_id=? WHERE ${v.sql}${hiddenSql('g')}${fam} ORDER BY l.created_at DESC LIMIT ? OFFSET ?`, userId, ...v.params, ...famParams, limit, offset));
+  return decorate(await qa.all(`${SELECT} JOIN likes l ON l.game_id=g.id AND l.user_id=? WHERE ${v.sql}${hiddenSql('g')}${fam} ORDER BY l.created_at DESC LIMIT ? OFFSET ?`, userId, ...v.params, ...famParams, limit, offset));
 }
 /** All of a builder's own games (any status) for "My games". */
 /** The owner's games, newest change first. started: only games something was built in, or sent to the Builder (a
  *  version, or a Builder build): an empty game the teacher left before their first message is no draft to list
  *  (docs/decisions.md "Builder in the chat and Studio: audit 6"). */
-export function myGames(userId, limit = 50, { started = false } = {}) {
+export async function myGames(userId, limit = 50, { started = false } = {}) {
   const only = started ? ' AND (g.current_version_id IS NOT NULL OR EXISTS (SELECT 1 FROM builder_turns bt WHERE bt.game_id=g.id))' : '';
-  return decorate(q.all(`${SELECT} WHERE g.owner_id=? AND g.status!='deleted'${only} ORDER BY g.updated_at DESC LIMIT ?`, userId, limit));
+  return decorate(await qa.all(`${SELECT} WHERE g.owner_id=? AND g.status!='deleted'${only} ORDER BY g.updated_at DESC LIMIT ?`, userId, limit));
 }
 const likeEsc = t => `%${t.replace(/[\\%_]/g, '')}%`;
-export function search(user, { text = '', category = null, order = 'relevance', limit = 40 } = {}) {
+export async function search(user, { text = '', category = null, order = 'relevance', limit = 40 } = {}) {
   const v = visibleWhere(user); const params = [...v.params]; let where = v.sql + NOT_COURSE();
   const t = String(text || '').trim().slice(0, 60);
   if (t) {
@@ -280,21 +283,21 @@ export function search(user, { text = '', category = null, order = 'relevance', 
   else if (order === 'rated') orderSql = ORDERS.rated;
   else if (order === 'popular') orderSql = ORDERS.popular;
   else if (t && order !== 'playing') { const pre = `${t.replace(/[\\%_]/g, '')}%`; orderSql = `CASE WHEN g.title LIKE ? THEN 0 WHEN u.username LIKE ? OR u.display_name LIKE ? THEN 1 WHEN g.title LIKE ? THEN 2 ELSE 3 END, g.plays DESC`; params.push(pre, pre, pre, likeEsc(t)); }
-  let rows = decorate(q.all(`${SELECT} WHERE ${where} ORDER BY ${orderSql} LIMIT ?`, ...params, limit));
+  let rows = decorate(await qa.all(`${SELECT} WHERE ${where} ORDER BY ${orderSql} LIMIT ?`, ...params, limit));
   if (order === 'playing') rows = rows.sort((a, b) => b.playing - a.playing || b.plays - a.plays);
   return rows;
 }
 /** Builders whose username or display name match (only builders with at least one game the viewer can see). */
-export function searchBuilders(user, text, limit = 8) {
+export async function searchBuilders(user, text, limit = 8) {
   const t = String(text || '').trim().slice(0, 40); if (t.length < 2) return [];
   const v = visibleWhere(user); const like = likeEsc(t);
-  return q.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, COUNT(g.id) AS games, COALESCE(SUM(g.plays),0) AS plays
+  return await qa.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, COUNT(g.id) AS games, COALESCE(SUM(g.plays),0) AS plays
     FROM users u JOIN games g ON g.owner_id=u.id WHERE ${v.sql}${NOT_COURSE()} AND u.account_type!='grownup' AND (u.username LIKE ? OR u.display_name LIKE ?) GROUP BY u.id ORDER BY plays DESC LIMIT ?`, ...v.params, like, like, limit);
 }
 /** official: only launch games (an indexed page shown signed out carries no text a child wrote). */
-export function similar(user, game, limit = 6, { official = false } = {}) {
-  const rows = listVisible(user, { category: game.category, limit: limit + 1, official }).filter(g => g.id !== game.id);
-  if (rows.length < limit) listVisible(user, { limit: limit * 2, official }).forEach(g => { if (g.id !== game.id && !rows.find(r => r.id === g.id) && rows.length < limit) rows.push(g); });
+export async function similar(user, game, limit = 6, { official = false } = {}) {
+  const rows = (await listVisible(user, { category: game.category, limit: limit + 1, official })).filter(g => g.id !== game.id);
+  if (rows.length < limit) (await listVisible(user, { limit: limit * 2, official })).forEach(g => { if (g.id !== game.id && !rows.find(r => r.id === g.id) && rows.length < limit) rows.push(g); });
   return rows.slice(0, limit);
 }
 
@@ -303,22 +306,22 @@ const LIVE_CLASS_GAME = "g.status='published' AND g.published_version_id IS NOT 
 /** Games live in this class right now (live, shared 'class' with it, owner still in it, link not taken off), newest share
  *  first. Callers gate the class page (canViewClass / canManageClass): every viewer who passes that gate can open every
  *  game listed (a live member of the class, or a school admin of its school). */
-export function classGames(classId, { limit = 48 } = {}) {
-  return decorate(q.all(`SELECT ${COLS}, gc.added_at AS shared_at FROM games g JOIN users u ON u.id=g.owner_id
+export async function classGames(classId, { limit = 48 } = {}) {
+  return decorate(await qa.all(`SELECT ${COLS}, gc.added_at AS shared_at FROM games g JOIN users u ON u.id=g.owner_id
     JOIN game_classes gc ON gc.game_id=g.id AND gc.class_id=? ${LINK_JOINS}
     WHERE ${LIVE_CLASS_GAME} AND ${LIVE_LINK_WHERE} ORDER BY gc.added_at DESC LIMIT ?`, classId, limit));
 }
 /** Games a teacher took off this class (the teacher's "Put back" list), newest first. Titles only: no covers or links. */
 /** Games a teacher took off this class (newest first). Callers must only show a title/icon the viewer canView now. */
-export const removedClassGames = classId => q.all(`SELECT g.*, gc.removed_at, gc.removed_by,
+export const removedClassGames = async classId => await qa.all(`SELECT g.*, gc.removed_at, gc.removed_by,
     u.username AS owner_name, u.display_name AS owner_display FROM game_classes gc JOIN games g ON g.id=gc.game_id JOIN users u ON u.id=g.owner_id
   WHERE gc.class_id=? AND gc.removed_at IS NOT NULL AND g.status!='deleted' ORDER BY gc.removed_at DESC LIMIT 100`, classId);
 /** Is this game live in this class right now? (Lessons: can the class play this game step?) */
-export const gameLiveInClass = (gameId, classId) => !!(gameId && classId && q.get(`SELECT 1 FROM games g JOIN game_classes gc ON gc.game_id=g.id AND gc.class_id=? ${LINK_JOINS}
-  WHERE g.id=? AND ${LIVE_CLASS_GAME} AND ${LIVE_LINK_WHERE}`, classId, gameId));
+export const gameLiveInClass = async (gameId, classId) => !!(gameId && classId && (await qa.get(`SELECT 1 FROM games g JOIN game_classes gc ON gc.game_id=g.id AND gc.class_id=? ${LINK_JOINS}
+  WHERE g.id=? AND ${LIVE_CLASS_GAME} AND ${LIVE_LINK_WHERE}`, classId, gameId)));
 /** Live class games shared with a class this person teaches in this school (not their own): the lesson editor's
  *  "Shared with my classes" group. Never sent to the AI lesson-draft catalog. */
-export const classGamesForTeacher = (userId, schoolId, limit = 100) => q.all(`SELECT DISTINCT g.id, g.title, g.icon, g.slug, g.status, g.visibility, g.source, g.published_at
+export const classGamesForTeacher = async (userId, schoolId, limit = 100) => await qa.all(`SELECT DISTINCT g.id, g.title, g.icon, g.slug, g.status, g.visibility, g.source, g.published_at
   FROM games g JOIN game_classes gc ON gc.game_id=g.id ${LINK_JOINS}
   WHERE ${LIVE_CLASS_GAME} AND ${LIVE_LINK_WHERE} AND c.school_id=? AND g.owner_id!=?
     AND EXISTS (SELECT 1 FROM class_members t WHERE t.class_id=c.id AND t.user_id=? AND t.role='teacher' AND t.status='active')
@@ -326,65 +329,65 @@ export const classGamesForTeacher = (userId, schoolId, limit = 100) => q.all(`SE
 /** The classes a game reaches through its list right now (whatever its status: the Studio shows the owner where a live
  *  'class' game is shared): [{ id, name, school_id, school_name, mine }] ordered by school and name. mine: the viewer
  *  (viewerId) is a live member of the class or a school admin of its school. */
-export function liveClasses(gameId, viewerId = null) {
-  return q.all(`SELECT c.id, c.name, c.school_id, s.name AS school_name, (${LIVE_IN_CLASS('?')} OR ${SCHOOL_ADMIN_OF_C}) AS mine
+export async function liveClasses(gameId, viewerId = null) {
+  return (await qa.all(`SELECT c.id, c.name, c.school_id, s.name AS school_name, (${LIVE_IN_CLASS('?')} OR ${SCHOOL_ADMIN_OF_C}) AS mine
     FROM games g JOIN game_classes gc ON gc.game_id=g.id ${LINK_JOINS} WHERE g.id=? AND ${LIVE_LINK_WHERE}
-    ORDER BY s.name COLLATE NOCASE, c.name COLLATE NOCASE`, viewerId, viewerId, gameId).map(r => ({ ...r, mine: !!r.mine }));
+    ORDER BY s.name COLLATE NOCASE, c.name COLLATE NOCASE`, viewerId, viewerId, gameId)).map(r => ({ ...r, mine: !!r.mine }));
 }
 /** "Shared with: 5B, Art Club" for a 'class' game, for a viewer who can already see it: the owner and platform admins
  *  get every class name; anyone else gets the names of the classes they are in (or run as a school admin) and a count
  *  of the others, so a child's other classes and clubs aren't shown to everyone. -> { names, others } or null. */
-export function classNamesFor(game, viewer) {
+export async function classNamesFor(game, viewer) {
   if (!game || game.visibility !== 'class') return null;
-  const list = liveClasses(game.id, viewer ? viewer.id : null);
+  const list = await liveClasses(game.id, viewer ? viewer.id : null);
   const all = !!viewer && (viewer.id === game.owner_id || viewer.role === 'admin');
   const shown = all ? list : list.filter(c => c.mine);
   return { names: shown.map(c => c.name), others: list.length - shown.length };
 }
 
-export function rate(gameId, userId, stars) {
+export async function rate(gameId, userId, stars) {
   stars = Math.max(1, Math.min(5, Math.round(+stars || 0)));
-  tx(() => {
-    q.run('INSERT INTO ratings(game_id,user_id,stars,created_at) VALUES(?,?,?,?) ON CONFLICT(game_id,user_id) DO UPDATE SET stars=excluded.stars, created_at=excluded.created_at', gameId, userId, stars, now());
-    const agg = q.get('SELECT COALESCE(SUM(stars),0) s, COUNT(*) c FROM ratings WHERE game_id=?', gameId);
-    q.run('UPDATE games SET rating_sum=?, rating_count=? WHERE id=?', agg.s, agg.c, gameId);
+  await txa(async () => {
+    await qa.run('INSERT INTO ratings(game_id,user_id,stars,created_at) VALUES(?,?,?,?) ON CONFLICT(game_id,user_id) DO UPDATE SET stars=excluded.stars, created_at=excluded.created_at', gameId, userId, stars, now());
+    const agg = await qa.get('SELECT COALESCE(SUM(stars),0) s, COUNT(*) c FROM ratings WHERE game_id=?', gameId);
+    await qa.run('UPDATE games SET rating_sum=?, rating_count=? WHERE id=?', agg.s, agg.c, gameId);
   });
-  const g = q.get('SELECT rating_sum, rating_count FROM games WHERE id=?', gameId);
+  const g = await qa.get('SELECT rating_sum, rating_count FROM games WHERE id=?', gameId);
   return { stars, sum: g.rating_sum, count: g.rating_count, average: g.rating_count ? g.rating_sum / g.rating_count : 0 };
 }
-export function toggleLike(gameId, userId) {
-  const had = q.get('SELECT 1 FROM likes WHERE game_id=? AND user_id=?', gameId, userId);
-  tx(() => {
-    if (had) q.run('DELETE FROM likes WHERE game_id=? AND user_id=?', gameId, userId); else q.run('INSERT INTO likes(game_id,user_id,created_at) VALUES(?,?,?)', gameId, userId, now());
-    q.run('UPDATE games SET likes=(SELECT COUNT(*) FROM likes WHERE game_id=?) WHERE id=?', gameId, gameId);
+export async function toggleLike(gameId, userId) {
+  const had = await qa.get('SELECT 1 FROM likes WHERE game_id=? AND user_id=?', gameId, userId);
+  await txa(async () => {
+    if (had) await qa.run('DELETE FROM likes WHERE game_id=? AND user_id=?', gameId, userId); else await qa.run('INSERT INTO likes(game_id,user_id,created_at) VALUES(?,?,?)', gameId, userId, now());
+    await qa.run('UPDATE games SET likes=(SELECT COUNT(*) FROM likes WHERE game_id=?) WHERE id=?', gameId, gameId);
   });
-  return { liked: !had, likes: q.get('SELECT likes FROM games WHERE id=?', gameId).likes };
+  return { liked: !had, likes: (await qa.get('SELECT likes FROM games WHERE id=?', gameId)).likes };
 }
-export function userRating(gameId, userId) { const r = userId ? q.get('SELECT stars FROM ratings WHERE game_id=? AND user_id=?', gameId, userId) : null; return r ? r.stars : 0; }
-export function userLiked(gameId, userId) { return !!(userId && q.get('SELECT 1 FROM likes WHERE game_id=? AND user_id=?', gameId, userId)); }
+export async function userRating(gameId, userId) { const r = userId ? await qa.get('SELECT stars FROM ratings WHERE game_id=? AND user_id=?', gameId, userId) : null; return r ? r.stars : 0; }
+export async function userLiked(gameId, userId) { return !!(userId && (await qa.get('SELECT 1 FROM likes WHERE game_id=? AND user_id=?', gameId, userId))); }
 /** True if this user opened this game recently (a recorded play in the window): a cheap gate before accepting a score. */
-export const hasRecentPlay = (gameId, userId, windowMs = 24 * 3600e3) => !!userId && !!q.get('SELECT 1 FROM plays WHERE game_id=? AND user_id=? AND started_at > ?', gameId, userId, now() - windowMs);
+export const hasRecentPlay = async (gameId, userId, windowMs = 24 * 3600e3) => !!userId && !!(await qa.get('SELECT 1 FROM plays WHERE game_id=? AND user_id=? AND started_at > ?', gameId, userId, now() - windowMs));
 /** A play begins. via: how it was opened ('' on one's own, 'lesson' or 'course': services/also-played.js). */
-export function recordPlay(gameId, userId, via = '') {
+export async function recordPlay(gameId, userId, via = '') {
   const id = uid();
-  tx(() => {
-    q.run('INSERT INTO plays(id, game_id, user_id, started_at, via) VALUES (?,?,?,?,?)', id, gameId, userId || null, now(), ['lesson', 'course'].includes(via) ? via : '');
-    q.run('UPDATE games SET plays=plays+1 WHERE id=?', gameId);
-    funnel.bump('kid.play');   // the guardrail's daily total (services/funnel.js); the play row above is the game's own
+  await txa(async () => {
+    await qa.run('INSERT INTO plays(id, game_id, user_id, started_at, via) VALUES (?,?,?,?,?)', id, gameId, userId || null, now(), ['lesson', 'course'].includes(via) ? via : '');
+    await qa.run('UPDATE games SET plays=plays+1 WHERE id=?', gameId);
+    await funnel.bump('kid.play');   // the guardrail's daily total (services/funnel.js); the play row above is the game's own
   });
   return id;
 }
-export function endPlay(playId, userId) {
-  const p = q.get('SELECT * FROM plays WHERE id=? AND user_id IS ?', playId, userId || null); if (!p) return;
-  const t = now(); q.run('UPDATE plays SET ended_at=?, seconds=? WHERE id=?', t, Math.min(6 * 3600, Math.round((t - p.started_at) / 1000)), playId);
+export async function endPlay(playId, userId) {
+  const p = await qa.get('SELECT * FROM plays WHERE id=? AND user_id IS ?', playId, userId || null); if (!p) return;
+  const t = now(); await qa.run('UPDATE plays SET ended_at=?, seconds=? WHERE id=?', t, Math.min(6 * 3600, Math.round((t - p.started_at) / 1000)), playId);
 }
 /** SQL: is the player `childCol` one of the linked children of the game's (grown-up) owner `ownerCol`? */
 const OWNERS_CHILD = (childCol, ownerCol) => `${childCol} IN (SELECT fc.child_id FROM families f JOIN family_children fc ON fc.family_id=f.id WHERE f.owner_id=${ownerCol} AND ${LINKED_CHILD})`;
 /** A player's own best score for a game ({ score, label } or null). There is no leaderboard: scores are never ranked
  *  or shown to anyone but the player (docs/decisions.md "No leaderboards"); progress, the gradebook and Homeroom read
  *  the same rows through services/scores.js. */
-export function myBest(gameId, userId) {
-  return userId ? q.get('SELECT score, label FROM scores WHERE game_id=? AND user_id=? ORDER BY score DESC LIMIT 1', gameId, userId) || null : null;
+export async function myBest(gameId, userId) {
+  return userId ? (await qa.get('SELECT score, label FROM scores WHERE game_id=? AND user_id=? ORDER BY score DESC LIMIT 1', gameId, userId)) || null : null;
 }
 /** A score's label ("3 stars", "lap 2") is shown beside the player's own best and in a teacher's progress views, so a
  *  game can't use it to store what a player typed: anything with blocked words, personal details or a family link code
@@ -394,34 +397,37 @@ export function cleanScoreLabel(label) {
   if (!v || hasProfanity(v) || personalInfo(v) || looksLikeLinkCode(v)) return '';
   return v;
 }
-export function submitScore(gameId, userId, score, label = '') {
+export async function submitScore(gameId, userId, score, label = '') {
   score = Math.max(0, Math.min(1e9, Math.floor(+score || 0)));
-  const best = q.get('SELECT score FROM scores WHERE game_id=? AND user_id=? ORDER BY score DESC LIMIT 1', gameId, userId);
+  const best = await qa.get('SELECT score FROM scores WHERE game_id=? AND user_id=? ORDER BY score DESC LIMIT 1', gameId, userId);
   if (best && best.score >= score) return { best: best.score, improved: false };
-  tx(() => {
-    q.run('DELETE FROM scores WHERE game_id=? AND user_id=?', gameId, userId);
-    q.run('INSERT INTO scores(id, game_id, user_id, score, label, created_at) VALUES (?,?,?,?,?,?)', uid(), gameId, userId, score, cleanScoreLabel(label), now());
+  await txa(async () => {
+    await qa.run('DELETE FROM scores WHERE game_id=? AND user_id=?', gameId, userId);
+    await qa.run('INSERT INTO scores(id, game_id, user_id, score, label, created_at) VALUES (?,?,?,?,?,?)', uid(), gameId, userId, score, cleanScoreLabel(label), now());
   });
   return { best: score, improved: true };
 }
-export function getSave(gameId, userId) { const r = userId ? q.get('SELECT data FROM saves WHERE game_id=? AND user_id=?', gameId, userId) : null; try { return r ? JSON.parse(r.data) : {}; } catch { return {}; } }
+export async function getSave(gameId, userId) { const r = userId ? await qa.get('SELECT data FROM saves WHERE game_id=? AND user_id=?', gameId, userId) : null; try { return r ? JSON.parse(r.data) : {}; } catch { return {}; } }
 export const SAVE_MAX = 500_000;
-export function putSave(gameId, userId, data) {
+export async function putSave(gameId, userId, data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('save must be an object');
   for (const [k, v] of Object.entries(data)) if (typeof v !== 'string' || k.length > 200) throw new Error('save values must be strings');
   const s = JSON.stringify(data); if (s.length > SAVE_MAX) throw new Error('save too large');
-  q.run('INSERT INTO saves(game_id,user_id,data,updated_at) VALUES(?,?,?,?) ON CONFLICT(game_id,user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at', gameId, userId, s, now());
+  await qa.run('INSERT INTO saves(game_id,user_id,data,updated_at) VALUES(?,?,?,?) ON CONFLICT(game_id,user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at', gameId, userId, s, now());
 }
 
 /** Create a game shell owned by a user (no version yet). */
-export function createGame(ownerId, { title = 'Untitled activity', icon = '🎮', cover = 'sunset', category = 'arcade', description = '', tags = '', source = 'studio', orientation = 'any', players_max = 1, slug = null } = {}) {
+export async function createGame(
+  ownerId,
+  { title = 'Untitled activity', icon = '🎮', cover = 'sunset', category = 'arcade', description = '', tags = '', source = 'studio', orientation = 'any', players_max = 1, slug = null } = {}
+) {
   const id = uid(10); const t = now();
-  q.run('INSERT INTO games(id, slug, owner_id, title, description, icon, cover, category, tags, source, orientation, players_max, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    id, slug && !SLUG_ALIASES.has(slug) && !getGameBySlug(slug) ? slug : uniqueSlug(title), ownerId, title, description, icon, COVERS.includes(cover) ? cover : 'sunset', CATEGORY_KEYS.includes(category) ? category : 'arcade', tags, source, orientation, players_max, t, t);
-  return getGame(id);
+  await qa.run('INSERT INTO games(id, slug, owner_id, title, description, icon, cover, category, tags, source, orientation, players_max, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    id, slug && !SLUG_ALIASES.has(slug) && !(await getGameBySlug(slug)) ? slug : await uniqueSlug(title), ownerId, title, description, icon, COVERS.includes(cover) ? cover : 'sunset', CATEGORY_KEYS.includes(category) ? category : 'arcade', tags, source, orientation, players_max, t, t);
+  return await getGame(id);
 }
 const META_FIELDS = { title: 60, description: 600, icon: 8, cover: 12, category: 12, tags: 200, orientation: 10, players_max: 2 };
-export function updateMeta(gameId, fields) {
+export async function updateMeta(gameId, fields) {
   const sets = [], params = [];
   for (const [k, v] of Object.entries(fields)) {
     if (!(k in META_FIELDS) || v === undefined || v === null) continue;
@@ -432,35 +438,43 @@ export function updateMeta(gameId, fields) {
     if (k === 'title' && !val.trim()) continue;
     sets.push(`${k}=?`); params.push(val);
   }
-  if (!sets.length) return getGame(gameId);
-  q.run(`UPDATE games SET ${sets.join(', ')}, updated_at=? WHERE id=?`, ...params, now(), gameId);
-  return getGame(gameId);
+  if (!sets.length) return await getGame(gameId);
+  await qa.run(`UPDATE games SET ${sets.join(', ')}, updated_at=? WHERE id=?`, ...params, now(), gameId);
+  return await getGame(gameId);
 }
-export function addVersion(gameId, html, { notes = '', createdBy = null, safetyStatus = 'unchecked', safetyReport = {} } = {}) {
+export async function addVersion(
+  gameId,
+  html,
+  { notes = '', createdBy = null, safetyStatus = 'unchecked', safetyReport = {} } = {}
+) {
   const id = uid(10);
-  tx(() => {
-    const last = q.get('SELECT MAX(number) n FROM game_versions WHERE game_id=?', gameId);
+  await txa(async () => {
+    const last = await qa.get('SELECT MAX(number) n FROM game_versions WHERE game_id=?', gameId);
     const number = (last && last.n ? last.n : 0) + 1;
-    q.run('INSERT INTO game_versions(id, game_id, number, html, notes, safety_status, safety_report, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)', id, gameId, number, html, String(notes).slice(0, 500), safetyStatus, JSON.stringify(safetyReport), createdBy, now());
-    q.run('UPDATE games SET current_version_id=?, updated_at=? WHERE id=?', id, now(), gameId);
+    await qa.run('INSERT INTO game_versions(id, game_id, number, html, notes, safety_status, safety_report, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)', id, gameId, number, html, String(notes).slice(0, 500), safetyStatus, JSON.stringify(safetyReport), createdBy, now());
+    await qa.run('UPDATE games SET current_version_id=?, updated_at=? WHERE id=?', id, now(), gameId);
   });
-  if (safetyStatus !== 'fail') queueShot(id);   // its cover picture, in the background (skips launch games)
-  return getVersion(id);
+  if (safetyStatus !== 'fail') await queueShot(id);   // its cover picture, in the background (skips launch games)
+  return await getVersion(id);
 }
 /** The Studio's Activity panel (routes/activity-panel.js) only: a save within a minute of the same person's last one joins
  *  that version, while it is the version being edited and is neither live nor waiting for a check (the route checks). */
 /** replay: the Builder's own save in a chat build (builder/tools.js buildVersion): the playthrough of the earlier page no
  *  longer applies, so it is played again when it is needed. */
-export function replaceVersion(versionId, html, { notes = '', safetyStatus = 'unchecked', safetyReport = {}, replay = false } = {}) {
-  q.run('UPDATE game_versions SET html=?, notes=?, safety_status=?, safety_report=?, created_at=? WHERE id=?', html, String(notes).slice(0, 500), safetyStatus, JSON.stringify(safetyReport), now(), versionId);
-  if (replay) q.run("UPDATE game_versions SET playthrough_status='', playthrough_report='' WHERE id=?", versionId);
-  q.run('UPDATE games SET updated_at=? WHERE id=(SELECT game_id FROM game_versions WHERE id=?)', now(), versionId);
-  if (safetyStatus !== 'fail') queueShot(versionId);
-  return getVersion(versionId);
+export async function replaceVersion(
+  versionId,
+  html,
+  { notes = '', safetyStatus = 'unchecked', safetyReport = {}, replay = false } = {}
+) {
+  await qa.run('UPDATE game_versions SET html=?, notes=?, safety_status=?, safety_report=?, created_at=? WHERE id=?', html, String(notes).slice(0, 500), safetyStatus, JSON.stringify(safetyReport), now(), versionId);
+  if (replay) await qa.run("UPDATE game_versions SET playthrough_status='', playthrough_report='' WHERE id=?", versionId);
+  await qa.run('UPDATE games SET updated_at=? WHERE id=(SELECT game_id FROM game_versions WHERE id=?)', now(), versionId);
+  if (safetyStatus !== 'fail') await queueShot(versionId);
+  return await getVersion(versionId);
 }
 /** Restore = copy an old version forward as a new version (history is never rewritten). */
-export function restoreVersion(gameId, versionId, userId) {
-  const v = getVersion(versionId); if (!v || v.game_id !== gameId) return null;
-  return addVersion(gameId, v.html, { notes: `Restored version ${v.number}`, createdBy: userId, safetyStatus: v.safety_status, safetyReport: JSON.parse(v.safety_report || '{}') });
+export async function restoreVersion(gameId, versionId, userId) {
+  const v = await getVersion(versionId); if (!v || v.game_id !== gameId) return null;
+  return await addVersion(gameId, v.html, { notes: `Restored version ${v.number}`, createdBy: userId, safetyStatus: v.safety_status, safetyReport: JSON.parse(v.safety_report || '{}') });
 }
-export const listVersions = gameId => q.all('SELECT id, game_id, number, notes, safety_status, review_status, created_by, created_at, length(html) AS size FROM game_versions WHERE game_id=? ORDER BY number DESC', gameId);
+export const listVersions = async gameId => await qa.all('SELECT id, game_id, number, notes, safety_status, review_status, created_by, created_at, length(html) AS size FROM game_versions WHERE game_id=? ORDER BY number DESC', gameId);

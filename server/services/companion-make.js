@@ -39,9 +39,11 @@ import { PRACTICE_TABLE, PRACTICE_HELP } from '../../public/js/manip-practice.js
 import { studentNames, scrub } from '../builder/lesson.js';
 import { tFor } from '../i18n/index.js';
 
+import { filterAsync } from '../db/each.js';
+
 const clip = (s, n) => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f‪-‮⁦-⁩]/g, '').slice(0, n);
 const fold = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s-]+/gu, ' ').replace(/\s+/g, ' ').trim();
-const clean = (u, s, names) => scrub(String(s || ''), names || studentNames(u)).text;
+const clean = async (u, s, names) => scrub(String(s || ''), names || (await studentNames(u))).text;
 
 // ---------------------------------------------------------------- the guard: no claim without a made thing
 // "I set up a base-ten blocks board", "I replaced question 1", "The board is ready", "Done!": a sentence that says
@@ -193,8 +195,8 @@ export const BOARD_TOOL_LIST = MANIP_TOOLS.map(x => x.slug);
 /** What one item is on each tool (for the tool's description): "slug: what one item shows". */
 export const boardCatalog = () => MANIP_TOOLS.filter(x => PRACTICE_TABLE[x.slug]).map(x => `${x.slug} (${x.name}, grades ${x.grades}): ${PRACTICE_TABLE[x.slug]}`).join('\n');
 /** makeBoard's input checked and built (no write). -> { plan, back, dropped } | { error, help? } */
-export function boardPlan(u, i) {
-  if (!M.canHost(u)) return { error: 'This account cannot make Manipulatives boards. Nothing was made.' };
+export async function boardPlan(u, i) {
+  if (!(await M.canHost(u))) return { error: 'This account cannot make Manipulatives boards. Nothing was made.' };
   const tl = toolOf(String(i.tool || ''));
   if (!tl) return { error: `Unknown tool. Tools: ${BOARD_TOOL_LIST.join(', ')}. Nothing was made.` };
   const help = { item: PRACTICE_TABLE[tl.slug] || '', settings: PRACTICE_HELP[tl.slug] || '' };
@@ -205,13 +207,13 @@ export function boardPlan(u, i) {
   return { plan: { id: uid(10), tool: tl.slug, toolName: tl.name, title: c.title || tl.name, state: c.state, n: c.n, dropped: c.dropped || 0 }, back: MC.readBack(tl.slug, c), help };
 }
 /** The board saved as Draft with AI saves one (a board in My boards), read back. -> { ok, board } | { ok: false } */
-export function saveBoard(u, plan) {
-  if (!M.canHost(u)) return { ok: false, code: 'notFound' };
-  const b = M.addRecent(u, plan.tool, plan.title, plan.state);
-  const back = M.ownBoard(u, b.id);
+export async function saveBoard(u, plan) {
+  if (!(await M.canHost(u))) return { ok: false, code: 'notFound' };
+  const b = await M.addRecent(u, plan.tool, plan.title, plan.state);
+  const back = await M.ownBoard(u, b.id);
   // Checked work: the board is there, with the tool and the board asked for.
   if (!back || back.tool !== plan.tool || back.state !== plan.state) return { ok: false, code: 'error' };
-  audit(u.id, 'companion.board.make', back.id, { tool: plan.tool, items: plan.n });
+  await audit(u.id, 'companion.board.make', back.id, { tool: plan.tool, items: plan.n });
   return { ok: true, board: { id: back.id, title: back.title, tool: back.tool } };
 }
 export const boardHref = id => `/manipulatives#board/${encodeURIComponent(id)}`;
@@ -247,36 +249,36 @@ export function formatAsk(kind, lang, request) {
 
 // ---------------------------------------------------------------- Figures: makeWorksheet
 /** A new worksheet made and filled in one step, all inside fn's transaction. -> { w, plan, v, back } | { error } */
-function fillNew(u, i, opts) {
-  const made = F.createWorksheet(u, { purpose: i.purpose === 'test' ? 'test' : 'worksheet', grade: opts.grade, lang: opts.lang });
+async function fillNew(u, i, opts) {
+  const made = await F.createWorksheet(u, { purpose: i.purpose === 'test' ? 'test' : 'worksheet', grade: opts.grade, lang: opts.lang });
   if (!made.ok) return { error: made.code === 'tooMany' ? 'The teacher has as many worksheets as Figures keeps: they delete some first. Nothing was made.' : 'The worksheet could not be made. Nothing was made.' };
-  const w = F.ownWorksheet(u, made.id);
+  const w = await F.ownWorksheet(u, made.id);
   let plan;
   try { plan = FC.readAnswer({ reply: 'ok', title: i.title, units: i.units, edits: (Array.isArray(i.items) ? i.items : []).slice(0, F.LIMITS.draftMax).map(item => ({ op: 'add', after: null, item })) }, w, [], { facts: opts.facts }); }
   catch { return { error: 'Send the questions as items. Nothing was made.' }; }
   if (opts.plan) plan = { ...opts.plan, title: plan.title || opts.plan.title };
-  const before = FC.readBack(u, w);
-  const a = FC.applyPlan(u, w, plan, { first: true });
-  const back = FC.readBack(u, w);
+  const before = await FC.readBack(u, w);
+  const a = await FC.applyPlan(u, w, plan, { first: true });
+  const back = await FC.readBack(u, w);
   return { w, plan, v: FC.verifyPlan(plan, a, before, back), back };
 }
 /** makeWorksheet's input checked in a dry run (the worksheet made, filled and read back, then rolled back).
  *  -> { plan, v, back } (plan carries the checked ops; nothing written) | { error } */
-export function sheetPlan(u, i, { lang = 'en', facts = {} } = {}) {
-  if (!F.canMake(u)) return { error: 'This account cannot make Figures worksheets. Nothing was made.' };
+export async function sheetPlan(u, i, { lang = 'en', facts = {} } = {}) {
+  if (!(await F.canMake(u))) return { error: 'This account cannot make Figures worksheets. Nothing was made.' };
   if (!Array.isArray(i.items) || !i.items.length) return { error: 'Send the questions (items) to put on the worksheet. Nothing was made.' };
   const grade = i.grade !== undefined && i.grade !== null ? String(i.grade).toUpperCase() === 'K' ? 'K' : String(i.grade) : '';
-  const r = VC.dryRun(() => fillNew(u, i, { lang, grade, facts }));
+  const r = await VC.dryRunAsync(async () => await fillNew(u, i, { lang, grade, facts }));
   if (r.error) return r;
   // Made means at least one question on it (a title alone is not a worksheet).
   if (!r.v.landed.some(x => x.now)) r.v = { ...r.v, nothing: true };
   return { plan: { id: uid(10), purpose: i.purpose === 'test' ? 'test' : 'worksheet', grade, lang, ops: r.plan, title: r.plan.title || '' }, v: r.v, back: r.back };
 }
 /** The worksheet made for real with the plan checked at the tool, read back. -> { ok, sheet, v } | { ok: false } */
-export function saveSheet(u, p) {
-  const r = fillNew(u, { purpose: p.purpose }, { lang: p.lang, grade: p.grade, plan: p.ops });
+export async function saveSheet(u, p) {
+  const r = await fillNew(u, { purpose: p.purpose }, { lang: p.lang, grade: p.grade, plan: p.ops });
   if (r.error || !r.v.landed.some(x => x.now)) return { ok: false, code: 'error', v: r.v || null };
-  audit(u.id, 'companion.sheet.make', r.w.id, { questions: r.back.count });
+  await audit(u.id, 'companion.sheet.make', r.w.id, { questions: r.back.count });
   return { ok: true, sheet: { id: r.w.id, title: r.back.title || '', count: r.back.count }, v: r.v };
 }
 export const sheetHref = id => `/figures/worksheets/${encodeURIComponent(id)}`;
@@ -294,8 +296,10 @@ export function topicInWords(topic, words) {
 
 // ---------------------------------------------------------------- the class: who and how many
 /** The classes this teacher manages, and the one a request means: { c } | { ask: [classes] } | { none: true }. */
-export function classOf(u, page, ref = '') {
-  const mine = S.classesOf(u.id, 'teacher').map(c => S.getClass(c.id)).filter(c => c && !c.archived_at && S.canManageClass(u, c));
+export async function classOf(u, page, ref = '') {
+  const mine = await filterAsync(await Promise.all(
+    (await S.classesOf(u.id, 'teacher')).map(async c => await S.getClass(c.id))
+  ), async c => c && !c.archived_at && (await S.canManageClass(u, c)));
   if (!mine.length) return { none: true };
   const r = fold(ref);
   let c = ref ? mine.find(x => x.id === ref) || mine.find(x => fold(x.name) === r) || null : null;
@@ -304,7 +308,7 @@ export function classOf(u, page, ref = '') {
   if (!c && mine.length === 1) c = mine[0];
   return c ? { c } : { ask: mine };
 }
-export const studentCount = c => S.roster(c.id).filter(r => r.role === 'student').length;
+export const studentCount = async c => (await S.roster(c.id)).filter(r => r.role === 'student').length;
 
 // ---------------------------------------------------------------- the progress report (counts only)
 /**
@@ -315,42 +319,47 @@ export const studentCount = c => S.roster(c.id).filter(r => r.role === 'student'
  * Grammar Lab also in all (grammarLabAll: how many students mastered a topic, and how many topics in all, assigned or not).
  * -> { students, assignments, needsLook, grammarLab?, grammarLabAll?, courses?, who }
  */
-export async function classReport(u, c, { lang = 'en', names = studentNames(u) } = {}) {
-  const n = studentCount(c);
+export async function classReport(u, c, { lang = 'en', names } = {}) {
+  if (names === undefined)
+    names = await studentNames(u);
+
+  const n = await studentCount(c);
   if (!n) return { students: 0, who: {} };
   const gb = await P.classProgress(c.id);
-  const assignments = gb.lessons.slice(0, 30).map((l, i) => {
+  const assignments = await Promise.all(gb.lessons.slice(0, 30).map(async (l, i) => {
     const cells = gb.students.map(p => p.cells[i]).filter(x => x && !x.na);
     const graded = cells.filter(x => !x.locked);
-    return { title: clip(clean(u, l.title, names), 80), for: cells.length, finished: graded.filter(x => x.total && x.done >= x.total).length,
+    return { title: clip(await clean(u, l.title, names), 80), for: cells.length, finished: graded.filter(x => x.total && x.done >= x.total).length,
       started: graded.filter(x => x.done > 0 && x.done < x.total).length, notStarted: graded.filter(x => !x.done).length, late: graded.filter(x => x.late).length,
       toRead: graded.reduce((s, x) => s + (x.toRead || 0), 0), ...(l.locked ? { opensLater: true } : {}), ...(l.due_at ? { due: String(l.due_at).slice(0, 10) } : {}) };
-  });
+  }));
   const out = { students: n, assignments, who: {} };
-  if (HR.canUseClass(u, c)) {
-    const v = NL.shown(c, NL.compute(c, { lang }));
+  if (await HR.canUseClass(u, c)) {
+    const v = await NL.shown(c, await NL.compute(c, { lang }));
     const byRule = {};
     for (const it of v.items) for (const r of it.reasons) byRule[r.rule] = (byRule[r.rule] || 0) + 1;
-    const r = NL.forAi(u, v.items);
+    const r = await NL.forAi(u, v.items);
     out.needsLook = { reasons: byRule, students: r.students.map(s => ({ student: s.student, reasons: s.reasons.map(x => x.reason) })) };
     out.who = r.who;
   }
-  if (GLA.canView(u, c)) {
-    const g = GLA.classGrid(c);
+  if (await GLA.canView(u, c)) {
+    const g = await GLA.classGrid(c);
     if (g.units && g.units.length) {
       out.grammarLab = g.units.slice(0, 8).map(un => ({ unit: un.title, topics: un.topics.slice(0, 12).map(tp => ({ topic: tp.title, mastered: (g.counts[tp.id] || {}).mastered || 0, started: (g.counts[tp.id] || {}).started || 0 })) }));
     }
     // and what the class mastered in all of Grammar Lab, assigned or not (students practice on their own where it is
     // open to everyone): counts only, never who
-    const per = S.roster(c.id).filter(r => r.role === 'student').map(p => GL.masteredSet(p).size);
+    const per = await Promise.all(
+      (await S.roster(c.id)).filter(r => r.role === 'student').map(async p => (await GL.masteredSet(p)).size)
+    );
     const any = per.filter(x => x > 0).length;
     if (any) out.grammarLabAll = { studentsWithTopicsMastered: any, topicsMastered: per.reduce((a, b) => a + b, 0) };
   }
-  const studs = S.roster(c.id).filter(r => r.role === 'student');
+  const studs = (await S.roster(c.id)).filter(r => r.role === 'student');
   const courses = [];
   for (const course of CR.COURSES) {
     let rows = [];
-    try { rows = CR.classCourseProgress(studs, CR.getCourse(course.slug)); } catch { rows = []; }
+    try { rows = await CR.classCourseProgress(studs, CR.getCourse(course.slug)); } catch { rows = []; }
     const started = rows.filter(r => r.status !== 'not-started').length;
     if (started) courses.push({ course: tFor('en')(`${course.key}.title`), started, completed: rows.filter(r => r.status === 'completed').length, of: rows.length });
   }
@@ -364,34 +373,37 @@ export async function classReport(u, c, { lang = 'en', names = studentNames(u) }
  * games (with the hidden arcade games named as turned off) and, for a teacher Grammar Lab lets in, its units and
  * topics. -> { mine: [...], assigned: [...], hidden: [...], grammarLab: [...] }
  */
-export async function findByName(u, words, { classId = null, names = studentNames(u) } = {}) {
+export async function findByName(u, words, { classId = null, names } = {}) {
+  if (names === undefined)
+    names = await studentNames(u);
+
   const w = fold(words);
   // (a title as written or as the AI saw it, filtered like a message; any placeholder reads "student": audit 7b follow-up)
   const ww = fold(String(words || '').replace(/\[student(?: \d{1,3})?\]/gi, ' student '));
-  const asAi = title => fold(clean(u, title, names).replace(/\[student(?: \d{1,3})?\]/gi, ' student '));
+  const asAi = async title => fold((await clean(u, title, names)).replace(/\[student(?: \d{1,3})?\]/gi, ' student '));
   const hit1 = (t, x) => !!t && !!x && (t === x || t.includes(x) || (x.includes(t) && t.length >= 4));
-  const hit = title => hit1(fold(title), w) || hit1(asAi(title), ww);
+  const hit = async title => hit1(fold(title), w) || hit1(await asAi(title), ww);
   const out = { mine: [], assigned: [], hidden: [], grammarLab: [] };
   if (!w || w.length < 3) return out;
   const folders = await qa.all(`SELECT f.name folder, g.id, g.slug, g.title, g.source FROM game_folders f JOIN game_folder_items i ON i.folder_id=f.id JOIN games g ON g.id=i.game_id
     WHERE f.owner_id=? AND g.status!='deleted' ORDER BY f.position, i.position LIMIT 400`, u.id);
   for (const r of folders) {
-    if (!hit(r.title) && !hit(r.slug)) continue;
+    if (!(await hit(r.title)) && !(await hit(r.slug))) continue;
     const off = gameHidden(r);
-    out.mine.push({ id: r.slug || r.id, title: r.source === 'seed' ? r.title : clip(clean(u, r.title, names), 80), folder: clip(clean(u, r.folder, names), 60), ...(off ? { turnedOff: true } : {}) });
+    out.mine.push({ id: r.slug || r.id, title: r.source === 'seed' ? r.title : clip(await clean(u, r.title, names), 80), folder: clip(await clean(u, r.folder, names), 60), ...(off ? { turnedOff: true } : {}) });
   }
   if (classId) {
-    for (const cl of L.classLessons(classId).slice(0, 200)) if (hit(cl.title)) out.assigned.push({ title: clip(clean(u, cl.title, names), 80), kind: cl.kind || 'lesson' });
+    for (const cl of (await L.classLessons(classId)).slice(0, 200)) if (await hit(cl.title)) out.assigned.push({ title: clip(await clean(u, cl.title, names), 80), kind: cl.kind || 'lesson' });
   }
   if (arcadeHidden()) {
     for (const m of GAMES_META) {
-      const g = games.getGameBySlug(m.slug);
-      if (g && gameHidden(g) && (hit(g.title) || hit(m.slug)) && !out.mine.some(x => x.id === m.slug)) out.hidden.push({ id: m.slug, title: g.title, turnedOff: true });
+      const g = await games.getGameBySlug(m.slug);
+      if (g && gameHidden(g) && ((await hit(g.title)) || (await hit(m.slug))) && !out.mine.some(x => x.id === m.slug)) out.hidden.push({ id: m.slug, title: g.title, turnedOff: true });
     }
   }
   if (GA.mayAssignGrammarLab(u)) {
     // the class's own grade band first (a 4th grade class: the grades 3-5 unit before the K-2 one)
-    const c = classId ? S.getClass(classId) : null, g = c ? GL.gradeNumber(c.grade) : null, pref = g === null ? null : GL.bandOfGrade(g);
+    const c = classId ? await S.getClass(classId) : null, g = c ? GL.gradeNumber(c.grade) : null, pref = g === null ? null : GL.bandOfGrade(g);
     const found = grammarFind(words);
     out.grammarLab = (pref ? [...found.filter(x => x.band === pref), ...found.filter(x => x.band !== pref)] : found).slice(0, 6);
   }
@@ -399,13 +411,13 @@ export async function findByName(u, words, { classId = null, names = studentName
 }
 /** The closest open lesson for a turned-off game: an open official game that shares one of its topics exactly (never a
  *  topic that only contains the word: "column addition" is not "addition"). -> [{ id, title }] */
-export function closestOpen(slug) {
+export async function closestOpen(slug) {
   const m = GAMES_META.find(x => x.slug === slug); if (!m) return [];
   const topics = new Set(m.topics.map(fold));
   const out = [];
   for (const x of GAMES_META) {
     if (x.slug === slug || x.subject !== m.subject) continue;
-    const g = games.getGameBySlug(x.slug);
+    const g = await games.getGameBySlug(x.slug);
     if (!g || g.status !== 'published' || gameHidden(g)) continue;
     const shared = x.topics.map(fold).filter(tp => topics.has(tp));
     if (shared.length) out.push({ id: x.slug, gameId: g.id, title: g.title, shared, grades: x.grades });
@@ -452,8 +464,8 @@ export function grammarFind(words) {
   return out.sort((a, b) => b.s - a.s).map(o => o.x);
 }
 /** The Grammar Lab assignment itself (grammar-lab-assign.js assign, the course page's own). */
-export function runGrammar(u, p) {
-  return GLA.assign(u, { classId: p.classId, what: p.what, unit: p.unit, band: p.band, topic: p.topic || null, students: p.students || [], dueAt: p.due || null });
+export async function runGrammar(u, p) {
+  return await GLA.assign(u, { classId: p.classId, what: p.what, unit: p.unit, band: p.band, topic: p.topic || null, students: p.students || [], dueAt: p.due || null });
 }
 export const mayGrammar = u => GA.mayAssignGrammarLab(u);
 export { now };

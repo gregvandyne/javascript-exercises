@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 process.env.LANDING_AT_ROOT = '1';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { q, today } = await import('../../server/db.js');
+const { today, qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const S = await import('../../server/services/schools.js');
@@ -26,24 +26,24 @@ test.beforeEach(() => { process.env.LANDING_AT_ROOT = '1'; resetLimits(); });
 
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36';
 const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function call(u, path, { ua = CHROME, method = 'GET', headers = {} } = {}) {
-  const h = { accept: 'text/html', ...headers }; if (u) h.cookie = cookieFor(u.id); if (ua) h['user-agent'] = ua;
+  const h = { accept: 'text/html', ...headers }; if (u) h.cookie = await cookieFor(u.id); if (ua) h['user-agent'] = ua;
   const r = await fetch(base + path, { method, headers: h, redirect: 'manual' });
   return { status: r.status, text: await r.text(), location: r.headers.get('location'), headers: r.headers };
 }
 const isLanding = s => /<h1 id="lp-h1" class="lp-h1"/.test(s) && /\/css\/landing\.css/.test(s);
 const ldOf = s => [...s.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
 const nodes = s => ldOf(s).flatMap(d => d['@graph'] || [d]);
-const clicks = step => (q.get('SELECT SUM(n) n FROM funnel_counts WHERE day=? AND step=?', today(), step) || {}).n || 0;
+const clicks = async step => ((await qa.get('SELECT SUM(n) n FROM funnel_counts WHERE day=? AND step=?', today(), step)) || {}).n || 0;
 
 let n = 0;
-const kid = () => auth.createUser({ username: `LandKid${++n}`, password: 'rainbow-77' });
-const grownup = () => { const u = auth.createUser({ username: `LandParent${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); F.ensureFamily(u); return auth.getUser(u.id); };
-const boss = auth.createUser({ username: 'LandBoss', password: 'a-long-password-1' });
-q.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
-const school = S.createSchool(auth.getUser(boss.id), { name: 'Landing Test School' }).school;
-const inSchool = role => { const u = kid(); assert.ok(S.addMember(auth.getUser(boss.id), school.id, u.id, role).ok); return auth.getUser(u.id); };
+const kid = async () => await auth.createUser({ username: `LandKid${++n}`, password: 'rainbow-77' });
+const grownup = async () => { const u = await auth.createUser({ username: `LandParent${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(u); return await auth.getUser(u.id); };
+const boss = await auth.createUser({ username: 'LandBoss', password: 'a-long-password-1' });
+await qa.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
+const school = (await S.createSchool(await auth.getUser(boss.id), { name: 'Landing Test School' })).school;
+const inSchool = async role => { const u = await kid(); assert.ok((await S.addMember(await auth.getUser(boss.id), school.id, u.id, role)).ok); return await auth.getUser(u.id); };
 
 test('no session (a first visit or a search engine): "/" is the teacher landing page, indexable, one h1', async () => {
   for (const ua of [CHROME, GOOGLEBOT]) {
@@ -174,7 +174,7 @@ test('every language: hreflang for all 13, /es is the Spanish landing (its own c
 });
 
 test('everyone with a session keeps the home page they have today: kids, students, teachers, grown-ups, guests', async () => {
-  for (const [who, u] of [['kid', kid()], ['student', inSchool('student')], ['teacher', inSchool('teacher')], ['grown-up', grownup()], ['guest', auth.createGuest()]]) {
+  for (const [who, u] of [['kid', await kid()], ['student', await inSchool('student')], ['teacher', await inSchool('teacher')], ['grown-up', await grownup()], ['guest', await auth.createGuest()]]) {
     const on = await call(u, '/');
     process.env.LANDING_AT_ROOT = '0';
     const off = await call(u, '/');
@@ -184,7 +184,7 @@ test('everyone with a session keeps the home page they have today: kids, student
     assert.equal(on.location, off.location, who);
     assert.equal(on.text.match(/<h1\b[^>]*>/)?.[0], off.text.match(/<h1\b[^>]*>/)?.[0], `${who}: the same page`);
   }
-  assert.match((await call(auth.createGuest(), '/')).text, /class="doors"/, 'a guest still gets the doors');
+  assert.match((await call(await auth.createGuest(), '/')).text, /class="doors"/, 'a guest still gets the doors');
 });
 
 test('Just Play: /learn is the games (by topic, no doors: the landing is the front door); /play answers 301 there; "/" without the switch is unchanged', async () => {
@@ -194,8 +194,8 @@ test('Just Play: /learn is the games (by topic, no doors: the landing is the fro
   assert.doesNotMatch(p.text, /class="doors"/, 'Learn has no doors: "/" is the front door'); assert.match(p.text, /<div id="play" class="learn-games-wrap">/); assert.match(p.text, /class="rail/);
   const old = await call(null, '/play?x=1');
   assert.equal(old.status, 301); assert.equal(old.headers.get('location'), '/learn?x=1');
-  assert.equal((await call(kid(), '/play')).headers.get('location'), '/learn', 'a kid with an account too');
-  assert.equal((await call(kid(), '/learn')).status, 200);
+  assert.equal((await call(await kid(), '/play')).headers.get('location'), '/learn', 'a kid with an account too');
+  assert.equal((await call(await kid(), '/learn')).status, 200);
   assert.equal((await call(null, '/play/sum-racer')).status, 200, 'game pages under /play/ are untouched');
   process.env.LANDING_AT_ROOT = '0';
   const root = await call(null, '/');
@@ -212,17 +212,19 @@ test('sitemap: "/" lists the landing in every language with its share picture', 
 });
 
 test('clicks are counted by the page\'s beacon: daily totals, people on this site only', async () => {
-  q.run('DELETE FROM funnel_counts');
+  await qa.run('DELETE FROM funnel_counts');
   await call(null, '/');
   await call(null, '/', { ua: GOOGLEBOT });
-  assert.equal(clicks('landing.view'), 1, 'a person\'s view, not a robot\'s');
+  assert.equal(await clicks('landing.view'), 1, 'a person\'s view, not a robot\'s');
   const beacon = (cta, headers = { 'sec-fetch-site': 'same-origin' }, ua) => call(null, `/landing/count/${cta}`, { method: 'POST', headers, ua });
   for (const c of ['trial', 'trial', 'play', 'pricing', 'how']) assert.equal((await beacon(c)).status, 204);
   assert.equal((await beacon('trial', { 'sec-fetch-site': 'cross-site' })).status, 403);
   await beacon('trial', {}); await beacon('trial', undefined, 'curl/8.0'); await beacon('trial', undefined, GOOGLEBOT);
   assert.equal((await beacon('nope')).status, 404);
   assert.equal((await beacon('__proto__')).status, 404);
-  assert.deepEqual(['landing.trial', 'landing.play', 'landing.pricing', 'landing.how'].map(clicks), [2, 1, 1, 1]);
+  assert.deepEqual(await Promise.all(
+    ['landing.trial', 'landing.play', 'landing.pricing', 'landing.how'].map(clicks)
+  ), [2, 1, 1, 1]);
 });
 
 test('the page works without JavaScript and loads nothing from elsewhere', async () => {

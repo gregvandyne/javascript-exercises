@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { call, publish, official, teacher, games, q, db } from './_live.js';
+import { call, publish, official, teacher, games, q, db, qa } from './_live.js';
 import { renamedPath, canonicalSlug } from '../../server/services/slug-aliases.js';
 import { importGame } from '../../scripts/import-game.js';
 
@@ -40,29 +40,29 @@ test('old addresses: 301 to the same path with the new slug, query string kept; 
 
 test('migration 0121: the old official row takes the new slug (same id, sets kept), a squatter moves aside, the seed updates that row', async () => {
   // A database from before the rename: the official game under box-by-box with a teacher's saved set.
-  const old = publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'The Big Divide' });
-  q.run("UPDATE games SET slug='box-by-box' WHERE id=?", old.id);
-  q.run('INSERT INTO game_sets(id, game_id, owner_id, items, created_at, updated_at) VALUES (?,?,?,?,?,?)', 's-renametest', old.id, teacher.id, '[{"k":"divide","p":[[84,4]],"l":"guided"}]', Date.now(), Date.now());
+  const old = await publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'The Big Divide' });
+  await qa.run("UPDATE games SET slug='box-by-box' WHERE id=?", old.id);
+  await qa.run('INSERT INTO game_sets(id, game_id, owner_id, items, created_at, updated_at) VALUES (?,?,?,?,?,?)', 's-renametest', old.id, teacher.id, '[{"k":"divide","p":[[84,4]],"l":"guided"}]', Date.now(), Date.now());
   // Someone's own game that happens to be called Arithmetic Lab already holds the new slug.
-  const mine = publish(teacher, '<!doctype html><title>t</title><p>mine</p>', { title: 'Arithmetic Lab' });
+  const mine = await publish(teacher, '<!doctype html><title>t</title><p>mine</p>', { title: 'Arithmetic Lab' });
   assert.equal(mine.slug, 'arithmetic-lab');
 
   const entry = db.MIGRATIONS.find(m => m[0] === '0121_arithmetic_lab_slug');
   assert.ok(entry && typeof entry[2] === 'function', 'listed with its backfill');
   db.db.transaction(() => { db.db.exec(entry[1]); entry[2](db.db); })();
 
-  assert.equal(games.getGame(old.id).slug, 'arithmetic-lab');
-  assert.equal(games.getGame(mine.id).slug, 'arithmetic-lab-2');
-  assert.equal(q.get("SELECT COUNT(*) n FROM games WHERE slug='box-by-box'").n, 0);
-  assert.equal(q.get("SELECT game_id FROM game_sets WHERE id='s-renametest'").game_id, old.id, 'the set still belongs to the game');
-  assert.equal(games.getGameBySlug('box-by-box').id, old.id, 'the old slug still finds it');
+  assert.equal((await games.getGame(old.id)).slug, 'arithmetic-lab');
+  assert.equal((await games.getGame(mine.id)).slug, 'arithmetic-lab-2');
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM games WHERE slug='box-by-box'")).n, 0);
+  assert.equal((await qa.get("SELECT game_id FROM game_sets WHERE id='s-renametest'")).game_id, old.id, 'the set still belongs to the game');
+  assert.equal((await games.getGameBySlug('box-by-box')).id, old.id, 'the old slug still finds it');
   entry[2](db.db);   // again: nothing to do
-  assert.equal(games.getGame(old.id).slug, 'arithmetic-lab');
+  assert.equal((await games.getGame(old.id)).slug, 'arithmetic-lab');
 
   const g = await importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
   assert.equal(g.id, old.id, 'the seed updates the same row');
   assert.equal(g.title, 'Arithmetic Lab');
-  assert.equal(q.get("SELECT COUNT(*) n FROM games WHERE source='seed' AND (slug IN ('box-by-box', 'arithmetic-lab') OR title IN ('Arithmetic Lab', 'The Big Divide'))").n, 1, 'no second game');
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM games WHERE source='seed' AND (slug IN ('box-by-box', 'arithmetic-lab') OR title IN ('Arithmetic Lab', 'The Big Divide'))")).n, 1, 'no second game');
 
   // The old links land on it.
   const r = await call('/g/box-by-box');
@@ -71,6 +71,6 @@ test('migration 0121: the old official row takes the new slug (same id, sets kep
   assert.equal(page.status, 200);
   assert.match(page.text, /Arithmetic Lab/);
   // And no new game can take the old slug.
-  assert.notEqual(games.uniqueSlug('Box by box'), 'box-by-box');
-  assert.notEqual(games.createGame(teacher.id, { title: 'x', slug: 'box-by-box' }).slug, 'box-by-box');
+  assert.notEqual(await games.uniqueSlug('Box by box'), 'box-by-box');
+  assert.notEqual((await games.createGame(teacher.id, { title: 'x', slug: 'box-by-box' })).slug, 'box-by-box');
 });

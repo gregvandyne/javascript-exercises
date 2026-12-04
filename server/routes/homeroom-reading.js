@@ -18,11 +18,11 @@ const STEP_ICON = { choose: '📚', read: '📖', quiz: '🧩', notes: '📝', d
 /** "Reading p. 12" / "Quiz" / "Notes" / "Done" (and "Picking a book" for their own choice not made yet). */
 export const stepText = (t, x) => (x.step === 'read' ? (x.page ? t('homeroom.reading.step.readingPage', { page: x.page, pages: x.pages }) : t('homeroom.reading.step.notStarted')) : t(`homeroom.reading.step.${x.step}`));
 
-export function readingResultsPage(req, res, c, cl) {
-  if (!HR.isReading(cl.id) || !S.canManageClass(req.user, c)) return false;
-  const t = req.t, f = req.fmt, list = HR.resultsOf(c, cl.id) || [], l = L.getLesson(cl.lesson_id);
+export async function readingResultsPage(req, res, c, cl) {
+  if (!(await HR.isReading(cl.id)) || !(await S.canManageClass(req.user, c))) return false;
+  const t = req.t, f = req.fmt, list = (await HR.resultsOf(c, cl.id)) || [], l = await L.getLesson(cl.lesson_id);
   const done = list.filter(x => x.step === 'done').length, started = list.filter(x => x.step !== 'choose' && (x.step !== 'read' || x.page)).length;
-  const body = html`${classHeader(req, c, 'progress')}
+  const body = html`${await classHeader(req, c, 'progress')}
   <div class="lphead"><div><h2 dir="auto">${ico('📖', { size: 28 })} ${l.title}</h2>
     <p class="muted lp-meta"><span>${t('homeroom.reading.results.summary', { started, done, total: list.length })}</span>${dueChip(t, f, cl, { done: list.length > 0 && done >= list.length })}</p>
     <p class="small muted">${t('homeroom.reading.results.lead')}</p></div></div>
@@ -34,7 +34,7 @@ export function readingResultsPage(req, res, c, cl) {
         <td><span class="lr-read${x.step === 'done' ? ' is-done' : ''}">${ico(STEP_ICON[x.step], { size: 18 })} ${stepText(t, x)}</span></td>
         <td>${x.total ? html`<b dir="ltr">${t('library.results.rightOf', { right: x.right, total: x.total })}</b>` : html`<span class="muted">–</span>`}</td></tr>`)}</tbody></table></div>
       <p class="small muted gb-key">${t('homeroom.reading.results.notes')}</p></section>`}`;
-  page(req, res, { title: `${l.title} · ${c.name}`, active: 'classes', body, head: raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}"><link rel="stylesheet" href="/css/schools.css?v=${VERSION}"><link rel="stylesheet" href="/css/library.css?v=${VERSION}">`), scripts: ['/js/schools.js'], back: `/class/${c.id}/progress`, backLabel: t('progress.gradebook.title') });
+  await page(req, res, { title: `${l.title} · ${c.name}`, active: 'classes', body, head: raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}"><link rel="stylesheet" href="/css/schools.css?v=${VERSION}"><link rel="stylesheet" href="/css/library.css?v=${VERSION}">`), scripts: ['/js/schools.js'], back: `/class/${c.id}/progress`, backLabel: t('progress.gradebook.title') });
   return true;
 }
 L.onStoryResults(readingResultsPage);

@@ -17,28 +17,28 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const HP = await import('../../server/services/hub-preview.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
-const boss = createUser({ username: 'HpvBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Preview Oak' }).school;
-const staff = n => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n, role: 'teacher' }).user.id);
-const teacher = staff('Ms Try'), other = staff('Mr Other');
-const cls = S.createClass(boss, oak.id, { name: 'Room 5P', teacherId: teacher.id }).class;
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada' }).user.id);
-S.addToClass(boss, cls.id, kid.id);
+const boss = await createUser({ username: 'HpvBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Preview Oak' })).school;
+const staff = async n => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n, role: 'teacher' })).user.id);
+const teacher = await staff('Ms Try'), other = await staff('Mr Other');
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 5P', teacherId: teacher.id })).class;
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada' })).user.id);
+await S.addToClass(boss, cls.id, kid.id);
 const was = { homeroom: config.homeroom, homeroomUsers: config.homeroomUsers, on: config.hubWindows, users: config.hubWindowsUsers };
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher, other].map(u => u.username.toLowerCase()), hubWindows: true, hubWindowsUsers: [] });
 
 // a published game anyone may open
-const g0 = games.createGame(boss.id, { title: 'Try Me', source: 'studio' });
-const v0 = games.addVersion(g0.id, '<!doctype html><html><body><canvas></canvas><script>BRB.ready && BRB.ready();</script></body></html>', { createdBy: boss.id, safetyStatus: 'pass' });
-q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v0.id, v0.id, g0.id);
-const game = games.getGame(g0.id);
+const g0 = await games.createGame(boss.id, { title: 'Try Me', source: 'studio' });
+const v0 = await games.addVersion(g0.id, '<!doctype html><html><body><canvas></canvas><script>BRB.ready && BRB.ready();</script></body></html>', { createdBy: boss.id, safetyStatus: 'pass' });
+await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v0.id, v0.id, g0.id);
+const game = await games.getGame(g0.id);
 
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 let server, BASE;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); BASE = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { Object.assign(config, { homeroom: was.homeroom, homeroomUsers: was.homeroomUsers, hubWindows: was.on, hubWindowsUsers: was.users }); server.closeAllConnections(); server.close(); });
@@ -47,7 +47,7 @@ const pageData = text => { const m = /<script[^>]*id="page-data"[^>]*>([\s\S]*?)
 const initOf = text => { const m = /window\.__BRB_INIT__=(\{[\s\S]*?\});<\/script>/.exec(text); return m ? JSON.parse(m[1]) : null; };
 /** The play page as who sees it, and its frame's INIT. */
 async function play(who, qs) {
-  const headers = who ? { cookie: cookieOf(who.id) } : {};
+  const headers = who ? { cookie: await cookieOf(who.id) } : {};
   const r = await fetch(`${BASE}/play/${game.slug}${qs}`, { headers, redirect: 'manual' });
   assert.equal(r.status, 200, qs);
   const text = await r.text(), d = pageData(text);
@@ -56,12 +56,12 @@ async function play(who, qs) {
   return { d, init: initOf(await f.text()) };
 }
 /** A write as if from a page at `from` (its address in Referer, as the browser sends it: Referrer-Policy same-origin). */
-const write = (who, path, from, body = {}, method = 'POST') => fetch(BASE + path, {
-  method, headers: { cookie: cookieOf(who.id), 'content-type': 'application/json', origin: BASE, ...(from ? { referer: BASE + from } : {}) }, body: method === 'GET' ? undefined : JSON.stringify(body),
+const write = async (who, path, from, body = {}, method = 'POST') => fetch(BASE + path, {
+  method, headers: { cookie: await cookieOf(who.id), 'content-type': 'application/json', origin: BASE, ...(from ? { referer: BASE + from } : {}) }, body: method === 'GET' ? undefined : JSON.stringify(body),
 });
 
 test('the preview (?hpv=1): canSave false on the page and in the frame, nothing to load; the teacher keeps their own path', async () => {
-  games.putSave(game.id, teacher.id, { level: '3' });
+  await games.putSave(game.id, teacher.id, { level: '3' });
   const { d, init } = await play(teacher, '?in=hr&hpv=1');
   assert.equal(d.canSave, false); assert.equal(d.hubPreview, 'preview');
   assert.equal(init.canSave, false); assert.deepEqual(init.save, {}, 'the teacher\'s own save is not even read');
@@ -103,7 +103,7 @@ test('ignored for a student, a signed-out player and with HUB_WINDOWS off (or no
 
 test('the server refuses a preview page\'s writes, and only those', async () => {
   const pv = `/play/${game.slug}?in=hr&hpv=1`, as = `/play/${game.slug}?in=hr&hras=1&hrc=${cls.id}`;
-  games.putSave(game.id, teacher.id, { level: '3' });
+  await games.putSave(game.id, teacher.id, { level: '3' });
   for (const from of [pv, as]) {
     for (const [path, body] of [[`/api/games/${game.id}/save`, { data: { level: '9' } }], [`/api/games/${game.id}/score`, { score: 10 }], [`/api/games/${game.id}/play`, {}], [`/api/games/${game.id}/poll`, { item: 'a', choice: 0 }], [`/api/games/${game.id}/sets`, { items: [] }], ['/api/progress/cl1/st1/game', { event: 'start' }], ['/api/courses/some-course/step-1/complete', {}]]) {
       const r = await write(teacher, path, from, body);
@@ -113,13 +113,13 @@ test('the server refuses a preview page\'s writes, and only those', async () => 
     const del = await write(teacher, `/api/games/${game.id}/sets/S_abcdefgh`, from, {}, 'DELETE');
     assert.equal(del.status, 403, 'deleting a set');
   }
-  assert.deepEqual(games.getSave(game.id, teacher.id), { level: '3' }, 'the save is untouched');
+  assert.deepEqual(await games.getSave(game.id, teacher.id), { level: '3' }, 'the save is untouched');
   // reading goes on (its own save, its sets), and the same writes from anywhere else
   assert.equal((await write(teacher, `/api/games/${game.id}/save`, pv, null, 'GET')).status, 200);
   assert.equal((await write(teacher, `/api/games/${game.id}/save`, `/play/${game.slug}?in=hr`, { data: { level: '4' } })).status, 200, 'the plain Hub layer saves as before');
   assert.equal((await write(teacher, `/api/games/${game.id}/save`, null, { data: { level: '5' } })).status, 200, 'no address');
   assert.equal((await write(teacher, `/api/games/${game.id}/save`, `/class/${cls.id}/hub?hpv=1`, { data: { level: '6' } })).status, 200, 'not a play page');
-  assert.deepEqual(games.getSave(game.id, teacher.id), { level: '6' });
+  assert.deepEqual(await games.getSave(game.id, teacher.id), { level: '6' });
   // a student (or anyone the preview is not for) is never refused by it
   assert.equal((await write(kid, `/api/games/${game.id}/save`, pv, { data: { k: '1' } })).status, 200, 'a student: hpv ignored');
   assert.equal((await write(kid, `/api/games/${game.id}/save`, as, { data: { k: '2' } })).status, 200, 'a student: hras ignored');

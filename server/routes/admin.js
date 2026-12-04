@@ -61,12 +61,14 @@ async function queueTab(req) {
   // What the builder asked for: approving applies exactly this audience (never more).
   const audience = (a, classes) => (a === 'class' ? `🎒 ${classes.length ? classes.join(', ') : 'their classes (none live right now)'}` : a === 'school' ? '🏫 the school' : a === 'family' ? '🏠 their family (the grown-up and their linked children)' : '🌍 everyone');
   return html`<p class="small muted">Every game must be approved here before strangers can find or play it (home, search, explore, the sitemap and /g pages). Approving tells the builder in their Oomba team inbox; so does sending it back.</p>
-  <div class="stack">${items.map(({ game: g, version: v, isUpdate, liveNumber, liveFor, safety, review, audience: aud, classes }) => {
+  <div class="stack">${await Promise.all(items.map(async (
+    { game: g, version: v, isUpdate, liveNumber, liveFor, safety, review, audience: aud, classes }
+  ) => {
     const token = signToken({ v: v.id, g: g.id, u: req.user.id, p: 1 }, 3600);
     const issues = safety.issues || [];
     return html`<article class="panel reviewcard" aria-label="Review ${g.title}">
       <div class="rc-head">
-        <div class="rc-cover">${coverArt(g)}</div>
+        <div class="rc-cover">${await coverArt(g)}</div>
         <div class="rc-info">
           <h2>${g.title}</h2>
           <p class="muted small">by ${g.owner_type === 'grownup' ? html`${g.owner_display} <span class="chip-s">${ico('🧑', { size: 18 })} Grown-up builder</span>` : html`<a href="/u/${g.owner_name}">${g.owner_display}</a>`} (@${g.owner_name}) · version ${v.number} · ${fmtNum(Math.round((v.size || 0) / 1024))} KB · sent ${when(g.updated_at)}</p>
@@ -96,15 +98,15 @@ async function queueTab(req) {
         </div>
       </div>
     </article>`;
-  })}</div>`;
+  }))}</div>`;
 }
 
 async function reportsTab() {
   const list = await mod.reportedGames();
   if (!list.length) return emptyState({ emoji: '🌈', title: 'No reported games', text: 'Games with open reports, hidden games and suspended games show up here.' });
-  return html`<div class="stack">${list.map(g => html`<article class="panel reportcard">
+  return html`<div class="stack">${await Promise.all(list.map(async g => html`<article class="panel reportcard">
     <div class="row" style="align-items:flex-start">
-      <div class="rc-cover small">${coverArt(g)}</div>
+      <div class="rc-cover small">${await coverArt(g)}</div>
       <div style="flex:1;min-width:200px">
         <h2 style="margin:0"><a href="/g/${g.slug}">${g.title}</a></h2>
         <p class="small muted" style="margin:0">by @${g.owner_name}${g.owner_type === 'grownup' ? ' (grown-up builder)' : ''} · ${statusLabel(g, tEn)}${g.hidden_reason ? ` (hidden by ${g.hidden_reason})` : ''}</p>
@@ -117,7 +119,7 @@ async function reportsTab() {
       ${g.open_reports || g.hidden_reason ? html`<button class="btn" type="button" data-act="restore" data-id="${g.id}">${ico('↩️', { size: 18 })} Restore &amp; dismiss reports</button>` : ''}
       ${g.status === 'suspended' ? html`<button class="btn" type="button" data-act="unsuspend" data-id="${g.id}">▶️ Unsuspend</button>` : html`<button class="btn btn-danger" type="button" data-act="suspend" data-id="${g.id}">${ico('⛔', { size: 18 })} Suspend game</button>`}
     </div>
-  </article>`)}</div>`;
+  </article>`))}</div>`;
 }
 
 async function chatTab() {
@@ -142,8 +144,8 @@ async function chatTab() {
 
 /** Children's Reports on a grown-up's link request or link (services/family.js). The report itself already ended the
  *  link; here the admin looks at the grown-up account, bans it if needed, and marks the report done. */
-function linksTab() {
-  const list = family.openReports();
+async function linksTab() {
+  const list = await family.openReports();
   if (!list.length) return emptyState({ emoji: '🧑‍🧒', title: 'No link reports', text: 'When a child reports a grown-up who asked to link to their account, it shows up here. The report already ended any link.' });
   return html`<div class="stack">${list.map(r => html`<article class="panel">
     <p class="row small" style="gap:6px"><span class="chip-s bad">Reported</span>${r.parent_made ? html` <span class="chip-s warn">made account</span>` : ''} ${when(r.created_at)}</p>
@@ -159,8 +161,8 @@ function linksTab() {
  *  the questions in the set (classlive-results.js). The admin looks at the game (hide it from Reports if needed) or the
  *  host account, then marks it done. */
 const LIVE_REASON = { scary: 'Something scary', mean: 'Something mean', personal: 'Asks for personal information', other: 'Something else' };
-function liveTab() {
-  const list = liveR.openReports(100);
+async function liveTab() {
+  const list = await liveR.openReports(100);
   if (!list.length) return emptyState({ emoji: '📡', title: 'No live reports', text: 'When a player in a live class game presses Report, it shows up here (the reason only, never who reported).' });
   return html`<div class="stack">${list.map(r => { let items = []; try { items = JSON.parse(r.items || '[]'); } catch { items = []; }
     return html`<article class="panel">
@@ -174,8 +176,8 @@ const REQUEST_ROLE = { teacher: 'Teacher', leader: 'Principal / head', it: 'IT l
 /** "Set up my school" requests from /teachers (services/school-requests.js): open ones first, oldest on top, then the
  *  latest closed. "Create school" opens the usual Add a school form with the name filled in; adding it closes the
  *  request. The site sends no email: reply from your own mail. */
-function schoolRequestsTab() {
-  const { open, closed } = schoolRequests.queue();
+async function schoolRequestsTab() {
+  const { open, closed } = await schoolRequests.queue();
   const info = r => html`${r.school_slug && r.user_id ? html`<p class="small" style="margin:0 0 4px">${ico('✅', { size: 18 })} Signed up and already using it: <a href="/school/${r.school_slug}?tab=people">${r.linked_school}</a>${r.username ? html` · <bdi>@${r.username}</bdi>` : ''}</p>` : ''}<p class="small" style="margin:0">${r.contact_name ? html`<b>${r.contact_name}</b> · ` : ''}${REQUEST_ROLE[r.role] || r.role} · <a href="mailto:${r.email}" dir="ltr">${r.email}</a>${r.students ? html` · about ${int(r.students)} students` : ' · made on the sign-up'}${r.country ? html` · ${r.country}` : ''}${r.locale ? html` · page in <code>${r.locale}</code>` : ''}</p>`;
   const act = (r, what, label, cls = 'btn', confirm = '') => html`<form data-api="/api/admin/school-requests/${r.id}/${what}" data-reload ${confirm ? html`data-confirm="${confirm}"` : ''}><button class="${cls}" type="submit">${label}</button></form>`;
   const openList = open.length ? html`<div class="stack">${open.map(r => html`<article class="panel" aria-label="School request: ${r.school_name}">
@@ -198,8 +200,8 @@ function schoolRequestsTab() {
     </tbody></table></div>` : ''}`;
 }
 /** The Family row of the users tab: a child's family, or a grown-up's children, each with Break link. */
-function familyCell(u) {
-  const l = family.adminLinks(u.id);
+async function familyCell(u) {
+  const l = await family.adminLinks(u.id);
   const brk = (fid, cid, label) => html` <button class="btn btn-sm" type="button" data-act="unlinkfamily" data-id="${fid}" data-child="${cid}" data-name="${label}">Break link</button>`;
   const st = r => (r.status === 'pending' ? 'asked' : 'linked');
   const look = name => html`<a href="/admin?tab=users&amp;username=${encodeURIComponent(name)}">@${name}</a>`;
@@ -220,9 +222,9 @@ const SCHOOL_ROLE = { admin: 'School admin', teacher: 'Teacher', student: 'Stude
 const schoolLink = s => html`<a href="/school/${s.slug}?tab=people">${s.name}</a>`;
 /** The Schools row of the users tab: who owns the account (school accounts) and every active membership with its role.
  *  The platform admin can open every school page, so each school links to its People tab. */
-function schoolsCell(u) {
-  const owner = u.managed_school ? getSchool(u.managed_school) : null;
-  const list = schoolsOf(u.id);
+async function schoolsCell(u) {
+  const owner = u.managed_school ? await getSchool(u.managed_school) : null;
+  const list = await schoolsOf(u.id);
   if (!u.managed_school && !list.length) return 'none';
   return html`${u.managed_school ? html`<div>School account of ${owner ? schoolLink(owner) : 'a school that no longer exists'}</div>` : ''}
     ${list.map(s => html`<div>${schoolLink(s)} · ${SCHOOL_ROLE[s.role] || s.role}</div>`)}`;
@@ -251,14 +253,14 @@ async function userPanel(u, me) {
     <div class="row aacts uacts">${u.is_guest ? '' : html`<a class="btn btn-primary" href="/admin/messages/${encodeURIComponent(u.username)}">${ico('📬', { size: 18 })} Message</a>`}${u.account_type === 'grownup' ? '' : html`<a class="btn" href="/u/${u.username}">View profile</a>`}
       ${u.photo_at ? html`<button class="btn" type="button" data-act="unphoto" data-id="${u.id}" data-name="${u.username}">${ico('🖼️', { size: 18 })} Remove photo</button>` : ''}
       ${u.role === 'admin' ? '' : u.banned ? html`<button class="btn" type="button" data-act="unban" data-id="${u.id}" data-name="${u.username}">Unban</button>` : html`<button class="btn btn-danger" type="button" data-act="ban" data-id="${u.id}" data-name="${u.username}">${ico('⛔', { size: 18 })} Ban</button>`}
-      ${[null, 'billing'].includes(await adminDeleteRefusal(me, getUser(u.id))) ? html`<a class="btn btn-danger" href="/admin/users/${u.id}/delete" id="u-delete">${ico('🗑️', { size: 18 })} Delete account</a>` : ''}</div>
+      ${[null, 'billing'].includes(await adminDeleteRefusal(me, await getUser(u.id))) ? html`<a class="btn btn-danger" href="/admin/users/${u.id}/delete" id="u-delete">${ico('🗑️', { size: 18 })} Delete account</a>` : ''}</div>
     ${jumpNav([['u-details', 'Details'], u.is_guest ? null : ['u-activity', '📈 Activity'], games.length ? ['u-games', `Games (${games.length})`] : null, audits.length ? ['u-audit', 'Audit log'] : null])}
     <div class="tblwrap" id="u-details"><table class="tbl afacts" style="margin-top:12px"><tbody>
       <tr><th scope="row">Account type</th><td>${AU.TYPE_LABEL[await AU.accountTypeOf(u.id)]} · ${AU.METHOD_LABEL[await AU.signupMethod(u.id)]}</td></tr>
       <tr><th scope="row">Site role</th><td>${u.role}</td></tr>
-      <tr><th scope="row">Schools</th><td>${schoolsCell(u)}</td></tr>
-      <tr><th scope="row">Family</th><td>${familyCell(u)}</td></tr>
-      ${u.account_type === 'grownup' || isStaff(u) ? html`<tr><th scope="row">Billing tester</th><td><div class="famline"><span>${u.billing_tester ? 'yes: may check out while the Stripe key is a test key' : 'no'}</span>
+      <tr><th scope="row">Schools</th><td>${await schoolsCell(u)}</td></tr>
+      <tr><th scope="row">Family</th><td>${await familyCell(u)}</td></tr>
+      ${u.account_type === 'grownup' || (await isStaff(u)) ? html`<tr><th scope="row">Billing tester</th><td><div class="famline"><span>${u.billing_tester ? 'yes: may check out while the Stripe key is a test key' : 'no'}</span>
         <button class="btn btn-sm" type="button" data-act="tester" data-id="${u.id}" data-on="${u.billing_tester ? '0' : '1'}">${u.billing_tester ? 'Remove tester' : 'Make billing tester'}</button></div></td></tr>` : ''}
       <tr><th scope="row">Created</th><td>${new Date(u.created_at).toISOString().slice(0, 10)} (${timeAgo(u.created_at)})</td></tr>
       <tr><th scope="row">Last seen</th><td>${u.last_seen ? timeAgo(u.last_seen) : 'never'}</td></tr>
@@ -446,10 +448,10 @@ const welcomeForm = (w, s) => html`<details class="asection welcomefold" id="wel
     <div class="row"><button class="btn btn-primary" type="submit">Save</button></div>
   </form>${s.custom ? html`<form class="row" data-api="/api/admin/team/welcome" data-reload data-toast="Back to the default text." data-confirm="Replace your text with the default welcome?"><input type="hidden" name="audience" value="${w.audience}"><input type="hidden" name="reset" value="1">${s.on ? html`<input type="hidden" name="on" value="1">` : ''}<button class="btn btn-sm" type="submit">Use the default text</button></form>` : ''}</details>`;
 async function messagesTab(req) {
-  const threads = team.adminThreads();
-  const lim = team.announceLimits();
+  const threads = await team.adminThreads();
+  const lim = await team.announceLimits();
   const schools = await qa.all('SELECT id, name FROM schools WHERE archived_at IS NULL ORDER BY name COLLATE NOCASE LIMIT 500');
-  const recent = team.recentAnnouncements(10);
+  const recent = await team.recentAnnouncements(10);
   const unread = threads.reduce((a, th) => a + (th.unread || 0), 0);
   // Conversations first (what the tab's badge counts), then announcements, then the three automatic welcomes.
   return html`
@@ -472,7 +474,9 @@ async function messagesTab(req) {
   <section class="panel" aria-labelledby="wel-h">
     <h2 id="wel-h" style="margin-top:0">${ico('👋', { size: 28 })} Welcome messages for new people</h2>
     <p class="small muted">Sent automatically from “Oomba team ✓”, once per person for each kind of welcome, only to accounts up to ${team.WELCOME_DAYS} days old. <code>{name}</code> becomes their first name. Line breaks are kept. They can write back, and replies land in Conversations above.</p>
-    <div class="stack">${WELCOME_PANELS.map(w => welcomeForm(w, team.welcomeSettings(w.audience)))}</div>
+    <div class="stack">${await Promise.all(
+    WELCOME_PANELS.map(async w => welcomeForm(w, await team.welcomeSettings(w.audience)))
+  )}</div>
   </section>`;
 }
 
@@ -500,8 +504,8 @@ async function searchesTab(req) {
 }
 
 /** AI spending vs the caps (AI_DAILY_BUDGET_USD / AI_MONTHLY_BUDGET_USD). Admin pages are English-only. */
-function aiSpendPanel() {
-  const b = aiBudget.status(); const usd = n => '$' + n.toFixed(2);
+async function aiSpendPanel() {
+  const b = await aiBudget.status(); const usd = n => '$' + n.toFixed(2);
   const bar = (v, max) => html`<span class="ameter" aria-hidden="true"><i style="--p:${Math.min(100, max > 0 ? v / max * 100 : 0).toFixed(1)}%"></i></span>`;
   return html`<section class="panel aispend${b.ok ? '' : ' bad'}" aria-label="AI spending"><b>${ico('🤖', { size: 18 })} AI spending</b>
     <span class="aispend-i"><span>today ${usd(b.today)} of ${usd(b.daily)} (${b.todayCalls} calls)</span>${bar(b.today, b.daily)}</span><span class="aispend-sep" aria-hidden="true">·</span>
@@ -513,7 +517,7 @@ router.get('/admin', async (req, res) => {
   // The old New users tab is All users on its New view (?tab=newusers keeps working, with its ?range=).
   const tab = req.query.tab === 'newusers' ? 'people' : TABS.some(t => t[0] === req.query.tab) ? req.query.tab : 'queue';
   const c = await mod.counts();
-  const n = { queue: c.queue, reports: c.reports, chat: c.chat, links: family.openReportCount(), live: liveR.openReports(500).length, schoolreq: schoolRequests.openCount(), searches: await webSearch.flaggedCount(), messages: team.adminUnread() };
+  const n = { queue: c.queue, reports: c.reports, chat: c.chat, links: await family.openReportCount(), live: (await liveR.openReports(500)).length, schoolreq: await schoolRequests.openCount(), searches: await webSearch.flaggedCount(), messages: await team.adminUnread() };
   const content = await {
     queue: queueTab, reports: reportsTab, chat: chatTab, links: linksTab, live: liveTab, schoolreq: schoolRequestsTab, people: peopleTab, users: usersTab, messages: messagesTab, searches: searchesTab, audit: auditTab }[tab](req); // db-async: awaited: every tab is awaited here
   const tabInfo = TABS.find(t => t[0] === tab);
@@ -521,7 +525,7 @@ router.get('/admin', async (req, res) => {
   const tabLink = ([k, e, l]) => html`<a href="/admin?tab=${k}" ${k === tab ? raw('aria-current="page"') : ''}><span aria-hidden="true">${e}</span>&nbsp;${l}${n[k] ? html`&nbsp;<span class="badge">${n[k]}</span>` : ''}</a>`;
   const body = html`
   <div class="ahead"><div class="pagehead adminhead"><h1>${ico('🛡️', { size: 36 })} Admin</h1><div class="row ashort"><a class="btn${c.queue ? ' btn-hot' : ''}" href="/admin?tab=queue" aria-label="Review queue: ${c.queue} game${c.queue === 1 ? '' : 's'} waiting">${ico('⏳', { size: 18 })} Review${c.queue ? html`&nbsp;<span class="badge">${c.queue}</span>` : ''}</a><a class="btn" href="/admin/stats">${ico('📊', { size: 18 })} Stats</a><a class="btn" href="/admin/schools">${ico('🏫', { size: 18 })} Schools${n.schoolreq ? html`&nbsp;<span class="badge" aria-label="${n.schoolreq} school request${n.schoolreq === 1 ? '' : 's'} waiting">${n.schoolreq}</span>` : ''}</a><a class="btn" href="/admin/billing">${ico('💳', { size: 18 })} Billing</a><a class="btn" href="/admin/emails">${ico('📧', { size: 18 })} Emails</a><a class="btn" href="/admin/voices">${ico('🔊', { size: 18 })} Voices</a></div></div>
-  ${aiSpendPanel()}
+  ${await aiSpendPanel()}
   <nav class="tabs adminnav" aria-label="Admin sections">
     <input type="checkbox" id="adminnav-t" class="adminnav-t" aria-controls="adminnav-groups">
     <label for="adminnav-t" class="adminnav-sum"><span class="adminnav-cur"><span aria-hidden="true">${tabInfo[1]}</span>&nbsp;${tabInfo[2]}</span><span class="adminnav-all">All sections${waiting ? html`&nbsp;<span class="badge" aria-label="${waiting} waiting in all sections">${waiting}</span>` : ''}</span></label>
@@ -529,7 +533,7 @@ router.get('/admin', async (req, res) => {
   </nav></div>
   ${content}
   ${jsonData('page-data', { tab })}`;
-  page(req, res, { title: 'Admin', active: 'me', body, bodyClass: ADMIN_BODY, head: html`${COMMUNITY_CSS}${tab === 'people' || tab === 'users' ? raw('<link rel="stylesheet" href="/css/stats.css">') : ''}${ADMIN_CSS}`, scripts: tab === 'users' ? ['/js/admin.js', '/js/admin-stats.js'] : ['/js/admin.js'], back: '/me', backLabel: 'Me' });
+  await page(req, res, { title: 'Admin', active: 'me', body, bodyClass: ADMIN_BODY, head: html`${COMMUNITY_CSS}${tab === 'people' || tab === 'users' ? raw('<link rel="stylesheet" href="/css/stats.css">') : ''}${ADMIN_CSS}`, scripts: tab === 'users' ? ['/js/admin.js', '/js/admin-stats.js'] : ['/js/admin.js'], back: '/me', backLabel: 'Me' });
 });
 
 // ---- All users as CSV (the same filters and order as the tab, up to services/admin-users.js CSV_MAX rows). Audited.
@@ -537,7 +541,7 @@ router.get('/admin', async (req, res) => {
 async function usersCsv(req, res) {
   const f = peopleQuery(req.path === '/admin/new-users.csv' ? { query: { ...req.query, tab: 'newusers' } } : req);
   const { page, ...filters } = f;
-  audit(req.user.id, 'admin.export_users', '', Object.fromEntries(Object.entries(filters).filter(([k, v]) => v !== AA.DEFAULTS[k])));
+  await audit(req.user.id, 'admin.export_users', '', Object.fromEntries(Object.entries(filters).filter(([k, v]) => v !== AA.DEFAULTS[k])));
   const name = `oomba-users-${f.from || f.to ? `${f.from || 'start'}-to-${f.to || 'today'}` : f.joined}-${new Date().toISOString().slice(0, 10)}.csv`;
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' });
   res.send(await AA.usersCsv(filters));
@@ -547,28 +551,28 @@ router.get('/admin/new-users.csv', usersCsv);
 
 // ---- One conversation with the Oomba team (an admin writes as the team).
 router.get('/admin/messages/:username', async (req, res) => {
-  const u = getUserByName(req.params.username);
+  const u = await getUserByName(req.params.username);
   if (!u || u.is_guest || u.username === OFFICIAL) return res.status(404).send('Not found');
-  team.markReadByTeam(u);
-  const msgs = team.adminThread(u);
-  const can = team.canMessage(u);
-  const tu = team.teamUser();
+  await team.markReadByTeam(u);
+  const msgs = await team.adminThread(u);
+  const can = await team.canMessage(u);
+  const tu = await team.teamUser();
   const type = await AU.accountTypeOf(u.id);
-  const line = m => {
+  const line = async m => {
     const fromTeam = m.from_id === tu.id;
-    return html`<li class="msg ${fromTeam ? 'mine' : 'theirs'} ${m.kind}"><div class="bubble" dir="auto">${chat.present(m, u, tEn).body}</div>
+    return html`<li class="msg ${fromTeam ? 'mine' : 'theirs'} ${m.kind}"><div class="bubble" dir="auto">${(await chat.present(m, u, tEn)).body}</div>
       <span class="when small muted">${fromTeam ? (m.kind === 'notice' ? 'automatic notice' : m.kind === 'announce' ? `announcement by @${m.admin_name || '?'}` : m.admin_name ? `@${m.admin_name}` : 'automatic welcome') : `@${u.username}`} · ${when(m.created_at)}${m.status === 'unsent' ? ' · unsent (they no longer see it)' : m.status !== 'ok' ? ' · hidden' : ''}</span>${fromTeam && m.kind === 'team' && m.status === 'ok' ? html`<form class="unsend" data-api="/api/admin/team/messages/${m.id}/unsend" data-reload data-toast="Unsent." data-confirm="Unsend this message? It disappears from their inbox (and their grown-up's copy)."><button class="btn btn-sm" type="submit">${ico('↩️', { size: 18 })} Unsend</button></form>` : ''}</li>`;
   };
   const body = html`
   <div class="pagehead"><h1>${ico('📬', { size: 36 })} ${u.display_name} <span class="muted small">@${u.username}</span></h1><div class="row"><a class="btn" href="/admin?tab=users&amp;username=${encodeURIComponent(u.username)}">${ico('👤', { size: 18 })} User details</a></div></div>
   <p class="small">${AU.TYPE_LABEL[type]}${u.banned ? ' · banned' : ''}. They see these messages as from <b>Oomba team ✓</b>, in their inbox (<code>/chat/${OFFICIAL}</code>).</p>
   ${can.ok && can.child ? html`<p class="notice warn small">${ico('👀', { size: 18 })} This is a child. Everything you send here, and everything they reply, is written to the audit log with its text${can.guardians.length ? html` and copied to ${can.guardians.map(g => `@${g.username}`).join(', ')}` : html`. They have no linked grown-up or school admin, so no copy goes to anyone: keep it to Oomba matters, never ask for personal details`}.</p>` : ''}
-  <section class="panel"><ol class="plain adminthread" aria-label="Conversation">${msgs.length ? msgs.map(line) : html`<li class="muted">No messages yet.</li>`}</ol></section>
+  <section class="panel"><ol class="plain adminthread" aria-label="Conversation">${msgs.length ? await Promise.all(msgs.map(line)) : html`<li class="muted">No messages yet.</li>`}</ol></section>
   ${can.ok ? html`<form class="panel stack" id="dm" data-id="${u.id}" novalidate>
       <div class="field"><label for="dm-text">Message as the Oomba team</label><textarea class="input" id="dm-text" name="text" maxlength="${team.MAX_TEAM_LEN}" rows="3"></textarea></div>
       <div class="row"><button class="btn btn-primary" type="submit">Send</button></div></form>`
     : html`<p class="notice warn">${can.error}</p>`}`;
-  page(req, res, { title: `Messages: ${u.username}`, active: 'me', body, bodyClass: ADMIN_BODY, head: html`${COMMUNITY_CSS}${ADMIN_CSS}`, scripts: ['/js/admin.js'], back: '/admin?tab=messages', backLabel: 'Team inbox' });
+  await page(req, res, { title: `Messages: ${u.username}`, active: 'me', body, bodyClass: ADMIN_BODY, head: html`${COMMUNITY_CSS}${ADMIN_CSS}`, scripts: ['/js/admin.js'], back: '/admin?tab=messages', backLabel: 'Team inbox' });
 });
 
 // ---- Stats dashboard ----
@@ -704,10 +708,10 @@ router.get('/admin/users/:id/delete', async (req, res) => {
       <div class="row"><button class="btn btn-danger" type="submit">${ico('🗑️', { size: 18 })} Delete this account</button> <a class="btn" href="/admin?tab=users&username=${encodeURIComponent(u.username)}">Cancel</a></div>
     </form>`}
   </section>`;
-  page(req, res, { title: 'Delete account', active: 'me', body, bodyClass: ADMIN_BODY, head: ADMIN_CSS, back: `/admin?tab=users&username=${encodeURIComponent(u.username)}`, backLabel: 'User' });
+  await page(req, res, { title: 'Delete account', active: 'me', body, bodyClass: ADMIN_BODY, head: ADMIN_CSS, back: `/admin?tab=users&username=${encodeURIComponent(u.username)}`, backLabel: 'User' });
 });
 router.post('/api/admin/users/:id/delete', rateLimit('admin-delete', 30, 600e3), async (req, res) => {
-  const u = getUser(req.params.id);
+  const u = await getUser(req.params.id);
   if (!u) return res.status(404).json({ error: DELETE_REFUSED.notFound });
   if (String((req.body || {}).confirm || '').trim().toLowerCase() !== u.username.toLowerCase()) return res.status(400).json({ field: 'confirm', error: 'Type the username exactly as shown.' });
   const r = await adminDeleteAccount(req.user, u.id);
@@ -744,7 +748,7 @@ router.get('/admin/stats', async (req, res) => {
   ${k.ai.ok ? '' : html`<p class="notice warn">The AI ${k.ai.reason} cap is reached: the Builder is using the offline builder until it resets.</p>`}
   ${activeSection(act)}
   ${costSection(cost)}
-  ${funnelSection(funnel.weekly())}
+  ${funnelSection(await funnel.weekly())}
 
   <h2 class="stats-h" id="st-days">Last ${days} days</h2>
   <div class="charts">
@@ -792,7 +796,7 @@ router.get('/admin/stats', async (req, res) => {
       <p class="small muted">${int(k.users.guests)} guest players in total, +${int(k.users.guestsWeek)} this week. ${int(k.users.banned)} banned.</p>
     </section>
   </div>`;
-  page(req, res, { title: 'Stats', active: 'me', body, bodyClass: ADMIN_BODY, head: html`${raw('<link rel="stylesheet" href="/css/community.css"><link rel="stylesheet" href="/css/stats.css">')}${ADMIN_CSS}`, scripts: ['/js/admin-stats.js', '/js/admin.js'], back: '/admin', backLabel: 'Admin' });
+  await page(req, res, { title: 'Stats', active: 'me', body, bodyClass: ADMIN_BODY, head: html`${raw('<link rel="stylesheet" href="/css/community.css"><link rel="stylesheet" href="/css/stats.css">')}${ADMIN_CSS}`, scripts: ['/js/admin-stats.js', '/js/admin.js'], back: '/admin', backLabel: 'Admin' });
 });
 
 // ---- Billing (read-only, chunk 4): subscriptions with their flags, recent webhook events and failures, unlinked
@@ -812,7 +816,7 @@ async function ownerCell(r) {
     const o = await qa.get('SELECT username FROM users WHERE id=?', r.owner_id);
     return o ? html`Teacher <a href="/admin?tab=users&amp;username=${encodeURIComponent(o.username)}">@${o.username}</a>` : html`Teacher ${r.owner_id} (gone)`;
   }
-  const sc = getSchool(r.owner_id);
+  const sc = await getSchool(r.owner_id);
   return sc ? html`School <a href="/school/${sc.slug}">${sc.name}</a>` : html`${r.owner_kind} ${r.owner_id}`;
 }
 /** The Teacher plan on /admin/billing (services/teacher-plan.js): teachers' own plans and schools' teacher seats, their
@@ -820,7 +824,7 @@ async function ownerCell(r) {
 async function teacherSection(lm) {
   const rows = await qa.all("SELECT * FROM billing_subscriptions WHERE livemode=? AND plan='teacher' ORDER BY COALESCE(trial_end, current_period_end) DESC LIMIT 300", lm);
   const legacy = await qa.all("SELECT * FROM billing_subscriptions WHERE livemode=? AND plan='school' AND status NOT IN ('canceled','incomplete_expired') ORDER BY current_period_end", lm);
-  const st = teacherPlan.trialStats();
+  const st = await teacherPlan.trialStats();
   const count = s => rows.filter(r => r.status === s).length;
   const rate = st.converted + st.ended ? Math.round((st.converted / (st.converted + st.ended)) * 100) : null;
   return html`<section class="panel" id="teachers"><h2>Teacher plans</h2>
@@ -847,7 +851,7 @@ async function teacherSection(lm) {
  *  and the grant form (a grown-up's username, or a linked child's, names the family). Refunds are made in Stripe: the
  *  webhook takes back what is left. */
 async function sparkSection() {
-  const tot = sparks.totals(), list = sparks.recentPacks(50);
+  const tot = await sparks.totals(), list = await sparks.recentPacks(50);
   const famOf = async fid => await qa.get('SELECT u.username FROM families f JOIN users u ON u.id=f.owner_id WHERE f.id=?', fid);
   return html`<section class="panel" id="sparks"><h2>${ico('⚡', { size: 28 })} Spark Packs</h2>
     <p class="small">This month: <b>${int(tot.sold)}</b> pack${tot.sold === 1 ? '' : 's'} paid · <b>$${((tot.cents || 0) / 100).toFixed(2)}</b> · <b>${int(tot.left)}</b> messages left in usable packs.</p>
@@ -900,10 +904,10 @@ router.get('/admin/billing', async (req, res) => {
   const orphaned = await qa.all('SELECT * FROM billing_subscriptions WHERE livemode=? AND orphaned_at IS NOT NULL ORDER BY orphaned_at DESC LIMIT 50', lm);
   const open = (await qa.get('SELECT COUNT(*) n FROM billing_checkouts WHERE livemode=?', lm)).n;
   const tax = stripe.lastTaxReadiness();
-  const families = billing.entitledOwnerCount('family');
-  const teachers = billing.entitledOwnerCount('teacher');
-  const schools = billing.entitledOwnerCount('school');
-  const requests = schoolBilling.openRequests();
+  const families = await billing.entitledOwnerCount('family');
+  const teachers = await billing.entitledOwnerCount('teacher');
+  const schools = await billing.entitledOwnerCount('school');
+  const requests = await schoolBilling.openRequests();
   const unpaid = (await qa.all("SELECT * FROM billing_subscriptions WHERE livemode=? AND owner_kind='school' AND collection_method='send_invoice' AND open_invoices IS NOT NULL AND open_invoices != '[]' ORDER BY updated_at DESC", lm))
     .flatMap(r => schoolBilling.openInvoicesOf(r).map(i => ({ ...i, row: r })));
   const sel = (name, value, opts) => html`<label class="sr-only" for="f-${name}">${name}</label><select class="input" id="f-${name}" name="${name}">${opts.map(([v, l]) => html`<option value="${v}" ${v === value ? raw('selected') : ''}>${l}</option>`)}</select>`;
@@ -921,7 +925,7 @@ router.get('/admin/billing', async (req, res) => {
     ${tile('⚠️ Flagged', int((await qa.get('SELECT COUNT(*) n FROM billing_subscriptions WHERE livemode=? AND flag IS NOT NULL', lm)).n), html`<a href="/admin/billing?flag=any">Show</a>`)}
     ${tile('📨 Event problems', int(problems.length), 'unlinked, other mode or version, failed')}
   </div>
-  ${jumpNav([['ready', 'Go-live checks', ready.total - ready.ready, 'need'], ['requests', 'Invoice requests', requests.length, 'need'], ['unpaid', 'Unpaid', unpaid.length, 'need'], ['teachers', 'Teacher plans', (await qa.get("SELECT COUNT(*) n FROM billing_subscriptions WHERE livemode=? AND plan='teacher'", lm)).n, 'info'], ['b-subs', 'Subscriptions', subs.length, 'info'], ['sparks', 'Spark Packs', sparks.recentPacks(50).length, 'info'], ['b-problems', 'Event problems', problems.length, 'need'], ['b-webhooks', 'Webhooks', events.length, 'info']])}
+  ${jumpNav([['ready', 'Go-live checks', ready.total - ready.ready, 'need'], ['requests', 'Invoice requests', requests.length, 'need'], ['unpaid', 'Unpaid', unpaid.length, 'need'], ['teachers', 'Teacher plans', (await qa.get("SELECT COUNT(*) n FROM billing_subscriptions WHERE livemode=? AND plan='teacher'", lm)).n, 'info'], ['b-subs', 'Subscriptions', subs.length, 'info'], ['sparks', 'Spark Packs', (await sparks.recentPacks(50)).length, 'info'], ['b-problems', 'Event problems', problems.length, 'need'], ['b-webhooks', 'Webhooks', events.length, 'info']])}
   ${readyPanel(ready)}
   <section class="panel" id="requests"><h2>School invoice requests</h2>
     ${requests.length ? html`<div class="stack">${requests.map(r => html`<div class="panel" style="margin:0">
@@ -982,13 +986,13 @@ router.get('/admin/billing', async (req, res) => {
       ${events.map(e => html`<tr><td data-label="When">${when(e.received_at)}</td><td class="at"><code>${e.type}</code></td><td data-label="Mode">${e.livemode ? 'live' : 'test'}</td><td data-label="Result">${e.result || 'not finished'}</td><td data-label="Subscription" class="full">${e.stripe_subscription_id || '–'}</td></tr>`)}
     </tbody></table></div>` : html`<p class="muted">No webhook events yet.</p>`}
   </section>`;
-  page(req, res, { title: 'Billing', active: 'me', body, bodyClass: ADMIN_BODY, head: html`${raw('<link rel="stylesheet" href="/css/community.css"><link rel="stylesheet" href="/css/stats.css">')}${ADMIN_CSS}`, scripts: ['/js/admin.js'], back: '/admin', backLabel: 'Admin' });
+  await page(req, res, { title: 'Billing', active: 'me', body, bodyClass: ADMIN_BODY, head: html`${raw('<link rel="stylesheet" href="/css/community.css"><link rel="stylesheet" href="/css/stats.css">')}${ADMIN_CSS}`, scripts: ['/js/admin.js'], back: '/admin', backLabel: 'Admin' });
 });
 
 // ---- Emails (services/email.js, services/nudges.js; docs/decisions.md "Trial emails") ----
 const STEP_LABEL = { welcome: '#1 Welcome (at once)', class: '#2 Set up a class (day 2, skipped if they have one)', ideas: '#3 Three ideas (day 5)', ending: '#4 Trial ends in 3 days (day 11)', ended: '#5 Trial ended (day 14, not converted)', thanks: 'Thank-you (on conversion)' };
 /** Where the admin's test emails go: their own address (Google), else CONTACT_EMAIL, else EMAIL_REPLY_TO. */
-const testAddress = u => email.addressOf(u.id)?.email || email.normEmail(config.contactEmail) || email.normEmail(config.emailReplyTo.replace(/^.*<([^>]+)>.*$/, '$1'));
+const testAddress = async u => (await email.addressOf(u.id))?.email || email.normEmail(config.contactEmail) || email.normEmail(config.emailReplyTo.replace(/^.*<([^>]+)>.*$/, '$1'));
 const sampleTrial = () => ({ trial_start: Date.now(), trial_end: Date.now() + 14 * 864e5 });
 const sampleUser = u => ({ id: u.id, display_name: 'Alex Rivera', lang: 'en' });
 /** The CAN-SPAM / settings warning, for /admin/emails and /admin/billing. */
@@ -998,18 +1002,18 @@ const emailWarning = () => {
 };
 router.get('/admin/emails', async (req, res) => {
   const s = email.emailStatus();
-  const on = nudges.switchOn();
-  const c = email.logCounts();
-  const seq = nudges.sequenceCounts();
-  const log = email.recentLog(50);
-  const to = testAddress(req.user);
+  const on = await nudges.switchOn();
+  const c = await email.logCounts();
+  const seq = await nudges.sequenceCounts();
+  const log = await email.recentLog(50);
+  const to = await testAddress(req.user);
   const body = html`
   <div class="pagehead"><h1>${ico('📧', { size: 36 })} Emails</h1><span class="chip-s ${s.sending ? 'good' : 'warn'}">Sending: ${s.sending ? 'on' : 'off'}</span> <span class="chip-s ${on && s.nudges ? 'good' : 'warn'}">Trial emails: ${!on ? 'switched off' : s.nudges ? 'on' : 'waiting for settings'}</span></div>
   ${emailWarning()}
   <div class="kpis" style="margin-bottom:var(--s4)">
     ${tile('✅ Sent (30 days)', int(c.total.sent))}${tile('❌ Failed (30 days)', int(c.total.failed), '', c.total.failed ? 'bad' : '')}${tile('⏭️ Skipped (30 days)', int(c.total.skipped), 'no address, unsubscribed, not an adult')}
   </div>
-  ${alertsSection(s)}
+  ${await alertsSection(s)}
   <section class="panel" id="e-switch"><h2>Trial email sequence</h2>
     <p>${on ? 'On: due emails go out (checked every 15 minutes).' : 'Switched off: nothing is sent. Due emails wait, and any that would then be more than their allowed lateness are skipped.'}</p>
     <form data-api="/api/admin/emails/nudges" data-reload data-toast="${on ? 'Trial emails switched off.' : 'Trial emails switched on.'}" ${on ? raw('data-confirm="Stop sending trial emails?"') : ''}><input type="hidden" name="on" value="${on ? '0' : '1'}"><button class="btn ${on ? '' : 'btn-primary'}" type="submit">${on ? 'Switch off' : 'Switch on'}</button></form>
@@ -1039,14 +1043,14 @@ router.get('/admin/emails', async (req, res) => {
     </tbody></table></div>` : html`<p class="muted">Nothing sent yet.</p>`}
     <p class="small muted">Kept a year. Addresses are shortened here; bodies are never stored.</p>
   </section>`;
-  page(req, res, { title: 'Emails', active: 'me', body, bodyClass: ADMIN_BODY, head: html`${raw('<link rel="stylesheet" href="/css/community.css"><link rel="stylesheet" href="/css/stats.css">')}${ADMIN_CSS}`, scripts: ['/js/admin.js'], back: '/admin', backLabel: 'Admin' });
+  await page(req, res, { title: 'Emails', active: 'me', body, bodyClass: ADMIN_BODY, head: html`${raw('<link rel="stylesheet" href="/css/community.css"><link rel="stylesheet" href="/css/stats.css">')}${ADMIN_CSS}`, scripts: ['/js/admin.js'], back: '/admin', backLabel: 'Admin' });
 });
 // Admin alerts (services/admin-alerts.js; docs/decisions.md "Admin alerts by email"): one summary email every 10 minutes
 // at most to the platform admins when something needs them. Kinds, counts, public usernames and links only.
 const ALERT_STATUS = { sending: 'sending', retry: 'will retry', sent: 'sent', failed: 'failed', skipped: 'not sent' };
 const hm = t => new Date(t).toISOString().slice(11, 16);
-function alertsSection(s) {
-  const a = alerts.overview();
+async function alertsSection(s) {
+  const a = await alerts.overview();
   const state = a.killed ? 'Stopped by ADMIN_ALERTS=0 on the server: nothing is queued or sent, tests included.'
     : !a.on ? 'Switched off: nothing is queued or sent. Things that happen while it is off are not sent later.'
       : !s.sending ? 'Switched on, but sending is off (RESEND_API_KEY, EMAIL_ENABLED), so nothing is queued.'
@@ -1078,13 +1082,13 @@ router.get('/admin/emails/preview-alerts', (req, res) => {
   if (req.query.format === 'text') return res.type('text/plain; charset=utf-8').send(`Subject: ${m.subject}\n\n${m.text}`);
   res.type('html').send(m.html);
 });
-router.post('/api/admin/emails/admin-alerts', (req, res) => {
+router.post('/api/admin/emails/admin-alerts', async (req, res) => {
   const v = (req.body || {}).on;
-  res.json({ ok: true, on: alerts.setSwitch(req.user, v === true || v === '1') });
+  res.json({ ok: true, on: await alerts.setSwitch(req.user, v === true || v === '1') });
 });
-router.post('/api/admin/emails/admin-alerts/kind', (req, res) => {
+router.post('/api/admin/emails/admin-alerts/kind', async (req, res) => {
   const b = req.body || {};
-  const on = alerts.setKind(req.user, String(b.kind || ''), b.on === true || b.on === '1');
+  const on = await alerts.setKind(req.user, String(b.kind || ''), b.on === true || b.on === '1');
   if (on === null) return res.status(404).json({ error: 'No such kind of alert.' });
   res.json({ ok: true, on });
 });
@@ -1103,7 +1107,7 @@ const sampleDigest = () => ({ active: [
 ], quiet: [{ id: 'sample-c', name: 'Art' }] });
 const sampleSlot = () => { const p = { day: 1, hour: 7, zone: digest.FALLBACK_TZ }; return digest.slotFor(p); };
 async function digestSection(s, to) {
-  const on = digest.switchOn();
+  const on = await digest.switchOn();
   const c = await digest.sendCounts();
   const n = k => int(c.status[k] || 0);
   const why = Object.entries(c.reasons).map(([k, v]) => `${DIGEST_REASON[k] || k}: ${v}`).join(' · ');
@@ -1117,46 +1121,46 @@ async function digestSection(s, to) {
       <form data-api="/api/admin/emails/digest-test" data-toast="Test sent."><button class="btn btn-sm" type="submit" ${s.sending && to ? '' : raw('disabled')}>Send me a test</button></form></div>
   </section>`;
 }
-router.get('/admin/emails/preview-digest', (req, res) => {
-  const m = renderDigest(sampleUser(req.user), sampleDigest(), sampleSlot(), { firstName: 'Alex' });
+router.get('/admin/emails/preview-digest', async (req, res) => {
+  const m = await renderDigest(sampleUser(req.user), sampleDigest(), sampleSlot(), { firstName: 'Alex' });
   res.set('Cache-Control', 'no-store');
   if (req.query.format === 'text') return res.type('text/plain; charset=utf-8').send(`Subject: ${m.subject}\nPreview: ${m.preview}\n\n${m.text}`);
   res.type('html').send(m.html);
 });
-router.post('/api/admin/emails/digest', (req, res) => {
+router.post('/api/admin/emails/digest', async (req, res) => {
   const v = (req.body || {}).on;
-  res.json({ ok: true, on: digest.setSwitch(req.user, v === true || v === '1') });
+  res.json({ ok: true, on: await digest.setSwitch(req.user, v === true || v === '1') });
 });
 router.post('/api/admin/emails/digest-test', rateLimit('admin-email-test', 10, 10 * 60e3), async (req, res) => {
   if (!email.sendingOn()) return res.status(409).json({ error: 'Sending is off: set RESEND_API_KEY (and EMAIL_ENABLED not 0).' });
-  const to = testAddress(req.user);
+  const to = await testAddress(req.user);
   if (!to) return res.status(409).json({ error: 'No address to send to: sign in with Google, or set CONTACT_EMAIL.' });
-  const m = renderDigest(req.user, sampleDigest(), sampleSlot());
+  const m = await renderDigest(req.user, sampleDigest(), sampleSlot());
   const r = await email.send({ userId: req.user.id, template: 'class_digest', category: 'test', subject: `[Test] ${m.subject}`, html: m.html, text: m.text, to });
-  audit(req.user.id, 'admin.emails.test', 'class_digest', { status: r.status });
+  await audit(req.user.id, 'admin.emails.test', 'class_digest', { status: r.status });
   if (r.status !== 'sent') return res.status(502).json({ error: `Not sent (${r.reason || r.status}).` });
   res.json({ ok: true, toast: `Test sent to ${email.maskEmail(to)}.` });
 });
-router.get('/admin/emails/preview/:step', (req, res) => {
+router.get('/admin/emails/preview/:step', async (req, res) => {
   if (!nudges.TRIAL_STEPS.includes(req.params.step)) return res.status(404).type('text').send('No such email.');
-  const m = nudges.renderFor(req.params.step, sampleUser(req.user), sampleTrial());
+  const m = await nudges.renderFor(req.params.step, sampleUser(req.user), sampleTrial());
   res.set('Cache-Control', 'no-store');
   if (req.query.format === 'text') return res.type('text/plain; charset=utf-8').send(`Subject: ${m.subject}\nPreview: ${m.preview}\n\n${m.text}`);
   res.type('html').send(m.html);
 });
-router.post('/api/admin/emails/nudges', (req, res) => {
+router.post('/api/admin/emails/nudges', async (req, res) => {
   const v = (req.body || {}).on;
-  res.json({ ok: true, on: nudges.setSwitch(req.user, v === true || v === '1') });
+  res.json({ ok: true, on: await nudges.setSwitch(req.user, v === true || v === '1') });
 });
 router.post('/api/admin/emails/test', rateLimit('admin-email-test', 10, 10 * 60e3), async (req, res) => {
   const step = String((req.body || {}).step || '');
   if (!nudges.TRIAL_STEPS.includes(step)) return res.status(404).json({ error: 'No such email.' });
   if (!email.sendingOn()) return res.status(409).json({ error: 'Sending is off: set RESEND_API_KEY (and EMAIL_ENABLED not 0).' });
-  const to = testAddress(req.user);
+  const to = await testAddress(req.user);
   if (!to) return res.status(409).json({ error: 'No address to send to: sign in with Google, or set CONTACT_EMAIL.' });
-  const m = nudges.renderFor(step, req.user, sampleTrial());
+  const m = await nudges.renderFor(step, req.user, sampleTrial());
   const r = await email.send({ userId: req.user.id, template: `trial_${step}`, category: 'test', subject: `[Test] ${m.subject}`, html: m.html, text: m.text, to });
-  audit(req.user.id, 'admin.emails.test', step, { status: r.status });
+  await audit(req.user.id, 'admin.emails.test', step, { status: r.status });
   if (r.status !== 'sent') return res.status(502).json({ error: `Not sent (${r.reason || r.status}).` });
   res.json({ ok: true, toast: `Test sent to ${email.maskEmail(to)}.` });
 });
@@ -1173,32 +1177,32 @@ router.post('/api/admin/games/:id/reject', gameAct(async req => await mod.reject
 // The Oomba team writes to one person (services/team.js: a child's messages are copied to their grown-up and audited).
 router.post('/api/admin/users/:id/message', rateLimit('admin-dm', 30, 10 * 60e3), async (req, res) => {
   const u = await qa.get('SELECT * FROM users WHERE id=?', String(req.params.id));
-  const r = team.sendDirect(req.user, u, String((req.body || {}).text || ''));
+  const r = await team.sendDirect(req.user, u, String((req.body || {}).text || ''));
   res.status(r.ok ? 200 : r.code === 'missing' ? 404 : 400).json(r.ok ? { ok: true, copiedTo: r.copiedTo.map(g => g.username) } : { error: r.error, code: r.code });
 });
 // The automatic welcomes (team.js welcomeSettings / saveWelcome): audience 'kid' (the default), 'grownup' or 'teacher'.
-router.post('/api/admin/team/welcome', (req, res) => {
+router.post('/api/admin/team/welcome', async (req, res) => {
   const b = req.body || {};
-  const r = team.saveWelcome(req.user, { audience: b.audience === undefined ? 'kid' : String(b.audience), on: b.on === '1' || b.on === true || b.on === 'on', text: String(b.text || ''), reset: b.reset === '1' || b.reset === true });
+  const r = await team.saveWelcome(req.user, { audience: b.audience === undefined ? 'kid' : String(b.audience), on: b.on === '1' || b.on === true || b.on === 'on', text: String(b.text || ''), reset: b.reset === '1' || b.reset === true });
   res.status(r.ok ? 200 : 400).json(r.ok ? r : { error: r.error, code: r.code });
 });
 // Unsend a team message or an announcement (team.js unsendDirect / unsendAnnouncement).
-router.post('/api/admin/team/messages/:id/unsend', (req, res) => {
-  const r = team.unsendDirect(req.user, req.params.id);
+router.post('/api/admin/team/messages/:id/unsend', async (req, res) => {
+  const r = await team.unsendDirect(req.user, req.params.id);
   res.status(r.ok ? 200 : r.code === 'missing' ? 404 : 400).json(r.ok ? r : { error: r.error, code: r.code });
 });
-router.post('/api/admin/announcements/:id/unsend', (req, res) => {
-  const r = team.unsendAnnouncement(req.user, req.params.id);
+router.post('/api/admin/announcements/:id/unsend', async (req, res) => {
+  const r = await team.unsendAnnouncement(req.user, req.params.id);
   res.status(r.ok ? 200 : r.code === 'missing' ? 404 : 400).json(r.ok ? r : { error: r.error, code: r.code });
 });
 // Announcements: preview (how many people, and the confirm code), then send with that code. Limits live in team.js.
 const annInput = req => { const b = req.body || {}; return { audience: String(b.audience || ''), schoolId: String(b.schoolId || ''), text: String(b.text || ''), confirm: String(b.confirm || '') }; };
-router.post('/api/admin/announcements/preview', rateLimit('admin-ann', 30, 10 * 60e3), (req, res) => {
-  const r = team.previewAnnouncement(req.user, annInput(req));
+router.post('/api/admin/announcements/preview', rateLimit('admin-ann', 30, 10 * 60e3), async (req, res) => {
+  const r = await team.previewAnnouncement(req.user, annInput(req));
   res.status(r.ok ? 200 : 400).json(r.ok ? r : { error: r.error, code: r.code });
 });
-router.post('/api/admin/announcements', rateLimit('admin-ann', 30, 10 * 60e3), (req, res) => {
-  const r = team.sendAnnouncement(req.user, annInput(req));
+router.post('/api/admin/announcements', rateLimit('admin-ann', 30, 10 * 60e3), async (req, res) => {
+  const r = await team.sendAnnouncement(req.user, annInput(req));
   res.status(r.ok ? 200 : r.code === 'rate' || r.code === 'daily' ? 429 : 400).json(r.ok ? r : { error: r.error, code: r.code });
 });
 router.post('/api/admin/games/:id/restore', gameAct(async req => await mod.restoreGame(req.user, req.params.id)));
@@ -1215,7 +1219,7 @@ router.post('/api/admin/users/:id/photo/remove', async (req, res) => ((await pho
 router.post('/api/admin/users/:id/pause-made', async (req, res) => {
   const g = await qa.get('SELECT * FROM users WHERE id=?', String(req.params.id || ''));
   if (!g || g.account_type !== 'grownup') return res.status(404).json({ error: 'No grown-up with that id.' });
-  res.json({ ok: true, paused: family.pauseMade(req.user, g.id, mod.banUser) });
+  res.json({ ok: true, paused: await family.pauseMade(req.user, g.id, mod.banUser) });
 });
 router.post('/api/admin/users/:id/unban', async (req, res) => { const r = await mod.unbanUser(req.user, req.params.id); res.status(r.ok ? 200 : 400).json(r); });
 router.get('/api/admin/audit', async (req, res) => res.json({ rows: await mod.auditLog(200) }));
@@ -1224,32 +1228,32 @@ router.get('/api/admin/audit', async (req, res) => res.json({ rows: await mod.au
 // request's address (services/school-welcome.js: sign in with their own account, the checklist, how teachers start),
 // then the request is done. Nothing is made: the account and the school already exist.
 router.post('/api/admin/school-requests/:id/approve', async (req, res) => {
-  const r = schoolRequests.getRequest(req.params.id);
+  const r = await schoolRequests.getRequest(req.params.id);
   if (!r || r.status !== 'open' || !r.school_id || !r.user_id) return res.status(404).json({ error: 'That request is not waiting (or has no school yet: use Set up this school).' });
-  const s = getSchool(r.school_id), u = getUser(r.user_id);
+  const s = await getSchool(r.school_id), u = await getUser(r.user_id);
   if (!s || !u) return res.status(404).json({ error: 'That school or account is gone.' });
   let sent;
   try {
     sent = await sendSchoolWelcome(tFor(CODES.includes(r.locale) ? r.locale : 'en'), { user: u, email: r.email, name: r.contact_name || '', school: s.name, setUrl: null,
       schoolUrl: `${email.siteBase()}/school/${s.slug}`, loginUrl: `${email.siteBase()}/login` });
   } catch { sent = { status: 'failed', reason: 'error' }; }
-  schoolRequests.close(req.user, r.id, 'done', { schoolId: s.id });
-  audit(req.user.id, 'school.welcome_email', s.id, { user: u.id, status: sent.status, account: 'signup' });
+  await schoolRequests.close(req.user, r.id, 'done', { schoolId: s.id });
+  await audit(req.user.id, 'school.welcome_email', s.id, { user: u.id, status: sent.status, account: 'signup' });
   res.json({ ok: true, toast: sent.status === 'sent' ? `Welcome email sent to ${email.maskEmail(r.email)}.` : `Marked done, but the email was not sent (${sent.reason || sent.status}). Use Welcome email on the Schools list to try again.` });
 });
-router.post('/api/admin/school-requests/:id/:what', (req, res) => {
+router.post('/api/admin/school-requests/:id/:what', async (req, res) => {
   const { id, what } = req.params;
-  const ok = what === 'reopen' ? schoolRequests.reopen(req.user, id) : schoolRequests.close(req.user, id, what);
+  const ok = what === 'reopen' ? await schoolRequests.reopen(req.user, id) : await schoolRequests.close(req.user, id, what);
   return ok ? res.json({ ok: true }) : res.status(404).json({ error: 'That request is not waiting (or is gone).' });
 });
-router.post('/api/admin/live-reports/:id/resolve', (req, res) => (liveR.resolveReport(req.user, req.params.id) ? res.json({ ok: true }) : res.status(404).json({ error: 'Report not found.' })));
-router.post('/api/admin/link-reports/:id/resolve', (req, res) => (family.resolveReport(req.user, req.params.id) ? res.json({ ok: true }) : res.status(404).json({ error: 'Report not found.' })));
+router.post('/api/admin/live-reports/:id/resolve', async (req, res) => ((await liveR.resolveReport(req.user, req.params.id)) ? res.json({ ok: true }) : res.status(404).json({ error: 'Report not found.' })));
+router.post('/api/admin/link-reports/:id/resolve', async (req, res) => ((await family.resolveReport(req.user, req.params.id)) ? res.json({ ok: true }) : res.status(404).json({ error: 'Report not found.' })));
 router.post('/api/admin/link-reports/:id/ban', async (req, res) => {
-  const r = family.reportById(req.params.id); const fam = r && family.familyById(r.family_id);
+  const r = await family.reportById(req.params.id); const fam = r && (await family.familyById(r.family_id));
   if (!fam) return res.status(404).json({ error: 'Report not found.' });
   const out = await mod.banUser(req.user, fam.owner_id, `link report ${r.id}`);
   if (!out.ok) return res.status(400).json(out);
-  family.resolveReport(req.user, r.id);
+  await family.resolveReport(req.user, r.id);
   res.json({ ok: true });
 });
 // School plans (chunk 5): the owner turns an invoice request into a send_invoice subscription, closes one, or marks an
@@ -1270,8 +1274,8 @@ router.post('/api/admin/billing/requests/:id/invoice-subscription', async (req, 
     res.json({ ok: true });
   } catch (e) { billingTrouble(res, e); }
 });
-router.post('/api/admin/billing/requests/:id/close', (req, res) => {
-  const r = schoolBilling.closeRequest(req.user, req.params.id);
+router.post('/api/admin/billing/requests/:id/close', async (req, res) => {
+  const r = await schoolBilling.closeRequest(req.user, req.params.id);
   if (!r.ok) return requestFail(res, r);
   res.json({ ok: true });
 });
@@ -1284,18 +1288,18 @@ router.post('/api/admin/billing/invoices/:id/paid-by-check', async (req, res) =>
   } catch (e) { billingTrouble(res, e); }
 });
 // Spark Packs (services/sparks.js): the owner grants messages to a family or ends what is left of a pack. Audited.
-router.post('/api/admin/billing/sparks/grant', (req, res) => {
+router.post('/api/admin/billing/sparks/grant', async (req, res) => {
   const b = req.body || {};
-  const u = getUserByName(String(b.username || '').trim());
+  const u = await getUserByName(String(b.username || '').trim());
   if (!u) return res.status(404).json({ error: 'No account with that username.', field: 'username' });
-  const fam = family.familyOfOwner(u.id) || family.familyById(family.linkOf(u.id)?.family_id);
+  const fam = (await family.familyOfOwner(u.id)) || (await family.familyById((await family.linkOf(u.id))?.family_id));
   if (!fam) return res.status(404).json({ error: 'That account has no family (a grown-up, or a child linked to one).', field: 'username' });
-  const r = sparks.grant(req.user, fam.id, b.messages, String(b.note || ''));
+  const r = await sparks.grant(req.user, fam.id, b.messages, String(b.note || ''));
   if (!r.ok) return res.status(400).json({ error: r.code === 'badCount' ? `Between 1 and ${sparks.GRANT_MAX} messages.` : 'No such family.', field: 'messages' });
   res.json({ ok: true });
 });
-router.post('/api/admin/billing/sparks/:id/revoke', (req, res) => {
-  const r = sparks.revoke(req.user, req.params.id);
+router.post('/api/admin/billing/sparks/:id/revoke', async (req, res) => {
+  const r = await sparks.revoke(req.user, req.params.id);
   if (!r.ok) return res.status(404).json({ error: 'No active pack with that id.' });
   res.json({ ok: true });
 });
@@ -1303,10 +1307,10 @@ router.post('/api/admin/billing/sparks/:id/revoke', (req, res) => {
 router.post('/api/admin/users/:id/billing-tester', async (req, res) => {
   const u = await qa.get('SELECT id, username, account_type FROM users WHERE id=?', String(req.params.id));
   // Grown-ups (family plans) and school staff (school plans: only a school admin can pay).
-  if (!u || (u.account_type !== 'grownup' && !isStaff(u))) return res.status(404).json({ error: 'Only grown-up accounts and school staff can be billing testers.' });
+  if (!u || (u.account_type !== 'grownup' && !(await isStaff(u)))) return res.status(404).json({ error: 'Only grown-up accounts and school staff can be billing testers.' });
   const on = (req.body || {}).on === true || (req.body || {}).on === '1' ? 1 : 0;
   await qa.run('UPDATE users SET billing_tester=? WHERE id=?', on, u.id);
-  audit(req.user.id, 'admin.billing.tester', u.id, { username: u.username, on: !!on });
+  await audit(req.user.id, 'admin.billing.tester', u.id, { username: u.username, on: !!on });
   res.json({ ok: true });
 });
-router.post('/api/admin/family/:fid/children/:cid/unlink', (req, res) => (family.adminUnlink(req.user, req.params.fid, req.params.cid) ? res.json({ ok: true }) : res.status(404).json({ error: 'No such link.' })));
+router.post('/api/admin/family/:fid/children/:cid/unlink', async (req, res) => ((await family.adminUnlink(req.user, req.params.fid, req.params.cid)) ? res.json({ ok: true }) : res.status(404).json({ error: 'No such link.' })));

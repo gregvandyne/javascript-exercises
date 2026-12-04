@@ -22,7 +22,7 @@ const { doodle } = await import('../../server/live/doodle-core.js');
 const { billingOn } = await import('../../server/services/stripe.js');
 const { DoodleCore: C } = doodle();
 
-publish(official, liveHtml("live.on('event', () => {});"), { source: 'seed', slug: 'doodle-hoot', title: 'Doodle Hoot' });
+await publish(official, liveHtml("live.on('event', () => {});"), { source: 'seed', slug: 'doodle-hoot', title: 'Doodle Hoot' });
 Object.assign(DG.hooks, { pickMs: 400, revealMs: 150, holdMs: 120, graceMs: 300, waitMs: 500, gapMs: 40, typeGapMs: 40, drawMs: 20000, reloadMs: 80 });
 // (a long turn, so no hint lands between working out a guess and sending it; the hints test sets a short one)
 
@@ -78,21 +78,21 @@ test('the starter, the mode, its size and its place on the site', () => {
 test('who may host: a grown-up with billing off, a teacher; never a kid, a guest or a banned grown-up', async () => {
   reset();
   assert.equal(billingOn(), false, 'billing is off here');
-  const g = open(mum, { mode: 'doodle', starter: 'doodle:fr:2:1:60', audience: 'open', lang: 'fr' });
+  const g = await open(mum, { mode: 'doodle', starter: 'doodle:fr:2:1:60', audience: 'open', lang: 'fr' });
   assert.equal(g.mode, 'doodle'); assert.equal(g.quiz, false); assert.equal(g.items, null);
   assert.deepEqual([g.doodle.lang, g.doodle.lvl, g.doodle.rds, g.doodle.secs], ['fr', 2, 1, 60]);
   assert.equal(g.settings.maxPlayers, 16, 'a turns game holds 16 at most');
   assert.equal(g.teams.on, false, 'no teams');
-  LS.endSession(g.id);
-  const tch = open(teacher, { mode: 'doodle', audience: 'open', teams: { n: 3 } });
+  await LS.endSession(g.id);
+  const tch = await open(teacher, { mode: 'doodle', audience: 'open', teams: { n: 3 } });
   assert.equal(tch.doodle.id, DD.DEFAULT_ID); assert.equal(tch.teams.on, false);
-  LS.endSession(tch.id);
-  assert.equal(LS.createSession(kid, { mode: 'doodle', audience: 'open' }).code, 'notHost');
-  const guest = auth.createUser({ username: 'DoodleGuest', password: 'secret123' }); guest.is_guest = 1;
-  assert.equal(LS.createSession(guest, { mode: 'doodle', audience: 'open' }).code, 'notHost');
+  await LS.endSession(tch.id);
+  assert.equal((await LS.createSession(kid, { mode: 'doodle', audience: 'open' })).code, 'notHost');
+  const guest = await auth.createUser({ username: 'DoodleGuest', password: 'secret123' }); guest.is_guest = 1;
+  assert.equal((await LS.createSession(guest, { mode: 'doodle', audience: 'open' })).code, 'notHost');
   const banned = { ...mum, banned: 1 };
-  assert.equal(LS.createSession(banned, { mode: 'doodle', audience: 'open' }).code, 'notHost');
-  assert.equal(LS.createSession(mum, { mode: 'doodle', audience: 'family' }).code, 'noFamily', 'family rooms need families on');
+  assert.equal((await LS.createSession(banned, { mode: 'doodle', audience: 'open' })).code, 'notHost');
+  assert.equal((await LS.createSession(mum, { mode: 'doodle', audience: 'family' })).code, 'noFamily', 'family rooms need families on');
   // through the API: the landing's fields become the starter
   const r = await call('/api/live/sessions', { method: 'POST', user: mum, body: { pick: 'mode:doodle', audience: 'open', doodleLang: 'he', doodleLevel: '3', doodleRounds: '1', doodleSecs: '100', replace: true } });
   assert.equal(r.status, 200, r.text);
@@ -107,7 +107,7 @@ test('who may host: a grown-up with billing off, a teacher; never a kid, a guest
 
 test('a full turn (letter tiles): words to the drawer alone, strokes relayed and checked, guesses on the server, points', async () => {
   reset();
-  const s = open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60:t', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60:t', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s), c = await player(s, kid);
   h.send({ t: 'rdy', view: '3d' });
@@ -192,7 +192,7 @@ test('a full turn (letter tiles): words to the drawer alone, strokes relayed and
 
 test('replay from memory: a late joiner, a reloaded drawer and the projector get the page so far', async () => {
   reset();
-  const s = open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s);
   await started(s, h, [a, b]);
@@ -231,7 +231,7 @@ test('replay from memory: a late joiner, a reloaded drawer and the projector get
 
 test('the host: Clear drawing everywhere, Skip turn by its number, Remove the drawer; pause drops strokes', async () => {
   reset();
-  const s = open(mum, { mode: 'doodle', starter: 'doodle:en:1:2:60', audience: 'open', lang: 'en' });
+  const s = await open(mum, { mode: 'doodle', starter: 'doodle:en:1:2:60', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, mum);
   const a = await player(s), b = await player(s), c = await player(s);
   await started(s, h, [a, b, c]);
@@ -266,7 +266,7 @@ test('the host: Clear drawing everywhere, Skip turn by its number, Remove the dr
 test('hints, a pick that times out, the hide vote, a drawer who leaves, waiting for players', async (tt) => {
   reset();
   DG.hooks.drawMs = 4000; tt.after(() => { DG.hooks.drawMs = 20000; });
-  const s = open(teacher, { mode: 'doodle', starter: 'doodle:en:2:2:60:t', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'doodle', starter: 'doodle:en:2:2:60:t', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s), c = await player(s);
   await started(s, h, [a, b, c]);
@@ -307,7 +307,7 @@ test('hints, a pick that times out, the hide vote, a drawer who leaves, waiting 
 test('the end: the class\'s end screen (no podium of players), then the results; nothing of a drawing or a word is kept or logged', async () => {
   reset();
   logs.length = 0;
-  const s = open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60:t', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60:t', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s);
   h.send({ t: 'rdy', view: '3d' });
@@ -326,7 +326,7 @@ test('the end: the class\'s end screen (no podium of players), then the results;
   const sum = s.summary;
   assert.equal(sum.scoredBy, 'server'); assert.equal(sum.settings.doodle, 'doodle:en:1:1:60:t');
   assert.equal(sum.players[0].rank, undefined, 'no rank is kept');
-  const kept = words(sum) + words(R.persisted(teacher, s.id) || {});
+  const kept = words(sum) + words((await R.persisted(teacher, s.id)) || {});
   for (const w of [w1, w2]) assert.ok(!kept.includes(`"${w}"`), `no word in the results: ${w} in ${kept}`);
   assert.ok(!/123,321|"pts"|"canvas"|"tray"/.test(kept), 'no stroke in the results');
   const logged = JSON.stringify(logs);
@@ -337,7 +337,7 @@ test('the end: the class\'s end screen (no podium of players), then the results;
 
 test('start needs two players; no teams; a 16-player room relays each stroke fast and small', async () => {
   reset();
-  const s = open(teacher, { mode: 'doodle', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'doodle', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s);
   h.send({ t: 'h', a: 'start' });
@@ -364,7 +364,7 @@ test('blips: a reload at the end of a reveal never ends the game; a reloading gu
   reset();
   Object.assign(DG.hooks, { reloadMs: 3000, graceMs: 3000 });
   tt.after(() => Object.assign(DG.hooks, { reloadMs: 80, graceMs: 300 }));
-  const s = open(teacher, { mode: 'doodle', starter: 'doodle:en:1:2:60:t', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'doodle', starter: 'doodle:en:1:2:60:t', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s), c = await player(s);
   await started(s, h, [a, b, c]);
@@ -389,7 +389,7 @@ test('blips: a reload at the end of a reveal never ends the game; a reloading gu
 
 test('the host: Skip wipes the drawing; Remove locks the room; the end ranks nobody', async () => {
   reset();
-  const s = open(mum, { mode: 'doodle', starter: 'doodle:en:1:1:60:t', audience: 'open', lang: 'en' });
+  const s = await open(mum, { mode: 'doodle', starter: 'doodle:en:1:1:60:t', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, mum);
   const a = await player(s), b = await player(s), c = await player(s);
   await started(s, h, [a, b, c]);
@@ -418,7 +418,7 @@ test('nobody watching: with no host page the game pauses itself, and goes on whe
   const was = { u: LS.hooks.unwatchedMs, r: DG.hooks.replayMs };
   LS.hooks.unwatchedMs = 300; DG.hooks.replayMs = 400;
   tt.after(() => { LS.hooks.unwatchedMs = was.u; DG.hooks.replayMs = was.r; });
-  const s = open(mum, { mode: 'doodle', starter: 'doodle:en:1:1:60', audience: 'open', lang: 'en' });
+  const s = await open(mum, { mode: 'doodle', starter: 'doodle:en:1:1:60', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, mum);
   const a = await player(s), b = await player(s);
   await started(s, h, [a, b]);
@@ -478,7 +478,7 @@ const all = c => JSON.stringify(c.msgs);
 test('typing (the default): open the whole drawing, checked on the server, only list words go on, never to guessers', async () => {
   reset();
   logs.length = 0;
-  const s = open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s), c = await player(s);
   h.send({ t: 'rdy', view: '3d' });
@@ -535,7 +535,7 @@ test('typing (the default): open the whole drawing, checked on the server, only 
 
 test('typing: what a typed guess may be, rate limits, and messages that are dropped', async () => {
   reset();
-  const s = open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s);
   await started(s, h, [a, b]);
@@ -580,7 +580,7 @@ test('typing: what a typed guess may be, rate limits, and messages that are drop
 test('typing: letter hints show letters; a reloaded drawer and the projector get the guesses so far', async (tt) => {
   reset();
   DG.hooks.drawMs = 4000; tt.after(() => { DG.hooks.drawMs = 20000; });
-  const s = open(teacher, { mode: 'doodle', starter: 'doodle:en:2:1:60', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'doodle', starter: 'doodle:en:2:1:60', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s);
   await started(s, h, [a, b]);
@@ -608,7 +608,7 @@ test('typing: letter hints show letters; a reloaded drawer and the projector get
 
 test('said out loud: the drawer (or the host) taps who; once a player a turn, only someone who may still get it', async () => {
   reset();
-  const s = open(mum, { mode: 'doodle', starter: 'doodle:en:1:2:60', audience: 'open', lang: 'en' });
+  const s = await open(mum, { mode: 'doodle', starter: 'doodle:en:1:2:60', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, mum);
   const a = await player(s), b = await player(s), c = await player(s), d = await player(s);
   await started(s, h, [a, b, c, d]);
@@ -656,7 +656,7 @@ test('said out loud: the drawer (or the host) taps who; once a player a turn, on
 
 test('typing: at most FEED_WORDS list words a guesser a turn go on (words can not be strung into a message)', async () => {
   reset();
-  const s = open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s), c = await player(s);
   h.send({ t: 'rdy', view: '3d' });
@@ -683,7 +683,7 @@ test('typing: at most FEED_WORDS list words a guesser a turn go on (words can no
 
 test('letter tiles still work with "said it" (the host\'s easier choice); a typed guess there is dropped', async () => {
   reset();
-  const s = open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60:t', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'doodle', starter: 'doodle:en:1:1:60:t', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s), c = await player(s);
   await started(s, h, [a, b, c]);

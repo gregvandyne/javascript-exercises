@@ -23,20 +23,20 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'KindBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Kind Names Primary' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Kind', role: 'teacher' }).user.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'KindBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Kind Names Primary' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Kind', role: 'teacher' })).user.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const DATA = { config: { lang: 'en', support: 'guided', supports: ['guided'], count: 2, fresh: false }, task: { title: 'Seeded Add-Up', say: 'Add them.' },
   problems: [{ tool: 'digits.add', a: 24, b: 13 }, { tool: 'digits.add', a: 31, b: 45 }], gen: null, steps: {}, hints: {} };
 const page = (data, title) => `<title>${title}</title>\n${canvasTag()}\n<div id="oc-app"></div>\n<script type="application/json" id="oc-activity">\n${JSON.stringify(data)}\n</script>\n<script>Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent));</script>`;
-const seed = (title, data) => {
-  const g = games.createGame(teacher.id, { title, icon: '🧮', cover: 'mint', category: 'learning' });
-  games.addVersion(g.id, page(data, title), { notes: 'Builder: made', createdBy: teacher.id, safetyStatus: 'pass' });
+const seed = async (title, data) => {
+  const g = await games.createGame(teacher.id, { title, icon: '🧮', cover: 'mint', category: 'learning' });
+  await games.addVersion(g.id, page(data, title), { notes: 'Builder: made', createdBy: teacher.id, safetyStatus: 'pass' });
   return g;
 };
-const lesson = seed('Seeded Add-Up', DATA);
-const board = seed('Seeded Board', { ...DATA, board: true });
+const lesson = await seed('Seeded Add-Up', DATA);
+const board = await seed('Seeded Board', { ...DATA, board: true });
 
 let server, BASE;
 test.before(async () => {
@@ -50,7 +50,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 test('Studio names a seeded canvas activity a Classroom lesson, and one on the board a Classroom activity', async t => {
   if (skip) return t.skip(skip);
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const [name, value] = cookieOf(teacher.id).split('=');
+  const [name, value] = (await cookieOf(teacher.id)).split('=');
   await ctx.addCookies([{ name, value, url: BASE }]);
   const p = await ctx.newPage();
   for (const [g, line, button] of [[lesson, 'Classroom lesson · results go to Progress', 'Make it an arcade game'], [board, 'Classroom activity · on the board', 'Make it an arcade game']]) {

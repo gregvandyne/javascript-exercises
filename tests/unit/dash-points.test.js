@@ -25,7 +25,7 @@ process.env.CLASSROOM_API_BASE = room.url;
 const { config, parseTokenKey } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q, MIGRATIONS } = await import('../../server/db.js');
+const { MIGRATIONS, qa } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -44,23 +44,23 @@ test.beforeEach(() => { RL._reset(); Object.assign(config, ON); GC._forget(); })
 const cookieOf = (res, name) => (res.headers.getSetCookie().find(c => c.startsWith(name + '=')) || '').split(';')[0];
 const get = (p, cookie = '') => fetch(base + p, { redirect: 'manual', headers: cookie ? { cookie } : {} });
 const post = (p, body, cookie = '') => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body || {}) });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const loc = r => r.headers.get('location');
 let n = 0;
 const uname = p => `${p}${++n}x${Date.now() % 1000}`.slice(0, 16);
 
 /** A school, its teacher and a class with three students (Ada, Ben, Cy by roster name). */
-function school() {
-  const admin = createUser({ username: uname('PAdm'), password: 'admin-pass-12345' });
-  const s = S.createSchool({ id: admin.id }, { name: `Points School ${++n}` }).school;
-  S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
-  const teacher = createUser({ username: uname('PTch'), password: 'teach-pass-12345' });
-  S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
-  const c = S.createClass({ id: teacher.id }, s.id, { name: 'Class 3C', grade: '3' }).class;
-  S.updateSchool({ id: admin.id }, s.id, { settings: { googleDomains: ['dwes.test'] } });
-  const kid = name => { const u = S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: name, grade: '3' }).user; S.addToClass({ id: admin.id }, c.id, u.id, 'student'); return getUser(u.id); };
-  const a = kid('Ada Apple'), b = kid('Ben Birch'), cy = kid('Cy Cedar');
-  return { s, admin, teacher: getUser(teacher.id), c: S.getClass(c.id), a, b, cy, tc: cookieFor(teacher.id), ac: cookieFor(a.id), bc: cookieFor(b.id) };
+async function school() {
+  const admin = await createUser({ username: uname('PAdm'), password: 'admin-pass-12345' });
+  const s = (await S.createSchool({ id: admin.id }, { name: `Points School ${++n}` })).school;
+  await S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
+  const teacher = await createUser({ username: uname('PTch'), password: 'teach-pass-12345' });
+  await S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
+  const c = (await S.createClass({ id: teacher.id }, s.id, { name: 'Class 3C', grade: '3' })).class;
+  await S.updateSchool({ id: admin.id }, s.id, { settings: { googleDomains: ['dwes.test'] } });
+  const kid = async name => { const u = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: name, grade: '3' })).user; await S.addToClass({ id: admin.id }, c.id, u.id, 'student'); return await getUser(u.id); };
+  const a = await kid('Ada Apple'), b = await kid('Ben Birch'), cy = await kid('Cy Cedar');
+  return { s, admin, teacher: await getUser(teacher.id), c: await S.getClass(c.id), a, b, cy, tc: await cookieFor(teacher.id), ac: await cookieFor(a.id), bc: await cookieFor(b.id) };
 }
 const pts = (x, body) => post(`/api/dash/${x.c.id}/points`, body, x.tc);
 async function connect(cookie, classId, { dropScope } = {}) {
@@ -75,25 +75,25 @@ async function connect(cookie, classId, { dropScope } = {}) {
 }
 /** The class linked to a Classroom course where Ada and Ben are (Cy is not), the roster imported. */
 async function linked({ dropScope } = {}) {
-  const x = school();
+  const x = await school();
   const subA = String(700000000000000000000n + BigInt(++n)), subB = String(710000000000000000000n + BigInt(n));
   const id = room.addCourse({ name: `Course ${n}`, students: [{ userId: subA, fullName: 'Ada Apple' }, { userId: subB, fullName: 'Ben Birch' }] });
   await connect(x.tc, x.c.id, { dropScope });
   assert.equal((await post(`/api/classes/${x.c.id}/google-classroom/link`, { courseId: id }, x.tc)).status, 200);
-  for (const [sub, u] of [[subA, x.a], [subB, x.b]]) q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', sub, u.id, `${sub}@dwes.test`, 'dwes.test', Date.now());
+  for (const [sub, u] of [[subA, x.a], [subB, x.b]]) await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', sub, u.id, `${sub}@dwes.test`, 'dwes.test', Date.now());
   assert.equal((await post(`/api/classes/${x.c.id}/google-classroom/roster`, {}, x.tc)).status, 200);
   return { ...x, id, subA, subB };
 }
 const announcements = () => room.calls.filter(z => z.method === 'POST' && /\/announcements$/.test(z.path));
 
-test('migration 0109 (after 0108): the awards and the class\'s own points; both in the school delete', () => {
+test('migration 0109 (after 0108): the awards and the class\'s own points; both in the school delete', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names[names.indexOf('0108_teacher_companion') + 1], '0109_dash_point_awards');
   for (const tb of ['dash_point_awards', 'dash_class_points']) {
-    assert.ok(q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
+    assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
     assert.ok(SD.BY_CLASS.includes(tb), `${tb} goes with the school`);
   }
-  assert.ok(q.all('PRAGMA table_info(dash_class)').some(c => c.name === 'points_gc'));
+  assert.ok((await qa.all('PRAGMA table_info(dash_class)')).some(c => c.name === 'points_gc'));
 });
 
 test('reasons: a fixed, positive list of at most 12 with the owner\'s examples, the first version\'s keys kept, aliases read, every locale', () => {
@@ -119,73 +119,73 @@ test('reasons: a fixed, positive list of at most 12 with the owner\'s examples, 
 });
 
 test('old stored points read the same: the first version\'s keys and its "everyone" rows (one per student)', async () => {
-  const x = school();
+  const x = await school();
   // As the first version left them: a count per (class, student, reason), no awards remembered.
-  for (const [u, r, k] of [[x.a, 'creative', 2], [x.a, 'brave', 1], [x.b, 'teamwork', 1], [x.cy, 'teamwork', 1]]) q.run('INSERT INTO dash_points(class_id, user_id, reason, n, at) VALUES (?,?,?,?,?)', x.c.id, u.id, r, k, Date.now());
-  let p = D.pointsAll(x.c, x.teacher);
+  for (const [u, r, k] of [[x.a, 'creative', 2], [x.a, 'brave', 1], [x.b, 'teamwork', 1], [x.cy, 'teamwork', 1]]) await qa.run('INSERT INTO dash_points(class_id, user_id, reason, n, at) VALUES (?,?,?,?,?)', x.c.id, u.id, r, k, Date.now());
+  let p = await D.pointsAll(x.c, x.teacher);
   assert.deepEqual(p.list.find(k => k.id === x.a.id).r, { creative: 2, brave: 1 });
   assert.equal(p.total, 5); assert.deepEqual(p.cls, { n: 0, r: {} });
   // Undo of an old point with no award remembered still takes it back.
   assert.equal((await pts(x, { action: 'undo', user: x.a.id, reason: 'creative' })).status, 200);
-  assert.equal(D.pointsAll(x.c).list.find(k => k.id === x.a.id).r.creative, 1);
+  assert.equal((await D.pointsAll(x.c)).list.find(k => k.id === x.a.id).r.creative, 1);
   // An alias in a request is stored under its key.
   assert.equal((await pts(x, { action: 'award', user: x.b.id, reason: 'kindness' })).status, 200);
-  assert.deepEqual(D.pointsAll(x.c).list.find(k => k.id === x.b.id).r, { teamwork: 1, kind: 1 });
+  assert.deepEqual((await D.pointsAll(x.c)).list.find(k => k.id === x.b.id).r, { teamwork: 1, kind: 1 });
   assert.equal((await pts(x, { action: 'award', user: x.b.id, reason: 'rude' })).status, 400);
 });
 
 test('a whole-class point is stored once, as the class\'s own (never one per student), and recorded as the class\'s', async () => {
-  const x = school();
+  const x = await school();
   let r = await pts(x, { action: 'award', user: 'class', reason: 'teamwork' });
   assert.equal(r.status, 200); let j = await r.json();
   assert.deepEqual(j.cls, { n: 1, r: { teamwork: 1 } });
   assert.equal(j.total, 0, 'no student got a point');
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_points WHERE class_id=?', x.c.id).n, 0);
-  assert.deepEqual(q.all('SELECT reason, n FROM dash_class_points WHERE class_id=?', x.c.id), [{ reason: 'teamwork', n: 1 }]);
-  const aw = q.all('SELECT user_id, reason, by_id FROM dash_point_awards WHERE class_id=?', x.c.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_points WHERE class_id=?', x.c.id)).n, 0);
+  assert.deepEqual(await qa.all('SELECT reason, n FROM dash_class_points WHERE class_id=?', x.c.id), [{ reason: 'teamwork', n: 1 }]);
+  const aw = await qa.all('SELECT user_id, reason, by_id FROM dash_point_awards WHERE class_id=?', x.c.id);
   assert.deepEqual(aw, [{ user_id: null, reason: 'teamwork', by_id: x.teacher.id }]);
   // "all", what the first version sent for everyone, is the class's point now.
   await pts(x, { action: 'award', user: 'all', reason: 'teamwork' });
   await pts(x, { action: 'award', user: 'class', reason: 'focus' });
   j = await (await pts(x, { action: 'award', user: x.a.id, reason: 'kind' })).json();
   assert.deepEqual(j.cls, { n: 3, r: { teamwork: 2, focus: 1 } });
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_class_points WHERE class_id=?', x.c.id).n, 2, 'one row per reason');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_class_points WHERE class_id=?', x.c.id)).n, 2, 'one row per reason');
   // The Recent list: the newest first; the class's awards have no name.
   assert.deepEqual(j.recent.map(a => [a.user, a.name, a.reason]), [[x.a.id, x.a.display_name, 'kind'], [null, null, 'focus'], [null, null, 'teamwork'], [null, null, 'teamwork']]);
   // The teacher's list stays in name order however many points anyone has (never ranked).
   for (let i = 0; i < 3; i++) await pts(x, { action: 'award', user: x.cy.id, reason: 'effort' });
-  assert.deepEqual(D.pointsAll(x.c).list.map(k => k.id), D.studentsOf(x.c).map(k => k.id), 'the class list\'s own order');
-  assert.deepEqual(D.pointsAll(x.c).list.map(k => k.id), [x.a.id, x.b.id, x.cy.id], 'by name, not by points');
+  assert.deepEqual((await D.pointsAll(x.c)).list.map(k => k.id), (await D.studentsOf(x.c)).map(k => k.id), 'the class list\'s own order');
+  assert.deepEqual((await D.pointsAll(x.c)).list.map(k => k.id), [x.a.id, x.b.id, x.cy.id], 'by name, not by points');
   // A class with no students has nobody to give a class point to; students can't give one.
   assert.equal((await post(`/api/dash/${x.c.id}/points`, { action: 'award', user: 'class', reason: 'kind' }, x.ac)).status, 404);
 });
 
 test('history and undo: Undo takes back the latest matching award; Start again clears the counts and the history', async () => {
-  const x = school();
+  const x = await school();
   for (const [user, reason] of [[x.a.id, 'teamwork'], [x.a.id, 'kind'], [x.a.id, 'teamwork'], ['class', 'teamwork'], ['class', 'leadership']]) await pts(x, { action: 'award', user, reason });
-  const ids = () => q.all('SELECT id, user_id, reason FROM dash_point_awards WHERE class_id=? ORDER BY at, rowid', x.c.id);
-  const before = ids();
+  const ids = async () => await qa.all('SELECT id, user_id, reason FROM dash_point_awards WHERE class_id=? ORDER BY at, rowid', x.c.id);
+  const before = await ids();
   assert.equal(before.length, 5);
   // Undo Ada's teamwork: the second (latest) teamwork award goes, the first stays.
   let j = await (await pts(x, { action: 'undo', user: x.a.id, reason: 'teamwork' })).json();
-  assert.deepEqual(ids().map(a => a.id), before.filter((a, i) => i !== 2).map(a => a.id));
+  assert.deepEqual((await ids()).map(a => a.id), before.filter((a, i) => i !== 2).map(a => a.id));
   assert.deepEqual(j.list.find(k => k.id === x.a.id).r, { teamwork: 1, kind: 1 });
   // Undo a class point: only the class's.
   j = await (await pts(x, { action: 'undo', user: 'class', reason: 'teamwork' })).json();
   assert.deepEqual(j.cls, { n: 1, r: { leadership: 1 } });
-  assert.equal(ids().length, 3);
+  assert.equal((await ids()).length, 3);
   for (let i = 0; i < 3; i++) await pts(x, { action: 'undo', user: 'class', reason: 'teamwork' });
-  assert.deepEqual(D.classPoints(x.c), { n: 1, r: { leadership: 1 } }, 'never below zero');
-  assert.ok(q.all('SELECT n FROM dash_class_points').every(r => r.n > 0));
+  assert.deepEqual(await D.classPoints(x.c), { n: 1, r: { leadership: 1 } }, 'never below zero');
+  assert.ok((await qa.all('SELECT n FROM dash_class_points')).every(r => r.n > 0));
   // Start again: counts and remembered awards all go (a fresh start for everyone).
   j = await (await pts(x, { action: 'reset' })).json();
   assert.equal(j.total, 0); assert.deepEqual(j.cls, { n: 0, r: {} }); assert.deepEqual(j.recent, []);
-  for (const tb of ['dash_points', 'dash_class_points', 'dash_point_awards']) assert.equal(q.get(`SELECT COUNT(*) n FROM ${tb} WHERE class_id=?`, x.c.id).n, 0, tb);
-  assert.equal(D.hasPoints(x.c), false);
+  for (const tb of ['dash_points', 'dash_class_points', 'dash_point_awards']) assert.equal((await qa.get(`SELECT COUNT(*) n FROM ${tb} WHERE class_id=?`, x.c.id)).n, 0, tb);
+  assert.equal(await D.hasPoints(x.c), false);
 });
 
 test('the student\'s "My points": their own points and the class\'s on their class page, never another student\'s, never a ranking', async () => {
-  const x = school();
+  const x = await school();
   // Nothing yet: the class page has no card.
   assert.doesNotMatch(await (await get(`/class/${x.c.id}`, x.ac)).text(), /id="my-points"/);
   for (const [user, reason] of [[x.a.id, 'kind'], [x.a.id, 'kind'], [x.a.id, 'teamwork'], ['class', 'focus'], ['class', 'focus']]) await pts(x, { action: 'award', user, reason });
@@ -205,7 +205,7 @@ test('the student\'s "My points": their own points and the class\'s on their cla
   assert.match(card, /class="mp-col mp-me"[^>]*><h3 class="mp-boxh"[^>]*>[\s\S]{0,400}Just me<\/h3>/);
   assert.match(card, /class="mp-col mp-class"[^>]*><h3 class="mp-boxh"[^>]*>[\s\S]{0,400}Whole class<\/h3>/);
   assert.equal((card.match(/<h4 class="mp-h3">Recent<\/h4>/g) || []).length, 2, 'both cards have Recent');
-  const p0 = D.pointsMine(x.c, x.a.id); assert.equal(p0.mine + p0.cls.n, 5);
+  const p0 = await D.pointsMine(x.c, x.a.id); assert.equal(p0.mine + p0.cls.n, 5);
   assert.match(card, /Only you and your teacher see your points/);
   // Another student's points are never in the page: not their reason, count, name or id.
   assert.doesNotMatch(card, /Leadership/);
@@ -214,7 +214,7 @@ test('the student\'s "My points": their own points and the class\'s on their cla
   assert.doesNotMatch(card, /\b7\b/, 'Ben\'s count is not shown');
   assert.doesNotMatch(card, /rank|place|top|1st|leader ?board/i);
   // The data behind it holds nothing of anyone else's.
-  const mine = D.pointsMine(x.c, x.a.id);
+  const mine = await D.pointsMine(x.c, x.a.id);
   assert.ok(!JSON.stringify(mine).includes(x.b.id) && !JSON.stringify(mine).includes(x.b.display_name));
   assert.deepEqual(mine.recent.map(a => a.reason), ['teamwork', 'kind', 'kind']);
   assert.deepEqual(mine.classRecent.map(a => a.reason), ['focus', 'focus']);
@@ -230,7 +230,7 @@ test('the student\'s "My points": their own points and the class\'s on their cla
 
 test('Google Classroom: off by default; a whole-class point goes to the stream without names; a student\'s point only to that student', async () => {
   const x = await linked();
-  let st = D.gcState(x.teacher, x.c);
+  let st = await D.gcState(x.teacher, x.c);
   assert.deepEqual({ show: st.show, on: st.on, ready: st.ready }, { show: true, on: false, ready: true });
   const before = announcements().length;
   // Off: nothing is posted.
@@ -238,7 +238,7 @@ test('Google Classroom: off by default; a whole-class point goes to the stream w
   assert.equal(j.gcPost, undefined); assert.equal(announcements().length, before);
   // On (remembered for the class).
   j = await (await pts(x, { action: 'gc', on: true })).json();
-  assert.equal(j.gc.on, true); assert.equal(D.pointsGcOn(x.c), true);
+  assert.equal(j.gc.on, true); assert.equal(await D.pointsGcOn(x.c), true);
   j = await (await pts(x, { action: 'award', user: 'class', reason: 'teamwork' })).json();
   assert.deepEqual(j.gcPost, { ok: true });
   let a = announcements().at(-1);
@@ -253,9 +253,9 @@ test('Google Classroom: off by default; a whole-class point goes to the stream w
   for (const v of ['Ada', 'Apple', 'Ben', 'Birch', x.a.display_name, x.a.username, x.b.display_name, x.b.id, x.a.id, x.subB]) assert.ok(!sent.includes(v), `never sent: ${v}`);
   assert.doesNotMatch(sent, /rank|\d+ points|total/i);
   // The Recent list marks what went.
-  assert.deepEqual(D.pointsAll(x.c, x.teacher).recent.slice(0, 2).map(r => r.gc), ['posted', 'posted']);
+  assert.deepEqual((await D.pointsAll(x.c, x.teacher)).recent.slice(0, 2).map(r => r.gc), ['posted', 'posted']);
   // Undo takes the announcement back in Classroom too.
-  const posted = q.get("SELECT gc_id FROM dash_point_awards WHERE class_id=? AND user_id=? AND gc='posted'", x.c.id, x.a.id).gc_id;
+  const posted = (await qa.get("SELECT gc_id FROM dash_point_awards WHERE class_id=? AND user_id=? AND gc='posted'", x.c.id, x.a.id)).gc_id;
   assert.ok(room.announcements.has(posted));
   assert.equal((await pts(x, { action: 'undo', user: x.a.id, reason: 'example' })).status, 200);
   assert.ok(!room.announcements.has(posted), 'gone from Classroom');
@@ -273,7 +273,7 @@ test('Google Classroom: off by default; a whole-class point goes to the stream w
   await pts(x, { action: 'award', user: 'class', reason: 'kind' });
   assert.equal(announcements().length, n0);
   // Logged without the words or the student.
-  const logs = q.all("SELECT counts FROM gc_syncs WHERE class_id=? AND kind='pointPost'", x.c.id);
+  const logs = await qa.all("SELECT counts FROM gc_syncs WHERE class_id=? AND kind='pointPost'", x.c.id);
   assert.ok(logs.length >= 2); assert.doesNotMatch(JSON.stringify(logs), new RegExp(`${x.subA}|teamwork|example`));
 });
 
@@ -286,15 +286,15 @@ test('Google Classroom failures never block the point: Google down, the hourly l
   assert.equal(r.status, 200); let j = await r.json();
   assert.equal(j.gcPost.ok, false); assert.equal(j.gcPost.code, 'googleDown');
   assert.deepEqual(j.cls, { n: 1, r: { participation: 1 } });
-  assert.equal(q.get("SELECT gc FROM dash_point_awards WHERE class_id=? ORDER BY at DESC, rowid DESC LIMIT 1", x.c.id).gc, 'failed:googleDown');
+  assert.equal((await qa.get("SELECT gc FROM dash_point_awards WHERE class_id=? ORDER BY at DESC, rowid DESC LIMIT 1", x.c.id)).gc, 'failed:googleDown');
   // The class's 10 announcements an hour are shared with the Classroom page's own; past them, points still count.
   let ok = 0, paused = 0;
   for (let i = 0; i < 12; i++) { j = await (await pts(x, { action: 'award', user: 'class', reason: 'focus' })).json(); if (j.gcPost.ok) ok++; else { assert.equal(j.gcPost.code, 'tooManyAnnouncements'); paused++; } }
   assert.equal(ok, 9, 'the failed try counted as one'); assert.equal(paused, 3);
-  assert.equal(D.classPoints(x.c).r.focus, 12);
+  assert.equal((await D.classPoints(x.c)).r.focus, 12);
   // Without the announcements scope: the switch can't be used, the widget links to the class's Classroom page.
   const y = await linked({ dropScope: OPTIONAL_SCOPES.announce });
-  const st = D.gcState(y.teacher, y.c);
+  const st = await D.gcState(y.teacher, y.c);
   assert.deepEqual({ show: st.show, ready: st.ready, why: st.why, allow: st.allow }, { show: true, ready: false, why: 'needsScope', allow: `/class/${y.c.id}/google-classroom#gc-announce` });
   await pts(y, { action: 'gc', on: true });
   const n0 = announcements().length;
@@ -304,11 +304,11 @@ test('Google Classroom failures never block the point: Google down, the hourly l
   assert.equal(j.list.find(k => k.id === y.a.id).n, 1);
   assert.equal(announcements().length, n0);
   // A class that isn't linked shows nothing about Classroom.
-  const z = school();
-  assert.deepEqual(D.gcState(z.teacher, z.c), { show: false });
+  const z = await school();
+  assert.deepEqual(await D.gcState(z.teacher, z.c), { show: false });
   // Classroom off on this site: nothing either.
   config.googleClassroom = false;
-  assert.deepEqual(D.gcState(x.teacher, x.c), { show: false });
+  assert.deepEqual(await D.gcState(x.teacher, x.c), { show: false });
 });
 
 test('the client: the reasons sheet, the whole-class line and the calm Google Classroom lines', () => {
@@ -330,12 +330,12 @@ test('the client: the reasons sheet, the whole-class line and the calm Google Cl
 });
 
 test('deleting an account: the awards for that student go; the ones a teacher gave stay with the class, unsigned', async () => {
-  const x = school();
+  const x = await school();
   await pts(x, { action: 'award', user: x.a.id, reason: 'kind' });
   await pts(x, { action: 'award', user: 'class', reason: 'kind' });
   await D.forgetUser(x.a.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_point_awards WHERE user_id=?', x.a.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_point_awards WHERE user_id=?', x.a.id)).n, 0);
   await D.forgetUser(x.teacher.id);
-  assert.deepEqual(q.all('SELECT user_id, by_id FROM dash_point_awards WHERE class_id=?', x.c.id), [{ user_id: null, by_id: null }]);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_point_awards WHERE by_id=?', x.teacher.id).n, 0);
+  assert.deepEqual(await qa.all('SELECT user_id, by_id FROM dash_point_awards WHERE class_id=?', x.c.id), [{ user_id: null, by_id: null }]);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_point_awards WHERE by_id=?', x.teacher.id)).n, 0);
 });

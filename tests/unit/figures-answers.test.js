@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, MIGRATIONS, uid } = await import('../../server/db.js');
+const { MIGRATIONS, uid, qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -23,22 +23,22 @@ const { createApp } = await import('../../server/app.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body } = {}) => {
-  const headers = who ? { cookie: cookieFor(who.id) } : {};
+  const headers = who ? { cookie: await cookieFor(who.id) } : {};
   if (body !== undefined) { headers['content-type'] = 'application/json'; method = method === 'GET' ? 'POST' : method; }
   const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json };
 };
 
-const boss = createUser({ username: 'FigChoiceBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Choice Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-const A = S.createClass(boss, oak.id, { name: '8A' }).class;
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Kai Kid' }).user.id);
-const kid2 = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Lou Kid' }).user.id);
-S.addToClass(boss, A.id, kid.id); S.addToClass(boss, A.id, kid2.id);
+const boss = await createUser({ username: 'FigChoiceBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Choice Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+const A = (await S.createClass(boss, oak.id, { name: '8A' })).class;
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Kai Kid' })).user.id);
+const kid2 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Lou Kid' })).user.id);
+await S.addToClass(boss, A.id, kid.id); await S.addToClass(boss, A.id, kid2.id);
 const isoDay = ms => new Date(ms).toISOString().slice(0, 10);
 const DAY = 24 * 3600e3;
 // Seeds whose pedigree generator deals each mode (0 autosomal dominant, 1 autosomal recessive, 2 X-linked recessive), and
@@ -47,22 +47,22 @@ const PED = { 0: 182150, 1: 7932, 2: 15851 }, COLD = 297;
 const RIGHT_TRI = { AB: 3, BC: 4, B: 90 };
 const mine = (choices, correct) => ({ kind: 'triangle', data: RIGHT_TRI, question: 'What kind of triangle is this?', answerType: 'choice', choices, correct });
 
-test('migration 0099: once, after 0098; a question stored before it is a number question', () => {
+test('migration 0099: once, after 0098; a question stored before it is a number question', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.filter(n => n.startsWith('0099')).length, 1);
   assert.ok(names.indexOf('0099_figures_answer_types') > names.indexOf('0098_manipulatives_saving'));
-  const cols = q.all('PRAGMA table_info(question_set_items)').map(c => c.name);
+  const cols = (await qa.all('PRAGMA table_info(question_set_items)')).map(c => c.name);
   for (const c of ['answer_type', 'choices', 'correct']) assert.ok(cols.includes(c), c);
-  const id = F.createWorksheet(boss, { title: 'Old' }).id;
-  q.run('INSERT INTO question_set_items(id, set_id, pos, kind, data, question, answer_key, answer) VALUES (?,?,?,?,?,?,?,?)', uid(12), id, 0, 'rectangle', JSON.stringify({ AB: 5, BC: 2 }), 'Area?', 'area', '10');
-  const [it] = F.itemsOf(id);
+  const id = (await F.createWorksheet(boss, { title: 'Old' })).id;
+  await qa.run('INSERT INTO question_set_items(id, set_id, pos, kind, data, question, answer_key, answer) VALUES (?,?,?,?,?,?,?,?)', uid(12), id, 0, 'rectangle', JSON.stringify({ AB: 5, BC: 2 }), 'Area?', 'area', '10');
+  const [it] = await F.itemsOf(id);
   assert.equal(it.answerType, 'number'); assert.deepEqual(it.choices, []); assert.equal(it.correct, null);
   assert.deepEqual(F.answerOf(it), { value: 10, dp: 2, unit: '' });
   // An older lesson step's snapshot (no type) is still marked as a number.
   assert.equal(FS.isChoice({ value: 3, dp: 0 }), false); assert.ok(FS.isRight('3', { value: 3, dp: 0 }));
 });
 
-test('a teacher\'s choice question: blanks left out, the right one follows, at most 6, word rules, none the same', () => {
+test('a teacher\'s choice question: blanks left out, the right one follows, at most 6, word rules, none the same', async () => {
   let c = F.cleanItem(mine(['acute', '', ' right ', 'obtuse'], 2));
   assert.ok(c.ok); assert.deepEqual(c.item.choices, ['acute', 'right', 'obtuse']); assert.equal(c.item.correct, 1); assert.equal(c.item.answer, 'B) right');
   assert.equal(c.item.answerKey, null); assert.deepEqual(c.item.work, []);
@@ -74,44 +74,44 @@ test('a teacher\'s choice question: blanks left out, the right one follows, at m
   assert.equal(F.answerOf(c.item), null);
   c = F.cleanItem(mine(['acute', 'right'], 7)); assert.equal(c.item.correct, null, 'a right one that is not an option');
   // Stored and read back; the builder's view has the options.
-  const id = F.createWorksheet(boss, { title: 'Triangles', items: [mine(['acute', 'right', 'obtuse'], 1)] }).id;
-  const [it] = F.itemsOf(id);
+  const id = (await F.createWorksheet(boss, { title: 'Triangles', items: [mine(['acute', 'right', 'obtuse'], 1)] })).id;
+  const [it] = await F.itemsOf(id);
   assert.deepEqual([it.answerType, it.choices, it.correct, it.answer], ['choice', ['acute', 'right', 'obtuse'], 1, 'B) right']);
   assert.deepEqual(F.answerOf(it), { type: 'choice', value: 1, dp: 0, unit: '', choices: ['acute', 'right', 'obtuse'] });
   // Switching it to a number question and back keeps what OF.solve gives / what the teacher typed.
-  assert.ok(F.updateItem(boss, id, it.id, { answerType: 'number', answerKey: 'sides.CA' }).ok);
-  assert.deepEqual([F.itemsOf(id)[0].answerType, F.itemsOf(id)[0].answer], ['number', '5']);
-  assert.ok(F.updateItem(boss, id, it.id, { answerType: 'choice' }).ok);
-  assert.equal(F.itemsOf(id)[0].answer, 'B) right');
+  assert.ok((await F.updateItem(boss, id, it.id, { answerType: 'number', answerKey: 'sides.CA' })).ok);
+  assert.deepEqual([(await F.itemsOf(id))[0].answerType, (await F.itemsOf(id))[0].answer], ['number', '5']);
+  assert.ok((await F.updateItem(boss, id, it.id, { answerType: 'choice' })).ok);
+  assert.equal((await F.itemsOf(id))[0].answer, 'B) right');
 });
 
-test('a generator\'s choice question: the right option from OF.solve, after the figure changes too, until the teacher marks another', () => {
+test('a generator\'s choice question: the right option from OF.solve, after the figure changes too, until the teacher marks another', async () => {
   const g = F.generate('pedigree', PED[1]);
   assert.deepEqual([g.answerType, g.correct, g.answer], ['choice', 1, 'B) autosomal recessive']);
   assert.match(g.work.at(-1), /autosomal recessive/); assert.doesNotMatch(g.question, /write 1|\{choice\}/i);
-  const id = F.createWorksheet(boss, { title: 'Pedigrees', items: [{ kind: 'pedigree', gen: 'pedigree', seed: PED[1] }] }).id;
-  let [it] = F.itemsOf(id);
+  const id = (await F.createWorksheet(boss, { title: 'Pedigrees', items: [{ kind: 'pedigree', gen: 'pedigree', seed: PED[1] }] })).id;
+  let [it] = await F.itemsOf(id);
   assert.deepEqual([it.answerType, it.correct, it.answerKey, it.gen], ['choice', 1, 'gen:pedigree', 'pedigree']);
   assert.deepEqual(it.work, g.work);
   // The teacher changes the family to another one (an X-linked one): still linked, so OF.solve says the right option.
   const other = F.generate('pedigree', PED[2]).data;
-  assert.ok(F.updateItem(boss, id, it.id, { data: other }).ok);
-  [it] = F.itemsOf(id);
+  assert.ok((await F.updateItem(boss, id, it.id, { data: other })).ok);
+  [it] = await F.itemsOf(id);
   assert.deepEqual([it.gen, it.answerKey, it.correct, it.answer], [null, 'gen:pedigree', 2, 'C) X-linked recessive']);
   assert.deepEqual(it.work, [], 'the generator\'s worked lines were for the other family');
   assert.equal(F.answerOf(it).value, 2);
   // A question edit keeps the link; marking another option makes it the teacher's.
-  assert.ok(F.updateItem(boss, id, it.id, { question: 'Which pattern is it?' }).ok); assert.equal(F.itemsOf(id)[0].correct, 2);
-  assert.ok(F.updateItem(boss, id, it.id, { correct: 0, answerKey: null }).ok);
-  [it] = F.itemsOf(id); assert.deepEqual([it.answerKey, it.correct], [null, 0]);
+  assert.ok((await F.updateItem(boss, id, it.id, { question: 'Which pattern is it?' })).ok); assert.equal((await F.itemsOf(id))[0].correct, 2);
+  assert.ok((await F.updateItem(boss, id, it.id, { correct: 0, answerKey: null })).ok);
+  [it] = await F.itemsOf(id); assert.deepEqual([it.answerKey, it.correct], [null, 0]);
   // Changing an option's words breaks the link too.
-  const id2 = F.createWorksheet(boss, { title: 'P2', items: [{ kind: 'pedigree', gen: 'pedigree', seed: PED[0] }] }).id;
-  const [i2] = F.itemsOf(id2);
-  assert.ok(F.updateItem(boss, id2, i2.id, { choices: ['dominant', 'autosomal recessive', 'X-linked recessive'], correct: 0 }).ok);
-  assert.deepEqual([F.itemsOf(id2)[0].answerKey, F.itemsOf(id2)[0].correct], [null, 0]);
+  const id2 = (await F.createWorksheet(boss, { title: 'P2', items: [{ kind: 'pedigree', gen: 'pedigree', seed: PED[0] }] })).id;
+  const [i2] = await F.itemsOf(id2);
+  assert.ok((await F.updateItem(boss, id2, i2.id, { choices: ['dominant', 'autosomal recessive', 'X-linked recessive'], correct: 0 })).ok);
+  assert.deepEqual([(await F.itemsOf(id2))[0].answerKey, (await F.itemsOf(id2))[0].correct], [null, 0]);
   // Regenerate deals a new family with its own right option.
-  assert.ok(F.regenItem(boss, id2, i2.id, PED[2]).ok);
-  assert.deepEqual([F.itemsOf(id2)[0].answerKey, F.itemsOf(id2)[0].correct], ['gen:pedigree', 2]);
+  assert.ok((await F.regenItem(boss, id2, i2.id, PED[2])).ok);
+  assert.deepEqual([(await F.itemsOf(id2))[0].answerKey, (await F.itemsOf(id2))[0].correct], ['gen:pedigree', 2]);
 });
 
 test('the four rewritten generators ask the natural question; the thermometer reads below 0', () => {
@@ -125,9 +125,9 @@ test('the four rewritten generators ask the natural question; the thermometer re
   assert.equal(t.value, -9); assert.equal(t.answer, '-9°C');
 });
 
-test('print: the student sheet letters the options; the key marks the right one and says its letter', () => {
-  const id = F.createWorksheet(boss, { title: 'Print me', items: [mine(['acute', 'right', 'obtuse'], 1), { kind: 'rectangle', data: { AB: 4, BC: 3, unit: 'cm' }, question: 'Area?', answerKey: 'area' }] }).id;
-  const w = F.ownWorksheet(boss, id), items = F.itemsOf(id);
+test('print: the student sheet letters the options; the key marks the right one and says its letter', async () => {
+  const id = (await F.createWorksheet(boss, { title: 'Print me', items: [mine(['acute', 'right', 'obtuse'], 1), { kind: 'rectangle', data: { AB: 4, BC: 3, unit: 'cm' }, question: 'Area?', answerKey: 'area' }] })).id;
+  const w = await F.ownWorksheet(boss, id), items = await F.itemsOf(id);
   const sheet = F.printHtml(w, items), key = F.printHtml(w, items, { key: true, sheet: false });
   assert.match(sheet, /<ul class="fgp-choices"[^>]*><li><i class="fgp-box" aria-hidden="true"><\/i><b class="fgp-letter">A\)<\/b> <span dir="auto">acute<\/span><\/li><li>[^]*B\)[^]*right[^]*C\)[^]*obtuse/);
   assert.doesNotMatch(sheet, /fgp-right|✓|fgp-kans/, 'the student sheet does not say which');
@@ -138,7 +138,7 @@ test('print: the student sheet letters the options; the key marks the right one 
 });
 
 test('Power with AI (mocked): a choice question with good options is kept; bad options are repaired and logged', async () => {
-  const id = F.createWorksheet(boss, { title: 'AI' }).id, logs = [];
+  const id = (await F.createWorksheet(boss, { title: 'AI' })).id, logs = [];
   let seen = null;
   F.hooks.log = x => logs.push(x);
   const tri = JSON.stringify(RIGHT_TRI);
@@ -163,7 +163,7 @@ test('Power with AI (mocked): a choice question with good options is kept; bad o
     assert.deepEqual(props.properties.answerType.enum, ['number', 'choice']);
     for (const k of ['answerType', 'choices', 'correct']) assert.ok(props.required.includes(k), k);
     assert.match(seen.messages[0].content, /answerType "choice" only for a question whose answer is a word/);
-    const items = F.itemsOf(id);
+    const items = await F.itemsOf(id);
     assert.deepEqual([items[0].answerType, items[0].choices, items[0].correct], ['choice', ['acute', 'right', 'obtuse'], 1]);
     assert.ok(items.slice(1, 6).every(it => it.gen), 'the bad ones were replaced by their generator');
     assert.deepEqual([items[6].answerType, items[6].answer], ['number', '36 m²']);
@@ -177,11 +177,11 @@ test('Power with AI (mocked): a choice question with good options is kept; bad o
  *  assigned to 8A. -> { cl, step, items, api } */
 async function assigned(i = 1, body = {}) {
   const items = [{ kind: 'pedigree', gen: 'pedigree', seed: PED[i] }, { kind: 'reading', gen: 'reading.thermometer', seed: COLD }, mine(['acute', 'right', 'obtuse'], 1)];
-  const id = F.createWorksheet(boss, { title: 'Choices and cold', items }).id;
+  const id = (await F.createWorksheet(boss, { title: 'Choices and cold', items })).id;
   const r = await as(boss)(`/api/figures/worksheets/${id}/assign`, { body: { classId: A.id, ...body } });
   assert.equal(r.status, 200, r.text);
-  const step = L.steps(r.json.lessonId)[0];
-  return { cl: L.getClassLesson(r.json.classLessonId), step, items: FS.itemsOf(step), api: `/api/progress/${r.json.classLessonId}/${step.id}/figures` };
+  const step = (await L.steps(r.json.lessonId))[0];
+  return { cl: await L.getClassLesson(r.json.classLessonId), step, items: FS.itemsOf(step), api: `/api/progress/${r.json.classLessonId}/${step.id}/figures` };
 }
 /** The step's markup with the parts that differ between two assignments (ids) taken out. */
 const studentMarkup = (text, { cl, step }) => /<section class="fs-step"[\s\S]*?<\/section>/.exec(text)[0].replaceAll(step.id, 'STEP').replaceAll(cl.id, 'CL');
@@ -196,8 +196,8 @@ test('the snapshot keeps the type, options and the right option; negative number
   assert.ok(FS.isRight('1', items[0])); assert.ok(!FS.isRight('0', items[0])); assert.ok(!FS.isRight('B', items[0])); assert.ok(!FS.isRight('7', items[0]));
   const r = await as(kid)(api, { body: { hand: '1', a0: '1', a1: '−9', a2: '2' } });
   assert.equal(r.status, 200, r.text); assert.equal(r.json.score, 67);
-  assert.equal(P.get(cl.id, step.id, kid.id).marks, '110');
-  assert.equal(P.get(cl.id, step.id, kid.id).answer, JSON.stringify(['1', '−9', '2']), 'what the student picked and typed');
+  assert.equal((await P.get(cl.id, step.id, kid.id)).marks, '110');
+  assert.equal((await P.get(cl.id, step.id, kid.id)).answer, JSON.stringify(['1', '−9', '2']), 'what the student picked and typed');
 });
 
 test('the student step: radio options in a fieldset, a ± button on every number blank, and the right option never sent early', async () => {
@@ -232,7 +232,7 @@ test('the student step: radio options in a fieldset, a ± button on every number
   assert.doesNotMatch(after.text, /"correct":/, 'handed in, before the due date');
   assert.doesNotMatch(studentMarkup((await as(kid)(`/class/${A.id}/lessons/${one.cl.id}`)).text, one), /fs-right|🔑/);
   // The due date is over: the student who handed in sees the right options; one who did not, still nothing.
-  q.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * DAY)}T00:00:00Z`), one.cl.id);
+  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * DAY)}T00:00:00Z`), one.cl.id);
   after = await as(kid)(one.api);
   assert.equal(after.json.revealed, true);
   assert.deepEqual(after.json.items.map(x => x.correct), [1, undefined, 1]);

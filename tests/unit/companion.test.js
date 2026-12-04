@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, now, MIGRATIONS } = await import('../../server/db.js');
+const { now, MIGRATIONS, qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -28,9 +28,9 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { CO.hooks.create = null; CO.hooks.screenImage = null; TOOLS.plansOn(false); server.close(); });
 test.beforeEach(() => RL._reset());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body, raw = null, type = null, headers: extra = {} } = {}) => {
-  const headers = { ...(who ? { cookie: cookieFor(who.id) } : {}), ...extra };
+  const headers = { ...(who ? { cookie: await cookieFor(who.id) } : {}), ...extra };
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (raw) headers['content-type'] = type || 'application/octet-stream';
   const r = await fetch(base + p, { method: body !== undefined || raw ? 'POST' : 'GET', headers, body: raw || (body !== undefined ? JSON.stringify(body) : undefined), redirect: 'manual' });
@@ -39,27 +39,27 @@ const as = who => async (p, { body, raw = null, type = null, headers: extra = {}
 };
 
 // ---------------------------------------------------------------- the world
-const boss = createUser({ username: 'CompBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Companion Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-const staff = (name, role = 'teacher') => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role }).user.id);
-const paid = staff('Pam Paid'), free = staff('Fred Free'), tester = staff('Tess Tester'), other = staff('Otto Other');
-TOOLS.givePlan(paid.id); TOOLS.givePlan(other.id);
+const boss = await createUser({ username: 'CompBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Companion Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+const staff = async (name, role = 'teacher') => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role })).user.id);
+const paid = await staff('Pam Paid'), free = await staff('Fred Free'), tester = await staff('Tess Tester'), other = await staff('Otto Other');
+await TOOLS.givePlan(paid.id); await TOOLS.givePlan(other.id);
 config.manipulativesUsers = [tester.username.toLowerCase()];
-const cls = S.createClass(boss, oak.id, { name: '3B', teacherId: paid.id }).class;
-const otherCls = S.createClass(boss, oak.id, { name: '4X', teacherId: other.id }).class;
-const pupil = name => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name }).user.id); S.addToClass(boss, cls.id, u.id); return u; };
-const quinn = pupil('Quinn Marsh'), bea = pupil('Bea Tumble');
-const kid = createUser({ username: 'CompKid', password: 'secret123' });
+const cls = (await S.createClass(boss, oak.id, { name: '3B', teacherId: paid.id })).class;
+const otherCls = (await S.createClass(boss, oak.id, { name: '4X', teacherId: other.id })).class;
+const pupil = async name => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name })).user.id); await S.addToClass(boss, cls.id, u.id); return u; };
+const quinn = await pupil('Quinn Marsh'), bea = await pupil('Bea Tumble');
+const kid = await createUser({ username: 'CompKid', password: 'secret123' });
 const t = tFor('en');
-const layouts = D.ensureLayouts(paid, cls, t);
-D.ensureLayouts(other, otherCls, t);
+const layouts = await D.ensureLayouts(paid, cls, t);
+await D.ensureLayouts(other, otherCls, t);
 const quiet = layouts.find(l => /quiet/i.test(l.name)) || layouts[0];
 // A text widget whose words name a student, and a picker with names: never seen by the AI.
-D.updateLayout(paid, cls, quiet.id, { widgets: [...quiet.widgets, { id: 'note1', type: 'text', x: 0, y: 10, w: 4, h: 3, s: { title: 'For Quinn Marsh', body: 'Bea Tumble reads first', style: 'list' } }] });
+await D.updateLayout(paid, cls, quiet.id, { widgets: [...quiet.widgets, { id: 'note1', type: 'text', x: 0, y: 10, w: 4, h: 3, s: { title: 'For Quinn Marsh', body: 'Bea Tumble reads first', style: 'list' } }] });
 // The games the search finds must be published official games.
 for (const slug of ['fraction-factory', 'mistake-hunt']) {
-  if (!SEED.getGameBySlug(slug)) { const g = SEED.createGame(boss.id, { title: slug === 'fraction-factory' ? 'Fraction Factory' : 'Mistake Hunt', source: 'seed', slug, category: 'learning', description: 'Cut cakes into equal parts. Wrong cuts are shown, never punished.' }); q.run("UPDATE games SET status='published' WHERE id=?", g.id); }
+  if (!(await SEED.getGameBySlug(slug))) { const g = await SEED.createGame(boss.id, { title: slug === 'fraction-factory' ? 'Fraction Factory' : 'Mistake Hunt', source: 'seed', slug, category: 'learning', description: 'Cut cakes into equal parts. Wrong cuts are shown, never punished.' }); await qa.run("UPDATE games SET status='published' WHERE id=?", g.id); }
 }
 const NAMES = /Quinn|Marsh|Bea\b|Tumble/;
 
@@ -77,23 +77,23 @@ function standIn(script) {
 const toolUse = (name, input, id = `tu_${Math.random().toString(36).slice(2, 8)}`) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id, name, input }] });
 const say = (who, body) => as(who)('/api/companion/chat', { body });
 const chatOf = async who => (await as(who)('/api/companion/chat')).json.chat;
-const reset = async who => { await C.allSettled(); CO.reset(who); };
-const setSchool = (st = {}) => { const s = S.getSchool(oak.id); const all = JSON.parse(s.settings || '{}'); all.companion = { ...CS.DEFAULTS, ...st }; q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(all), oak.id); };
+const reset = async who => { await C.allSettled(); await CO.reset(who); };
+const setSchool = async (st = {}) => { const s = await S.getSchool(oak.id); const all = JSON.parse(s.settings || '{}'); all.companion = { ...CS.DEFAULTS, ...st }; await qa.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(all), oak.id); };
 
 // ---------------------------------------------------------------- tests
-test('migration 0108 after 0107: the conversation\'s own switches and its attached files, gone with the chat', () => {
+test('migration 0108 after 0107: the conversation\'s own switches and its attached files, gone with the chat', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0108_teacher_companion') > names.indexOf('0107_figures_chat'));
-  assert.ok(q.all('PRAGMA table_info(oomba_chats)').some(c => c.name === 'opts'));
-  assert.ok(q.all('PRAGMA foreign_key_list(oomba_files)').some(f => f.table === 'oomba_chats' && f.on_delete === 'CASCADE'));
+  assert.ok((await qa.all('PRAGMA table_info(oomba_chats)')).some(c => c.name === 'opts'));
+  assert.ok((await qa.all('PRAGMA foreign_key_list(oomba_files)')).some(f => f.table === 'oomba_chats' && f.on_delete === 'CASCADE'));
   assert.equal(C.surfaceOf('companion').live, 'owner');
 });
 
 test('who: the Teacher plan rule with paid plans on (plan holders, testers, the admin), testers and the admin only with plans off, nobody else', async () => {
   TOOLS.plansOn(true);
   try {
-    for (const u of [paid, tester, boss]) assert.equal(CO.companionFor(u), true, u.username);
-    for (const u of [free, quinn, kid, null]) assert.equal(CO.companionFor(u), false, u ? u.username : 'none');
+    for (const u of [paid, tester, boss]) assert.equal(await CO.companionFor(u), true, u.username);
+    for (const u of [free, quinn, kid, null]) assert.equal(await CO.companionFor(u), false, u ? u.username : 'none');
     assert.equal((await as(free)('/api/companion/chat')).status, 404, 'no upsell: the normal 404');
     assert.equal((await as(quinn)('/api/companion/chat')).status, 404);
     // The bubble: on the teacher's class page, not for staff without the plan, never for a student.
@@ -102,33 +102,33 @@ test('who: the Teacher plan rule with paid plans on (plan holders, testers, the 
     assert.doesNotMatch((await as(free)(`/class/${cls.id}`)).text, /companion\.js|data-oc=/);
     assert.doesNotMatch((await as(quinn)(`/class/${cls.id}`)).text, /companion\.js|data-oc=/);
     // The microphone (tap to speak) is allowed only on pages with the bubble: never for staff without the plan or a student.
-    const pp = async who => { const r = await fetch(`${base}/class/${cls.id}`, { headers: { cookie: cookieFor(who.id) } }); return r.headers.get('permissions-policy'); };
+    const pp = async who => { const r = await fetch(`${base}/class/${cls.id}`, { headers: { cookie: await cookieFor(who.id) } }); return r.headers.get('permissions-policy'); };
     assert.match(await pp(paid), /microphone=\(self\)/);
     assert.match(await pp(free), /microphone=\(\)/);
     assert.match(await pp(quinn), /microphone=\(\)/);
     config.companion = false;
-    try { assert.equal(CO.companionFor(boss), false, 'COMPANION=0 hides it from everyone'); } finally { config.companion = true; }
+    try { assert.equal(await CO.companionFor(boss), false, 'COMPANION=0 hides it from everyone'); } finally { config.companion = true; }
   } finally { TOOLS.plansOn(false); }
-  assert.equal(CO.companionFor(paid), false, 'plans off: the plan alone is not enough');
-  assert.equal(CO.companionFor(tester), true); assert.equal(CO.companionFor(boss), true);
+  assert.equal(await CO.companionFor(paid), false, 'plans off: the plan alone is not enough');
+  assert.equal(await CO.companionFor(tester), true); assert.equal(await CO.companionFor(boss), true);
 });
 
 test('which pages: teacher pages, Figures and the Manipulatives, and the dashboard\'s teacher screen; never a game, a player, a print page or a student view', async () => {
   const req = (path, query = {}) => ({ path, query, user: tester });
-  assert.deepEqual(companionPage(req(`/class/${cls.id}`)), { type: 'class', classId: cls.id });
-  assert.deepEqual(companionPage(req(`/class/${cls.id}/dashboard`), { bare: true, companion: 'dash' }), { type: 'dashboard', classId: cls.id });
-  assert.equal(companionPage(req(`/class/${cls.id}/dashboard`), { bare: true }), null, 'a bare page without the dashboard\'s opt-in');
-  assert.deepEqual(companionPage(req('/read', { class: cls.id })), { type: 'library', classId: cls.id });
+  assert.deepEqual(await companionPage(req(`/class/${cls.id}`)), { type: 'class', classId: cls.id });
+  assert.deepEqual(await companionPage(req(`/class/${cls.id}/dashboard`), { bare: true, companion: 'dash' }), { type: 'dashboard', classId: cls.id });
+  assert.equal(await companionPage(req(`/class/${cls.id}/dashboard`), { bare: true }), null, 'a bare page without the dashboard\'s opt-in');
+  assert.deepEqual(await companionPage(req('/read', { class: cls.id })), { type: 'library', classId: cls.id });
   // The live host room has it (the owner's live audit, 27 Nov 2026), on its page's own opt-in; its sub-pages and Studio
   // (its own "Chat with the Builder") do not.
-  assert.deepEqual(companionPage(req('/live/host/abc'), { bare: true, companion: 'live' }), { type: 'live' });
-  assert.equal(companionPage(req('/live/host/abc'), { bare: true }), null, 'a bare page without the room\'s opt-in');
-  for (const p of ['/play/fraction-factory', '/live/play/abc', '/live/host/abc/dash', '/studio/abc', '/teach/rubrics/x/print', '/figures/worksheets/abc/print', `/class/${cls.id}/lessons/l1`, '/number-quest/sorting-game']) assert.equal(companionPage(req(p)), null, p);
+  assert.deepEqual(await companionPage(req('/live/host/abc'), { bare: true, companion: 'live' }), { type: 'live' });
+  assert.equal(await companionPage(req('/live/host/abc'), { bare: true }), null, 'a bare page without the room\'s opt-in');
+  for (const p of ['/play/fraction-factory', '/live/play/abc', '/live/host/abc/dash', '/studio/abc', '/teach/rubrics/x/print', '/figures/worksheets/abc/print', `/class/${cls.id}/lessons/l1`, '/number-quest/sorting-game']) assert.equal(await companionPage(req(p)), null, p);
   // One chat everywhere: a Figures worksheet and the Manipulatives have the same bubble (their workflow is in it).
-  assert.deepEqual(companionPage(req('/figures/worksheets/abc'), { scripts: ['/js/figures-sheet.js'] }), { type: 'figures-sheet', sheetId: 'abc' });
-  assert.deepEqual(companionPage(req('/manipulatives'), { scripts: ['/js/manip.js'] }), { type: 'tools' });
-  assert.equal(companionPage(req('/teach'), { companion: false }), null);
-  assert.equal(companionPage({ path: '/teach', query: {}, user: quinn }), null, 'a student');
+  assert.deepEqual(await companionPage(req('/figures/worksheets/abc'), { scripts: ['/js/figures-sheet.js'] }), { type: 'figures-sheet', sheetId: 'abc' });
+  assert.deepEqual(await companionPage(req('/manipulatives'), { scripts: ['/js/manip.js'] }), { type: 'tools' });
+  assert.equal(await companionPage(req('/teach'), { companion: false }), null);
+  assert.equal(await companionPage({ path: '/teach', query: {}, user: quinn }), null, 'a student');
   // Real pages: the dashboard for its teacher (at the end of its layout bar), not a game.
   const dash = await as(tester)(`/class/${cls.id}/dashboard`);
   assert.equal(dash.status, 404, 'a tester who does not teach this class has no dashboard here');
@@ -151,7 +151,7 @@ test('a message: names taken out before it is kept or sent; the loop answers wit
     assert.equal(r.status, 200, JSON.stringify(r.json));
     const me = r.json.chat.turns.at(-1);
     // "Keep your words" (chat audit 7b): kept and shown as typed; the AI's copy beside it has each name as a placeholder.
-    const kept = JSON.parse(q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", paid.id).turns).filter(t => t.role === 'me').at(-1);
+    const kept = JSON.parse((await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", paid.id)).turns).filter(t => t.role === 'me').at(-1);
     assert.equal(kept.text, 'Give Quinn Marsh and bea tumble a game for 3rd grade fractions, 10 minutes', 'kept as typed');
     assert.equal(kept.ai, 'Give [student 1] and [student 2] a game for 3rd grade fractions, 10 minutes', 'the AI\'s copy: each name a numbered placeholder');
     assert.equal(me.text, 'Give Quinn Marsh and bea tumble a game for 3rd grade fractions, 10 minutes', 'the teacher\'s page shows their own words');
@@ -174,7 +174,7 @@ test('a message: names taken out before it is kept or sent; the loop answers wit
 });
 
 test('the loop stops at the school\'s step cap: the last call asks for an answer without tools', async () => {
-  setSchool({ steps: 3 });
+  await setSchool({ steps: 3 });
   const calls = standIn((p, i) => (p.tool_choice && p.tool_choice.type === 'none' ? 'I looked a few times; here is what I have.' : toolUse('searchGames', { topic: 'fractions' })));
   try {
     const r = await say(tester, { text: 'Find me lots of games', page: { type: 'teach' } });
@@ -183,13 +183,13 @@ test('the loop stops at the school\'s step cap: the last call asks for an answer
     assert.equal(calls.length, 4, '3 tool steps, then the answer');
     assert.equal(calls.at(-1).tool_choice.type, 'none');
     assert.equal((await chatOf(tester)).turns.at(-1).note.steps.length, 3);
-  } finally { setSchool({}); await reset(tester); }
+  } finally { await setSchool({}); await reset(tester); }
 });
 
 test('the dashboard: a proposal changes nothing until Apply; it changes the existing timer instead of adding a second; Undo puts it back; scoped to the teacher\'s own class and layout', async () => {
   TOOLS.plansOn(true);
   try {
-    const before = D.getLayout(quiet.id);
+    const before = await D.getLayout(quiet.id);
     const timer = before.widgets.find(w => w.type === 'timer');
     assert.ok(timer, 'the Quiet work layout has a timer');
     const calls = standIn((p, i) => (i === 0 ? toolUse('getPageContext', {}) : i === 1 ? toolUse('proposeDashboardChange', { changes: [{ op: 'add', type: 'timer', settings: { minutes: 5 } }, { op: 'add', type: 'jobs' }] })
@@ -205,12 +205,12 @@ test('the dashboard: a proposal changes nothing until Apply; it changes the exis
     const turn = chat.turns.at(-1);
     assert.equal(turn.note.proposal.state, 'open');
     assert.deepEqual(turn.note.proposal.ops.map(o => [o.op, o.type]), [['set', 'timer'], ['add', 'jobs']]);
-    assert.deepEqual(D.getLayout(quiet.id).widgets, before.widgets, 'nothing changed before the tap');
+    assert.deepEqual((await D.getLayout(quiet.id)).widgets, before.widgets, 'nothing changed before the tap');
     // Another teacher cannot apply it (it is not their chat), and Apply works once.
     assert.equal((await as(other)('/api/companion/chat/act', { body: { turnId: turn.id, act: 'apply' } })).status, 404);
     const ap = await as(paid)('/api/companion/chat/act', { body: { turnId: turn.id, act: 'apply' } });
     assert.equal(ap.status, 200, JSON.stringify(ap.json));
-    const after = D.getLayout(quiet.id);
+    const after = await D.getLayout(quiet.id);
     assert.equal(after.widgets.find(w => w.id === timer.id).s.minutes, 5);
     assert.equal(after.widgets.filter(w => w.type === 'timer').length, 1, 'no second timer');
     assert.equal(after.widgets.filter(w => w.type === 'jobs').length, 1);
@@ -218,18 +218,18 @@ test('the dashboard: a proposal changes nothing until Apply; it changes the exis
     chat = ap.json.chat;
     const done = chat.turns.at(-1);
     assert.equal(done.change.kind, 'dash'); assert.equal(done.change.canUndo, true);
-    assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='companion.dash.apply' AND target=?", quiet.id));
+    assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.dash.apply' AND target=?", quiet.id));
     const un = await as(paid)('/api/companion/chat/undo', { body: { turnId: done.id } });
     assert.equal(un.status, 200);
-    const back = D.getLayout(quiet.id);
+    const back = await D.getLayout(quiet.id);
     assert.equal(back.widgets.find(w => w.id === timer.id).s.minutes, timer.s.minutes);
     assert.equal(back.widgets.filter(w => w.type === 'jobs').length, 0);
-    assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='companion.dash.undo' AND target=?", quiet.id));
+    assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.dash.undo' AND target=?", quiet.id));
     // Scope: a page naming another teacher's class or layout is dropped on the server.
-    const otherLayout = D.layoutsOf(otherCls.id, other.id)[0];
-    assert.deepEqual(CO.pageOf(paid, { type: 'dashboard', classId: otherCls.id, layoutId: otherLayout.id }), { type: 'other' });
-    assert.deepEqual(CO.pageOf(paid, { type: 'dashboard', classId: cls.id, layoutId: otherLayout.id }), { type: 'dashboard', classId: cls.id });
-    assert.equal(CO.applyProposal(paid, { classId: otherCls.id, layoutId: otherLayout.id, ops: [{ op: 'add', type: 'jobs', settings: {} }], lines: [] }).code, 'notFound');
+    const otherLayout = (await D.layoutsOf(otherCls.id, other.id))[0];
+    assert.deepEqual(await CO.pageOf(paid, { type: 'dashboard', classId: otherCls.id, layoutId: otherLayout.id }), { type: 'other' });
+    assert.deepEqual(await CO.pageOf(paid, { type: 'dashboard', classId: cls.id, layoutId: otherLayout.id }), { type: 'dashboard', classId: cls.id });
+    assert.equal((await CO.applyProposal(paid, { classId: otherCls.id, layoutId: otherLayout.id, ops: [{ op: 'add', type: 'jobs', settings: {} }], lines: [] })).code, 'notFound');
     const r2 = await CO.runTool('proposeDashboardChange', { changes: [{ op: 'add', type: 'jobs' }] }, { user: paid, page: { type: 'other' }, lang: 'en', names: [], files: [], seen: new Map(), out: {} });
     assert.ok(r2.result.error, 'no dashboard: no proposal');
     // Not now: the card says so and nothing changes.
@@ -238,7 +238,7 @@ test('the dashboard: a proposal changes nothing until Apply; it changes the exis
     const t2 = (await chatOf(paid)).turns.at(-1);
     const no = await as(paid)('/api/companion/chat/act', { body: { turnId: t2.id, act: 'decline' } });
     assert.equal(no.json.chat.turns.find(x => x.id === t2.id).note.proposal.state, 'declined');
-    assert.ok(D.getLayout(quiet.id).widgets.some(w => w.id === timer.id));
+    assert.ok((await D.getLayout(quiet.id)).widgets.some(w => w.id === timer.id));
   } finally { TOOLS.plansOn(false); await reset(paid); }
 });
 
@@ -264,7 +264,7 @@ test('uploads: a lesson plan\'s text with names taken out (the file is not kept)
     assert.equal(up.status, 200, up.text);
     assert.equal(up.json.file.name, '[student] plan.txt');
     assert.ok(up.json.removed >= 3);
-    const row = q.get('SELECT * FROM oomba_files WHERE id=?', up.json.file.id);
+    const row = await qa.get('SELECT * FROM oomba_files WHERE id=?', up.json.file.id);
     assert.doesNotMatch(row.text, NAMES); assert.doesNotMatch(row.text, /555/); assert.equal(row.bytes, null, 'no file bytes kept');
     // (the hand-off card: with building in the chat off, COMPANION_BUILD=0; on, companion-build.test.js)
     config.companionBuild = false;
@@ -281,20 +281,20 @@ test('uploads: a lesson plan\'s text with names taken out (the file is not kept)
     assert.deepEqual(last.note.steps.map(s => s.k), ['read', 'brief']);
     const h = await as(paid)('/api/companion/chat/act', { body: { turnId: last.id, act: 'handoff' } });
     assert.equal(h.json.handoff.brief, 'Place halves and thirds on a number line, guided then on my own.');
-    assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='companion.handoff'"));
+    assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.handoff'"));
     config.companionBuild = true;
     // A picture: a JPEG, checked by the stand-in. A person: refused, nothing kept.
     const tiny = tinyJpeg();
-    const n0 = q.get("SELECT COUNT(*) n FROM oomba_files WHERE kind='image'").n;
+    const n0 = (await qa.get("SELECT COUNT(*) n FROM oomba_files WHERE kind='image'")).n;
     CO.hooks.screenImage = async () => 'person';
     const no = await as(paid)('/api/companion/image?name=class.jpg', { raw: tiny, type: 'image/jpeg' });
     assert.equal(no.status, 422); assert.equal(no.json.code, 'imgPerson'); assert.match(no.json.error, /shows a person/);
-    assert.equal(q.get("SELECT COUNT(*) n FROM oomba_files WHERE kind='image'").n, n0);
-    assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='companion.image.refused'"));
+    assert.equal((await qa.get("SELECT COUNT(*) n FROM oomba_files WHERE kind='image'")).n, n0);
+    assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.image.refused'"));
     CO.hooks.screenImage = async () => 'allow';
     const ok = await as(paid)('/api/companion/image?name=worksheet.jpg', { raw: tiny, type: 'image/jpeg' });
     assert.equal(ok.status, 200, ok.text);
-    const img = q.get('SELECT * FROM oomba_files WHERE id=?', ok.json.file.id);
+    const img = await qa.get('SELECT * FROM oomba_files WHERE id=?', ok.json.file.id);
     assert.ok(img.bytes && img.bytes.length > 0);
     assert.ok(!Buffer.from(img.bytes).includes(Buffer.from('Exif')), 'metadata removed');
     const png = await as(paid)('/api/companion/image?name=x.png', { raw: Buffer.from('\x89PNG\r\n\x1a\n0000'), type: 'image/png' });
@@ -303,7 +303,7 @@ test('uploads: a lesson plan\'s text with names taken out (the file is not kept)
     const c2 = standIn(() => 'That is a worksheet about fractions.');
     await say(paid, { text: 'What is on this worksheet?', file: ok.json.file.id, page: { type: 'class', classId: cls.id } }); await C.allSettled();
     assert.equal(c2[0].messages.at(-1).content[0].type, 'image');
-    assert.equal(q.get('SELECT bytes FROM oomba_files WHERE id=?', ok.json.file.id).bytes, null, 'gone after the answer');
+    assert.equal((await qa.get('SELECT bytes FROM oomba_files WHERE id=?', ok.json.file.id)).bytes, null, 'gone after the answer');
   } finally { CO.hooks.screenImage = null; TOOLS.plansOn(false); await reset(paid); }
 });
 
@@ -329,13 +329,13 @@ test('web search: on by default with the blocked sites, answered with numbered s
     assert.match(last.text, /\[\^1\]$/); assert.doesNotMatch(last.text, /https?:|example\.org/, 'no links in the words');
     assert.deepEqual(last.note.sources, [{ url: 'https://ell-teaching.example.org/vocab', title: 'Vocabulary before a read-aloud', site: 'ell-teaching.example.org' }]);
     assert.equal(last.note.steps[0].k, 'web');
-    assert.ok(q.get("SELECT 1 FROM builder_searches WHERE query='english learners read aloud strategies' AND flagged=0"));
+    assert.ok(await qa.get("SELECT 1 FROM builder_searches WHERE query='english learners read aloud strategies' AND flagged=0"));
     // A query that names someone at a school: no sources, logged as [redacted].
     calls = standIn(() => searchTurn('Tess Tester Companion Oak school'));
     await say(tester, { text: 'search something', page: { type: 'teach' } }); await C.allSettled();
     const l2 = (await chatOf(tester)).turns.at(-1);
     assert.equal(l2.note.sources, undefined); assert.equal(l2.note.steps[0].k, 'webNo');
-    assert.ok(q.get("SELECT 1 FROM builder_searches WHERE query='[redacted]' AND flagged=1"));
+    assert.ok(await qa.get("SELECT 1 FROM builder_searches WHERE query='[redacted]' AND flagged=1"));
     // Off for this chat: no web tool.
     assert.equal((await as(tester)('/api/companion/web', { body: { on: false } })).json.web, false);
     calls = standIn(() => 'Okay.');
@@ -343,16 +343,16 @@ test('web search: on by default with the blocked sites, answered with numbered s
     assert.ok(!calls[0].tools.some(x => x.name === 'web_search'));
     await as(tester)('/api/companion/web', { body: { on: true } });
     // Off for the school: no web tool, and the switch says so.
-    setSchool({ web: false });
+    await setSchool({ web: false });
     calls = standIn(() => 'Okay.');
     await say(tester, { text: 'hello again', page: { type: 'teach' } }); await C.allSettled();
     assert.ok(!calls[0].tools.some(x => x.name === 'web_search'));
     assert.equal((await as(tester)('/api/companion/chat')).json.webAllowed, false);
-  } finally { setSchool({}); await reset(tester); }
+  } finally { await setSchool({}); await reset(tester); }
 });
 
 test('school settings: a school admin saves them within bounds (out of bounds refused); Oomba off for the school hides it; limits apply', async () => {
-  const head = staff('Hana Head', 'admin');
+  const head = await staff('Hana Head', 'admin');
   const post = (who, body) => as(who)(`/api/schools/${oak.id}/companion`, { body });
   assert.equal((await post(tester, { steps: 4 })).status, 404, 'a teacher is not a school admin');
   for (const [k, v] of [['retentionDays', 6], ['retentionDays', 366], ['steps', 1], ['steps', 13], ['perHour', 4], ['perHour', 101], ['keep', 41], ['send', 1]]) {
@@ -362,79 +362,79 @@ test('school settings: a school admin saves them within bounds (out of bounds re
   assert.equal((await post(head, { keep: 6, send: 8 })).json.code, 'sendKeep');
   const ok = await post(head, { on: '1', web: '0', retentionDays: '30', keep: '10', send: '4', steps: '5', perHour: '2'.repeat(1) + '0' });
   assert.equal(ok.status, 200, ok.text);
-  assert.deepEqual(CS.settingsFor(tester), { on: true, web: false, retentionDays: 30, keep: 10, send: 4, steps: 5, perHour: 20, school: true });
-  assert.deepEqual(C.surfaceOf('companion').limits(tester), { history: 10, historyToAi: 4 });
+  assert.deepEqual(await CS.settingsFor(tester), { on: true, web: false, retentionDays: 30, keep: 10, send: 4, steps: 5, perHour: 20, school: true });
+  assert.deepEqual(await C.surfaceOf('companion').limits(tester), { history: 10, historyToAi: 4 });
   // The settings page shows the section to the admin.
   assert.match((await as(head)(`/school/${oak.slug}?tab=settings`)).text, /id="companion-settings"/);
   // Messages an hour.
-  setSchool({ perHour: 5 });
+  await setSchool({ perHour: 5 });
   standIn(() => 'Sure.');
   // A fresh hour: the tester's messages so far (kept with their past chats) are from before it.
-  q.run("UPDATE oomba_turns SET created_at=? WHERE owner_id=? AND surface='companion'", now() - 2 * 3600e3, tester.id);
+  await qa.run("UPDATE oomba_turns SET created_at=? WHERE owner_id=? AND surface='companion'", now() - 2 * 3600e3, tester.id);
   try {
     for (let i = 0; i < 5; i++) { const r = await say(tester, { text: `hello ${i}`, page: { type: 'teach' } }); assert.equal(r.status, 200); await C.allSettled(); }
     const r = await say(tester, { text: 'one more', page: { type: 'teach' } });
     assert.equal(r.status, 429); assert.equal(r.json.code, 'slow');
     // The platform admin: no hourly limit (S.unlimitedAi, from the account only).
-    if (CO.companionFor(boss)) {
+    if (await CO.companionFor(boss)) {
       for (let i = 0; i < 6; i++) { const b = await say(boss, { text: `admin ${i}`, page: { type: 'teach' } }); assert.equal(b.status, 200, `admin message ${i}`); await C.allSettled(); }
     } else assert.fail('the admin has the companion');
   } finally { await reset(tester); await reset(boss); }
   // Off for the school.
-  setSchool({ on: false });
+  await setSchool({ on: false });
   try {
-    assert.equal(CO.companionFor(tester), false);
+    assert.equal(await CO.companionFor(tester), false);
     assert.equal((await as(tester)('/api/companion/chat')).status, 404);
     assert.doesNotMatch((await as(tester)('/teach')).text, /data-oc=/);
-  } finally { setSchool({}); }
+  } finally { await setSchool({}); }
   // Without a school: the defaults.
-  assert.equal(CS.settingsFor(createUser({ username: 'CompLoner', password: 'secret123' })).school, false);
+  assert.equal((await CS.settingsFor(await createUser({ username: 'CompLoner', password: 'secret123' }))).school, false);
 });
 
 test('retention: a chat left longer than the school keeps it goes, with its files; pictures go after a day; New chat keeps it in the history; account deletion takes everything', async () => {
   standIn(() => 'Sure.');
   await say(tester, { text: 'remember this', page: { type: 'teach' } }); await C.allSettled();
-  const row = () => q.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", tester.id);
-  const f = CO.addDoc(tester, { name: 'plan.txt', kind: 'txt', pages: 1, words: 3, cut: false, text: 'fractions on a line' });
-  const img = CO.addImage(tester, { name: 'p.jpg', bytes: Buffer.from('abc'), width: 1, height: 1 });
-  q.run('UPDATE oomba_files SET created_at=? WHERE id=?', now() - 2 * 86400e3, img.id);
-  setSchool({ retentionDays: 7 });
+  const row = async () => await qa.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", tester.id);
+  const f = await CO.addDoc(tester, { name: 'plan.txt', kind: 'txt', pages: 1, words: 3, cut: false, text: 'fractions on a line' });
+  const img = await CO.addImage(tester, { name: 'p.jpg', bytes: Buffer.from('abc'), width: 1, height: 1 });
+  await qa.run('UPDATE oomba_files SET created_at=? WHERE id=?', now() - 2 * 86400e3, img.id);
+  await setSchool({ retentionDays: 7 });
   try {
-    q.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 6 * 86400e3, row().id);
-    CO.prune();
-    assert.ok(row(), 'six days: kept');
-    assert.equal(q.get('SELECT bytes FROM oomba_files WHERE id=?', img.id).bytes, null, 'the picture went after a day');
-    q.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 8 * 86400e3, row().id);
-    C.prune();
-    assert.equal(row(), undefined, 'eight days: gone');
-    assert.equal(q.get('SELECT 1 FROM oomba_files WHERE id=?', f.id), undefined, 'with its files');
-  } finally { setSchool({}); }
+    await qa.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 6 * 86400e3, (await row()).id);
+    await CO.prune();
+    assert.ok(await row(), 'six days: kept');
+    assert.equal((await qa.get('SELECT bytes FROM oomba_files WHERE id=?', img.id)).bytes, null, 'the picture went after a day');
+    await qa.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 8 * 86400e3, (await row()).id);
+    await C.prune();
+    assert.equal(await row(), undefined, 'eight days: gone');
+    assert.equal(await qa.get('SELECT 1 FROM oomba_files WHERE id=?', f.id), undefined, 'with its files');
+  } finally { await setSchool({}); }
   // New chat: the conversation goes to the chat history, with its files (and the same retention).
   await say(tester, { text: 'again', page: { type: 'teach' } }); await C.allSettled();
-  const g = CO.addDoc(tester, { name: 'b.txt', kind: 'txt', pages: 1, words: 1, cut: false, text: 'x' });
-  const was = row().id;
+  const g = await CO.addDoc(tester, { name: 'b.txt', kind: 'txt', pages: 1, words: 1, cut: false, text: 'x' });
+  const was = (await row()).id;
   assert.equal((await as(tester)('/api/companion/chat/new', { body: {} })).status, 200);
-  const past = q.get('SELECT * FROM oomba_chats WHERE id=?', was);
-  assert.equal(past.ctx_key, `h:${was}`); assert.ok(q.get('SELECT 1 FROM oomba_files WHERE id=?', g.id), 'its file kept with it');
-  assert.equal(CO.fileOf(tester, g.id), null, 'a past chat\'s file is not usable from the new one');
-  setSchool({ retentionDays: 7 });
+  const past = await qa.get('SELECT * FROM oomba_chats WHERE id=?', was);
+  assert.equal(past.ctx_key, `h:${was}`); assert.ok(await qa.get('SELECT 1 FROM oomba_files WHERE id=?', g.id), 'its file kept with it');
+  assert.equal(await CO.fileOf(tester, g.id), null, 'a past chat\'s file is not usable from the new one');
+  await setSchool({ retentionDays: 7 });
   try {
-    q.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 8 * 86400e3, was);
-    C.prune();
-    assert.equal(q.get('SELECT 1 FROM oomba_chats WHERE id=?', was), undefined, 'a past chat goes after the school\'s days too');
-    assert.equal(q.get('SELECT 1 FROM oomba_files WHERE id=?', g.id), undefined, 'with its files');
-  } finally { setSchool({}); }
+    await qa.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 8 * 86400e3, was);
+    await C.prune();
+    assert.equal(await qa.get('SELECT 1 FROM oomba_chats WHERE id=?', was), undefined, 'a past chat goes after the school\'s days too');
+    assert.equal(await qa.get('SELECT 1 FROM oomba_files WHERE id=?', g.id), undefined, 'with its files');
+  } finally { await setSchool({}); }
   // Account deletion.
-  const leaver = staff('Lee Leaver'); config.manipulativesUsers = [tester.username.toLowerCase(), leaver.username.toLowerCase()];
+  const leaver = await staff('Lee Leaver'); config.manipulativesUsers = [tester.username.toLowerCase(), leaver.username.toLowerCase()];
   await say(leaver, { text: 'hello', page: { type: 'teach' } }); await C.allSettled();
-  CO.addDoc(leaver, { name: 'c.txt', kind: 'txt', pages: 1, words: 1, cut: false, text: 'y' });
-  assert.ok(q.get("SELECT 1 FROM oomba_chats WHERE owner_id=? AND surface='companion'", leaver.id));
-  CO.reset(leaver); await say(leaver, { text: 'and a second chat', page: { type: 'teach' } }); await C.allSettled();
-  assert.equal(q.get("SELECT COUNT(*) n FROM oomba_chats WHERE owner_id=? AND surface='companion'", leaver.id).n, 2, 'one past, one open');
+  await CO.addDoc(leaver, { name: 'c.txt', kind: 'txt', pages: 1, words: 1, cut: false, text: 'y' });
+  assert.ok(await qa.get("SELECT 1 FROM oomba_chats WHERE owner_id=? AND surface='companion'", leaver.id));
+  await CO.reset(leaver); await say(leaver, { text: 'and a second chat', page: { type: 'teach' } }); await C.allSettled();
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM oomba_chats WHERE owner_id=? AND surface='companion'", leaver.id)).n, 2, 'one past, one open');
   const del = await AD.adminDeleteAccount(boss, leaver.id);
   assert.equal(del.ok, true, JSON.stringify(del));
-  assert.equal(q.get('SELECT 1 FROM oomba_chats WHERE owner_id=?', leaver.id), undefined);
-  assert.equal(q.get('SELECT 1 FROM oomba_files WHERE owner_id=?', leaver.id), undefined);
+  assert.equal(await qa.get('SELECT 1 FROM oomba_chats WHERE owner_id=?', leaver.id), undefined);
+  assert.equal(await qa.get('SELECT 1 FROM oomba_files WHERE owner_id=?', leaver.id), undefined);
 });
 
 test('chat history: New chat keeps the chat; the list (first message, names back); open one again (the open one is kept); delete; only the teacher\'s own', async () => {
@@ -443,7 +443,7 @@ test('chat history: New chat keeps the chat; the list (first message, names back
   const list = async (u = tester) => (await as(u)('/api/companion/chats')).json.chats;
   const before = (await list()).length;
   // A chat with nothing said in it is not kept.
-  CO.addDoc(tester, { name: 'e.txt', kind: 'txt', pages: 1, words: 1, cut: false, text: 'z' });
+  await CO.addDoc(tester, { name: 'e.txt', kind: 'txt', pages: 1, words: 1, cut: false, text: 'z' });
   assert.equal((await as(tester)('/api/companion/chat/new', { body: {} })).status, 200);
   assert.equal((await list()).length, before, 'an empty chat is not kept');
   // First chat, then New chat: it is in the history with its first message.
@@ -462,17 +462,17 @@ test('chat history: New chat keeps the chat; the list (first message, names back
   assert.equal(h[0].title, 'make a seating chart', 'the open one went to the history');
   assert.ok(!h.some(c => /fractions/.test(c.title)), 'the opened one is no longer in the history');
   // Only the teacher's own, only past chats.
-  const other = staff('Ola Other'); config.manipulativesUsers = [...config.manipulativesUsers, other.username.toLowerCase()];
+  const other = await staff('Ola Other'); config.manipulativesUsers = [...config.manipulativesUsers, other.username.toLowerCase()];
   assert.equal((await as(other)(`/api/companion/chats/${h[0].id}/open`, { body: {} })).status, 404);
   assert.equal((await as(other)(`/api/companion/chats/${h[0].id}/delete`, { body: {} })).status, 404);
-  const open = q.get("SELECT id FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", tester.id).id;
+  const open = (await qa.get("SELECT id FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", tester.id)).id;
   assert.equal((await as(tester)(`/api/companion/chats/${open}/delete`, { body: {} })).status, 404, 'the open chat is not deleted from here');
   // Delete.
   assert.equal((await as(tester)(`/api/companion/chats/${h[0].id}/delete`, { body: {} })).status, 200);
   assert.ok(!(await list()).some(c => c.id === h[0].id));
-  assert.equal(q.get('SELECT 1 FROM oomba_chats WHERE id=?', h[0].id), undefined);
+  assert.equal(await qa.get('SELECT 1 FROM oomba_chats WHERE id=?', h[0].id), undefined);
   // At most HISTORY_MAX past chats: the oldest go.
-  for (let i = 0; i < CO.HISTORY_MAX + 2; i++) q.run("INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,?,?)", `hx${i}aaaaaa`, tester.id, 'companion', `h:hx${i}aaaaaa`, JSON.stringify([{ id: 'm', role: 'me', text: `old ${i}` }]), now() - (100 - i) * 60e3);
+  for (let i = 0; i < CO.HISTORY_MAX + 2; i++) await qa.run("INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,?,?)", `hx${i}aaaaaa`, tester.id, 'companion', `h:hx${i}aaaaaa`, JSON.stringify([{ id: 'm', role: 'me', text: `old ${i}` }]), now() - (100 - i) * 60e3);
   await say(tester, { text: 'one more', page: { type: 'teach' } }); await C.allSettled();
   assert.equal((await as(tester)('/api/companion/chat/new', { body: {} })).status, 200);
   h = await list();

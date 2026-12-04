@@ -17,23 +17,23 @@ TOOLS.plansOn();
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET' } = {}) => {
-  const r = await fetch(base + p, { method, headers: who ? { cookie: cookieFor(who.id) } : {}, redirect: 'manual' });
+  const r = await fetch(base + p, { method, headers: who ? { cookie: await cookieFor(who.id) } : {}, redirect: 'manual' });
   return { status: r.status, location: r.headers.get('location'), text: await r.text() };
 };
 
-const boss = createUser({ username: 'HubBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Hub Oak' }).school;
-const rivera = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' }).user.id);
-const other = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Other', role: 'teacher' }).user.id);
-TOOLS.givePlan(rivera.id); TOOLS.givePlan(other.id);
-const cls = S.createClass(boss, oak.id, { name: '4B', teacherId: rivera.id }).class;
-S.createClass(boss, oak.id, { name: '5C', teacherId: rivera.id }); // two classes: /teach lists them as cards
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ava Stone' }).user.id);
-S.addToClass(boss, cls.id, kid.id);
+const boss = await createUser({ username: 'HubBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Hub Oak' })).school;
+const rivera = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' })).user.id);
+const other = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Other', role: 'teacher' })).user.id);
+await TOOLS.givePlan(rivera.id); await TOOLS.givePlan(other.id);
+const cls = (await S.createClass(boss, oak.id, { name: '4B', teacherId: rivera.id })).class;
+await S.createClass(boss, oak.id, { name: '5C', teacherId: rivera.id }); // two classes: /teach lists them as cards
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ava Stone' })).user.id);
+await S.addToClass(boss, cls.id, kid.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [rivera.username.toLowerCase(), other.username.toLowerCase()] });
-H.saveSeats(rivera, cls, { preset: 'pods', seats: {} });
+await H.saveSeats(rivera, cls, { preset: 'pods', seats: {} });
 
 test('GET /class/:id/homeroom moves for good to /class/:id/hub, its query kept; sub-paths map the same way', async () => {
   for (const [from, to] of [

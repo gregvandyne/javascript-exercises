@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ctx as live, publish, official, teacher, cls, mia, leo, cookieFor, q, RL, L, S } from './_live.js';
+import { ctx as live, publish, official, teacher, cls, mia, leo, cookieFor, q, RL, L, S, qa } from './_live.js';
 import * as A from '../../server/services/proof-ai.js';
 import * as G from '../../server/services/game-sets.js';
 import * as PS from '../../server/services/proof-steps.js';
@@ -24,7 +24,7 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.MH2_SHOTS || '';
 const C = proofCore();
-const MH = publish(official, fs.readFileSync(path.join(ROOT, 'seed-games/mistake-hunt.html'), 'utf8'), { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
+const MH = await publish(official, fs.readFileSync(path.join(ROOT, 'seed-games/mistake-hunt.html'), 'utf8'), { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
 void MH;
 const X1 = "A volcano is an opening in Earth's crust. Hot melted rock, called magma, rises from deep underground. When magma reaches the surface, it is called lava. Some volcanoes erupt with a loud boom, while others ooze lava slowly.";
 const X2 = 'Scientists who study volcanoes watch for small earthquakes. They look for changes in the ground, and they measure the gases. These clues help them warn people to leave their homes in time.';
@@ -44,7 +44,7 @@ test.after(async () => { if (browser) await browser.close(); A.hooks.create = nu
 test.beforeEach(() => RL._reset());
 async function open(who, url, opts) {
   const c = await browser.newContext(opts);
-  const [name, value] = cookieFor(who.id).split('='); await c.addCookies([{ name, value, url: live.base }]);
+  const [name, value] = (await cookieFor(who.id)).split('='); await c.addCookies([{ name, value, url: live.base }]);
   const page = await c.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(live.base + url);
   return { c, page, errors };
@@ -108,7 +108,7 @@ test('a teacher: Power with AI, Check my passage, why lines to review, then Assi
   await f.waitForSelector('#mh-share');
   const code = (await f.textContent('#mh-sharecode')).trim();
   setId = G.codeToId(code);
-  const saved = G.get(MH.id, setId);
+  const saved = await G.get(MH.id, setId);
   assert.equal(saved.items.length, 3);
   assert.equal(saved.items[0].m.filter(m => m.y).length, saved.items[0].m.length, 'every mistake has its why line');
   assert.ok(saved.items[0].m.some(m => m.y === 'Earth is a name, so it starts with a capital letter.' && m.ai === 1), 'the teacher\'s edit is stored');
@@ -133,8 +133,8 @@ test('a teacher: Power with AI, Check my passage, why lines to review, then Assi
   assert.ok(await t.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await Promise.all([t.page.waitForURL(/\/progress\//), t.page.click('#pa-go')]);
   clId = /progress\/([^/?#]+)/.exec(t.page.url())[1];
-  stepId = L.steps(L.getClassLesson(clId).lesson_id)[0].id;
-  assert.equal(L.getStep(stepId).show_answers, 1);
+  stepId = (await L.steps((await L.getClassLesson(clId)).lesson_id))[0].id;
+  assert.equal((await L.getStep(stepId)).show_answers, 1);
   await t.c.close();
 });
 
@@ -148,7 +148,7 @@ const phoneShot = (page, name, full = false) => shot(page, name, full);
 /** One student's whole hand-in on an iPhone 13, by touch, with motion on or reduced. -> how many were found */
 async function studentFlow(user, { motion, pictures, fixFirst }) {
   const press = async (f, sel) => { if (pictures) await f.locator(sel).evaluate(b => b.click()); else await f.locator(sel).tap(); };
-  const step = L.getStep(stepId), snap = PS.snapOf(step);
+  const step = await L.getStep(stepId), snap = PS.snapOf(step);
   const s = await open(user, `/class/${cls.id}/lessons/${clId}`, { ...devices['iPhone 13'], deviceScaleFactor: pictures && SHOTS ? 2 : 3, reducedMotion: motion ? 'no-preference' : 'reduce' });
   await Promise.all([s.page.waitForURL(/\/play\/mistake-hunt\?lesson=/), s.page.tap(`a[href^="/play/mistake-hunt?lesson=${clId}"]`)]);
   const f = await frameOf(s.page);
@@ -196,7 +196,7 @@ test('students on an iPhone 13 by touch: open the step from the lesson, fix, han
   await studentFlow(mia, { motion: true, pictures: false, fixFirst: true });
   await studentFlow(leo, { motion: false, pictures: false, fixFirst: false });
   // the pictures (device scale 2), by a third student
-  if (SHOTS) { const pia = S.createSchoolAccount(teacher, cls.school_id, { rosterName: 'Pia Pupil' }).user; S.addToClass(teacher, cls.id, pia.id); await studentFlow(pia, { motion: true, pictures: true, fixFirst: true }); }
+  if (SHOTS) { const pia = (await S.createSchoolAccount(teacher, cls.school_id, { rosterName: 'Pia Pupil' })).user; await S.addToClass(teacher, cls.id, pia.id); await studentFlow(pia, { motion: true, pictures: true, fixFirst: true }); }
   // the teacher's progress page: counts per kind of mistake, each student's result
   const t = await open(teacher, `/class/${cls.id}/progress/${clId}`, LAPTOP);
   await t.page.waitForSelector('.pf-results');
@@ -207,7 +207,6 @@ test('students on an iPhone 13 by touch: open the step from the lesson, fix, han
   await shot(t.page, 'teacher-progress', true);
   assert.deepEqual(t.errors, []);
   await t.c.close();
-  void q;
 });
 
 test('hints a teacher allowed: a student on an iPhone 13 taps Hint, sees the sentence, then the kind; the server counts them', { skip, timeout: 120_000 }, async () => {
@@ -224,7 +223,7 @@ test('hints a teacher allowed: a student on an iPhone 13 taps Hint, sees the sen
   assert.doesNotMatch(await f.textContent('#mh-hintcard'), /kind of mistake/);
   await f.locator('#mh-hint').tap();
   await f.waitForFunction(() => /kind of mistake/.test(document.getElementById('mh-hintcard').textContent));
-  const row = q.get('SELECT hints FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', r.classLesson.id, r.step.id, mia.id);
+  const row = await qa.get('SELECT hints FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', r.classLesson.id, r.step.id, mia.id);
   assert.equal(row.hints, 2);
   assert.equal(await f.evaluate(() => JSON.stringify(window.__brbTest.mhGraded()).includes('"key"')), false, 'still no key in the frame');
   assert.deepEqual(s.errors, []);

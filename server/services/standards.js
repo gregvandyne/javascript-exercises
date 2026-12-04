@@ -12,7 +12,7 @@
 // Nothing new is stored: everything is read from step_progress / live_run_scores of the class's assigned lessons and
 // runs, for the class's active students. A student with no work in the class at all shows "no data", never 0.
 // Coverage is claimed per class (pairs: only the signed-in student counts). Deleted with the class (hook below).
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as CSTA from '../standards/csta.js';
@@ -48,12 +48,12 @@ const blank = () => ({ practiced: false, checks: [], right: 0, answered: 0, mark
  *                       applied: { mean, best, n, meets } | null, meets } }.
  * all: every one of the 44 ids, not only the levels the class's lessons tag.
  */
-export function classStandards(classId, { all = false } = {}) {
-  const lessons = L.classLessons(classId);
-  const students = S.roster(classId).filter(p => p.role === 'student');
+export async function classStandards(classId, { all = false } = {}) {
+  const lessons = await L.classLessons(classId);
+  const students = (await S.roster(classId)).filter(p => p.role === 'student');
   const sid = new Set(students.map(p => p.id));
   const byLesson = new Map(lessons.map(cl => [cl.lesson_id, cl]));
-  const steps = lessons.length ? q.all(`SELECT id, lesson_id, kind, standards, rubric, items FROM lesson_steps WHERE lesson_id IN (${lessons.map(() => '?').join(',')})`, ...lessons.map(cl => cl.lesson_id)) : [];
+  const steps = lessons.length ? await qa.all(`SELECT id, lesson_id, kind, standards, rubric, items FROM lesson_steps WHERE lesson_id IN (${lessons.map(() => '?').join(',')})`, ...lessons.map(cl => cl.lesson_id)) : [];
   const tags = new Map(steps.map(s => [s.id, tagsOf(s)]));
   const kindOf = new Map(steps.map(s => [s.id, s.kind]));
   // Which assigned lessons tag each id (any step: standards, quiz cat, rubric line).
@@ -83,7 +83,7 @@ export function classStandards(classId, { all = false } = {}) {
       const c = cell(id, u); c.right += x.right; c.answered += x.answered; c.checks.push({ at, tagged: x.tagged, right: x.right }); c.last = Math.max(c.last, at);
     }
   };
-  const rows = classId ? q.all(`SELECT p.class_lesson_id cl, p.step_id, p.user_id, p.status, p.marks, p.done_at, p.updated_at, p.reviewed_at FROM step_progress p
+  const rows = classId ? await qa.all(`SELECT p.class_lesson_id cl, p.step_id, p.user_id, p.status, p.marks, p.done_at, p.updated_at, p.reviewed_at FROM step_progress p
     JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id
     WHERE c.class_id=? AND ${L.assignedSql('c.id', 'p.user_id')}`, classId) : [];
   for (const r of rows) {
@@ -99,7 +99,7 @@ export function classStandards(classId, { all = false } = {}) {
     }
   }
   // Live runs of exit-ticket sets in this class: the saved items keep cat (classlive-results itemRow).
-  const live = classId ? q.all(`SELECT r.id, r.items, r.ended_at, sc.user_id, sc.marks FROM live_runs r JOIN live_run_scores sc ON sc.run_id=r.id
+  const live = classId ? await qa.all(`SELECT r.id, r.items, r.ended_at, sc.user_id, sc.marks FROM live_runs r JOIN live_run_scores sc ON sc.run_id=r.id
     JOIN live_sets ls ON ls.id=r.set_id WHERE r.class_id=? AND ${EXIT_SET}`, classId) : [];
   for (const r of live) {
     if (!sid.has(r.user_id)) continue;
@@ -108,7 +108,7 @@ export function classStandards(classId, { all = false } = {}) {
     ticket(r.user_id, `r${r.id}`, items.map(catOf), String(r.marks || ''), r.ended_at || 0);
   }
   // Any other live score in the class also means the student has work here (so they are not "no data").
-  if (classId) for (const r of q.all('SELECT DISTINCT sc.user_id FROM live_run_scores sc JOIN live_runs r ON r.id=sc.run_id WHERE r.class_id=?', classId)) if (sid.has(r.user_id)) seen.add(r.user_id);
+  if (classId) for (const r of await qa.all('SELECT DISTINCT sc.user_id FROM live_run_scores sc JOIN live_runs r ON r.id=sc.run_id WHERE r.class_id=?', classId)) if (sid.has(r.user_id)) seen.add(r.user_id);
 
   const levels = [...new Set([...lessonsOf.keys(), ...ev.keys()].map(id => (CSTA.byId(id) || {}).level).filter(Boolean))].sort();
   const list = all || !levels.length ? CSTA.all() : CSTA.all().filter(s => levels.includes(s.level));
@@ -154,9 +154,12 @@ export function classStandards(classId, { all = false } = {}) {
  * [{ title, first (earliest open / assigned date) }], items (asked), right, answered, pct, appliedMean, marksN, meetsClasses }.
  * -> { classes: [{ id, name, students }], rows }.
  */
-export function schoolReport(schoolId, { all = false } = {}) {
-  const classes = S.classesOfSchool(schoolId);
-  const per = classes.map(c => ({ c, r: classStandards(c.id, { all: true }) }));
+export async function schoolReport(schoolId, { all = false } = {}) {
+  const classes = await S.classesOfSchool(schoolId);
+  const per = await Promise.all(classes.map(async c => ({
+    c,
+    r: await classStandards(c.id, { all: true })
+  })));
   const levels = [...new Set(per.flatMap(x => x.r.levels))].sort();
   const list = all || !levels.length ? CSTA.all() : CSTA.all().filter(s => levels.includes(s.level));
   const rows = list.map(s => {
@@ -184,8 +187,8 @@ export function schoolReport(schoolId, { all = false } = {}) {
  *  (schools.deleteClass removes class_lessons first), so rubric marks and answers never outlive their class. A student
  *  leaving keeps their work with the school exactly like the gradebook (restorable when they come back): the tab only
  *  ever counts active members, so nothing is shown for them. Account merges move step_progress in schools.js. */
-export function forgetClass({ classId, userId = null } = {}) {
+export async function forgetClass({ classId, userId = null } = {}) {
   if (!classId || userId) return;
-  q.run('DELETE FROM step_progress WHERE class_lesson_id NOT IN (SELECT id FROM class_lessons)');
+  await qa.run('DELETE FROM step_progress WHERE class_lesson_id NOT IN (SELECT id FROM class_lessons)');
 }
 S.onClassLeave(forgetClass);

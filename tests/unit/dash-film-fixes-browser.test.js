@@ -32,29 +32,31 @@ const SHOTS = process.env.DASH_FILM_SHOTS || '', TAG = process.env.DASH_FILM_TAG
 const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${TAG}-${name}.png`) }); };
 
 const en = tFor('en');
-const boss = createUser({ username: 'FilmBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Film School' }).school;
-const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Rivera', role: 'teacher' }).user.id);
-const C = S.createClass(T, school.id, { name: 'Room 12 Rockets' }).class;
-const kids = Array.from({ length: 20 }, (_, i) => { const u = S.createSchoolAccount(T, school.id, { rosterName: `Kid ${i + 1}` }).user; S.addToClass(T, C.id, u.id); return getUser(u.id); });
-D.ensureLayouts(T, C, en);
+const boss = await createUser({ username: 'FilmBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Film School' })).school;
+const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Rivera', role: 'teacher' })).user.id);
+const C = (await S.createClass(T, school.id, { name: 'Room 12 Rockets' })).class;
+const kids = await Promise.all(
+  Array.from({ length: 20 }, async (_, i) => { const u = (await S.createSchoolAccount(T, school.id, { rosterName: `Kid ${i + 1}` })).user; await S.addToClass(T, C.id, u.id); return await getUser(u.id); })
+);
+await D.ensureLayouts(T, C, en);
 const size = id => D.WIDGETS.find(w => w.id === id).size;
 const W = (id, type, x, y, s = {}) => ({ id, type, x, y, w: size(type)[0], h: size(type)[1], s });
-const tools = D.createLayout(T, C, { name: 'Math tools', widgets: [W('gb1', 'geoboard', 0, 0), W('gb2', 'geoboard', 0, 8, { state: { tab: 'angle' } }), W('fr1', 'fractions', 8, 0, { state: { tab: 'fdp' } }), W('pa1', 'pattern', 6, 8, { state: { tab: 'solids' } })] }).layout;
-const every = D.createLayout(T, C, { name: 'Everyday', widgets: [W('sc1', 'score', 0, 0, { mode: 'students' }), W('jb1', 'jobs', 5, 0)] }).layout;
+const tools = (await D.createLayout(T, C, { name: 'Math tools', widgets: [W('gb1', 'geoboard', 0, 0), W('gb2', 'geoboard', 0, 8, { state: { tab: 'angle' } }), W('fr1', 'fractions', 8, 0, { state: { tab: 'fdp' } }), W('pa1', 'pattern', 6, 8, { state: { tab: 'solids' } })] })).layout;
+const every = (await D.createLayout(T, C, { name: 'Everyday', widgets: [W('sc1', 'score', 0, 0, { mode: 'students' }), W('jb1', 'jobs', 5, 0)] })).layout;
 assert.ok(tools && every);
-const useTools = () => D.useLayout(T, C, tools.id);
+const useTools = async () => await D.useLayout(T, C, tools.id);
 
 let env = null;
 async function setup() {
   if (env) return env;
   const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+  const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
   const browser = await launch();
   const open = async (user, kind) => {
     const ctx = await browser.newContext({ ...(kind === 'phone' ? pw.devices['iPhone 13'] : { viewport: { width: 1366, height: 800 } }), reducedMotion: 'reduce' });
-    const [cn, cv] = cookieFor(user.id).split('=');
+    const [cn, cv] = (await cookieFor(user.id)).split('=');
     await ctx.addCookies([{ name: cn, value: cv, url: base }, { name: 'lang', value: 'en', url: base }]);
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -67,17 +69,17 @@ async function setup() {
 }
 test.after(async () => { if (env) await env.done(); });
 const until = async (f, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await f()) return true; await new Promise(r => setTimeout(r, 100)); } return f(); };
-const sendTool = ref => { const r = D.push(T, C, { kind: 'tool', ref }); assert.ok(r && !r.error, JSON.stringify(r)); return r; };
+const sendTool = async ref => { const r = await D.push(T, C, { kind: 'tool', ref }); assert.ok(r && !r.error, JSON.stringify(r)); return r; };
 
 test('a sent tool reaches students with the title of the teacher\'s widget, whichever mode it is in', { skip, timeout: 120e3 }, async () => {
-  useTools();
+  await useTools();
   const E = await setup();
   const teacher = await E.open(T, 'desk');
   await teacher.page.waitForSelector('.dash-w[data-id="gb1"]');
   const titleOf = id => teacher.page.locator(`.dash-w[data-id="${id}"] .dash-wt`).textContent();
   const want = { gb1: await titleOf('gb1'), gb2: await titleOf('gb2'), fr1: await titleOf('fr1'), pa1: await titleOf('pa1') };
   assert.deepEqual(want, { gb1: 'Shape board', gb2: 'Shape board', fr1: 'Fractions', pa1: 'Geometry' });
-  for (const id of ['pa1', 'fr1', 'gb2', 'gb1']) sendTool(id);   // gb1 last: the banner
+  for (const id of ['pa1', 'fr1', 'gb2', 'gb1']) await sendTool(id);   // gb1 last: the banner
   const kid = await E.open(kids[0], 'phone');
   const { page } = kid;
   await until(async () => (await page.locator('#dash-banner b').count()) > 0);
@@ -99,9 +101,9 @@ test('a sent tool reaches students with the title of the teacher\'s widget, whic
 });
 
 test('Eyes up covers a student\'s open tool sheet on a phone, blocks it, and leaves it as it was', { skip, timeout: 120e3 }, async () => {
-  useTools(); D.setEyes(T, C, false);
+  await useTools(); await D.setEyes(T, C, false);
   const E = await setup();
-  sendTool('gb1');
+  await sendTool('gb1');
   const kid = await E.open(kids[1], 'phone');
   const { page } = kid;
   await until(async () => (await page.locator('#dash-banner a.btn-hot').count()) > 0);
@@ -110,7 +112,7 @@ test('Eyes up covers a student\'s open tool sheet on a phone, blocks it, and lea
   // Something to find again afterwards: the sheet scrolled a little and a mark on the copy.
   await page.evaluate(() => { const s = document.querySelector('.sheet'); s.dataset.mark = 'kept'; s.scrollTop = 30; window.__clicks = 0; document.querySelector('.sheet-bg').addEventListener('click', () => { window.__clicks++; }, true); });
   const before = await page.evaluate(() => ({ html: document.querySelector('.sheet .dash-wcopy').innerHTML.length, top: document.querySelector('.sheet').scrollTop }));
-  D.setEyes(T, C, true);
+  await D.setEyes(T, C, true);
   await until(() => page.evaluate(() => document.querySelector('#dash-eyes').open), 9000);
   await page.waitForTimeout(300);
   await shot(page, 'eyes-sheet');
@@ -128,7 +130,7 @@ test('Eyes up covers a student\'s open tool sheet on a phone, blocks it, and lea
   assert.deepEqual(tops, [true, true, true, true, true, true], 'the card is on top everywhere');
   assert.deepEqual(during, { sheet: true, eyes: true, clicks: 0, modal: true }, 'nothing under the card can be pressed, Escape does nothing');
   // The teacher ends it: the sheet is there as it was, and works.
-  D.setEyes(T, C, false);
+  await D.setEyes(T, C, false);
   await until(() => page.evaluate(() => !document.querySelector('#dash-eyes').open), 9000);
   await page.waitForTimeout(200);
   await shot(page, 'eyes-after');
@@ -141,7 +143,7 @@ test('Eyes up covers a student\'s open tool sheet on a phone, blocks it, and lea
 });
 
 test('Eyes up also covers a tool filling the screen and a question box opened over the sheet', { skip, timeout: 120e3 }, async () => {
-  useTools(); D.setEyes(T, C, false);
+  await useTools(); await D.setEyes(T, C, false);
   const E = await setup();
   const kid = await E.open(kids[2], 'phone');
   const { page } = kid;
@@ -156,7 +158,7 @@ test('Eyes up also covers a tool filling the screen and a question box opened ov
     if (document.fullscreenElement !== c) { c.classList.add('gb-max'); document.documentElement.classList.add('gb-maxed'); }
     const d = document.createElement('dialog'); d.id = 'other'; d.innerHTML = '<p>Question</p><button>OK</button>'; document.body.appendChild(d); d.showModal();
   });
-  D.setEyes(T, C, true);
+  await D.setEyes(T, C, true);
   await until(() => page.evaluate(() => document.querySelector('#dash-eyes').open), 9000);
   await page.waitForTimeout(300);
   await shot(page, 'eyes-full');
@@ -165,7 +167,7 @@ test('Eyes up also covers a tool filling the screen and a question box opened ov
   assert.deepEqual(tops, [true, true, true]);
   const kept = await page.evaluate(() => ({ other: document.querySelector('#other').open, full: !!document.fullscreenElement || document.querySelector('.dash-wcopy').classList.contains('gb-max') }));
   assert.deepEqual(kept, { other: true, full: true }, 'what was open under it stays open');
-  D.setEyes(T, C, false);
+  await D.setEyes(T, C, false);
   await until(() => page.evaluate(() => !document.querySelector('#dash-eyes').open), 9000);
   assert.equal(await page.evaluate(() => document.querySelector('#other').open), true);
   assert.deepEqual(kid.errors, []);
@@ -173,7 +175,7 @@ test('Eyes up also covers a tool filling the screen and a question box opened ov
 });
 
 test('switching layouts never shows "No students" in the scoreboard or class jobs while the names are on their way', { skip, timeout: 120e3 }, async () => {
-  useTools();
+  await useTools();
   const E = await setup();
   const teacher = await E.open(T, 'desk');
   const { page } = teacher;

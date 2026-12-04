@@ -49,7 +49,7 @@ async function captureLogs(fn) {
   try { await fn(); } finally { process.stdout.write = write; process.env.BRB_SILENT = silent; }
   return lines;
 }
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 // ---------------------------------------------------------------------------------------------------- /health
 const leftovers = dir => fs.readdirSync(dir).filter(f => f.startsWith('.health-check'));
@@ -184,11 +184,11 @@ test('same-origin checks: PUBLIC_URL behind a Host-rewriting proxy; unset keeps 
 });
 
 test('login cards print PUBLIC_URL\'s host (www. dropped); unset, the Host header', async () => {
-  const boss = createUser({ username: 'DeployBoss', password: 'secret123', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Deploy Test School' }).school;
-  const teacher = S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Deploy', role: 'teacher' }).user;
-  const cls = S.createClass(teacher, school.id, { name: 'Deploy Class', grade: '4' }).class;
-  const cookie = cookieFor(teacher.id);
+  const boss = await createUser({ username: 'DeployBoss', password: 'secret123', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Deploy Test School' })).school;
+  const teacher = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Deploy', role: 'teacher' })).user;
+  const cls = (await S.createClass(teacher, school.id, { name: 'Deploy Class', grade: '4' })).class;
+  const cookie = await cookieFor(teacher.id);
   const cards = async (port, name) => {
     const r = await request(port, { method: 'POST', path: `/api/classes/${cls.id}/students`, headers: { cookie, host: 'app.internal:3000', 'content-type': 'application/json' }, body: JSON.stringify({ names: name, grade: '4' }) });
     assert.equal(r.status, 200, r.text);

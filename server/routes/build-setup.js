@@ -176,20 +176,20 @@ export function setupData(t, { teacher = false, forClass = null, kind = null } =
 
 /** The setup page's viewer is a teacher (school staff, the platform admin, or a teacher of a class): the classroom
  *  types come first for them, and the teacher-only ones (a survey, an exit ticket) are offered. */
-export const setupTeacher = u => !!u && !u.is_guest && teacherHost(u);
+export const setupTeacher = async u => !!u && !u.is_guest && (await teacherHost(u));
 
 /** The class a ?for=class&class=<id> link names, when this user teaches it (or runs its school) and it is not archived:
  *  { id, name, grade ('K'...'8' or ''), gradeText }, else null (the link then opens the page as usual). */
-export function setupClass(user, q = {}) {
+export async function setupClass(user, q = {}) {
   if (!user || user.is_guest || q.for !== 'class' || typeof q.class !== 'string' || q.class.length > 64) return null;
-  const c = S.getClass(q.class);
-  if (!c || c.archived_at || !S.canManageClass(user, c)) return null;
+  const c = await S.getClass(q.class);
+  if (!c || c.archived_at || !(await S.canManageClass(user, c))) return null;
   return { id: c.id, name: c.name, grade: gradeOf(c.grade), raw: c.grade || '' };
 }
 
-router.get('/build/new', requireBuilder, (req, res) => {
-  const t = req.t, total = STEPS.length, teacher = setupTeacher(req.user), groups = typeGroups({ teacher });
-  const forClass = setupClass(req.user, req.query), kind = firstKind({ teacher, forClass: !!forClass, asked: String(req.query.kind || '') });
+router.get('/build/new', requireBuilder, async (req, res) => {
+  const t = req.t, total = STEPS.length, teacher = await setupTeacher(req.user), groups = typeGroups({ teacher });
+  const forClass = await setupClass(req.user, req.query), kind = firstKind({ teacher, forClass: !!forClass, asked: String(req.query.kind || '') });
   // One card: a real button (aria-pressed), a picture or drawing, a name of at most two lines and a line under it.
   const card = ({ step, id, pic, title, text = '', extra = '', attrs = '', wrap = '' }) => html`<div class="su-card${extra ? ' has-more' : ''}" data-card="${id}"${raw(wrap)}>
     <button type="button" class="su-pick" data-step="${step}" data-id="${id}" aria-pressed="false"${raw(attrs)}>${pic}<span class="su-name">${title}</span><span class="su-desc">${text}</span>${check}</button>${extra}</div>`;
@@ -332,7 +332,7 @@ router.get('/build/new', requireBuilder, (req, res) => {
     <textarea id="su-brief" hidden maxlength="${MAX_INPUT}" aria-hidden="true" tabindex="-1"></textarea>
   </div>
   ${jsonData('page-data', setupData(t, { teacher, forClass, kind }))}`;
-  page(req, res, { title: t('buildSetup.title'), active: 'build', back: forClass ? `/class/${forClass.id}` : S.isSchoolStaff(req.user) ? '/tools' : '/build', backLabel: forClass ? forClass.name : t(S.isSchoolStaff(req.user) ? 'nav.tools' : 'nav.build'), body, mid: true, bodyClass: 'setup-page',
+  await page(req, res, { title: t('buildSetup.title'), active: 'build', back: forClass ? `/class/${forClass.id}` : (await S.isSchoolStaff(req.user)) ? '/tools' : '/build', backLabel: forClass ? forClass.name : t((await S.isSchoolStaff(req.user)) ? 'nav.tools' : 'nav.build'), body, mid: true, bodyClass: 'setup-page',
     head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}"><link rel="stylesheet" href="/css/build-setup.css?v=${VERSION}">`), scripts: ['/js/buildsetup.js'], });
 });
 
@@ -343,11 +343,11 @@ router.get('/build/new', requireBuilder, (req, res) => {
 // out (lessonBlocked says why, so the page can say so before anything is sent).
 // Body: { plan, files } -> { plan (as the Builder will use it), text, custom: ['type' | 'world' | 'character'], engine,
 // lessonBlocked?, removed? }.
-router.post('/api/build/plan', requireBuilder, rateLimit('build-plan', 60, 60e3), (req, res) => {
+router.post('/api/build/plan', requireBuilder, rateLimit('build-plan', 60, 60e3), async (req, res) => {
   const b = req.body || {};
-  let plan = normalisePlan(b.plan, { forKid: !setupTeacher(req.user) });
+  let plan = normalisePlan(b.plan, { forKid: !(await setupTeacher(req.user)) });
   if (!plan) return res.json({ plan: null, text: '', custom: [], engine: 'open' });
-  const sc = scrubPlan(plan, req.user); plan = sc.plan;
+  const sc = await scrubPlan(plan, req.user); plan = sc.plan;
   const e = planEngine(plan), files = Math.max(0, Math.min(SETUP_FILES.max, Math.round(+b.files || 0)));
   res.json({ plan, text: planSentence(plan, req.t, { files }), custom: customParts(plan), engine: e.engine, ...(e.engine === 'kit2' ? { world: e.world, worldName: req.t(`studio.worlds.names.${worldById(e.world).id}`) } : {}),
     ...(e.engine === 'canvas' ? { removed: Object.values(sc.removed).reduce((a, n) => a + n, 0), ...(sc.blocked ? { lessonBlocked: true } : {}) } : {}) });
@@ -361,9 +361,9 @@ router.post('/api/build/plan', requireBuilder, rateLimit('build-plan', 60, 60e3)
 // numbers and links, and only when it passes the Builder's pre-filter.
 // -> { name, kind, pages, words, cut, removed, text } | { error, code }.
 router.post('/api/build/lesson-file', requireBuilder, rateLimit('build-lesson', 20, 60e3),
-  express.raw({ type: () => true, limit: FILE_LIMITS.bytes + 1024, inflate: false }), (req, res) => {
+  express.raw({ type: () => true, limit: FILE_LIMITS.bytes + 1024, inflate: false }), async (req, res) => {
     const fail = (status, code) => res.status(status).json({ error: req.t(`js.buildsetup.lesson.err.${code}`), code });
-    if (!setupTeacher(req.user)) return fail(403, 'notAllowed');
+    if (!(await setupTeacher(req.user))) return fail(403, 'notAllowed');
     const name = String(req.query.name || '').normalize('NFC').replace(/[\u0000-\u001f\u007f/\\]+/g, ' ').trim().slice(0, LESSON.name) || 'lesson';
     const kind = kindOf(name), buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     if (!kind) return fail(400, 'docType');
@@ -373,7 +373,7 @@ router.post('/api/build/lesson-file', requireBuilder, rateLimit('build-lesson', 
     const r = readLessonFile({ kind, buf });
     if (!r.ok) return fail(400, r.code);
     allow(day, FILE_LIMITS.perDay, 864e5);   // a file read counts towards the day's 20 (one turned away for its size or kind does not)
-    const names = studentNames(req.user), text = scrub(r.text, names), shown = scrub(name, names).text;
+    const names = await studentNames(req.user), text = scrub(r.text, names), shown = scrub(name, names).text;
     if (screenLesson(text.text)) return fail(400, 'blocked');
     const removed = Object.values(text.removed).reduce((a, n) => a + n, 0);
     res.json({ name: shown, kind, pages: r.pages, words: r.words, cut: r.cut, removed, text: text.text });

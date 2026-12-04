@@ -14,7 +14,7 @@ const I = await import('../../server/library/import-lib.js');
 const IMP = await import('../../scripts/import-stories.js');
 const { sentences, tokens } = await import('../../public/js/library-text.js');
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const LIB = await import('../../server/services/library.js');
 const P = await import('../../server/services/progress.js');
 const SC = await import('../../server/services/scores.js');
@@ -259,14 +259,14 @@ let server, BASE;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); BASE = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.closeAllConnections(); server.close(); });
 async function call(p, { method = 'GET', body, user = null } = {}) {
-  const headers = { ...(user ? { cookie: cookieOf(user.id) } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
+  const headers = { ...(user ? { cookie: await cookieOf(user.id) } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
   const r = await fetch(BASE + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json, headers: r.headers };
 }
 
 test('pages: the library, a book, the reader and its credits for everyone; Assign only for school staff', async () => {
-  const s = librarySeed({ book: null });
+  const s = await librarySeed({ book: null });
   const lib = await call('/read');
   assert.equal(lib.status, 200); assert.equal((lib.text.match(/class="lb-card"/g) || []).length, LIB.books().length);
   assert.ok(!lib.text.includes('/assign'), 'no Assign for a visitor');
@@ -298,7 +298,7 @@ test('pages: the library, a book, the reader and its credits for everyone; Assig
 });
 
 test('reading, answering and the class: progress, first-try marks, done, the Score and the teacher\'s results', async () => {
-  const s = librarySeed({ book: null });
+  const s = await librarySeed({ book: null });
   const [ava, leo, mia] = s.kids;
   // Assign: staff of the class only, once per book.
   assert.equal((await call('/api/library/assign', { method: 'POST', user: s.kids[0], body: { bookId: 'sw-0001', classId: s.cls.id } })).status, 404);
@@ -307,8 +307,8 @@ test('reading, answering and the class: progress, first-try marks, done, the Sco
   assert.equal(a.status, 200, a.text); assert.match(a.json.redirect, new RegExp(`/class/${s.cls.id}`));
   assert.match((await call('/api/library/assign', { method: 'POST', user: s.teacher, body: { bookId: 'sw-0001', classId: s.cls.id } })).json.error, /already assigned/);
   assert.equal((await call('/api/library/assign', { method: 'POST', user: s.teacher, body: { bookId: 'sw-nope', classId: s.cls.id } })).status, 400);
-  const cl = LIB.assignmentOf(s.cls.id, 'sw-0001'); assert.ok(cl);
-  const stepId = LIB.storyOfLesson(cl.lesson_id).stepId;
+  const cl = await LIB.assignmentOf(s.cls.id, 'sw-0001'); assert.ok(cl);
+  const stepId = (await LIB.storyOfLesson(cl.lesson_id)).stepId;
   const bk = LIB.getBook('sw-0001'), n = bk.pages.length;
   const ctx = { cl: cl.id, step: stepId };
   // The class page row and the student's link into the reader with the assignment.
@@ -319,12 +319,12 @@ test('reading, answering and the class: progress, first-try marks, done, the Sco
   assert.equal((await call('/api/library/sw-0001/answer', { method: 'POST', user: ava, body: { i: 0, c: 0, ...ctx } })).json.code, 'readFirst');
   // Ava reads with Read to me to page 6, then to the end.
   await call('/api/library/sw-0001/progress', { method: 'POST', user: ava, body: { page: 6, aloud: true, ...ctx } });
-  let r = LIB.results(cl);
+  let r = await LIB.results(cl);
   assert.equal(r.students.find(p => p.id === ava.id).state, 'reading'); assert.equal(r.students.find(p => p.id === ava.id).page, 6);
   assert.equal(r.students.find(p => p.id === ava.id).aloud, true);
   await call('/api/library/sw-0001/progress', { method: 'POST', user: ava, body: { page: n, ...ctx } });
   await call('/api/library/sw-0001/progress', { method: 'POST', user: ava, body: { page: 2, ...ctx } });
-  assert.equal(LIB.readOf(ava.id, 'sw-0001').page, n, 'the furthest page is kept');
+  assert.equal((await LIB.readOf(ava.id, 'sw-0001')).page, n, 'the furthest page is kept');
   // A wrong answer: "look at page N", then the right one; only the first try is the mark.
   const right = i => bk.questions[i].answer, wrong = i => (bk.questions[i].answer + 1) % 3;
   let x = (await call('/api/library/sw-0001/answer', { method: 'POST', user: ava, body: { i: 1, c: wrong(1), ...ctx } })).json;
@@ -334,30 +334,30 @@ test('reading, answering and the class: progress, first-try marks, done, the Sco
   await call('/api/library/sw-0001/answer', { method: 'POST', user: ava, body: { i: 0, c: right(0), ...ctx } });
   x = (await call('/api/library/sw-0001/answer', { method: 'POST', user: ava, body: { i: 2, c: right(2), ...ctx } })).json;
   assert.equal(x.done, true); assert.equal(x.marks, '101');
-  const row = P.get(cl.id, stepId, ava.id);
+  const row = await P.get(cl.id, stepId, ava.id);
   assert.deepEqual([row.status, row.marks, row.score, row.label], ['done', '101', 67, 'aloud']);
   // Leo read it on his own before it was assigned: that does not count. Opening it from the class starts him again
   // from page 1 (his old reading is cleared), and the questions wait for the last page.
   for (const i of [0, 1, 2]) { if (i === 0) await call('/api/library/sw-0001/progress', { method: 'POST', user: leo, body: { page: n } }); await call('/api/library/sw-0001/answer', { method: 'POST', user: leo, body: { i, c: right(i) } }); }
-  assert.ok(LIB.readOf(leo.id, 'sw-0001').quiz_at, 'Leo finished it on his own');
+  assert.ok((await LIB.readOf(leo.id, 'sw-0001')).quiz_at, 'Leo finished it on his own');
   const opened = await call(`/library/sw-0001/read?cl=${cl.id}&step=${stepId}`, { user: leo });
   assert.equal(opened.status, 200);
-  assert.equal(LIB.readOf(leo.id, 'sw-0001'), null, 'his earlier reading is cleared');
+  assert.equal(await LIB.readOf(leo.id, 'sw-0001'), null, 'his earlier reading is cleared');
   assert.equal((await call('/api/library/sw-0001/answer', { method: 'POST', user: leo, body: { i: 0, c: right(0), ...ctx } })).json.code, 'readFirst');
   await call('/api/library/sw-0001/progress', { method: 'POST', user: leo, body: { page: 1, ...ctx } });
-  assert.equal(P.get(cl.id, stepId, leo.id).status === 'done', false, 'not done until he reads it again');
-  assert.equal(LIB.readOf(leo.id, 'sw-0001').page, 1, 'reading carries on from where he is now, not cleared again');
+  assert.equal((await P.get(cl.id, stepId, leo.id)).status === 'done', false, 'not done until he reads it again');
+  assert.equal((await LIB.readOf(leo.id, 'sw-0001')).page, 1, 'reading carries on from where he is now, not cleared again');
   await call('/api/library/sw-0001/progress', { method: 'POST', user: leo, body: { page: n, ...ctx } });
   for (const i of [0, 1, 2]) await call('/api/library/sw-0001/answer', { method: 'POST', user: leo, body: { i, c: right(i), ...ctx } });
-  assert.deepEqual([P.get(cl.id, stepId, leo.id).status, P.get(cl.id, stepId, leo.id).marks, P.get(cl.id, stepId, leo.id).label], ['done', '111', 'own']);
+  assert.deepEqual([(await P.get(cl.id, stepId, leo.id)).status, (await P.get(cl.id, stepId, leo.id)).marks, (await P.get(cl.id, stepId, leo.id)).label], ['done', '111', 'own']);
   // Someone else's assignment (an outsider sending the class's ids) is not counted for the class.
   await call('/api/library/sw-0001/progress', { method: 'POST', user: s.outsider, body: { page: 3, ...ctx } });
-  assert.equal(P.get(cl.id, stepId, s.outsider.id), null);
+  assert.equal(await P.get(cl.id, stepId, s.outsider.id), null);
   // A visitor (no account) can read and answer; nothing is saved.
   assert.equal((await call('/api/library/sw-0001/answer', { method: 'POST', body: { i: 0, c: right(0) } })).json.right, true);
   assert.equal((await call('/api/library/sw-0001/answer', { method: 'POST', body: { i: 7, c: 0 } })).status, 400);
   // The teacher's results.
-  r = LIB.results(cl);
+  r = await LIB.results(cl);
   assert.deepEqual([r.started, r.finished, r.hardest], [2, 2, 1]);
   assert.equal(r.students.find(p => p.id === mia.id).state, 'none');
   const page = await call(`/class/${s.cls.id}/progress/${cl.id}`, { user: s.teacher });
@@ -374,14 +374,14 @@ test('reading, answering and the class: progress, first-try marks, done, the Sco
   assert.deepEqual([cell(ava).done, cell(ava).total, cell(ava).score.pct], [1, 1, 67]);
   assert.equal(cell(mia).done, 0);
   // Removing the story from the class and deleting an account keep things tidy.
-  assert.equal(P.markDone(ava, cl.id, stepId).ok, false, 'a story step is done by reading, never by a tick');
+  assert.equal((await P.markDone(ava, cl.id, stepId)).ok, false, 'a story step is done by reading, never by a tick');
 });
 
 test('Read to me with the AI voice: ctx story reads sentence s of page p, or question q, by its numbers only', async () => {
   const { config, TTS_ALL_LOCALES } = await import('../../server/config.js');
   const V = await import('../../server/services/tts-voices.js');
   config.ttsEnabled = true; config.ttsProvider = 'mock'; config.ttsApiKey = ''; config.ttsLocales = [...TTS_ALL_LOCALES]; config.ttsMaxChars = 600;
-  V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: l === 'en' }])) });
+  await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: l === 'en' }])) });
   try {
     const say = body => call('/api/tts', { method: 'POST', body: { ctx: 'story', ...body, check: true } });
     assert.equal((await say({ book: 'sw-0001', page: 11, s: 1 })).json.ok, true);
@@ -398,13 +398,13 @@ test('Read to me with the AI voice: ctx story reads sentence s of page p, or que
 });
 
 test('account delete removes the reader\'s own progress', async () => {
-  const s = librarySeed({ book: null });
-  LIB.progress(s.outsider, 'sw-0003', { page: 2 });
-  assert.ok(LIB.readOf(s.outsider.id, 'sw-0003'));
+  const s = await librarySeed({ book: null });
+  await LIB.progress(s.outsider, 'sw-0003', { page: 2 });
+  assert.ok(await LIB.readOf(s.outsider.id, 'sw-0003'));
   const del = await import('../../server/services/account-delete.js');
   const r = await del.deleteAccount(s.outsider.id, s.boss, { by: 'admin', parentMade: false });
   assert.ok(r.ok, JSON.stringify(r));
-  assert.equal(q.get('SELECT COUNT(*) n FROM story_reads WHERE user_id=?', s.outsider.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM story_reads WHERE user_id=?', s.outsider.id)).n, 0);
 });
 
 test('a corrected history fact is applied and noted in the credits (Marching to Freedom, sw-0093)', async () => {

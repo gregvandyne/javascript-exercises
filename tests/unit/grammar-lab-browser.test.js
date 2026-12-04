@@ -35,8 +35,8 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
 
 let n = 0;
-const newKid = () => auth.createUser({ username: `glkid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const sessionCookie = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); const at = c.indexOf('='); return { name: c.slice(0, at), value: c.slice(at + 1), url: base }; };
+const newKid = async () => await auth.createUser({ username: `glkid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const sessionCookie = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); const at = c.indexOf('='); return { name: c.slice(0, at), value: c.slice(at + 1), url: base }; };
 /** The answer's word places for the sentence on screen (the test reads the course data; the page never has it). */
 const answerFor = text => GL.topic(TOPIC).items.find(it => it.text === text).answer;
 const sentence = page => page.evaluate(() => [...document.querySelectorAll('#gl-sentence')].map(p => p.textContent.replace(/\s+/g, ' ').trim())[0]);
@@ -181,7 +181,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) 
   test(`a student plays Identifying Adjectives to mastery at ${size.width} px, ${scheme}`, async t => {
     if (skip) return t.skip(skip);
     const ctx = await browser.newContext({ viewport: size, colorScheme: scheme, reducedMotion: 'no-preference' });
-    await ctx.addCookies([sessionCookie(newKid().id)]);
+    await ctx.addCookies([await sessionCookie((await newKid()).id)]);
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     try { await playToMastery(page, tag); } finally { await ctx.close(); }

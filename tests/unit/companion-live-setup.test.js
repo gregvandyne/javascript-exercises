@@ -13,9 +13,10 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { findAsync } from '../../server/db/each.js';
 const H = await import('./_companion-actions-harness.js');
 const { config } = await import('../../server/config.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const LS = await import('../../server/services/classlive-sessions.js');
 const LSU = await import('../../server/services/live-setup.js');
 const AC = await import('../../server/services/companion-actions/index.js');
@@ -26,14 +27,14 @@ test.after(() => LS._reset());
 config.liveTeams = true;
 
 const room = x => { const s = LS.hostSession(x.teacher.id); return s && s.phase !== 'ended' ? s : null; };
-const endAll = x => { const s = room(x); if (s) LS.endSession(s.id, 'ended'); };
+const endAll = async x => { const s = room(x); if (s) await LS.endSession(s.id, 'ended'); };
 /** What makes two rooms the same setup (not their ids, codes or times). */
 const setupOf = s => ({ mode: s.mode, gameId: s.gameId, audience: s.audience, classId: s.classId, quiz: s.quiz, nameMode: s.nameMode, capacity: s.capacity,
   settings: s.settings, teams: s.teams && s.teams.on ? { n: s.teams.n, scoring: s.teams.scoring } : null, items: (s.allItems || []).length, shared: !!s.shared });
 const quizPick = card => card.form.picks.find(p => p.ask && p.v === 'mode:battle') || card.form.picks.find(p => p.ask);
 
 test('the card asks the setup questions; Open the room opens the same room the Hub\'s form opens for those answers', async () => {
-  const x = H.world();
+  const x = await H.world();
   const c = await H.ask(x, 'hostLive', {}, undefined, 'Host a live activity with my class');
   assert.equal(c.r.waitingForTeacher, true, JSON.stringify(c.r));
   assert.match(c.r.what, /The card asks the setup questions itself/);
@@ -58,23 +59,23 @@ test('the card asks the setup questions; Open the room opens the same room the H
   assert.ok(done.change.lines.some(l => /· Science · Ages 10/.test(l) && /Number of questions: 15/.test(l)), JSON.stringify(done.change.lines));
   assert.ok(done.change.lines.includes(`Only my class · Most players: ${tap.max} · Teams: 3 · Total points`), JSON.stringify(done.change.lines));
   const fromChat = setupOf(chat);
-  LS.endSession(chat.id, 'ended');
+  await LS.endSession(chat.id, 'ended');
   // The Hub's setup form, the same answers (its fields as views/live.js posts them).
-  const form = { pick: pick.v, set: 'bank', bankSubject: 'science', bankLevel: 'a10', bankCount: '15', audience: 'class', classId: x.A.id, maxPlayers: String(tap.max), teams: '3', scoring: 'sum', ...LSU.formSettings(x.teacher) };
+  const form = { pick: pick.v, set: 'bank', bankSubject: 'science', bankLevel: 'a10', bankCount: '15', audience: 'class', classId: x.A.id, maxPlayers: String(tap.max), teams: '3', scoring: 'sum', ...(await LSU.formSettings(x.teacher)) };
   const r = await H.post('/api/live/sessions', form, x.tc);
   assert.equal(r.status, 200, await r.clone().text());
   assert.deepEqual(setupOf(room(x)), fromChat);
-  endAll(x);
+  await endAll(x);
 });
 
 test('chatBody reads the answers into exactly the form\'s fields; the share answer opens the room to the code too', async () => {
-  const x = H.world();
+  const x = await H.world();
   const c = await H.ask(x, 'hostLive', { topic: 'math', level: 'a8', players: '12', teams: '2', scoring: 'total' });
   const def = c.card.form.def;
   assert.equal(def.subject, 'math'); assert.equal(def.max, 12); assert.equal(def.teams, 2); assert.equal(def.scoring, 'sum');
-  const d = q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id);
+  const d = await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id);
   const data = JSON.parse(d.turns).at(-1).note.action.data;
-  const b = LSU.chatBody(x.teacher, data, JSON.stringify({ share: true }));
+  const b = await LSU.chatBody(x.teacher, data, JSON.stringify({ share: true }));
   assert.equal(b.ok, true, JSON.stringify(b));
   assert.equal(b.share, true);
   for (const k of ['pick', 'audience', 'classId', 'maxPlayers', 'teams', 'scoring']) assert.ok(k in b.body, k);
@@ -85,11 +86,11 @@ test('chatBody reads the answers into exactly the form\'s fields; the share answ
   assert.ok(!room(x).teams || !room(x).teams.on, 'no teams');
   // The done card reads back who can join and the teams from the room too (the staging recheck of #844).
   assert.ok(done.change.lines.includes('My class and anyone with the code · Most players: 12 · Teams: Off'), JSON.stringify(done.change.lines));
-  endAll(x);
+  await endAll(x);
 });
 
 test('the limits hold: a bad answer keeps the card open and opens nothing; the AI\'s numbers are checked too', async () => {
-  const x = H.world();
+  const x = await H.world();
   const c = await H.ask(x, 'hostLive', {});
   const pick = quizPick(c.card);
   const bad = [{ max: pick.cap + 1 }, { max: 1 }, { max: 'lots' }, { teams: 5 }, { teams: 6 }, { teams: 1 }, { teams: 2, scoring: 'most' }, { pick: 'mode:nope' },
@@ -116,16 +117,16 @@ test('the limits hold: a bad answer keeps the card open and opens nothing; the A
   await H.doIt(x, c.bot, JSON.stringify({ pick: pick.v, max: pick.cap, teams: 0 }));
   assert.equal(room(x).settings.maxPlayers, pick.cap);
   assert.equal(room(x).teams.on, false);
-  endAll(x);
+  await endAll(x);
 });
 
 test('teacher only: students, other teachers\' classes and people without the chat get nothing', async () => {
-  const x = H.world();
+  const x = await H.world();
   // A student (and a child's account) never gets the chat, its card or a room.
-  const kid = H.cookieFor(x.maya.id);
+  const kid = await H.cookieFor(x.maya.id);
   const r1 = await H.post('/api/companion/chat/act', { turnId: 'x', act: 'actionDo', value: '{}' }, kid);
   assert.equal(r1.status, 404);
-  assert.match((await AC.planAction(getUser(x.maya.id), { page: { type: 'other' }, lang: 'en', names: [], out: {} }, 'hostLive', {})).error, /Only school staff/);
+  assert.match((await AC.planAction(await getUser(x.maya.id), { page: { type: 'other' }, lang: 'en', names: [], out: {} }, 'hostLive', {})).error, /Only school staff/);
   // Another teacher's class is refused before any card, and on the card's class answer.
   await H.refused(x, 'hostLive', { classRef: 'Room 20 Bears' }, /not one of the teacher's classes/, { type: 'teach' });
   // With several classes and none named, the card asks which (only the teacher's own).
@@ -135,15 +136,15 @@ test('teacher only: students, other teachers\' classes and people without the ch
   let r = await H.act(x, c.bot.id, 'actionDo', JSON.stringify({ classId: x.O.id }));
   assert.equal(r.status, 400); assert.equal(room(x), null);
   // Another teacher cannot tap this teacher's card (each chat is its owner's).
-  r = await H.post('/api/companion/chat/act', { turnId: c.bot.id, act: 'actionDo', value: JSON.stringify({ classId: x.A.id }) }, H.cookieFor(x.other.id));
+  r = await H.post('/api/companion/chat/act', { turnId: c.bot.id, act: 'actionDo', value: JSON.stringify({ classId: x.A.id }) }, await H.cookieFor(x.other.id));
   assert.notEqual(r.status, 200); assert.equal(room(x), null);
   await H.doIt(x, c.bot, JSON.stringify({ classId: x.B.id }));
   assert.equal(room(x).classId, x.B.id);
-  endAll(x);
+  await endAll(x);
 });
 
 test('the room opens in the class\'s Hub with no setup layer; the Hub\'s own layer makes the chat step aside', async () => {
-  const x = H.world();
+  const x = await H.world();
   const was = { homeroom: config.homeroom, users: config.homeroomUsers };
   config.homeroom = true; config.homeroomUsers = [...(config.homeroomUsers || []), x.teacher.username.toLowerCase()];
   try {
@@ -154,7 +155,7 @@ test('the room opens in the class\'s Hub with no setup layer; the Hub\'s own lay
     assert.ok(done.change.lines.some(l => /open in its Hub/.test(l)) && done.change.lines.some(l => /Live pill/.test(l)), JSON.stringify(done.change.lines));
     const hub = await H.get(open.href, x.tc);
     assert.equal(hub.status, 200);
-    endAll(x);
+    await endAll(x);
   } finally { config.homeroom = was.homeroom; config.homeroomUsers = was.users; }
   // The Hub: ?live=room opens the room's host room and never the setup layer (liveHref, /live?...) for it; the chat's
   // 'oomba:live' does the same; opening the layer (the Hub's own Host live) sends 'oomba:yield' first, and the chat
@@ -173,15 +174,18 @@ test('the room opens in the class\'s Hub with no setup layer; the Hub\'s own lay
 });
 
 test('Host live on an activity card: the setup card at once, for that activity; one that cannot be played live says so', async () => {
-  const x = H.world();
+  const x = await H.world();
   H.standIn(() => 'Here are some.');
   await H.say(x, 'Find me something', { type: 'class', classId: x.A.id });
-  const bb = games.getGameBySlug('brain-board'), plain = games.listVisible(x.teacher, { official: true, limit: 80 }).find(g => !['brain-board', 'question-battle', 'quest-race', 'would-you-rather-live', 'atlas-quest-live', 'tug-of-math', 'doodle-hoot'].includes(g.slug) && !LSU.chatPicks(x.teacher, x.A, g.id).length);
+  const bb = await games.getGameBySlug('brain-board'), plain = await findAsync(
+    await games.listVisible(x.teacher, { official: true, limit: 80 }),
+    async g => !['brain-board', 'question-battle', 'quest-race', 'would-you-rather-live', 'atlas-quest-live', 'tug-of-math', 'doodle-hoot'].includes(g.slug) && !(await LSU.chatPicks(x.teacher, x.A, g.id)).length
+  );
   assert.ok(bb && plain);
   // (the answer's cards, as the chat keeps them)
-  const row = q.get("SELECT id, turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id), turns = JSON.parse(row.turns), last = turns.at(-1);
+  const row = await qa.get("SELECT id, turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id), turns = JSON.parse(row.turns), last = turns.at(-1);
   last.note = { ...(last.note || {}), cards: [{ kind: 'game', id: bb.slug, title: bb.title, gameId: bb.id, host: `/live?game=${bb.id}` }, { kind: 'game', id: plain.slug, title: plain.title, host: `/live?game=${plain.id}` }] };
-  q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+  await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
   // Not one of that answer's cards: nothing.
   let r = await H.act(x, last.id, 'hostLiveCard', `someone-else|${x.A.id}|en`);
   assert.equal(r.status, 404);

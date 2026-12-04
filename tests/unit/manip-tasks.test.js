@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -33,38 +33,38 @@ const { createApp } = await import('../../server/app.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
-const boss = createUser({ username: 'MtsBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Task Service Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Park', role: 'teacher' }).user.id);
-const other = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Hale', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'MtsBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Task Service Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Park', role: 'teacher' })).user.id);
+const other = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Hale', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id }).class;
-const plain = S.createClass(boss, oak.id, { name: 'Room 10', teacherId: other.id }).class;
-const kid = n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); return u; };
-const [amy, bo, cy] = ['Amy', 'Bo', 'Cy'].map(kid);
-for (const k of [amy, bo]) S.addToClass(boss, cls.id, k.id);
-S.addToClass(boss, plain.id, cy.id);
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id })).class;
+const plain = (await S.createClass(boss, oak.id, { name: 'Room 10', teacherId: other.id })).class;
+const kid = async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); return u; };
+const [amy, bo, cy] = await Promise.all(['Amy', 'Bo', 'Cy'].map(kid));
+for (const k of [amy, bo]) await S.addToClass(boss, cls.id, k.id);
+await S.addToClass(boss, plain.id, cy.id);
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
 const T5 = 'rekenreks/show-7-the-5-way', TB = 'base-ten-blocks/build-and-read-2-048';
 const sol = (id, seed) => { const v = variation(id, seed); return { v, work: JSON.parse(JSON.stringify(v.solution)) }; };
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.closeAllConnections(); server.close(); });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function as(u, p, body) {
-  const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers: { cookie: cookieOf(u.id), 'content-type': 'application/json', origin: base }, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
+  const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers: { cookie: await cookieOf(u.id), 'content-type': 'application/json', origin: base }, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, json, text };
 }
 
 test('who gets in: a student of any teacher practices (the Manipulatives are free for every teacher); a student in no class does not', async () => {
-  assert.equal(M.roleOf(amy), 'student');
+  assert.equal(await M.roleOf(amy), 'student');
   // Cy's teacher has no Teacher plan and is not a tester: since 29 Nov Cy practices too.
-  assert.equal(M.canPractice(cy), true); assert.equal(M.roleOf(cy), 'student');
-  const dee = kid('Dee');   // in no class
-  assert.equal(M.canPractice(dee), false); assert.equal(M.roleOf(dee), null);
+  assert.equal(await M.canPractice(cy), true); assert.equal(await M.roleOf(cy), 'student');
+  const dee = await kid('Dee');   // in no class
+  assert.equal(await M.canPractice(dee), false); assert.equal(await M.roleOf(dee), null);
   assert.equal((await as(amy, '/manipulatives')).status, 200);
   assert.equal((await as(cy, '/manipulatives')).status, 200);
   assert.equal((await as(dee, '/manipulatives')).status, 404);
@@ -91,14 +91,14 @@ test('solo practice: the server checks the work itself and keeps counts and the 
   assert.equal((await as(amy, '/api/manipulatives/practice/check', { task: T5, seed: 0, work: {} })).status, 400);
   // tolerant: commas and spaces in the box
   const b = sol(TB, 3);
-  assert.equal(MT.practiceCheck(bo, { task: TB, seed: 3, work: { ...b.work, box: ` ${b.work.box.replace(/ \+ /g, '+')} ` }, first: true }).correct, true);
+  assert.equal((await MT.practiceCheck(bo, { task: TB, seed: 3, work: { ...b.work, box: ` ${b.work.box.replace(/ \+ /g, '+')} ` }, first: true })).correct, true);
 });
 
 test('assigning from the Manipulatives page: a class lesson; each student their own stable, distinct questions', async () => {
   let r = await as(teacher, '/api/manipulatives/assign', { classId: cls.id, tasks: [T5, 'rekenreks/hidden-beads'], count: 3, dueAt: '2026-12-01' });
   assert.equal(r.status, 200, r.text); assert.equal(r.json.n, 6); assert.match(r.json.toast, /Room 9/);
-  const cl = L.getClassLesson(r.json.classLesson.id), step = q.get("SELECT * FROM lesson_steps WHERE lesson_id=? AND kind='manip'", cl.lesson_id);
-  assert.equal(L.getLesson(cl.lesson_id).kind, 'manip');
+  const cl = await L.getClassLesson(r.json.classLesson.id), step = await qa.get("SELECT * FROM lesson_steps WHERE lesson_id=? AND kind='manip'", cl.lesson_id);
+  assert.equal((await L.getLesson(cl.lesson_id)).kind, 'manip');
   const a = MT.setFor(step, amy.id), b = MT.setFor(step, bo.id);
   assert.equal(a.length, 6); assert.deepEqual(MT.setFor(step, amy.id), a, 'the same questions every time');
   assert.notDeepEqual(a, b, 'a classmate gets others');
@@ -130,62 +130,62 @@ test('assigning from the Manipulatives page: a class lesson; each student their 
   // the rest right first time
   for (let i = 2; i < 6; i++) r = await as(amy, api, { i, action: 'check', work: sol(a[i].id, a[i].seed).work });
   assert.equal(r.json.marks, '001111'); assert.equal(r.json.done, true); assert.equal(r.json.score, 67);
-  const row = P.get(cl.id, step.id, amy.id); assert.equal(row.status, 'done'); assert.equal(row.label, 'manip');
+  const row = await P.get(cl.id, step.id, amy.id); assert.equal(row.status, 'done'); assert.equal(row.label, 'manip');
   // the gradebook reads it like a quiz: 4 of 6
   const items = (await SC.classItems(cls.id)).get(`${amy.id}:${cl.id}`);
   assert.deepEqual(items.map(x => [x.kind, x.earned, x.possible]), [['quiz', 4, 6]]);
   // marking it done by hand is refused (only answering finishes it)
-  assert.equal(P.markDone(bo, cl.id, step.id).ok, false);
+  assert.equal((await P.markDone(bo, cl.id, step.id)).ok, false);
   // the student's lesson page has Start; the teacher's has Preview for each task
   assert.match((await as(bo, `/class/${cls.id}/lessons/${cl.id}`)).text, new RegExp(`/manipulatives#set/${cl.id}/${step.id}`));
   assert.match((await as(teacher, `/class/${cls.id}/lessons/${cl.id}`)).text, /\/manipulatives#practice\/rekenreks\/hidden-beads/);
 });
 
 test('Homeroom: a task handed out is a graded handout; the desk card opens the set; watching desks get the board and the problem', async () => {
-  H.setLive(teacher, cls, 'start');
-  assert.equal(HO.handOutTask(other, cls, { tasks: [T5], count: 5, to: { kind: 'all' } }).code, 'notFound');
-  assert.equal(HO.handOutTask(teacher, cls, { tasks: [T5], count: 0, to: { kind: 'all' } }).code, 'badCount');
-  const r = HO.handOutTask(teacher, cls, { tasks: [T5], count: 5, to: { kind: 'desk', id: bo.id }, grade: 'score', dueAt: '2026-12-02', dueTime: '15:00' });
+  await H.setLive(teacher, cls, 'start');
+  assert.equal((await HO.handOutTask(other, cls, { tasks: [T5], count: 5, to: { kind: 'all' } })).code, 'notFound');
+  assert.equal((await HO.handOutTask(teacher, cls, { tasks: [T5], count: 0, to: { kind: 'all' } })).code, 'badCount');
+  const r = await HO.handOutTask(teacher, cls, { tasks: [T5], count: 5, to: { kind: 'desk', id: bo.id }, grade: 'score', dueAt: '2026-12-02', dueTime: '15:00' });
   assert.ok(r.ok, r.code); assert.equal(r.n, 5);
-  const bv = HO.boardView(cls), h = bv.handouts.find(x => x.id === r.classLesson.id);
+  const bv = await HO.boardView(cls), h = bv.handouts.find(x => x.id === r.classLesson.id);
   assert.deepEqual([h.manip.slug, h.manip.n, h.grade, h.students, h.icon], ['rekenreks', 5, 'score', 1, '🧮'.length ? h.icon : '']);
   assert.ok(h.due && h.dueMin === 900);
-  assert.equal(HO.deskView(cls, amy).some(x => x.id === r.classLesson.id), false, 'only on Bo\'s desk');
-  const card = HO.deskView(cls, bo).find(x => x.id === r.classLesson.id);
+  assert.equal((await HO.deskView(cls, amy)).some(x => x.id === r.classLesson.id), false, 'only on Bo\'s desk');
+  const card = (await HO.deskView(cls, bo)).find(x => x.id === r.classLesson.id);
   assert.equal(card.manip, true); assert.equal(card.n, 5); assert.equal(card.tool, 'rekenreks'); assert.equal(card.pct, 0);
   assert.match(card.href, /^\/manipulatives#set\//);
   // the pulse counts it as a tool open in the player
-  assert.ok(HV.pulse(bo, cls, { where: 'tool', on: r.classLesson.id }).ok);
-  const lv = HV.liveView(cls, bv);
+  assert.ok((await HV.pulse(bo, cls, { where: 'tool', on: r.classLesson.id })).ok);
+  const lv = await HV.liveView(cls, bv);
   assert.equal(lv.desks[bo.id].where, 'tool'); assert.equal(lv.desks[bo.id].tool.slug, 'rekenreks');
   // the live board and the problem (memory only), drawn by the board
-  const step = q.get("SELECT s.* FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=? AND s.kind='manip'", r.classLesson.id);
+  const step = await qa.get("SELECT s.* FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=? AND s.kind='manip'", r.classLesson.id);
   const qs = MT.setFor(step, bo.id), v = variation(qs[0].id, qs[0].seed);
-  assert.ok(MT.putLive(bo, r.classLesson.id, { state: v.setup, space: { w: 600, h: 300 }, i: 0, box: '2' }).ok);
-  assert.equal(MT.putLive(amy, r.classLesson.id, { state: v.setup, i: 0 }).ok, false, 'not hers');
-  const b = HT.boardsOf(cls, [bo.id]).get(bo.id);
+  assert.ok((await MT.putLive(bo, r.classLesson.id, { state: v.setup, space: { w: 600, h: 300 }, i: 0, box: '2' })).ok);
+  assert.equal((await MT.putLive(amy, r.classLesson.id, { state: v.setup, i: 0 })).ok, false, 'not hers');
+  const b = (await HT.boardsOf(cls, [bo.id])).get(bo.id);
   assert.equal(b.tool, 'rekenreks'); assert.equal(b.session, ''); assert.equal(b.prob.prompt, v.prompt); assert.equal(b.prob.box, '2'); assert.equal(b.prob.n, 5);
-  assert.ok(HT.versionsOf(cls).get(bo.id));
-  for (const t of q.all("SELECT name FROM sqlite_master WHERE type='table'")) {
-    const cols = q.all(`PRAGMA table_info(${t.name})`).map(c => c.name);
-    for (const c of cols) assert.equal(q.get(`SELECT COUNT(*) n FROM ${t.name} WHERE CAST(${c} AS TEXT) LIKE ?`, `%${v.prompt.slice(0, 30)}%`).n, 0, `the problem is never stored (${t.name}.${c})`);
+  assert.ok((await HT.versionsOf(cls)).get(bo.id));
+  for (const t of await qa.all("SELECT name FROM sqlite_master WHERE type='table'")) {
+    const cols = (await qa.all(`PRAGMA table_info(${t.name})`)).map(c => c.name);
+    for (const c of cols) assert.equal((await qa.get(`SELECT COUNT(*) n FROM ${t.name} WHERE CAST(${c} AS TEXT) LIKE ?`, `%${v.prompt.slice(0, 30)}%`)).n, 0, `the problem is never stored (${t.name}.${c})`);
   }
   // Needs a look: three wrong checks in a row
-  for (let k = 0; k < 3; k++) P.manipAnswer(bo, r.classLesson.id, step.id, 0, 'check', {});
-  const look = NL.compute(cls).find(x => x.id === bo.id);
+  for (let k = 0; k < 3; k++) await P.manipAnswer(bo, r.classLesson.id, step.id, 0, 'check', {});
+  const look = (await NL.compute(cls)).find(x => x.id === bo.id);
   assert.ok(look && look.reasons.some(x => x.rule === 'tries' && x.count === 3), JSON.stringify(look));
-  const ok0 = P.manipAnswer(bo, r.classLesson.id, step.id, 0, 'check', sol(qs[0].id, qs[0].seed).work);
+  const ok0 = await P.manipAnswer(bo, r.classLesson.id, step.id, 0, 'check', sol(qs[0].id, qs[0].seed).work);
   assert.equal(ok0.correct, true, JSON.stringify(ok0));
-  assert.equal(HO.deskView(cls, bo).find(x => x.id === r.classLesson.id).pct, 20);
-  assert.ok(!(NL.compute(cls).find(x => x.id === bo.id) || { reasons: [] }).reasons.some(x => x.rule === 'tries'), 'a right answer ends the run');
+  assert.equal((await HO.deskView(cls, bo)).find(x => x.id === r.classLesson.id).pct, 20);
+  assert.ok(!((await NL.compute(cls)).find(x => x.id === bo.id) || { reasons: [] }).reasons.some(x => x.rule === 'tries'), 'a right answer ends the run');
   // finished: the score on the board's card and in the parents' view (the gradebook's figure)
-  for (let i = 1; i < 5; i++) P.manipAnswer(bo, r.classLesson.id, step.id, i, 'check', sol(qs[i].id, qs[i].seed).work);
-  const done = HO.boardView(cls).desks[bo.id].find(x => x.id === r.classLesson.id);
+  for (let i = 1; i < 5; i++) await P.manipAnswer(bo, r.classLesson.id, step.id, i, 'check', sol(qs[i].id, qs[i].seed).work);
+  const done = (await HO.boardView(cls)).desks[bo.id].find(x => x.id === r.classLesson.id);
   assert.deepEqual([done.done, done.score], [true, 80]);
   const pv = (await PV.classView(bo, cls)).handouts.find(x => x.id === r.classLesson.id);
   assert.ok(pv, 'the parents\' view lists it'); assert.equal(pv.grade, 'score'); assert.equal(pv.pct, 80);
-  H.setLive(teacher, cls, 'end');
-  HO.removeHandout(teacher, cls, r.classLesson.id);
+  await H.setLive(teacher, cls, 'end');
+  await HO.removeHandout(teacher, cls, r.classLesson.id);
 });
 
 test('the catalog lists each tool\'s practice tasks as lessons; the hand-out route takes a task', async () => {
@@ -198,14 +198,14 @@ test('the catalog lists each tool\'s practice tasks as lessons; the hand-out rou
   assert.equal(h.manip.n, 4);
   const bad = await as(teacher, `/api/homeroom/${cls.id}/handouts`, { task: 'clock/no-such-task', count: 4, to: { kind: 'all' } });
   assert.equal(bad.json.code, 'pickTask');
-  HO.removeHandout(teacher, cls, h.id);
+  await HO.removeHandout(teacher, cls, h.id);
 });
 
 test('deleting an account takes its practice counts', async () => {
-  const kidAlone = createUser({ username: 'MtsAlone', password: 'secret123' });
-  MT.practiceCheck(kidAlone, { task: T5, seed: 3, work: sol(T5, 3).work, first: true });
-  assert.equal(q.get('SELECT COUNT(*) n FROM manip_practice WHERE user_id=?', kidAlone.id).n, 1);
+  const kidAlone = await createUser({ username: 'MtsAlone', password: 'secret123' });
+  await MT.practiceCheck(kidAlone, { task: T5, seed: 3, work: sol(T5, 3).work, first: true });
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_practice WHERE user_id=?', kidAlone.id)).n, 1);
   const r = await deleteAccount(kidAlone.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.ok(r.ok, r.code);
-  assert.equal(q.get('SELECT COUNT(*) n FROM manip_practice WHERE user_id=?', kidAlone.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_practice WHERE user_id=?', kidAlone.id)).n, 0);
 });

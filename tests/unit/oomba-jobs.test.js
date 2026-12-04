@@ -20,7 +20,7 @@ config.companionTools = false;
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
@@ -38,21 +38,21 @@ test.beforeEach(() => { RL._reset(); if (lastGate) lastGate.off(); lastGate = nu
 
 const get = (p, cookie = '') => fetch(base + p, { redirect: 'manual', headers: cookie ? { cookie } : {} });
 const post = (p, body, cookie = '') => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body || {}) });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 let n = 0;
 const uname = p => `${p}${++n}x${Date.now() % 1000}`.slice(0, 16);
 
-function world() {
-  const admin = createUser({ username: uname('OJAdm'), password: 'admin-pass-12345' });
-  const s = S.createSchool({ id: admin.id }, { name: `Jobs ${++n}` }).school;
-  S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
-  const teacher = createUser({ username: uname('OJT'), password: 'teach-pass-12345' });
-  S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
-  config.manipulativesUsers = [...(config.manipulativesUsers || []), getUser(teacher.id).username.toLowerCase()];
-  const A = S.createClass({ id: teacher.id }, s.id, { name: '4b math', grade: '4' }).class;
-  const kid = S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '4' }).user;
-  S.addToClass({ id: admin.id }, A.id, kid.id, 'student');
-  return { s, teacher: getUser(teacher.id), A: S.getClass(A.id), tc: cookieFor(teacher.id) };
+async function world() {
+  const admin = await createUser({ username: uname('OJAdm'), password: 'admin-pass-12345' });
+  const s = (await S.createSchool({ id: admin.id }, { name: `Jobs ${++n}` })).school;
+  await S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
+  const teacher = await createUser({ username: uname('OJT'), password: 'teach-pass-12345' });
+  await S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
+  config.manipulativesUsers = [...(config.manipulativesUsers || []), (await getUser(teacher.id)).username.toLowerCase()];
+  const A = (await S.createClass({ id: teacher.id }, s.id, { name: '4b math', grade: '4' })).class;
+  const kid = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '4' })).user;
+  await S.addToClass({ id: admin.id }, A.id, kid.id, 'student');
+  return { s, teacher: await getUser(teacher.id), A: await S.getClass(A.id), tc: await cookieFor(teacher.id) };
 }
 /** The stand-in AI: script(params, i) -> a response (or the reply's words); i: the call of this answer. */
 function standIn(script) {
@@ -74,7 +74,7 @@ const chatOf = async cookie => (await (await get('/api/companion/chat', cookie))
 const lastBot = async cookie => (await chatOf(cookie)).turns.filter(t => t.role === 'oomba').at(-1);
 const act = async (cookie, turnId, a, value) => (await post('/api/companion/chat/act', { turnId, act: a, ...(value !== undefined ? { value } : {}) }, cookie)).json();
 const lastResults = calls => { for (let i = calls.length - 1; i >= 0; i--) { const m = calls[i].messages.at(-1); if (Array.isArray(m.content) && m.content[0] && m.content[0].type === 'tool_result') return m.content; } return null; };
-const jobRows = u => q.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
+const jobRows = async u => await qa.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
 const tick = () => new Promise(r => setImmediate(r));
 
 /** A gate holding every job before its work; release(i) or releaseAll() lets them go. */
@@ -91,7 +91,7 @@ const BOARD = { tool: 'base-ten-blocks', title: 'Showing 245', steps: ['Count th
 const LESSON = { topic: 'fractions', grade: '4', subject: 'math' };
 
 test('three makes in one answer: the worksheets start jobs, the lesson plan waits for Make it, a board waits for its own message; the reply comes back first; each card ends done with what the inline tool makes', async () => {
-  const x = world(), g = gate();
+  const x = await world(), g = gate();
   const calls = standIn((p, i) => (i === 0 ? uses(['makeWorksheet', SHEET], ['makeLesson', LESSON], ['makeWorksheet', { ...SHEET, title: 'Second sheet' }], ['makeBoard', BOARD]) : 'I made the worksheets, the lesson plan and the board. They are ready.'));
   await say(x, 'Make two fractions worksheets, a lesson plan on fractions and a base-ten blocks board showing 245');
   // The AI was told at once that each worksheet was started, never that it is made; a lesson plan and a board are
@@ -111,14 +111,14 @@ test('three makes in one answer: the worksheets start jobs, the lesson plan wait
   await tick();
   bot = await lastBot(x.tc);
   assert.ok(bot.note.jobs.every(j => j.state === 'queued' || j.state === 'running'), 'not done yet');
-  assert.equal(F.listWorksheets(x.teacher).length, 0, 'nothing made yet');
-  assert.equal(M.listRecent(x.teacher).length, 0);
+  assert.equal((await F.listWorksheets(x.teacher)).length, 0, 'nothing made yet');
+  assert.equal((await M.listRecent(x.teacher)).length, 0);
   assert.ok(!bot.note.jobs.some(j => 'input' in j), 'the card carries no job input');
   g.off();
   await J.idle();
   bot = await lastBot(x.tc);
   assert.deepEqual(bot.note.jobs.map(j => j.state), ['done', 'done']);
-  assert.equal(q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id).n, 0, 'no lesson plan without the tap');
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id)).n, 0, 'no lesson plan without the tap');
   const [sheet] = bot.note.jobs.map(j => j.made);
   assert.equal(sheet.kind, 'sheet'); assert.equal(sheet.href, `/figures/worksheets/${sheet.id}`); assert.equal(sheet.n, 3);
   // Make it on the lesson plan's card: made then
@@ -131,33 +131,33 @@ test('three makes in one answer: the worksheets start jobs, the lesson plan wait
   assert.equal((await act(x.tc, (await lastBot(x.tc)).id, 'makeDo')).ok, true);
   const board = (await lastBot(x.tc)).note.made;
   assert.equal(board.kind, 'board'); assert.equal(board.href, `/manipulatives#board/${board.id}`);
-  for (const r of jobRows(x.teacher)) { assert.equal(r.state, 'done'); assert.equal(r.attempt, 1); assert.ok(JSON.parse(r.result).id); }
+  for (const r of await jobRows(x.teacher)) { assert.equal(r.state, 'done'); assert.equal(r.attempt, 1); assert.ok(JSON.parse(r.result).id); }
   // The same as the inline tool makes: one make alone runs inline (as before) and gives the same thing.
   standIn((p, i) => (i === 0 ? uses(['makeWorksheet', SHEET]) : 'I made the worksheet.'));
   await say(x, 'Make a fractions worksheet');
   const inline = (await lastBot(x.tc)).note.made;
   assert.ok(inline && inline.id && !(await lastBot(x.tc)).note.jobs, 'one make is inline');
-  const shape = id => F.itemsOf(id).map(it => [it.kind, it.question, it.answer]);
-  assert.deepEqual(shape(sheet.id), shape(inline.id));
+  const shape = async id => (await F.itemsOf(id)).map(it => [it.kind, it.question, it.answer]);
+  assert.deepEqual(await shape(sheet.id), await shape(inline.id));
   assert.equal(sheet.title, inline.title); assert.equal(sheet.n, inline.n);
   standIn((p, i) => (i === 0 ? uses(['makeBoard', BOARD]) : 'Tap Make it.'));
   await say(x, 'Make a base-ten blocks board showing 245');
   await act(x.tc, (await lastBot(x.tc)).id, 'makeDo');
   const inB = (await lastBot(x.tc)).note.made;
   const noIds = st => st.replace(/"(id|g)":"[a-z0-9]+"/g, '"$1":""');
-  assert.equal(noIds(M.ownBoard(x.teacher, board.id).state), noIds(M.ownBoard(x.teacher, inB.id).state), 'the same board (ids aside)');
+  assert.equal(noIds((await M.ownBoard(x.teacher, board.id)).state), noIds((await M.ownBoard(x.teacher, inB.id)).state), 'the same board (ids aside)');
   assert.equal(board.title, inB.title); assert.equal(board.n, inB.n);
-  await C.allSettled(); CO.reset(x.teacher);
+  await C.allSettled(); await CO.reset(x.teacher);
 });
 
 test('the cap: a teacher\'s 4th job waits until one of the first three ends; a new message is answered meanwhile', async () => {
-  const x = world(), g = gate();
+  const x = await world(), g = gate();
   // (four worksheets: a board or a lesson plan is never a job, audit 7b)
   standIn((p, i) => (i === 0 ? uses(...[1, 2, 3, 4].map(k => ['makeWorksheet', { ...SHEET, title: `Sheet ${k}` }])) : 'Making them now.'));
   await say(x, 'Make four fractions worksheets');
   await until(() => g.held.length === 3);
   await tick();
-  let rows = jobRows(x.teacher);
+  let rows = await jobRows(x.teacher);
   assert.equal(rows.length, 4);
   assert.deepEqual(rows.map(r => r.state), ['running', 'running', 'running', 'queued'], 'three at once, the 4th waits');
   assert.equal(J.perTeacher(), 3);
@@ -167,23 +167,23 @@ test('the cap: a teacher\'s 4th job waits until one of the first three ends; a n
   assert.equal(r.status, 200);
   await C.allSettled();
   assert.equal((await lastBot(x.tc)).text, 'Sure, fractions are parts of a whole.');
-  assert.equal(jobRows(x.teacher).filter(j => j.state === 'running').length, 3, 'the jobs are still running');
+  assert.equal((await jobRows(x.teacher)).filter(j => j.state === 'running').length, 3, 'the jobs are still running');
   // One ends: the 4th starts.
   g.release(0);
   await until(() => g.held.length === 4);
-  rows = jobRows(x.teacher);
+  rows = await jobRows(x.teacher);
   assert.equal(rows[0].state, 'done'); assert.equal(rows[3].state, 'running');
   g.off();
   await J.idle();
-  assert.ok(jobRows(x.teacher).every(j => j.state === 'done'));
+  assert.ok((await jobRows(x.teacher)).every(j => j.state === 'done'));
   const bot = (await chatOf(x.tc)).turns.find(t => t.note && t.note.jobs);
   assert.ok(bot.note.jobs.every(j => j.state === 'done' && j.made && j.made.id));
-  assert.equal(F.listWorksheets(x.teacher).length, 4);
-  await C.allSettled(); CO.reset(x.teacher);
+  assert.equal((await F.listWorksheets(x.teacher)).length, 4);
+  await C.allSettled(); await CO.reset(x.teacher);
 });
 
 test('a failing job ends failed with its reason; Try again runs the same job again, once', async () => {
-  const x = world();
+  const x = await world();
   // (a job that fails: the teacher's access to Oomba taken away while it waits; a lesson plan, whose AI budget
   // failure this used to show, is never a job now: audit 7b follow-up)
   const name = x.teacher.username.toLowerCase(), had = [...config.manipulativesUsers];
@@ -201,7 +201,7 @@ test('a failing job ends failed with its reason; Try again runs the same job aga
     let bot = await lastBot(x.tc);
     const [lj] = bot.note.jobs;
     assert.equal(lj.state, 'failed'); assert.equal(lj.error, 'notAllowed', 'the reason');
-    assert.equal(F.listWorksheets(x.teacher).length, 0, 'nothing saved');
+    assert.equal((await F.listWorksheets(x.teacher)).length, 0, 'nothing saved');
     // Try again (access still off when it runs): the same job runs again and fails again; a second Try again is refused.
     g = gate();
     let r = await act(x.tc, bot.id, 'jobRetry', lj.id);
@@ -210,7 +210,7 @@ test('a failing job ends failed with its reason; Try again runs the same job aga
     off(); g.off(); await J.idle(); back();
     bot = await lastBot(x.tc);
     assert.equal(bot.note.jobs[0].state, 'failed'); assert.equal(bot.note.jobs[0].retried, true);
-    assert.equal(jobRows(x.teacher).find(j => j.id === lj.id).retried, 1);
+    assert.equal((await jobRows(x.teacher)).find(j => j.id === lj.id).retried, 1);
     r = await act(x.tc, bot.id, 'jobRetry', lj.id);
     assert.equal(r.code, 'notFound', 'Try again only once');
     // Another answer's job: failed, then Try again with access back makes it.
@@ -226,48 +226,48 @@ test('a failing job ends failed with its reason; Try again runs the same job aga
     await J.idle();
     bot = await lastBot(x.tc);
     assert.equal(bot.note.jobs[0].state, 'done'); assert.equal(bot.note.jobs[0].made.kind, 'sheet');
-    assert.equal(F.listWorksheets(x.teacher).length, 1);
+    assert.equal((await F.listWorksheets(x.teacher)).length, 1);
     // A job of someone else's chat cannot be retried from here.
-    assert.equal(J.retry('someone-else', lj.id), false);
+    assert.equal(await J.retry('someone-else', lj.id), false);
   } finally { back(); J.hooks.gate = null; }
-  await C.allSettled(); CO.reset(x.teacher);
+  await C.allSettled(); await CO.reset(x.teacher);
 });
 
 test('a restart re-queues a running job once; a job that already ran twice ends failed', async () => {
-  const x = world(), g = gate();
+  const x = await world(), g = gate();
   standIn((p, i) => (i === 0 ? uses(['makeWorksheet', SHEET], ['makeWorksheet', { ...SHEET, title: 'Second sheet' }]) : 'Making them now.'));
   await say(x, 'Make two fractions worksheets');
   await until(() => g.held.length === 2);
   // The process "restarts": its in-memory jobs are gone; the rows still say running.
   J._reset();
-  let out = J.recover();
+  let out = await J.recover();
   assert.deepEqual(out, { requeued: 2, stopped: 0 });
   await until(() => g.held.length === 4);
-  let rows = jobRows(x.teacher);
+  let rows = await jobRows(x.teacher);
   assert.deepEqual(rows.map(r => [r.state, r.attempt]), [['running', 2], ['running', 2]], 'running again: the second attempt');
   // A second restart while they run their second time: they end failed ('restart'), with a card that says so.
   J._reset();
-  out = J.recover();
+  out = await J.recover();
   assert.deepEqual(out, { requeued: 0, stopped: 2 });
   g.off();
   await new Promise(r => setTimeout(r, 20));
-  rows = jobRows(x.teacher);
+  rows = await jobRows(x.teacher);
   assert.deepEqual(rows.map(r => [r.state, r.error]), [['failed', 'restart'], ['failed', 'restart']]);
   const bot = await lastBot(x.tc);
   assert.deepEqual(bot.note.jobs.map(j => [j.state, j.error]), [['failed', 'restart'], ['failed', 'restart']]);
-  assert.equal(F.listWorksheets(x.teacher).length, 0, 'an attempt that is no longer current writes nothing');
-  assert.equal(M.listRecent(x.teacher).length, 0);
+  assert.equal((await F.listWorksheets(x.teacher)).length, 0, 'an attempt that is no longer current writes nothing');
+  assert.equal((await M.listRecent(x.teacher)).length, 0);
   // Try again still works after a restart.
   const r = await act(x.tc, bot.id, 'jobRetry', bot.note.jobs[0].id);
   assert.ok(r.chat);
   await J.idle();
   assert.equal((await lastBot(x.tc)).note.jobs[0].state, 'done');
-  assert.equal(F.listWorksheets(x.teacher).length, 1);
-  await C.allSettled(); CO.reset(x.teacher);
+  assert.equal((await F.listWorksheets(x.teacher)).length, 1);
+  await C.allSettled(); await CO.reset(x.teacher);
 });
 
 test('read-only tools of one response run side by side; tools that write stay in order; results keep the order', async () => {
-  const x = world();
+  const x = await world();
   const log = [];
   let live = 0, most = 0;
   CO.hooks.tool = async name => { live++; most = Math.max(most, live); log.push(`+${name}`); await new Promise(r => setTimeout(r, 25)); log.push(`-${name}`); live--; };
@@ -287,13 +287,13 @@ test('read-only tools of one response run side by side; tools that write stay in
     assert.ok(JSON.parse(res[0].content).games, 'searchGames first'); assert.ok(JSON.parse(res[1].content).books, 'searchBooks second');
     assert.equal(JSON.parse(res[3].content).waitingForTeacher, true, 'a board waits for Make it (chat audit 7b), never a job');
   } finally { CO.hooks.tool = null; }
-  await C.allSettled(); CO.reset(x.teacher);
+  await C.allSettled(); await CO.reset(x.teacher);
 });
 
 test('nothing that changes a class is ever a job: an assign in the same answer stays a card for the teacher\'s tap', async () => {
-  const x = world(), g = gate();
-  const open = () => q.all('SELECT cl.id FROM class_lessons cl WHERE cl.class_id=? AND cl.removed_at IS NULL', x.A.id).length;
-  const before = open();
+  const x = await world(), g = gate();
+  const open = async () => (await qa.all('SELECT cl.id FROM class_lessons cl WHERE cl.class_id=? AND cl.removed_at IS NULL', x.A.id)).length;
+  const before = await open();
   standIn((p, i) => (i === 0 ? uses(['makeWorksheet', SHEET], ['makeWorksheet', { ...SHEET, title: 'Second sheet' }], ['assign', { kind: 'game', id: 'word-hunt', classRef: x.A.id }]) : 'Making them; tap Assign to hand out the game.'));
   await say(x, 'Make two fractions worksheets, and assign Word Hunt to 4b math');
   g.off();
@@ -301,12 +301,12 @@ test('nothing that changes a class is ever a job: an assign in the same answer s
   const bot = await lastBot(x.tc);
   assert.deepEqual(bot.note.jobs.map(j => [j.kind, j.state]), [['sheet', 'done'], ['sheet', 'done']], 'only the makes are jobs');
   assert.ok(bot.note.assign, 'the assign is a confirm card');
-  assert.equal(open(), before, 'nothing assigned before the tap');
+  assert.equal(await open(), before, 'nothing assigned before the tap');
   // (game: a build in the chat, services/companion-build.js: it makes a new version of the teacher's own game, never changes a class)
   // (board-draft, sheet-draft: a board, worksheet or test drafted in the chat, services/companion-tools.js: a new one of
   // the teacher's own, or a new version of one of theirs; never changes a class)
   assert.deepEqual(J.kindIds().sort(), ['board', 'board-draft', 'game', 'lesson', 'sheet', 'sheet-draft'], 'the only job kinds are makes');
-  assert.throws(() => J.enqueue(x.teacher.id, 'x', null, [{ id: 'j1', kind: 'assign', input: {} }]), /unknown job kind/);
-  assert.ok(jobRows(x.teacher).every(r => ['sheet', 'board', 'lesson'].includes(r.kind)));
-  await C.allSettled(); CO.reset(x.teacher);
+  await assert.rejects(async () => await J.enqueue(x.teacher.id, 'x', null, [{ id: 'j1', kind: 'assign', input: {} }]), /unknown job kind/);
+  assert.ok((await jobRows(x.teacher)).every(r => ['sheet', 'board', 'lesson'].includes(r.kind)));
+  await C.allSettled(); await CO.reset(x.teacher);
 });

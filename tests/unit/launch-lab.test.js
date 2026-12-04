@@ -31,6 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { forEachAsync } from '../../server/db/each.js';
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
@@ -394,7 +395,7 @@ test('words: every line is a registered spoken line written as it is said; the w
   for (const text of [META.title, META.description, META.tags]) assert.doesNotMatch(text, /\bpro\b|towers|number quest/i, text);
 });
 
-test('registration: seeded, on the Learn shelf, in the Number Quest course, and tagged chapter by chapter as units.json teaches (the finale too)', () => {
+test('registration: seeded, on the Learn shelf, in the Number Quest course, and tagged chapter by chapter as units.json teaches (the finale too)', async () => {
   assert.ok(SEED_GAMES.includes('launch-lab'));
   assert.equal(META.slug, 'launch-lab'); assert.equal(META.title, 'Launch Lab'); assert.equal(META.category, 'learning'); assert.equal(META.shelf, 'learn'); assert.equal(META.players_max, 1); assert.equal(META.featured, true);
   assert.deepEqual(SHELF_INFO['launch-lab'], { subject: 'math', from: 6, to: 8 }, 'on the Learn shelf as math for grades 6 to 8');
@@ -418,7 +419,7 @@ test('registration: seeded, on the Learn shelf, in the Number Quest course, and 
   const reg = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-lessons/number-quest/standards.json'), 'utf8')).proCodes.codes;
   const ccss = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(ROOT, 'server/standards/ccss-math.json'), 'utf8')).standards.map(s => [s.id, s.statement]));
   for (const code of Object.values(TAGS.LAB_CHAPTERS).flat()) assert.equal(reg[code], ccss[code], `${code}: the published statement`);
-  STEPS.forEach((s, i) => {
+  await forEachAsync(STEPS, async (s, i) => {
     const g = s.game.pro, st = s.standards.pro, id = CHAPTERS[i];
     assert.equal(s.reserved, undefined); assert.equal(s.planned, undefined); assert.equal(g.slug, 'launch-lab'); assert.equal(g.params, `chapter=${id}&lock=1`); assert.equal(g.chapterTitle, T[`ch.${id}`], `${s.n}: the chapter is named as the game names it`); assert.equal(g.chapter, g.chapterTitle);
     // the step's lesson parameters reach the game as they were written
@@ -427,11 +428,11 @@ test('registration: seeded, on the Learn shelf, in the Number Quest course, and 
     assert.deepEqual(PP.unpackParams(PP.packParams(PP.parseParams(g.params))), { chapter: id, lock: 1 });
     assert.deepEqual(LL.params(PP.parseParams(g.params)), { chapter: id, lock: true });
     // and the step is credited with exactly the chapter's codes, whatever grade the lesson names
-    for (const grade of ['6', '7', '8', '']) assert.deepEqual(TAGS.stepGameCodes('launch-lab', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
+    for (const grade of ['6', '7', '8', '']) assert.deepEqual(await TAGS.stepGameCodes('launch-lab', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
   });
-  assert.deepEqual(TAGS.stepGameCodes('launch-lab', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
-  assert.deepEqual(TAGS.stepGameCodes('launch-lab', 'ccss-math', '6', ''), ['6.SP.A.3', '6.SP.B.4', '6.SP.B.5', '6.SP.A.2'], 'an unlocked grade 6 step claims the grade 6 codes only');
-  assert.deepEqual(TAGS.stepGameCodes('launch-lab', 'ccss-math', '8', ''), ['8.SP.A.1', '8.SP.A.2'], 'and a grade 8 step the grade 8 ones');
+  assert.deepEqual(await TAGS.stepGameCodes('launch-lab', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
+  assert.deepEqual(await TAGS.stepGameCodes('launch-lab', 'ccss-math', '6', ''), ['6.SP.A.3', '6.SP.B.4', '6.SP.B.5', '6.SP.A.2'], 'an unlocked grade 6 step claims the grade 6 codes only');
+  assert.deepEqual(await TAGS.stepGameCodes('launch-lab', 'ccss-math', '8', ''), ['8.SP.A.1', '8.SP.A.2'], 'and a grade 8 step the grade 8 ones');
   // the decks and the check: the four decks send the learner to the step's own chapter, and every check item keys one of its step's primary codes
   const set = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-lessons/number-quest/sets/u7-pro.json'), 'utf8'));
   assert.equal(set.items.length, 12);

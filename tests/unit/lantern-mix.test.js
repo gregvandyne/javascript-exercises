@@ -28,6 +28,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { forEachAsync } from '../../server/db/each.js';
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
@@ -326,7 +327,7 @@ test('words: every instruction, hint and answer line is a registered spoken line
   for (const text of Object.values(T)) { assert.doesNotMatch(text, /\b(hurry|quick|quickly|faster|late|seconds? left|timer|wrong|bad|fail(ed)?|lose|lost|stupid|silly)\b/i, text); assert.doesNotMatch(text, /\b(ghost|monster|scar(y|e)|creepy|haunted|grave|dead|blood)\b/i, text); }
 });
 
-test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', () => {
+test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', async () => {
   assert.ok(SEED_GAMES.includes('lantern-mix'));
   assert.equal(META.slug, 'lantern-mix'); assert.equal(META.title, 'Lantern Mix'); assert.equal(META.category, 'learning'); assert.equal(META.shelf, 'learn'); assert.equal(META.players_max, 1); assert.equal(META.featured, true);
   assert.deepEqual(SHELF_INFO['lantern-mix'], { subject: 'math', from: 6, to: 6 }, 'on the Learn shelf as math for grade 6 (every code it carries is a grade 6 statement)');
@@ -347,7 +348,7 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
   const reg = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-lessons/number-quest/standards.json'), 'utf8')).proCodes.codes;
   const ccss = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(ROOT, 'server/standards/ccss-math.json'), 'utf8')).standards.map(s => [s.id, s.statement]));
   for (const code of Object.values(TAGS.LANTERN_CHAPTERS).flat()) assert.equal(reg[code], ccss[code], `${code}: the published statement`);
-  STEPS.forEach((s, i) => {
+  await forEachAsync(STEPS, async (s, i) => {
     const g = s.game.pro, st = s.standards.pro, id = CHAPTERS[i];
     assert.equal(g.slug, 'lantern-mix'); assert.equal(g.params, `chapter=${id}&lock=1`); assert.equal(g.chapterTitle, T[`ch.${id}`], `${s.n}: the chapter is named as the game names it`); assert.equal(g.chapter, g.chapterTitle);
     // the step's lesson parameters reach the game as they were written
@@ -357,11 +358,11 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
     assert.deepEqual(LM.params(PP.parseParams(g.params)), { chapter: id, lock: true });
     // and the step is credited with exactly the chapter's codes, whatever grade the lesson names
     assert.deepEqual(st.also, []);
-    for (const grade of ['6', '7', '8', '']) assert.deepEqual(TAGS.stepGameCodes('lantern-mix', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
+    for (const grade of ['6', '7', '8', '']) assert.deepEqual(await TAGS.stepGameCodes('lantern-mix', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
   });
-  assert.deepEqual(TAGS.stepGameCodes('lantern-mix', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
-  assert.deepEqual(TAGS.stepGameCodes('lantern-mix', 'ccss-math', '6', ''), ['6.RP.A.1', '6.RP.A.3a', '6.RP.A.2', '6.RP.A.3b', '6.RP.A.3c', '6.RP.A.3d'], 'an unlocked grade 6 step claims the game’s grade 6 codes');
-  assert.deepEqual(TAGS.stepGameCodes('lantern-mix', 'ccss-math', '7', ''), [], 'and a grade 7 step none: the game has no grade 7 code');
+  assert.deepEqual(await TAGS.stepGameCodes('lantern-mix', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
+  assert.deepEqual(await TAGS.stepGameCodes('lantern-mix', 'ccss-math', '6', ''), ['6.RP.A.1', '6.RP.A.3a', '6.RP.A.2', '6.RP.A.3b', '6.RP.A.3c', '6.RP.A.3d'], 'an unlocked grade 6 step claims the game’s grade 6 codes');
+  assert.deepEqual(await TAGS.stepGameCodes('lantern-mix', 'ccss-math', '7', ''), [], 'and a grade 7 step none: the game has no grade 7 code');
   // the game's own page never names the closed street
   assert.doesNotMatch(META.description + ' ' + META.tags + ' ' + META.title, /\bPro\b|Towers|Mixing Tower|Ratio Gear|Great Clock/);
 });

@@ -20,13 +20,13 @@ export const editorHref = g => (OPENS_AT_EDITOR.has(g.slug) ? `/play/${g.slug}?m
 
 /** The lesson options a set game's Assign carries (opts), and the lesson's name after them.
  *  -> { opts, what, label, title, name?, summary? } | null (not a set game, or played as it is) */
-export function setAssign(t, g, raw) {
+export async function setAssign(t, g, raw) {
   if (!setGameOf(g)) return null;
   const opts = cleanOptions(String(raw || '')) || '';
   if (!opts && gameSets.OPEN_SET_GAMES.has(g.slug)) return null;   // Word Hunt with no set: the game as it is
   // Typing Zoo: only a teacher's own lesson (a set code) goes this way; its built-in lessons and tests are the picker's.
   if (g.slug === TY.SLUG && !gameSets.SET_ID.test(parseParams(opts).chapter || '')) return null;
-  const what = gameSets.describe(g.id, parseParams(opts), g.slug);
+  const what = await gameSets.describe(g.id, parseParams(opts), g.slug);
   const label = what ? (what.kind === 'set' ? t('teach.assign.set', { count: what.n }) : what.label) : '';
   // A set with the teacher's own name (Arithmetic Lab): the lesson takes that name, and the label is its subtitle.
   if (what && what.title) return { opts, what, label, name: what.title, title: what.title, summary: label };

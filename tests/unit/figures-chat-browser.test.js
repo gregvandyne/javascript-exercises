@@ -26,8 +26,8 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.FIGCHAT_SHOTS || '';
 
-const boss = createUser({ username: 'FigChatBrowser', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'FigChatBrowser', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -42,7 +42,7 @@ test.after(async () => { CO.hooks.create = null; if (browser) await browser.clos
 const LAPTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 async function open(path, ctxOpts = LAPTOP) {
   const ctx = await browser.newContext(ctxOpts);
-  const [name, value] = cookieOf(boss.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(boss.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); });
@@ -98,13 +98,13 @@ test('on a laptop: describe on the menu, the progress card, a refresh mid-draft,
     await shot(page, 'home-describe');
     // "Describe what you need" puts the request in the Oomba chat with its draft card (docs/decisions.md "Manipulatives
     // and Figures AI in the chat (29 Nov)"): nothing is made there until Make it (tests/unit/companion-tools*.test.js).
-    const n0 = F.listWorksheets(boss).length;
+    const n0 = (await F.listWorksheets(boss)).length;
     await page.click('#fgd-go');
     await page.waitForSelector('#oc:not([hidden]) .mk-ask, #oc:not([hidden]) .mk-plan');
-    assert.equal(F.listWorksheets(boss).length, n0, 'nothing made from the menu');
-    await C.allSettled(); CO.reset(boss);
+    assert.equal((await F.listWorksheets(boss)).length, n0, 'nothing made from the menu');
+    await C.allSettled(); await CO.reset(boss);
     // On a worksheet's own page, a message drafts it right there (the page workflow, editWorksheet).
-    const id = F.createWorksheet(boss, { grade: '4' }).id;
+    const id = (await F.createWorksheet(boss, { grade: '4' })).id;
     await page.goto(`${BASE}/figures/worksheets/${id}?ai=1`);
     await page.waitForSelector('#oc:not([hidden]) #oc-in');
     stand.hold();
@@ -176,8 +176,8 @@ test('on a laptop: describe on the menu, the progress card, a refresh mid-draft,
     await noSideScroll(page);
     assert.deepEqual(errors, []);
     await ctx.close();
-    assert.ok(F.ownWorksheet(boss, id));
-  } finally { CO.hooks.create = null; await C.allSettled(); CO.reset(boss); }
+    assert.ok(await F.ownWorksheet(boss, id));
+  } finally { CO.hooks.create = null; await C.allSettled(); await CO.reset(boss); }
 });
 
 test('the budget resting: the chat says so plainly and offers a starter set; the builder still works by hand', { skip }, async () => {
@@ -206,13 +206,13 @@ test('the budget resting: the chat says so plainly and offers a starter set; the
     await page.waitForFunction(n => document.querySelectorAll('.fg-item').length === n + 1, n0);
     assert.deepEqual(errors, []);
     await ctx.close();
-  } finally { config.aiDailyBudgetUsd = daily; CO.hooks.create = null; await C.allSettled(); CO.reset(boss); }
+  } finally { config.aiDailyBudgetUsd = daily; CO.hooks.create = null; await C.allSettled(); await CO.reset(boss); }
 });
 
 test('on an iPhone 13: the chat is a sheet that minimizes to the Oomba bubble, with a dot for a new answer', { skip }, async () => {
   const stand = ai();
   try {
-    const id = F.createWorksheet(boss, { title: 'Phone sheet', grade: '4', items: FIRST.map(x => ({ ...x })) }).id;
+    const id = (await F.createWorksheet(boss, { title: 'Phone sheet', grade: '4', items: FIRST.map(x => ({ ...x })) })).id;
     const { ctx, page, errors } = await open(`/figures/worksheets/${id}`, { ...devices['iPhone 13'], deviceScaleFactor: 2, colorScheme: 'dark' });
     await page.waitForSelector('.fg-item');
     assert.ok(await page.isHidden('#oc'), 'closed until asked on a phone');
@@ -245,7 +245,7 @@ test('on an iPhone 13: the chat is a sheet that minimizes to the Oomba bubble, w
     assert.deepEqual(errors, []);
     await ctx.close();
     await C.allSettled();
-  } finally { CO.hooks.create = null; await C.allSettled(); CO.reset(boss); }
+  } finally { CO.hooks.create = null; await C.allSettled(); await CO.reset(boss); }
 });
 
 // The owner's report, 25 Nov 2026 (docs/decisions.md "Builders check their work: verify after every change"): on a test,
@@ -267,7 +267,7 @@ test('the owner\'s flow: "The first question isn\'t multiple choice" changes que
   };
   try {
     const area = (AB, BC) => ({ kind: 'rectangle', data: { AB, BC, unit: 'cm' }, question: 'What is the area of the rectangle?', answerType: 'number', answerKey: 'area' });
-    const id = F.createWorksheet(boss, { purpose: 'test', title: 'Shapes', items: [area(6, 4), area(3, 5), area(7, 2)] }).id;
+    const id = (await F.createWorksheet(boss, { purpose: 'test', title: 'Shapes', items: [area(6, 4), area(3, 5), area(7, 2)] })).id;
     const { ctx, page, errors } = await open(`/figures/worksheets/${id}?ai=1`);
     await page.waitForSelector('#oc:not([hidden]) #oc-in');
     await page.waitForSelector('.fg-item [data-q]');
@@ -296,5 +296,5 @@ test('the owner\'s flow: "The first question isn\'t multiple choice" changes que
     await noSideScroll(page);
     assert.deepEqual(errors, []);
     await ctx.close();
-  } finally { CO.hooks.create = null; await C.allSettled(); CO.reset(boss); }
+  } finally { CO.hooks.create = null; await C.allSettled(); await CO.reset(boss); }
 });

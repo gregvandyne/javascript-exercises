@@ -33,12 +33,12 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
-const boss = createUser({ username: 'AnchorBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Anchor Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Anchor', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
-const cls = S.createClass(boss, oak.id, { name: 'Room 4 Anchors', grade: '3', teacherId: teacher.id }).class;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'AnchorBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Anchor Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Anchor', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 4 Anchors', grade: '3', teacherId: teacher.id })).class;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -51,7 +51,7 @@ test.after(async () => { CO.hooks.create = null; if (browser) await browser.clos
 
 async function pageFor(viewport, { locale = 'en', noStorage = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, locale });
-  const c = cookieOf(teacher.id);
+  const c = await cookieOf(teacher.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }, { name: 'lang', value: locale, url: BASE }]);
   if (noStorage) await ctx.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
   const page = await ctx.newPage();
@@ -99,7 +99,7 @@ test('a fresh browser: the round bubble at the bottom corner with its Minimize b
 
 test('Minimize: a small pill in the corner, kept after a reload; a tap opens the chat with its conversation and the typed words', { skip }, async () => {
   for (const [vp, tag] of VIEWS) {
-    CO.reset(teacher);
+    await CO.reset(teacher);
     CO.hooks.create = async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Hello from the stand-in.' }] });
     const { ctx, page, errors } = await pageFor(vp);
     await page.goto(`${BASE}/class/${cls.id}?view=assigned`);

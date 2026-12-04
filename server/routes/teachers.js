@@ -60,6 +60,8 @@ import { seeIt, readyVideos, videoLink, videoReady, videoDialog } from '../views
 import { freeToolAccess, plansOn } from '../services/teacher-tools.js';
 import { enabled as classroomOn } from '../services/gclassroom.js';
 
+import { filterAsync } from '../db/each.js';
+
 export const router = Router();
 export const contactEmail = () => config.contactEmail || 'greg@oomba.ai';
 const OG_DIR = new URL('../../public/og/', import.meta.url);
@@ -92,9 +94,9 @@ export const kickerEl = (t, key) => raw(`<p class="lp-kicker"${fb(t, key)}>${ico
 export const lp = (req, path) => (req.pathLocale && seo.localizable(path) ? seo.localeUrl(path, req.pathLocale) : path);
 
 /** An official launch game a signed-out visitor may open, in the page's language; null otherwise. */
-export function launchGame(slug) {
-  const g = games.getGameBySlug(slug);
-  if (!g || g.source !== 'seed' || !games.canView(null, g) || focus.gameHidden(g)) return null;
+export async function launchGame(slug) {
+  const g = await games.getGameBySlug(slug);
+  if (!g || g.source !== 'seed' || !(await games.canView(null, g)) || focus.gameHidden(g)) return null;
   return games.localizeGame(g);
 }
 /** FAQ pairs [question key, answer key] -> markup, plus the plain text for FAQPage structured data. */
@@ -125,7 +127,7 @@ export function faqBlock(req, pairs, headingKey, vars = {}, { fold = false, lp: 
 // ---------------------------------------------------------------------------------------------------- "Set up my school"
 /** Who may send the "Set up my school" form: an adult or someone signed out (a guest included). Never a kid's own or
  *  school account: the site doesn't ask a child for an email (docs/decisions.md "Doors for grown-ups"). */
-export const maySetUpSchool = u => signedOut(u) || isGrownup(u) || isSchoolStaff(u) || isPlatformAdmin(u);
+export const maySetUpSchool = async u => signedOut(u) || isGrownup(u) || (await isSchoolStaff(u)) || isPlatformAdmin(u);
 /** Stored requests per address per hour, and from everyone per day; tries (any post, a robot's or one with a mistake)
  *  per address per hour. Only a stored request spends the first two, like sign-up (routes/auth.js SIGNUP), so a
  *  teacher fixing typos isn't locked out and junk posts can't use up the day's requests for every school. */
@@ -134,7 +136,7 @@ export const SETUP_LIMITS = { perIpHour: 5, perDay: 200, triesPerIpHour: 100 };
 const setupBack = v => (/^\/(?:[a-z]{2,3}(?:-[A-Za-z]{2,4})?\/)?teachers$/.test(String(v || '')) ? String(v) : '/teachers');
 
 /** The form (or its thank-you) inside the "Set up your school" panel. */
-function setupBlock(req, { sent = false, failed = false } = {}) {
+async function setupBlock(req, { sent = false, failed = false } = {}) {
   const t = req.t;
   if (sent) {
     return html`<div class="notice good sr-thanks" role="status" id="setup-thanks">
@@ -147,7 +149,7 @@ function setupBlock(req, { sent = false, failed = false } = {}) {
         <li>${tHtml(t, 'teachers.setup.thanks.todayHow', { href: lp(req, '/teachers#how-it-works') })}</li>
       </ul></div>`;
   }
-  if (!maySetUpSchool(req.user)) return el(t, 'p', 'teachers.setup.kid', {}, ' class="notice"');
+  if (!(await maySetUpSchool(req.user))) return el(t, 'p', 'teachers.setup.kid', {}, ' class="notice"');
   const back = lp(req, '/teachers');
   const lab = (id, key) => el(t, 'label', key, {}, ` for="${id}"`);
   const errs = id => raw(`<span class="err" id="${id}-err" aria-live="polite"></span>`);
@@ -160,9 +162,12 @@ function setupBlock(req, { sent = false, failed = false } = {}) {
       <p class="row"><a class="btn btn-primary btn-big" href="/signup/for/teacher" id="setup-signup" rel="nofollow">${t('teachers.setup.signupCta')}</a></p>
       <p class="small">${t('auth.page.haveAccount')} <a href="/login?next=${encodeURIComponent(`${back}#start`)}">${t('auth.page.signInLink')}</a></p>`;
   }
-  const mine = isSchoolStaff(u) ? schoolsOf(u.id).filter(x => x.role !== 'student' && canManageSchool(u, x.id)) : [];
+  const mine = (await isSchoolStaff(u)) ? await filterAsync(
+    await schoolsOf(u.id),
+    async x => x.role !== 'student' && (await canManageSchool(u, x.id))
+  ) : [];
   const staffForm = mine.length > 0;
-  const knownEmail = staffForm ? ((addressOf(u.id) || {}).email || '') : '';
+  const knownEmail = staffForm ? (((await addressOf(u.id)) || {}).email || '') : '';
   return html`${el(t, 'p', staffForm ? 'teachers.setup.leadStaff' : 'teachers.setup.lead')}
     <form class="sr-form" data-api="/api/teachers/school-request" data-next="${back}?sent=1#start" method="post" action="/api/teachers/school-request" novalidate>
       <input type="hidden" name="back" value="${back}">
@@ -192,12 +197,12 @@ function setupBlock(req, { sent = false, failed = false } = {}) {
 }
 
 // No JavaScript: the form posts as a plain form (urlencoded) and gets a page back, not JSON.
-router.post('/api/teachers/school-request', express.urlencoded({ extended: false, limit: '8kb', parameterLimit: 20 }), (req, res) => {
+router.post('/api/teachers/school-request', express.urlencoded({ extended: false, limit: '8kb', parameterLimit: 20 }), async (req, res) => {
   const t = req.t; const body = req.body || {};
   const plain = !req.is('application/json');
   const back = setupBack(body.back);
   const fail = (status, error, field = null) => (plain ? res.redirect(303, `${back}?failed=1#start`) : res.status(status).json(field ? { error, field } : { error }));
-  if (!maySetUpSchool(req.user)) return plain ? res.redirect(303, `${back}#start`) : res.status(404).json({ error: t('errors.api.notFound') });
+  if (!(await maySetUpSchool(req.user))) return plain ? res.redirect(303, `${back}#start`) : res.status(404).json({ error: t('errors.api.notFound') });
   const ip = ipOf(req);
   if (!allow(`school-request-try:${ip}`, SETUP_LIMITS.triesPerIpHour, 3600e3)) return fail(429, t('teachers.setup.errors.slow'));
   const ok = () => (plain ? res.redirect(303, `${back}?sent=1#start`) : res.json({ ok: true }));
@@ -205,25 +210,25 @@ router.post('/api/teachers/school-request', express.urlencoded({ extended: false
   if (count(`school-request:${ip}`) >= SETUP_LIMITS.perIpHour) return fail(429, t('teachers.setup.errors.slow'));
   if (count('school-request:all') >= SETUP_LIMITS.perDay) return fail(429, t('teachers.setup.errors.busyToday'));
   // Account first, signed out: their account and their school now, the request linked to both.
-  if (signedOut(req.user) && body.signup === '1') return schoolSignup(req, res, { body, plain, back, ip, fail });
+  if (signedOut(req.user) && body.signup === '1') return await schoolSignup(req, res, { body, plain, back, ip, fail });
   // A teacher who runs a school tells us about it: the request is linked to that school.
-  if (body.schoolId !== undefined && req.user && isSchoolStaff(req.user)) {
-    const sc = getSchool(String(body.schoolId));
-    if (!sc || !canManageSchool(req.user, sc.id)) return fail(400, t('teachers.setup.errors.school'), 'schoolId');
-    const r = SR.createRequest({ ...body, school: sc.name, name: staffName(req.user) || req.user.display_name }, { by: req.user, locale: req.locale, schoolId: sc.id });
+  if (body.schoolId !== undefined && req.user && (await isSchoolStaff(req.user))) {
+    const sc = await getSchool(String(body.schoolId));
+    if (!sc || !(await canManageSchool(req.user, sc.id))) return fail(400, t('teachers.setup.errors.school'), 'schoolId');
+    const r = await SR.createRequest({ ...body, school: sc.name, name: (await staffName(req.user)) || req.user.display_name }, { by: req.user, locale: req.locale, schoolId: sc.id });
     if (!r.ok) {
       if (!r.field) return fail(503, t('teachers.setup.errors.full'));
       if (plain) return fail(400);
       const errors = Object.fromEntries(r.fields.map(f => [f, t(`teachers.setup.errors.${f}`)]));
       return res.status(400).json({ error: errors[r.field], field: r.field, errors });
     }
-    rememberAddress(req.user.id, body.email, 'school-request');
+    await rememberAddress(req.user.id, body.email, 'school-request');
     allow(`school-request:${ip}`, SETUP_LIMITS.perIpHour, 3600e3);
     allow('school-request:all', SETUP_LIMITS.perDay, 86400e3);
     return ok();
   }
   // Only an adult account's id is kept with the request: a guest may be a child (see services/school-requests.js).
-  const r = SR.createRequest(body, { by: signedOut(req.user) ? null : req.user, locale: req.locale });
+  const r = await SR.createRequest(body, { by: signedOut(req.user) ? null : req.user, locale: req.locale });
   if (!r.ok) {
     if (!r.field) return fail(503, t('teachers.setup.errors.full'));
     if (plain) return fail(400);
@@ -240,7 +245,7 @@ router.post('/api/teachers/school-request', express.urlencoded({ extended: false
 /** "Set up your school", signed out: checks every field at once (school details and the account), makes the
  *  teacher's account and their school (they are its school admin), keeps the email for the account (password resets,
  *  the welcome), stores the request linked to both, signs them in and sends them to their Classroom. */
-function schoolSignup(req, res, { body, plain, back, ip, fail }) {
+async function schoolSignup(req, res, { body, plain, back, ip, fail }) {
   const t = req.t;
   if (count(`signup:${ip}`) >= SIGNUP.perHour) return fail(429, t('auth.api.tooManySignups'));
   const v = SR.validate(body);
@@ -250,26 +255,26 @@ function schoolSignup(req, res, { body, plain, back, ip, fail }) {
   if (name.length < 2) errors.name = t('plans.trial.errors.name');
   const n = cleanName(body.username, t);
   if (!n.ok) errors.username = n.error;
-  else if (getUserByName(n.value) || isRetiredName(n.value)) errors.username = t('auth.api.nameTaken');
+  else if ((await getUserByName(n.value)) || (await isRetiredName(n.value))) errors.username = t('auth.api.nameTaken');
   const pw = String(body.password ?? '');
   const pe = checkStaffPassword(pw, n.ok ? n.value : '', t, t('plans.trial.errors.password', { min: STAFF_PASSWORD_MIN }));
   if (pe) errors.password = pe;
   if (!(body.adult === '1' || body.adult === true || body.adult === 'on')) errors.adult = t('plans.trial.errors.adult');
   const order = ['name', 'school', 'role', 'email', 'students', 'country', 'username', 'password', 'adult'].filter(k => errors[k]);
   if (order.length) return plain ? res.redirect(303, `${back}?failed=1#start`) : res.status(400).json({ error: errors[order[0]], field: order[0], errors });
-  if (SR.openCount() >= SR.MAX_OPEN) return fail(503, t('teachers.setup.errors.full'));
+  if ((await SR.openCount()) >= SR.MAX_OPEN) return fail(503, t('teachers.setup.errors.full'));
   let made;
-  try { made = createTeacherWithSchool({ name, school: v.value.school, username: n.value, password: pw, tz: typeof body.tz === 'string' ? body.tz.trim().slice(0, 64) : '' }); }
+  try { made = await createTeacherWithSchool({ name, school: v.value.school, username: n.value, password: pw, tz: typeof body.tz === 'string' ? body.tz.trim().slice(0, 64) : '' }); }
   catch (e) {
     if (/UNIQUE/.test(e.message)) return plain ? res.redirect(303, `${back}?failed=1#start`) : res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
     if (e.code === 'school') return fail(400, t('teachers.setup.errors.school'), 'school');
     throw e;
   }
   const { user, school } = made;
-  rememberAddress(user.id, v.value.email, 'school-request');
-  SR.createRequest({ ...body, name }, { by: user, locale: req.locale, schoolId: school.id });
-  audit(user.id, 'user.signup', user.id, { via: 'school-setup' });
-  startSession(res, user.id, req.headers['user-agent'], { method: 'signup', teacherWay: true });
+  await rememberAddress(user.id, v.value.email, 'school-request');
+  await SR.createRequest({ ...body, name }, { by: user, locale: req.locale, schoolId: school.id });
+  await audit(user.id, 'user.signup', user.id, { via: 'school-setup' });
+  await startSession(res, user.id, req.headers['user-agent'], { method: 'signup', teacherWay: true });
   allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   allow(`school-request:${ip}`, SETUP_LIMITS.perIpHour, 3600e3);
   allow('school-request:all', SETUP_LIMITS.perDay, 86400e3);
@@ -352,10 +357,10 @@ export const TOOLS_PREVIEW = 6;
  *  video: the tool's one-minute video (views/see-it.js VIDEOS) its card plays. */
 export const TOOL_CARDS = [
   { id: 'hub', icon: '🏫', pic: hubShot(), h: 'landing.hub.kicker', p: 'landing.hub.lead', alt: 'landing.hub.shotAlt', hub: true, video: 'hub-promo',
-    staff: '/classes', open: 'teachers.tools.dash.open', can: u => H.canUse(u) },
-  { id: 'board', icon: '🧮', pic: how('tools-board'), free: true, video: 'manipulatives', staff: '/manipulatives', can: u => !!freeToolAccess(u, config.manipulatives) },
-  { id: 'room', icon: '📡', pic: how('tools-live'), free: true, video: 'room', staff: '/manipulatives', can: u => !!freeToolAccess(u, config.manipulatives) },
-  { id: 'dash', icon: '🖥️', pic: how('dash-teacher'), video: 'dashboard', staff: '/teach', can: u => isSchoolStaff(u) },
+    staff: '/classes', open: 'teachers.tools.dash.open', can: async u => await H.canUse(u) },
+  { id: 'board', icon: '🧮', pic: how('tools-board'), free: true, video: 'manipulatives', staff: '/manipulatives', can: async u => !!(await freeToolAccess(u, config.manipulatives)) },
+  { id: 'room', icon: '📡', pic: how('tools-live'), free: true, video: 'room', staff: '/manipulatives', can: async u => !!(await freeToolAccess(u, config.manipulatives)) },
+  { id: 'dash', icon: '🖥️', pic: how('dash-teacher'), video: 'dashboard', staff: '/teach', can: async u => await isSchoolStaff(u) },
   { id: 'figures', icon: '📐', pic: shot('tool-figures'), h: 'landing.tools.figures.h', p: 'landing.tools.figures.p', alt: 'landing.tools.figures.alt', free: true, video: 'figures',
     vars: () => ({ count: FIGURE_KINDS.length }) },
   { id: 'live', icon: '🎮', pic: shot('tool-brain-board'), h: 'landing.tools.live.h', p: 'landing.tools.live.p', alt: 'landing.tools.live.alt', show: () => liveOn(),
@@ -365,22 +370,25 @@ export const TOOL_CARDS = [
   { id: 'flash', icon: '🗂️', pic: shot('tool-flashcards'), game: 'flashcards' },
   { id: 'atlas', icon: '🗺️', pic: shot('tool-atlas-quest'), h: 'landing.tools.atlas.h', alt: 'landing.tools.atlas.alt', game: 'atlas-quest' },
   { id: 'hunt', icon: '🔍', pic: shot('tool-mistake-hunt'), h: 'landing.tools.grammar.h', p: 'landing.tools.grammar.p', alt: 'landing.tools.grammar.alt', game: 'mistake-hunt' },
-  { id: 'grammar', icon: '✏️', pic: shot('tool-grammar-lab'), show: () => grammarCompareOn(), vars: req => { const f = grammarFacts(); return { topics: f.topics, bands: listOf(req, f.bands) }; }, href: () => '/courses/grammar-lab' },
+  { id: 'grammar', icon: '✏️', pic: shot('tool-grammar-lab'), show: async () => await grammarCompareOn(), vars: req => { const f = grammarFacts(); return { topics: f.topics, bands: listOf(req, f.bands) }; }, href: () => '/courses/grammar-lab' },
 ];
 /** The cards shown here now: switched on, with their picture, and (games) open to every visitor. */
-const toolCardsNow = () => TOOL_CARDS.filter(c => (!c.show || c.show()) && c.pic.ok() && (!c.game || launchGame(c.game)));
+const toolCardsNow = async () => await filterAsync(
+  TOOL_CARDS,
+  async c => (!c.show || (await c.show())) && c.pic.ok() && (!c.game || (await launchGame(c.game)))
+);
 /** The coloured top edge of each card, in turn (the homepage's). */
 const EDGES = ['var(--mint)', 'var(--spark)', '#3F8FCF', '#7A3FC4', '#E06A00', '#1E8E4E', '#C2185B'];
 /** A tool's picture in the page's theme. */
 const toolPic = (req, c, sizes, { alt = '', lazy = true } = {}) => raw(themedPicture({ scheme: shotScheme(req),
   img: { src: c.pic.src, srcset: c.pic.srcset, sizes, width: c.pic.w, height: c.pic.h, alt, lazy, type: 'image/webp', dark: c.pic.dark ? { srcset: c.pic.dark } : null } }));
-function toolsShowcase(req) {
+async function toolsShowcase(req) {
   const t = req.t;
-  const cards = toolCardsNow();
+  const cards = await toolCardsNow();
   if (!cards.length) return '';
-  const card = (c, i) => {
+  const card = async (c, i) => {
     const k = `teachers.tools.${c.id}`, hk = c.h || `${k}.h`, pk = c.p || `${k}.p`, ak = c.alt || `${k}.alt`, vars = c.vars ? c.vars(req) : {};
-    const staff = !!req.user && !!c.can && c.can(req.user);
+    const staff = !!req.user && !!c.can && (await c.can(req.user));
     const href = staff ? c.staff : c.game ? keepLang(req, `/g/${c.game}`) : c.href ? c.href(req) : '';
     const label = staff ? t(c.open || `${k}.open`) : c.game || (c.href && !c.linkKey) ? t('teachers.tools.try') : c.linkKey ? t(c.linkKey) : t('teachers.tools.watch');
     const link = href ? html`<a class="lp-more" href="${href}">${label} ${ARROW}</a>`
@@ -394,18 +402,18 @@ function toolsShowcase(req) {
   const first = cards.slice(0, TOOLS_PREVIEW), rest = cards.slice(TOOLS_PREVIEW);
   return html`<section class="lp-sec" id="tools" aria-labelledby="tools-h"><div class="lp-wrap">
     <header class="lp-head">${el(t, 'p', 'landing.nav.tools', {}, ' class="lp-eyebrow"')}${el(t, 'h2', 'landing.tools.h', {}, ' id="tools-h"')}${el(t, 'p', 'teachers.tools.lead', {}, ' class="lp-sub"')}</header>
-    <div class="lp-tools">${first.map(card)}</div>
+    <div class="lp-tools">${await Promise.all(first.map(card))}</div>
     ${rest.length ? html`<details class="lp-howmore lp-toolsmore"><summary class="lp-btn lp-btn-ghost"><span class="lp-howmore-o"${fb(t, 'teachers.tools.more')}>${t('teachers.tools.more', { count: cards.length })}</span><span class="lp-howmore-c"${fb(t, 'teachers.tools.less')}>${t('teachers.tools.less')}</span></summary>
-    <div class="lp-tools">${rest.map((c, i) => card(c, i + TOOLS_PREVIEW))}</div></details>` : ''}
+    <div class="lp-tools">${await Promise.all(rest.map(async (c, i) => await card(c, i + TOOLS_PREVIEW)))}</div></details>` : ''}
     ${el(t, 'p', 'teachers.tools.plan', {}, ' class="lp-small lp-center tt-note"')}
   </div></section>`;
 }
 
 /** The /teachers hero's picture: the tools' real screens in one collage (the homepage's), a student's screen on a phone
  *  in front, and the Hub's one-minute video (the homepage's hero video) on it. Decoration: the tiles' names are its label. */
-function toolsCollage(req) {
+async function toolsCollage(req) {
   const t = req.t;
-  const by = Object.fromEntries(toolCardsNow().map(c => [c.id, c]));
+  const by = Object.fromEntries((await toolCardsNow()).map(c => [c.id, c]));
   const TILES = [['board', 'lp-t-main', '(min-width: 1100px) 660px, 92vw'], ['hub', 'lp-t-a', '(min-width: 1100px) 360px, 46vw'], ['room', 'lp-t-b', '(min-width: 1100px) 360px, 46vw'], ['dash', 'lp-t-c', '(min-width: 1100px) 360px, 46vw'], ['figures', 'lp-t-d', '(min-width: 1100px) 360px, 46vw']];
   if (!TILES.every(([id]) => by[id])) return '';
   const name = c => t(c.h || `teachers.tools.${c.id}.h`, c.vars ? c.vars(req) : {});
@@ -422,14 +430,18 @@ function toolsCollage(req) {
 
 /** The teacher site's frame for /teachers and /teachers/live (views/lp-shell.js): its header (the sections of "/", and
  *  this page's own tools, videos and questions), its footer without the other products' names, and the page. */
-function teacherSite(req, res, { path, langKey, title, description, seo: seoOpts, main, here = {}, app = false }) {
+async function teacherSite(
+  req,
+  res,
+  { path, langKey, title, description, seo: seoOpts, main, here = {}, app = false }
+) {
   const t = req.t;
   const full = t('layout.titleWith', { title });
   const desc = seo.clip(description, 160);
   lpPage(req, res, {
     title: full, description: desc, seo: seoOpts, app, main,
     header: lpHeader(req, { here, videos: readyVideos().length > 0 }),
-    footer: lpFooter(req, { path, langs: seo.langsWithKey(langKey) }),
+    footer: await lpFooter(req, { path, langs: seo.langsWithKey(langKey) }),
   });
 }
 
@@ -440,13 +452,13 @@ function teacherSite(req, res, { path, langKey, title, description, seo: seoOpts
 // tool videos; Google Classroom (while it is on); "And much more", the folded cards; teacher quotes (none yet); the
 // questions; the start block (set up your school). No "always free": prices and what each plan includes are on /plans
 // only. The main button is the teacher site's one call to action (views/lp-shell.js teacherCta), the same as the top bar's.
-router.get('/teachers', (req, res) => {
+router.get('/teachers', async (req, res) => {
   const t = req.t;
   const google = googleEnabled();
   const email = contactEmail();
   const mail = html`<a href="mailto:${email}" dir="ltr">${email}</a>`;
   const langCount = availableLocales().length;
-  const list = TEACHER_GAMES.map(launchGame).filter(Boolean);
+  const list = (await Promise.all(TEACHER_GAMES.map(launchGame))).filter(Boolean);
   const badges = ['teachers.badges.ads', 'teachers.badges.browser', ...(google ? ['teachers.badges.google'] : []), 'teachers.badges.ages'];
   const classItems = ['li1', 'li2', ...(google ? ['li3'] : []), 'li4', 'li5'];
   // With Sign in with Google on, a student's school Google email is kept: answers that say otherwise have a Google version.
@@ -457,8 +469,8 @@ router.get('/teachers', (req, res) => {
   const plans = familiesOn(req);
   const tryBtn = (cls = 'lp-btn lp-btn-onink lp-btn-big') => (list[0] ? html`<a class="${cls}" href="${keepLang(req, `/play/${list[0].slug}`)}" rel="nofollow">${ico('▶️', { size: 18 })} ${t('teachers.cta.try')}</a>` : '');
   // Host a live lesson now: the second button, for anyone who may host or might (signed out, a guest), never a child.
-  const hostBtn = liveOn() && !(req.user && !req.user.is_guest && !canHost(req.user))
-    ? html`<a class="lp-btn lp-btn-ghost lp-btn-big" href="${canHost(req.user) ? '/live' : '/teachers/host'}" id="host-now" data-cta="host">${ico('📡', { size: 24 })} ${el(t, 'span', 'quickLive.cta')}</a>` : '';
+  const hostBtn = liveOn() && !(req.user && !req.user.is_guest && !(await canHost(req.user)))
+    ? html`<a class="lp-btn lp-btn-ghost lp-btn-big" href="${(await canHost(req.user)) ? '/live' : '/teachers/host'}" id="host-now" data-cta="host">${ico('📡', { size: 24 })} ${el(t, 'span', 'quickLive.cta')}</a>` : '';
   // ?sent=1: the thank-you after the form (nothing it said is shown back); ?failed=1: a form sent without JavaScript
   // that needs fixing (the JavaScript form shows each field's own message instead).
   const sent = req.query.sent === '1', failed = req.query.failed === '1';
@@ -467,7 +479,7 @@ router.get('/teachers', (req, res) => {
   const startPanel = html`<section class="lp-final lp-start" id="start" aria-labelledby="start-h">
     ${el(t, 'h2', 'teachers.start.h', {}, ' id="start-h"')}
     ${el(t, 'p', 'teachers.start.p1')}
-    <div class="lp-setup">${setupBlock(req, { sent, failed })}</div>
+    <div class="lp-setup">${await setupBlock(req, { sent, failed })}</div>
     ${plans ? el(t, 'p', 'teachers.start.plans', { days: config.teacherTrialDays, daily: req.fmt.int(config.teacherDailyMessages) }, ' class="lp-fine"') : ''}
     <div class="lp-ctas">
       ${plans ? html`<a class="lp-btn lp-btn-spark lp-btn-big" href="/trial">${t('plans.teacher.start')}</a><a class="lp-btn lp-btn-onink lp-btn-big" href="/plans/schools">${t('teachers.start.plansLink')}</a>` : ''}
@@ -484,7 +496,7 @@ router.get('/teachers', (req, res) => {
       <ul class="lp-trust">${badges.map(k => el(t, 'li', k))}</ul>
       <p class="lp-small lp-leader">${tHtml(t, 'teachers.leaderLine', { href: '#start' })}</p>
     </div>
-    ${toolsCollage(req)}
+    ${await toolsCollage(req)}
   </div></section>`;
   // "And much more": the five folded cards (the homepage's questions' look), each its own section.
   const fold = (id, body) => html`<section class="lp-card lp-foldcard" id="${id}" aria-labelledby="${id}-h"><details><summary>${el(t, 'h3', `teachers.${id}.h`, {}, ` id="${id}-h"`)}<span class="lp-plus" aria-hidden="true"></span></summary><div class="lp-fold-in">${body}</div></details></section>`;
@@ -501,9 +513,9 @@ router.get('/teachers', (req, res) => {
     </div>
   </div></section>`;
   const main = html`${sent ? startPanel : ''}${hero}
-  ${toolsShowcase(req)}
+  ${await toolsShowcase(req)}
   ${howTour(req, 'teachers', { kicker: 'teachers.how.kicker' })}
-  ${teacherLoop(t, { variant: 'landing', links: isSchoolStaff(req.user) ? loopLinks(req.user) : null, live: liveOn(), scheme: shotScheme(req) })}
+  ${teacherLoop(t, { variant: 'landing', links: (await isSchoolStaff(req.user)) ? await loopLinks(req.user) : null, live: liveOn(), scheme: shotScheme(req) })}
   ${seeIt(req, { variant: 'landing', note: false, promo: true })}
   ${classroomSection(req)}
   ${more}
@@ -511,7 +523,7 @@ router.get('/teachers', (req, res) => {
   ${faq.markup}
   ${sent ? '' : startPanel}`;
   const crumbs = [[t('nav.home'), '/'], [t('nav.teachers'), '/teachers']];
-  teacherSite(req, res, {
+  await teacherSite(req, res, {
     path: '/teachers', langKey: 'teachers.h1', title: t('teachers.title'), description: t('teachers.description'), main,
     here: { tools: '#tools', videos: '#see-it', faq: '#faq' },
     // The set-up form for signed-in grown-ups and staff posts as JSON with each field's own message (public/js/app.js).
@@ -531,11 +543,11 @@ router.get('/teachers', (req, res) => {
 // and a phone answering, the one-minute video under them), the modes as cards, how it works (the click-through tour),
 // your own questions, the tools and the safety rules, the rest of Oomba, the questions and a way in (hosting needs a
 // teacher or grown-up account: canHost). 404 while live games are off.
-router.get('/teachers/live', (req, res, next) => {
+router.get('/teachers/live', async (req, res, next) => {
   if (!liveOn()) return next();
   const t = req.t, u = req.user;
   const langCount = availableLocales().length;
-  const host = canHost(u), kid = !!u && !u.is_guest && !host;
+  const host = await canHost(u), kid = !!u && !u.is_guest && !host;
   // The way in: hosts go straight to /live, which opens their class's Hub with its live layer (services/live-start.js:
   // "Which class?" for several, "Make a class" for none); signed-out teachers sign in (or sign up as a grown-up while those pages are on,
   // else set up their school on /teachers); a child's account is told to ask for the code.
@@ -612,7 +624,7 @@ router.get('/teachers/live', (req, res, next) => {
     <div class="lp-ctas">${mainBtn}${kid ? '' : html`<a class="lp-btn lp-btn-onink lp-btn-big" href="/join">${t('teachersLive.cta.join')}</a>`}</div>
   </section>`;
   const crumbs = [[t('nav.home'), '/'], [t('nav.teachers'), '/teachers'], [t('teachersLive.kicker'), '/teachers/live']];
-  teacherSite(req, res, {
+  await teacherSite(req, res, {
     path: '/teachers/live', langKey: 'teachersLive.h1', title: t('teachersLive.title'), description: t('teachersLive.description'), main,
     here: { faq: '#faq' },
     seo: {
@@ -636,11 +648,11 @@ router.get('/teachers/live', (req, res, next) => {
 // and the tool's one-minute video), how it works, who can use it, the questions, the other tools' pages, the last call.
 const TOOL_PAGE_SHOTS = {
   manipulatives: { hero: () => how('tools-board'), alt: 'teachers.tools.board.alt', second: () => how('tools-live'), alt2: 'teachers.tools.room.alt', phone: 'tools-student',
-    video: 'manipulatives', staff: '/manipulatives', open: 'teachers.tools.board.open', can: u => !!freeToolAccess(u, config.manipulatives) },
+    video: 'manipulatives', staff: '/manipulatives', open: 'teachers.tools.board.open', can: async u => !!(await freeToolAccess(u, config.manipulatives)) },
   figures: { hero: () => shot('tool-figures'), alt: 'landing.tools.figures.alt', second: () => how('tools-figures'), alt2: 'teachers.figuresPage.alt2',
-    video: 'figures', staff: '/figures', open: 'myLibrary.empty.worksheetsGo', can: u => !!freeToolAccess(u, config.figures), vars: () => ({ count: FIGURE_KINDS.length }) },
+    video: 'figures', staff: '/figures', open: 'myLibrary.empty.worksheetsGo', can: async u => !!(await freeToolAccess(u, config.figures)), vars: () => ({ count: FIGURE_KINDS.length }) },
   'class-screen': { hero: () => how('dash-teacher'), alt: 'teachers.tools.dash.alt', second: () => how('dash-layout-math'), alt2: 'teachers.screenPage.alt2', phone: 'dash-student',
-    video: 'dashboard', staff: '/teach', open: 'teachers.tools.dash.open', can: u => isSchoolStaff(u) },
+    video: 'dashboard', staff: '/teach', open: 'teachers.tools.dash.open', can: async u => await isSchoolStaff(u) },
 };
 /** A student's phone beside a screen (public/img/how/<slug>-p-390.webp), decoration: the screen's alt says what it shows. */
 const phoneShot = (req, slug) => (fs.existsSync(new URL(`${slug}-p-390.webp`, HOW_DIR)) ? html`<div class="lp-phone lp-phone-b">${raw(themedPicture({ scheme: shotScheme(req),
@@ -648,21 +660,21 @@ const phoneShot = (req, slug) => (fs.existsSync(new URL(`${slug}-p-390.webp`, HO
     dark: fs.existsSync(new URL(`${slug}-dark-p-390.webp`, HOW_DIR)) ? { srcset: `/img/how/${slug}-dark-p-390.webp 390w, /img/how/${slug}-dark-p-780.webp 780w` } : null } }))}</div>` : '');
 /** The page's own call to action: the teacher site's way in (trial or sign-up, views/lp-shell.js teacherCta) under
  *  words without "free", and Sign in; for someone who can already open the tool, the tool. */
-function toolPageCtas(req, def, { onInk = false } = {}) {
+async function toolPageCtas(req, def, { onInk = false } = {}) {
   const t = req.t, u = req.user;
-  if (u && !u.is_guest && def.can(u)) return html`<a class="lp-btn lp-btn-primary lp-btn-big" href="${def.staff}">${t(def.open)} ${ARROW}</a>`;
+  if (u && !u.is_guest && (await def.can(u))) return html`<a class="lp-btn lp-btn-primary lp-btn-big" href="${def.staff}">${t(def.open)} ${ARROW}</a>`;
   if (!signedOut(u)) return '';
   const c = teacherCta(req);
   return html`<a class="lp-btn ${onInk ? 'lp-btn-spark' : 'lp-btn-primary'} lp-btn-big" href="${c.href}" data-cta="${c.cta}">${t('teachers.toolPages.start')} ${ARROW}</a>
     <a class="lp-btn ${onInk ? 'lp-btn-onink' : 'lp-btn-ghost'} lp-btn-big" href="/login">${t('landing.nav.signIn')}</a>`;
 }
-function toolPage(req, res, next, page) {
+async function toolPage(req, res, next, page) {
   if (page.flag && !config[page.flag]) return next();
   const t = req.t, def = TOOL_PAGE_SHOTS[page.slug], k = `teachers.${page.key}`, vars = def.vars ? def.vars() : {};
   const path = `/teachers/${page.slug}`;
   const hero = def.hero(), second = def.second();
   const pic = (p, altKey, sizes, lazy) => (p.ok() ? html`<div class="lp-shot">${toolPic(req, { pic: p }, sizes, { alt: t(altKey), lazy })}</div>` : '');
-  const ctas = toolPageCtas(req, def);
+  const ctas = await toolPageCtas(req, def);
   const heroSec = html`<section class="lp-hero lp-dots" aria-labelledby="lp-h1"><div class="lp-wrap">
     <div class="lp-hero-copy">
       ${kickerEl(t, `${k}.kicker`)}
@@ -701,7 +713,7 @@ function toolPage(req, res, next, page) {
     <ul class="lp-tp-more">${others.map(p => html`<li><a class="lp-card" href="${lp(req, `/teachers/${p.slug}`)}">${ico(p.icon, { size: 28, lazy: true })}<span class="lp-tp-name"${fb(t, `teachers.toolPages.${p.name}`)}>${t(`teachers.toolPages.${p.name}`)}</span>${ARROW}</a></li>`)}
       <li><a class="lp-card" href="${lp(req, '/teachers')}">${ico('🍎', { size: 28, lazy: true })}<span class="lp-tp-name"${fb(t, 'teachers.toolPages.all')}>${t('teachers.toolPages.all')}</span>${ARROW}</a></li></ul>
   </div></section>`;
-  const endCtas = toolPageCtas(req, def, { onInk: true });
+  const endCtas = await toolPageCtas(req, def, { onInk: true });
   const end = html`<section class="lp-final lp-start" id="start" aria-labelledby="start-h">
     ${el(t, 'h2', `${k}.endh`, vars, ' id="start-h"')}${el(t, 'p', `${k}.endp`, vars)}
     ${endCtas ? html`<div class="lp-ctas">${endCtas}</div>` : ''}
@@ -710,7 +722,7 @@ function toolPage(req, res, next, page) {
   const title = t(`${k}.title`, vars), description = t(`${k}.description`, vars);
   const crumbs = [[t('nav.home'), '/'], [t('nav.teachers'), '/teachers'], [t(`teachers.toolPages.${page.name}`), path]];
   const url = seo.abs(req, lp(req, path));
-  teacherSite(req, res, {
+  await teacherSite(req, res, {
     path, langKey: `${k}.h1`, title, description, main,
     here: { faq: '#faq' },
     seo: {
@@ -725,7 +737,7 @@ function toolPage(req, res, next, page) {
     },
   });
 }
-for (const page of TOOL_PAGES) router.get(`/teachers/${page.slug}`, (req, res, next) => toolPage(req, res, next, page));
+for (const tp of TOOL_PAGES) router.get(`/teachers/${tp.slug}`, async (req, res, next) => await toolPage(req, res, next, tp));
 
 // ---------------------------------------------------------------------------------------------------- /learn/<hub>
 /** Sum Racer's tracks (the math page). */
@@ -778,9 +790,9 @@ export function learnFilters(query = {}, defaultGrade = '') {
 }
 const gradeNum = g => (g === 'K' ? 0 : +g);
 /** A student's grade from their school roster ("4", "Grade 4", "k"), as a Learn filter value, or ''. */
-export function rosterGrade(u) {
+export async function rosterGrade(u) {
   if (!u || u.is_guest) return '';
-  for (const s of schoolsOf(u.id)) {
+  for (const s of await schoolsOf(u.id)) {
     if (s.role !== 'student') continue;
     const m = /^\s*(?:grade\s*)?(k|\d{1,2})\b/i.exec(String(s.grade || ''));
     const g = m ? m[1].toUpperCase().replace(/^0+(?=\d)/, '') : '';
@@ -793,11 +805,11 @@ const fits = (info, f) => !!info && (!f.subject || info.subject === f.subject) &
 const isTwo = g => TWO_PLAYER.includes(g.slug) || (g.players_max >= 2 && g.players_max <= 8);
 const liveOnly = g => { const l = liveGameOf(g); return !!l && !l.play; };
 
-export function learnPage(req, res, { landing = false } = {}) {
+export async function learnPage(req, res, { landing = false } = {}) {
   const t = req.t, u = req.user;
   const out = signedOut(u);
-  const staff = !out && isSchoolStaff(u);
-  const defGrade = out || staff ? '' : rosterGrade(u);
+  const staff = !out && (await isSchoolStaff(u));
+  const defGrade = out || staff ? '' : await rosterGrade(u);
   const f = learnFilters(req.query, defGrade);
   const filtered = !!(f.subject || f.grade || f.how);
   // Links stay in the language address the page was opened at (/es -> /es/teachers).
@@ -821,7 +833,7 @@ export function learnPage(req, res, { landing = false } = {}) {
   // without grades fits every grade.
   const subjectOf = g => TOPIC_SUBJECT[topicOf(g)] || (SHELF_INFO[g.slug] || {}).subject || '';
   // Course-owned games are reached through their course (its card), never listed as games of their own.
-  const all = games.listVisible(u, { official: true, order: 'plays', limit: 100 }).filter(g => !courseOwned(g) && (subjectOf(g) || !(f.subject || std)));
+  const all = (await games.listVisible(u, { official: true, order: 'plays', limit: 100 })).filter(g => !courseOwned(g) && (subjectOf(g) || !(f.subject || std)));
   const infoOf = g => ({ from: 0, to: 8, ...SHELF_INFO[g.slug], subject: subjectOf(g) });
   // The grid (Learn's filtered view) for staff, and for anyone who picked a subject or a way to play; else the topics.
   const gridView = staff || !!(f.subject || f.how);
@@ -842,7 +854,9 @@ export function learnPage(req, res, { landing = false } = {}) {
       : l && !l.play ? '' : html`<a class="btn btn-sm btn-primary" href="/teach/assign?game=${g.slug}">${ico('📌', { size: 18 })} ${t('learn.tab.assign')}</a>`;
     return html`${codesOf(g.slug).map(([fw, c]) => codeChips(t, fw, c, { fold: 3 }))}<div class="lcard-acts">${main}${l ? '' : html`<a class="lcard-try" href="${keepLang(req, `/play/${l ? l.solo : g.slug}`)}">▶ ${t('learn.tab.try')}</a>`}<a class="lcard-try" href="/build/save?id=${g.id}">${ico('📁', { size: 18 })} ${t('folders.save')}</a></div>`;
   };
-  const cards = list => html`<ul class="cardgrid lcards">${list.map(g => html`<li class="lcard">${gameCard(g, { meta: meta(g) })}${acts(g)}</li>`)}</ul>`;
+  const cards = async list => html`<ul class="cardgrid lcards">${await Promise.all(
+    list.map(async g => html`<li class="lcard">${await gameCard(g, { meta: meta(g) })}${acts(g)}</li>`)
+  )}</ul>`;
   // Courses (not in the "two players" or "live" views): progress for players, Assign for staff.
   let courseMarkup = '';
   // A ?std= filter applies to games only: the course cards (whose codes are by step, not by course) are left out then.
@@ -850,10 +864,17 @@ export function learnPage(req, res, { landing = false } = {}) {
     try {
       // Each course card carries the same "Subject · Grades" line as the game cards.
       const courseMeta = c => { const i = COURSE_INFO[c.slug]; return i ? t('learn.tab.meta', { subject: subjName(i.subject), grades: t('learn.grades', { from: i.from === 0 ? 'K' : String(i.from), to: String(i.to) }) }) : null; };
-      const items = courses.COURSES.filter(c => fits(COURSE_INFO[c.slug], f)).map(c => ({ course: c, games: courses.courseGames(u, c), ov: courses.overview(u, c), meta: courseMeta(c) }));
+      const items = await Promise.all(
+        courses.COURSES.filter(c => fits(COURSE_INFO[c.slug], f)).map(async c => ({
+          course: c,
+          games: await courses.courseGames(u, c),
+          ov: await courses.overview(u, c),
+          meta: courseMeta(c)
+        }))
+      );
       // "My courses" once a player has begun one (picked a band); "Courses" until then.
       const mine = !out && !staff && !isGrownup(u) && items.some(it => it.ov && it.ov.band);
-      courseMarkup = items.length ? courseRow(items, { staff, title: mine ? t('learn.tab.myCourses') : null }) : '';
+      courseMarkup = items.length ? await courseRow(items, { staff, title: mine ? t('learn.tab.myCourses') : null }) : '';
     } catch (e) { log('error', 'learn courses', { error: e.message }); }
   }
   // The "Courses" section (views/courses.js coursesSection; docs/decisions.md "A Courses section on Learn"), first on the
@@ -863,12 +884,12 @@ export function learnPage(req, res, { landing = false } = {}) {
   // under Learn's subject and grade filters, not in the "two players" or "live" views or with a ?std= filter.
   const learnCourses = [];
   if (f.how !== 'two' && f.how !== 'live' && !std) {
-    if (GLL.listedFor(u) && !isGrownup(u) && fits(GLL.INFO, f)) {
+    if ((await GLL.listedFor(u)) && !isGrownup(u) && fits(GLL.INFO, f)) {
       try {
-        const reach = glReachOf(u);
+        const reach = await glReachOf(u);
         const units = reach.all ? [] : GLAB.bands().flatMap(b => GLAB.pathwaysOf(b.id)).filter(p => glUnitInReach(reach, p.id));
-        const prog = units.map(p => GLAB.unitProgress(u, p, reach));
-        const done = staff ? 0 : reach.all ? GLAB.masteredSet(u).size : prog.reduce((n, x) => n + x.done, 0);
+        const prog = await Promise.all(units.map(async p => await GLAB.unitProgress(u, p, reach)));
+        const done = staff ? 0 : reach.all ? (await GLAB.masteredSet(u)).size : prog.reduce((n, x) => n + x.done, 0);
         const total = staff || reach.all ? 0 : prog.reduce((n, x) => n + x.total, 0);
         learnCourses.push({ id: 'grammar-lab', cls: 'gl-learn', href: GLL.HREF, cover: GLL.COVER, title: t('grammarLab.title'), desc: t('grammarLab.sub'), meta: GLL.metaLine(t),
           prog: { done, total, label: t('grammarLab.ringLabel', { done, total }) },
@@ -877,7 +898,7 @@ export function learnPage(req, res, { landing = false } = {}) {
       } catch (e) { log('error', 'learn grammar lab', { error: e.message }); }
     }
     const TYPING = { subject: 'typing', from: 1, to: 8 };
-    const tz = games.getGameBySlug(TYPING_SLUG);
+    const tz = await games.getGameBySlug(TYPING_SLUG);
     if (tz && tz.status === 'published' && !focus.gameHidden(tz) && fits(TYPING, f)) {
       learnCourses.push({ id: 'typing', href: lp(req, `/g/${TYPING_SLUG}`), cover: `/covers/${TYPING_SLUG}.jpg`, title: games.localizeGame(tz).title, desc: t('learn.courses.typing'),
         meta: t('learn.tab.meta', { subject: subjName('typing'), grades: t('learn.courses.grades', { grades: '1-8' }) }),
@@ -888,7 +909,7 @@ export function learnPage(req, res, { landing = false } = {}) {
   const learnCoursesMarkup = coursesSection(learnCourses);
   // Games other players made (any kind: Play and Learn are one page), on the topics view: signed in only (an indexed page
   // never carries a child's name or words), and only while PUBLIC_GAMES is on (services/games.js openToAll).
-  const players = !config.publicGames || out || gridView ? [] : games.listVisible(u, { limit: 16, order: 'popular' }).filter(g => g.source !== 'seed' && !courseOwned(g));
+  const players = !config.publicGames || out || gridView ? [] : (await games.listVisible(u, { limit: 16, order: 'popular' })).filter(g => g.source !== 'seed' && !courseOwned(g));
   const subj = SUBJECTS.find(x => x.key === f.subject);
   // While the arcade is hidden (services/game-focus.js), the subject chips and pages with no game left are left out.
   const subjects = focus.openSubjects(SUBJECTS, SHELF_INFO), hubs = focus.openHubs(HUBS);
@@ -897,21 +918,21 @@ export function learnPage(req, res, { landing = false } = {}) {
   const joinDoor = live && !staff && !isGrownup(u) ? html`<div class="home-join learn-join"><a class="door door-join" href="/join" id="learn-join"><span class="door-e" aria-hidden="true">${ico('🎟️', { size: 40 })}</span><span class="door-t"><span class="door-h">${t('learn.tab.joinH')}</span><span class="door-s">${t('live.entry.join')}</span></span><span class="door-go flip" aria-hidden="true">›</span></a></div>` : '';
   // Live class games: first for staff (they host them) and for students in a class; under the learning games for
   // everyone else (a kid at home plays the learning games; live modes need a class).
-  const liveFirst = staff || (!out && classesOf(u.id, 'student').length > 0);
+  const liveFirst = staff || (!out && (await classesOf(u.id, 'student')).length > 0);
   // A kid's Learn ends at the join door.
   const kidEnd = !out && !staff && !isGrownup(u);
   const liveSec = liveList.length ? html`<section class="lp-sec" id="live-games" aria-labelledby="live-games-h"><h2 id="live-games-h">${ico('📡', { size: 28 })} ${t('learn.tab.live')}</h2>
-      <p class="small muted">${staff ? t('learn.tab.liveStaff') : t('learn.tab.liveText')}</p>${cards(liveList)}</section>` : '';
+      <p class="small muted">${staff ? t('learn.tab.liveStaff') : t('learn.tab.liveText')}</p>${await cards(liveList)}</section>` : '';
   // The games by topic (routes/discover.js focusSections), each narrowed to the grade chosen (a game without grades fits
   // every grade). Live class games come first for a student in a class (their teacher starts them).
   const gradeFits = g => !f.grade || !SHELF_INFO[g.slug] || fits({ ...SHELF_INFO[g.slug], subject: '' }, { grade: f.grade });
   // A game already shown as a course card above (Typing Zoo) is not listed again in a topic row.
   const inCourses = new Set(learnCourses.some(c => c.id === 'typing') ? [TYPING_SLUG] : []);
-  const topicSecs = gridView ? [] : focusSections(u).sections.map(sec => ({ ...sec, games: sec.games.filter(g => gradeFits(g) && !inCourses.has(g.slug)) })).filter(sec => sec.games.length);
+  const topicSecs = gridView ? [] : (await focusSections(u)).sections.map(sec => ({ ...sec, games: sec.games.filter(g => gradeFits(g) && !inCourses.has(g.slug)) })).filter(sec => sec.games.length);
   if (liveFirst) topicSecs.sort((a, b) => (b.id === 'live') - (a.id === 'live'));
   // My favorites: the games this player tapped Favorite on (students too), that they may still open. No section until there is one.
-  const favs = gridView || out ? [] : games.favorites(u, u.id, 16).filter(g => !courseOwned(g));
-  const mine = gridView || out ? [] : games.myGames(u.id, 12);
+  const favs = gridView || out ? [] : (await games.favorites(u, u.id, 16)).filter(g => !courseOwned(g));
+  const mine = gridView || out ? [] : await games.myGames(u.id, 12);
   // The home page's own heading, doors and join door: '/' signed out (where the teacher landing page is not at '/').
   const homeIntro = landing && out;
   const howName = h => t(`learn.tab.hows.${h}`);
@@ -950,21 +971,23 @@ export function learnPage(req, res, { landing = false } = {}) {
     : out ? html`<section class="lp-hero lp-hero-sm" aria-labelledby="lp-h1">
       ${el(t, 'h1', 'learn.index.h1', {}, ' id="lp-h1"')}
       ${el(t, 'p', 'learn.index.lead', {}, ' class="lead"')}
-    </section>` : html`<div class="pagehead learn-head"><h1 id="lp-h1">${ico('💡', { size: 36 })} ${t('learn.tab.h1')}</h1><p class="muted">${staff ? t('learn.tab.leadStaff') : t(focus.coursesHidden() ? 'learn.tab.leadGames' : 'learn.tab.lead')}</p></div>${classStrip(req)}`;
+    </section>` : html`<div class="pagehead learn-head"><h1 id="lp-h1">${ico('💡', { size: 36 })} ${t('learn.tab.h1')}</h1><p class="muted">${staff ? t('learn.tab.leadStaff') : t(focus.coursesHidden() ? 'learn.tab.leadGames' : 'learn.tab.lead')}</p></div>${await classStrip(req)}`;
   const gridMarkup = html`${learnCoursesMarkup}${subj && subj.hub ? html`<p class="learn-more"><a href="${lp(req, `/learn/${subj.hub}`)}">${t('learn.tab.moreAbout', { subject: subjName(subj.key) })} <span class="flip" aria-hidden="true">→</span></a></p>` : ''}
     ${courseMarkup}
     ${liveFirst ? liveSec : ''}
     ${grid.length || !liveList.length ? html`<section class="lp-sec" id="learn-games" aria-labelledby="learn-games-h"><h2 id="learn-games-h">${ico('🎓', { size: 28 })} ${t('learn.tab.games')}</h2>
-      ${grid.length ? cards(grid) : html`<p class="notice">${t('learn.tab.none')} <a href="${lp(req, '/learn')}${defGrade ? '?grade=any' : ''}#filters">${t('learn.tab.clear')}</a></p>`}
+      ${grid.length ? await cards(grid) : html`<p class="notice">${t('learn.tab.none')} <a href="${lp(req, '/learn')}${defGrade ? '?grade=any' : ''}#filters">${t('learn.tab.clear')}</a></p>`}
       ${staff && [...grid, ...liveList].some(g => codesOf(g.slug).length) ? stdNotice(t) : ''}</section>` : ''}
     ${liveFirst ? '' : liveSec}`;
-  const topicMarkup = html`${learnCoursesMarkup}${favs.length ? rail({ title: t('home.rails.favorites'), emoji: '❤️', games: favs, user: u, id: 'favorites', more: '/favorites' }) : ''}
+  const topicMarkup = html`${learnCoursesMarkup}${favs.length ? await rail({ title: t('home.rails.favorites'), emoji: '❤️', games: favs, user: u, id: 'favorites', more: '/favorites' }) : ''}
     ${courseMarkup}
-    ${topicSecs.map(sec => rail({ title: t(sec.key), emoji: sec.emoji, games: sec.games, user: u, id: `sec-${sec.id}` }))}
+    ${await Promise.all(
+    topicSecs.map(async sec => await rail({ title: t(sec.key), emoji: sec.emoji, games: sec.games, user: u, id: `sec-${sec.id}` }))
+  )}
     ${!topicSecs.length ? html`<p class="notice">${t('learn.tab.none')} <a href="${lp(req, '/learn')}${defGrade ? '?grade=any' : ''}">${t('learn.tab.clear')}</a></p>` : ''}
     ${buildBanner(req)}
-    ${mine.length ? rail({ title: t('home.rails.mine'), emoji: '🛠️', games: mine, user: u, id: 'mine', more: '/build' }) : ''}
-    ${players.length ? rail({ title: t('home.focus.players'), emoji: '✨', games: players, user: u, id: 'players', more: '/search?sort=popular' }) : ''}`;
+    ${mine.length ? await rail({ title: t('home.rails.mine'), emoji: '🛠️', games: mine, user: u, id: 'mine', more: '/build' }) : ''}
+    ${players.length ? await rail({ title: t('home.focus.players'), emoji: '✨', games: players, user: u, id: 'players', more: '/search?sort=popular' }) : ''}`;
   const body = html`<div class="lp learn-tab">
     ${seenCrumbs.length && !homeIntro ? html`<nav class="crumbs small" aria-label="${t('learn.crumbs')}"><ol>${seenCrumbs.map(([name, p], i) => html`<li>${i < seenCrumbs.length - 1 ? html`<a href="${lp(req, p)}">${name}</a>` : html`<span aria-current="page">${name}</span>`}</li>`)}</ol></nav>` : ''}
     ${heading}
@@ -982,14 +1005,14 @@ export function learnPage(req, res, { landing = false } = {}) {
   if (!out) res.set('Cache-Control', 'private, no-store');
   // '/' (landing): the home page's title, description and structured data, as the Play page had.
   if (landing) {
-    return page(req, res, { title: '', active: 'learn', body, bodyClass: 'lp-page learn-page', scripts: ['/js/learn.js'], description: t.own('seo.home.description') ? t('seo.home.description') : t('layout.description'),
+    return await page(req, res, { title: '', active: 'learn', body, bodyClass: 'lp-page learn-page', scripts: ['/js/learn.js'], description: t.own('seo.home.description') ? t('seo.home.description') : t('layout.description'),
       ...(staff ? { head: raw(`<link rel="stylesheet" href="/css/standards.css?v=${VERSION}">`) } : {}),
       seo: Object.keys(req.query).length && filtered ? null : {
         index: true, path: '/', langs: seo.langsWithKey('home.intro.heading'), image: '/og/site.jpg', imageAlt: t('seo.home.imageAlt'),
         jsonld: [seo.graph([seo.organizationLd(req), seo.websiteLd(req, req.locale)])],
       } });
   }
-  page(req, res, {
+  await page(req, res, {
     title: t('learn.index.title'), description: t('learn.index.description'), body, bodyClass: 'lp-page learn-page', active: 'learn', scripts: ['/js/learn.js'],
     ...(staff ? { head: raw(`<link rel="stylesheet" href="/css/standards.css?v=${VERSION}">`) } : {}),
     // A filtered view (or anything with a query) is not a page of its own for search engines: /learn is.
@@ -1002,29 +1025,29 @@ export function learnPage(req, res, { landing = false } = {}) {
     },
   });
 }
-router.get('/learn', (req, res) => learnPage(req, res));
+router.get('/learn', async (req, res) => await learnPage(req, res));
 // '/' is the Learn page for everyone who lands on it (signed out, guests, kids, the platform admin; the teacher landing
 // page answers '/' first for visitors with no session: routes/landing.js); everyone else goes to their own first tab
 // (layout.js landingFor: Class, Classroom, School, Family). Never cached, so a signed-in redirect is never served to
 // anyone else. The query string goes along (?utm_source=…, a ?code= from a poster).
-router.get('/', (req, res) => {
-  const to = landingFor(req.user);
+router.get('/', async (req, res) => {
+  const to = await landingFor(req.user);
   if (to) { const qs = req.originalUrl.indexOf('?'); res.set('Cache-Control', 'private, no-store'); return res.redirect(302, to + (qs >= 0 ? req.originalUrl.slice(qs) : '')); }
-  learnPage(req, res, { landing: true });
+  await learnPage(req, res, { landing: true });
 });
 
-router.get('/learn/:hub', (req, res) => {
+router.get('/learn/:hub', async (req, res) => {
   const hub = hubBySlug(req.params.hub);
-  if (!hub || req.params.hub !== hub.slug || !focus.openHubs(HUBS).includes(hub)) return notFound(req, res);
+  if (!hub || req.params.hub !== hub.slug || !focus.openHubs(HUBS).includes(hub)) return await notFound(req, res);
   const t = req.t; const k = `learn.hubs.${hub.key}`;
-  const list = hub.games.map(launchGame).filter(Boolean);
+  const list = (await Promise.all(hub.games.map(launchGame))).filter(Boolean);
   const path = `/learn/${hub.slug}`;
   // The grade span is the visible activities' only (a hidden one's grades would widen it).
   const band = gradeBand(list.map(g => g.slug));
   // Copy about an activity that is not on the page (hidden, removed, unpublished) is left out (learn.js HUBS about).
   const off = new Set(Object.entries(hub.about || {}).filter(([slug]) => !list.some(g => g.slug === slug)).flatMap(([, parts]) => parts));
-  const gameItem = g => html`<article class="panel lp-hubgame" aria-labelledby="g-${g.slug}">
-      <a class="lp-hubgame-art" href="${lp(req, `/g/${g.slug}`)}" tabindex="-1" aria-hidden="true">${coverArt(g)}</a>
+  const gameItem = async g => html`<article class="panel lp-hubgame" aria-labelledby="g-${g.slug}">
+      <a class="lp-hubgame-art" href="${lp(req, `/g/${g.slug}`)}" tabindex="-1" aria-hidden="true">${await coverArt(g)}</a>
       <div class="lp-hubgame-text">
         <h2 id="g-${g.slug}"><a href="${lp(req, `/g/${g.slug}`)}">${g.title}</a></h2>
         ${t.own(`learn.games.${LEARNING[g.slug].key}`) ? html`<p class="lp-practise"><b>${t('learn.practise')}</b> ${t(`learn.games.${LEARNING[g.slug].key}`)}</p>` : html`<p class="ugc">${g.description}</p>`}
@@ -1047,10 +1070,10 @@ router.get('/learn/:hub', (req, res) => {
       ${el(t, 'p', `${k}.lead`, {}, ' class="lead"')}
       ${band ? html`<p class="lp-grades">${ico('🎒', { size: 18 })} ${el(t, 'span', 'learn.grades', band)}</p>` : ''}
     </section>
-    ${hub.extra === 'builder' ? builder(req, t) : html`<section class="lp-sec" aria-label="${t('learn.gamesHeading')}">${list.length ? list.map(gameItem) : html`<p class="notice">${t('learn.noGames')}</p>`}</section>`}
+    ${hub.extra === 'builder' ? builder(req, t) : html`<section class="lp-sec" aria-label="${t('learn.gamesHeading')}">${list.length ? await Promise.all(list.map(gameItem)) : html`<p class="notice">${t('learn.noGames')}</p>`}</section>`}
     ${hub.extra === 'tracks' && !off.has('tracks') ? tracks(t) : ''}
     ${hub.extra === 'cs' && !focus.coursesHidden() ? csTeaser(req, t) : ''}
-    ${hub.key === 'words' && GLL.listedFor(req.user) && !isGrownup(req.user) ? glLearnCard({ t, staff: !signedOut(req.user) && isSchoolStaff(req.user), meta: GLL.metaLine(t) }) : ''}
+    ${hub.key === 'words' && (await GLL.listedFor(req.user)) && !isGrownup(req.user) ? glLearnCard({ t, staff: !signedOut(req.user) && (await isSchoolStaff(req.user)), meta: GLL.metaLine(t) }) : ''}
     ${off.has('tips') ? '' : html`<section class="panel" id="classroom" aria-labelledby="cls-h">${el(t, 'h2', 'learn.tipsHeading', {}, ' id="cls-h"')}${el(t, 'p', `${k}.tips`)}</section>`}
     ${HOME_TIPS.includes(hub.key) && !off.has('home') && t.own(`${k}.home`) ? html`<section class="panel" id="home" aria-labelledby="home-h">${el(t, 'h2', 'learn.homeHeading', {}, ' id="home-h"')}${el(t, 'p', `${k}.home`)}</section>` : ''}
     ${faq.markup}
@@ -1064,7 +1087,7 @@ router.get('/learn/:hub', (req, res) => {
     </section>
   </div>`;
   const items = list.map((g, i) => ({ '@type': 'ListItem', position: i + 1, url: seo.abs(req, `/g/${g.slug}`), name: g.title }));
-  page(req, res, {
+  await page(req, res, {
     title: t(`${k}.title`), description: t(`${k}.description`), body, bodyClass: 'lp-page', active: 'learn',
     seo: {
       index: true, path, langs: seo.langsWithKey(`${k}.h1`), image: list[0] && fsOg(list[0].slug) ? `/og/${list[0].slug}.jpg` : '/og/teachers.jpg', imageAlt: t(`${k}.h1`),

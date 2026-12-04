@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const LIB = await import('../../server/services/library.js');
 const SUG = await import('../../server/services/library-suggest.js');
@@ -41,7 +41,7 @@ test('the model only chooses: unknown ids dropped, repeats removed, at most 5, i
 
 test('the request: Haiku, low effort, a JSON schema, the catalog cached in the system prompt, the wish as data', async () => {
   const calls = fakeModel([ids()[0]]);
-  const spent0 = q.get("SELECT COALESCE(SUM(calls),0) n FROM ai_usage WHERE model='claude-haiku-5-5'").n;
+  const spent0 = (await qa.get("SELECT COALESCE(SUM(calls),0) n FROM ai_usage WHERE model='claude-haiku-5-5'")).n;
   await SUG.suggest('something about the moon', { grade: '2' });
   const { params, opts } = calls[0];
   assert.equal(params.model, 'claude-haiku-5-5');
@@ -62,7 +62,7 @@ test('the request: Haiku, low effort, a JSON schema, the catalog cached in the s
   assert.equal(calls[1].params.system[0].text, params.system[0].text);
   assert.doesNotMatch(calls[1].params.messages[0].content, /preferred_grade/);
   // Spend is recorded against the AI budget.
-  assert.equal(q.get("SELECT SUM(calls) n FROM ai_usage WHERE model='claude-haiku-5-5'").n, spent0 + 2);
+  assert.equal((await qa.get("SELECT SUM(calls) n FROM ai_usage WHERE model='claude-haiku-5-5'")).n, spent0 + 2);
   process.env.LIBRARY_SUGGEST_MODEL = 'claude-sonnet-5-5';
   await SUG.suggest('trees');
   assert.equal(calls[2].params.model, 'claude-sonnet-5-5');
@@ -170,7 +170,7 @@ let server, BASE;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); BASE = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.closeAllConnections(); server.close(); });
 async function call(p, { method = 'GET', body, user = null } = {}) {
-  const headers = { ...(user ? { cookie: cookieOf(user.id) } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
+  const headers = { ...(user ? { cookie: await cookieOf(user.id) } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
   const r = await fetch(BASE + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json };
@@ -188,7 +188,7 @@ test('the library page has the box (hidden until its script runs) with our words
 });
 
 test('POST /api/library/suggest: the library cards for the chosen books; refusals and nothing-fits say so kindly', async () => {
-  const s = librarySeed({ book: null });
+  const s = await librarySeed({ book: null });
   const [a, b] = ids();
   fakeModel([b, 'made-up', a]);
   let r = await post({ wish: 'dinosaurs' });
@@ -219,9 +219,9 @@ test('POST /api/library/suggest: the library cards for the chosen books; refusal
 });
 
 test('the reader\'s grade: the grade chip, else a signed-in student\'s grade, is passed as a preference', async () => {
-  const s = librarySeed({ book: null });
+  const s = await librarySeed({ book: null });
   const kid = s.kids[0];
-  S.updateMember(s.teacher, s.school.id, kid.id, { grade: '3rd' });
+  await S.updateMember(s.teacher, s.school.id, kid.id, { grade: '3rd' });
   const calls = fakeModel([ids()[0]]);
   await post({ wish: 'owls' }, kid);
   assert.match(calls.at(-1).params.messages[0].content, /<preferred_grade>Grade 3<\/preferred_grade>/);
@@ -232,7 +232,7 @@ test('the reader\'s grade: the grade chip, else a signed-in student\'s grade, is
 });
 
 test('the wish is never written anywhere: no table holds it after asking', async () => {
-  const s = librarySeed({ book: null });
+  const s = await librarySeed({ book: null });
   const word = 'zebrafinchwish';
   fakeModel([ids()[0]]);
   await post({ wish: `a book about a ${word}` }, s.kids[1]);
@@ -240,17 +240,17 @@ test('the wish is never written anywhere: no table holds it after asking', async
   await post({ wish: `${word} please` });
   SUG.hooks.screen = async () => ({ ok: false });
   await post({ wish: `${word} again` });
-  const tables = q.all("SELECT name FROM sqlite_master WHERE type='table'").map(r => r.name);
+  const tables = (await qa.all("SELECT name FROM sqlite_master WHERE type='table'")).map(r => r.name);
   assert.ok(tables.length > 20);
   for (const t of tables) {
-    let rows = []; try { rows = q.all(`SELECT * FROM "${t}"`); } catch { continue; }
+    let rows = []; try { rows = await qa.all(`SELECT * FROM "${t}"`); } catch { continue; }
     assert.ok(!JSON.stringify(rows).includes(word), `table ${t} holds the wish`);
   }
 });
 
 test('the endpoint is rate limited', async () => {
   fakeModel([ids()[0]]);
-  const s = librarySeed({ book: null });
+  const s = await librarySeed({ book: null });
   let last = 200;
   for (let i = 0; i < 45 && last === 200; i++) last = (await post({ wish: `owls ${i}` }, s.kids[2])).status;
   assert.equal(last, 429);

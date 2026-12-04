@@ -9,9 +9,14 @@ import * as games from '../services/games.js';
 import { MIC_GAMES, micGame } from '../services/mic-games.js';
 import { slugHidden } from '../services/game-focus.js';
 
+import { filterAsync } from '../db/each.js';
+
 /** The quiet games that open now: [{ slug, title, icon }]. */
-export function quietGames(locale = 'en') {
-  return [...MIC_GAMES].map(slug => games.getGameBySlug(slug)).filter(g => g && micGame(g) && !slugHidden(g.slug))
+export async function quietGames(locale = 'en') {
+  return (await filterAsync(
+    await Promise.all([...MIC_GAMES].map(async slug => await games.getGameBySlug(slug))),
+    async g => g && (await micGame(g)) && !slugHidden(g.slug)
+  ))
     .map(g => ({ slug: g.slug, title: games.localizeGame(g, locale).title, icon: g.icon || '🤫' }));
 }
 /** The bar's button and its list's template (nothing when none opens). */

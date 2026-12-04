@@ -72,7 +72,7 @@ async function idsOf(schoolId) {
 
 /** What deleting the school would remove (for the confirm page). -> null | { school, domains, classes, counts, billing } */
 export async function schoolDeletePlan(schoolId) {
-  const school = getSchool(schoolId); if (!school) return null;
+  const school = await getSchool(schoolId); if (!school) return null;
   const ids = await idsOf(school.id), s = school.id;
   const n = async (sql, ...a) => (await qa.get(sql, ...a)).n;
   const domains = settingsOf(school).googleDomains;
@@ -108,7 +108,7 @@ export async function schoolDeletePlan(schoolId) {
 /** Delete the school and everything tied to it (see the top of this file). by: the platform admin.
  *  -> { ok:true, counts } | { ok:false, code:'notFound'|'billing', subscriptions? } */
 export async function deleteSchool(by, schoolId) {
-  const school = getSchool(schoolId); if (!school) return { ok: false, code: 'notFound' };
+  const school = await getSchool(schoolId); if (!school) return { ok: false, code: 'notFound' };
   const subs = await stillBilling('school', school.id);
   if (subs.length) return { ok: false, code: 'billing', subscriptions: subs.map(r => r.stripe_subscription_id) };
   const s = school.id;
@@ -131,18 +131,18 @@ export async function deleteSchool(by, schoolId) {
     // Accounts the school made: switched off, as when they leave the school (schools.js removeMember).
     for (const id of schoolAccounts) {
       await qa.run('UPDATE users SET banned=1 WHERE id=?', id); await qa.run('DELETE FROM sessions WHERE user_id=?', id);
-      unlinkAll(id, by.id, 'school_delete');
+      await unlinkAll(id, by.id, 'school_delete');
       await qa.run('DELETE FROM google_identities WHERE user_id=?', id);
     }
     for (const tbl of BY_SCHOOL) counts[tbl] = (await qa.run(`DELETE FROM ${tbl} WHERE school_id=?`, s)).changes;
     await qa.run("DELETE FROM billing_grants WHERE owner_kind='school' AND owner_id=?", s);
     await qa.run("DELETE FROM billing_checkouts WHERE owner_kind='school' AND owner_id=?", s);
     await qa.run('UPDATE school_requests SET school_id=NULL WHERE school_id=?', s);
-    for (const c of classIds) classDeleted(c);   // other modules' per-class rows (schools.js onClassLeave)
+    for (const c of classIds) await classDeleted(c);   // other modules' per-class rows (schools.js onClassLeave)
     await qa.run('DELETE FROM classrooms WHERE school_id=?', s);
     await qa.run('DELETE FROM schools WHERE id=?', s);
     // Ids and counts only: never the school's name, its domains or anyone's name.
-    audit(by.id, 'school.delete', s, { classes: classIds.length, members: counts.school_members, schoolAccounts: schoolAccounts.length });
+    await audit(by.id, 'school.delete', s, { classes: classIds.length, members: counts.school_members, schoolAccounts: schoolAccounts.length });
   });
   // A dash_pictures row is a picture (<id>.jpg), a Class Board PDF (<id>.pdf) or a Hub file (<id>.file): every file goes.
   for (const id of pictureIds) for (const k of [picKey(id), pdfKey(id), hubKey(id)]) blob.discard(k);   // services/blobstore.js

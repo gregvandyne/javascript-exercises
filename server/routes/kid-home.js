@@ -28,14 +28,16 @@ import { REASON_ICON } from '../../public/js/dash-class5.js';
 import { dueChip } from './lessons.js';
 import { classLiveBanner, staffInvitesPanel } from './schools.js';
 
+import { filterAsync, flatMapAsync } from '../db/each.js';
+
 export const router = Router();
 const KIND_ICON = { game: '🎮', story: '📖' };
 /** How many finished pieces of work History shows before "See all". */
 export const HISTORY_SHORT = 5;
 
 /** To do across every class: open assigned work not finished yet, soonest due first (no due day last). */
-export function todoAcross(u, classes) {
-  return classes.flatMap(c => P.toDoFor(c.id, u.id).map(x => ({ ...x, c }))).sort((a, z) => (a.due_at || Infinity) - (z.due_at || Infinity));
+export async function todoAcross(u, classes) {
+  return (await flatMapAsync(classes, async c => (await P.toDoFor(c.id, u.id)).map(x => ({ ...x, c })))).sort((a, z) => (a.due_at || Infinity) - (z.due_at || Infinity));
 }
 /** The student's own gradebook row in each class (services/progress.js classProgress: the teacher's numbers, never a
  *  classmate's), with the work they finished: { c, row, lessons }. */
@@ -57,16 +59,18 @@ export function progressOf({ row }) {
 
 router.get('/home', requireUser, async (req, res) => {
   const t = req.t, f = req.fmt, u = req.user;
-  if (!kidShell(shellFor(u))) return res.redirect(302, landingFor(u) || '/');
+  if (!kidShell(await shellFor(u))) return res.redirect(302, (await landingFor(u)) || '/');
   res.set('Cache-Control', 'private, no-store');
-  const classes = S.classesOf(u.id, 'student').map(c => S.getClass(c.id)).filter(Boolean);
+  const classes = (await Promise.all(
+    (await S.classesOf(u.id, 'student')).map(async c => await S.getClass(c.id))
+  )).filter(Boolean);
   const many = classes.length > 1;
-  const tz = c => S.zoneOf(S.getSchool(c.school_id)) || D.FALLBACK_TZ;
-  const day = (at, c) => f.date(at, { month: 'short', day: 'numeric', timeZone: tz(c) });
+  const tz = async c => S.zoneOf(await S.getSchool(c.school_id)) || D.FALLBACK_TZ;
+  const day = async (at, c) => f.date(at, { month: 'short', day: 'numeric', timeZone: await tz(c) });
   const tag = c => (many ? html`<span class="kh-tag">${ico('🏫', { size: 14 })} <bdi>${c.name}</bdi></span>` : '');
 
   // ---- To do
-  const todo = todoAcross(u, classes);
+  const todo = await todoAcross(u, classes);
   const todoRow = x => {
     const total = x.cl.steps, doneN = total - x.left, pct = Math.round((doneN / Math.max(1, total)) * 100);
     return html`<li class="kh-item"><span class="kh-ico" aria-hidden="true">${ico(KIND_ICON[x.cl.kind] || '📚', { size: 30 })}</span>
@@ -78,7 +82,12 @@ router.get('/home', requireUser, async (req, res) => {
     ${todo.length ? html`<ol class="kh-list">${todo.map(todoRow)}</ol>` : html`<div class="kh-done">${ico('🎉', { size: 56 })}<p class="kh-donebig">${t('kidHome.todo.allDone')}</p><p class="muted">${t('kidHome.todo.allDoneText')}</p></div>`}</section>` : '';
 
   // ---- My desk (the Hub's desk: services/homeroom.js canUseDesk, liveOf)
-  const desks = classes.filter(c => H.canUseDesk(u, c)).map(c => ({ c, live: !!H.liveOf(c.id) }));
+  const desks = await Promise.all(
+    (await filterAsync(classes, async c => await H.canUseDesk(u, c))).map(async c => ({
+      c,
+      live: !!(await H.liveOf(c.id))
+    }))
+  );
   const liveDesks = desks.filter(d => d.live);
   const deskBtn = d => html`<a class="btn btn-hot kh-deskgo" href="/class/${d.c.id}/desk">${ico('🎒', { size: 20 })} <span>${t('kidHome.desk.open')}${desks.length > 1 ? html`: <bdi>${d.c.name}</bdi>` : ''}</span></a>`;
   const deskPanel = !desks.length ? '' : liveDesks.length
@@ -97,27 +106,38 @@ router.get('/home', requireUser, async (req, res) => {
   // ---- My points (services/dash.js pointsPeriod): their OWN points in the period, then what the whole class earned
   // together (one line, never a row per award), the class goal (the same number as "Whole-class points" on the class
   // screen), and their own latest awards, a reason given more than once on a day as one row ("Teamwork ×3").
-  const pc = classes.filter(c => D.isStudent(u, c) && (D.hasPoints(c) || D.goalView(c)));
+  const pc = await filterAsync(
+    classes,
+    async c => (await D.isStudent(u, c)) && ((await D.hasPoints(c)) || (await D.goalView(c)))
+  );
   const period = D.POINT_PERIODS.includes(String(req.query.points)) ? String(req.query.points) : 'week';
   let pointsPanel = '';
   if (pc.length) {
-    const per = pc.map(c => ({ c, p: D.pointsPeriod(c, u.id, period), goal: D.goalView(c) }));
+    const per = await Promise.all(pc.map(async c => ({
+      c,
+      p: await D.pointsPeriod(c, u.id, period),
+      goal: await D.goalView(c)
+    })));
     const total = per.reduce((n, x) => n + x.p.n, 0);
     const recent = per.flatMap(x => x.p.recent.map(a => ({ ...a, c: x.c }))).sort((a, z) => z.at - a.at).slice(0, D.PERIOD_RECENT);
     const word = r => t(`dash.w.score.r_${r}`);
-    const today = D.dayOf(classes[0]), yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 864e5).toISOString().slice(0, 10);
-    const when = a => (a.day === today ? t('kidHome.points.today') : a.day === yesterday ? t('kidHome.points.yesterday') : day(a.at, a.c));
+    const today = await D.dayOf(classes[0]), yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 864e5).toISOString().slice(0, 10);
+    const when = async a => (a.day === today ? t('kidHome.points.today') : a.day === yesterday ? t('kidHome.points.yesterday') : await day(a.at, a.c));
     const seg = html`<nav class="seg kh-period" aria-label="${t('kidHome.points.period')}">${D.POINT_PERIODS.map(k => html`<a href="/home?points=${k}#my-points"${k === period ? raw(' aria-current="true"') : ''}>${t(`kidHome.points.p.${k}`)}</a>`)}</nav>`;
     const together = per.filter(x => x.p.cls > 0).map(({ c, p }) => html`<p class="kh-together">${ico('🎉', { size: 20 })} <span>${t(`kidHome.points.cls.${period}`, { count: p.cls })}${many ? html` <span class="small muted">· <bdi>${c.name}</bdi></span>` : ''}</span></p>`);
     // (a goal counts the whole-class points since it was set: "6 of 20 whole-class points since Mon, Nov 30")
-    const goalOf = (g, c) => t('dash.w.score.goalOf', { n: f.int(g.n), target: f.int(g.target), day: g.since ? f.date(g.since, { weekday: 'short', month: 'short', day: 'numeric', timeZone: tz(c) }) : '' });
-    const goals = per.filter(x => x.goal).map(({ c, goal: g }) => html`<div class="kh-goal"><p class="kh-goalh"><span>${ico(g.reached ? '🎉' : '🏆', { size: 18 })} <bdi>${t('dash.w.score.goalLine', { name: g.name })}</bdi>${many ? html` <span class="small muted">· <bdi>${c.name}</bdi></span>` : ''}</span><span>${g.reached ? t('dash.w.score.goalDone') : goalOf(g, c)}</span></p>
-      <div class="kh-bar kh-goalbar" role="progressbar" aria-valuemin="0" aria-valuemax="${g.target}" aria-valuenow="${g.n}" aria-label="${goalOf(g, c)}"><span style="width:${Math.round((100 * g.n) / g.target)}%"></span></div></div>`);
+    const goalOf = async (g, c) => t('dash.w.score.goalOf', { n: f.int(g.n), target: f.int(g.target), day: g.since ? f.date(g.since, { weekday: 'short', month: 'short', day: 'numeric', timeZone: await tz(c) }) : '' });
+    const goals = await Promise.all(
+      per.filter(x => x.goal).map(async ({ c, goal: g }) => html`<div class="kh-goal"><p class="kh-goalh"><span>${ico(g.reached ? '🎉' : '🏆', { size: 18 })} <bdi>${t('dash.w.score.goalLine', { name: g.name })}</bdi>${many ? html` <span class="small muted">· <bdi>${c.name}</bdi></span>` : ''}</span><span>${g.reached ? t('dash.w.score.goalDone') : await goalOf(g, c)}</span></p>
+        <div class="kh-bar kh-goalbar" role="progressbar" aria-valuemin="0" aria-valuemax="${g.target}" aria-valuenow="${g.n}" aria-label="${await goalOf(g, c)}"><span style="width:${Math.round((100 * g.n) / g.target)}%"></span></div></div>`)
+    );
     pointsPanel = html`<section class="panel kh-sec kh-points" id="my-points" aria-labelledby="kh-pts-h"><div class="kh-sechead"><h2 id="kh-pts-h">${ico('⭐', { size: 26 })} ${t('dash.w.score.mine')}</h2>${seg}</div>
       <div class="kh-pts"><span class="kh-big" id="kh-pts-n">${f.int(total)}</span><span><b>${t(`kidHome.points.in.${period}`, { count: total })}</b><small>${t('dash.w.score.onlyYou')}</small></span></div>
       ${together}
       ${goals}
-      ${recent.length ? html`<ul class="kh-awards" id="kh-awards">${recent.map(a => html`<li>${ico(REASON_ICON[a.reason] || '⭐', { size: 22 })} <span>${a.count > 1 ? t('kidHome.points.times', { reason: word(a.reason), count: a.count }) : t('kidHome.points.youGot', { reason: word(a.reason) })}${many ? html` <span class="small muted">· <bdi>${a.c.name}</bdi></span>` : ''}</span><span class="kh-when">${when(a)}</span></li>`)}</ul>`
+      ${recent.length ? html`<ul class="kh-awards" id="kh-awards">${await Promise.all(
+      recent.map(async a => html`<li>${ico(REASON_ICON[a.reason] || '⭐', { size: 22 })} <span>${a.count > 1 ? t('kidHome.points.times', { reason: word(a.reason), count: a.count }) : t('kidHome.points.youGot', { reason: word(a.reason) })}${many ? html` <span class="small muted">· <bdi>${a.c.name}</bdi></span>` : ''}</span><span class="kh-when">${await when(a)}</span></li>`)
+    )}</ul>`
         : html`<p class="small muted" id="kh-awards-none">${t(`kidHome.points.none.${period}`)}</p>`}</section>`;
   }
 
@@ -131,11 +151,13 @@ router.get('/home', requireUser, async (req, res) => {
   const hist = historyOf(rows), all = req.query.history === 'all';
   const result = x => (x.cell.score ? html`<span class="kh-score ${x.cell.score.pct >= 80 ? '' : x.cell.score.pct >= 50 ? 'mid' : 'low'}">${f.int(x.cell.score.pct)}%</span>` : html`<span class="kh-score plain">${t('progress.status.done')}</span>`);
   const historyPanel = hist.length ? html`<section class="panel kh-sec kh-history" id="history" aria-labelledby="kh-hist-h"><div class="kh-sechead"><h2 id="kh-hist-h">${ico('🗓️', { size: 26 })} ${t('kidHome.history.title')}</h2>${hist.length > HISTORY_SHORT ? html`<a class="more" href="${all ? '/home#history' : '/home?history=all#history'}">${all ? t('kidHome.history.fewer') : t('kidHome.history.all')}</a>` : ''}</div>
-    <ul class="kh-hist">${(all ? hist : hist.slice(0, HISTORY_SHORT)).map(x => html`<li><span class="kh-ico" aria-hidden="true">${ico(KIND_ICON[x.cl.kind] || '📚', { size: 24 })}</span>
-      <a class="kh-t" href="/class/${x.c.id}/lessons/${x.cl.id}"><b dir="auto">${x.cl.title}</b><span class="kh-sub">${tag(x.c)}${x.cell.last ? html`<span>${day(x.cell.last, x.c)}</span>` : ''}</span></a>${result(x)}</li>`)}</ul></section>` : '';
+    <ul class="kh-hist">${await Promise.all(
+    (all ? hist : hist.slice(0, HISTORY_SHORT)).map(async x => html`<li><span class="kh-ico" aria-hidden="true">${ico(KIND_ICON[x.cl.kind] || '📚', { size: 24 })}</span>
+        <a class="kh-t" href="/class/${x.c.id}/lessons/${x.cl.id}"><b dir="auto">${x.cl.title}</b><span class="kh-sub">${tag(x.c)}${x.cell.last ? html`<span>${await day(x.cell.last, x.c)}</span>` : ''}</span></a>${result(x)}</li>`)
+  )}</ul></section>` : '';
 
   // ---- joining a class (as /classes had it): waiting requests, Join a class (no class yet) or Join another class
-  const waiting = S.myPendingRequests(u.id);
+  const waiting = await S.myPendingRequests(u.id);
   const joinForm = (id, value = '') => html`<form class="row" data-api="/api/classes/join" novalidate><label class="sr-only" for="${id}">${t('classes.code')}</label>
     <input class="input code-input" id="${id}" name="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr" placeholder="ABC123" required value="${value}">
     <button class="btn btn-primary" type="submit">${t('classes.joinButton')}</button><span class="err form-err" role="alert"></span></form>`;
@@ -148,7 +170,7 @@ router.get('/home', requireUser, async (req, res) => {
   const side = deskPanel || joinPanel ? html`<div class="kh-side">${deskPanel}${joinPanel}</div>` : '';
   const body = html`<div class="kh">
     <div class="kh-hi">${avatar(u, 56)}<h1>${t('kidHome.hi', { name: u.display_name })}</h1></div>
-    ${staffInvitesPanel(req)}
+    ${await staffInvitesPanel(req)}
     ${classes.map((c, i) => classLiveBanner(req, c, i))}
     ${todoPanel || side ? html`<div class="kh-top${todoPanel ? '' : ' kh-top-one'}">${todoPanel || ''}${side}</div>` : ''}
     ${pointsPanel || progressPanel ? html`<div class="kh-two">${pointsPanel}${progressPanel}</div>` : ''}
@@ -158,5 +180,5 @@ router.get('/home', requireUser, async (req, res) => {
     <p class="kh-links"><a class="btn" href="/learn">${ico('💡', { size: 20 })} ${t('kidHome.links.play')}</a><a class="btn" href="/read">${ico('📚', { size: 20 })} ${t('kidHome.links.read')}</a></p>
     ${classes.length && !code ? joinClass : ''}
   </div>`;
-  page(req, res, { title: t('nav.home'), active: 'home', body, head: raw(`<link rel="stylesheet" href="/css/kid-home.css?v=${VERSION}">`), scripts: liveOn() && classes.length ? ['/js/class-live.js'] : [] });
+  await page(req, res, { title: t('nav.home'), active: 'home', body, head: raw(`<link rel="stylesheet" href="/css/kid-home.css?v=${VERSION}">`), scripts: liveOn() && classes.length ? ['/js/class-live.js'] : [] });
 });

@@ -12,13 +12,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
+import { forEachAsync } from '../../server/db/each.js';
+
 process.env.FIGURES = process.env.FIGURES || '1';   // the "Teaching tools" bar over the room, as teachers see it
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
 
-let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
+let pw = null;try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
 async function launch() {
@@ -27,15 +29,17 @@ async function launch() {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'RoomFixBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const oak = S.createSchool(boss, { name: 'Room Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+const boss = await createUser({ username: 'RoomFixBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const oak = (await S.createSchool(boss, { name: 'Room Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
 const NAMES = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana', 'Ivo', 'Jade', 'Kai', 'Lia', 'Max', 'Nia', 'Oz', 'Pia'];
 const LONG = 'Maximiliana Montgomery-Featherstonehaugh';
-function klass(name, n, long = false) {
-  const c = S.createClass(boss, oak.id, { name }).class;
-  const kids = NAMES.slice(0, n).map((k, i) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: long && i === n - 1 ? LONG : `${k} ${name}` }).user.id); S.addToClass(boss, c.id, u.id); return u; });
+async function klass(name, n, long = false) {
+  const c = (await S.createClass(boss, oak.id, { name })).class;
+  const kids = await Promise.all(
+    NAMES.slice(0, n).map(async (k, i) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: long && i === n - 1 ? LONG : `${k} ${name}` })).user.id); await S.addToClass(boss, c.id, u.id); return u; })
+  );
   return { c, kids };
 }
 
@@ -52,7 +56,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 const DEVICES = () => [['1440', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }], ['390', { ...pw.devices['iPhone 13'], deviceScaleFactor: 2 }]];
 async function open(who, hash, opts) {
   const ctx = await browser.newContext(opts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives${hash}`);
   return { ctx, page, errors };
@@ -77,24 +81,27 @@ const roomBottom = page => page.evaluate(() => {
 
 // A class of 16 working through a board of three steps with one answer box; checks on, everyone checked.
 const STEPS = [{ id: 's1', text: 'Put 7 counters in the ten-frame.' }, { id: 's2', text: 'Fill the rest with the other color.' }, { id: 's3', text: 'How many more make 10?' }];
-function checkedRoom({ check = true } = {}) {
-  const { c, kids } = klass('2A', 16, true);
-  const b = M.saveBoard(boss, { tool: 'two-color-counters', title: 'Make 10', state: { v: 2, pieces: [], __steps: STEPS, objects: [
-    { id: 'oframe', k: 'ten-frame', x: 1560, y: 1040, s: 1, st: { n: 10 }, locked: true }, { id: 'oans', k: 'answer', x: 1896, y: 1090, s: 1, st: { ans: '', size: 'S', key: '3' } }] } }).board;
-  const s = M.createSession(boss, { classId: c.id, boardId: b.id }).session;
-  for (const k of kids) assert.ok(M.join(k, { code: s.code }).ok);
-  assert.ok(M.push(boss, s.id, b.id).ok);
-  const room = JSON.parse(M.getSession(s.id).room); room.checks = true;
-  assert.ok(M.saveArea(boss, s.id, 't', room).ok);
+async function checkedRoom({ check = true } = {}) {
+  const { c, kids } = await klass('2A', 16, true);
+  const b = (await M.saveBoard(boss, { tool: 'two-color-counters', title: 'Make 10', state: { v: 2, pieces: [], __steps: STEPS, objects: [
+    { id: 'oframe', k: 'ten-frame', x: 1560, y: 1040, s: 1, st: { n: 10 }, locked: true }, { id: 'oans', k: 'answer', x: 1896, y: 1090, s: 1, st: { ans: '', size: 'S', key: '3' } }] } })).board;
+  const s = (await M.createSession(boss, { classId: c.id, boardId: b.id })).session;
+  for (const k of kids) assert.ok((await M.join(k, { code: s.code })).ok);
+  assert.ok((await M.push(boss, s.id, b.id)).ok);
+  const room = JSON.parse((await M.getSession(s.id)).room); room.checks = true;
+  assert.ok((await M.saveArea(boss, s.id, 't', room)).ok);
   // Every third one (Ada, Dev, Gus, Jade, Max and the long name) got it wrong: they need help.
-  if (check) kids.forEach((k, i) => assert.ok(M.checkAnswers(k, s.id, { oans: i % 3 ? '3' : '4' }).ok));
-  assert.ok(M.step(boss, s.id, { to: 1 }).ok);
+  if (check) await forEachAsync(
+    kids,
+    async (k, i) => assert.ok((await M.checkAnswers(k, s.id, { oans: i % 3 ? '3' : '4' })).ok)
+  );
+  assert.ok((await M.step(boss, s.id, { to: 1 })).ok);
   return { s, kids };
 }
 
 test('the teacher\'s ⋯ menu with 16 answers checked: inside the screen, End session and then Reopen room in reach; a reopened room is back on its step', async t => {
   if (skip) return t.skip(skip);
-  const { s } = checkedRoom();
+  const { s } = await checkedRoom();
   for (const [dev, opts] of DEVICES()) {
     const { ctx, page, errors } = await open(boss, `#live/${s.id}`, opts);
     await page.waitForSelector('.rm-area[data-key]'); await page.waitForTimeout(500);
@@ -175,12 +182,12 @@ test('the teacher\'s ⋯ menu with 16 answers checked: inside the screen, End se
   await page.waitForSelector('.rm-stepnow');
   assert.equal(await page.locator('.rm-stepnow').textContent(), 'Step 2 of 3');
   await ctx.close();
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });
 
 test('nobody has checked yet: "Answers checked: 0 of 16", one calm line with nothing to open', async t => {
   if (skip) return t.skip(skip);
-  const { s } = checkedRoom({ check: false });
+  const { s } = await checkedRoom({ check: false });
   for (const [dev, opts] of DEVICES()) {
     const { ctx, page, errors } = await open(boss, `#live/${s.id}`, opts);
     await page.waitForSelector('.rm-area[data-key]'); await page.waitForTimeout(400);
@@ -191,12 +198,12 @@ test('nobody has checked yet: "Answers checked: 0 of 16", one calm line with not
     assert.deepEqual(errors, []);
     await ctx.close();
   }
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });
 
 test('Fit shows every square of a class of 16, between the bars, at 1440 x 900 and on an iPhone 13 (under the Teaching tools back link)', async t => {
   if (skip) return t.skip(skip);
-  const { s } = checkedRoom();
+  const { s } = await checkedRoom();
   for (const [dev, opts] of DEVICES()) {
     const { ctx, page, errors } = await open(boss, `#live/${s.id}`, opts);
     await page.waitForSelector('.rm-area[data-key]'); await page.waitForTimeout(500);
@@ -220,19 +227,19 @@ test('Fit shows every square of a class of 16, between the bars, at 1440 x 900 a
     assert.deepEqual(errors, []);
     await ctx.close();
   }
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });
 
 test('"Check my answers" with everything right: "Right!" (one box), never "Try again on the others"', async t => {
   if (skip) return t.skip(skip);
-  const { s, kids } = checkedRoom();
+  const { s, kids } = await checkedRoom();
   for (const [i, [dev, opts]] of DEVICES().entries()) {
     const kid = kids[i + 1];
     const { ctx, page, errors } = await open(kid, `#live/${s.id}`, opts);
     await page.waitForSelector('.rm-area.mine'); await page.waitForTimeout(400);
     await press(page, '[data-rtool="loadpush"]'); await page.waitForTimeout(900);
-    const st = JSON.parse(M.studentView(kid, s.id).mine), ans = st.objects.find(o => o.k === 'answer');
-    ans.st.ans = '3'; assert.ok(M.saveArea(kid, s.id, kid.id, st).ok);
+    const st = JSON.parse((await M.studentView(kid, s.id)).mine), ans = st.objects.find(o => o.k === 'answer');
+    ans.st.ans = '3'; assert.ok((await M.saveArea(kid, s.id, kid.id, st)).ok);
     await page.waitForFunction(() => document.querySelector('.rm-area.mine .mp-answer')?.value === '3', null, { timeout: 8000 });
     await press(page, '[data-rtool="check"]');
     await page.waitForSelector('.toast');
@@ -241,16 +248,16 @@ test('"Check my answers" with everything right: "Right!" (one box), never "Try a
     assert.deepEqual(errors, []);
     await ctx.close();
   }
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });
 
 test('tap to add in a student\'s square with a place-value chart: never on the chart\'s heading; a first unit beside or under it; a rod (no room outside the chart) into Tens and the next ones follow', async t => {
   if (skip) return t.skip(skip);
-  const { c, kids } = klass('2B', 2);
-  const b = M.saveBoard(boss, { tool: 'base-ten-blocks', title: 'Chart', state: { v: 2, pieces: [], objects: [{ id: 'ch', k: 'pv-chart', x: 1500, y: 900, s: 1, st: { cols: ['Hundreds', 'Tens', 'Ones'] } }] } }).board;
-  const s = M.createSession(boss, { classId: c.id, tool: 'base-ten-blocks', title: 'Chart' }).session;
-  for (const k of kids) assert.ok(M.join(k, { code: s.code }).ok);
-  assert.ok(M.push(boss, s.id, b.id).ok);
+  const { c, kids } = await klass('2B', 2);
+  const b = (await M.saveBoard(boss, { tool: 'base-ten-blocks', title: 'Chart', state: { v: 2, pieces: [], objects: [{ id: 'ch', k: 'pv-chart', x: 1500, y: 900, s: 1, st: { cols: ['Hundreds', 'Tens', 'Ones'] } }] } })).board;
+  const s = (await M.createSession(boss, { classId: c.id, tool: 'base-ten-blocks', title: 'Chart' })).session;
+  for (const k of kids) assert.ok((await M.join(k, { code: s.code })).ok);
+  assert.ok((await M.push(boss, s.id, b.id)).ok);
   for (const [i, [dev, opts]] of DEVICES().entries()) {
     const { ctx, page, errors } = await open(kids[i], `#live/${s.id}`, opts);
     await page.waitForSelector('.rm-area.mine'); await page.waitForTimeout(400);
@@ -284,5 +291,5 @@ test('tap to add in a student\'s square with a place-value chart: never on the c
     assert.deepEqual(errors, []);
     await ctx.close();
   }
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });

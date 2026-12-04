@@ -155,17 +155,17 @@ test('the Hub page: flag off, nothing changes; on, the class\'s teacher gets the
   const S = await import('../../server/services/schools.js');
   const TOOLS = await import('./_tools-plan.js');
   TOOLS.plansOn();
-  const boss = createUser({ username: 'HwBoss', password: 'secret123', role: 'admin' });
-  const oak = S.createSchool(boss, { name: 'Windows Oak' }).school;
-  const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Win', role: 'teacher' }).user.id);
-  TOOLS.givePlan(teacher.id);
-  const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id }).class;
+  const boss = await createUser({ username: 'HwBoss', password: 'secret123', role: 'admin' });
+  const oak = (await S.createSchool(boss, { name: 'Windows Oak' })).school;
+  const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Win', role: 'teacher' })).user.id);
+  await TOOLS.givePlan(teacher.id);
+  const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id })).class;
   const was = { homeroom: config.homeroom, homeroomUsers: config.homeroomUsers, on: config.hubWindows, users: config.hubWindowsUsers };
   Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-  const cookie = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+  const cookie = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
   const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const hub = async () => { const r = await fetch(`${base}/class/${cls.id}/hub`, { headers: { cookie: cookie(teacher.id) } }); assert.equal(r.status, 200); return r.text(); };
+  const hub = async () => { const r = await fetch(`${base}/class/${cls.id}/hub`, { headers: { cookie: await cookie(teacher.id) } }); assert.equal(r.status, 200); return r.text(); };
   try {
     Object.assign(config, { hubWindows: false, hubWindowsUsers: [] });
     const off = await hub();

@@ -36,7 +36,7 @@ export const hooks = { raw: null };
 
 export { trustedMaker };
 /** How many times one build may go back (trusted makers: the admin, school staff and class teachers, usage.js) to fix what the automatic playtest found. */
-export const fixRounds = u => (trustedMaker(u) ? 3 : 1);
+export const fixRounds = async u => ((await trustedMaker(u)) ? 3 : 1);
 /** The AI needs at least this much of the build's time left to start a fix round (a fix is one or two model calls). */
 export const FIX_NEEDS_MS = 4 * 60_000;
 /** ...and this much to run the playtest at all. */

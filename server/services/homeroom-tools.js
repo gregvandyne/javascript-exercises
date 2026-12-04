@@ -19,7 +19,7 @@
 // keeps a card that opens an ended room. End class takes every tool off the desks and ends its room (docs/decisions.md
 // "Homeroom: QA fixes for Manipulatives in Homeroom"). Only the class's own teachers (who may host Manipulatives) hand
 // out or take off a tool; a student sees only the cards on their own desk.
-import { q, now, audit } from '../db.js';
+import { now, audit, qa } from '../db.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
 import * as M from './manipulatives.js';
@@ -27,6 +27,8 @@ import * as LIVE from './manip-live.js';
 import * as MT from './manip-tasks.js';
 import { toolOf, roomLayout, layoutOf, instructionNotes, stripHeight } from '../../public/js/manip-data.js';
 import { DEFAULT_GROUPS } from '../../public/js/homeroom-seats.js';
+
+import { filterAsync, findAsync } from '../db/each.js';
 
 const ok = (x = {}) => ({ ok: true, ...x });
 const fail = (code, x = {}) => ({ ok: false, code, ...x });
@@ -41,24 +43,27 @@ const HOUR = 3600e3;
 export const endedByItself = s => !!s && s.status !== 'active' && (s.ended_at || 0) - (s.opened_at || s.created_at || 0) >= M.SESSION_HOURS * HOUR - 60e3;
 /** What is stored for the class, tidied: a handout whose room is gone or was ended by someone (not by itself) is taken
  *  off every desk (written back), so the class can hand out another tool and students lose its card. */
-export function storedOf(classId) {
-  const r = q.get('SELECT tools FROM homeroom_rooms WHERE class_id=?', classId);
+export async function storedOf(classId) {
+  const r = await qa.get('SELECT tools FROM homeroom_rooms WHERE class_id=?', classId);
   const all = (r ? json(r.tools, []) : []).filter(x => x && typeof x === 'object' && ID_RE.test(x.id) && toolOf(x.tool) && x.session);
-  const keep = all.filter(x => { const s = M.getSession(x.session); return s && (s.status === 'active' || endedByItself(s)); });
-  if (keep.length !== all.length) q.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(keep), classId);
+  const keep = await filterAsync(
+    all,
+    async x => { const s = await M.getSession(x.session); return s && (s.status === 'active' || endedByItself(s)); }
+  );
+  if (keep.length !== all.length) await qa.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(keep), classId);
   return keep;
 }
-function write(classId, list) {
+async function write(classId, list) {
   const t = now();
-  q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
-  q.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(list.slice(0, TOOLS_MAX)), classId);
+  await qa.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
+  await qa.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(list.slice(0, TOOLS_MAX)), classId);
 }
 /** May this teacher hand out Manipulatives in this class? The class's teacher who may host a live room for it. */
-export const canGive = (u, c) => H.canUseClass(u, c) && M.canHostClass(u, c);
+export const canGive = async (u, c) => (await H.canUseClass(u, c)) && (await M.canHostClass(u, c));
 /** Is this handout on this student's desk? (students [] means the whole class.) */
 const forStudent = (x, sid) => !x.students.length || x.students.includes(sid);
-const sessionOf = x => M.getSession(x.session);
-const activeOf = classId => q.get("SELECT * FROM manip_sessions WHERE class_id=? AND status='active' ORDER BY opened_at DESC", classId) || null;
+const sessionOf = async x => await M.getSession(x.session);
+const activeOf = async classId => (await qa.get("SELECT * FROM manip_sessions WHERE class_id=? AND status='active' ORDER BY opened_at DESC", classId)) || null;
 
 /**
  * Hand out a Manipulatives tool: { tool (a Manipulatives tool's slug), to (as a game's handout), instructions,
@@ -68,100 +73,107 @@ const activeOf = classId => q.get("SELECT * FROM manip_sessions WHERE class_id=?
  * -> { ok, item, session } | { ok: false, code } ('oneTool': another tool's room runs in the class; 'alreadyOnDesk';
  * 'noBoard': not a saved board of theirs, or one of another tool).
  */
-export function handOutTool(u, c, { tool, to, instructions = '', board = false, fromBoard = null } = {}) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
-  if (!M.canHostClass(u, c)) return fail('noTools');
-  const saved = fromBoard ? M.ownBoard(u, String(fromBoard)) : null;
+export async function handOutTool(
+  u,
+  c,
+  { tool, to, instructions = '', board = false, fromBoard = null } = {}
+) {
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
+  if (!(await M.canHostClass(u, c))) return fail('noTools');
+  const saved = fromBoard ? await M.ownBoard(u, String(fromBoard)) : null;
   if (fromBoard && (!saved || (tool && String(tool) !== saved.tool))) return fail('noBoard');
   const tl = toolOf(saved ? saved.tool : String(tool || '')); if (!tl) return fail('badTool');
   if (typeof instructions !== 'string' || instructions.trim().length > HO.INSTRUCTIONS_MAX) return fail('tooLong');
   const text = HO.cleanInstructions(instructions);
   const bad = M.textProblem(text); if (bad) return fail(bad);
-  const who = HO.studentsFor(c, to); if (!who.ok) return who;
-  const list = storedOf(c.id);
+  const who = await HO.studentsFor(c, to); if (!who.ok) return who;
+  const list = await storedOf(c.id);
   if (list.length >= TOOLS_MAX) return fail('tooManyHandouts');
   // One room per class: the tool's own room when it runs, never one that would end another tool's room.
   // (a room of another tool that no handout uses blocks nothing: a new room for this tool ends it)
-  const running = activeOf(c.id), used = running && list.some(x => x.session === running.id);
+  const running = await activeOf(c.id), used = running && list.some(x => x.session === running.id);
   if (running && running.tool !== tl.slug && used) return fail('oneTool', { tool: (toolOf(running.tool) || {}).name || '' });
   const act = running && running.tool === tl.slug ? running : null;
   const same = list.filter(x => x.tool === tl.slug);
   // Start with my class while this very tool is already on every desk: that handout becomes the board's (same room)
   const whole = board && !who.students.length ? same.find(x => !x.students.length) : null;
   if (whole) {
-    if (saved) { const ld = M.loadBoard(u, whole.session, saved.id); if (!ld.ok) return ld; }
-    if (!whole.board) write(c.id, list.map(x => (x === whole ? { ...x, board: true } : x)));
+    if (saved) { const ld = await M.loadBoard(u, whole.session, saved.id); if (!ld.ok) return ld; }
+    if (!whole.board) await write(c.id, list.map(x => (x === whole ? { ...x, board: true } : x)));
     return ok({ item: { ...whole, board: true }, session: { id: whole.session }, ...(saved ? { loaded: saved.id } : {}) });
   }
   if (same.some(x => !x.students.length || !who.students.length || who.all.some(id => x.students.includes(id)))) return fail('alreadyOnDesk', { count: 1 });
   let session = act, fresh = false;
   if (!session) {
     // a room of this tool that a handout already used, and ended (12 hours): open it again, squares and all
-    const old = same.map(sessionOf).find(s => s && M.isSessionHost(u, s));
-    if (old) { const r = M.reopen(u, old.id); if (!r.ok) return r; session = M.getSession(old.id); }
+    const old = await findAsync(
+      await Promise.all(same.map(sessionOf)),
+      async s => s && (await M.isSessionHost(u, s))
+    );
+    if (old) { const r = await M.reopen(u, old.id); if (!r.ok) return r; session = await M.getSession(old.id); }
     else {
       // (from a saved board: the new room starts with it in the teacher's area)
-      const r = M.createSession(u, { classId: c.id, tool: tl.slug, title: saved ? `${saved.title || tl.name} · Hub` : `${tl.name} · Hub`, ...(saved ? { boardId: saved.id } : {}) });
+      const r = await M.createSession(u, { classId: c.id, tool: tl.slug, title: saved ? `${saved.title || tl.name} · Hub` : `${tl.name} · Hub`, ...(saved ? { boardId: saved.id } : {}) });
       if (!r.ok) return r;
-      session = M.getSession(r.session.id); fresh = true;
+      session = await M.getSession(r.session.id); fresh = true;
     }
   }
-  if (saved && !fresh) { const ld = M.loadBoard(u, session.id, saved.id); if (!ld.ok) return ld; }
+  if (saved && !fresh) { const ld = await M.loadBoard(u, session.id, saved.id); if (!ld.ok) return ld; }
   // board: started with the whole class from the Hub's drawer (Start with my class): the Hub's board shows its room
   // (public/js/homeroom-classroom.js; docs/decisions.md "Hub: Start with my class")
   const item = { id: `mt${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`, tool: tl.slug, session: session.id, target: who.target, students: who.students, instructions: text, by: u.id, at: now(), ...(board && !who.students.length ? { board: true } : {}) };
-  write(c.id, [...list, item]);
-  audit(u.id, 'homeroom.tool', c.id, { tool: tl.slug, session: session.id, target: who.target, students: who.all.length, ...(saved ? { board: saved.id } : {}) });
+  await write(c.id, [...list, item]);
+  await audit(u.id, 'homeroom.tool', c.id, { tool: tl.slug, session: session.id, target: who.target, students: who.all.length, ...(saved ? { board: saved.id } : {}) });
   return ok({ item, session: { id: session.id }, ...(saved ? { loaded: saved.id } : {}) });
 }
 /** Take a tool off one desk (studentId) or off every desk. The room itself is left as it is (its boards are kept, as
  *  for any live room); with no tool handout left on it, it ends. -> { ok, removed } */
-export function removeTool(u, c, id, studentId = null) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
-  const list = storedOf(c.id), it = list.find(x => x.id === String(id || ''));
+export async function removeTool(u, c, id, studentId = null) {
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
+  const list = await storedOf(c.id), it = list.find(x => x.id === String(id || ''));
   if (!it) return fail('notFound');
   let rest = list.filter(x => x !== it), removed = 'all';
   if (studentId) {
-    const sid = String(studentId), all = H.studentsOf(c.id).map(s => s.id), on = it.students.length ? it.students : all;
+    const sid = String(studentId), all = (await H.studentsOf(c.id)).map(s => s.id), on = it.students.length ? it.students : all;
     if (!on.includes(sid)) return fail('notOnDesk');
     const left = on.filter(x => x !== sid && all.includes(x));
     if (left.length) { rest = list.map(x => (x === it ? { ...x, students: left, target: 'desk' } : x)); removed = 'desk'; }
   }
-  write(c.id, rest);
-  if (removed === 'all' && !rest.some(x => x.session === it.session)) { const s = sessionOf(it); if (s && s.status === 'active' && M.isSessionHost(u, s)) M.end(u, s.id); }
-  audit(u.id, 'homeroom.toolRemove', c.id, { tool: it.tool, ...(studentId ? { student: String(studentId) } : {}) });
+  await write(c.id, rest);
+  if (removed === 'all' && !rest.some(x => x.session === it.session)) { const s = await sessionOf(it); if (s && s.status === 'active' && (await M.isSessionHost(u, s))) await M.end(u, s.id); }
+  await audit(u.id, 'homeroom.toolRemove', c.id, { tool: it.tool, ...(studentId ? { student: String(studentId) } : {}) });
   return ok({ removed });
 }
 /** The teacher opened Homeroom: a tool handout's room that ended by itself (12 hours) opens again for its host, unless
  *  another room runs in the class now. Never a room someone ended (storedOf has taken those off the desks). */
-export function keepOpen(u, c) {
-  if (!canGive(u, c)) return;
-  if (activeOf(c.id)) return;
-  for (const x of storedOf(c.id)) {
-    const s = sessionOf(x);
-    if (!s || !endedByItself(s) || !M.isSessionHost(u, s)) continue;
-    if (M.reopen(u, s.id).ok) break;
+export async function keepOpen(u, c) {
+  if (!(await canGive(u, c))) return;
+  if (await activeOf(c.id)) return;
+  for (const x of await storedOf(c.id)) {
+    const s = await sessionOf(x);
+    if (!s || !endedByItself(s) || !(await M.isSessionHost(u, s))) continue;
+    if ((await M.reopen(u, s.id)).ok) break;
   }
 }
 /** End class (services/homeroom.js setLive 'end'): every tool comes off every desk and its room ends (its boards are
  *  kept, as for any ended room). -> how many tool handouts came off */
-export function takeAllOff(by, c) {
-  const list = storedOf(c.id); if (!list.length) return 0;
-  write(c.id, []);
+export async function takeAllOff(by, c) {
+  const list = await storedOf(c.id); if (!list.length) return 0;
+  await write(c.id, []);
   const t = now();
   for (const id of new Set(list.map(x => x.session))) {
-    const s = M.getSession(id);
-    if (s && s.status === 'active') { q.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE id=? AND status='active'", t, s.id); LIVE.forget(s.id); }
+    const s = await M.getSession(id);
+    if (s && s.status === 'active') { await qa.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE id=? AND status='active'", t, s.id); LIVE.forget(s.id); }
   }
-  audit(by ? by.id : null, 'homeroom.toolsOff', c.id, { tools: list.map(x => x.tool), why: 'endClass' });
+  await audit(by ? by.id : null, 'homeroom.toolsOff', c.id, { tools: list.map(x => x.tool), why: 'endClass' });
   return list.length;
 }
-H.onLive(({ by, c, action }) => { if (action === 'end') takeAllOff(by, c); });
+H.onLive(async ({ by, c, action }) => { if (action === 'end') await takeAllOff(by, c); });
 /** The Manipulatives room running in the class now (one at a time): { session, tool, title, icon, handout (the tool
  *  handout on desks that uses it, or '') } or null. The hand-out sheet shows it before a second tool is picked. */
-export function roomOf(c) {
-  const act = activeOf(c.id); if (!act) return null;
-  const tl = toolOf(act.tool), x = storedOf(c.id).find(y => y.session === act.id);
+export async function roomOf(c) {
+  const act = await activeOf(c.id); if (!act) return null;
+  const tl = toolOf(act.tool), x = (await storedOf(c.id)).find(y => y.session === act.id);
   // a room no tool handout uses (started or reopened on the Manipulatives page) never blocks Homeroom: the next tool
   // handed out starts its own room, which ends that one (QA round 2, N1: never an unreachable room in the way)
   if (!x) return null;
@@ -171,25 +183,25 @@ export function roomOf(c) {
 // ---------------------------------------------------------------- what the board and the desk read
 /** The board's view of the class's tool handouts: [{ id, tool, title, icon, instructions, target, students (count),
  *  ids (null: everyone), session, open, at }]. */
-export function boardList(c) {
-  const n = H.studentsOf(c.id).length;
-  return storedOf(c.id).map(x => {
-    const tl = toolOf(x.tool), s = sessionOf(x);
+export async function boardList(c) {
+  const n = (await H.studentsOf(c.id)).length;
+  return await Promise.all((await storedOf(c.id)).map(async x => {
+    const tl = toolOf(x.tool), s = await sessionOf(x);
     return { id: x.id, tool: x.tool, title: tl.name, icon: tl.emoji, instructions: x.instructions || '', target: x.target, students: x.students.length || n, ids: x.students.length ? x.students : null,
       session: x.session, open: !!(s && s.status === 'active'), at: x.at, ...(x.board ? { board: true } : {}) };
-  });
+  }));
 }
 /** One student's tool cards (their own desk only): what services/homeroom-handouts.js deskView puts after
  *  the handouts not done yet and before the done ones (doneLast). */
-export function deskCards(c, u) {
-  return storedOf(c.id).filter(x => forStudent(x, u.id)).map(x => {
-    const tl = toolOf(x.tool), s = sessionOf(x), ready = !!(s && s.status === 'active');
+export async function deskCards(c, u) {
+  return await Promise.all((await storedOf(c.id)).filter(x => forStudent(x, u.id)).map(async x => {
+    const tl = toolOf(x.tool), s = await sessionOf(x), ready = !!(s && s.status === 'active');
     return { id: x.id, tool: x.tool, title: tl.name, icon: tl.emoji, instructions: x.instructions || '', inOrder: false, due: null, ready, practice: true,
       href: ready ? `/manipulatives#join/${encodeURIComponent(s.id)}` : null, done: false, pct: 0 };
-  });
+  }));
 }
 /** Is this a tool handout on this student's desk? (a pulse's `on`) */
-export const onDesk = (c, sid, id) => storedOf(c.id).some(x => x.id === String(id || '') && forStudent(x, sid));
+export const onDesk = async (c, sid, id) => (await storedOf(c.id)).some(x => x.id === String(id || '') && forStudent(x, sid));
 
 /** The square a student works in (room pixels) and its work space under the Instructions strip, as the live room draws it. */
 function squareOf(s, slot) {
@@ -207,20 +219,20 @@ function squareOf(s, slot) {
  * it shows always go together with what the desk has open: never yesterday's set, another tool's board, or a board
  * after the player closed (docs/decisions.md "Homeroom: QA fixes for Manipulatives in Homeroom").
  */
-export function boardsOf(c, sids, beatOf = null) {
-  const out = new Map(), list = storedOf(c.id);
+export async function boardsOf(c, sids, beatOf = null) {
+  const out = new Map(), list = await storedOf(c.id);
   const openOn = (sid, on) => { if (!beatOf) return true; const b = beatOf(sid); return !!b && b.where === 'tool' && b.on === on; };
   // a Manipulatives practice set open in the desk's player (services/manip-tasks.js putLive): its board and the problem,
   // pushed together (one entry: the board of question i with question i's words); a finished set shows none
   for (const [sid, e] of MT.liveOf(c.id, sids)) {
-    if (!openOn(sid, e.on) || MT.setDone(e.on, sid)) continue;
+    if (!openOn(sid, e.on) || (await MT.setDone(e.on, sid))) continue;
     out.set(sid, { tool: e.slug, session: '', state: e.state, v: e.v, space: e.space, cur: null, on: e.on, title: e.title || '', prob: { i: e.i, n: e.n, prompt: e.prompt, box: e.box, key: e.key || '' } });
   }
   if (!list.length || !sids.length) return out;
   for (const x of list) {
-    const s = sessionOf(x); if (!s) continue;
+    const s = await sessionOf(x); if (!s) continue;
     const want = sids.filter(id => forStudent(x, id) && !out.has(id) && openOn(id, x.id)); if (!want.length) continue;
-    const rows = q.all(`SELECT user_id, state, slot, updated_at FROM manip_work WHERE session_id=? AND user_id IN (${want.map(() => '?').join(',')})`, s.id, ...want);
+    const rows = await qa.all(`SELECT user_id, state, slot, updated_at FROM manip_work WHERE session_id=? AND user_id IN (${want.map(() => '?').join(',')})`, s.id, ...want);
     const curs = s.status === 'active' ? LIVE.cursorsOf(s.id) : [];
     for (const w of rows) {
       const sq = squareOf(s, w.slot), cc = curs.find(k => k.k === w.user_id);
@@ -232,10 +244,10 @@ export function boardsOf(c, sids, beatOf = null) {
   return out;
 }
 /** A student's board version only (the board's 2 s poll: is there something new to draw?). Map sid -> v. */
-export function versionsOf(c) {
+export async function versionsOf(c) {
   const out = new Map();
-  for (const [sid, e] of MT.liveOf(c.id, H.studentsOf(c.id).map(s => s.id))) out.set(sid, e.v);
-  for (const x of storedOf(c.id)) for (const w of q.all('SELECT user_id, updated_at FROM manip_work WHERE session_id=?', x.session)) if (forStudent(x, w.user_id) && !out.has(w.user_id)) out.set(w.user_id, w.updated_at);
+  for (const [sid, e] of MT.liveOf(c.id, (await H.studentsOf(c.id)).map(s => s.id))) out.set(sid, e.v);
+  for (const x of await storedOf(c.id)) for (const w of await qa.all('SELECT user_id, updated_at FROM manip_work WHERE session_id=?', x.session)) if (forStudent(x, w.user_id) && !out.has(w.user_id)) out.set(w.user_id, w.updated_at);
   return out;
 }
 
@@ -247,9 +259,9 @@ export function versionsOf(c) {
  * state (the teacher's area as JSON text, what a student may be sent: no deck position, no Push my board answer key, no
  * steps, no answer keys) only when v differs from the version the page already has (have).
  */
-export function classRoomView(c, have = null) {
-  const x = storedOf(c.id).find(y => !y.students.length && y.board); if (!x) return null;
-  const s = sessionOf(x); if (!s || s.status !== 'active') return null;
+export async function classRoomView(c, have = null) {
+  const x = (await storedOf(c.id)).find(y => !y.students.length && y.board); if (!x) return null;
+  const s = await sessionOf(x); if (!s || s.status !== 'active') return null;
   const tl = toolOf(x.tool) || {}, v = s.room_at || s.opened_at || s.created_at || 0;
   const out = { session: s.id, tool: s.tool, title: tl.name || '', icon: tl.emoji || '🧮', v };
   if (have !== null && String(have) === String(v)) return out;

@@ -77,10 +77,10 @@ test('British English spellings in en-GB', () => {
   assert.match(all, /The fall of the Berlin Wall/, 'only the season becomes autumn');
 });
 
-test('live sessions take bank questions; the /live form turns into a bank id', () => {
-  const r = loadItems(null, { starter: 'bank:geography:a12:15', lang: 'en' });
+test('live sessions take bank questions; the /live form turns into a bank id', async () => {
+  const r = await loadItems(null, { starter: 'bank:geography:a12:15', lang: 'en' });
   assert.equal(r.ok, true); assert.equal(r.items.length, 15);
-  assert.equal(loadItems(null, { starter: 'bank:geography:zz:15' }).ok, false);
+  assert.equal((await loadItems(null, { starter: 'bank:geography:zz:15' })).ok, false);
   assert.deepEqual(bankChoice({ bankLevel: 'a6', bankSubject: 'science', bankCount: '5' }, 'mode:battle'), { board: false, level: 'a6', subject: 'science', count: 5, subs: [] });
   assert.equal(bankChoice({ bankLevel: 'x', bankSubject: 'evil', bankCount: '999', bankBoard: ['math', 'science', 'hack'] }, 'mode:board').subs.join(), 'math,science');
 });

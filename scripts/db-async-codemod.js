@@ -41,12 +41,35 @@ const PROTOCOLS = [
   { defs: ['server/services/companion-actions/'], methods: ['plan', 'run', 'check', 'view', 'doneView', 'undo', 'asg', 'tap'], callers: ['server/services/companion-actions/index.js'] },
   // The Oomba chat engine's surfaces (defineSurface) and the apply() an answer or a job returns, run by the engine.
   { defs: ['server/services/companion.js', 'server/services/companion-build.js', 'server/services/companion-tools.js', 'server/services/storybook.js', 'server/services/oomba-jobs.js'],
-    methods: ['apply', 'meta', 'undo', 'limits'], callers: ['server/services/oomba-chat.js', 'server/services/oomba-jobs.js', 'server/services/companion.js'] },
+    methods: ['apply', 'meta', 'undo', 'limits', 'may', 'context', 'clean', 'check', 'land', 'quote', 'prune'], callers: ['server/services/oomba-chat.js', 'server/services/oomba-jobs.js', 'server/services/companion.js'] },
   // My library's kinds (SPECS) and the teachers' tool pages (TOOL_PAGES): tables of functions their own file calls.
   { defs: ['server/services/my-library.js'], methods: ['rows', 'item', 'can'], callers: ['server/services/my-library.js'] },
-  { defs: ['server/routes/teachers.js'], methods: ['can'], callers: ['server/routes/teachers.js'] },
+  { defs: ['server/routes/teachers.js'], methods: ['can', 'show'], callers: ['server/routes/teachers.js'] },
+  // The chat actions' whichClass(u, ctx, ref, { fit }): fit is called bare by shared.js.
+  { defs: ['server/services/companion-actions/'], methods: ['fit'], callers: ['server/services/companion-actions/shared.js'] },
+  // The Builder's tools (builder/tools.js toolbox): what the providers and the agent ask of them.
+  { defs: ['server/builder/tools.js'], methods: ['current', 'game', 'flushDraft'], callers: ['server/builder/agent.js', 'server/builder/claude.js', 'server/builder/mock.js', 'server/builder/mock-kit2.js',
+    'tests/unit/builder-kit2.test.js', 'tests/unit/builder-audit5.test.js', 'tests/unit/companion-build-audit4.test.js', 'tests/unit/builder-canvas.test.js', 'tests/unit/art2d.test.js', 'tests/unit/art2d-friends.test.js'] },
+  // The library rows' context (routes/studio.js, game-shelf's ctx): status and chips per row.
+  { defs: ['server/routes/studio.js'], methods: ['status', 'chips'], callers: ['server/routes/game-shelf.js'] },
+  // figures.js _sheet: the worksheet's own writers, lent to figures-chat.js (as S).
+  { defs: ['server/services/figures.js'], methods: ['storeItem', 'rewrite', 'touch', 'resubject'], callers: ['server/services/figures-chat.js'] },
+  // assignGame's restore(classLessonId) (Homeroom's own lessons), called by lessons.js assignAgain.
+  { defs: ['server/services/homeroom-handouts.js', 'server/services/homeroom-lessons.js'], methods: ['restore'], callers: ['server/services/lessons.js'] },
+  // the integrations chip (views/integrations.js): each app's available() and status()
+  { defs: ['server/routes/gclassroom.js'], methods: ['available', 'status'], callers: ['server/views/integrations.js'] },
+  // the Builder providers' ctx (agent.js): between, settle and cost
+  { defs: ['server/builder/agent.js'], methods: ['between', 'settle', 'cost'], callers: ['server/builder/claude.js', 'server/builder/mock.js', 'server/builder/mock-kit2.js'] },
+  // the upgrade routes (services/upgrade.js attachUpgrades awaits each handle)
+  { defs: ['server/services/classlive-socket.js', 'server/services/stt-live.js', 'server/services/manip-socket.js'], methods: ['handle'], callers: ['server/services/upgrade.js'] },
+  // the class sign-in grid's googleOf (services/homeroom-signin.js nameGrid)
+  { defs: ['server/routes/homeroom-signin.js'], methods: ['googleOf'], callers: ['server/services/homeroom-signin.js'] },
+  // classlive-sessions.js io: what the live modules call back (end, voted)
+  { defs: ['server/services/classlive-sessions.js'], methods: ['end', 'voted'], callers: ['server/services/classlive-doodle.js', 'server/services/classlive-tug.js', 'server/services/classlive-quiz.js'] },
+  // the class sign-in page's Google hooks (routes/homeroom-signin.js sets them, routes/google.js calls them)
+  { defs: ['server/routes/homeroom-signin.js'], methods: ['classFor', 'mark'], callers: ['server/routes/google.js'] },
   // routes/lessons.js classLessonsPanel's { pane, phone }, called by the game shelf (its own line is marked).
-  { defs: ['server/routes/lessons.js'], methods: ['pane', 'phone'], callers: ['server/routes/game-shelf.js'] },
+  { defs: ['server/routes/lessons.js', 'server/routes/schools.js'], methods: ['pane', 'phone'], callers: ['server/routes/game-shelf.js'] },
 ];
 // Hook registries: `register(fn)` keeps fn in a list that its file calls in a `for (const h of list) h(...)` loop. A
 // callback given to one may become async: the loop's call is then awaited, and followed up from there.
@@ -64,12 +87,19 @@ const HOOKS = [
   ['server/services/grammar-lab.js', 'onGrammarChange', 'changeHandlers'], ['server/services/homeroom-watch.js', 'onShared', 'sharedHook'],
   ['server/services/ai-budget.js', 'registerPaidBudget', 'paidSources'], ['server/services/courses.js', 'onPendingWin', 'pendingHandlers'],
   ['server/services/billing.js', 'registerOwnerKind', 'ownerKinds'],
+  ['server/standards/official-tags.js', 'useSetCodes', 'SET_CODES'],
+  ['server/services/lessons.js', 'onStoryResults', 'storyPages'], ['server/services/standards-ccss.js', 'registerRubricSource', 'rubricSources'],
+  ['server/views/layout.js', 'onEveryPage', 'everyPage'], ['server/views/layout.js', 'setViewShell', 'viewShell'],
 ].map(([file, register, list]) => ({ file, register, list }));
 // Functions that already await (or keep the promise of) the callback they are given.
-const AWAITS_CALLBACK = [['server/services/jobs.js', 'register'], ['server/routes/auth.js', 'setMePlanPanels'], ['server/routes/admin.js', 'gameAct']];
+const AWAITS_CALLBACK = [['server/services/jobs.js', 'register'], ['server/routes/auth.js', 'setMePlanPanels'], ['server/routes/admin.js', 'gameAct'],
+  ['server/services/companion.js', 'later'], ['server/services/classlive-sessions.js', 'setTimer'], ['server/db/background.js', 'background']];
 // Wrappers that return what the function they wrap returns (a promise passes through): `const x = wrap(..., fn)` is
 // followed as fn.
 const TRANSPARENT = [['server/services/nudges.js', 'safe']];
+// Functions that return what the callback they are given returns (`withLocale(code, () => f())`): the callback is made
+// async and the call itself awaited.
+const PASSTHROUGH = [['server/i18n/index.js', 'withLocale']];
 const ARRAY_UNSAFE = new Set(['filter', 'some', 'every', 'find', 'findIndex', 'findLast', 'findLastIndex', 'sort', 'toSorted', 'reduce', 'reduceRight', 'forEach', 'flatMap']);
 const ROUTER = new Set(['get', 'post', 'put', 'patch', 'delete', 'use', 'all', 'head', 'options']);
 const TEST_FNS = new Set(['test', 'it', 'describe', 'before', 'after', 'beforeEach', 'afterEach', 'suite']);
@@ -185,7 +215,17 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
     if (!parent) return null;
     if ((parent.type === 'FunctionDeclaration') && parent.id === idPath.node) return parent;
     if (parent.type === 'VariableDeclarator' && parent.id === idPath.node && isFn(parent.init)) return parent.init;
-    if (parent.type === 'VariableDeclarator' && parent.id === idPath.node && file) return unwrap(path.relative(ROOT, file), parent.init);
+    if (parent.type === 'VariableDeclarator' && parent.id === idPath.node && file && unwrap(path.relative(ROOT, file), parent.init)) return unwrap(path.relative(ROOT, file), parent.init);
+    // an alias: `const get = row`, `const hostedLive = P.hostedLive`, `const g = imported`
+    const init = parent.type === 'VariableDeclarator' && parent.id === idPath.node ? parent.init : null;
+    if (init && init.type === 'Identifier' && init.name !== idPath.node.name) {
+      const b = bindingOf(idPath, init.name);
+      if (b && b !== idPath) { const own = fnOfBinding(b, file); if (own) return own; const imp = file && importOf(file, b); if (imp && imp.name !== '*') return exportedFn(imp.file, imp.name); }
+    }
+    if (init && init.type === 'MemberExpression' && !init.computed && init.object.type === 'Identifier' && file) {
+      const b = bindingOf(idPath, init.object.name), imp = b && importOf(file, b);
+      if (imp && imp.name === '*') return exportedFn(imp.file, init.property.name);
+    }
     return null;
   }
 
@@ -206,6 +246,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
         if (exported && n.declaration) n = n.declaration;
         if (n.type === 'FunctionDeclaration' && n.id) local[n.id.name] = n;
         if (n.type === 'VariableDeclaration') for (const d of n.declarations) if (d.id.type === 'Identifier' && (isFn(d.init) || unwrap(path.relative(ROOT, file), d.init))) local[d.id.name] = isFn(d.init) ? d.init : unwrap(path.relative(ROOT, file), d.init);
+        if (n.type === 'VariableDeclaration') for (const d of n.declarations) if (d.id.type === 'Identifier' && d.init && d.init.type === 'Identifier' && local[d.init.name]) local[d.id.name] = local[d.init.name]; // an alias
       });
       top.each(p => {
         const n = p.node;
@@ -214,6 +255,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
           const d = n.declaration;
           if (d.type === 'FunctionDeclaration' && d.id && d.id.name === name) found = d;
           if (d.type === 'VariableDeclaration') for (const v of d.declarations) if (v.id.type === 'Identifier' && v.id.name === name && (isFn(v.init) || unwrap(path.relative(ROOT, file), v.init))) found = isFn(v.init) ? v.init : unwrap(path.relative(ROOT, file), v.init);
+          if (d.type === 'VariableDeclaration' && !found) for (const v of d.declarations) if (v.id.type === 'Identifier' && v.id.name === name && v.init && v.init.type === 'Identifier' && local[v.init.name]) found = local[v.init.name];
         } else if (n.type === 'ExportNamedDeclaration' && n.specifiers) {
           for (const s of n.specifiers) {
             const exp = s.exported.name || s.exported.value;
@@ -328,6 +370,8 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
     let key = null;
     if (n.type === 'ObjectMethod' && !n.computed && n.kind === 'method') key = n.key.name || n.key.value;
     else if (fnPath.parent && ['ObjectProperty', 'Property'].includes(fnPath.parent.node.type) && fnPath.parent.node.value === n && !fnPath.parent.node.computed) key = fnPath.parent.node.key.name || fnPath.parent.node.key.value;
+    // hooks.key = fn
+    else if (fnPath.parent && fnPath.parent.node.type === 'AssignmentExpression' && fnPath.parent.node.right === n && fnPath.parent.node.left.type === 'MemberExpression' && !fnPath.parent.node.left.computed) key = fnPath.parent.node.left.property.name;
     if (!key) return null;
     const i = PROTOCOLS.findIndex(pr => pr.defs.some(d => rel.startsWith(d)) && pr.methods.includes(key));
     return i < 0 ? null : `${i}\0${key}`;
@@ -342,14 +386,16 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
   function awaitsArg(callPath, name, i) {
     const b = bindingOf(callPath, name);
     const fn = b && fnOfBinding(b);
-    const param = fn && fn.async && fn.params[i];
+    let param = fn && fn.params[i]; // awaited anywhere inside (an async function it returns counts)
+    if (param && param.type === 'AssignmentPattern') param = param.left;
     if (!param || param.type !== 'Identifier') return false;
     return j(fn.body).find(j.AwaitExpression, { argument: { type: 'CallExpression', callee: { type: 'Identifier', name: param.name } } }).size() > 0;
   }
 
   /** Is fnPath (a callback) passed to something known to await or keep what it returns? */
   function callbackOk(fnPath) {
-    const call = fnPath.parent && fnPath.parent.node;
+    let call = fnPath.parent && fnPath.parent.node;
+    if (call && call.type === 'AwaitExpression') call = call.argument; // its call was awaited earlier in this pass
     if (!call || call.type !== 'CallExpression' || !call.arguments.includes(fnPath.node)) return null; // not a callback
     const c = call.callee;
     const name = nameOfCallee(c);
@@ -360,6 +406,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
     const reg = registrarOf(fnPath.parent);
     if (reg && TRANSPARENT.some(([f, n]) => f === reg.file && n === reg.name)) return 'wrap';
     if (reg && AWAITS_CALLBACK.some(([f, n]) => f === reg.file && n === reg.name)) return 'ok';
+    if (reg && PASSTHROUGH.some(([f, n]) => f === reg.file && n === reg.name)) return 'passthrough';
     const hook = reg && HOOKS.findIndex(h => h.file === reg.file && h.register === reg.name);
     if (reg && hook >= 0) return `hook:${hook}`;
     if (last === 'map' || (name === 'Array.from' && call.arguments[1] === fnPath.node)) return 'map';
@@ -429,6 +476,12 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
       touched.add(file);
       return true;
     }
+    if (cb === 'passthrough') {
+      n.async = true;
+      touched.add(file);
+      awaitCall(file, fnPath.parent, why);
+      return true;
+    }
     if (cb === 'rejects') {
       // assert.throws(() => f())  ->  await assert.rejects(async () => f())
       const callPath = fnPath.parent;
@@ -479,6 +532,14 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
     if (cb === null) {
       // A named function (declared, or a const) is followed to its callers; anything else used as a value is a problem.
       const parent = fnPath.parent.node;
+      // in a test, `new Promise(r => ...)`: the executor may be async (a failure there fails the test run loudly)
+      if (parent.type === 'NewExpression' && parent.callee.type === 'Identifier' && parent.callee.name === 'Promise' && path.relative(ROOT, file).startsWith('tests/')) { n.async = true; touched.add(file); return true; }
+      // `u => (path, opts) => call(...)`: the inner function already returns what an async function returns
+      if (parent.type === 'ArrowFunctionExpression' && parent.body === n && n.body.type === 'CallExpression' && n.body.callee.type === 'Identifier') {
+        const b = bindingOf(fnPath, n.body.callee.name), own = b && fnOfBinding(b, file), imp = b && !own && importOf(file, b);
+        const callee = own || (imp && imp.name !== '*' ? exportedFn(imp.file, imp.name) : null);
+        if (callee && callee.async) { n.async = true; touched.add(file); return true; }
+      }
       const named = n.type === 'FunctionDeclaration' || (parent.type === 'VariableDeclarator' && parent.init === n && parent.id.type === 'Identifier');
       if (!named && parent.type !== 'ExportDefaultDeclaration') { say(file, fnPath, `${why}: inside a function used as a value (${parent.type})`); return false; }
       if (n.type === 'FunctionDeclaration' && n.id || parent.type === 'VariableDeclarator') {
@@ -506,6 +567,8 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
           if (pn.type === 'ExportSpecifier') return;
           const s = ip.scope && ip.scope.lookup(name);
           if (s && declScope && s !== declScope && s !== declScope.lookup(name)) return;
+          if (pn.type === 'ImportSpecifier') return;
+          if (valueUse(file, ip)) return;
           say(file, ip, `${name} became async but is used as a value here (${pn.type})`);
         });
       }
@@ -517,6 +580,81 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
     return true;
   }
 
+  /** A use of a function that became async, other than a call, that can be followed (vp: the value's path). */
+  function valueUse(file, vp) {
+    const pn = vp.parent.node, v = vp.node;
+    // only checked for being there: `f ? f() : x`, `f && f()`, `typeof f`, `void f`, `!f`
+    if ((pn.type === 'ConditionalExpression' || pn.type === 'IfStatement') && pn.test === v) return true;
+    if (pn.type === 'LogicalExpression' && pn.left === v) return true;
+    if (pn.type === 'UnaryExpression' && ['typeof', 'void', '!'].includes(pn.operator)) return true;
+    // a timer: what it returns is dropped, as a sync throw there was
+    if (pn.type === 'CallExpression' && pn.arguments.includes(v) && TIMERS.has(nameOfCallee(pn.callee))) return true;
+    // a test hook (`test.beforeEach(reset)`): the runner awaits it
+    if (pn.type === 'CallExpression' && pn.arguments.includes(v)) {
+      const name = nameOfCallee(pn.callee), last = name.split('.').pop();
+      if (TEST_FNS.has(name) || (TEST_FNS.has(last) && /^(t|test|it|describe|ctx)\b/.test(name))) return true;
+    }
+    // list.map(f) -> await Promise.all(list.map(f)); list.filter(f) -> await filterAsync(list, f)
+    if (pn.type === 'CallExpression' && pn.arguments[0] === v && pn.callee.type === 'MemberExpression' && !pn.callee.computed) {
+      const m = pn.callee.property.name;
+      if (m === 'map' || Object.hasOwn(EACH, m)) {
+        const callPath = vp.parent, outer = enclosing(callPath);
+        if (outer && !makeAsync(file, outer, `a function passed to .${m}()`)) return true; // the stop is said there
+        if (m === 'map') callPath.replace(j.awaitExpression(j.callExpression(j.memberExpression(j.identifier('Promise'), j.identifier('all')), [callPath.node])));
+        else {
+          callPath.replace(j.awaitExpression(j.callExpression(j.identifier(EACH[m]), [pn.callee.object, ...pn.arguments])));
+          if (!helpers.has(file)) helpers.set(file, new Set());
+          helpers.get(file).add(EACH[m]);
+        }
+        touched.add(file);
+        return true;
+      }
+    }
+    // passed to a function that awaits it (a local one, AWAITS_CALLBACK) or to a hook registry
+    if (pn.type === 'CallExpression' && pn.arguments.includes(v) && pn.callee.type === 'Identifier' && awaitsArg(vp.parent, pn.callee.name, pn.arguments.indexOf(v))) return true;
+    if (pn.type === 'CallExpression' && pn.arguments.includes(v) && passedToRegistry(file, vp)) return true;
+    // passed to a plain function of ours (`team.inboxRow(u, t, chat.present)`): its calls of that parameter are awaited
+    if (pn.type === 'CallExpression' && pn.arguments.includes(v)) {
+      const i = pn.arguments.indexOf(v), c = pn.callee;
+      let target = null, tfile = null;
+      if (c.type === 'Identifier') {
+        const b = bindingOf(vp.parent, c.name);
+        const own = b && fnOfBinding(b, file);
+        if (own) { target = own; tfile = file; } else { const imp = b && importOf(file, b); if (imp && imp.name !== '*') { target = exportedFn(imp.file, imp.name); tfile = imp.file; } }
+      } else if (c.type === 'MemberExpression' && !c.computed && c.object.type === 'Identifier') {
+        const b = bindingOf(vp.parent, c.object.name), imp = b && importOf(file, b);
+        if (imp && imp.name === '*') { target = exportedFn(imp.file, c.property.name); tfile = imp.file; }
+      }
+      const param = target && target.params[i] && (target.params[i].type === 'Identifier' ? target.params[i] : target.params[i].type === 'AssignmentPattern' && target.params[i].left.type === 'Identifier' ? target.params[i].left : null);
+      if (param && tfile) {
+        const fnp = ast(tfile).find(j.Function).filter(p => p.node === target).paths()[0];
+        if (fnp) {
+          const calls = j(fnp).find(j.CallExpression, { callee: { type: 'Identifier', name: param.name } }).filter(p => bindingOf(p, param.name) && bindingOf(p, param.name).node === param).paths();
+          const saved = curFile;
+          for (const cp of calls) awaitCall(tfile, cp, `a call of ${param.name}() (given a function that became async)`);
+          curFile = saved;
+          return true;
+        }
+      }
+    }
+    // const get = row: the alias is followed like row
+    if (pn.type === 'VariableDeclarator' && pn.init === v && pn.id.type === 'Identifier') { fresh.add(pn.id.name); return true; }
+    // { undo: f } in a registry's table (PROTOCOLS): its callers await every function of that name
+    if ((pn.type === 'ObjectProperty' || pn.type === 'Property') && pn.value === v && !pn.computed) {
+      const key = pn.key.name || pn.key.value, rel = path.relative(ROOT, file);
+      const i = PROTOCOLS.findIndex(pr => pr.defs.some(d => rel.startsWith(d)) && pr.methods.includes(key));
+      // a test's fixture (`return { lesson }`, `env = { state }`): its own `x.lesson(...)` calls are awaited
+      const at = i >= 0 ? i : rel.startsWith('tests/') ? PROTOCOLS.push({ defs: [rel], methods: [key], callers: [rel] }) - 1 : -1;
+      if (at >= 0) {
+        const k = `${at}\0${key}`;
+        if (!protoNodes.has(k)) protoNodes.set(k, {});
+        flipped.add(protoNodes.get(k)); markOrigin(protoNodes.get(k));
+        fresh.add(key);
+        return true;
+      }
+    }
+    return false;
+  }
   const movedDefaults = new WeakMap(); // function -> defaults moved into its body so far
   /** Wrap a call in await, making its function async. */
   function awaitCall(file, callPath, why) {
@@ -719,6 +857,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
       const root = ast(file);
       if (!root) continue;
       root.find(j.CallExpression).forEach(p => {
+        if (!p.node || p.node.type !== 'CallExpression') return; // replaced earlier in this pass
         if (p.parent.node.type === 'AwaitExpression') return;
         const c = p.node.callee;
         const last = c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? c.property.name : '';
@@ -741,7 +880,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
           const imp = b && importOf(file, b);
           if (!imp || imp.name !== '*') return;
           const f = exportedFn(imp.file, ip.node.name);
-          if (f && flipped.has(f)) { origin = originOf.get(f) || new Set(); say(file, ip, `${ip.node.name} became async but is used as a value here`); }
+          if (f && flipped.has(f)) { origin = originOf.get(f) || new Set(); if (!valueUse(file, ip.parent)) say(file, ip, `${ip.node.name} became async but is used as a value here`); }
           return;
         }
         if ((pn.type === 'ObjectProperty' || pn.type === 'Property') && pn.key === ip.node && !pn.computed && pn.value !== ip.node) return;
@@ -752,7 +891,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
         if (!imp || imp.name === '*') return;
         const f = exportedFn(imp.file, imp.name);
         if (f && flipped.has(f) && b.node !== ip.node) origin = originOf.get(f) || new Set();
-        if (f && flipped.has(f) && b.node !== ip.node) say(file, ip, `${ip.node.name} became async but is used as a value here (${pn.type})`);
+        if (f && flipped.has(f) && b.node !== ip.node && !valueUse(file, ip)) say(file, ip, `${ip.node.name} became async but is used as a value here (${pn.type})`);
       });
     }
   }

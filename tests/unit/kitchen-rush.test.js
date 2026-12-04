@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { forEachAsync } from '../../server/db/each.js';
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
@@ -278,7 +279,7 @@ test('words: every instruction, hint and answer line is a registered spoken line
   for (const [k, text] of Object.entries(T)) if (k !== 'title') assert.doesNotMatch(text, /\b(rush|hurry|quick|fast|faster|late|seconds? left|timer)\b/i, text);
 });
 
-test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', () => {
+test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', async () => {
   assert.ok(SEED_GAMES.includes('kitchen-rush'));
   assert.equal(META.slug, 'kitchen-rush'); assert.equal(META.title, 'Kitchen Rush'); assert.equal(META.category, 'learning'); assert.equal(META.shelf, 'learn'); assert.equal(META.players_max, 1); assert.equal(META.featured, true);
   assert.deepEqual(SHELF_INFO['kitchen-rush'], { subject: 'math', from: 0, to: 2 }, 'on the Learn shelf as math for kindergarten to grade 2 (its sorting chapter carries K.MD.B.3)');
@@ -298,7 +299,7 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
   const reg = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-lessons/number-quest/standards.json'), 'utf8')).launchpadCodes.codes;
   const ccss = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(ROOT, 'server/standards/ccss-math.json'), 'utf8')).standards.map(s => [s.id, s.statement]));
   for (const code of Object.values(TAGS.KITCHEN_CHAPTERS).flat()) assert.equal(reg[code], ccss[code], `${code}: the published statement`);
-  STEPS.forEach((s, i) => {
+  await forEachAsync(STEPS, async (s, i) => {
     const g = s.game.launchpad, st = s.standards.launchpad, id = CHAPTERS[i];
     assert.equal(g.slug, 'kitchen-rush'); assert.equal(g.params, `chapter=${id}&lock=1`); assert.equal(g.chapterTitle, T[`ch.${id}`], `${s.n}: the chapter is named as the game names it`);
     // the step's lesson parameters reach the game as they were written
@@ -307,17 +308,17 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
     assert.deepEqual(PP.unpackParams(PP.packParams(PP.parseParams(g.params))), { chapter: id, lock: 1 });
     assert.deepEqual(KR.params(PP.parseParams(g.params)), { chapter: id, lock: true });
     // and the step is credited with exactly the chapter's codes, whatever grade the lesson names
-    for (const grade of ['K', '1', '2', '']) assert.deepEqual(TAGS.stepGameCodes('kitchen-rush', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
+    for (const grade of ['K', '1', '2', '']) assert.deepEqual(await TAGS.stepGameCodes('kitchen-rush', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
   });
   // the finale: a mixed review that locks nothing new (every code is an earlier unit's), one code for each of Units 1 to 6
   const earlier = new Set(UNITS.units.filter(u => u.tier === 'launchpad' && u.n < 7).flatMap(u => u.steps.flatMap(s => [...s.standards.launchpad.primary, ...s.standards.launchpad.also])));
   const unitOf = code => UNITS.units.find(u => u.tier === 'launchpad' && u.n < 7 && u.steps.some(s => [...s.standards.launchpad.primary, ...s.standards.launchpad.also].includes(code))).n;
   for (const code of TAGS.KITCHEN_CHAPTERS.gate) assert.ok(earlier.has(code), `${code} was taught in an earlier unit`);
   assert.deepEqual(TAGS.KITCHEN_CHAPTERS.gate.map(unitOf).sort(), [1, 2, 3, 4, 5, 6], 'one code from each of Units 1 to 6');
-  assert.deepEqual(TAGS.stepGameCodes('kitchen-rush', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
-  assert.deepEqual(TAGS.stepGameCodes('kitchen-rush', 'ccss-math', 'K', ''), ['K.MD.B.3'], 'an unlocked kindergarten step claims the game’s kindergarten code');
-  assert.deepEqual(TAGS.stepGameCodes('kitchen-rush', 'ccss-math', '1', ''), ['1.MD.A.2', '1.MD.B.3', '1.MD.C.4'], 'an unlocked grade 1 step its grade 1 codes');
-  assert.deepEqual(TAGS.stepGameCodes('kitchen-rush', 'ccss-math', '2', ''), ['2.MD.A.1', '2.MD.C.7', '2.MD.C.8', '2.MD.D.10'], 'and a grade 2 step its grade 2 codes');
+  assert.deepEqual(await TAGS.stepGameCodes('kitchen-rush', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
+  assert.deepEqual(await TAGS.stepGameCodes('kitchen-rush', 'ccss-math', 'K', ''), ['K.MD.B.3'], 'an unlocked kindergarten step claims the game’s kindergarten code');
+  assert.deepEqual(await TAGS.stepGameCodes('kitchen-rush', 'ccss-math', '1', ''), ['1.MD.A.2', '1.MD.B.3', '1.MD.C.4'], 'an unlocked grade 1 step its grade 1 codes');
+  assert.deepEqual(await TAGS.stepGameCodes('kitchen-rush', 'ccss-math', '2', ''), ['2.MD.A.1', '2.MD.C.7', '2.MD.C.8', '2.MD.D.10'], 'and a grade 2 step its grade 2 codes');
 });
 
 // ---------------------------------------------------------------------------------------------- the game, played

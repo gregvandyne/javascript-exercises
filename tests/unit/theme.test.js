@@ -13,7 +13,7 @@ const { createApp } = await import('../../server/app.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const { withoutParam } = await import('../../server/i18n/index.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -49,19 +49,19 @@ async function head(res) {
 }
 const sessionOf = res => res.headers.get('set-cookie').match(/brb_session=[^;]+/)[0];
 async function signIn(s, name) {
-  const u = auth.createUser({ username: name + Math.floor(Math.random() * 1e5), password: 'secret123' });
+  const u = await auth.createUser({ username: name + Math.floor(Math.random() * 1e5), password: 'secret123' });
   return { u, cookie: sessionOf(await s.post('/api/auth/login', { username: u.username, password: 'secret123' })) };
 }
 // Consonants only: sign-up refuses long digit runs (they look like phone numbers). About 1 random run in 100 is a name
 // the name filter refuses (a slur's letters, a link-code look: auth.cleanName), which made the sign-up test fail now and
 // then; draw again until sign-up's own name check takes it, so the test is only ever about the theme.
-const uniq = p => {
+const uniq = async p => {
   for (;;) {
     const n = p + Array.from({ length: 6 }, () => 'bcdfghjkmnpqrstvwxz'[Math.floor(Math.random() * 19)]).join('');
-    if (auth.cleanName(n, k => k).ok && !auth.getUserByName(n)) return n;
+    if (auth.cleanName(n, k => k).ok && !(await auth.getUserByName(n))) return n;
   }
 };
-const savedTheme = id => q.get('SELECT theme FROM users WHERE id=?', id).theme;
+const savedTheme = async id => (await qa.get('SELECT theme FROM users WHERE id=?', id)).theme;
 
 test('HTTP: data-theme and color-scheme only follow an explicit choice', async () => {
   const s = await server();
@@ -87,11 +87,11 @@ test('HTTP: data-theme and color-scheme only follow an explicit choice', async (
     // Pages without the top bar (the play page) and the error pages still follow the choice.
     h = await head(await s.get('/no/such/page', { Cookie: 'theme=dark' }));
     assert.match(h.html, /data-theme="dark"/);
-    const owner = auth.createUser({ username: uniq('ThemePlay'), password: 'secret123' });
-    const g = games.createGame(owner.id, { title: 'Theme Play' });
-    const v = games.addVersion(g.id, '<div>hi</div>', { createdBy: owner.id, safetyStatus: 'pass' });
-    q.run("UPDATE games SET visibility='public', status='published', published_version_id=? WHERE id=?", v.id, g.id);
-    h = await head(await s.get(`/play/${games.getGame(g.id).slug}`, { Cookie: 'theme=light' }));
+    const owner = await auth.createUser({ username: await uniq('ThemePlay'), password: 'secret123' });
+    const g = await games.createGame(owner.id, { title: 'Theme Play' });
+    const v = await games.addVersion(g.id, '<div>hi</div>', { createdBy: owner.id, safetyStatus: 'pass' });
+    await qa.run("UPDATE games SET visibility='public', status='published', published_version_id=? WHERE id=?", v.id, g.id);
+    h = await head(await s.get(`/play/${(await games.getGame(g.id)).slug}`, { Cookie: 'theme=light' }));
     assert.match(h.body, /<header class="playbar">/, 'the play page');
     assert.equal(h.html, '<html lang="en" dir="ltr" data-theme="light">'); assert.equal(h.scheme, 'light');
     assert.deepEqual(themeColors(h.body), [[BAR_COLORS.dark, null]], 'its bar is Ink in both themes: one Ink toolbar colour');
@@ -114,13 +114,13 @@ test('HTTP: ?theme= saves the choice for same-origin requests only, then redirec
     const cross = await s.get('/?theme=dark', { Cookie: cookie, 'Sec-Fetch-Site': 'cross-site' });
     assert.equal(cross.status, 303); assert.equal(cross.headers.get('location'), '/');
     assert.equal(cross.headers.get('set-cookie'), null, 'a link from another site is not saved');
-    assert.equal(savedTheme(u.id), '');
+    assert.equal(await savedTheme(u.id), '');
     const foreign = await s.get('/?theme=dark', { Cookie: cookie, Origin: 'https://evil.example' });
     assert.equal(foreign.headers.get('set-cookie'), null, 'no Sec-Fetch-Site but a foreign Origin: not saved');
-    assert.equal(savedTheme(u.id), '');
+    assert.equal(await savedTheme(u.id), '');
     const mine = await s.get('/me?theme=dark', { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' });
     assert.equal(mine.status, 303); assert.equal(mine.headers.get('location'), '/me');
-    assert.equal(savedTheme(u.id), 'dark', 'saved on the account when signed in');
+    assert.equal(await savedTheme(u.id), 'dark', 'saved on the account when signed in');
     // API calls are never redirected.
     assert.equal((await s.get('/api/me?theme=dark')).status, 200);
     // The redirect stays on this site, even for a path that URL parsing turns into '//host'.
@@ -152,9 +152,9 @@ test('POST /api/me/theme: cookie for everyone, the account too when signed in, 4
     const { u, cookie } = await signIn(s, 'ThemeApi');
     const r = await s.post('/api/me/theme', { theme: 'light' }, { Cookie: cookie });
     assert.equal(r.status, 200); assert.match(r.headers.get('set-cookie'), /theme=light/);
-    assert.equal(savedTheme(u.id), 'light');
+    assert.equal(await savedTheme(u.id), 'light');
     await s.post('/api/me/theme', { theme: 'system' }, { Cookie: cookie });
-    assert.equal(savedTheme(u.id), '', "'Same as my device' is stored as ''");
+    assert.equal(await savedTheme(u.id), '', "'Same as my device' is stored as ''");
   } finally { await s.close(); }
 });
 
@@ -162,7 +162,7 @@ test('the account\'s choice applies on a new device, and the device\'s cookie be
   const s = await server();
   try {
     const { u, cookie } = await signIn(s, 'ThemeAcct');
-    q.run("UPDATE users SET theme='dark' WHERE id=?", u.id);
+    await qa.run("UPDATE users SET theme='dark' WHERE id=?", u.id);
     assert.match((await head(await s.get('/home', { Cookie: cookie }))).html, /data-theme="dark"/, 'no cookie on this device: the saved choice');
     assert.match((await head(await s.get('/home', { Cookie: `${cookie}; theme=light` }))).html, /data-theme="light"/);
     assert.doesNotMatch((await head(await s.get('/home', { Cookie: `${cookie}; theme=system` }))).html, /data-theme/);
@@ -175,15 +175,15 @@ test('the account\'s choice applies on a new device, and the device\'s cookie be
 test('a theme picked before signing up (or playing as a guest) comes along to the new account', async () => {
   const s = await server();
   try {
-    const name = uniq('ThemeNew');
+    const name = await uniq('ThemeNew');
     const r = await s.post('/api/auth/signup', { username: name, password: 'secret123' }, { Cookie: 'theme=dark' });
     assert.equal(r.status, 200);
-    assert.equal(auth.getUserByName(name).theme, 'dark');
-    const plain = uniq('ThemeNo');
+    assert.equal((await auth.getUserByName(name)).theme, 'dark');
+    const plain = await uniq('ThemeNo');
     assert.equal((await s.post('/api/auth/signup', { username: plain, password: 'secret123' })).status, 200);
-    assert.equal(auth.getUserByName(plain).theme, '', 'no choice made: nothing saved');
+    assert.equal((await auth.getUserByName(plain)).theme, '', 'no choice made: nothing saved');
     const g = await s.post('/api/auth/guest', {}, { Cookie: 'theme=light' });
-    assert.equal(auth.getUser((await g.json()).user.id).theme, 'light');
+    assert.equal((await auth.getUser((await g.json()).user.id)).theme, 'light');
   } finally { await s.close(); }
 });
 

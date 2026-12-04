@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import * as blob from './blobstore.js';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { db, q, tx, now, uid, audit } from '../db.js';
+import { now, uid, audit, qa, txa } from '../db.js';
 import * as S from './schools.js';
 import * as TF from './textfilter.js';
 import * as games from './games.js';
@@ -619,11 +619,11 @@ export const BG_COLORS = ['cream', 'mint', 'spark', 'sky', 'leaf', 'ink'];
 export const BG_ART = ['sparks', 'eyes', 'hills', 'night'];
 export const DEFAULT_BG = { kind: 'color', id: 'cream' };
 /** A background as sent -> stored. A picture must be one of this person's pictures for this class. */
-export function cleanBg(bg, user, classId) {
+export async function cleanBg(bg, user, classId) {
   if (!bg || typeof bg !== 'object') return DEFAULT_BG;
   if (bg.kind === 'color' && BG_COLORS.includes(bg.id)) return { kind: 'color', id: bg.id };
   if (bg.kind === 'art' && BG_ART.includes(bg.id)) return { kind: 'art', id: bg.id };
-  if (bg.kind === 'pic' && ID.test(String(bg.id || '')) && q.get("SELECT 1 FROM dash_pictures WHERE id=? AND owner_id=? AND class_id=? AND use='bg'", bg.id, user.id, classId)) return { kind: 'pic', id: bg.id };
+  if (bg.kind === 'pic' && ID.test(String(bg.id || '')) && (await qa.get("SELECT 1 FROM dash_pictures WHERE id=? AND owner_id=? AND class_id=? AND use='bg'", bg.id, user.id, classId))) return { kind: 'pic', id: bg.id };
   return DEFAULT_BG;
 }
 const json = (s, d) => { try { const v = JSON.parse(s); return v ?? d; } catch { return d; } };
@@ -631,18 +631,18 @@ const json = (s, d) => { try { const v = JSON.parse(s); return v ?? d; } catch {
 // ---------------------------------------------------------------- who may do what
 /** The class's own teacher (still staff at its school), on a class that isn't archived: the only one who changes the
  *  class dashboard, pushes, approves links or starts Eyes up. A school admin who doesn't teach the class may not. */
-export function isTeacher(u, c) {
+export async function isTeacher(u, c) {
   if (!u || !c || c.archived_at || u.is_guest) return false;
-  return S.teaches(u, c.id) && ['teacher', 'admin'].includes(S.roleIn(u, c.school_id));
+  return (await S.teaches(u, c.id)) && ['teacher', 'admin'].includes(await S.roleIn(u, c.school_id));
 }
 /** An active student of the class (and of its school), on a class that isn't archived. */
-export function isStudent(u, c) {
+export async function isStudent(u, c) {
   if (!u || !c || c.archived_at || u.is_guest) return false;
-  const m = S.classMember(c.id, u.id);
-  return !!m && m.role === 'student' && !!S.membership(c.school_id, u.id);
+  const m = await S.classMember(c.id, u.id);
+  return !!m && m.role === 'student' && !!(await S.membership(c.school_id, u.id));
 }
 /** 'teacher' | 'student' | null */
-export const roleOf = (u, c) => (isTeacher(u, c) ? 'teacher' : isStudent(u, c) ? 'student' : null);
+export const roleOf = async (u, c) => ((await isTeacher(u, c)) ? 'teacher' : (await isStudent(u, c)) ? 'student' : null);
 
 // ---------------------------------------------------------------- teacher layouts
 const LAYOUT_COLS = 'id, class_id, owner_id, name, widgets, bg, position, used_at, created_at, updated_at';
@@ -654,10 +654,10 @@ const known = list => (Array.isArray(list) ? list : []).filter(w => w && typeof 
  *  one event, so the teacher's screen, the projector and pinned copies on student screens all get the same shape. */
 const upgradeWidgets = list => (Array.isArray(list) ? list : []).map(w => (w && w.type === 'countdown' && !Array.isArray(w.s && w.s.events) ? { ...w, s: cleanSettings(widgetType('countdown'), w.s) } : w));
 const readLayout = r => (r ? { ...r, widgets: upgradeWidgets(known(migrateWidgets(json(r.widgets, [])))), bg: json(r.bg, DEFAULT_BG) } : null);
-export const getLayout = id => readLayout(q.get(`SELECT ${LAYOUT_COLS} FROM dash_layouts WHERE id=?`, String(id || '')));
-export const layoutsOf = (classId, ownerId) => q.all(`SELECT ${LAYOUT_COLS} FROM dash_layouts WHERE class_id=? AND owner_id=? ORDER BY position, created_at`, classId, ownerId).map(readLayout);
-export const classState = classId => q.get('SELECT * FROM dash_class WHERE class_id=?', classId) || { class_id: classId, layout_id: null, pins: '[]', pins_at: 0, eyes_until: 0, eyes_by: null, eyes_at: 0 };
-const ensureClassRow = classId => q.run('INSERT OR IGNORE INTO dash_class(class_id) VALUES (?)', classId);
+export const getLayout = async id => readLayout(await qa.get(`SELECT ${LAYOUT_COLS} FROM dash_layouts WHERE id=?`, String(id || '')));
+export const layoutsOf = async (classId, ownerId) => (await qa.all(`SELECT ${LAYOUT_COLS} FROM dash_layouts WHERE class_id=? AND owner_id=? ORDER BY position, created_at`, classId, ownerId)).map(readLayout);
+export const classState = async classId => (await qa.get('SELECT * FROM dash_class WHERE class_id=?', classId)) || { class_id: classId, layout_id: null, pins: '[]', pins_at: 0, eyes_until: 0, eyes_by: null, eyes_at: 0 };
+const ensureClassRow = async classId => await qa.run('INSERT OR IGNORE INTO dash_class(class_id) VALUES (?)', classId);
 
 /** The New layout sheet's "make your own" without copying the layout on screen: a clock, today's goal and the agenda
  *  (both pinned on student screens). A first visit makes the ready-made set instead (ensureLayouts). */
@@ -673,72 +673,75 @@ export function starterWidgets() {
  *  a teacher with any layout gets nothing new. The check and the six inserts are one IMMEDIATE transaction: it takes
  *  the database's write lock before it counts, so two first requests at once (two tabs, or two server processes on the
  *  one database file) can never both find none and make the set twice. t is the teacher's translate function. */
-export function ensureLayouts(u, c, t) {
-  let list = layoutsOf(c.id, u.id);
+export async function ensureLayouts(u, c, t) {
+  let list = await layoutsOf(c.id, u.id);
   if (list.length) return list;
-  db.transaction(() => {
-    if (q.get('SELECT COUNT(*) n FROM dash_layouts WHERE class_id=? AND owner_id=?', c.id, u.id).n) return;
+  await txa(async () => {
+    if ((await qa.get('SELECT COUNT(*) n FROM dash_layouts WHERE class_id=? AND owner_id=?', c.id, u.id)).n) return;
     for (const id of DEFAULT_SET) {
-      const r = createFromTemplate(u, c, id, { t });
+      const r = await createFromTemplate(u, c, id, { t });
       if (r.error) throw new Error(`default layout ${id}: ${r.error}`);
     }
-  }).immediate();
-  list = layoutsOf(c.id, u.id);
+  });
+  list = await layoutsOf(c.id, u.id);
   return list;
 }
 /** The layout the teacher sees now: the class's current one if it is theirs, else their last used. */
-export function currentLayout(u, c, list = layoutsOf(c.id, u.id)) {
-  const st = classState(c.id);
+export async function currentLayout(u, c, list) {
+  if (list === undefined)
+    list = await layoutsOf(c.id, u.id);
+
+  const st = await classState(c.id);
   return list.find(l => l.id === st.layout_id) || [...list].sort((a, b) => b.used_at - a.used_at)[0] || null;
 }
-export function createLayout(u, c, { name, widgets = [], bg = DEFAULT_BG } = {}) {
+export async function createLayout(u, c, { name, widgets = [], bg = DEFAULT_BG } = {}) {
   const n = cleanText(name, 40); if (!n) return { error: 'name' };
-  const count = q.get('SELECT COUNT(*) n FROM dash_layouts WHERE class_id=? AND owner_id=?', c.id, u.id).n;
+  const count = (await qa.get('SELECT COUNT(*) n FROM dash_layouts WHERE class_id=? AND owner_id=?', c.id, u.id)).n;
   if (count >= MAX_LAYOUTS) return { error: 'tooMany' };
   const id = uid(12), t = now();
-  q.run(`INSERT INTO dash_layouts(${LAYOUT_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?)`, id, c.id, u.id, n, JSON.stringify(ownPictures(cleanWidgets(widgets, 'teacher'), u, c)), JSON.stringify(cleanBg(bg, u, c.id)), count, t, t, t);
+  await qa.run(`INSERT INTO dash_layouts(${LAYOUT_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?)`, id, c.id, u.id, n, JSON.stringify(await ownPictures(cleanWidgets(widgets, 'teacher'), u, c)), JSON.stringify(await cleanBg(bg, u, c.id)), count, t, t, t);
   // The first layout anyone makes for a class is the one students follow.
-  ensureClassRow(c.id);
-  if (!classState(c.id).layout_id) useLayout(u, c, id);
-  return { layout: getLayout(id) };
+  await ensureClassRow(c.id);
+  if (!(await classState(c.id)).layout_id) await useLayout(u, c, id);
+  return { layout: await getLayout(id) };
 }
-const ownLayout = (u, c, id) => { const l = getLayout(id); return l && l.class_id === c.id && l.owner_id === u.id ? l : null; };
-export function updateLayout(u, c, id, { name, widgets, bg } = {}) {
-  const l = ownLayout(u, c, id); if (!l) return { error: 'notFound' };
+const ownLayout = async (u, c, id) => { const l = await getLayout(id); return l && l.class_id === c.id && l.owner_id === u.id ? l : null; };
+export async function updateLayout(u, c, id, { name, widgets, bg } = {}) {
+  const l = await ownLayout(u, c, id); if (!l) return { error: 'notFound' };
   const n = name === undefined ? l.name : cleanText(name, 40); if (!n) return { error: 'name' };
-  const w = widgets === undefined ? l.widgets : ownPictures(cleanWidgets(widgets, 'teacher'), u, c);
-  const b = bg === undefined ? l.bg : cleanBg(bg, u, c.id);
-  q.run('UPDATE dash_layouts SET name=?, widgets=?, bg=?, updated_at=? WHERE id=?', n, JSON.stringify(w), JSON.stringify(b), now(), id);
+  const w = widgets === undefined ? l.widgets : await ownPictures(cleanWidgets(widgets, 'teacher'), u, c);
+  const b = bg === undefined ? l.bg : await cleanBg(bg, u, c.id);
+  await qa.run('UPDATE dash_layouts SET name=?, widgets=?, bg=?, updated_at=? WHERE id=?', n, JSON.stringify(w), JSON.stringify(b), now(), id);
   // A timer switched between counting down and counting up starts again from nothing: its old run is dropped.
   const was = new Map(l.widgets.filter(x => x.type === 'timer').map(x => [x.id, x.s.mode]));
   const switched = w.filter(x => x.type === 'timer' && was.has(x.id) && was.get(x.id) !== x.s.mode).map(x => x.id);
-  if (switched.length) dropTimers(c.id, switched);
+  if (switched.length) await dropTimers(c.id, switched);
   // Starting minutes changed (the settings, or the digits tapped on the board): a timer that has run already takes the
   // new time at once, so the teacher sees it (docs/decisions.md "Timer: settings that stick, tap the time").
   const mins = new Map(l.widgets.filter(x => x.type === 'timer').map(x => [x.id, x.s.minutes]));
   const retimed = w.filter(x => x.type === 'timer' && timerMode(x) === 'down' && mins.has(x.id) && mins.get(x.id) !== x.s.minutes);
-  if (retimed.length) retimeTimers(c.id, retimed);
-  if (classState(c.id).layout_id === id) publishPins(c.id, w);
-  return { layout: getLayout(id) };
+  if (retimed.length) await retimeTimers(c.id, retimed);
+  if ((await classState(c.id)).layout_id === id) await publishPins(c.id, w);
+  return { layout: await getLayout(id) };
 }
 /** One tap: this layout is now the teacher's screen and the one students follow (its pinned widgets). */
-export function useLayout(u, c, id) {
-  const l = ownLayout(u, c, id); if (!l) return { error: 'notFound' };
-  tx(() => {
-    q.run('UPDATE dash_layouts SET used_at=? WHERE id=?', now(), id);
-    ensureClassRow(c.id);
-    q.run('UPDATE dash_class SET layout_id=? WHERE class_id=?', id, c.id);
-    publishPins(c.id, l.widgets);
+export async function useLayout(u, c, id) {
+  const l = await ownLayout(u, c, id); if (!l) return { error: 'notFound' };
+  await txa(async () => {
+    await qa.run('UPDATE dash_layouts SET used_at=? WHERE id=?', now(), id);
+    await ensureClassRow(c.id);
+    await qa.run('UPDATE dash_class SET layout_id=? WHERE class_id=?', id, c.id);
+    await publishPins(c.id, l.widgets);
   });
-  return { layout: getLayout(id) };
+  return { layout: await getLayout(id) };
 }
-export function deleteLayout(u, c, id) {
-  const l = ownLayout(u, c, id); if (!l) return { error: 'notFound' };
-  const list = layoutsOf(c.id, u.id);
+export async function deleteLayout(u, c, id) {
+  const l = await ownLayout(u, c, id); if (!l) return { error: 'notFound' };
+  const list = await layoutsOf(c.id, u.id);
   if (list.length <= 1) return { error: 'last' };
-  tx(() => {
-    q.run('DELETE FROM dash_layouts WHERE id=?', id);
-    if (classState(c.id).layout_id === id) { const next = list.find(x => x.id !== id); useLayout(u, c, next.id); }
+  await txa(async () => {
+    await qa.run('DELETE FROM dash_layouts WHERE id=?', id);
+    if ((await classState(c.id)).layout_id === id) { const next = list.find(x => x.id !== id); await useLayout(u, c, next.id); }
   });
   return { ok: true };
 }
@@ -809,64 +812,64 @@ export function templateWidgets(id, t) {
   return cleanWidgets(tpl.widgets(t).map(([type, [x, y, w, h], s = {}, pin = false]) => ({ id: `${type}${uid(6)}`, type, x, y, w, h, s, pin })), 'teacher');
 }
 /** One tap: a new layout from a ready-made one, named as the teacher typed (or the template's name). */
-export function createFromTemplate(u, c, id, { name, t } = {}) {
+export async function createFromTemplate(u, c, id, { name, t } = {}) {
   const tpl = layoutTemplate(id); if (!tpl || typeof t !== 'function') return { error: 'template' };
-  return createLayout(u, c, { name: cleanText(name, 40) || t(`dash.tpl.${tpl.id}.name`), widgets: templateWidgets(tpl.id, t), bg: tpl.bg });
+  return await createLayout(u, c, { name: cleanText(name, 40) || t(`dash.tpl.${tpl.id}.name`), widgets: templateWidgets(tpl.id, t), bg: tpl.bg });
 }
 /** A picture widget shows only one of this teacher's own pictures for this class (stage 3); any other id is dropped. */
-function ownPictures(widgets, u, c) {
-  for (const w of widgets) if (w.type === 'picture' && w.s.pic && !q.get("SELECT 1 FROM dash_pictures WHERE id=? AND owner_id=? AND class_id=? AND use='show'", w.s.pic, u.id, c.id)) w.s.pic = '';
+async function ownPictures(widgets, u, c) {
+  for (const w of widgets) if (w.type === 'picture' && w.s.pic && !(await qa.get("SELECT 1 FROM dash_pictures WHERE id=? AND owner_id=? AND class_id=? AND use='show'", w.s.pic, u.id, c.id))) w.s.pic = '';
   // A PDF widget shows only one of this teacher's own PDFs for this class (Class Board parity); any other id is dropped.
-  for (const w of widgets) if (w.type === 'pdf' && w.s.doc && !q.get("SELECT 1 FROM dash_pictures WHERE id=? AND owner_id=? AND class_id=? AND use='pdf'", w.s.doc, u.id, c.id)) w.s.doc = '';
+  for (const w of widgets) if (w.type === 'pdf' && w.s.doc && !(await qa.get("SELECT 1 FROM dash_pictures WHERE id=? AND owner_id=? AND class_id=? AND use='pdf'", w.s.doc, u.id, c.id))) w.s.doc = '';
   return widgets;
 }
 /** What students get from the teacher's layout: the pinned widgets only (a picture only once it has its description).
  *  pins_at moves only when the pins really changed, so students' screens redraw only then (stage 3: a teacher working a
  *  tool saves the layout often). */
-function publishPins(classId, widgets) {
+async function publishPins(classId, widgets) {
   const pins = JSON.stringify(widgets.filter(w => w.pin && !TEACHER_ONLY.includes(w.type) && !(w.type === 'picture' && !(w.s.pic && w.s.alt))).map(({ pin, ...w }) => w));
-  ensureClassRow(classId);
-  if (classState(classId).pins === pins) return;
-  q.run('UPDATE dash_class SET pins=?, pins_at=? WHERE class_id=?', pins, Math.max(now(), (classState(classId).pins_at || 0) + 1), classId);
+  await ensureClassRow(classId);
+  if ((await classState(classId)).pins === pins) return;
+  await qa.run('UPDATE dash_class SET pins=?, pins_at=? WHERE class_id=?', pins, Math.max(now(), ((await classState(classId)).pins_at || 0) + 1), classId);
 }
-export const pinsOf = classId => upgradeWidgets(known(migrateWidgets(json(classState(classId).pins, []))));
+export const pinsOf = async classId => upgradeWidgets(known(migrateWidgets(json((await classState(classId)).pins, []))));
 
 // ---------------------------------------------------------------- student screens
-export function studentState(classId, userId) {
-  const r = q.get('SELECT widgets, pins, bg FROM dash_students WHERE class_id=? AND user_id=?', classId, userId);
+export async function studentState(classId, userId) {
+  const r = await qa.get('SELECT widgets, pins, bg FROM dash_students WHERE class_id=? AND user_id=?', classId, userId);
   if (!r) return { widgets: [{ id: 'clock1', type: 'clock', x: 0, y: 0, w: 4, h: 2, s: cleanSettings(widgetType('clock')) }], pins: {}, bg: { kind: 'color', id: 'sky' }, fresh: true };
   // Where the student moved each pinned widget, at least that widget's smallest size now (an old stopwatch's box
   // grew when it became a timer).
-  const pins = json(r.pins, {}), types = new Map(pinsOf(classId).map(x => [x.id, widgetType(x.type)]));
+  const pins = json(r.pins, {}), types = new Map((await pinsOf(classId)).map(x => [x.id, widgetType(x.type)]));
   for (const [id, box] of Object.entries(pins)) { const type = types.get(id); if (type && box && typeof box === 'object' && (box.w < type.min[0] || box.h < type.min[1])) pins[id] = cleanBox(type, box); }
   return { widgets: known(migrateWidgets(json(r.widgets, []))), pins, bg: json(r.bg, DEFAULT_BG) };
 }
 /** A student saves their screen: their own widgets (types students may add), where they put the pinned ones (a place
  *  only: pinned widgets can't be removed or changed), and their background. */
-export function saveStudent(u, c, { widgets, pins, bg } = {}) {
-  const old = studentState(c.id, u.id);
+export async function saveStudent(u, c, { widgets, pins, bg } = {}) {
+  const old = await studentState(c.id, u.id);
   const w = widgets === undefined ? old.widgets : cleanWidgets(widgets, 'student');
   let p = old.pins;
   if (pins !== undefined) {
     p = {};
-    const current = new Map(pinsOf(c.id).map(x => [x.id, x]));
+    const current = new Map((await pinsOf(c.id)).map(x => [x.id, x]));
     for (const [id, box] of Object.entries(pins && typeof pins === 'object' ? pins : {}).slice(0, MAX_WIDGETS)) {
       const pin = current.get(id); if (!pin || !box || typeof box !== 'object') continue;
       p[id] = cleanBox(widgetType(pin.type), box);
     }
   }
-  const b = bg === undefined ? old.bg : cleanBg(bg, u, c.id);
-  q.run(`INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)
+  const b = bg === undefined ? old.bg : await cleanBg(bg, u, c.id);
+  await qa.run(`INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)
     ON CONFLICT(class_id, user_id) DO UPDATE SET widgets=excluded.widgets, pins=excluded.pins, bg=excluded.bg, updated_at=excluded.updated_at`,
   c.id, u.id, JSON.stringify(w), JSON.stringify(p), JSON.stringify(b), now());
-  return { state: studentState(c.id, u.id) };
+  return { state: await studentState(c.id, u.id) };
 }
 
 // ---------------------------------------------------------------- the school day
 export const FALLBACK_TZ = 'America/New_York';
 /** Today's date (YYYY-MM-DD) where the class's school is. */
-export function dayOf(c, t = now()) {
-  const tz = S.zoneOf(S.getSchool(c.school_id)) || FALLBACK_TZ;
+export async function dayOf(c, t = now()) {
+  const tz = S.zoneOf(await S.getSchool(c.school_id)) || FALLBACK_TZ;
   return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
 }
 
@@ -906,25 +909,25 @@ export function webAddress(v) {
   const s = String(v ?? '').trim();
   return cleanUrl(s && !/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(s) ? `https://${s}` : s);
 }
-export const linksOf = classId => q.all('SELECT id, url, title, created_at FROM dash_links WHERE class_id=? AND removed_at IS NULL ORDER BY created_at', classId);
-export const getLink = (classId, id) => q.get('SELECT * FROM dash_links WHERE id=? AND class_id=? AND removed_at IS NULL', String(id || ''), classId) || null;
-export function addLink(u, c, { url, title } = {}) {
+export const linksOf = async classId => await qa.all('SELECT id, url, title, created_at FROM dash_links WHERE class_id=? AND removed_at IS NULL ORDER BY created_at', classId);
+export const getLink = async (classId, id) => (await qa.get('SELECT * FROM dash_links WHERE id=? AND class_id=? AND removed_at IS NULL', String(id || ''), classId)) || null;
+export async function addLink(u, c, { url, title } = {}) {
   const href = cleanUrl(url); if (!href) return { error: 'url' };
   const name = cleanText(title, 60) || new URL(href).hostname;
   // The same address again is the link already on the list (also when the list is full).
-  const dup = linksOf(c.id).find(l => l.url === href); if (dup) return { link: dup };
-  if (linksOf(c.id).length >= MAX_LINKS) return { error: 'tooManyLinks' };
+  const dup = (await linksOf(c.id)).find(l => l.url === href); if (dup) return { link: dup };
+  if ((await linksOf(c.id)).length >= MAX_LINKS) return { error: 'tooManyLinks' };
   const id = uid(12);
-  q.run('INSERT INTO dash_links(id, class_id, url, title, added_by, created_at) VALUES (?,?,?,?,?,?)', id, c.id, href, name, u.id, now());
-  audit(u.id, 'dash.link_add', c.id, { link: id, host: new URL(href).hostname });
-  return { link: getLink(c.id, id) };
+  await qa.run('INSERT INTO dash_links(id, class_id, url, title, added_by, created_at) VALUES (?,?,?,?,?,?)', id, c.id, href, name, u.id, now());
+  await audit(u.id, 'dash.link_add', c.id, { link: id, host: new URL(href).hostname });
+  return { link: await getLink(c.id, id) };
 }
-export function removeLink(u, c, id) {
-  const l = getLink(c.id, id); if (!l) return { error: 'notFound' };
-  q.run('UPDATE dash_links SET removed_at=? WHERE id=?', now(), l.id);
+export async function removeLink(u, c, id) {
+  const l = await getLink(c.id, id); if (!l) return { error: 'notFound' };
+  await qa.run('UPDATE dash_links SET removed_at=? WHERE id=?', now(), l.id);
   // A pushed link that is no longer approved leaves the tray at once.
-  q.run("UPDATE dash_pushes SET ended_at=? WHERE class_id=? AND kind='link' AND ref=? AND ended_at IS NULL", now(), c.id, l.id);
-  audit(u.id, 'dash.link_remove', c.id, { link: l.id });
+  await qa.run("UPDATE dash_pushes SET ended_at=? WHERE class_id=? AND kind='link' AND ref=? AND ended_at IS NULL", now(), c.id, l.id);
+  await audit(u.id, 'dash.link_remove', c.id, { link: l.id });
   return { ok: true };
 }
 
@@ -932,45 +935,45 @@ export function removeLink(u, c, id) {
 export const PUSH_KINDS = ['game', 'live', 'lesson', 'link', 'tool', 'build'];
 export const MAX_PUSHES_A_DAY = 40;
 /** A game students of the class can open: live, and public, shared with the school, or shared with this class. */
-export function pushableGame(c, g) {
+export async function pushableGame(c, g) {
   if (!g || g.status !== 'published' || !g.published_version_id || g.hidden_reason) return false;
-  if (g.visibility === 'public') return games.publicReachesClass(g, c.id);
-  if (g.visibility === 'school') return games.legacySchool(g) ? games.publicReachesClass(g, c.id) : !!S.membership(c.school_id, g.owner_id);
-  if (g.visibility === 'class') return games.gameLiveInClass(g.id, c.id);
+  if (g.visibility === 'public') return await games.publicReachesClass(g, c.id);
+  if (g.visibility === 'school') return games.legacySchool(g) ? await games.publicReachesClass(g, c.id) : !!(await S.membership(c.school_id, g.owner_id));
+  if (g.visibility === 'class') return await games.gameLiveInClass(g.id, c.id);
   return false;
 }
 /** The class's open live room (hosted by its teacher): students only ever join, never host. */
 export const liveRoom = c => { const s = liveOn() ? openForClass(c.id) : null; return s && s.phase !== 'ended' ? { title: s.title, code: s.code } : null; };
 /** Lessons of the class open today, for the whole class: one assigned to some students is never pushed to every screen. */
-export const openLessons = c => L.classLessons(c.id).filter(cl => L.isOpen(cl) && !cl.picked).map(cl => ({ id: cl.id, title: cl.title }));
+export const openLessons = async c => (await L.classLessons(c.id)).filter(cl => L.isOpen(cl) && !cl.picked).map(cl => ({ id: cl.id, title: cl.title }));
 
 /** What the teacher can send right now: games (search), the open live room, open lessons, approved links. */
-export function pushOptions(u, c, text = '') {
+export async function pushOptions(u, c, text = '') {
   const found = String(text || '').trim()
-    ? games.search(u, { text, limit: 30 })
-    : [...games.classGames(c.id, { limit: 12 }), ...games.listVisible(u, { official: true, limit: 24 })];
+    ? await games.search(u, { text, limit: 30 })
+    : [...(await games.classGames(c.id, { limit: 12 })), ...(await games.listVisible(u, { official: true, limit: 24 }))];
   const seen = new Set(), list = [];
-  for (const g of found) { if (seen.has(g.id) || !pushableGame(c, g)) continue; seen.add(g.id); list.push({ id: g.id, title: g.title, icon: g.icon }); if (list.length >= 12) break; }
-  return { games: list, live: liveRoom(c), lessons: openLessons(c), links: linksOf(c.id) };
+  for (const g of found) { if (seen.has(g.id) || !(await pushableGame(c, g))) continue; seen.add(g.id); list.push({ id: g.id, title: g.title, icon: g.icon }); if (list.length >= 12) break; }
+  return { games: list, live: liveRoom(c), lessons: await openLessons(c), links: await linksOf(c.id) };
 }
-export function push(u, c, { kind, ref, state, build } = {}) {
+export async function push(u, c, { kind, ref, state, build } = {}) {
   if (!PUSH_KINDS.includes(kind)) return { error: 'kind' };
-  const day = dayOf(c);
-  if (q.get('SELECT COUNT(*) n FROM dash_pushes WHERE class_id=? AND day=?', c.id, day).n >= MAX_PUSHES_A_DAY) return { error: 'tooManyPushes' };
+  const day = await dayOf(c);
+  if ((await qa.get('SELECT COUNT(*) n FROM dash_pushes WHERE class_id=? AND day=?', c.id, day)).n >= MAX_PUSHES_A_DAY) return { error: 'tooManyPushes' };
   let title, data = {}, r = String(ref || '');
-  if (kind === 'game') { const g = games.getGame(r); if (!pushableGame(c, g)) return { error: 'game' }; title = g.title; }
+  if (kind === 'game') { const g = await games.getGame(r); if (!(await pushableGame(c, g))) return { error: 'game' }; title = g.title; }
   else if (kind === 'live') { const room = liveRoom(c); if (!room) return { error: 'noLive' }; title = room.title; r = room.code; }
-  else if (kind === 'lesson') { const cl = openLessons(c).find(x => x.id === r); if (!cl) return { error: 'lesson' }; title = cl.title; }
+  else if (kind === 'lesson') { const cl = (await openLessons(c)).find(x => x.id === r); if (!cl) return { error: 'lesson' }; title = cl.title; }
   else if (kind === 'tool') {
     // Stage 3: one of this teacher's teaching tools, as it is on their screen now (state as sent, rebuilt from the tool's
     // spec). Each student opens their own copy; nothing a student does with it comes back.
-    const w = teacherWidget(u, c, r, TOOL_IDS); if (!w) return { error: 'tool' };
+    const w = await teacherWidget(u, c, r, TOOL_IDS); if (!w) return { error: 'tool' };
     data = { type: w.type, state: cleanToolState(w.type, state === undefined ? w.s.state : state) };
     title = w.type;
   } else if (kind === 'build') {
     // "Build it": a set of targets for one of this teacher's maths tools (a mode of it), built from the tool as it is on
     // their screen (base, rebuilt from the mode's spec), with the teacher's instruction (cleaned, no links or markup).
-    const w = teacherWidget(u, c, r, TOOL_IDS); if (!w) return { error: 'tool' };
+    const w = await teacherWidget(u, c, r, TOOL_IDS); if (!w) return { error: 'tool' };
     const b = build && typeof build === 'object' ? build : {};
     const mode = String(b.mode || w.type);
     if (!B.BUILD[mode] || (mode !== w.type && !(TOOL_MODES[w.type] || []).includes(mode))) return { error: 'buildTool' };
@@ -979,46 +982,56 @@ export function push(u, c, { kind, ref, state, build } = {}) {
     if (!targets.length) return { error: 'buildTargets' };
     data = { type: w.type, mode, base, targets, say: cleanText(b.say, 120) };
     title = w.type;
-  } else { const l = getLink(c.id, r); if (!l) return { error: 'link' }; title = l.title; }
+  } else { const l = await getLink(c.id, r); if (!l) return { error: 'link' }; title = l.title; }
   const id = uid(12);
-  tx(() => {
+  await txa(async () => {
     // Older days' pushes are only history nobody reads: keep two weeks.
-    q.run('DELETE FROM dash_push_hidden WHERE push_id IN (SELECT id FROM dash_pushes WHERE class_id=? AND created_at<?)', c.id, now() - 14 * 86400e3);
-    q.run('DELETE FROM dash_builds WHERE class_id=? AND (at<? OR push_id IN (SELECT id FROM dash_pushes WHERE class_id=? AND created_at<?))', c.id, now() - 14 * 86400e3, c.id, now() - 14 * 86400e3);
-    q.run('DELETE FROM dash_pushes WHERE class_id=? AND created_at<?', c.id, now() - 14 * 86400e3);
-    q.run('INSERT INTO dash_pushes(id, class_id, day, kind, ref, title, by_id, created_at, data) VALUES (?,?,?,?,?,?,?,?,?)', id, c.id, day, kind, r, cleanText(title, 80) || '…', u.id, now(), JSON.stringify(data));
+    await qa.run('DELETE FROM dash_push_hidden WHERE push_id IN (SELECT id FROM dash_pushes WHERE class_id=? AND created_at<?)', c.id, now() - 14 * 86400e3);
+    await qa.run('DELETE FROM dash_builds WHERE class_id=? AND (at<? OR push_id IN (SELECT id FROM dash_pushes WHERE class_id=? AND created_at<?))', c.id, now() - 14 * 86400e3, c.id, now() - 14 * 86400e3);
+    await qa.run('DELETE FROM dash_pushes WHERE class_id=? AND created_at<?', c.id, now() - 14 * 86400e3);
+    await qa.run('INSERT INTO dash_pushes(id, class_id, day, kind, ref, title, by_id, created_at, data) VALUES (?,?,?,?,?,?,?,?,?)', id, c.id, day, kind, r, cleanText(title, 80) || '…', u.id, now(), JSON.stringify(data));
   });
-  audit(u.id, 'dash.push', c.id, { push: id, kind });
+  await audit(u.id, 'dash.push', c.id, { push: id, kind });
   return { push: id };
 }
-export function endPush(u, c, id) {
+export async function endPush(u, c, id) {
   // A quick check's push is the check: ending it in "Sent today" ends the check too (else its answer card stayed on every
   // student screen, still taking answers, with nothing left in the tray or the teacher's sent list to end it from).
-  const p = q.get('SELECT kind, ref FROM dash_pushes WHERE id=? AND class_id=? AND ended_at IS NULL', String(id || ''), c.id);
+  const p = await qa.get('SELECT kind, ref FROM dash_pushes WHERE id=? AND class_id=? AND ended_at IS NULL', String(id || ''), c.id);
   if (!p) return { error: 'notFound' };
-  q.run('UPDATE dash_pushes SET ended_at=? WHERE id=? AND class_id=? AND ended_at IS NULL', now(), String(id || ''), c.id);
-  if (p.kind === 'check') endCheckRow(c, p.ref);
+  await qa.run('UPDATE dash_pushes SET ended_at=? WHERE id=? AND class_id=? AND ended_at IS NULL', now(), String(id || ''), c.id);
+  if (p.kind === 'check') await endCheckRow(c, p.ref);
   return { ok: true };
 }
 /** Where a push opens, for a student of the class. A live push whose room has closed (or changed) has nowhere to go. */
-export function pushHref(c, p) {
-  if (p.kind === 'game') { const g = games.getGame(p.ref); return pushableGame(c, g) ? `/play/${g.slug}` : null; }
+export async function pushHref(c, p) {
+  if (p.kind === 'game') { const g = await games.getGame(p.ref); return (await pushableGame(c, g)) ? `/play/${g.slug}` : null; }
   if (p.kind === 'live') { const room = liveRoom(c); return room && room.code === p.ref ? `/join#${p.ref}` : null; }
-  if (p.kind === 'lesson') return openLessons(c).some(x => x.id === p.ref) ? `/class/${c.id}/lessons/${p.ref}` : null;
-  if (p.kind === 'link') return getLink(c.id, p.ref) ? `/class/${c.id}/dashboard/link/${p.ref}` : null;
+  if (p.kind === 'lesson') return (await openLessons(c)).some(x => x.id === p.ref) ? `/class/${c.id}/lessons/${p.ref}` : null;
+  if (p.kind === 'link') return (await getLink(c.id, p.ref)) ? `/class/${c.id}/dashboard/link/${p.ref}` : null;
   // A teaching tool opens on the dashboard itself, as the student's own copy.
   if (p.kind === 'tool') return `#tool-${p.id}`;
   if (p.kind === 'build') return `#build-${p.id}`;
   // A quick check opens on the dashboard itself while it is open.
-  if (p.kind === 'check') return q.get('SELECT 1 FROM dash_checks WHERE id=? AND class_id=? AND ended_at IS NULL', p.ref, c.id) ? `#check-${p.ref}` : null;
+  if (p.kind === 'check') return (await qa.get('SELECT 1 FROM dash_checks WHERE id=? AND class_id=? AND ended_at IS NULL', p.ref, c.id)) ? `#check-${p.ref}` : null;
   return null;
 }
 /** Today's pushes still on (the tray), newest first, each with where it opens. Ones with nowhere to go are left out. */
-export function todaysPushes(c, userId = null) {
-  const hidden = userId ? new Set(q.all('SELECT h.push_id FROM dash_push_hidden h JOIN dash_pushes p ON p.id=h.push_id WHERE p.class_id=? AND h.user_id=?', c.id, userId).map(r => r.push_id)) : new Set();
-  return q.all('SELECT id, kind, ref, title, created_at, data FROM dash_pushes WHERE class_id=? AND day=? AND ended_at IS NULL ORDER BY created_at DESC, rowid DESC', c.id, dayOf(c))
-    .map(p => ({ id: p.id, kind: p.kind, title: p.kind === 'tool' || p.kind === 'build' ? '' : p.title, at: p.created_at, href: pushHref(c, p), hidden: hidden.has(p.id),
-      ...(p.kind === 'tool' ? { tool: toolOfPush(p) } : {}), ...(p.kind === 'build' ? { build: buildOfPush(p, userId) } : {}) }))
+export async function todaysPushes(c, userId = null) {
+  const hidden = userId ? new Set((await qa.all('SELECT h.push_id FROM dash_push_hidden h JOIN dash_pushes p ON p.id=h.push_id WHERE p.class_id=? AND h.user_id=?', c.id, userId)).map(r => r.push_id)) : new Set();
+  return (await Promise.all(
+    (await qa.all('SELECT id, kind, ref, title, created_at, data FROM dash_pushes WHERE class_id=? AND day=? AND ended_at IS NULL ORDER BY created_at DESC, rowid DESC', c.id, await dayOf(c)))
+      .map(async p => ({
+      id: p.id,
+      kind: p.kind,
+      title: p.kind === 'tool' || p.kind === 'build' ? '' : p.title,
+      at: p.created_at,
+      href: await pushHref(c, p),
+      hidden: hidden.has(p.id),
+      ...(p.kind === 'tool' ? { tool: toolOfPush(p) } : {}),
+      ...(p.kind === 'build' ? { build: await buildOfPush(p, userId) } : {})
+    }))
+  ))
     .filter(p => p.href);
 }
 
@@ -1029,36 +1042,36 @@ export function todaysPushes(c, userId = null) {
 // is never stored. The teacher sees each student (Oomba name) with how many are done and right; a student only their
 // own; the projector never shows names. Never sent to an AI.
 /** A build push as the tray gets it: the set, and for a student their own results ({ i, right, tries }). */
-function buildOfPush(p, userId) {
+async function buildOfPush(p, userId) {
   const d = json(p.data, {});
-  const mine = userId ? q.all('SELECT item AS i, ok, tries FROM dash_builds WHERE push_id=? AND user_id=? ORDER BY item', p.id, userId).map(r => ({ i: r.i, right: !!r.ok, tries: r.tries })) : undefined;
+  const mine = userId ? (await qa.all('SELECT item AS i, ok, tries FROM dash_builds WHERE push_id=? AND user_id=? ORDER BY item', p.id, userId)).map(r => ({ i: r.i, right: !!r.ok, tries: r.tries })) : undefined;
   return { type: d.type, mode: d.mode, base: d.base, targets: d.targets || [], say: d.say || '', ...(mine ? { mine } : {}) };
 }
 /** Today's open build push of the class, or null. */
-const openBuild = (c, id) => q.get("SELECT * FROM dash_pushes WHERE id=? AND class_id=? AND kind='build' AND day=? AND ended_at IS NULL", String(id || ''), c.id, dayOf(c)) || null;
+const openBuild = async (c, id) => (await qa.get("SELECT * FROM dash_pushes WHERE id=? AND class_id=? AND kind='build' AND day=? AND ended_at IS NULL", String(id || ''), c.id, await dayOf(c))) || null;
 /** A student checks what they built for target `item`. -> { right } | { error } */
-export function buildCheck(u, c, id, { item, state } = {}) {
-  const p = openBuild(c, id); if (!p) return { error: 'buildClosed' };
+export async function buildCheck(u, c, id, { item, state } = {}) {
+  const p = await openBuild(c, id); if (!p) return { error: 'buildClosed' };
   const d = json(p.data, {}), i = Number(item), list = d.targets || [];
   if (!Number.isInteger(i) || i < 0 || i >= list.length || !B.BUILD[d.mode]) return { error: 'buildItem' };
   const st = cleanToolState(d.mode, state, { student: true });
   const right = st ? !!B.checkBuild(d.mode, st, list[i], d.base || {}).ok : false;
-  q.run(`INSERT INTO dash_builds(push_id, class_id, user_id, item, ok, tries, at) VALUES (?,?,?,?,?,1,?)
+  await qa.run(`INSERT INTO dash_builds(push_id, class_id, user_id, item, ok, tries, at) VALUES (?,?,?,?,?,1,?)
     ON CONFLICT(push_id, user_id, item) DO UPDATE SET ok=MAX(ok, excluded.ok), tries=MIN(tries + 1, 999), at=excluded.at`, p.id, c.id, u.id, i, right ? 1 : 0, now());
   return { right };
 }
 /** A student: their own results on a set (today's, open or ended). -> { mine } */
-export function buildMine(c, id, userId) {
-  const p = q.get("SELECT id FROM dash_pushes WHERE id=? AND class_id=? AND kind='build'", String(id || ''), c.id); if (!p) return { error: 'notFound' };
-  return { mine: q.all('SELECT item AS i, ok, tries FROM dash_builds WHERE push_id=? AND user_id=? ORDER BY item', p.id, userId).map(r => ({ i: r.i, right: !!r.ok, tries: r.tries })) };
+export async function buildMine(c, id, userId) {
+  const p = await qa.get("SELECT id FROM dash_pushes WHERE id=? AND class_id=? AND kind='build'", String(id || ''), c.id); if (!p) return { error: 'notFound' };
+  return { mine: (await qa.all('SELECT item AS i, ok, tries FROM dash_builds WHERE push_id=? AND user_id=? ORDER BY item', p.id, userId)).map(r => ({ i: r.i, right: !!r.ok, tries: r.tries })) };
 }
 /** The teacher: each current student with how many targets they have done and got right, and which they have not got
  *  right yet (by index); and per target, how many got it right and how many tried. -> { targets, students, items } */
-export function buildProgress(c, id) {
-  const p = q.get("SELECT * FROM dash_pushes WHERE id=? AND class_id=? AND kind='build'", String(id || ''), c.id); if (!p) return { error: 'notFound' };
+export async function buildProgress(c, id) {
+  const p = await qa.get("SELECT * FROM dash_pushes WHERE id=? AND class_id=? AND kind='build'", String(id || ''), c.id); if (!p) return { error: 'notFound' };
   const d = json(p.data, {}), n = (d.targets || []).length;
-  const kids = studentsOf(c), rows = new Map(kids.map(k => [k.id, []]));
-  for (const r of q.all('SELECT user_id, item, ok FROM dash_builds WHERE push_id=?', p.id)) if (rows.has(r.user_id) && r.item < n) rows.get(r.user_id).push(r);
+  const kids = await studentsOf(c), rows = new Map(kids.map(k => [k.id, []]));
+  for (const r of await qa.all('SELECT user_id, item, ok FROM dash_builds WHERE push_id=?', p.id)) if (rows.has(r.user_id) && r.item < n) rows.get(r.user_id).push(r);
   const items = Array.from({ length: n }, () => ({ right: 0, tried: 0 }));
   const students = kids.map(k => {
     const rs = rows.get(k.id);
@@ -1074,46 +1087,46 @@ function toolOfPush(p) {
   return d && typeof d === 'object' && MODE_HOME[d.type] ? moveToolState(d.type, d.state) : d;
 }
 /** A student hides a push from their banner (or brings it back). It stays in their tray either way. */
-export function hidePush(u, c, id, hidden = true) {
-  const p = q.get('SELECT id FROM dash_pushes WHERE id=? AND class_id=?', String(id || ''), c.id); if (!p) return { error: 'notFound' };
-  if (hidden) q.run('INSERT OR IGNORE INTO dash_push_hidden(push_id, user_id, at) VALUES (?,?,?)', p.id, u.id, now());
-  else q.run('DELETE FROM dash_push_hidden WHERE push_id=? AND user_id=?', p.id, u.id);
+export async function hidePush(u, c, id, hidden = true) {
+  const p = await qa.get('SELECT id FROM dash_pushes WHERE id=? AND class_id=?', String(id || ''), c.id); if (!p) return { error: 'notFound' };
+  if (hidden) await qa.run('INSERT OR IGNORE INTO dash_push_hidden(push_id, user_id, at) VALUES (?,?,?)', p.id, u.id, now());
+  else await qa.run('DELETE FROM dash_push_hidden WHERE push_id=? AND user_id=?', p.id, u.id);
   return { ok: true };
 }
 
 // ---------------------------------------------------------------- Eyes up
 /** How long Eyes up stays on if nobody ends it. */
 export const EYES_MS = 3 * 60e3;
-export function setEyes(u, c, on) {
-  ensureClassRow(c.id);
+export async function setEyes(u, c, on) {
+  await ensureClassRow(c.id);
   const t = now();
-  q.run('UPDATE dash_class SET eyes_until=?, eyes_by=?, eyes_at=? WHERE class_id=?', on ? t + EYES_MS : 0, u.id, t, c.id);
-  if (on) audit(u.id, 'dash.eyes', c.id, {});
-  return { eyes: eyesOf(c.id, t) };
+  await qa.run('UPDATE dash_class SET eyes_until=?, eyes_by=?, eyes_at=? WHERE class_id=?', on ? t + EYES_MS : 0, u.id, t, c.id);
+  if (on) await audit(u.id, 'dash.eyes', c.id, {});
+  return { eyes: await eyesOf(c.id, t) };
 }
-export const eyesOf = (classId, t = now()) => { const st = classState(classId); return st.eyes_until > t ? { until: st.eyes_until } : null; };
+export const eyesOf = async (classId, t = now()) => { const st = await classState(classId); return st.eyes_until > t ? { until: st.eyes_until } : null; };
 
 /** What a dashboard checks every few seconds: Eyes up, today's pushes, when the pinned widgets last changed, and (stage
  *  2) the server's clock, the teacher's timers, the help queue, quick checks and the weather. A student gets only what
  *  is theirs: their own place in the help queue and their own answers, never anyone else's. */
 export async function liveState(c, u, role) {
-  const st = classState(c.id), t = now();
+  const st = await classState(c.id), t = now();
   const teacher = role === 'teacher';
   const pins = known(migrateWidgets(json(st.pins, [])));
-  const shown = teacher ? [...((currentLayout(u, c) || {}).widgets || []), ...pins] : pins;
+  const shown = teacher ? [...(((await currentLayout(u, c)) || {}).widgets || []), ...pins] : pins;
   const timers = json(st.timers, {});
   const pinnedTimers = new Set(pins.filter(w => TIMER_TYPES.includes(w.type)).map(w => w.id));
   const weather = {};
   for (const w of shown) if (w.type === 'weather' && w.s && w.s.place) weather[placeKey(w.s.place)] = weatherFor(w.s.place, t);
   return {
-    eyes: eyesOf(c.id, t), pushes: todaysPushes(c, teacher ? null : u.id), pinsAt: st.pins_at, day: dayOf(c), now: t,
+    eyes: await eyesOf(c.id, t), pushes: await todaysPushes(c, teacher ? null : u.id), pinsAt: st.pins_at, day: await dayOf(c), now: t,
     timers: teacher ? timers : Object.fromEntries(Object.entries(timers).filter(([id]) => pinnedTimers.has(id))),
-    help: teacher ? { queue: helpQueue(c) } : { mine: helpMine(c, u.id) },
-    checks: checksFor(c, u, role),
+    help: teacher ? { queue: await helpQueue(c) } : { mine: await helpMine(c, u.id) },
+    checks: await checksFor(c, u, role),
     weather,
     agenda: await agendaFor(c, shown, t),
-    ...(teacher ? { size: studentsOf(c).length } : {}),
-    ...stage5Live(c, u, role, shown),
+    ...(teacher ? { size: (await studentsOf(c)).length } : {}),
+    ...(await stage5Live(c, u, role, shown)),
   };
 }
 
@@ -1121,7 +1134,7 @@ export async function liveState(c, u, role) {
 async function agendaFor(c, shown, t) {
   const out = {}, list = shown.filter(w => w.type === 'schedule' && w.s && w.s.cal);
   if (!list.length) return out;
-  const tz = S.zoneOf(S.getSchool(c.school_id)) || FALLBACK_TZ, day = dayOf(c, t);
+  const tz = S.zoneOf(await S.getSchool(c.school_id)) || FALLBACK_TZ, day = await dayOf(c, t);
   for (const w of list) out[w.id] = await feedDay(c, w.s.cal, day, tz, cleanUrl, t);
   return out;
 }
@@ -1129,10 +1142,10 @@ async function agendaFor(c, shown, t) {
 // ================================================================ stage 2: everyday widgets
 /** The class's active students as everyone in class sees them: their Oomba name (display name), never the roster
  *  (real) name. Used by the picker, the help queue and who answered a check. */
-export const studentsOf = c => S.roster(c.id).filter(r => r.role === 'student').map(r => ({ id: r.id, name: r.display_name }));
+export const studentsOf = async c => (await S.roster(c.id)).filter(r => r.role === 'student').map(r => ({ id: r.id, name: r.display_name }));
 /** One of this teacher's widgets (any of their layouts for the class) of one of these types. */
-function teacherWidget(u, c, wid, types) {
-  for (const l of layoutsOf(c.id, u.id)) { const w = l.widgets.find(x => x.id === String(wid || '')); if (w && types.includes(w.type)) return w; }
+async function teacherWidget(u, c, wid, types) {
+  for (const l of await layoutsOf(c.id, u.id)) { const w = l.widgets.find(x => x.id === String(wid || '')); if (w && types.includes(w.type)) return w; }
   return null;
 }
 
@@ -1145,11 +1158,11 @@ export const MAX_TIMER_MS = 3 * 3600e3;
 /** A timer's state mode for its widget: 'down' (timer mode) or 'up' (stopwatch mode). */
 export const timerMode = w => (w.type === 'stopwatch' || (w.s && w.s.mode === 'stopwatch') ? 'up' : 'down');
 /** Forget these timers' runs (a timer switched mode). */
-function dropTimers(classId, ids) {
-  const all = json(classState(classId).timers, {});
+async function dropTimers(classId, ids) {
+  const all = json((await classState(classId)).timers, {});
   if (!ids.some(id => Object.hasOwn(all, id))) return;
   for (const id of ids) delete all[id];
-  q.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify(all), classId);
+  await qa.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify(all), classId);
 }
 /** A countdown given a new length: back to full, still counting if it was (a finished one stops); m: the Starting
  *  minutes it now follows (the same as public/js/dash-widgets.js retime). */
@@ -1158,15 +1171,15 @@ export function retime(st, ms, t, m) {
   return { ...st, dur: ms, base: 0, start: going ? t : 0, on: going, m };
 }
 /** These countdowns' runs take their widget's new Starting minutes (only ones that have a run: others start from it). */
-function retimeTimers(classId, widgets, t = now()) {
-  const all = json(classState(classId).timers, {});
+async function retimeTimers(classId, widgets, t = now()) {
+  const all = json((await classState(classId)).timers, {});
   let n = 0;
   for (const w of widgets) {
     const cur = all[w.id]; if (!cur || cur.mode !== 'down') continue;
     const m = w.s.minutes || 5;
     all[w.id] = retime(cur, Math.min(MAX_TIMER_MS, m * 60e3), t, m); n++;
   }
-  if (n) q.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify(all), classId);
+  if (n) await qa.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify(all), classId);
 }
 /** What a timer shows at server time t: { elapsed, left (countdowns), done }. */
 export function timerView(st, t = now()) {
@@ -1175,9 +1188,9 @@ export function timerView(st, t = now()) {
   const left = Math.max(0, st.dur - elapsed);
   return { elapsed: Math.min(elapsed, st.dur), left, done: left === 0 };
 }
-export function timerAction(u, c, wid, { action, ms, run } = {}, t = now()) {
-  const w = teacherWidget(u, c, wid, TIMER_TYPES); if (!w) return { error: 'notFound' };
-  const all = json(classState(c.id).timers, {});
+export async function timerAction(u, c, wid, { action, ms, run } = {}, t = now()) {
+  const w = await teacherWidget(u, c, wid, TIMER_TYPES); if (!w) return { error: 'notFound' };
+  const all = json((await classState(c.id)).timers, {});
   const down = timerMode(w) === 'down';
   // A run of the other mode (the widget was switched) is never carried over: it starts from nothing.
   const cur = all[w.id] && all[w.id].mode === (down ? 'down' : 'up') ? all[w.id] : { mode: down ? 'down' : 'up', dur: down ? (w.s.minutes || 5) * 60e3 : 0, base: 0, start: 0, on: false };
@@ -1194,26 +1207,26 @@ export function timerAction(u, c, wid, { action, ms, run } = {}, t = now()) {
   // The Starting minutes this run follows: a screen that has newer minutes shows them before the server has them.
   if (down) cur.m = w.s.minutes || 5;
   // Keep only timers whose widget is still on one of the class's layouts.
-  const ids = new Set(q.all('SELECT widgets FROM dash_layouts WHERE class_id=?', c.id).flatMap(r => json(r.widgets, []).map(x => x.id)));
+  const ids = new Set((await qa.all('SELECT widgets FROM dash_layouts WHERE class_id=?', c.id)).flatMap(r => json(r.widgets, []).map(x => x.id)));
   const next = Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id) && id !== w.id));
   next[w.id] = cur;
-  ensureClassRow(c.id);
-  q.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify(next), c.id);
+  await ensureClassRow(c.id);
+  await qa.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify(next), c.id);
   return { timer: cur, now: t };
 }
 
 // ---------------------------------------------------------------- the random student picker (teacher only)
-function pickerState(c) {
-  const p = json(classState(c.id).picker, {});
-  return p && p.day === dayOf(c) ? { picked: [], away: [], last: null, ...p } : { day: dayOf(c), picked: [], away: [], last: null };
+async function pickerState(c) {
+  const p = json((await classState(c.id)).picker, {});
+  return p && p.day === (await dayOf(c)) ? { picked: [], away: [], last: null, ...p } : { day: await dayOf(c), picked: [], away: [], last: null };
 }
 /** The class's students (their Oomba names), who was picked this round and who is away today. */
-export function pickerView(c) {
-  const p = pickerState(c), kids = studentsOf(c), here = new Set(kids.map(k => k.id));
+export async function pickerView(c) {
+  const p = await pickerState(c), kids = await studentsOf(c), here = new Set(kids.map(k => k.id));
   return { students: kids, picked: p.picked.filter(id => here.has(id)), away: p.away.filter(id => here.has(id)) };
 }
-export function pickerAction(u, c, { action, user, on = true, norepeat = true } = {}) {
-  const p = pickerState(c), kids = studentsOf(c);
+export async function pickerAction(u, c, { action, user, on = true, norepeat = true } = {}) {
+  const p = await pickerState(c), kids = await studentsOf(c);
   let pick = null;
   if (action === 'pick') {
     const away = new Set(p.away);
@@ -1234,49 +1247,49 @@ export function pickerAction(u, c, { action, user, on = true, norepeat = true } 
     p.away = p.away.filter(id => id !== k.id); if (on) p.away.push(k.id);
   } else if (action === 'reset') { p.picked = []; p.last = null; }
   else return { error: 'kind' };
-  ensureClassRow(c.id);
-  q.run('UPDATE dash_class SET picker=? WHERE class_id=?', JSON.stringify(p), c.id);
-  return { ...pickerView(c), ...(pick ? { pick } : {}) };
+  await ensureClassRow(c.id);
+  await qa.run('UPDATE dash_class SET picker=? WHERE class_id=?', JSON.stringify(p), c.id);
+  return { ...(await pickerView(c)), ...(pick ? { pick } : {}) };
 }
 
 // ---------------------------------------------------------------- the help queue
 // Students tap "I need help" or "I'm done" (fixed buttons, no text). The teacher sees the queue in order; a student
 // sees only their own place. Today only.
 export const HELP_KINDS = ['help', 'done'];
-export function helpQueue(c) {
-  return q.all(`SELECT h.user_id id, u.display_name name, h.kind, h.at FROM dash_help h JOIN users u ON u.id=h.user_id
+export async function helpQueue(c) {
+  return await qa.all(`SELECT h.user_id id, u.display_name name, h.kind, h.at FROM dash_help h JOIN users u ON u.id=h.user_id
     JOIN class_members m ON m.class_id=h.class_id AND m.user_id=h.user_id AND m.status='active' AND m.role='student'
-    WHERE h.class_id=? AND h.day=? ORDER BY h.at, h.rowid`, c.id, dayOf(c));
+    WHERE h.class_id=? AND h.day=? ORDER BY h.at, h.rowid`, c.id, await dayOf(c));
 }
-export function helpMine(c, userId) {
-  const list = helpQueue(c), me = list.find(x => x.id === userId);
+export async function helpMine(c, userId) {
+  const list = await helpQueue(c), me = list.find(x => x.id === userId);
   if (!me) return null;
   return { kind: me.kind, ...(me.kind === 'help' ? { place: list.filter(x => x.kind === 'help').findIndex(x => x.id === userId) + 1 } : {}) };
 }
-export function helpAsk(u, c, kind) {
-  if (kind === 'cancel') { q.run('DELETE FROM dash_help WHERE class_id=? AND user_id=?', c.id, u.id); return { mine: null }; }
+export async function helpAsk(u, c, kind) {
+  if (kind === 'cancel') { await qa.run('DELETE FROM dash_help WHERE class_id=? AND user_id=?', c.id, u.id); return { mine: null }; }
   if (!HELP_KINDS.includes(kind)) return { error: 'kind' };
-  const day = dayOf(c), old = q.get('SELECT kind, day FROM dash_help WHERE class_id=? AND user_id=?', c.id, u.id);
+  const day = await dayOf(c), old = await qa.get('SELECT kind, day FROM dash_help WHERE class_id=? AND user_id=?', c.id, u.id);
   if (!(old && old.kind === kind && old.day === day)) {
-    q.run(`INSERT INTO dash_help(class_id, user_id, kind, day, at) VALUES (?,?,?,?,?) ON CONFLICT(class_id, user_id) DO UPDATE SET kind=excluded.kind, day=excluded.day, at=excluded.at`, c.id, u.id, kind, day, now());
+    await qa.run(`INSERT INTO dash_help(class_id, user_id, kind, day, at) VALUES (?,?,?,?,?) ON CONFLICT(class_id, user_id) DO UPDATE SET kind=excluded.kind, day=excluded.day, at=excluded.at`, c.id, u.id, kind, day, now());
   }
-  return { mine: helpMine(c, u.id) };
+  return { mine: await helpMine(c, u.id) };
 }
 /** The teacher: next (the first who needs help leaves the queue), remove one, or clear (help, done or both). */
-export function helpTeacher(u, c, { action, user, kind } = {}) {
-  const day = dayOf(c);
+export async function helpTeacher(u, c, { action, user, kind } = {}) {
+  const day = await dayOf(c);
   if (action === 'next') {
-    const first = helpQueue(c).find(x => x.kind === 'help');
-    if (first) q.run('DELETE FROM dash_help WHERE class_id=? AND user_id=?', c.id, first.id);
-    return { served: first ? { id: first.id, name: first.name } : null, queue: helpQueue(c) };
+    const first = (await helpQueue(c)).find(x => x.kind === 'help');
+    if (first) await qa.run('DELETE FROM dash_help WHERE class_id=? AND user_id=?', c.id, first.id);
+    return { served: first ? { id: first.id, name: first.name } : null, queue: await helpQueue(c) };
   }
-  if (action === 'remove') q.run('DELETE FROM dash_help WHERE class_id=? AND user_id=?', c.id, String(user || ''));
+  if (action === 'remove') await qa.run('DELETE FROM dash_help WHERE class_id=? AND user_id=?', c.id, String(user || ''));
   else if (action === 'clear') {
-    if (HELP_KINDS.includes(kind)) q.run('DELETE FROM dash_help WHERE class_id=? AND kind=?', c.id, kind);
-    else q.run('DELETE FROM dash_help WHERE class_id=?', c.id);
+    if (HELP_KINDS.includes(kind)) await qa.run('DELETE FROM dash_help WHERE class_id=? AND kind=?', c.id, kind);
+    else await qa.run('DELETE FROM dash_help WHERE class_id=?', c.id);
   } else return { error: 'kind' };
-  q.run('DELETE FROM dash_help WHERE class_id=? AND day<>?', c.id, day);
-  return { queue: helpQueue(c) };
+  await qa.run('DELETE FROM dash_help WHERE class_id=? AND day<>?', c.id, day);
+  return { queue: await helpQueue(c) };
 }
 
 // ---------------------------------------------------------------- quick checks (broadcast)
@@ -1288,74 +1301,92 @@ export const CHECK_KINDS = ['thumbs', 'fist', 'choice', 'scale'];
 export const MAX_OPTIONS = 6;
 const choicesOf = ch => (ch.kind === 'thumbs' ? 3 : ch.kind === 'fist' ? 6 : ch.kind === 'scale' ? 5 : ch.options.length);
 const readCheck = r => (r ? { ...r, options: json(r.options, []) } : null);
-const getCheck = (c, id) => readCheck(q.get('SELECT * FROM dash_checks WHERE id=? AND class_id=?', String(id || ''), c.id));
+const getCheck = async (c, id) => readCheck(await qa.get('SELECT * FROM dash_checks WHERE id=? AND class_id=?', String(id || ''), c.id));
 /** Unsaved checks from earlier days (and their answers) are gone. */
-function dropOldChecks(c) {
-  const day = dayOf(c);
-  q.run('DELETE FROM dash_answers WHERE check_id IN (SELECT id FROM dash_checks WHERE class_id=? AND day<>? AND saved_at IS NULL)', c.id, day);
-  q.run('DELETE FROM dash_checks WHERE class_id=? AND day<>? AND saved_at IS NULL', c.id, day);
+async function dropOldChecks(c) {
+  const day = await dayOf(c);
+  await qa.run('DELETE FROM dash_answers WHERE check_id IN (SELECT id FROM dash_checks WHERE class_id=? AND day<>? AND saved_at IS NULL)', c.id, day);
+  await qa.run('DELETE FROM dash_checks WHERE class_id=? AND day<>? AND saved_at IS NULL', c.id, day);
 }
-export function createCheck(u, c, { kind, question, options } = {}) {
+export async function createCheck(u, c, { kind, question, options } = {}) {
   if (!CHECK_KINDS.includes(kind)) return { error: 'checkKind' };
   const opts = kind === 'choice' ? (Array.isArray(options) ? options : []).map(o => cleanText(o, 60)).filter(Boolean).slice(0, MAX_OPTIONS) : [];
   if (kind === 'choice' && opts.length < 2) return { error: 'checkOptions' };
-  const day = dayOf(c);
-  if (q.get('SELECT COUNT(*) n FROM dash_pushes WHERE class_id=? AND day=?', c.id, day).n >= MAX_PUSHES_A_DAY) return { error: 'tooManyPushes' };
+  const day = await dayOf(c);
+  if ((await qa.get('SELECT COUNT(*) n FROM dash_pushes WHERE class_id=? AND day=?', c.id, day)).n >= MAX_PUSHES_A_DAY) return { error: 'tooManyPushes' };
   const id = uid(12), t = now(), text = cleanText(question, 120);
-  tx(() => {
-    dropOldChecks(c);
+  await txa(async () => {
+    await dropOldChecks(c);
     // One open check at a time: a new one ends the last.
-    for (const old of q.all('SELECT id FROM dash_checks WHERE class_id=? AND ended_at IS NULL', c.id)) endCheckRow(c, old.id, t);
-    q.run('INSERT INTO dash_checks(id, class_id, day, kind, question, options, by_id, created_at) VALUES (?,?,?,?,?,?,?,?)', id, c.id, day, kind, text, JSON.stringify(opts), u.id, t);
-    q.run("INSERT INTO dash_pushes(id, class_id, day, kind, ref, title, by_id, created_at) VALUES (?,?,?,'check',?,?,?,?)", uid(12), c.id, day, id, text, u.id, t);
+    for (const old of await qa.all('SELECT id FROM dash_checks WHERE class_id=? AND ended_at IS NULL', c.id)) await endCheckRow(c, old.id, t);
+    await qa.run('INSERT INTO dash_checks(id, class_id, day, kind, question, options, by_id, created_at) VALUES (?,?,?,?,?,?,?,?)', id, c.id, day, kind, text, JSON.stringify(opts), u.id, t);
+    await qa.run("INSERT INTO dash_pushes(id, class_id, day, kind, ref, title, by_id, created_at) VALUES (?,?,?,'check',?,?,?,?)", uid(12), c.id, day, id, text, u.id, t);
   });
-  audit(u.id, 'dash.check', c.id, { check: id, kind });
+  await audit(u.id, 'dash.check', c.id, { check: id, kind });
   return { check: id };
 }
-function endCheckRow(c, id, t = now()) {
-  q.run('UPDATE dash_checks SET ended_at=? WHERE id=? AND class_id=? AND ended_at IS NULL', t, id, c.id);
-  q.run("UPDATE dash_pushes SET ended_at=? WHERE class_id=? AND kind='check' AND ref=? AND ended_at IS NULL", t, c.id, id);
+async function endCheckRow(c, id, t = now()) {
+  await qa.run('UPDATE dash_checks SET ended_at=? WHERE id=? AND class_id=? AND ended_at IS NULL', t, id, c.id);
+  await qa.run("UPDATE dash_pushes SET ended_at=? WHERE class_id=? AND kind='check' AND ref=? AND ended_at IS NULL", t, c.id, id);
 }
-export function endCheck(u, c, id) { const ch = getCheck(c, id); if (!ch) return { error: 'notFound' }; endCheckRow(c, ch.id); return { ok: true }; }
-export function saveCheck(u, c, id, saved = true) {
-  const ch = getCheck(c, id); if (!ch) return { error: 'notFound' };
-  q.run('UPDATE dash_checks SET saved_at=? WHERE id=?', saved ? now() : null, ch.id);
+export async function endCheck(u, c, id) { const ch = await getCheck(c, id); if (!ch) return { error: 'notFound' }; await endCheckRow(c, ch.id); return { ok: true }; }
+export async function saveCheck(u, c, id, saved = true) {
+  const ch = await getCheck(c, id); if (!ch) return { error: 'notFound' };
+  await qa.run('UPDATE dash_checks SET saved_at=? WHERE id=?', saved ? now() : null, ch.id);
   return { ok: true };
 }
 /** A student's tap. Only on an open check of today, only a value the check has. */
-export function answerCheck(u, c, id, value) {
-  const ch = getCheck(c, id);
-  if (!ch || ch.ended_at || ch.day !== dayOf(c)) return { error: 'checkClosed' };
+export async function answerCheck(u, c, id, value) {
+  const ch = await getCheck(c, id);
+  if (!ch || ch.ended_at || ch.day !== (await dayOf(c))) return { error: 'checkClosed' };
   const v = Number(value);
   if (!Number.isInteger(v) || v < 0 || v >= choicesOf(ch)) return { error: 'checkValue' };
-  q.run('INSERT INTO dash_answers(check_id, user_id, value, at) VALUES (?,?,?,?) ON CONFLICT(check_id, user_id) DO UPDATE SET value=excluded.value, at=excluded.at', ch.id, u.id, v, now());
+  await qa.run('INSERT INTO dash_answers(check_id, user_id, value, at) VALUES (?,?,?,?) ON CONFLICT(check_id, user_id) DO UPDATE SET value=excluded.value, at=excluded.at', ch.id, u.id, v, now());
   return { mine: v };
 }
 /** Answers of current students only (one who left the class no longer counts). */
-const answersOf = (c, id) => q.all(`SELECT a.user_id, a.value FROM dash_answers a JOIN class_members m ON m.class_id=? AND m.user_id=a.user_id AND m.status='active' AND m.role='student' WHERE a.check_id=?`, c.id, id);
-const tallyOf = (c, ch) => { const n = new Array(choicesOf(ch)).fill(0); const a = answersOf(c, ch.id); for (const x of a) if (x.value < n.length) n[x.value]++; return { tally: n, n: a.length }; };
+const answersOf = async (c, id) => await qa.all(`SELECT a.user_id, a.value FROM dash_answers a JOIN class_members m ON m.class_id=? AND m.user_id=a.user_id AND m.status='active' AND m.role='student' WHERE a.check_id=?`, c.id, id);
+const tallyOf = async (c, ch) => { const n = new Array(choicesOf(ch)).fill(0); const a = await answersOf(c, ch.id); for (const x of a) if (x.value < n.length) n[x.value]++; return { tally: n, n: a.length }; };
 /** Teacher: today's checks (newest first) with totals, no names. Student: today's open checks with their own answer. */
-export function checksFor(c, u, role) {
-  if (role === 'teacher') dropOldChecks(c);
-  const list = q.all('SELECT * FROM dash_checks WHERE class_id=? AND day=? ORDER BY created_at DESC, rowid DESC LIMIT 12', c.id, dayOf(c)).map(readCheck);
-  if (role === 'teacher') return list.map(ch => ({ id: ch.id, kind: ch.kind, q: ch.question, options: ch.options, ...tallyOf(c, ch), open: !ch.ended_at, saved: !!ch.saved_at, at: ch.created_at }));
-  return list.filter(ch => !ch.ended_at).map(ch => {
-    const mine = q.get('SELECT value FROM dash_answers WHERE check_id=? AND user_id=?', ch.id, u.id);
+export async function checksFor(c, u, role) {
+  if (role === 'teacher') await dropOldChecks(c);
+  const list = (await qa.all('SELECT * FROM dash_checks WHERE class_id=? AND day=? ORDER BY created_at DESC, rowid DESC LIMIT 12', c.id, await dayOf(c))).map(readCheck);
+  if (role === 'teacher') return await Promise.all(list.map(async ch => ({
+    id: ch.id,
+    kind: ch.kind,
+    q: ch.question,
+    options: ch.options,
+    ...(await tallyOf(c, ch)),
+    open: !ch.ended_at,
+    saved: !!ch.saved_at,
+    at: ch.created_at
+  })));
+  return await Promise.all(list.filter(ch => !ch.ended_at).map(async ch => {
+    const mine = await qa.get('SELECT value FROM dash_answers WHERE check_id=? AND user_id=?', ch.id, u.id);
     return { id: ch.id, kind: ch.kind, q: ch.question, options: ch.options, mine: mine ? mine.value : null, at: ch.created_at };
-  });
+  }));
 }
 /** The teacher only: who answered what (Oomba names), and who hasn't answered yet. */
-export function checkNames(c, id) {
-  const ch = getCheck(c, id); if (!ch) return { error: 'notFound' };
-  const kids = studentsOf(c), byId = new Map(kids.map(k => [k.id, k.name]));
+export async function checkNames(c, id) {
+  const ch = await getCheck(c, id); if (!ch) return { error: 'notFound' };
+  const kids = await studentsOf(c), byId = new Map(kids.map(k => [k.id, k.name]));
   const groups = Array.from({ length: choicesOf(ch) }, () => []);
   const answered = new Set();
-  for (const a of answersOf(c, ch.id)) if (groups[a.value] && byId.has(a.user_id)) { groups[a.value].push(byId.get(a.user_id)); answered.add(a.user_id); }
+  for (const a of await answersOf(c, ch.id)) if (groups[a.value] && byId.has(a.user_id)) { groups[a.value].push(byId.get(a.user_id)); answered.add(a.user_id); }
   return { groups, missing: kids.filter(k => !answered.has(k.id)).map(k => k.name) };
 }
 /** Checks the teacher saved (any day), newest first, totals only. */
-export const savedChecks = c => q.all('SELECT * FROM dash_checks WHERE class_id=? AND saved_at IS NOT NULL ORDER BY created_at DESC LIMIT 40', c.id).map(readCheck)
-  .map(ch => ({ id: ch.id, kind: ch.kind, q: ch.question, options: ch.options, day: ch.day, ...tallyOf(c, ch) }));
+export const savedChecks = async c => await Promise.all(
+  (await qa.all('SELECT * FROM dash_checks WHERE class_id=? AND saved_at IS NOT NULL ORDER BY created_at DESC LIMIT 40', c.id)).map(readCheck)
+    .map(async ch => ({
+    id: ch.id,
+    kind: ch.kind,
+    q: ch.question,
+    options: ch.options,
+    day: ch.day,
+    ...(await tallyOf(c, ch))
+  }))
+);
 
 // ---------------------------------------------------------------- weather (Open-Meteo, no key)
 // The teacher types a city; the server looks it up (geocoding-api.open-meteo.com) and the widget keeps the place's name
@@ -1436,49 +1467,49 @@ export async function findPlaces(text, lang = 'en') {
  *  or null. An approved link's code holds the website's own https address, so a tablet or phone that isn't signed in
  *  opens it at once; the code is only made while the link is on the class's list (a removed link shows no code). The
  *  title is the name the teacher gave it ('' when it is only the host name, which the short text already shows). */
-export function qrTarget(c, target, origin) {
+export async function qrTarget(c, target, origin) {
   const tg = cleanTarget(target); if (!tg) return null;
   const short = s => { const x = String(s).replace(/^https?:\/\//, '').replace(/\/$/, ''); return x.length > 48 ? `${x.slice(0, 47)}…` : x; };
   if (tg.kind === 'link') {
-    const l = getLink(c.id, tg.ref), url = l && cleanUrl(l.url); if (!url) return null;
+    const l = await getLink(c.id, tg.ref), url = l && cleanUrl(l.url); if (!url) return null;
     return { url, text: short(url), title: l.title === new URL(url).hostname ? '' : l.title };
   }
   if (tg.kind === 'live') { const room = liveRoom(c); if (!room) return null; const url = `${origin}/join#${room.code}`; return { url, text: short(url), title: room.title }; }
-  if (tg.kind === 'lesson') { const cl = openLessons(c).find(x => x.id === tg.ref); if (!cl) return null; const url = `${origin}/class/${c.id}/lessons/${cl.id}`; return { url, text: short(url), title: cl.title }; }
-  if (tg.kind === 'game') { const g = games.getGame(tg.ref); if (!pushableGame(c, g)) return null; const url = `${origin}/play/${g.slug}`; return { url, text: short(url), title: g.title }; }
+  if (tg.kind === 'lesson') { const cl = (await openLessons(c)).find(x => x.id === tg.ref); if (!cl) return null; const url = `${origin}/class/${c.id}/lessons/${cl.id}`; return { url, text: short(url), title: cl.title }; }
+  if (tg.kind === 'game') { const g = await games.getGame(tg.ref); if (!(await pushableGame(c, g))) return null; const url = `${origin}/play/${g.slug}`; return { url, text: short(url), title: g.title }; }
   return null;
 }
 
 /** The QR widget's "A website" box: the address the teacher typed becomes one of the class's approved links (or the
  *  one already there: same address), audited and on the class's list like any other, and the widget's target.
  *  -> { link, target } or { error: 'url' | 'qrLong' | 'tooManyLinks' }. */
-export function qrWebsite(u, c, { url, title } = {}) {
+export async function qrWebsite(u, c, { url, title } = {}) {
   const href = webAddress(url); if (!href) return { error: 'url' };
   if (!fits(href, MAX_DASH_VERSION)) return { error: 'qrLong' };
-  const r = addLink(u, c, { url: href, title }); if (r.error) return r;
+  const r = await addLink(u, c, { url: href, title }); if (r.error) return r;
   return { link: r.link, target: { kind: 'link', ref: r.link.id } };
 }
 
 // ---------------------------------------------------------------- Oomba tiles
 /** Tiles as a reader of the class sees them: only games every student can open and the class's open lessons. Titles
  *  and icons only: no prices, plans or upgrade words exist here. */
-export function resolveTiles(c, tiles) {
+export async function resolveTiles(c, tiles) {
   const out = [];
   for (const x of cleanTiles(tiles)) {
-    if (x.kind === 'game') { const g = games.getGame(x.ref); if (pushableGame(c, g)) out.push({ kind: 'game', ref: g.id, title: g.title, icon: g.icon || '🎮', href: `/play/${g.slug}` }); }
-    else { const cl = openLessons(c).find(l => l.id === x.ref); if (cl) out.push({ kind: 'lesson', ref: cl.id, title: cl.title, icon: '📚', href: `/class/${c.id}/lessons/${cl.id}` }); }
+    if (x.kind === 'game') { const g = await games.getGame(x.ref); if (await pushableGame(c, g)) out.push({ kind: 'game', ref: g.id, title: g.title, icon: g.icon || '🎮', href: `/play/${g.slug}` }); }
+    else { const cl = (await openLessons(c)).find(l => l.id === x.ref); if (cl) out.push({ kind: 'lesson', ref: cl.id, title: cl.title, icon: '📚', href: `/class/${c.id}/lessons/${cl.id}` }); }
   }
   return out;
 }
 
 /** Stage 4, "Practice it": for each teaching tool, the official games that practise it and that every student of the
  *  class can open (PRACTICE), at most two: { tool: [{ title, icon, href }] }. Tools without one are left out. */
-export function practiceFor(c) {
+export async function practiceFor(c) {
   const out = {}, seen = new Map();
   for (const [tool, slugs] of Object.entries(PRACTICE)) {
     const list = [];
     for (const slug of slugs) {
-      if (!seen.has(slug)) { const g = games.getGameBySlug(slug); seen.set(slug, g && isOfficial(g) && !gameHidden(g) && pushableGame(c, g) ? { title: g.title, icon: g.icon || '🎮', href: `/play/${g.slug}` } : null); }
+      if (!seen.has(slug)) { const g = await games.getGameBySlug(slug); seen.set(slug, g && (await isOfficial(g)) && !gameHidden(g) && (await pushableGame(c, g)) ? { title: g.title, icon: g.icon || '🎮', href: `/play/${g.slug}` } : null); }
       if (seen.get(slug)) list.push(seen.get(slug));
     }
     if (list.length) out[tool] = list.slice(0, 2);
@@ -1506,47 +1537,47 @@ export async function savePicture(u, c, bytes, { use = 'bg' } = {}) {
   const clean = cleanJpeg(bytes, PIC_LIMITS);
   const id = uid(16), kind = use === 'show' ? 'show' : 'bg';
   await blob.put(picKey(id), clean, { type: 'image/jpeg' });
-  q.run('INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use) VALUES (?,?,?,?,?,?)', id, u.id, c.id, clean.length, now(), kind);
-  const old = q.all('SELECT id FROM dash_pictures WHERE owner_id=? AND class_id=? AND use=? ORDER BY created_at DESC, rowid DESC', u.id, c.id, kind).slice(kind === 'show' ? SHOW_PICS_KEPT : PICS_KEPT);
-  for (const p of old) dropPicture(p.id);
-  audit(u.id, 'dash.picture', c.id, { picture: id, bytes: clean.length, use: kind });
+  await qa.run('INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use) VALUES (?,?,?,?,?,?)', id, u.id, c.id, clean.length, now(), kind);
+  const old = (await qa.all('SELECT id FROM dash_pictures WHERE owner_id=? AND class_id=? AND use=? ORDER BY created_at DESC, rowid DESC', u.id, c.id, kind)).slice(kind === 'show' ? SHOW_PICS_KEPT : PICS_KEPT);
+  for (const p of old) await dropPicture(p.id);
+  await audit(u.id, 'dash.picture', c.id, { picture: id, bytes: clean.length, use: kind });
   return { id };
 }
-export function dropPicture(id) {
+export async function dropPicture(id) {
   // Whichever of the three it is (the others are not there): best effort, as a file already gone is fine.
   for (const k of [picKey(id), pdfKey(id), hubKey(id)]) blob.discard(k);
-  q.run('DELETE FROM dash_pictures WHERE id=?', id);
+  await qa.run('DELETE FROM dash_pictures WHERE id=?', id);
   // A screen that used it goes back to the plain background.
   const plain = JSON.stringify(DEFAULT_BG), mine = JSON.stringify({ kind: 'pic', id });
-  q.run('UPDATE dash_layouts SET bg=? WHERE bg=?', plain, mine);
-  q.run('UPDATE dash_students SET bg=? WHERE bg=?', plain, mine);
+  await qa.run('UPDATE dash_layouts SET bg=? WHERE bg=?', plain, mine);
+  await qa.run('UPDATE dash_students SET bg=? WHERE bg=?', plain, mine);
 }
 /** Who can fetch a picture: its owner, and the teachers of the class it was added for while the owner is still in that
  *  class. Stage 3: also the class's students, for a picture its teacher shows in a Picture widget pinned on student
  *  screens right now (with its description). Nobody else: not another class's students or teacher, not a school admin,
  *  not a visitor; never a background picture to a student. */
-export function canSeePicture(viewer, pic) {
+export async function canSeePicture(viewer, pic) {
   if (!viewer || !pic || viewer.is_guest || pic.use === 'pdf') return false;
   if (viewer.id === pic.owner_id) return true;
-  const c = S.getClass(pic.class_id);
+  const c = await S.getClass(pic.class_id);
   if (!c) return false;
-  if (S.teaches(viewer, c.id) && ['teacher', 'admin'].includes(S.roleIn(viewer, c.school_id)) && !!S.classMember(c.id, pic.owner_id)) return true;
-  return pic.use === 'show' && isStudent(viewer, c) && isTeacher(getUserLite(pic.owner_id), c) && pinsOf(c.id).some(w => w.type === 'picture' && w.s && w.s.pic === pic.id && w.s.alt);
+  if ((await S.teaches(viewer, c.id)) && ['teacher', 'admin'].includes(await S.roleIn(viewer, c.school_id)) && !!(await S.classMember(c.id, pic.owner_id))) return true;
+  return pic.use === 'show' && (await isStudent(viewer, c)) && (await isTeacher(await getUserLite(pic.owner_id), c)) && (await pinsOf(c.id)).some(w => w.type === 'picture' && w.s && w.s.pic === pic.id && w.s.alt);
 }
-const getUserLite = id => q.get('SELECT * FROM users WHERE id=?', id) || null;
-export const getPicture = id => q.get('SELECT * FROM dash_pictures WHERE id=?', String(id || '')) || null;
+const getUserLite = async id => (await qa.get('SELECT * FROM users WHERE id=?', id)) || null;
+export const getPicture = async id => (await qa.get('SELECT * FROM dash_pictures WHERE id=?', String(id || ''))) || null;
 /** The class's students' background pictures in use, for its teacher to see and take down. */
-export const studentPictures = c => q.all(`SELECT p.id, p.owner_id, p.created_at, u.display_name, sm.roster_name FROM dash_students d
+export const studentPictures = async c => await qa.all(`SELECT p.id, p.owner_id, p.created_at, u.display_name, sm.roster_name FROM dash_students d
     JOIN dash_pictures p ON p.id=json_extract(d.bg, '$.id') AND json_extract(d.bg, '$.kind')='pic' AND p.owner_id=d.user_id AND p.class_id=d.class_id
     JOIN users u ON u.id=d.user_id JOIN class_members m ON m.class_id=d.class_id AND m.user_id=d.user_id AND m.status='active' AND m.role='student'
     LEFT JOIN school_members sm ON sm.school_id=? AND sm.user_id=d.user_id
     WHERE d.class_id=? ORDER BY p.created_at DESC`, c.school_id, c.id);
 /** The owner, or a teacher of the class for a student's picture, takes a picture down. */
-export function removePicture(u, c, id) {
-  const p = getPicture(id);
-  if (!p || p.class_id !== c.id || !(p.owner_id === u.id || (isTeacher(u, c) && canSeePicture(u, p)))) return { error: 'notFound' };
-  dropPicture(p.id);
-  audit(u.id, 'dash.picture_removed', c.id, { picture: p.id, owner: p.owner_id });
+export async function removePicture(u, c, id) {
+  const p = await getPicture(id);
+  if (!p || p.class_id !== c.id || !(p.owner_id === u.id || ((await isTeacher(u, c)) && (await canSeePicture(u, p))))) return { error: 'notFound' };
+  await dropPicture(p.id);
+  await audit(u.id, 'dash.picture_removed', c.id, { picture: p.id, owner: p.owner_id });
   return { ok: true };
 }
 export { PhotoError };
@@ -1571,17 +1602,17 @@ export async function savePdf(u, c, bytes) {
   if (!isPdf(bytes)) throw new PdfError('badType');
   const id = uid(16);
   await blob.put(pdfKey(id), bytes, { type: 'application/pdf' });
-  q.run("INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use) VALUES (?,?,?,?,?,'pdf')", id, u.id, c.id, bytes.length, now());
-  const old = q.all("SELECT id FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='pdf' ORDER BY created_at DESC, rowid DESC", u.id, c.id).slice(PDFS_KEPT);
-  for (const p of old) dropPicture(p.id);
-  audit(u.id, 'dash.pdf', c.id, { pdf: id, bytes: bytes.length });
+  await qa.run("INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use) VALUES (?,?,?,?,?,'pdf')", id, u.id, c.id, bytes.length, now());
+  const old = (await qa.all("SELECT id FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='pdf' ORDER BY created_at DESC, rowid DESC", u.id, c.id)).slice(PDFS_KEPT);
+  for (const p of old) await dropPicture(p.id);
+  await audit(u.id, 'dash.pdf', c.id, { pdf: id, bytes: bytes.length });
   return { id };
 }
 /** Who can fetch a PDF: its owner, while still the teacher of the class it was uploaded for. Nobody else. */
-export function canSeePdf(viewer, pic) {
+export async function canSeePdf(viewer, pic) {
   if (!viewer || !pic || pic.use !== 'pdf' || viewer.is_guest || viewer.id !== pic.owner_id) return false;
-  const c = S.getClass(pic.class_id);
-  return !!c && isTeacher(viewer, c);
+  const c = await S.getClass(pic.class_id);
+  return !!c && (await isTeacher(viewer, c));
 }
 
 // ================================================================ stage 5 (docs/decisions.md "Classroom dashboards, stage 5")
@@ -1589,16 +1620,16 @@ export function canSeePdf(viewer, pic) {
  *  requests and who is out; a student: only their own pass), class jobs (the names in order, in the class only), points
  *  for each student (the teacher: everyone's; a student: their own and the class's total, never a ranking) and the mood
  *  check-in (the teacher: the counts; a student: their own). */
-function stage5Live(c, u, role, shown) {
+async function stage5Live(c, u, role, shown) {
   const teacher = role === 'teacher', has = type => shown.some(w => w.type === type), out = {};
-  if (has('hallpass')) out.pass = teacher ? { list: passList(c) } : { mine: passMine(c, u.id) };
+  if (has('hallpass')) out.pass = teacher ? { list: await passList(c) } : { mine: await passMine(c, u.id) };
   const jobs = shown.filter(w => w.type === 'jobs');
   if (jobs.length) {
-    const kids = studentsOf(c);
+    const kids = await studentsOf(c);
     out.crew = Object.fromEntries(jobs.map(w => [w.id, crewPeople(kids, w.s && w.s.crew).map(k => (teacher ? k : { name: k.name }))]));
   }
-  if (shown.some(w => w.type === 'score' && w.s && w.s.mode === 'students')) out.points = teacher ? pointsAll(c, u) : pointsMine(c, u.id);
-  if (has('mood')) out.mood = teacher ? moodCounts(c) : { mine: moodMine(c, u.id) };
+  if (shown.some(w => w.type === 'score' && w.s && w.s.mode === 'students')) out.points = teacher ? await pointsAll(c, u) : await pointsMine(c, u.id);
+  if (has('mood')) out.mood = teacher ? await moodCounts(c) : { mine: await moodMine(c, u.id) };
   return out;
 }
 
@@ -1609,61 +1640,61 @@ function stage5Live(c, u, role, shown) {
 // (its row goes) when the student is back.
 export const PASS_STATES = ['asked', 'out', 'declined'];
 /** The hall pass widget students see (the first one pinned), or null: no pinned pass, no asking. */
-const pinnedPass = c => pinsOf(c.id).find(w => w.type === 'hallpass') || null;
+const pinnedPass = async c => (await pinsOf(c.id)).find(w => w.type === 'hallpass') || null;
 /** The pass settings the teacher works with: the pinned one, else the one on their screen, else the defaults. */
-function passSettings(u, c) {
-  const w = pinnedPass(c) || ((currentLayout(u, c) || {}).widgets || []).find(x => x.type === 'hallpass');
+async function passSettings(u, c) {
+  const w = (await pinnedPass(c)) || (((await currentLayout(u, c)) || {}).widgets || []).find(x => x.type === 'hallpass');
   return w ? cleanSettings(widgetType('hallpass'), w.s) : cleanSettings(widgetType('hallpass'), {});
 }
 /** Today only: older passes are gone (any class, after 36 hours, too: a class nobody opens keeps nothing). */
-function dropOldPasses(c) {
-  q.run('DELETE FROM dash_passes WHERE class_id=? AND day<>?', c.id, dayOf(c));
-  q.run('DELETE FROM dash_passes WHERE asked_at<?', now() - 36 * 3600e3);
+async function dropOldPasses(c) {
+  await qa.run('DELETE FROM dash_passes WHERE class_id=? AND day<>?', c.id, await dayOf(c));
+  await qa.run('DELETE FROM dash_passes WHERE asked_at<?', now() - 36 * 3600e3);
 }
-export function passList(c) {
-  dropOldPasses(c);
-  return q.all(`SELECT p.id, p.user_id uid, u.display_name name, p.place, p.state, p.asked_at, p.out_at FROM dash_passes p JOIN users u ON u.id=p.user_id
+export async function passList(c) {
+  await dropOldPasses(c);
+  return (await qa.all(`SELECT p.id, p.user_id uid, u.display_name name, p.place, p.state, p.asked_at, p.out_at FROM dash_passes p JOIN users u ON u.id=p.user_id
     JOIN class_members m ON m.class_id=p.class_id AND m.user_id=p.user_id AND m.status='active' AND m.role='student'
-    WHERE p.class_id=? AND p.state IN ('asked','out') ORDER BY p.asked_at, p.rowid`, c.id)
+    WHERE p.class_id=? AND p.state IN ('asked','out') ORDER BY p.asked_at, p.rowid`, c.id))
     .map(r => ({ id: r.id, name: r.name, place: r.place, state: r.state, at: r.state === 'out' ? r.out_at : r.asked_at }));
 }
-export function passMine(c, userId) {
-  dropOldPasses(c);
-  const r = q.get('SELECT id, place, state, asked_at, out_at FROM dash_passes WHERE class_id=? AND user_id=?', c.id, userId);
+export async function passMine(c, userId) {
+  await dropOldPasses(c);
+  const r = await qa.get('SELECT id, place, state, asked_at, out_at FROM dash_passes WHERE class_id=? AND user_id=?', c.id, userId);
   return r ? { place: r.place, state: r.state, at: r.state === 'out' ? r.out_at : r.asked_at } : null;
 }
 /** A student: ask (place), cancel a request, say they're back, or dismiss "not right now". */
-export function passStudent(u, c, { action, place } = {}) {
-  dropOldPasses(c);
-  const mine = q.get('SELECT * FROM dash_passes WHERE class_id=? AND user_id=?', c.id, u.id);
+export async function passStudent(u, c, { action, place } = {}) {
+  await dropOldPasses(c);
+  const mine = await qa.get('SELECT * FROM dash_passes WHERE class_id=? AND user_id=?', c.id, u.id);
   if (action === 'ask') {
-    const w = pinnedPass(c); if (!w) return { error: 'noPass' };
+    const w = await pinnedPass(c); if (!w) return { error: 'noPass' };
     const s = cleanSettings(widgetType('hallpass'), w.s);
     if (!s.places.includes(place)) return { error: 'passPlace' };
     if (mine && mine.state === 'out') return { error: 'passOut' };
-    q.run(`INSERT INTO dash_passes(id, class_id, user_id, place, day, state, asked_at, out_at) VALUES (?,?,?,?,?,'asked',?,NULL)
-      ON CONFLICT(class_id, user_id) DO UPDATE SET id=excluded.id, place=excluded.place, day=excluded.day, state='asked', asked_at=excluded.asked_at, out_at=NULL`, uid(12), c.id, u.id, place, dayOf(c), now());
+    await qa.run(`INSERT INTO dash_passes(id, class_id, user_id, place, day, state, asked_at, out_at) VALUES (?,?,?,?,?,'asked',?,NULL)
+      ON CONFLICT(class_id, user_id) DO UPDATE SET id=excluded.id, place=excluded.place, day=excluded.day, state='asked', asked_at=excluded.asked_at, out_at=NULL`, uid(12), c.id, u.id, place, await dayOf(c), now());
   } else if (action === 'cancel' || action === 'back' || action === 'ok') {
-    if (mine) q.run('DELETE FROM dash_passes WHERE class_id=? AND user_id=?', c.id, u.id);
+    if (mine) await qa.run('DELETE FROM dash_passes WHERE class_id=? AND user_id=?', c.id, u.id);
   } else return { error: 'kind' };
-  return { mine: passMine(c, u.id) };
+  return { mine: await passMine(c, u.id) };
 }
 /** The teacher: approve or decline a request, mark someone back, or clear today's passes. */
-export function passTeacher(u, c, { action, pass } = {}) {
-  dropOldPasses(c);
-  const p = q.get('SELECT * FROM dash_passes WHERE id=? AND class_id=?', String(pass || ''), c.id);
-  if (action === 'clear') q.run('DELETE FROM dash_passes WHERE class_id=?', c.id);
+export async function passTeacher(u, c, { action, pass } = {}) {
+  await dropOldPasses(c);
+  const p = await qa.get('SELECT * FROM dash_passes WHERE id=? AND class_id=?', String(pass || ''), c.id);
+  if (action === 'clear') await qa.run('DELETE FROM dash_passes WHERE class_id=?', c.id);
   else if (!p) return { error: 'notFound' };
   else if (action === 'approve') {
     if (p.state !== 'asked') return { error: 'notFound' };
-    if (passSettings(u, c).oneOut && q.get("SELECT 1 FROM dash_passes WHERE class_id=? AND state='out'", c.id)) return { error: 'oneOut' };
-    q.run("UPDATE dash_passes SET state='out', out_at=? WHERE id=?", now(), p.id);
+    if ((await passSettings(u, c)).oneOut && (await qa.get("SELECT 1 FROM dash_passes WHERE class_id=? AND state='out'", c.id))) return { error: 'oneOut' };
+    await qa.run("UPDATE dash_passes SET state='out', out_at=? WHERE id=?", now(), p.id);
   } else if (action === 'decline') {
     if (p.state !== 'asked') return { error: 'notFound' };
-    q.run("UPDATE dash_passes SET state='declined' WHERE id=?", p.id);
-  } else if (action === 'back') q.run('DELETE FROM dash_passes WHERE id=?', p.id);
+    await qa.run("UPDATE dash_passes SET state='declined' WHERE id=?", p.id);
+  } else if (action === 'back') await qa.run('DELETE FROM dash_passes WHERE id=?', p.id);
   else return { error: 'kind' };
-  return { list: passList(c) };
+  return { list: await passList(c) };
 }
 
 // ---------------------------------------------------------------- class jobs
@@ -1695,20 +1726,20 @@ export const POINT_HISTORY_DAYS = 365;
 export const POINT_HISTORY_MAX = 2000;
 /** How many recent awards each list shows. */
 export const POINT_RECENT = 6;
-const pointRows = c => q.all(`SELECT p.user_id, p.reason, p.n FROM dash_points p JOIN class_members m ON m.class_id=p.class_id AND m.user_id=p.user_id AND m.status='active' AND m.role='student'
+const pointRows = async c => await qa.all(`SELECT p.user_id, p.reason, p.n FROM dash_points p JOIN class_members m ON m.class_id=p.class_id AND m.user_id=p.user_id AND m.status='active' AND m.role='student'
   WHERE p.class_id=? AND p.n>0`, c.id);
 /** The whole class's points: { n, r: { reason: n } }. */
-export function classPoints(c) {
-  const rows = q.all('SELECT reason, n FROM dash_class_points WHERE class_id=? AND n>0', c.id);
+export async function classPoints(c) {
+  const rows = await qa.all('SELECT reason, n FROM dash_class_points WHERE class_id=? AND n>0', c.id);
   return { n: rows.reduce((a, b) => a + b.n, 0), r: Object.fromEntries(rows.map(x => [x.reason, x.n])) };
 }
 /** The latest awards: the whole class's (user null) or one student's; who: true adds the student's name (the teacher's
  *  list only). Awards of students who left the class are not listed. */
-function recentAwards(c, { user, cls = false, n = POINT_RECENT, names = null } = {}) {
+async function recentAwards(c, { user, cls = false, n = POINT_RECENT, names = null } = {}) {
   const rows = cls
-    ? q.all('SELECT id, user_id, reason, at, gc FROM dash_point_awards WHERE class_id=? AND user_id IS NULL ORDER BY at DESC, rowid DESC LIMIT ?', c.id, n)
-    : user ? q.all('SELECT id, user_id, reason, at, gc FROM dash_point_awards WHERE class_id=? AND user_id=? ORDER BY at DESC, rowid DESC LIMIT ?', c.id, user, n)
-      : q.all('SELECT id, user_id, reason, at, gc FROM dash_point_awards WHERE class_id=? ORDER BY at DESC, rowid DESC LIMIT ?', c.id, n * 3);
+    ? await qa.all('SELECT id, user_id, reason, at, gc FROM dash_point_awards WHERE class_id=? AND user_id IS NULL ORDER BY at DESC, rowid DESC LIMIT ?', c.id, n)
+    : user ? await qa.all('SELECT id, user_id, reason, at, gc FROM dash_point_awards WHERE class_id=? AND user_id=? ORDER BY at DESC, rowid DESC LIMIT ?', c.id, user, n)
+      : await qa.all('SELECT id, user_id, reason, at, gc FROM dash_point_awards WHERE class_id=? ORDER BY at DESC, rowid DESC LIMIT ?', c.id, n * 3);
   const out = [];
   for (const r of rows) {
     if (names && r.user_id && !names.has(r.user_id)) continue;
@@ -1719,26 +1750,26 @@ function recentAwards(c, { user, cls = false, n = POINT_RECENT, names = null } =
 }
 /** The teacher's view: every student in name order (never ranked), the students' total, the class's own points, the
  *  latest awards and the Google Classroom switch (gcState). */
-export function pointsAll(c, u = null) {
-  const rows = pointRows(c), by = new Map();
+export async function pointsAll(c, u = null) {
+  const rows = await pointRows(c), by = new Map();
   for (const r of rows) { const x = by.get(r.user_id) || { n: 0, r: {} }; x.n += r.n; x.r[r.reason] = r.n; by.set(r.user_id, x); }
-  const kids = studentsOf(c);
+  const kids = await studentsOf(c);
   const list = kids.map(k => ({ id: k.id, name: k.name, n: (by.get(k.id) || {}).n || 0, r: (by.get(k.id) || {}).r || {} }));
-  return { list, total: list.reduce((a, b) => a + b.n, 0), cls: classPoints(c), recent: recentAwards(c, { names: new Map(kids.map(k => [k.id, k.name])) }), gc: gcState(u, c), goal: goalView(c) };
+  return { list, total: list.reduce((a, b) => a + b.n, 0), cls: await classPoints(c), recent: await recentAwards(c, { names: new Map(kids.map(k => [k.id, k.name])) }), gc: await gcState(u, c), goal: await goalView(c) };
 }
 /** A student's view: their own points (by reason, and their latest awards) and the class's (its points, its latest
  *  awards, and the students' total). Never another student's name, id or points. */
-export function pointsMine(c, userId) {
-  const rows = pointRows(c), mine = rows.filter(r => r.user_id === userId);
+export async function pointsMine(c, userId) {
+  const rows = await pointRows(c), mine = rows.filter(r => r.user_id === userId);
   return { mine: mine.reduce((a, b) => a + b.n, 0), r: Object.fromEntries(mine.map(r => [r.reason, r.n])), total: rows.reduce((a, b) => a + b.n, 0),
-    cls: classPoints(c), recent: recentAwards(c, { user: userId }), classRecent: recentAwards(c, { cls: true }), goal: goalView(c) };
+    cls: await classPoints(c), recent: await recentAwards(c, { user: userId }), classRecent: await recentAwards(c, { cls: true }), goal: await goalView(c) };
 }
 /** Has this class any points at all (a student's, the class's, or an award still remembered)? */
-export const hasPoints = c => !!(q.get('SELECT 1 FROM dash_points WHERE class_id=? AND n>0 LIMIT 1', c.id) || q.get('SELECT 1 FROM dash_class_points WHERE class_id=? AND n>0 LIMIT 1', c.id)
-  || q.get('SELECT 1 FROM dash_point_awards WHERE class_id=? LIMIT 1', c.id));
-const trimHistory = c => {
-  q.run('DELETE FROM dash_point_awards WHERE class_id=? AND at<?', c.id, now() - POINT_HISTORY_DAYS * 86400e3);
-  q.run('DELETE FROM dash_point_awards WHERE class_id=? AND id NOT IN (SELECT id FROM dash_point_awards WHERE class_id=? ORDER BY at DESC, rowid DESC LIMIT ?)', c.id, c.id, POINT_HISTORY_MAX);
+export const hasPoints = async c => !!((await qa.get('SELECT 1 FROM dash_points WHERE class_id=? AND n>0 LIMIT 1', c.id)) || (await qa.get('SELECT 1 FROM dash_class_points WHERE class_id=? AND n>0 LIMIT 1', c.id))
+  || (await qa.get('SELECT 1 FROM dash_point_awards WHERE class_id=? LIMIT 1', c.id)));
+const trimHistory = async c => {
+  await qa.run('DELETE FROM dash_point_awards WHERE class_id=? AND at<?', c.id, now() - POINT_HISTORY_DAYS * 86400e3);
+  await qa.run('DELETE FROM dash_point_awards WHERE class_id=? AND id NOT IN (SELECT id FROM dash_point_awards WHERE class_id=? ORDER BY at DESC, rowid DESC LIMIT ?)', c.id, c.id, POINT_HISTORY_MAX);
 };
 /**
  * award: one point for a reason, to one student (user: their id) or to the whole class (user 'class'; 'all', what the
@@ -1746,42 +1777,42 @@ const trimHistory = c => {
  * reset: every count back to zero and the remembered awards gone (a fresh start: students no longer see the old ones).
  * -> the teacher's view, and for an award or undo the award ({ id, user, reason, gcId }) for services/gclassroom.js.
  */
-export function pointsAction(u, c, { action, user, reason } = {}) {
+export async function pointsAction(u, c, { action, user, reason } = {}) {
   if (action === 'reset') {
-    tx(() => { for (const t of ['dash_points', 'dash_class_points', 'dash_point_awards']) q.run(`DELETE FROM ${t} WHERE class_id=?`, c.id); });
+    await txa(async () => { for (const t of ['dash_points', 'dash_class_points', 'dash_point_awards']) await qa.run(`DELETE FROM ${t} WHERE class_id=?`, c.id); });
     // The goal's count goes back to zero with the points it counted.
-    const g = goalOf(c); if (g) saveGoal(c, { ...g, base: 0 });
-    return pointsAll(c, u);
+    const g = await goalOf(c); if (g) await saveGoal(c, { ...g, base: 0 });
+    return await pointsAll(c, u);
   }
   if (!['award', 'undo'].includes(action)) return { error: 'kind' };
   const why = pointReason(reason);
   if (!why) return { error: 'reason' };
   const cls = user === 'class' || user === 'all';
-  const kid = cls ? null : studentsOf(c).find(k => k.id === String(user || ''));
+  const kid = cls ? null : (await studentsOf(c)).find(k => k.id === String(user || ''));
   if (!cls && !kid) return { error: 'notFound' };
-  if (cls && !studentsOf(c).length) return { error: 'nobody' };
+  if (cls && !(await studentsOf(c)).length) return { error: 'nobody' };
   const who = kid ? kid.id : null;
   let award = null;
-  tx(() => {
+  await txa(async () => {
     if (action === 'award') {
-      if (kid) q.run(`INSERT INTO dash_points(class_id, user_id, reason, n, at) VALUES (?,?,?,1,?)
+      if (kid) await qa.run(`INSERT INTO dash_points(class_id, user_id, reason, n, at) VALUES (?,?,?,1,?)
         ON CONFLICT(class_id, user_id, reason) DO UPDATE SET n=MIN(?, n+1), at=excluded.at`, c.id, kid.id, why, now(), MAX_POINTS);
-      else q.run(`INSERT INTO dash_class_points(class_id, reason, n, at) VALUES (?,?,1,?)
+      else await qa.run(`INSERT INTO dash_class_points(class_id, reason, n, at) VALUES (?,?,1,?)
         ON CONFLICT(class_id, reason) DO UPDATE SET n=MIN(?, n+1), at=excluded.at`, c.id, why, now(), MAX_POINTS);
       award = { id: uid(16), user: who, reason: why };
-      q.run('INSERT INTO dash_point_awards(id, class_id, user_id, reason, by_id, at) VALUES (?,?,?,?,?,?)', award.id, c.id, who, why, u ? u.id : null, now());
-      trimHistory(c);
+      await qa.run('INSERT INTO dash_point_awards(id, class_id, user_id, reason, by_id, at) VALUES (?,?,?,?,?,?)', award.id, c.id, who, why, u ? u.id : null, now());
+      await trimHistory(c);
     } else {
-      if (kid) q.run('UPDATE dash_points SET n=MAX(0, n-1) WHERE class_id=? AND user_id=? AND reason=?', c.id, kid.id, why);
-      else q.run('UPDATE dash_class_points SET n=MAX(0, n-1) WHERE class_id=? AND reason=?', c.id, why);
+      if (kid) await qa.run('UPDATE dash_points SET n=MAX(0, n-1) WHERE class_id=? AND user_id=? AND reason=?', c.id, kid.id, why);
+      else await qa.run('UPDATE dash_class_points SET n=MAX(0, n-1) WHERE class_id=? AND reason=?', c.id, why);
       // The latest matching award goes (a count stored before awards were remembered has none: only the count drops).
-      const last = q.get(`SELECT id, gc_id FROM dash_point_awards WHERE class_id=? AND reason=? AND ${kid ? 'user_id=?' : 'user_id IS NULL'} ORDER BY at DESC, rowid DESC LIMIT 1`, ...(kid ? [c.id, why, kid.id] : [c.id, why]));
-      if (last) { q.run('DELETE FROM dash_point_awards WHERE id=?', last.id); award = { id: last.id, user: who, reason: why, gcId: last.gc_id || '' }; }
+      const last = await qa.get(`SELECT id, gc_id FROM dash_point_awards WHERE class_id=? AND reason=? AND ${kid ? 'user_id=?' : 'user_id IS NULL'} ORDER BY at DESC, rowid DESC LIMIT 1`, ...(kid ? [c.id, why, kid.id] : [c.id, why]));
+      if (last) { await qa.run('DELETE FROM dash_point_awards WHERE id=?', last.id); award = { id: last.id, user: who, reason: why, gcId: last.gc_id || '' }; }
     }
-    q.run('DELETE FROM dash_points WHERE class_id=? AND n<=0', c.id);
-    q.run('DELETE FROM dash_class_points WHERE class_id=? AND n<=0', c.id);
+    await qa.run('DELETE FROM dash_points WHERE class_id=? AND n<=0', c.id);
+    await qa.run('DELETE FROM dash_class_points WHERE class_id=? AND n<=0', c.id);
   });
-  return { ...pointsAll(c, u), award };
+  return { ...(await pointsAll(c, u)), award };
 }
 
 // ---- the class goal (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)")
@@ -1793,23 +1824,23 @@ export function pointsAction(u, c, { action, user, reason } = {}) {
 // the projector shows it in the widget. The name goes through the site's text filter and never carries a student's name.
 export const GOAL_NAME_MAX = 40;
 export const GOAL_TARGET_MAX = 999;
-const goalOf = c => { try { const g = JSON.parse((q.get('SELECT goal FROM dash_class WHERE class_id=?', c.id) || {}).goal || 'null'); return g && g.name && g.target ? g : null; } catch { return null; } };
+const goalOf = async c => { try { const g = JSON.parse(((await qa.get('SELECT goal FROM dash_class WHERE class_id=?', c.id)) || {}).goal || 'null'); return g && g.name && g.target ? g : null; } catch { return null; } };
 /** The goal as stored (for the chat's Undo), and putting one back exactly. */
-export const goalRaw = c => goalOf(c);
-export const restoreGoal = (c, g) => saveGoal(c, g && g.name && g.target ? g : null);
-const saveGoal = (c, g) => q.run(`INSERT INTO dash_class(class_id, goal) VALUES (?,?) ON CONFLICT(class_id) DO UPDATE SET goal=excluded.goal`, c.id, g ? JSON.stringify(g) : '');
+export const goalRaw = async c => await goalOf(c);
+export const restoreGoal = async (c, g) => await saveGoal(c, g && g.name && g.target ? g : null);
+const saveGoal = async (c, g) => await qa.run(`INSERT INTO dash_class(class_id, goal) VALUES (?,?) ON CONFLICT(class_id) DO UPDATE SET goal=excluded.goal`, c.id, g ? JSON.stringify(g) : '');
 /** What everyone sees of the goal: null, or { name, target, n (whole-class points since it was set, at most target),
  *  since (when it was set), reached }. */
-export function goalView(c) {
-  const g = goalOf(c); if (!g) return null;
-  const n = Math.max(0, classPoints(c).n - (g.base || 0));
+export async function goalView(c) {
+  const g = await goalOf(c); if (!g) return null;
+  const n = Math.max(0, (await classPoints(c)).n - (g.base || 0));
   return { name: g.name, target: g.target, n: Math.min(n, g.target), since: g.at || 0, reached: !!g.reached || n >= g.target };
 }
 /** Does this text name one of the class's students (their Oomba name or a word of their roster name)? */
-function namesStudent(c, text) {
+async function namesStudent(c, text) {
   const words = new Set(String(text).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
   const low = String(text).toLowerCase();
-  return S.roster(c.id).filter(r => r.role === 'student').some(r => {
+  return (await S.roster(c.id)).filter(r => r.role === 'student').some(r => {
     const shown = String(r.display_name || '').toLowerCase().trim();
     if (shown && shown.length >= 3 && low.includes(shown)) return true;
     return String(r.roster_name || r.real_name || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).some(w => w.length >= 3 && words.has(w));
@@ -1820,23 +1851,23 @@ function namesStudent(c, text) {
  * the one there, which keeps its count; a goal already reached is replaced by a new one), reached (mark it reached), clear. -> the teacher's view, or { error: 'goalName' | 'goalTarget' |
  * 'goalNone' | 'kind' }.
  */
-export function goalAction(u, c, { action, name, target } = {}) {
-  const g = goalOf(c);
-  if (action === 'clear') { saveGoal(c, null); audit(u ? u.id : null, 'dash.goal', c.id, { action }); return pointsAll(c, u); }
+export async function goalAction(u, c, { action, name, target } = {}) {
+  const g = await goalOf(c);
+  if (action === 'clear') { await saveGoal(c, null); await audit(u ? u.id : null, 'dash.goal', c.id, { action }); return await pointsAll(c, u); }
   if (action === 'reached') {
     if (!g) return { error: 'goalNone' };
-    saveGoal(c, { ...g, reached: now() }); audit(u ? u.id : null, 'dash.goal', c.id, { action }); return pointsAll(c, u);
+    await saveGoal(c, { ...g, reached: now() }); await audit(u ? u.id : null, 'dash.goal', c.id, { action }); return await pointsAll(c, u);
   }
   if (action !== 'set') return { error: 'kind' };
   const clean = TF.cleanText(String(name ?? '').replace(/\s+/g, ' '), GOAL_NAME_MAX);
   // (a chat's "[student 1]" placeholder is a student too)
-  if (!clean.ok || !clean.value || /\[\s*student/i.test(clean.value) || namesStudent(c, clean.value)) return { error: 'goalName' };
+  if (!clean.ok || !clean.value || /\[\s*student/i.test(clean.value) || (await namesStudent(c, clean.value))) return { error: 'goalName' };
   const n = Number(target);
   if (!Number.isInteger(n) || n < 1 || n > GOAL_TARGET_MAX) return { error: 'goalTarget' };
-  const cur = goalView(c), fresh = !g || !cur || cur.reached;
-  saveGoal(c, fresh ? { name: clean.value, target: n, base: classPoints(c).n, at: now(), reached: 0 } : { ...g, name: clean.value, target: n });
-  audit(u ? u.id : null, 'dash.goal', c.id, { action, target: n });
-  return pointsAll(c, u);
+  const cur = await goalView(c), fresh = !g || !cur || cur.reached;
+  await saveGoal(c, fresh ? { name: clean.value, target: n, base: (await classPoints(c)).n, at: now(), reached: 0 } : { ...g, name: clean.value, target: n });
+  await audit(u ? u.id : null, 'dash.goal', c.id, { action, target: n });
+  return await pointsAll(c, u);
 }
 
 // ---- a student's points by time period (Home's My points: This week, This month, This school year, All time)
@@ -1859,40 +1890,45 @@ export const PERIOD_RECENT = 5;
  * row [{ reason, day, at, count }] (at most PERIOD_RECENT) }. All time is the kept counts (pointsMine); the other periods
  * count the remembered awards (a year of them). Never another student's points.
  */
-export function pointsPeriod(c, userId, period = 'week', t = now()) {
+export async function pointsPeriod(c, userId, period = 'week', t = now()) {
   const p = POINT_PERIODS.includes(period) ? period : 'week';
-  const from = p === 'all' ? '' : periodStart(p, dayOf(c, t));
-  const rows = q.all('SELECT user_id, reason, at FROM dash_point_awards WHERE class_id=? AND (user_id=? OR user_id IS NULL) AND at>=? ORDER BY at DESC, rowid DESC',
-    c.id, userId, t - 400 * 864e5).map(r => ({ ...r, day: dayOf(c, r.at) })).filter(r => !from || r.day >= from);
+  const from = p === 'all' ? '' : periodStart(p, await dayOf(c, t));
+  const rows = (await Promise.all(
+    (await qa.all('SELECT user_id, reason, at FROM dash_point_awards WHERE class_id=? AND (user_id=? OR user_id IS NULL) AND at>=? ORDER BY at DESC, rowid DESC',
+      c.id, userId, t - 400 * 864e5)).map(async r => ({
+      ...r,
+      day: await dayOf(c, r.at)
+    }))
+  )).filter(r => !from || r.day >= from);
   const own = rows.filter(r => r.user_id), recent = [];
   for (const r of own) {
     const same = recent.find(x => x.reason === r.reason && x.day === r.day);
     if (same) same.count++; else if (recent.length < PERIOD_RECENT) recent.push({ reason: r.reason, day: r.day, at: r.at, count: 1 });
   }
-  if (p === 'all') { const m = pointsMine(c, userId); return { period: p, n: m.mine, cls: m.cls.n, recent }; }
+  if (p === 'all') { const m = await pointsMine(c, userId); return { period: p, n: m.mine, cls: m.cls.n, recent }; }
   return { period: p, n: own.length, cls: rows.length - own.length, recent };
 }
 
 // ---- points to Google Classroom
 /** Is "Also post to Google Classroom" on for this class? (off by default; one switch per class, kept on dash_class) */
-export const pointsGcOn = c => !!(q.get('SELECT points_gc FROM dash_class WHERE class_id=?', c.id) || {}).points_gc;
+export const pointsGcOn = async c => !!((await qa.get('SELECT points_gc FROM dash_class WHERE class_id=?', c.id)) || {}).points_gc;
 /** What the teacher's points widget shows about Google Classroom: nothing (show false) unless Classroom is set up on
  *  this site and the class is linked to a course. ready: this teacher may post announcements there now; allow: where
  *  to connect again or allow announcements (the class's Google Classroom page) when not. */
-export function gcState(u, c) {
-  if (!u || !GC.enabled() || !GC.mayConnect(u) || !GC.linkOf(c.id)) return { show: false };
-  const st = GC.connectionState(u.id), ready = st === 'ok' && GC.can(u.id, 'announce');
-  return { show: true, on: pointsGcOn(c), ready, why: ready ? '' : st === 'ok' ? 'needsScope' : st === 'none' ? 'notConnected' : 'reconnect', allow: `/class/${c.id}/google-classroom#gc-announce` };
+export async function gcState(u, c) {
+  if (!u || !GC.enabled() || !(await GC.mayConnect(u)) || !(await GC.linkOf(c.id))) return { show: false };
+  const st = await GC.connectionState(u.id), ready = st === 'ok' && (await GC.can(u.id, 'announce'));
+  return { show: true, on: await pointsGcOn(c), ready, why: ready ? '' : st === 'ok' ? 'needsScope' : st === 'none' ? 'notConnected' : 'reconnect', allow: `/class/${c.id}/google-classroom#gc-announce` };
 }
 /** The switch, for this class. -> the teacher's view */
-export function setPointsGc(u, c, on) {
-  q.run('INSERT INTO dash_class(class_id, points_gc) VALUES (?,?) ON CONFLICT(class_id) DO UPDATE SET points_gc=excluded.points_gc', c.id, on ? 1 : 0);
-  return pointsAll(c, u);
+export async function setPointsGc(u, c, on) {
+  await qa.run('INSERT INTO dash_class(class_id, points_gc) VALUES (?,?) ON CONFLICT(class_id) DO UPDATE SET points_gc=excluded.points_gc', c.id, on ? 1 : 0);
+  return await pointsAll(c, u);
 }
 /** The announcement's words, in the teacher's language: a whole-class point for the class stream, or a student's point
  *  for that student only ("You earned a point for teamwork!"). Never a name, a count or a ranking. */
 export const pointText = (t, award) => t(award.user ? 'dash.points.gc.student' : 'dash.points.gc.class', { reason: t(`dash.w.score.f_${award.reason}`) });
-const markAward = (id, gc, gcId = null) => q.run('UPDATE dash_point_awards SET gc=?, gc_id=COALESCE(?, gc_id) WHERE id=?', gc, gcId, id);
+const markAward = async (id, gc, gcId = null) => await qa.run('UPDATE dash_point_awards SET gc=?, gc_id=COALESCE(?, gc_id) WHERE id=?', gc, gcId, id);
 /**
  * After an award is saved: when the switch is on and the class is linked, post it to Google Classroom
  * (services/gclassroom.js announcePoint). The award never waits on Google for long and never fails because of it: after
@@ -1900,19 +1936,19 @@ const markAward = (id, gc, gcId = null) => q.run('UPDATE dash_point_awards SET g
  * -> null (nothing to post) | { ok: true, pending? } | { ok: false, code } (calm words on the teacher's screen)
  */
 export async function postPoint(u, c, award, t, { wait = 2500 } = {}) {
-  if (!award || !pointsGcOn(c)) return null;
-  const st = gcState(u, c); if (!st.show) return null;
-  if (!st.ready) { markAward(award.id, `failed:${st.why}`); return { ok: false, code: st.why }; }
+  if (!award || !(await pointsGcOn(c))) return null;
+  const st = await gcState(u, c); if (!st.show) return null;
+  if (!st.ready) { await markAward(award.id, `failed:${st.why}`); return { ok: false, code: st.why }; }
   const p = GC.announcePoint(u, c, { text: pointText(t, award), studentId: award.user || '' })
-    .then(r => { markAward(award.id, r.ok ? 'posted' : `failed:${r.code}`, r.ok ? r.id || null : null); return r.ok ? { ok: true } : { ok: false, code: r.code }; })
-    .catch(() => { markAward(award.id, 'failed:googleDown'); return { ok: false, code: 'googleDown' }; });
+    .then(async r => { await markAward(award.id, r.ok ? 'posted' : `failed:${r.code}`, r.ok ? r.id || null : null); return r.ok ? { ok: true } : { ok: false, code: r.code }; })
+    .catch(async () => { await markAward(award.id, 'failed:googleDown'); return { ok: false, code: 'googleDown' }; });
   let timer;
   const late = new Promise(r => { timer = setTimeout(() => r({ ok: true, pending: true }), wait); timer.unref?.(); });
   try { return await Promise.race([p, late]); } finally { clearTimeout(timer); }
 }
 /** Undo of a point that went to Classroom: its announcement goes there too (best effort, never waited on for long). */
 export async function unpostPoint(u, c, award, { wait = 2500 } = {}) {
-  if (!award || !award.gcId || !gcState(u, c).show) return null;
+  if (!award || !award.gcId || !(await gcState(u, c)).show) return null;
   const p = GC.unannouncePoint(u, c, award.gcId).catch(() => ({ ok: false }));
   let timer;
   const late = new Promise(r => { timer = setTimeout(() => r({ ok: true, pending: true }), wait); timer.unref?.(); });
@@ -1923,52 +1959,52 @@ export async function unpostPoint(u, c, award, { wait = 2500 } = {}) {
 // A student taps one of five faces (an index; no words of their own). Today only. The teacher sees the counts on the
 // widget (and so the projector) and, on their own tap, who chose which, for their own class; a student sees only their
 // own face. Nobody else ever sees anyone's.
-const dropOldMoods = c => q.run('DELETE FROM dash_moods WHERE class_id=? AND day<>?', c.id, dayOf(c));
-const moodRows = c => { dropOldMoods(c); return q.all(`SELECT d.user_id, d.mood FROM dash_moods d JOIN class_members m ON m.class_id=d.class_id AND m.user_id=d.user_id AND m.status='active' AND m.role='student' WHERE d.class_id=?`, c.id); };
-export function moodCounts(c) {
-  const counts = MOODS.map(() => 0), rows = moodRows(c);
+const dropOldMoods = async c => await qa.run('DELETE FROM dash_moods WHERE class_id=? AND day<>?', c.id, await dayOf(c));
+const moodRows = async c => { await dropOldMoods(c); return await qa.all(`SELECT d.user_id, d.mood FROM dash_moods d JOIN class_members m ON m.class_id=d.class_id AND m.user_id=d.user_id AND m.status='active' AND m.role='student' WHERE d.class_id=?`, c.id); };
+export async function moodCounts(c) {
+  const counts = MOODS.map(() => 0), rows = await moodRows(c);
   for (const r of rows) if (counts[r.mood] !== undefined) counts[r.mood]++;
-  return { counts, n: rows.length, size: studentsOf(c).length };
+  return { counts, n: rows.length, size: (await studentsOf(c)).length };
 }
-export const moodMine = (c, userId) => { dropOldMoods(c); const r = q.get('SELECT mood FROM dash_moods WHERE class_id=? AND user_id=?', c.id, userId); return r ? r.mood : null; };
-export function setMood(u, c, mood) {
-  if (!pinsOf(c.id).some(w => w.type === 'mood')) return { error: 'noMood' };
-  if (mood === null) { q.run('DELETE FROM dash_moods WHERE class_id=? AND user_id=?', c.id, u.id); return { mine: null }; }
+export const moodMine = async (c, userId) => { await dropOldMoods(c); const r = await qa.get('SELECT mood FROM dash_moods WHERE class_id=? AND user_id=?', c.id, userId); return r ? r.mood : null; };
+export async function setMood(u, c, mood) {
+  if (!(await pinsOf(c.id)).some(w => w.type === 'mood')) return { error: 'noMood' };
+  if (mood === null) { await qa.run('DELETE FROM dash_moods WHERE class_id=? AND user_id=?', c.id, u.id); return { mine: null }; }
   const v = Number(mood);
   if (!Number.isInteger(v) || v < 0 || v >= MOODS.length) return { error: 'kind' };
-  q.run('INSERT INTO dash_moods(class_id, user_id, day, mood, at) VALUES (?,?,?,?,?) ON CONFLICT(class_id, user_id) DO UPDATE SET day=excluded.day, mood=excluded.mood, at=excluded.at', c.id, u.id, dayOf(c), v, now());
+  await qa.run('INSERT INTO dash_moods(class_id, user_id, day, mood, at) VALUES (?,?,?,?,?) ON CONFLICT(class_id, user_id) DO UPDATE SET day=excluded.day, mood=excluded.mood, at=excluded.at', c.id, u.id, await dayOf(c), v, now());
   return { mine: v };
 }
 /** The class's teacher only: who chose each face today (Oomba names), and who hasn't yet. */
-export function moodNames(c) {
-  const kids = studentsOf(c), byId = new Map(kids.map(k => [k.id, k.name]));
+export async function moodNames(c) {
+  const kids = await studentsOf(c), byId = new Map(kids.map(k => [k.id, k.name]));
   const groups = MOODS.map(() => []), done = new Set();
-  for (const r of moodRows(c)) if (groups[r.mood] && byId.has(r.user_id)) { groups[r.mood].push(byId.get(r.user_id)); done.add(r.user_id); }
+  for (const r of await moodRows(c)) if (groups[r.mood] && byId.has(r.user_id)) { groups[r.mood].push(byId.get(r.user_id)); done.add(r.user_id); }
   return { groups, missing: kids.filter(k => !done.has(k.id)).map(k => k.name) };
 }
 
 // ---------------------------------------------------------------- the site window
 /** One of this teacher's site windows (any of their layouts for the class) and its address, or null. */
-export function siteWidget(u, c, wid) { const w = teacherWidget(u, c, wid, ['site']); return w && w.s && w.s.url && cleanUrl(w.s.url) ? { id: w.id, url: cleanUrl(w.s.url) } : null; }
+export async function siteWidget(u, c, wid) { const w = await teacherWidget(u, c, wid, ['site']); return w && w.s && w.s.url && cleanUrl(w.s.url) ? { id: w.id, url: cleanUrl(w.s.url) } : null; }
 
 /** Account deletion (services/account-delete.js): this person's screens and pictures go. */
 export async function forgetUser(userId) {
-  for (const p of q.all('SELECT id FROM dash_pictures WHERE owner_id=?', userId)) dropPicture(p.id);
-  q.run('DELETE FROM dash_students WHERE user_id=?', userId);
-  q.run('DELETE FROM dash_push_hidden WHERE user_id=?', userId);
-  q.run('DELETE FROM dash_builds WHERE user_id=?', userId);   // "Build it": their right / not yet per target
+  for (const p of await qa.all('SELECT id FROM dash_pictures WHERE owner_id=?', userId)) await dropPicture(p.id);
+  await qa.run('DELETE FROM dash_students WHERE user_id=?', userId);
+  await qa.run('DELETE FROM dash_push_hidden WHERE user_id=?', userId);
+  await qa.run('DELETE FROM dash_builds WHERE user_id=?', userId);   // "Build it": their right / not yet per target
   await forgetFeedsOf(userId);                                     // calendars they connected (their private addresses)
   // Stage 2: their place in help queues, their check answers, and any picker list they are on.
-  q.run('DELETE FROM dash_help WHERE user_id=?', userId);
-  q.run('DELETE FROM dash_answers WHERE user_id=?', userId);
+  await qa.run('DELETE FROM dash_help WHERE user_id=?', userId);
+  await qa.run('DELETE FROM dash_answers WHERE user_id=?', userId);
   // Stage 5: their hall pass, points (and the awards remembered for them) and mood. Points they gave as a teacher stay
   // with the class, no longer saying who gave them.
-  for (const t of ['dash_passes', 'dash_points', 'dash_point_awards', 'dash_moods']) q.run(`DELETE FROM ${t} WHERE user_id=?`, userId);
-  q.run('UPDATE dash_point_awards SET by_id=NULL WHERE by_id=?', userId);
-  for (const r of q.all("SELECT class_id, picker FROM dash_class WHERE picker LIKE ?", `%${userId}%`)) {
+  for (const t of ['dash_passes', 'dash_points', 'dash_point_awards', 'dash_moods']) await qa.run(`DELETE FROM ${t} WHERE user_id=?`, userId);
+  await qa.run('UPDATE dash_point_awards SET by_id=NULL WHERE by_id=?', userId);
+  for (const r of await qa.all("SELECT class_id, picker FROM dash_class WHERE picker LIKE ?", `%${userId}%`)) {
     const p = json(r.picker, {});
     for (const k of ['picked', 'away']) if (Array.isArray(p[k])) p[k] = p[k].filter(id => id !== userId);
     if (p.last === userId) p.last = null;
-    q.run('UPDATE dash_class SET picker=? WHERE class_id=?', JSON.stringify(p), r.class_id);
+    await qa.run('UPDATE dash_class SET picker=? WHERE class_id=?', JSON.stringify(p), r.class_id);
   }
 }

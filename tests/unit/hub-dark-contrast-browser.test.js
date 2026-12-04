@@ -13,7 +13,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.liveClassroom = true;
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
@@ -30,21 +30,23 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'HdcBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Dark Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HdcBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Dark Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: '4B Math', teacherId: teacher.id }).class;
-const kids = ['Ada', 'Ben', 'Cleo'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+const cls = (await S.createClass(boss, oak.id, { name: '4B Math', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  ['Ada', 'Ben', 'Cleo'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 {
-  const g = games.createGame(official.id, { title: 'Would You Rather Live' });
-  const v = games.addVersion(g.id, fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
+  const g = await games.createGame(official.id, { title: 'Would You Rather Live' });
+  const v = await games.addVersion(g.id, fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
 }
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -53,16 +55,16 @@ test.before(async () => {
   server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
   // a live activity for the class (the desk's Join banner) and a live class (the teacher may ask to see a screen)
-  const r = LS.createSession(teacher, { mode: 'wyr', audience: 'class', classId: cls.id });
+  const r = await LS.createSession(teacher, { mode: 'wyr', audience: 'class', classId: cls.id });
   assert.ok(r.ok !== false, `live activity: ${r.code}`);
-  H.setLive(teacher, cls, 'start');
-  HV.pulse(kids[0], cls, { where: 'desk', idle: 2 });
+  await H.setLive(teacher, cls, 'start');
+  await HV.pulse(kids[0], cls, { where: 'desk', idle: 2 });
 });
-test.after(async () => { for (const s of LS.openSessions()) LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
+test.after(async () => { for (const s of LS.openSessions()) await LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
 async function open(who, path, viewport, scheme) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: scheme });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage();
   await page.goto(BASE + path);
   return { ctx, page };
@@ -118,7 +120,7 @@ for (const scheme of ['dark', 'light']) {
       const [hov] = await contrasts(D.page, '#hd-lgbar [data-lgjoin]');
       assert.ok(hov.ratio >= 4.5, `${tag}: Join hovered ${hov.ratio}`);
       await D.page.mouse.move(0, 0);
-      assert.ok(HW.askToSee(teacher, cls, kids[0].id).ok !== false, 'asked to see');
+      assert.ok((await HW.askToSee(teacher, cls, kids[0].id)).ok !== false, 'asked to see');
       await D.page.waitForSelector('[data-hdsee="allow"]', { timeout: 15000 });
       await readable(D.page, ['[data-hdsee="allow"]', '#hd-lgbar [data-lgjoin]'], `${tag} desk Allow`);
       await D.page.click('[data-hdsee="no"]');

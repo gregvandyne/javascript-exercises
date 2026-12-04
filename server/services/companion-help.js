@@ -15,6 +15,8 @@ import { fluencyFor } from './reading-fluency.js';
 import { hubWindowsFor } from './hub-windows.js';
 import { config } from '../config.js';
 
+import { filterAsync, someAsync } from '../db/each.js';
+
 /** The site's own address, as a teacher types it: oomba.ai on production, the staging host on staging. */
 const site = () => { try { return new URL(config.publicUrl).host.replace(/^www\./, ''); } catch { return 'oomba.ai'; } };
 
@@ -384,22 +386,25 @@ export const HELP = Object.freeze({
 export const TASKS = Object.freeze(Object.keys(HELP));
 /** The tasks the chat may offer this teacher: a task behind a flag that is off (reading fluency, the Hub's windows, a
  *  student's screen on the class screen) is not named at all. */
-export const tasksFor = u => TASKS.filter(k => (HELP[k].when !== 'fluency' || (u && fluencyFor(u))) && (HELP[k].when !== 'hubwin' || (u && hubWindowsFor(u))) && (HELP[k].when !== 'share' || shareOn(u)));
+export const tasksFor = async u => await filterAsync(
+  TASKS,
+  async k => (HELP[k].when !== 'fluency' || (u && (await fluencyFor(u)))) && (HELP[k].when !== 'hubwin' || (u && hubWindowsFor(u))) && (HELP[k].when !== 'share' || (await shareOn(u)))
+);
 /** A student's screen on the class screen (CLASS_SHARE, the Hub's): named only while it is on. */
-const shareOn = u => !!config.classShare && hubOn(u);
+const shareOn = async u => !!config.classShare && (await hubOn(u));
 
 // A class step once the class is open (no link to it): its tab or button.
 const PICKED_TAB = Object.freeze({ classStudents: 'school.classTabs.students', classSettings: 'school.classTabs.settings', classLessons: 'school.classTabs.games', classAssigned: 'school.classTabs.games', dashboard: 'dash.entry.teacher', progress: 'school.classTabs.progress', grammarProgress: 'school.classTabs.progress' });
 const EXTRA_LABELS = ['school.class.new'];
 
 /** The teacher's schools (staff only) and classes (as their teacher). */
-const schoolsOfU = u => S.schoolsOf(u.id).filter(s => s.role && s.role !== 'student');
-const classesOfU = u => S.classesOf(u.id, 'teacher').filter(c => !c.archived_at);
-const on = (when, u) => (when === 'live' ? liveOn() && canHost(u) : when === 'gc' ? gcOn() : when === 'grammar' ? mayAssignGrammarLab(u) : when === 'hub' ? hubOn(u) : when === 'fluency' ? fluencyFor(u) : when === 'hubwin' ? hubOn(u) && hubWindowsFor(u) : when === 'share' ? shareOn(u) : true);
+const schoolsOfU = async u => (await S.schoolsOf(u.id)).filter(s => s.role && s.role !== 'student');
+const classesOfU = async u => (await S.classesOf(u.id, 'teacher')).filter(c => !c.archived_at);
+const on = async (when, u) => (when === 'live' ? liveOn() && (await canHost(u)) : when === 'gc' ? gcOn() : when === 'grammar' ? mayAssignGrammarLab(u) : when === 'hub' ? await hubOn(u) : when === 'fluency' ? await fluencyFor(u) : when === 'hubwin' ? (await hubOn(u)) && hubWindowsFor(u) : when === 'share' ? await shareOn(u) : true);
 
 /** The class and school a how-to is about: the page's own, else the teacher's only one. */
-export function placeOf(u, page = {}) {
-  const classes = classesOfU(u), schools = schoolsOfU(u);
+export async function placeOf(u, page = {}) {
+  const classes = await classesOfU(u), schools = await schoolsOfU(u);
   const cls = (page.classId && classes.find(c => c.id === page.classId)) || (classes.length === 1 ? classes[0] : null);
   const school = (cls && schools.find(s => s.id === cls.school_id)) || (schools.length === 1 ? schools[0] : null) || schools[0] || null;
   return { cls, school, classes, schools };
@@ -414,13 +419,13 @@ export const pathOf = (key, { cls, school } = {}) => {
 
 /** One task's steps for this teacher, in their language for the labels: { title, steps: [markdown], links: [path],
  *  go?: { pageType, id } } | { error }. Links are only the teacher's own pages. */
-export function howTo(u, task, { page = {}, lang = 'en', name = s => s } = {}) {
+export async function howTo(u, task, { page = {}, lang = 'en', name = s => s } = {}) {
   const h = HELP[task];
-  if (!h || !tasksFor(u).includes(task)) return { error: `Unknown task. Tasks: ${tasksFor(u).join(', ')}.` };
-  if (h.when && !on(h.when, u)) return { error: 'That is not turned on for this account.' };
+  if (!h || !(await tasksFor(u)).includes(task)) return { error: `Unknown task. Tasks: ${(await tasksFor(u)).join(', ')}.` };
+  if (h.when && !(await on(h.when, u))) return { error: 'That is not turned on for this account.' };
   // The button names as the teacher sees them (docs/decisions.md "Teachers say activities (30 Nov 2026)").
   const t = teacherT(tFor(lang));
-  const place = placeOf(u, page);
+  const place = await placeOf(u, page);
   const links = new Set();
   const out = [];
   const label = s => s.replace(/\{b:([A-Za-z0-9_.-]+)\}/g, (m, k) => `**${t(k)}**`);
@@ -434,7 +439,7 @@ export function howTo(u, task, { page = {}, lang = 'en', name = s => s } = {}) {
     return { title: h.title, steps: [`Open [your school's page](${p}).`, 'Only your school admin can change this: ask them, and say what you need changed.'], links: [...links], adminOnly: true };
   }
   // Making a class where only admins may (the same rule as My classes' New class): ask an admin.
-  if (h.action === 'createClass' && !place.schools.some(x => S.canCreateClass(u, x.id))) {
+  if (h.action === 'createClass' && !(await someAsync(place.schools, async x => await S.canCreateClass(u, x.id)))) {
     const p = pathOf('classes', place); links.add(p);
     return { title: h.title, steps: [`Open [your classes](${p}).`, 'At your school only a school admin can make classes: ask them to make the class and add you as its teacher.', `Then open it from your classes and tap **${t('dash.entry.teacher')}**.`], links: [...links], denied: true };
   }
@@ -450,7 +455,7 @@ export function howTo(u, task, { page = {}, lang = 'en', name = s => s } = {}) {
     }
   }
   // Own accounts (the class's school's setting, as its Students tab says it).
-  const ownSchool = place.cls ? S.getSchool(place.cls.school_id) : place.school;
+  const ownSchool = place.cls ? await S.getSchool(place.cls.school_id) : place.school;
   const own = ownSchool ? !!S.settingsOf(ownSchool).allowOwnAccounts : true;
   // The Hub's windows for this teacher (a win: true step only with them, win: false only without).
   const win = !!(u && hubWindowsFor(u));
@@ -470,7 +475,7 @@ export function howTo(u, task, { page = {}, lang = 'en', name = s => s } = {}) {
     }
     out.push(text);
   }
-  const go = h.go && place.cls && (h.go !== 'dashboard' || D.isTeacher(u, S.getClass(place.cls.id))) ? { pageType: h.go === 'progress' ? 'class' : h.go, id: place.cls.id } : null;
+  const go = h.go && place.cls && (h.go !== 'dashboard' || (await D.isTeacher(u, await S.getClass(place.cls.id)))) ? { pageType: h.go === 'progress' ? 'class' : h.go, id: place.cls.id } : null;
   return { title: h.title, steps: out, links: [...links], ...(go ? { go } : {}), ...(h.action ? { action: h.action } : {}) };
 }
 

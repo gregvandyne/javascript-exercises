@@ -7,17 +7,17 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const P = await import('../../server/services/number-quest-placement.js');
 const T = await import('../../server/services/number-quest-tiers.js');
 const { generateItem, TEMPLATES } = await import('../../seed-lessons/number-quest/placement/generator.js');
 
 let n = 0;
-const newKid = () => auth.createUser({ username: `nqp${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const newKid = async () => await auth.createUser({ username: `nqp${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
 /** The full form of the item currently on a run's screen, regenerated the way the server grades it. */
-function currentFull(runId, kid) {
-  const row = q.get('SELECT current_item FROM nq_sort_runs WHERE id=? AND user_id=?', runId, kid.id);
+async function currentFull(runId, kid) {
+  const row = await qa.get('SELECT current_item FROM nq_sort_runs WHERE id=? AND user_id=?', runId, kid.id);
   const c = JSON.parse(row.current_item);
   return { cur: c, full: generateItem(TEMPLATES.find(x => x.id === c.templateId), c.itemSeed) };
 }
@@ -25,8 +25,8 @@ const answerFor = (full, wantCorrect) => (full.responseType === 'pick'
   ? { choice: wantCorrect ? full.answerIndex : (full.answerIndex + 1) % full.choices.length }
   : { value: wantCorrect ? String(full.answer) : String(Number(full.answer) + 7) });
 
-test('migration 0049 made the placement tables', () => {
-  const tables = q.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'nq_%' ORDER BY name").map(r => r.name);
+test('migration 0049 made the placement tables', async () => {
+  const tables = (await qa.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'nq_%' ORDER BY name")).map(r => r.name);
   assert.ok(tables.includes('nq_placement') && tables.includes('nq_sort_runs') && tables.includes('nq_testout'));
 });
 
@@ -167,51 +167,51 @@ test('the Starting Point note: plain words, the placed unit, and the caveat in t
   assert.equal(fin.workshop, 'The Bakery'); // the child hears a place, never a rung
 });
 
-test('the beginning door places without a game; the override is absolute; disabling blocks a run', () => {
-  const kid = newKid();
-  const p = P.placeAtBeginning(kid, 5);
+test('the beginning door places without a game; the override is absolute; disabling blocks a run', async () => {
+  const kid = await newKid();
+  const p = await P.placeAtBeginning(kid, 5);
   assert.equal(p.startNode, 'explorer-1.1'); assert.equal(p.source, 'beginning');
-  assert.equal(P.placeAtBeginning(kid, 1).startNode, 'launchpad-0.1', 'grade 1 begins at the Launchpad welcome now that the gardens are open');
-  const o = P.overrideStartNode(kid, 'explorer-3.1');
+  assert.equal((await P.placeAtBeginning(kid, 1)).startNode, 'launchpad-0.1', 'grade 1 begins at the Launchpad welcome now that the gardens are open');
+  const o = await P.overrideStartNode(kid, 'explorer-3.1');
   assert.equal(o.startNode, 'explorer-3.1'); assert.equal(o.source, 'override');
-  assert.equal(P.overrideStartNode(kid, 'explorer-9.1'), null);
-  P.setPlacementDisabled(kid, true);
-  assert.equal(P.startRun(kid, { grade: 4 }).disabled, true);
-  P.setPlacementDisabled(kid, false);
-  assert.ok(P.startRun(kid, { grade: 4 }).runId);
+  assert.equal(await P.overrideStartNode(kid, 'explorer-9.1'), null);
+  await P.setPlacementDisabled(kid, true);
+  assert.equal((await P.startRun(kid, { grade: 4 })).disabled, true);
+  await P.setPlacementDisabled(kid, false);
+  assert.ok((await P.startRun(kid, { grade: 4 })).runId);
 });
 
-test('soft landing: two failed checks at the placed start offer the previous unit, quietly', () => {
-  const kid = newKid();
-  P.overrideStartNode(kid, 'explorer-3.1');
-  let p = P.recordStartCheck(kid, 'explorer-3.1', false);
+test('soft landing: two failed checks at the placed start offer the previous unit, quietly', async () => {
+  const kid = await newKid();
+  await P.overrideStartNode(kid, 'explorer-3.1');
+  let p = await P.recordStartCheck(kid, 'explorer-3.1', false);
   assert.equal(p.softLandNode, null);
-  p = P.recordStartCheck(kid, 'explorer-3.2', false);
+  p = await P.recordStartCheck(kid, 'explorer-3.2', false);
   assert.equal(p.softLandNode, 'explorer-2.1');
   assert.equal(p.startNode, 'explorer-3.1'); // the placement itself never moved
-  p = P.recordStartCheck(kid, 'explorer-3.1', true);
+  p = await P.recordStartCheck(kid, 'explorer-3.1', true);
   assert.equal(p.softLandNode, null); assert.equal(p.startFails, 0);
   // A failed check in another unit counts for nothing.
-  P.recordStartCheck(kid, 'explorer-3.1', false);
-  p = P.recordStartCheck(kid, 'explorer-1.1', false);
+  await P.recordStartCheck(kid, 'explorer-3.1', false);
+  p = await P.recordStartCheck(kid, 'explorer-1.1', false);
   assert.equal(p.startFails, 1);
 });
 
-test('full runs: always-right lands at the finale door (past every workshop, honestly flagged), always-wrong in the Launchpad gardens', () => {
-  const run = (kid, wantCorrect, grade = 4) => {
-    const out = P.startRun(kid, { grade });
+test('full runs: always-right lands at the finale door (past every workshop, honestly flagged), always-wrong in the Launchpad gardens', async () => {
+  const run = async (kid, wantCorrect, grade = 4) => {
+    const out = await P.startRun(kid, { grade });
     let res = null, guard = 0;
     while (guard++ < 40) {
-      const { full } = currentFull(out.runId, kid);
-      const r = P.answerRun(kid, out.runId, answerFor(full, wantCorrect));
+      const { full } = await currentFull(out.runId, kid);
+      const r = await P.answerRun(kid, out.runId, answerFor(full, wantCorrect));
       if (r.result) { res = r.result; break; }
     }
     return res;
   };
   // A grade 3 run that gets everything right climbs to rung 4.5 in every strand: past every Explorer workshop, under the
   // Pro starting line (5.5), so the Explorer finale door. (Grade 4 always-right reaches 5.5 everywhere: below.)
-  const hiKid = newKid();
-  const hi = run(hiKid, true, 3);
+  const hiKid = await newKid();
+  const hi = await run(hiKid, true, 3);
   assert.ok(hi); assert.equal(hi.startNode, 'explorer-7.4');
   // The strongest student lands on the finale door, a real step on the street, and both audiences
   // hear the honest version: the street is finished and the Vault is waiting (Phase 2).
@@ -221,67 +221,67 @@ test('full runs: always-right lands at the finale door (past every workshop, hon
   assert.match(hi.note.placedUnit, /^Past Unit 7:/);
   assert.ok(!JSON.stringify(hi).includes('The next workshops on the street'), 'no fallback label anywhere');
   assert.ok(!JSON.stringify(hi).match(/score|percent/i)); // no score in anything the child is shown
-  assert.equal(P.getPlacement(hiKid).startNode, 'explorer-7.4');
+  assert.equal((await P.getPlacement(hiKid)).startNode, 'explorer-7.4');
   assert.match(hi.note.proLine, /under the Pro starting line \(rung 5\.5 in every strand\), so the start is The Vault of Measures/, 'the note says why it is not the Pro street');
   // Grade 4, everything right: rung 5.5 in all four strands, on the Pro starting line since Pro opened (2026-11-15), and
   // under Pro Unit 1's profile (Algebra 6.0): the Pro welcome. Read as building (the hook), the same run is the Vault, as before.
-  const hi4 = run(newKid(), true);
+  const hi4 = await run(await newKid(), true);
   assert.deepEqual(hi4.rungs, { number: 5.5, algebra: 5.5, 'shape-measure': 5.5, 'data-chance': 5.5 });
   assert.equal(hi4.startNode, 'pro-0.1'); assert.equal(hi4.tier, 'pro'); assert.equal(hi4.workshop, 'Welcome to the Towers'); assert.equal(hi4.finaleDoor, false);
   assert.equal(hi4.note.placedUnit, 'Pro · Welcome to the Towers');
   T.setTierStatus('pro', 'building');
-  try { assert.equal(run(newKid(), true).startNode, 'explorer-7.4'); } finally { T.setTierStatus('pro', null); }
-  const loKid = newKid();
-  const lo = run(loKid, false);
+  try { assert.equal((await run(await newKid(), true)).startNode, 'explorer-7.4'); } finally { T.setTierStatus('pro', null); }
+  const loKid = await newKid();
+  const lo = await run(loKid, false);
   // A grade 4 run that misses everything steps down from rung 3.5 to 1.5 in its five questions a strand and
   // places just under the lowest rung missed (1.0): under the Explorer line, so the start is a Launchpad
   // garden (Unit 3, the first whose profile rung 1.0 does not meet), with no gap to flag.
   assert.ok(lo); assert.equal(lo.startNode, 'launchpad-3.1'); assert.equal(lo.tier, 'launchpad'); assert.equal(lo.note.launchpadGap, false);
   assert.equal(lo.workshop, 'The Tens Trellis'); assert.equal(lo.note.placedUnit, 'Launchpad · Unit 3: The Tens Trellis');
-  assert.equal(P.getPlacement(loKid).startNode, 'launchpad-3.1');
+  assert.equal((await P.getPlacement(loKid)).startNode, 'launchpad-3.1');
 });
 
-test('stopping early still places (partial note), and a retake replaces only on confirmation', () => {
-  const kid = newKid();
-  P.overrideStartNode(kid, 'explorer-2.1');
-  const out = P.startRun(kid, { grade: 4 });
-  const fin = P.finishEarly(kid, out.runId);
+test('stopping early still places (partial note), and a retake replaces only on confirmation', async () => {
+  const kid = await newKid();
+  await P.overrideStartNode(kid, 'explorer-2.1');
+  const out = await P.startRun(kid, { grade: 4 });
+  const fin = await P.finishEarly(kid, out.runId);
   assert.equal(fin.pendingRetake, true);
   assert.match(fin.note.partial, /stopped early/);
-  assert.equal(P.getPlacement(kid).startNode, 'explorer-2.1'); // untouched until confirmed
-  const applied = P.confirmRetake(kid, out.runId);
+  assert.equal((await P.getPlacement(kid)).startNode, 'explorer-2.1'); // untouched until confirmed
+  const applied = await P.confirmRetake(kid, out.runId);
   assert.equal(applied.source, 'retake');
 });
 
-test('test-out: 5 items at unit depth, pass at 4, tested out — and never a stone', () => {
+test('test-out: 5 items at unit depth, pass at 4, tested out — and never a stone', async () => {
   const items = P.testOutItems(2, 'fixed');
   assert.equal(items.length, 5);
   assert.ok(items.every(i => i.item && !('answer' in i.item)));
   assert.deepEqual(P.testOutItems(9, 'fixed'), []); // only the locked units 1-7 have profiles
   assert.equal(P.testOutItems(6, 'fixed').length, 5, 'Phase 2 units can be tested out of too');
-  const kid = newKid();
-  const out = P.startRun(kid, { kind: 'testout', unit: 2 });
+  const kid = await newKid();
+  const out = await P.startRun(kid, { kind: 'testout', unit: 2 });
   let res = null, guard = 0;
   while (guard++ < 8) {
-    const { full } = currentFull(out.runId, kid);
-    const r = P.answerRun(kid, out.runId, answerFor(full, true));
+    const { full } = await currentFull(out.runId, kid);
+    const r = await P.answerRun(kid, out.runId, answerFor(full, true));
     if (r.result) { res = r.result; break; }
   }
   assert.ok(res); assert.equal(res.passed, true); assert.equal(res.stoneEarned, false);
   assert.equal(res.marks.awarded, true); // Tally Marks for doing (progress layer), 20 for a passed test-out
-  assert.deepEqual(P.testedOutUnits(kid), [2]);
-  assert.equal(q.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=?', kid.id).n, 0); // no step done, no stone
+  assert.deepEqual(await P.testedOutUnits(kid), [2]);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=?', kid.id)).n, 0); // no step done, no stone
   // A failed test-out records nothing and can be retried another day.
-  const kid2 = newKid();
-  const out2 = P.startRun(kid2, { kind: 'testout', unit: 1 });
+  const kid2 = await newKid();
+  const out2 = await P.startRun(kid2, { kind: 'testout', unit: 1 });
   let res2 = null; guard = 0;
   while (guard++ < 8) {
-    const { full } = currentFull(out2.runId, kid2);
-    const r = P.answerRun(kid2, out2.runId, answerFor(full, false));
+    const { full } = await currentFull(out2.runId, kid2);
+    const r = await P.answerRun(kid2, out2.runId, answerFor(full, false));
     if (r.result) { res2 = r.result; break; }
   }
   assert.equal(res2.passed, false);
-  assert.deepEqual(P.testedOutUnits(kid2), []);
+  assert.deepEqual(await P.testedOutUnits(kid2), []);
 });
 
 test('repair round 3: no verbatim repeats inside one run, and hands-on items reach a standard-form run', () => {
@@ -315,17 +315,17 @@ test('repair round 3: no verbatim repeats inside one run, and hands-on items rea
   assert.ok(manipStrands.some(s => s === 'number' || s === 'shape-measure'), 'hands-on items land in the extended strands');
 });
 
-test('Phase 2: a stored explorer-5.1 start node reads as itself now that Unit 5 is built', () => {
-  const kid = newKid();
-  q.run(`INSERT INTO nq_placement(user_id, course, grade, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,0,NULL,?)`,
+test('Phase 2: a stored explorer-5.1 start node reads as itself now that Unit 5 is built', async () => {
+  const kid = await newKid();
+  await qa.run(`INSERT INTO nq_placement(user_id, course, grade, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,0,NULL,?)`,
     kid.id, 'number-quest', 4, '{}', 'explorer-5.1', 'sorting-game', Date.now());
-  assert.equal(P.getPlacement(kid).startNode, 'explorer-5.1'); // the door those runs always aimed at
+  assert.equal((await P.getPlacement(kid)).startNode, 'explorer-5.1'); // the door those runs always aimed at
   // The "very beginning" door for grades 6-8 is the Pro welcome since Pro opened (2026-11-15); read as building
   // (the hook), it is the furthest built Explorer workshop door, as it was.
-  const g7 = newKid();
-  assert.equal(P.placeAtBeginning(g7, 7).startNode, 'pro-0.1');
+  const g7 = await newKid();
+  assert.equal((await P.placeAtBeginning(g7, 7)).startNode, 'pro-0.1');
   T.setTierStatus('pro', 'building');
-  try { assert.equal(P.placeAtBeginning(newKid(), 7).startNode, 'explorer-7.1'); } finally { T.setTierStatus('pro', null); }
+  try { assert.equal((await P.placeAtBeginning(await newKid(), 7)).startNode, 'explorer-7.1'); } finally { T.setTierStatus('pro', null); }
   // And no route can name an unbuilt start node: the override list is built workshops plus the finale.
   assert.ok(P.START_NODES.every(n => n.built), 'every nameable start node is built');
   assert.ok(P.START_NODES.some(n => n.node === 'explorer-5.1' && n.workshop === 'The Measure Shop'));

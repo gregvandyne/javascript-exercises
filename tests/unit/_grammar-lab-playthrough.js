@@ -21,8 +21,8 @@ export async function playUnit(env, band) {
   const base = env.base, p = GL.pathway(UNITS[band], band);
   const unitUrl = `${base}/courses/grammar-lab/${band}/${p.id}`;
   const ctx = await env.browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light', reducedMotion: 'reduce' });
-  const kid = H.newKid('glplay');
-  await ctx.addCookies([H.sessionCookie(kid.id, base)]);
+  const kid = await H.newKid('glplay');
+  await ctx.addCookies([await H.sessionCookie(kid.id, base)]);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const box = H.watch(page);
@@ -104,14 +104,14 @@ export async function playUnit(env, band) {
       const also = GL.alsoIn(id, p).map(x => x.title);
       if (also.length) assert.equal(await page.textContent('#gl-done-also'), `Also counts in: ${also.join(', ')}`);
       else assert.ok(await page.isHidden('#gl-done-also'));
-      assert.ok(GL.masteredSet(kid).has(id), `${id} is mastered`);
+      assert.ok((await GL.masteredSet(kid)).has(id), `${id} is mastered`);
       const nextHref = await page.getAttribute('#gl-done-next', 'href');
-      const want = GL.nextTopic(kid, p, id);
+      const want = await GL.nextTopic(kid, p, id);
       if (want) {
         assert.ok(await page.isVisible('#gl-done-next'));
         const nextId = nextHref.split('/').pop();
         assert.equal(nextId, want.topic.id);
-        assert.ok(!GL.masteredSet(kid).has(nextId), 'the next topic is never a mastered one');
+        assert.ok(!(await GL.masteredSet(kid)).has(nextId), 'the next topic is never a mastered one');
         if (i + 1 < p.topics.length) assert.equal(nextId, p.topics[i + 1], 'the next topic is the next one in this unit');
         notes.push(`${id}: ${[...kinds].join(', ')}; next: ${want.topic.title}${want.unit.id !== p.id ? ` (${want.unit.title})` : ''}`);
       } else notes.push(`${id}: ${[...kinds].join(', ')}; no next topic`);
@@ -139,7 +139,7 @@ export async function playUnit(env, band) {
     // uses these topics (in any band) shows them mastered too.
     await page.goto(`${base}/courses/grammar-lab?band=${band}`);
     assert.equal(await page.getAttribute(`#gl-unit-${p.id} .gl-ring`, 'aria-label'), `${p.topics.length} of ${p.topics.length} topics mastered`);
-    const mastered = new Set(GL.pathwaysOf(band).flatMap(u => u.topics).filter(x => GL.masteredSet(kid).has(x)));
+    const done = await GL.masteredSet(kid); const mastered = new Set(GL.pathwaysOf(band).flatMap(u => u.topics).filter(x => done.has(x)));
     assert.equal(await page.textContent(`#gl-bandprog-${band}`), `${mastered.size} mastered · 0 in progress`);
     await shot('09-course-after');
     for (const id of p.topics) for (const u of GL.unitsWith(id)) {

@@ -19,7 +19,7 @@ const { config } = await import('../../server/config.js');
 config.arcade = true;   // the arcade Builder (the kit, Kit 2, the 2D art); the classroom focus (ARCADE off): builder-focus.test.js
 config.builderFullForAll = false; config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
@@ -51,10 +51,10 @@ function client() {
     return { status: res.status, text, json };
   };
 }
-async function signup(name) { const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text); return { c, user: auth.getUserByName(name) }; }
+async function signup(name) { const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text); return { c, user: await auth.getUserByName(name) }; }
 const kid = await signup('RoomKid');
 const teacher = await signup('RoomTeacher');
-{ const school = S.createSchool(teacher.user, { name: 'Classroom School' }).school; q.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, teacher.user.id, 'teacher', now()); }
+{ const school = (await S.createSchool(teacher.user, { name: 'Classroom School' })).school; await qa.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, teacher.user.id, 'teacher', now()); }
 const pack = id => ({ from: 'pack', id }), custom = text => ({ from: 'custom', text });
 const STARTERS = ['quiet', 'categories', 'survey', 'bingo', 'flashcards', 'exitticket', 'spinner', 'scoreboard'];
 
@@ -128,18 +128,18 @@ test('main\'s 2D-art guard never forces a classroom type into a running game, ch
     assert.equal(plan.planArt2d(p), null, id);
   }
   // so the toolbox lets the build start from the classroom starter (the guard only refuses non-runner/catch under a 2D-art plan)
-  const u = auth.createUser({ username: 'GuardKid', password: 'secret1' });
+  const u = await auth.createUser({ username: 'GuardKid', password: 'secret1' });
   for (const id of ['categories', 'quiet']) {
-    const g = games.createGame(u.id, {});
-    const tb = toolbox({ user: u, gameId: g.id, emit: () => {}, state: {}, plan: plan.normalisePlan({ type: pack(id), look: '2d', characters: [pack('triceratops')] }) });
+    const g = await games.createGame(u.id, {});
+    const tb = await toolbox({ user: u, gameId: g.id, emit: () => {}, state: {}, plan: plan.normalisePlan({ type: pack(id), look: '2d', characters: [pack('triceratops')] }) });
     const r = await tb.exec('start_from_template', { template: id, notes: 'Started' });
     assert.equal(r.ok, true, r.forModel); assert.match(r.forModel, /classroom starter/);
-    assert.equal(games.getVersion(games.getGame(g.id).current_version_id).html, loadTemplate(id));
+    assert.equal((await games.getVersion((await games.getGame(g.id)).current_version_id)).html, loadTemplate(id));
     assert.equal(await tb.planFallback(), null, 'no 2D fallback for a classroom plan');
   }
   // and a real 2D-art plan still keeps its guard: a classroom starter is refused there
-  const g = games.createGame(u.id, {});
-  const tb = toolbox({ user: u, gameId: g.id, emit: () => {}, state: {}, plan: plan.normalisePlan({ type: pack('runner'), look: '2d', characters: [pack('triceratops')] }) });
+  const g = await games.createGame(u.id, {});
+  const tb = await toolbox({ user: u, gameId: g.id, emit: () => {}, state: {}, plan: plan.normalisePlan({ type: pack('runner'), look: '2d', characters: [pack('triceratops')] }) });
   assert.equal((await tb.exec('start_from_template', { template: 'bingo', notes: 'x' })).ok, false);
 });
 
@@ -173,7 +173,7 @@ test('POST /api/build/plan and the first build: a teacher\'s survey starts from 
     const g = await c('/api/studio/new', { method: 'POST', body: {} });
     const r = await c(`/api/studio/${g.json.id}/chat`, { method: 'POST', body: { detach: true, plan: p } });
     assert.equal(r.status, 202, r.text); await runner.idle(g.json.id);
-    const game = games.getGame(g.json.id); return game.current_version_id ? games.getVersion(game.current_version_id).html : '';
+    const game = await games.getGame(g.json.id); return game.current_version_id ? (await games.getVersion(game.current_version_id)).html : '';
   };
   const survey = await build(teacher.c, { type: pack('survey') });
   assert.match(survey, /const QUESTIONS = \[/); assert.match(survey, /minShown: 5,/);
@@ -188,13 +188,13 @@ test('class survey: only counts, on the device; BRB.poll stays refused on the se
   assert.match(html, /^  minShown: (\d+),$/m); assert.equal(+/^  minShown: (\d+),$/m.exec(html)[1], polls.MIN_SHOWN, 'the same threshold as game polls');
   assert.match(html, /const S = \{ screen: 'start', mode: '', i: 0, counts: \[\] \};/, 'the state is counts only');
   // a published Builder survey owned by a teacher: the poll endpoint still answers 404 (POLL_GAMES: official games only)
-  const g = games.createGame(teacher.user.id, { title: 'Class Survey' }), v = games.addVersion(g.id, html, { safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', published_version_id=?, current_version_id=? WHERE id=?", v.id || v, v.id || v, g.id);
+  const g = await games.createGame(teacher.user.id, { title: 'Class Survey' }), v = await games.addVersion(g.id, html, { safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', published_version_id=?, current_version_id=? WHERE id=?", v.id || v, v.id || v, g.id);
   for (const c of [teacher.c, kid.c]) {
     const r = await c(`/api/games/${g.id}/poll`, { method: 'POST', body: { item: 'q1', choice: 0 } });
     assert.equal(r.status, 404);
   }
-  assert.equal(q.get('SELECT COUNT(*) n FROM game_poll_votes WHERE game_id=?', g.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_poll_votes WHERE game_id=?', g.id)).n, 0);
   assert.equal(polls.POLL_GAMES.has('class-survey'), false);
 });
 
@@ -223,7 +223,7 @@ test('the classroom starters: scanned clean, small, CONFIG one key per line, WOR
   const quiet = loadTemplate('quiet');
   assert.match(quiet, /LD\.start\(\)/); assert.match(quiet, /'The game only listens for how loud it is\. Nothing is recorded or saved\.'/);
   assert.match(quiet, /timer: 'Use it as a quiet timer'/);
-  assert.equal(micGame({ slug: 'my-quiet', status: 'draft' }, quiet), true);
+  assert.equal(await micGame({ slug: 'my-quiet', status: 'draft' }, quiet), true);
   // the exit ticket submits no score
   assert.match(loadTemplate('exitticket'), /B\.gameOver\(\{ won: true, score: null \}\)/);
 });

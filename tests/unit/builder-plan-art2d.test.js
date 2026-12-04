@@ -60,20 +60,20 @@ const { toolbox } = await import('../../server/builder/tools.js');
 // "Select all" on the Sea section of "Who is in it?" with 2D picked: every sea animal, in the order of the section.
 const SEA = P.characterGroups().find(g => g.id === 'sea').items.map(c => c.id);
 const seaPlan = (extra = {}) => ({ look: '2d', characters: SEA.map(id => ({ from: 'pack', id })), ...extra });
-const cur = id => games.getVersion(games.getGame(id).current_version_id);
+const cur = async id => await games.getVersion((await games.getGame(id)).current_version_id);
 const PACK = () => `<script src="/vendor/art2d/animals/${S.ART2D_PACKS.animals}/pack.js"`;
 let n = 0;
 /** A plan's first build on the real Claude provider with this script; -> { game, results (each tool result), calls }. */
 async function build(plan, steps) {
-  const u = auth.createUser({ username: `SeaKid${'BCDFGHJKLMNP'[n++]}`, password: 'secret1' }), g = games.createGame(u.id, {});
+  const u = await auth.createUser({ username: `SeaKid${'BCDFGHJKLMNP'[n++]}`, password: 'secret1' }), g = await games.createGame(u.id, {});
   const from = requests.length; script.length = 0; script.push(...steps);
-  const r = await runner.submit({ user: u, game: games.getGame(g.id), text: '', plan, t: tEn, provider: 'claude' });
+  const r = await runner.submit({ user: u, game: await games.getGame(g.id), text: '', plan, t: tEn, provider: 'claude' });
   assert.ok(r.job, JSON.stringify(r.body || r));
   await runner.idle(r.job);
   const calls = requests.slice(from).filter(x => x.body.stream).map(x => x.body);
   // what each tool call got back, in order (the next round's last user message)
   const results = calls.slice(1).flatMap(c => c.messages.at(-1).content.filter(x => x.type === 'tool_result').map(x => (typeof x.content === 'string' ? x.content : JSON.stringify(x.content))));
-  return { game: games.getGame(g.id), id: g.id, results, calls };
+  return { game: await games.getGame(g.id), id: g.id, results, calls };
 }
 const cast = html => A.art2dCast(html);
 
@@ -105,14 +105,14 @@ test('all 23 sea animals through the real start_from_template: CONFIG.hero2d, CO
     [{ type: 'text', text: 'A dolphin dash!' }, { type: 'tool_use', name: 'start_from_template', input: { template: 'runner', sprite: 'dolphin', friends: SEA.slice(1), notes: 'A sea run' } }],
   ]);
   assert.match(results[0], /^Saved as version 1/);
-  const html = cur(id).html, c = cast(html);
+  const html = (await cur(id)).html, c = cast(html);
   assert.equal(c.hero, 'dolphin'); assert.deepEqual(c.friends, SEA.slice(1));
   assert.ok(html.includes("\n  hero2d: 'dolphin',\n") && html.includes(`\n  friends2d: [${SEA.slice(1).map(x => `'${x}'`).join(', ')}],\n`));
   assert.ok(html.includes(S.oomba2dTag()) && html.includes(S.art2dPackTag('animals')) && html.includes(PACK()));
   assert.ok(!/\/vendor\/art2d\/animals\/1\.0\.0\//.test(html), 'never the land-only pack');
   assert.deepEqual(A.art2dMissing(html, P.planArt2d(P.normalisePlan(seaPlan()))), []);
-  assert.equal(cur(id).safety_status, 'pass');
-  assert.equal(loadChat(id).messages[0].plan.characters.length, 23);
+  assert.equal((await cur(id)).safety_status, 'pass');
+  assert.equal((await loadChat(id)).messages[0].plan.characters.length, 23);
   assert.ok(game.current_version_id);
 });
 
@@ -121,12 +121,12 @@ test('the model leaves the friends out, or picks another sea animal to play: eve
     [{ type: 'tool_use', name: 'start_from_template', input: { template: 'catch', sprite: 'clownfish', friends: [], notes: 'Catch' } }],
   ]);
   assert.match(results[0], /^Saved as version 1/);
-  const c = cast(cur(id).html);
+  const c = cast((await cur(id)).html);
   assert.equal(c.hero, 'clownfish', 'one of the picked animals may be the player');
   assert.deepEqual([c.hero, ...c.friends].sort(), [...SEA].sort(), 'and all the others are friends');
   // a sprite that was not picked is not the player: the plan's first pick is
   const r2 = await build(seaPlan(), [[{ type: 'tool_use', name: 'start_from_template', input: { template: 'runner', sprite: 'fox', notes: 'Run' } }]]);
-  const c2 = cast(cur(r2.id).html);
+  const c2 = cast((await cur(r2.id)).html);
   assert.equal(c2.hero, 'dolphin'); assert.equal(c2.friends.length, 22); assert.ok(!c2.friends.includes('fox'));
 });
 
@@ -144,18 +144,18 @@ test('the model ignores the plan: its own game, a template without the art, or a
   assert.match(results[2], /^Saved as version 1.*with the sprite dolphin as the hero and 22 friends/, 'start_from_template with nothing named: the plan fills it in');
   assert.match(results[3], /^Not saved: .*these picked characters are not in CONFIG.hero2d or CONFIG.friends2d: dolphin, turtle,.*Keep the CONFIG lines world, hero2d and friends2d/);
   assert.match(results[4], /^Saved as version 2/, 'other edits are fine');
-  const v = cur(id), c = cast(v.html);
+  const v = await cur(id), c = cast(v.html);
   assert.equal(v.number, 2);
   assert.match(v.html, /title: 'Reef Dash'/);
   assert.equal(c.hero, 'dolphin'); assert.deepEqual(c.friends, SEA.slice(1));
-  assert.equal(games.listVersions(id).length, 2, 'nothing without the animals was ever saved');
+  assert.equal((await games.listVersions(id)).length, 2, 'nothing without the animals was ever saved');
 });
 
 test('the model writes the whole game itself but keeps the art: saved (the check is what is drawn, not how it was made)', async () => {
   const html = T.loadTemplate('runner', { hero: 'dolphin', friends: SEA.slice(1) }).replace("title: 'Zippy Dash'", "title: 'Ocean Run'");
   const { id, results } = await build(seaPlan(), [[{ type: 'tool_use', name: 'write_game', input: { html, notes: 'Ocean Run' } }]]);
   assert.match(results[0], /^Saved as version 1/);
-  assert.equal(cast(cur(id).html).friends.length, 22);
+  assert.equal(cast((await cur(id)).html).friends.length, 22);
   // missing the animals pack tag: refused, named
   const { results: r2 } = await build(seaPlan(), [[{ type: 'tool_use', name: 'write_game', input: { html: html.replace(/<script src="\/vendor\/art2d\/animals\/[^\n]*\n/, ''), notes: 'x' } }]]);
   assert.match(r2[0], /^Not saved: .*the pack tag of animals is missing/);
@@ -165,14 +165,14 @@ test('a world picked with the animals is kept too; a build with no plan, and a 3
   const plan = seaPlan({ world: { from: 'pack', id: 'pirate-cove' }, type: { from: 'pack', id: 'runner' } });
   const { id, results } = await build(plan, [[{ type: 'tool_use', name: 'start_from_template', input: { template: 'runner', world: 'castle-quest', notes: 'x' } }]]);
   assert.match(results[0], /^Saved as version 1/);
-  assert.equal(cast(cur(id).html).world, 'pirate-cove', 'the world they picked, not another');
+  assert.equal(cast((await cur(id)).html).world, 'pirate-cove', 'the world they picked, not another');
   // no plan: the tools are as they always were (a typed message may write any game)
-  const u = auth.createUser({ username: 'SeaKidNoPlan', password: 'secret1' }), g = games.createGame(u.id, {});
-  const tb = toolbox({ user: u, gameId: g.id, emit: () => {}, state: {} });
-  assert.match(tb.exec('write_game', { html: T.loadTemplate('runner', {}), notes: 'x' }).forModel, /^Saved as version 1/);
+  const u = await auth.createUser({ username: 'SeaKidNoPlan', password: 'secret1' }), g = await games.createGame(u.id, {});
+  const tb = await toolbox({ user: u, gameId: g.id, emit: () => {}, state: {} });
+  assert.match((await tb.exec('write_game', { html: T.loadTemplate('runner', {}), notes: 'x' })).forModel, /^Saved as version 1/);
   // a 3D plan with the same animals: Kit 2, nothing 2D to keep
-  const g3 = games.createGame(u.id, {}), tb3 = toolbox({ user: u, gameId: g3.id, emit: () => {}, state: {}, plan: P.normalisePlan({ ...seaPlan(), look: '3d' }) });
-  assert.match(tb3.exec('write_game', { html: T.loadTemplate('runner', {}), notes: 'x' }).forModel, /^Saved as version 1/);
+  const g3 = await games.createGame(u.id, {}), tb3 = await toolbox({ user: u, gameId: g3.id, emit: () => {}, state: {}, plan: P.normalisePlan({ ...seaPlan(), look: '3d' }) });
+  assert.match((await tb3.exec('write_game', { html: T.loadTemplate('runner', {}), notes: 'x' })).forModel, /^Saved as version 1/);
 });
 
 test('the model refuses every time: the server starts the game itself with all 23 animals, and says so in one line', async () => {
@@ -184,23 +184,23 @@ test('the model refuses every time: the server starts the game itself with all 2
     [{ type: 'text', text: 'Sorry, I could not build it.' }],
   ]);
   assert.equal(results.length, 3); assert.ok(results.every(r => /^Not (saved|started)/.test(r)), 'every attempt of the model was refused');
-  assert.equal(games.listVersions(id).length, 1, 'one version: the server\'s own');
-  const v = cur(id), c = cast(v.html);
+  assert.equal((await games.listVersions(id)).length, 1, 'one version: the server\'s own');
+  const v = await cur(id), c = cast(v.html);
   assert.equal(c.hero, 'dolphin'); assert.deepEqual(c.friends, SEA.slice(1));
   assert.ok(v.html.includes(S.art2dPackTag('animals')) && v.html.includes(S.oomba2dTag()));
   assert.equal(v.safety_status, 'pass'); assert.equal(v.notes, 'Started with the characters you picked');
-  const reply = loadChat(id).messages.at(-1);
+  const reply = (await loadChat(id)).messages.at(-1);
   assert.equal(reply.role, 'assistant');
   assert.match(reply.text, /(^|\n\n)I started your activity with the characters you picked\.$/, 'one short line, last');
-  assert.match(loadChat(id).messages.filter(m => m.role === 'assistant').map(m => m.text).join(' '), /Sorry, I could not build it\./);
-  assert.ok(loadChat(id).messages.some(m => m.role === 'assistant' && (m.events || []).some(e => e[0] === 'version' && e[1].number === 1)), 'the version shows in the chat like any other');
+  assert.match((await loadChat(id)).messages.filter(m => m.role === 'assistant').map(m => m.text).join(' '), /Sorry, I could not build it\./);
+  assert.ok((await loadChat(id)).messages.some(m => m.role === 'assistant' && (m.events || []).some(e => e[0] === 'version' && e[1].number === 1)), 'the version shows in the chat like any other');
   // a catching game in the plan: the fallback is the catching game
   const r2 = await build(seaPlan({ type: { from: 'pack', id: 'catch' } }), [[{ type: 'text', text: 'No.' }]]);
-  const v2 = cur(r2.id); assert.match(v2.html, /<title>[^<]*<\/title>/); assert.equal(cast(v2.html).friends.length, 22);
+  const v2 = await cur(r2.id); assert.match(v2.html, /<title>[^<]*<\/title>/); assert.equal(cast(v2.html).friends.length, 22);
   assert.ok(T.loadTemplate('catch', {}).split('\n')[0] === v2.html.split('\n')[0], 'the catch template');
   // no plan, or a 3D plan: nothing is made for them
   const r3 = await build({ ...seaPlan(), look: '3d' }, [[{ type: 'text', text: 'No.' }]]);
-  assert.equal(games.getGame(r3.id).current_version_id, null);
+  assert.equal((await games.getGame(r3.id)).current_version_id, null);
 });
 
 test('art2dMissing and art2dCast read the CONFIG lines and a game\'s own Oomba2D.use call', () => {

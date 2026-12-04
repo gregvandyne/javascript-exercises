@@ -71,7 +71,7 @@ export async function connectFeed(u, c, raw, cleanUrl) {
   const id = uid(), name = calendarName(text) || new URL(url).hostname.replace(/^www\./, '').slice(0, 60);
   await qa.run('INSERT INTO dash_feeds(id, class_id, owner_id, url, name, created_at) VALUES (?,?,?,?,?,?)', id, c.id, u.id, url, name, now());
   feedCache.set(id, { events, until: now() + FEED_MS, at: now() });
-  audit(u.id, 'dash.calendar_connected', c.id, { feed: id });
+  await audit(u.id, 'dash.calendar_connected', c.id, { feed: id });
   return { feed: { id, name }, events: events.length };
 }
 /** Disconnect: the row (and its address) goes. Only its teacher, in its class. */
@@ -79,7 +79,7 @@ export async function dropFeed(u, c, id) {
   const f = await getFeed(id);
   if (!f || f.class_id !== c.id || f.owner_id !== u.id) return { error: 'notFound', status: 404 };
   await qa.run('DELETE FROM dash_feeds WHERE id=?', f.id); feedCache.delete(f.id);
-  audit(u.id, 'dash.calendar_removed', c.id, { feed: f.id });
+  await audit(u.id, 'dash.calendar_removed', c.id, { feed: f.id });
   return { ok: true };
 }
 /** A teacher's account goes: the calendars they connected go with it. */

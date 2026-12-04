@@ -21,7 +21,10 @@ import path from 'node:path';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
-const { q } = await import('../../server/db.js');
+const {
+  q,
+  qa
+} = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -42,19 +45,21 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HUBTOOL_SHOTS || '';
 const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `hubtool-${name}.png`) }); };
 
-const boss = createUser({ username: 'HtBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Tool Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Tool', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HtBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Tool Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Tool', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 7', teacherId: teacher.id }).class;
-const kids = ['Ada', 'Ben', 'Cal'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const groups = H.roomOf(cls.id).groups;
-assert.ok(H.saveGroups(teacher, cls, { groups, members: Object.fromEntries(kids.map((k, i) => [k.id, groups[i % groups.length].id])) }).ok);
-const ws = Fig.createWorksheet(teacher, { title: 'Angles today', grade: '4' });
-for (const k of ['rectangle', 'angles']) assert.ok(Fig.addItem(teacher, ws.id, Fig.starterItem(k)).ok);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 7', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  ['Ada', 'Ben', 'Cal'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const groups = (await H.roomOf(cls.id)).groups;
+assert.ok((await H.saveGroups(teacher, cls, { groups, members: Object.fromEntries(kids.map((k, i) => [k.id, groups[i % groups.length].id])) })).ok);
+const ws = await Fig.createWorksheet(teacher, { title: 'Angles today', grade: '4' });
+for (const k of ['rectangle', 'angles']) assert.ok((await Fig.addItem(teacher, ws.id, Fig.starterItem(k))).ok);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -66,14 +71,14 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 async function open(viewport, url = `/class/${cls.id}/hub`, deviceScaleFactor = 1) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${url}`);
   return { ctx, page, errors };
 }
 const drawerOpen = async page => { if (!(await page.isVisible('#hr-panel [data-cq]'))) await page.click('#hr-rail [data-hrrail="lessons"]'); await page.waitForSelector('#hr-panel [data-cq]'); };
 const room = page => page.frames().find(f => f.url().includes('host=hub'));
-const wholeTool = () => HT.boardList(cls).find(x => !x.ids) || null;
+const wholeTool = async () => (await HT.boardList(cls)).find(x => !x.ids) || null;
 
 test('Start with my class: the board becomes the room, every desk gets it, the dock runs it, End takes it off', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
@@ -99,9 +104,9 @@ test('Start with my class: the board becomes the room, every desk gets it, the d
   await page.waitForSelector('.hr-croom .hr-crframe');
   const src = await page.getAttribute('.hr-crframe', 'src');
   assert.match(src, /^\/manipulatives\?in=hr&host=hub#live\/[A-Za-z0-9_-]+$/);
-  const x = wholeTool(); assert.ok(x && x.tool === 'base-ten-blocks' && x.open, 'the tool is on every desk, its room open');
+  const x = await wholeTool(); assert.ok(x && x.tool === 'base-ten-blocks' && x.open, 'the tool is on every desk, its room open');
   assert.equal(src.split('#live/')[1], x.session);
-  for (const k of kids) assert.ok(HT.deskCards(cls, k).some(c => c.tool === 'base-ten-blocks' && c.href.endsWith(x.session)), `${k.display_name} has its card`);
+  for (const k of kids) assert.ok((await HT.deskCards(cls, k)).some(c => c.tool === 'base-ten-blocks' && c.href.endsWith(x.session)), `${k.display_name} has its card`);
   // the room's own bar is hidden (body.mp-onhub), nothing above the room, the Hub's dock is the room's
   await page.waitForSelector('#hr-roomdock [data-rd="hands"]', { timeout: 15000 });
   const f = room(page);
@@ -113,7 +118,7 @@ test('Start with my class: the board becomes the room, every desk gets it, the d
   // the palette: the Add tile (named, focusable) in place of the three "Add a ..." buttons
   await f.waitForSelector('#rm-pal .mp-palette[data-hradd][tabindex="0"]');
   // a student raises a hand: the dock says how many, and Hands opens the room's own list
-  MB.join(kids[0], { id: x.session }); assert.ok(MB.hand(kids[0], x.session, { up: true }).ok);
+  await MB.join(kids[0], { id: x.session }); assert.ok((await MB.hand(kids[0], x.session, { up: true })).ok);
   await page.waitForFunction(() => /1/.test(document.querySelector('#hr-roomdock [data-rd="hands"]')?.textContent || ''), null, { timeout: 15000 });
   await page.click('#hr-roomdock [data-rd="hands"]');
   await f.waitForSelector('#rm-handlist .rm-handlist');
@@ -135,7 +140,7 @@ test('Start with my class: the board becomes the room, every desk gets it, the d
   await page.click('#hr-roomdock [data-rd="chip"]');
   await page.waitForFunction(() => !document.querySelector('#hr-roomdock .hr-rdpop'));
   // a desk's Ask my teacher reaches the Hub's Hands: the room dock counts it and opens the Hub's Hands panel
-  q.run('INSERT INTO homeroom_asks(id, class_id, user_id, kind, text, at) VALUES (?,?,?,?,?,?)', 'htask1', cls.id, kids[1].id, 'help', '', Date.now());
+  await qa.run('INSERT INTO homeroom_asks(id, class_id, user_id, kind, text, at) VALUES (?,?,?,?,?,?)', 'htask1', cls.id, kids[1].id, 'help', '', Date.now());
   await page.waitForSelector('#hr-roomdock [data-hrpanel="hands"]', { timeout: 30000 });
   assert.match(await page.textContent('#hr-roomdock [data-hrpanel="hands"]'), /2/, 'the room hand and the desk question, one count');
   await page.click('#hr-roomdock [data-hrpanel="hands"]');
@@ -145,12 +150,12 @@ test('Start with my class: the board becomes the room, every desk gets it, the d
   assert.equal(await page.locator('#hr-flpanel .hr-askrow .k-home').count(), 0, 'no At home label for a student not marked at home');
   assert.match(await page.textContent('#hr-flpanel'), /Questions/);
   assert.doesNotMatch(await page.textContent('#hr-flpanel'), /From home/);
-  q.run('UPDATE homeroom_asks SET answered_at=? WHERE id=?', Date.now(), 'htask1');
+  await qa.run('UPDATE homeroom_asks SET answered_at=? WHERE id=?', Date.now(), 'htask1');
   await page.click('#hr-flpanel .hr-flclose');
   // a board with steps: the dock gets the room's Back, Step n of N and Next
-  const sess = MB.getSession(x.session), rst = JSON.parse(sess.room || '{}');
+  const sess = await MB.getSession(x.session), rst = JSON.parse(sess.room || '{}');
   rst.__steps = [{ id: 's1', text: 'Show 34 with rods and units' }, { id: 's2', text: 'Now show 43' }];
-  q.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(rst), Date.now(), x.session); LIVE.publish(x.session, { t: 'dirty' });
+  await qa.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(rst), Date.now(), x.session); LIVE.publish(x.session, { t: 'dirty' });
   await page.waitForSelector('#hr-roomdock [data-rd="next"]', { timeout: 15000 });
   assert.match(await page.textContent('#hr-roomdock .hr-rdstepnow'), /1/);
   await page.click('#hr-roomdock [data-rd="next"]');
@@ -168,13 +173,13 @@ test('Start with my class: the board becomes the room, every desk gets it, the d
   await page.click('#hr-roomdock [data-rd="end"]');
   await page.click('dialog [data-ob="ok"]');
   await page.waitForSelector('.hr-croom', { state: 'detached' });
-  assert.equal(wholeTool(), null, 'off every desk');
-  assert.equal(MB.getSession(x.session).status, 'ended');
+  assert.equal(await wholeTool(), null, 'off every desk');
+  assert.equal((await MB.getSession(x.session)).status, 'ended');
   assert.ok(await page.isVisible('#hr-dock .hr-dockb'), 'the Hub dock is back');
   // a room ended anywhere else (End session on the Manipulatives page): the layer closes by itself, the desks come back
-  const again = HT.handOutTool(teacher, cls, { tool: 'rekenreks', to: { kind: 'all' }, board: true }); assert.ok(again.ok);
+  const again = await HT.handOutTool(teacher, cls, { tool: 'rekenreks', to: { kind: 'all' }, board: true }); assert.ok(again.ok);
   await page.reload(); await page.waitForSelector('#hr-roomdock [data-rd="end"]', { timeout: 15000 });
-  assert.ok(MB.end(teacher, again.session.id).ok);
+  assert.ok((await MB.end(teacher, again.session.id)).ok);
   await page.waitForSelector('.hr-croom', { state: 'detached', timeout: 40000 });
   assert.ok(await page.isVisible('#hr-dock .hr-dockb'));
   assert.deepEqual(errors, []);
@@ -297,9 +302,9 @@ test('the tool bar: two rows, Hand out opens the groups and My desk, a desk tap 
     await page.waitForSelector('.hr-giveform');
     await page.click('.hr-giveok');
     await page.waitForSelector('.toast');
-    const given = HT.storedOf(cls.id).find(x => x.tool === 'base-ten-blocks');
+    const given = (await HT.storedOf(cls.id)).find(x => x.tool === 'base-ten-blocks');
     assert.ok(given && given.students.includes(kids[1].id), 'handed out to the desk tapped');
-    assert.ok(HT.removeTool(teacher, cls, given.id).ok);
+    assert.ok((await HT.removeTool(teacher, cls, given.id)).ok);
     // Figures: Show on my screen and Full page, no Hand out
     await pickTool(page, 'T:figures', 'figures');
     assert.equal(await page.locator('#hr-givebar [data-hr="handout"]').count(), 0, 'Figures has no Hand out');
@@ -357,7 +362,7 @@ test('while a room runs: a saved board or another tool picked shows its bar over
   if (skip) return t.skip(skip);
   const ROOMSHOTS = process.env.HUBROOM_SHOTS || '';
   const shot3 = async (page, name) => { if (!ROOMSHOTS) return; fs.mkdirSync(ROOMSHOTS, { recursive: true }); await page.screenshot({ path: path.join(ROOMSHOTS, `${name}.png`) }); };
-  const r0 = MB.saveBoard(teacher, { tool: 'base-ten-blocks', title: 'Tens and ones today', state: JSON.stringify(newBoard('base-ten-blocks')) });
+  const r0 = await MB.saveBoard(teacher, { tool: 'base-ten-blocks', title: 'Tens and ones today', state: JSON.stringify(newBoard('base-ten-blocks')) });
   assert.ok(r0.ok, JSON.stringify(r0));
   const bid = r0.board.id;
   // (what is on top at an element's center: the element itself, or something inside it)
@@ -365,9 +370,9 @@ test('while a room runs: a saved board or another tool picked shows its bar over
   const overlap = (page, a, b) => page.evaluate(([x, y]) => { const p = document.querySelector(x)?.getBoundingClientRect(), q2 = document.querySelector(y)?.getBoundingClientRect(); return !!p && !!q2 && p.left < q2.right && q2.left < p.right && p.top < q2.bottom && q2.top < p.bottom; }, [a, b]);
   const confirmAsk = async (page, re) => { await page.waitForSelector('dialog[open] [data-ob="ok"]', { timeout: 10000 }); assert.match(await page.textContent('dialog[open]'), re); await page.click('dialog[open] [data-ob="ok"]'); };
   for (const [vp, tag] of [[{ width: 1280, height: 800 }, '1280'], [{ width: 390, height: 844 }, '390']]) {
-    for (const x of HT.boardList(cls)) HT.removeTool(teacher, cls, x.id);
-    const run = HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true }); assert.ok(run.ok);
-    q.run('UPDATE manip_sessions SET room=? WHERE id=?', JSON.stringify({ v: 2, objects: [] }), run.session.id);
+    for (const x of await HT.boardList(cls)) await HT.removeTool(teacher, cls, x.id);
+    const run = await HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true }); assert.ok(run.ok);
+    await qa.run('UPDATE manip_sessions SET room=? WHERE id=?', JSON.stringify({ v: 2, objects: [] }), run.session.id);
     const { ctx, page, errors } = await open(vp, undefined, 2);
     await page.waitForSelector('#hr-roomdock [data-rd="end"]', { timeout: 15000 });
     await page.waitForTimeout(600);
@@ -410,7 +415,7 @@ test('while a room runs: a saved board or another tool picked shows its bar over
     await confirmAsk(page, /Load “Tens and ones today”\?/);
     await page.waitForFunction(sid => { const f = document.querySelector('.hr-crframe'); return !!f && f.src.includes(sid); }, run.session.id, { timeout: 15000 });
     await page.waitForFunction(() => document.getElementById('hr-givebar')?.hidden, null, { timeout: 5000 });
-    assert.ok((JSON.parse(MB.getSession(run.session.id).room || '{}').objects || []).some(o => o.k === 'pv-chart'), `${tag}: the board is in the teacher's area`);
+    assert.ok((JSON.parse((await MB.getSession(run.session.id)).room || '{}').objects || []).some(o => o.k === 'pv-chart'), `${tag}: the board is in the teacher's area`);
     // (b) Switch tool, another tool picked: the bar over the room; Start asks to end the running tool, then swaps
     await page.waitForSelector('#hr-roomdock [data-rd="chip"]', { timeout: 15000 });
     await switchTool();
@@ -422,11 +427,11 @@ test('while a room runs: a saved board or another tool picked shows its bar over
     await page.click('#hr-givebar [data-hr="toolstart"]');
     await confirmAsk(page, /Base Ten Blocks/);
     await page.waitForFunction(() => /Rekenreks/i.test(document.querySelector('#hr-roomdock .hr-rdchip')?.getAttribute('aria-label') || ''), null, { timeout: 20000 });
-    assert.equal(wholeTool().tool, 'rekenreks', `${tag}: the room swapped`);
-    assert.equal(MB.getSession(run.session.id).status, 'ended', `${tag}: the old room ended`);
+    assert.equal((await wholeTool()).tool, 'rekenreks', `${tag}: the room swapped`);
+    assert.equal((await MB.getSession(run.session.id)).status, 'ended', `${tag}: the old room ended`);
     assert.equal(await onTop(page, '#oc-bubble'), 'top', `${tag}: the bubble still on top`);
     assert.deepEqual(errors.filter(e => !/ResizeObserver/.test(e)), [], `${tag}: no page errors`);
     await ctx.close();
   }
-  for (const x of HT.boardList(cls)) HT.removeTool(teacher, cls, x.id);
+  for (const x of await HT.boardList(cls)) await HT.removeTool(teacher, cls, x.id);
 });

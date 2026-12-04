@@ -18,9 +18,9 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 let chromium = null; try { ({ chromium } = await import('playwright-core')); } catch { /* not installed */ }
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 
-const boss = createUser({ username: 'UndoReloadBoss', password: 'secret123', role: 'admin' });
-const other = createUser({ username: 'UndoReloadOther', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'UndoReloadBoss', password: 'secret123', role: 'admin' });
+const other = await createUser({ username: 'UndoReloadOther', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -33,7 +33,7 @@ test.after(async () => { CO.hooks.create = null; if (browser) await browser.clos
 
 async function open(user, hash) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const [name, value] = cookieOf(user.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(user.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives${hash}`);
   await page.waitForSelector('#mp-board');
@@ -69,7 +69,7 @@ test('by hand: a Unit added, a reload, Undo is on and takes it away; then nothin
   assert.equal(await pieces(page), n0, 'the undone board is the one saved');
   assert.equal(await undoOn(page), false, 'nothing more to undo after a reload either');
   // A different board in this tab: none of this board's Undo.
-  const b2 = M.autosave(boss, { tool: 'base-ten-blocks', title: 'Other', state: { v: 2, objects: [], pieces: [] } }).board.id;
+  const b2 = (await M.autosave(boss, { tool: 'base-ten-blocks', title: 'Other', state: { v: 2, objects: [], pieces: [] } })).board.id;
   await page.goto(`${BASE}/manipulatives#board/${b2}`); await page.waitForSelector('#mp-board'); await page.waitForTimeout(300);
   assert.equal(await undoOn(page), false, 'another board has no Undo');
   // Back to the first: one more change by hand, then the board changed elsewhere (another device): no stale Undo.
@@ -77,7 +77,7 @@ test('by hand: a Unit added, a reload, Undo is on and takes it away; then nothin
   await page.locator('#mp-palette .mp-pal.piece').first().click();
   await savedNow(page);
   assert.equal(await undoOn(page), true);
-  M.autosave(boss, { id, tool: 'base-ten-blocks', title: 'Base ten', state: { v: 2, objects: [], pieces: [] } });
+  await M.autosave(boss, { id, tool: 'base-ten-blocks', title: 'Base ten', state: { v: 2, objects: [], pieces: [] } });
   await reload(page);
   assert.equal(await undoOn(page), false, 'changed elsewhere since: no Undo onto a different board');
   assert.deepEqual(errors, []);
@@ -91,8 +91,8 @@ test('another user in the same tab never gets the last user\'s Undo', { skip }, 
   const keys = await page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('oomba-manip-hist:')));
   assert.equal(keys.length, 1); assert.match(keys[0], new RegExp(`^oomba-manip-hist:${boss.id}:`), 'kept under this user and board');
   // Another teacher signs in in this tab and opens their own board.
-  const [name, value] = cookieOf(other.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
-  const mine = M.autosave(other, { tool: 'base-ten-blocks', title: 'Mine', state: { v: 2, objects: [], pieces: [] } }).board.id;
+  const [name, value] = (await cookieOf(other.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const mine = (await M.autosave(other, { tool: 'base-ten-blocks', title: 'Mine', state: { v: 2, objects: [], pieces: [] } })).board.id;
   await page.goto(`${BASE}/manipulatives#board/${mine}`); await page.waitForSelector('#mp-board'); await page.waitForTimeout(300);
   assert.equal(await undoOn(page), false);
   assert.deepEqual(errors, []);
@@ -137,7 +137,7 @@ test('Oomba\'s change: a reload keeps its Undo (under the answer and the board\'
     await page.click(UNDO);
     assert.equal(await objs(page), before, 'the board\'s own Undo after a reload');
     // Another Clock board: neither Undo.
-    const b2 = M.autosave(boss, { tool: 'clock', title: 'Other clocks', state: { v: 2, objects: [] } }).board.id;
+    const b2 = (await M.autosave(boss, { tool: 'clock', title: 'Other clocks', state: { v: 2, objects: [] } })).board.id;
     assert.notEqual(b2, id);
     await page.goto(`${BASE}/manipulatives#board/${b2}`); await page.waitForSelector('#mp-board'); await page.waitForTimeout(300);
     assert.equal(await undoOn(page), false, 'another board: no board Undo');
@@ -146,7 +146,7 @@ test('Oomba\'s change: a reload keeps its Undo (under the answer and the board\'
     assert.equal(await page.locator('.oc-change [data-act="mundo"], .oc-change [data-act="mredo"]').count(), 0, 'another board: no Undo under the answer');
     assert.deepEqual(errors, []);
     await ctx.close();
-  } finally { CO.hooks.create = null; await C.allSettled(); CO.reset(boss); }
+  } finally { CO.hooks.create = null; await C.allSettled(); await CO.reset(boss); }
 });
 
 // The audit 6 follow-up (docs/decisions.md "Audit 6 follow-up (29 Nov)"): a board like the audit's "Base Ten Blocks: 245"
@@ -187,7 +187,7 @@ test('a Base Ten Blocks board with a chart and several blocks: the added unit\'s
 });
 
 test('a deploy reaches the browser: page scripts carry this boot\'s ?v= (a year in the cache, a new address each boot); modules they import without it are checked every load', { skip }, async () => {
-  const cookie = cookieOf(boss.id);
+  const cookie = await cookieOf(boss.id);
   const html = await (await fetch(`${BASE}/manipulatives`, { headers: { cookie } })).text();
   const v = (/\/js\/manip\.js\?v=([a-z0-9]+)/.exec(html) || [])[1];
   assert.ok(v, 'the page names /js/manip.js with ?v=');

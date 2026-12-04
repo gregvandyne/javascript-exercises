@@ -74,10 +74,10 @@ const send = (req, res, r) => (r.ok ? res.json(r) : fail(req, res, r.code));
 const body = req => (req.body && typeof req.body === 'object' ? req.body : {});
 
 // The gate: anyone else goes on to the next router, and so to the site's 404 (the page's, or the API's JSON one).
-router.use(['/manipulatives', '/api/manipulatives'], (req, res, next) => {
-  const role = M.roleOf(req.user);
+router.use(['/manipulatives', '/api/manipulatives'], async (req, res, next) => {
+  const role = await M.roleOf(req.user);
   // A teacher account with no school yet: the sign-up's school step (routes/figures.js toSchoolStep), as for Figures.
-  if (!role && M.on() && toSchoolStep(req, res)) return;
+  if (!role && M.on() && (await toSchoolStep(req, res))) return;
   if (!role) return next('router');
   res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
   req.manipRole = role;
@@ -87,8 +87,8 @@ const hostOnly = (req, res, next) => (req.manipRole === 'host' ? next() : fail(r
 
 const CSS = raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}">`);
 /** A host's boards are also in My library (docs/decisions.md "One My library (29 Nov)"), filtered to boards. */
-const libLink = req => (req.manipRole === 'host' ? html`<p class="small mp-mylib"><a href="${libraryHref(req.user, 'type=boards')}">${req.t('myLibrary.seeAll')}</a></p>` : '');
-router.get('/manipulatives', (req, res) => {
+const libLink = async req => (req.manipRole === 'host' ? html`<p class="small mp-mylib"><a href="${await libraryHref(req.user, 'type=boards')}">${req.t('myLibrary.seeAll')}</a></p>` : '');
+router.get('/manipulatives', async (req, res) => {
   const t = req.t;
   // Opened inside Homeroom (?in=hr in a frame of this site: a student's tool handout on their desk, a teacher's tool on
   // My desk; docs/decisions.md "Homeroom: watching desks and the full catalog"): the same page and the same tool, with
@@ -100,120 +100,120 @@ router.get('/manipulatives', (req, res) => {
   // own bar is hidden and its palette made slim, public/css/manipulatives.css .mp-onhub; docs/decisions.md "Hub: Start
   // with my class")
   const onHub = embed && req.query.host === 'hub';
-  const tools = embed ? '' : teachingTools(req);
-  page(req, res, {
+  const tools = embed ? '' : await teachingTools(req);
+  await page(req, res, {
     title: t('manip.title'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: embed ? `manip-page mp-inhr${onHub ? ' mp-onhub' : ''}` : 'manip-page', ...(embed ? { bare: true } : {}),
-    body: html`${tools}${embed ? '' : libLink(req)}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}), ...(req.manipRole === 'host' && !M.canDraft(req.user) ? { draftPlan: { href: planLink(req.user, M.on()) || '' } } : {}) })}
+    body: html`${tools}${embed ? '' : await libLink(req)}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}), ...(req.manipRole === 'host' && !(await M.canDraft(req.user)) ? { draftPlan: { href: (await planLink(req.user, M.on())) || '' } } : {}) })}
       <div id="manip" class="manip" data-role="${req.manipRole}"><p class="muted">${t('manip.loading')}</p></div>`,
   });
 });
 
 // All boards: every template and every kept recent board and room, grouped by tool (public/js/manip.js boardsPage). The
 // teacher's own page: anyone else (a student too) gets the site's 404, as for anything here the gate doesn't let in.
-router.get('/manipulatives/boards', (req, res, next) => {
+router.get('/manipulatives/boards', async (req, res, next) => {
   if (req.manipRole !== 'host') return next('router');
-  const t = req.t, tools = teachingTools(req);
-  page(req, res, {
+  const t = req.t, tools = await teachingTools(req);
+  await page(req, res, {
     title: t('manip.boardsTitle'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: 'manip-page',
-    body: html`${tools}${libLink(req)}${jsonData('page-data', { role: req.manipRole, view: 'boards' })}
+    body: html`${tools}${await libLink(req)}${jsonData('page-data', { role: req.manipRole, view: 'boards' })}
       <div id="manip" class="manip" data-role="${req.manipRole}"><p class="muted">${t('manip.loading')}</p></div>`,
   });
 });
 
-router.get('/api/manipulatives/state', (req, res) => {
+router.get('/api/manipulatives/state', async (req, res) => {
   const u = req.user;
   // ?all=1: every template (the All boards page); the home gets the newest 100 and the count.
   // practice: the person's own counts per task (solo practice); assignTo: the classes a host can assign tasks to
-  if (req.manipRole === 'host') return res.json({ role: 'host', boards: M.listBoards(u, { all: req.query.all === '1' }), templateCount: M.countBoards(u), recent: M.listRecent(u), classes: M.hostClasses(u), sessions: M.hostSessions(u),
-    practice: MT.progressOf(u), assignTo: MT.assignClasses(u).map(c => ({ id: c.id, name: c.name })) });
-  res.json({ role: 'student', sessions: M.studentSessions(u).map(s => ({ id: s.id, tool: s.tool, title: s.title, status: s.status, className: s.class_name, joined: !!s.joined })), practice: MT.progressOf(u) });
+  if (req.manipRole === 'host') return res.json({ role: 'host', boards: await M.listBoards(u, { all: req.query.all === '1' }), templateCount: await M.countBoards(u), recent: await M.listRecent(u), classes: await M.hostClasses(u), sessions: await M.hostSessions(u),
+    practice: await MT.progressOf(u), assignTo: (await MT.assignClasses(u)).map(c => ({ id: c.id, name: c.name })) });
+  res.json({ role: 'student', sessions: (await M.studentSessions(u)).map(s => ({ id: s.id, tool: s.tool, title: s.title, status: s.status, className: s.class_name, joined: !!s.joined })), practice: await MT.progressOf(u) });
 });
 
 // ---- boards
-router.post('/api/manipulatives/boards', hostOnly, rateLimit('manip-save', 120, 3600e3), (req, res) => send(req, res, M.saveBoard(req.user, body(req))));
-router.post('/api/manipulatives/boards/autosave', hostOnly, rateLimit('manip-autosave', 900, 3600e3), (req, res) => {
+router.post('/api/manipulatives/boards', hostOnly, rateLimit('manip-save', 120, 3600e3), async (req, res) => send(req, res, await M.saveBoard(req.user, body(req))));
+router.post('/api/manipulatives/boards/autosave', hostOnly, rateLimit('manip-autosave', 900, 3600e3), async (req, res) => {
   const { id, tool, title, state } = body(req);
-  send(req, res, M.autosave(req.user, { id: typeof id === 'string' && id ? id : null, tool, title, state }));
+  send(req, res, await M.autosave(req.user, { id: typeof id === 'string' && id ? id : null, tool, title, state }));
 });
-router.get('/api/manipulatives/boards/:id', hostOnly, (req, res) => send(req, res, M.openBoard(req.user, req.params.id)));
-router.post('/api/manipulatives/boards/:id/delete', hostOnly, (req, res) => send(req, res, M.deleteBoard(req.user, req.params.id)));
-router.post('/api/manipulatives/boards/:id/rename', hostOnly, rateLimit('manip-rename', 120, 3600e3), (req, res) => send(req, res, M.renameBoard(req.user, req.params.id, body(req).title)));
-router.post('/api/manipulatives/boards/:id/duplicate', hostOnly, rateLimit('manip-save', 120, 3600e3), (req, res) => send(req, res, M.duplicateBoard(req.user, req.params.id)));
-router.get('/api/manipulatives/code/:code', rateLimit('manip-code', 60, 600e3), (req, res) => send(req, res, M.openCode(req.user, req.params.code)));
+router.get('/api/manipulatives/boards/:id', hostOnly, async (req, res) => send(req, res, await M.openBoard(req.user, req.params.id)));
+router.post('/api/manipulatives/boards/:id/delete', hostOnly, async (req, res) => send(req, res, await M.deleteBoard(req.user, req.params.id)));
+router.post('/api/manipulatives/boards/:id/rename', hostOnly, rateLimit('manip-rename', 120, 3600e3), async (req, res) => send(req, res, await M.renameBoard(req.user, req.params.id, body(req).title)));
+router.post('/api/manipulatives/boards/:id/duplicate', hostOnly, rateLimit('manip-save', 120, 3600e3), async (req, res) => send(req, res, await M.duplicateBoard(req.user, req.params.id)));
+router.get('/api/manipulatives/code/:code', rateLimit('manip-code', 60, 600e3), async (req, res) => send(req, res, await M.openCode(req.user, req.params.code)));
 
 // ---- live sessions
-router.post('/api/manipulatives/live', hostOnly, rateLimit('manip-live', 60, 3600e3), (req, res) => {
+router.post('/api/manipulatives/live', hostOnly, rateLimit('manip-live', 60, 3600e3), async (req, res) => {
   const b = body(req);
   // One room per class: a new room ends the one running. When that room is a Homeroom tool on the students' desks (it
   // comes off them), the page asks first: 409 homeroomTool { tool }, and the page sends again with { replace: true }.
   if (b.replace !== true) {
-    const c = S.getClass(b.classId), hr = c && M.canHostClass(req.user, c) ? HT.roomOf(c) : null;
+    const c = await S.getClass(b.classId), hr = c && (await M.canHostClass(req.user, c)) ? await HT.roomOf(c) : null;
     if (hr) return res.status(409).json({ error: req.t('manip.errors.homeroomTool', { tool: hr.title }), code: 'homeroomTool', tool: hr.title });
   }
-  send(req, res, M.createSession(req.user, b));
+  send(req, res, await M.createSession(req.user, b));
 });
-router.post('/api/manipulatives/live/join', rateLimit('manip-join', 30, 600e3), (req, res) => {
+router.post('/api/manipulatives/live/join', rateLimit('manip-join', 30, 600e3), async (req, res) => {
   const { code, id } = body(req);
-  send(req, res, M.join(req.user, { code: typeof code === 'string' ? code : '', id: typeof id === 'string' ? id : '' }));
+  send(req, res, await M.join(req.user, { code: typeof code === 'string' ? code : '', id: typeof id === 'string' ? id : '' }));
 });
-router.get('/api/manipulatives/live/:id', (req, res) => {
-  const s = M.getSession(req.params.id);
-  if (s && M.isSessionHost(req.user, s)) return res.json({ ok: true, role: 'teacher', session: M.teacherView(req.user, s.id) });
-  const v = M.studentView(req.user, req.params.id);
+router.get('/api/manipulatives/live/:id', async (req, res) => {
+  const s = await M.getSession(req.params.id);
+  if (s && (await M.isSessionHost(req.user, s))) return res.json({ ok: true, role: 'teacher', session: await M.teacherView(req.user, s.id) });
+  const v = await M.studentView(req.user, req.params.id);
   return v ? res.json({ ok: true, role: 'student', session: v }) : fail(req, res, 'notFound');
 });
-router.post('/api/manipulatives/live/:id/work', rateLimit('manip-work', 900, 3600e3), (req, res) => send(req, res, M.submitWork(req.user, req.params.id, body(req).state)));
-router.post('/api/manipulatives/live/:id/push', hostOnly, rateLimit('manip-push', 120, 3600e3), (req, res) => send(req, res, M.push(req.user, req.params.id, body(req).boardId, { own: body(req).own === true })));
-router.post('/api/manipulatives/live/:id/end', hostOnly, (req, res) => send(req, res, M.end(req.user, req.params.id)));
-router.post('/api/manipulatives/live/:id/reopen', hostOnly, rateLimit('manip-live', 60, 3600e3), (req, res) => send(req, res, M.reopen(req.user, req.params.id)));
-router.post('/api/manipulatives/live/:id/rename', hostOnly, rateLimit('manip-rename', 120, 3600e3), (req, res) => send(req, res, M.renameSession(req.user, req.params.id, body(req).title)));
-router.post('/api/manipulatives/live/:id/delete', hostOnly, (req, res) => send(req, res, M.deleteSession(req.user, req.params.id)));
-router.get('/api/manipulatives/live/:id/export.pdf', hostOnly, rateLimit('manip-pdf', 60, 3600e3), (req, res) => {
-  const r = M.exportPdf(req.user, req.params.id, { tz: String(req.query.tz || '').slice(0, 64) });
+router.post('/api/manipulatives/live/:id/work', rateLimit('manip-work', 900, 3600e3), async (req, res) => send(req, res, await M.submitWork(req.user, req.params.id, body(req).state)));
+router.post('/api/manipulatives/live/:id/push', hostOnly, rateLimit('manip-push', 120, 3600e3), async (req, res) => send(req, res, await M.push(req.user, req.params.id, body(req).boardId, { own: body(req).own === true })));
+router.post('/api/manipulatives/live/:id/end', hostOnly, async (req, res) => send(req, res, await M.end(req.user, req.params.id)));
+router.post('/api/manipulatives/live/:id/reopen', hostOnly, rateLimit('manip-live', 60, 3600e3), async (req, res) => send(req, res, await M.reopen(req.user, req.params.id)));
+router.post('/api/manipulatives/live/:id/rename', hostOnly, rateLimit('manip-rename', 120, 3600e3), async (req, res) => send(req, res, await M.renameSession(req.user, req.params.id, body(req).title)));
+router.post('/api/manipulatives/live/:id/delete', hostOnly, async (req, res) => send(req, res, await M.deleteSession(req.user, req.params.id)));
+router.get('/api/manipulatives/live/:id/export.pdf', hostOnly, rateLimit('manip-pdf', 60, 3600e3), async (req, res) => {
+  const r = await M.exportPdf(req.user, req.params.id, { tz: String(req.query.tz || '').slice(0, 64) });
   if (!r.ok) return fail(req, res, r.code);
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${r.filename}"` }).send(r.pdf);
 });
 
-router.get('/api/manipulatives/live/:id/room', (req, res) => {
-  const r = M.roomFor(req.user, req.params.id);
+router.get('/api/manipulatives/live/:id/room', async (req, res) => {
+  const r = await M.roomFor(req.user, req.params.id);
   return r ? res.json({ ok: true, room: r }) : fail(req, res, 'notFound');
 });
-router.post('/api/manipulatives/live/:id/area/:key', rateLimit('manip-area', 1800, 3600e3), (req, res) => send(req, res, M.saveArea(req.user, req.params.id, req.params.key, body(req).state)));
-router.post('/api/manipulatives/live/:id/bring', hostOnly, rateLimit('manip-bring', 120, 3600e3), (req, res) => send(req, res, M.bring(req.user, req.params.id, body(req).view || {})));
-router.post('/api/manipulatives/live/:id/step', rateLimit('manip-step', 600, 3600e3), (req, res) => send(req, res, M.step(req.user, req.params.id, { dir: body(req).dir, to: body(req).to ?? null })));
-router.post('/api/manipulatives/live/:id/pace', hostOnly, (req, res) => send(req, res, M.pace(req.user, req.params.id, !!body(req).on)));
-router.post('/api/manipulatives/live/:id/show', hostOnly, (req, res) => send(req, res, M.showWork(req.user, req.params.id, !!body(req).show)));
-router.post('/api/manipulatives/live/:id/hand', (req, res) => send(req, res, M.hand(req.user, req.params.id, { up: !!body(req).up, key: typeof body(req).key === 'string' ? body(req).key : null })));
-router.post('/api/manipulatives/live/:id/check', (req, res) => send(req, res, M.checkAnswers(req.user, req.params.id, body(req).answers)));
-router.post('/api/manipulatives/live/:id/cursor', rateLimit('manip-cursor', 3600, 3600e3), (req, res) => send(req, res, M.moveCursor(req.user, req.params.id, body(req))));
+router.post('/api/manipulatives/live/:id/area/:key', rateLimit('manip-area', 1800, 3600e3), async (req, res) => send(req, res, await M.saveArea(req.user, req.params.id, req.params.key, body(req).state)));
+router.post('/api/manipulatives/live/:id/bring', hostOnly, rateLimit('manip-bring', 120, 3600e3), async (req, res) => send(req, res, await M.bring(req.user, req.params.id, body(req).view || {})));
+router.post('/api/manipulatives/live/:id/step', rateLimit('manip-step', 600, 3600e3), async (req, res) => send(req, res, await M.step(req.user, req.params.id, { dir: body(req).dir, to: body(req).to ?? null })));
+router.post('/api/manipulatives/live/:id/pace', hostOnly, async (req, res) => send(req, res, await M.pace(req.user, req.params.id, !!body(req).on)));
+router.post('/api/manipulatives/live/:id/show', hostOnly, async (req, res) => send(req, res, await M.showWork(req.user, req.params.id, !!body(req).show)));
+router.post('/api/manipulatives/live/:id/hand', async (req, res) => send(req, res, await M.hand(req.user, req.params.id, { up: !!body(req).up, key: typeof body(req).key === 'string' ? body(req).key : null })));
+router.post('/api/manipulatives/live/:id/check', async (req, res) => send(req, res, await M.checkAnswers(req.user, req.params.id, body(req).answers)));
+router.post('/api/manipulatives/live/:id/cursor', rateLimit('manip-cursor', 3600, 3600e3), async (req, res) => send(req, res, await M.moveCursor(req.user, req.params.id, body(req))));
 
 // ---- tasks: solo practice, assigning, assigned sets (services/manip-tasks.js, services/progress.js manipAnswer)
-router.post('/api/manipulatives/practice/check', rateLimit('manip-practice', 1200, 3600e3), (req, res) => {
+router.post('/api/manipulatives/practice/check', rateLimit('manip-practice', 1200, 3600e3), async (req, res) => {
   const x = body(req);
-  send(req, res, MT.practiceCheck(req.user, { task: String(x.task || ''), seed: x.seed, work: x.work, first: x.first === true }));
+  send(req, res, await MT.practiceCheck(req.user, { task: String(x.task || ''), seed: x.seed, work: x.work, first: x.first === true }));
 });
-router.post('/api/manipulatives/assign', hostOnly, rateLimit('lesson-new', 120, 3600e3), (req, res) => {
+router.post('/api/manipulatives/assign', hostOnly, rateLimit('lesson-new', 120, 3600e3), async (req, res) => {
   const x = body(req);
-  const r = MT.assign(req.user, { classId: String(x.classId || ''), tasks: x.tasks, count: x.count, opensAt: x.opensAt || null, dueAt: x.dueAt || null });
+  const r = await MT.assign(req.user, { classId: String(x.classId || ''), tasks: x.tasks, count: x.count, opensAt: x.opensAt || null, dueAt: x.dueAt || null });
   if (!r.ok) return res.status(r.code === 'notFound' ? 404 : 400).json({ error: req.t(`manip.errors.${r.code}`), code: r.code });
-  const c = S.getClass(r.classLesson.class_id);
+  const c = await S.getClass(r.classLesson.class_id);
   res.json({ ok: true, classLesson: { id: r.classLesson.id }, n: r.n, toast: req.t('manip.assigned', { title: r.title, klass: c ? c.name : '', count: r.n }) });
 });
 /** An assigned set as its student opens it: the questions (ids and seeds: the page makes each one from the shared task
  *  files), their marks, and the lesson's title, due day and the way back. */
-router.get('/api/manipulatives/set/:clid/:sid', rateLimit('manip-set', 3000, 3600e3), (req, res) => {
-  const r = P.manipFor(req.user, req.params.clid, req.params.sid);
+router.get('/api/manipulatives/set/:clid/:sid', rateLimit('manip-set', 3000, 3600e3), async (req, res) => {
+  const r = await P.manipFor(req.user, req.params.clid, req.params.sid);
   if (!r.ok) return fail(req, res, r.code);
-  const cl = L.getClassLesson(req.params.clid), st = L.getStep(req.params.sid), c = S.getClass(cl.class_id);
+  const cl = await L.getClassLesson(req.params.clid), st = await L.getStep(req.params.sid), c = await S.getClass(cl.class_id);
   res.json({ ...r, title: st.title, body: st.body || '', className: c ? c.name : '', due: cl.due_at || null, back: `/class/${c.id}/lessons/${cl.id}` });
 });
-router.post('/api/manipulatives/set/:clid/:sid', rateLimit('manip-set-check', 1200, 3600e3), (req, res) => {
+router.post('/api/manipulatives/set/:clid/:sid', rateLimit('manip-set-check', 1200, 3600e3), async (req, res) => {
   const x = body(req);
-  send(req, res, P.manipAnswer(req.user, req.params.clid, req.params.sid, x.i, String(x.action || ''), x.work));
+  send(req, res, await P.manipAnswer(req.user, req.params.clid, req.params.sid, x.i, String(x.action || ''), x.work));
 });
-router.post('/api/manipulatives/set/:clid/:sid/live', rateLimit('manip-set-live', 3000, 3600e3), (req, res) => {
+router.post('/api/manipulatives/set/:clid/:sid/live', rateLimit('manip-set-live', 3000, 3600e3), async (req, res) => {
   const x = body(req);
-  send(req, res, MT.putLive(req.user, req.params.clid, { state: x.state, space: x.space, i: x.i, box: x.box }));
+  send(req, res, await MT.putLive(req.user, req.params.clid, { state: x.state, space: x.space, i: x.i, box: x.box }));
 });
 
 // ---- the old AI lesson drafter, retired
@@ -225,8 +225,8 @@ router.post('/api/manipulatives/draft/:id/seen', hostOnly, async (req, res) => s
 
 
 /** A student's class page: "Your teacher started a math board" while a session for this class is running. */
-export function classBanner(req, c) {
-  const s = M.studentSessions(req.user).find(x => x.class_id === c.id && x.status === 'active');
+export async function classBanner(req, c) {
+  const s = (await M.studentSessions(req.user)).find(x => x.class_id === c.id && x.status === 'active');
   if (!s) return '';
   const t = req.t;
   return html`<div class="notice good manip-class" role="status"><b>${ico('🧮', { size: 18 })} ${t('manip.class.banner')}</b> <span>${s.title}</span>

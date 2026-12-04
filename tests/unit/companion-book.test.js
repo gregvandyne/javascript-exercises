@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
@@ -24,24 +24,24 @@ const { createApp } = await import('../../server/app.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { CO.hooks.create = null; CO.hooks.screenImage = null; Object.assign(SB.hooks, { screen: null, screenImage: null }); server.close(); });
-test.beforeEach(() => { RL._reset(); q.run('DELETE FROM made_book_ai_days'); SB._resetPrune(); Object.assign(config, { storybookPlanPerDay: 50, storybookFreePerDay: 50 }); SB.hooks.screen = null; });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); SB._resetPrune(); Object.assign(config, { storybookPlanPerDay: 50, storybookFreePerDay: 50 }); SB.hooks.screen = null; });
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body, raw, type } = {}) => {
-  const headers = { cookie: cookieFor(who.id) };
+  const headers = { cookie: await cookieFor(who.id) };
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (raw) headers['content-type'] = type || 'application/octet-stream';
   const r = await fetch(base + p, { method: body !== undefined || raw ? 'POST' : 'GET', headers, body: raw || (body !== undefined ? JSON.stringify(body) : undefined), redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json, headers: r.headers };
 };
-const boss = createUser({ username: 'BookChatBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Book Oak' }).school;
+const boss = await createUser({ username: 'BookChatBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Book Oak' })).school;
 let k = 0;
-function teacher({ tester = true } = {}) {
-  const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `Rita Teacher${++k}`, role: 'teacher' }).user.id);
+async function teacher({ tester = true } = {}) {
+  const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Rita Teacher${++k}`, role: 'teacher' })).user.id);
   if (tester) config.manipulativesUsers = [...config.manipulativesUsers, u.username.toLowerCase()];
-  const c = S.createClass(boss, oak.id, { name: `3R-${k}`, grade: '3', teacherId: u.id }).class;
-  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Quinn Marsh' }).user.id); S.addToClass(boss, c.id, kid.id);
+  const c = (await S.createClass(boss, oak.id, { name: `3R-${k}`, grade: '3', teacherId: u.id })).class;
+  const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Quinn Marsh' })).user.id); await S.addToClass(boss, c.id, kid.id);
   return u;
 }
 /** The chat's AI: script(words, params) -> [tool, input] or null; then a short reply. */
@@ -61,11 +61,11 @@ const chatOf = async u => (await as(u)('/api/companion/chat')).json.chat;
 const card = chat => { const x = [...chat.turns].reverse().find(y => y.note && y.note.book && y.note.book.state !== 'moved'); return x ? { turn: x, b: x.note.book } : null; };
 const act = (u, turn, a, value) => as(u)('/api/companion/chat/act', { body: { turnId: turn.id, act: a, ...(value !== undefined ? { value } : {}) } });
 const pickAll = async (u, answers) => { let c = card(await chatOf(u)); for (const v of answers) { const r = await act(u, c.turn, 'bookPick', v); assert.equal(r.status, 200, r.text); c = card(r.json.chat); } return c; };
-const used = u => (q.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, new Date().toISOString().slice(0, 10)) || {}).n || 0;
+const used = async u => ((await qa.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, new Date().toISOString().slice(0, 10))) || {}).n || 0;
 const ASK = 'make a choose your own adventure about the water cycle for grade 3';
 
 test('the teacher\'s request skips what it answered; the cards ask the rest; the check runs the page\'s scrubber and screening before Make my book', async () => {
-  const u = teacher();
+  const u = await teacher();
   const calls = standIn(w => (/adventure/.test(w) ? ['makeBook', { source: 'ai', kind: 'cyoa', grade: '3', about: 'the water cycle, told by a raindrop' }] : null), 'Answer the card and I will check it with you.');
   const r = await as(u)('/api/companion/chat', { body: { text: ASK, page: { type: 'library' } } });
   assert.equal(r.status, 200); await C.allSettled();
@@ -75,7 +75,7 @@ test('the teacher\'s request skips what it answered; the cards ask the rest; the
   assert.equal(c.b.state, 'length', 'source, kind and grade were answered; the topic answers theme and your words');
   assert.deepEqual(c.b.known, ['Have AI make one', 'Choose-your-own-adventure', 'Grade 3']);
   assert.deepEqual(c.b.options.map(o => o.v), ['short', 'medium', 'long']);
-  assert.equal(SB.myBooks(u).length, 0, 'nothing made yet');
+  assert.equal((await SB.myBooks(u)).length, 0, 'nothing made yet');
   // the remaining steps, in the page's order: length, endings, reading level, pictures; then the check by itself
   const steps = [];
   c = card(await chatOf(u));
@@ -99,7 +99,7 @@ test('the teacher\'s request skips what it answered; the cards ask the rest; the
   c = card((await act(u, c.turn, 'bookPick', 'ai')).json.chat);
   assert.equal(c.b.ok, false); assert.ok(c.b.notes.some(n => n.text === 'Blocked by the screening.'));
   assert.equal((await act(u, c.turn, 'bookStart')).status, 404, 'Make my book is refused');
-  assert.equal(SB.myBooks(u).length, 0);
+  assert.equal((await SB.myBooks(u)).length, 0);
   SB.hooks.screen = null;
   c = card((await act(u, c.turn, 'bookEdit', 'pictures')).json.chat);
   c = card((await act(u, c.turn, 'bookPick', 'ai')).json.chat);
@@ -107,10 +107,10 @@ test('the teacher\'s request skips what it answered; the cards ask the rest; the
   // Make my book: the page's own service (createBook) and daily turn; the first draft is a turn of this chat
   const s = await act(u, c.turn, 'bookStart');
   assert.equal(s.status, 200, s.text);
-  const [row] = SB.myBooks(u);
+  const [row] = await SB.myBooks(u);
   assert.ok(row); assert.equal(row.kind, 'cyoa');
   assert.equal(SB.setupOf(row).grade, '4-5'); assert.equal(SB.setupOf(row).about, 'the water cycle, told by a raindrop'); assert.equal(SB.setupOf(row).pictures, 'ai');
-  assert.equal(used(u), 1, 'one of today\'s book turns, as on the page');
+  assert.equal(await used(u), 1, 'one of today\'s book turns, as on the page');
   let chat = s.json.chat;
   assert.ok(chat.turns.some(x => x.note && x.note.bookRef && x.note.bookRef.href === `/library/make/${row.id}`), 'Open the book');
   assert.equal(chat.turns.at(-1).role, 'me'); assert.deepEqual(chat.turns.at(-1).meta.page, { type: 'book', bookId: row.id });
@@ -119,15 +119,15 @@ test('the teacher\'s request skips what it answered; the cards ask the rest; the
   const first = chat.turns.at(-1);
   assert.equal(first.change.kind, 'book'); assert.equal(first.change.first, true); assert.equal(first.change.canUndo, true);
   assert.match(first.change.lines.items[0], /A new adventure: \d+ pages, 2 endings/);
-  const bk = SB.bookOf(SB.ownBook(u, row.id));
+  const bk = SB.bookOf(await SB.ownBook(u, row.id));
   assert.equal(bk.pages.filter(p => p.end).length, 2);
   assert.equal(calls.length, 2, 'the first draft went to the book\'s own writer, not the chat\'s AI');
   assert.equal(card(chat).b.state, 'started');
-  await C.allSettled(); CO.reset(u);
+  await C.allSettled(); await CO.reset(u);
 });
 
 test('"make a book": every card; your words and files go into the book, never to the AI; names taken out; upload needs a story', async () => {
-  const u = teacher();
+  const u = await teacher();
   const calls = standIn(() => null);
   const nb = await as(u)('/api/companion/book/new', { body: {} });
   assert.equal(nb.status, 200);
@@ -166,13 +166,13 @@ test('"make a book": every card; your words and files go into the book, never to
   assert.ok(c.b.rows.some(x => x.label === 'Files' && x.value === 'more.txt'));
   // Stop: nothing made, the card closes
   c = card((await act(u, c.turn, 'bookStop')).json.chat);
-  assert.equal(c.b.state, 'cancelled'); assert.equal(SB.myBooks(u).length, 0);
+  assert.equal(c.b.state, 'cancelled'); assert.equal((await SB.myBooks(u)).length, 0);
   assert.equal(calls.length, n0);
-  CO.reset(u);
+  await CO.reset(u);
 });
 
 test('the theme: "Something else" takes the teacher\'s own theme, which becomes the book\'s topic (checked like their words)', async () => {
-  const u = teacher();
+  const u = await teacher();
   const calls = standIn(() => null);
   let c = card((await as(u)('/api/companion/book/new', { body: {} })).json.chat);
   c = await pickAll(u, ['ai', 'linear', '3', 'medium', 'growing']);
@@ -192,11 +192,11 @@ test('the theme: "Something else" takes the teacher\'s own theme, which becomes 
   assert.equal(c.b.rows.find(x => x.part === 'words' && x.text !== undefined).text, 'Pirates and buried treasure');
   assert.doesNotMatch(c.b.rows.find(x => x.part === 'options').value, /Animals|Space|No theme/, 'no list theme');
   assert.equal(calls.length, n0, 'never to the chat\'s AI');
-  CO.reset(u);
+  await CO.reset(u);
 });
 
 test('a picture attached goes on the book\'s first page through the page\'s own picture check; never to the AI', async () => {
-  const u = teacher();
+  const u = await teacher();
   standIn(() => null);
   CO.hooks.screenImage = async () => 'allow'; SB.hooks.screenImage = async () => 'allow';
   const { cleanJpeg } = await import('../../server/services/photos.js');
@@ -214,32 +214,32 @@ test('a picture attached goes on the book\'s first page through the page\'s own 
   assert.match(c.b.rows.find(x => x.label === 'Your pictures').value, /^1 picture/);
   const s = await act(u, c.turn, 'bookStart'); assert.equal(s.status, 200, s.text);
   await C.allSettled();
-  const [row] = SB.myBooks(u);
-  assert.equal(SB.picsOf(row.id).length, 1, 'claimed by the book');
-  assert.ok(SB.bookOf(SB.ownBook(u, row.id)).pages[0].upload, 'on the first page');
-  CO.hooks.screenImage = null; SB.hooks.screenImage = null; CO.reset(u);
+  const [row] = await SB.myBooks(u);
+  assert.equal((await SB.picsOf(row.id)).length, 1, 'claimed by the book');
+  assert.ok(SB.bookOf(await SB.ownBook(u, row.id)).pages[0].upload, 'on the first page');
+  CO.hooks.screenImage = null; SB.hooks.screenImage = null; await CO.reset(u);
 });
 
 test('teachers only, on the server: a family grown-up with the companion gets no book tool, no card, no taps', async () => {
-  const mum = createUser({ username: `BookChatMum${++k}`, password: 'a-long-password-1', accountType: 'grownup' });
+  const mum = await createUser({ username: `BookChatMum${++k}`, password: 'a-long-password-1', accountType: 'grownup' });
   config.manipulativesUsers = [...config.manipulativesUsers, mum.username.toLowerCase()];
-  const g = getUser(mum.id);
-  assert.equal(SB.canMake(g), false);
-  assert.ok(!CO.toolsFor({ type: 'library' }, g).some(x => BK.BOOK_STEPS && ['makeBook', 'changeBook', 'findMyBooks', 'redrawPicture'].includes(x.name)));
+  const g = await getUser(mum.id);
+  assert.equal(await SB.canMake(g), false);
+  assert.ok(!(await CO.toolsFor({ type: 'library' }, g)).some(x => BK.BOOK_STEPS && ['makeBook', 'changeBook', 'findMyBooks', 'redrawPicture'].includes(x.name)));
   const ctx = { user: g, page: { type: 'library' }, lang: 'en', names: [], files: [], seen: new Map(), out: {}, meta: {}, who: {}, text: 'make a book', links: new Set() };
   for (const name of ['makeBook', 'findMyBooks', 'changeBook', 'redrawPicture']) {
     const r = await CO.runTool(name, { request: 'x', page: 1 }, ctx);
     assert.match(r.result.error, /teachers only/, name);
   }
   assert.equal(ctx.out.book, undefined);
-  if (CO.companionFor(g)) assert.equal((await as(g)('/api/companion/book/new', { body: {} })).status, 404);
+  if (await CO.companionFor(g)) assert.equal((await as(g)('/api/companion/book/new', { body: {} })).status, 404);
   // a student or kid never reaches the companion at all
-  const kid = createUser({ username: `BookChatKid${++k}`, password: 'secret123' });
+  const kid = await createUser({ username: `BookChatKid${++k}`, password: 'secret123' });
   assert.equal((await as(kid)('/api/companion/book/new', { body: {} })).status, 404);
 });
 
 test('the daily cap: Make my book and a change spend the page\'s turns; at the cap nothing is made or changed', async () => {
-  const u = teacher();
+  const u = await teacher();
   config.storybookPlanPerDay = 1;
   standIn(w => (/adventure/.test(w) ? ['makeBook', { source: 'ai', kind: 'linear', grade: '2', length: 'short', level: 'growing', pictures: 'ai', about: 'a kind fox' }] : /simpler/.test(w) ? ['changeBook', { request: w }] : null));
   await as(u)('/api/companion/chat', { body: { text: 'a picture book adventure about a kind fox', page: { type: 'library' } } }); await C.allSettled();
@@ -248,37 +248,37 @@ test('the daily cap: Make my book and a change spend the page\'s turns; at the c
   c = card((await act(u, c.turn, 'bookCheck')).json.chat);
   assert.equal(c.b.ok, true);
   assert.equal((await act(u, c.turn, 'bookStart')).status, 200); await C.allSettled();
-  assert.equal(used(u), 1);
-  const [row] = SB.myBooks(u);
-  const before = SB.ownBook(u, row.id).rev;
+  assert.equal(await used(u), 1);
+  const [row] = await SB.myBooks(u);
+  const before = (await SB.ownBook(u, row.id)).rev;
   await as(u)('/api/companion/chat', { body: { text: 'simpler words please', page: { type: 'book', bookId: row.id } } }); await C.allSettled();
-  assert.equal(SB.ownBook(u, row.id).rev, before, 'at the cap: nothing changed');
+  assert.equal((await SB.ownBook(u, row.id)).rev, before, 'at the cap: nothing changed');
   // a second book at the cap: the card says so, nothing made
   await as(u)('/api/companion/chat', { body: { text: 'another adventure please', page: { type: 'library' } } }); await C.allSettled();
   c = card(await chatOf(u));
   c = card((await act(u, c.turn, 'bookCheck')).json.chat);
   assert.equal(c.b.ok, false); assert.ok(c.b.notes.some(n => /today's Oomba turns/.test(n.text)));
-  assert.equal(SB.myBooks(u).length, 1);
-  CO.reset(u);
+  assert.equal((await SB.myBooks(u)).length, 1);
+  await CO.reset(u);
 });
 
 /** A book made the page's way (createBook and the book's own writer), with a title. */
 async function madeBook(u, title, setup = {}) {
   const r = await SB.createBook(u, { source: 'ai', kind: 'cyoa', grade: '2', length: 'short', endings: 2, level: 'growing', pictures: 'ai', about: title, ...setup });
   assert.ok(r.ok, JSON.stringify(r));
-  const row = SB.ownBook(u, r.id), w = await SB.writeBook(u, row, { text: '' });
-  SB.applyBook(u, r.id, SB.bookOf(row), w.book, {});
-  q.run('UPDATE made_books SET title=? WHERE id=?', title, r.id);
+  const row = await SB.ownBook(u, r.id), w = await SB.writeBook(u, row, { text: '' });
+  await SB.applyBook(u, r.id, SB.bookOf(row), w.book, {});
+  await qa.run('UPDATE made_books SET title=? WHERE id=?', title, r.id);
   return r.id;
 }
 
 test('changes from the book\'s page and from any other page: the same writer, Undo, Open the book; a book made in the past; only the teacher\'s own books', async () => {
-  const u = teacher(), other = teacher();
+  const u = await teacher(), other = await teacher();
   const water = await madeBook(u, 'The Water Cycle Trip');
   const dragon = await madeBook(u, 'Dragon Adventure');
   const dragon2 = await madeBook(u, 'Dragon Adventure Two');
   const theirs = await madeBook(other, 'The Water Cycle Trip');
-  q.run('DELETE FROM made_book_ai_days');
+  await qa.run('DELETE FROM made_book_ai_days');
   // findMyBooks: the teacher's own, never another teacher's
   const ctx = { user: u, page: { type: 'library' }, lang: 'en', names: [], files: [], seen: new Map(), out: {}, meta: {}, who: {}, text: '', links: new Set() };
   const found = (await CO.runTool('findMyBooks', { words: 'water cycle' }, ctx)).result.books;
@@ -286,48 +286,48 @@ test('changes from the book\'s page and from any other page: the same writer, Un
   assert.match((await CO.runTool('changeBook', { request: 'simpler words', bookId: theirs }, { ...ctx, out: {} })).result.error, /not one of the teacher's books/);
   // on the book's page: that book
   standIn(w => (/simpler/.test(w) ? ['changeBook', { request: w }] : null), 'Done.');
-  const p0 = SB.bookOf(SB.ownBook(u, water));
+  const p0 = SB.bookOf(await SB.ownBook(u, water));
   await as(u)('/api/companion/chat', { body: { text: 'simpler words on page 2 please', page: { type: 'book', bookId: water } } }); await C.allSettled();
   let chat = await chatOf(u), last = chat.turns.at(-1);
   assert.equal(last.change.kind, 'book'); assert.equal(last.change.bookId, water); assert.equal(last.change.canUndo, true);
-  assert.notDeepEqual(SB.bookOf(SB.ownBook(u, water)).pages, p0.pages);
-  assert.equal(used(u), 1);
+  assert.notDeepEqual(SB.bookOf(await SB.ownBook(u, water)).pages, p0.pages);
+  assert.equal(await used(u), 1);
   const un = await as(u)('/api/companion/chat/undo', { body: { turnId: last.id } });
   assert.equal(un.status, 200, un.text);
-  assert.deepEqual(SB.bookOf(SB.ownBook(u, water)).pages.map(p => p.text), p0.pages.map(p => p.text), 'Undo puts the book back');
+  assert.deepEqual(SB.bookOf(await SB.ownBook(u, water)).pages.map(p => p.text), p0.pages.map(p => p.text), 'Undo puts the book back');
   // from another page, naming an older book: one fits
   standIn(w => (/water cycle book/.test(w) ? ['changeBook', { request: 'simpler words on page 2', which: 'water cycle' }] : /dragon/.test(w) ? ['changeBook', { request: 'simpler words', which: 'dragon adventure' }] : /zorblax/i.test(w) ? ['changeBook', { request: 'simpler words', which: 'Zorblax' }] : null), 'Done.');
-  const rev0 = SB.ownBook(u, water).rev, revTheirs = SB.ownBook(other, theirs).rev;
+  const rev0 = (await SB.ownBook(u, water)).rev, revTheirs = (await SB.ownBook(other, theirs)).rev;
   await as(u)('/api/companion/chat', { body: { text: 'in my water cycle book, use simpler words on page 2', page: { type: 'dashboard' } } }); await C.allSettled();
   chat = await chatOf(u); last = chat.turns.at(-1);
-  assert.equal(last.change.bookId, water); assert.ok(SB.ownBook(u, water).rev > rev0);
+  assert.equal(last.change.bookId, water); assert.ok((await SB.ownBook(u, water)).rev > rev0);
   assert.equal(last.note.bookRef.href, `/library/make/${water}`, 'Open the book');
-  assert.equal(SB.ownBook(other, theirs).rev, revTheirs, 'never another teacher\'s book');
+  assert.equal((await SB.ownBook(other, theirs)).rev, revTheirs, 'never another teacher\'s book');
   // several fit: a choice card of the teacher's books; the tap makes the change in that book
   await as(u)('/api/companion/chat', { body: { text: 'make the dragon adventure simpler', page: { type: 'dashboard' } } }); await C.allSettled();
   chat = await chatOf(u); last = chat.turns.at(-1);
   const ask = last.note.ask;
   assert.equal(ask.kind, 'book'); assert.deepEqual(ask.options.map(o => o.book).sort(), [dragon, dragon2].sort());
   assert.ok(ask.options.every(o => o.kindText === 'Choose-your-own-adventure' && o.at));
-  const d2 = SB.ownBook(u, dragon2).rev, d1 = SB.ownBook(u, dragon).rev;
+  const d2 = (await SB.ownBook(u, dragon2)).rev, d1 = (await SB.ownBook(u, dragon)).rev;
   const i = ask.options.findIndex(o => o.book === dragon2);
   const tap = await act(u, last, 'askPick', String(i));
   assert.equal(tap.status, 200, tap.text); await C.allSettled();
-  assert.ok(SB.ownBook(u, dragon2).rev > d2); assert.equal(SB.ownBook(u, dragon).rev, d1);
+  assert.ok((await SB.ownBook(u, dragon2)).rev > d2); assert.equal((await SB.ownBook(u, dragon)).rev, d1);
   // none fits: say so, with Make a book
   await as(u)('/api/companion/chat', { body: { text: 'edit my book about Zorblax', page: { type: 'dashboard' } } }); await C.allSettled();
   last = (await chatOf(u)).turns.at(-1);
   assert.equal(last.note.bookNone, true);
   // the cap counts every change, wherever it came from
-  config.storybookPlanPerDay = used(u);
-  const r1 = SB.ownBook(u, water).rev;
+  config.storybookPlanPerDay = await used(u);
+  const r1 = (await SB.ownBook(u, water)).rev;
   await as(u)('/api/companion/chat', { body: { text: 'in my water cycle book, use simpler words', page: { type: 'dashboard' } } }); await C.allSettled();
-  assert.equal(SB.ownBook(u, water).rev, r1, 'at the cap');
-  CO.reset(u);
+  assert.equal((await SB.ownBook(u, water)).rev, r1, 'at the cap');
+  await CO.reset(u);
 });
 
 test('pages: Make a book opens the chat for companion teachers; the book page is the companion\'s (no second chat); others keep the page flow', async () => {
-  const u = teacher(), plain = teacher({ tester: false });
+  const u = await teacher(), plain = await teacher({ tester: false });
   const lib = await as(u)('/read');
   assert.match(lib.text, /href="\/library\/make\?new=1"[^>]*data-oc-book/);
   const go = await as(u)('/library/make?new=1');
@@ -339,7 +339,7 @@ test('pages: Make a book opens the chat for companion teachers; the book page is
   const oc = JSON.parse(/data-oc="([^"]*)"/.exec(ed.text)[1].replace(/&quot;/g, '"'));
   assert.deepEqual({ type: oc.type, bookId: oc.bookId }, { type: 'book', bookId: id });
   // a teacher without the companion: the setup steps and the editor's own chat, as before
-  assert.equal(CO.companionFor(plain), false);
+  assert.equal(await CO.companionFor(plain), false);
   const lp = await as(plain)('/library/make');
   assert.match(lp.text, /id="sb-setup"/);
   const id2 = await madeBook(plain, 'Plain Book');
@@ -350,16 +350,16 @@ test('pages: Make a book opens the chat for companion teachers; the book page is
 // but the teacher edits page 2 by hand while it works, so their page stays. Nothing of the writer's change lands: the
 // reply ends with the app's own words saying so, and the card says what did not land.
 test('a book change that does not land (the page edited by hand meanwhile) is reported truthfully', async () => {
-  const u = teacher();
+  const u = await teacher();
   const id = await madeBook(u, 'The Water Cycle Trip');
-  q.run('DELETE FROM made_book_ai_days');
+  await qa.run('DELETE FROM made_book_ai_days');
   standIn(w => (/page 2/.test(w) ? ['changeBook', { request: w }] : null), 'Done.');
   SB.hooks.create = async () => {
     // The teacher edits page 2 by hand while the writer works.
-    const row = SB.ownBook(u, id), b = SB.bookOf(row);
+    const row = await SB.ownBook(u, id), b = SB.bookOf(row);
     b.pages[1] = { ...b.pages[1], text: 'The teacher wrote this page by hand.' };
-    assert.ok(SB.saveBook(u, id, { book: b, rev: row.rev }).ok);
-    const answer = mockChange(SB.bookOf(SB.ownBook(u, id)), 'simpler words on page 2');
+    assert.ok((await SB.saveBook(u, id, { book: b, rev: row.rev })).ok);
+    const answer = mockChange(SB.bookOf(await SB.ownBook(u, id)), 'simpler words on page 2');
     const base0 = SB.bookOf(row);   // what the writer saw: page 2 before the teacher's edit
     answer.edits.pages = [{ ...base0.pages[1], text: `${base0.pages[1].text} Everyone held their breath.` }];
     return { model: 'mock', usage: { input_tokens: 1, output_tokens: 1 }, stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(answer) }] };
@@ -367,9 +367,9 @@ test('a book change that does not land (the page edited by hand meanwhile) is re
   try {
     await as(u)('/api/companion/chat', { body: { text: 'simpler words on page 2 please', page: { type: 'book', bookId: id } } }); await C.allSettled();
     const last = (await chatOf(u)).turns.at(-1);
-    assert.equal(SB.bookOf(SB.ownBook(u, id)).pages[1].text, 'The teacher wrote this page by hand.', 'the teacher\'s page stays');
+    assert.equal(SB.bookOf(await SB.ownBook(u, id)).pages[1].text, 'The teacher wrote this page by hand.', 'the teacher\'s page stays');
     assert.match(last.text, /The book did not change after all: the pages were changed by hand while Oomba was working, so yours stayed\.$/);
     assert.equal(last.verify.ok, false); assert.equal(last.verify.landed, 0);
     assert.deepEqual(last.verify.notLanded, [{ code: 'meanwhile', count: 1 }]);
-  } finally { SB.hooks.create = null; await C.allSettled(); CO.reset(u); }
+  } finally { SB.hooks.create = null; await C.allSettled(); await CO.reset(u); }
 });

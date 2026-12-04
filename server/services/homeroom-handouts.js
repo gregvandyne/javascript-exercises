@@ -29,7 +29,7 @@
 // Who: only the class's own teachers through the Homeroom gate (services/homeroom.js canUseClass) hand out and remove;
 // a student reads only their own desk (canUseDesk), never another desk or a group's name.
 import * as OP from './homeroom-opened.js';
-import { q, now, audit } from '../db.js';
+import { now, audit, qa } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as F from './game-folders.js';
@@ -54,6 +54,8 @@ import * as GL from './grammar-lab.js';
 import * as SA from './set-assign.js';
 import { tEn } from '../i18n/index.js';
 
+import { filterAsync } from '../db/each.js';
+
 const ok = (x = {}) => ({ ok: true, ...x });
 const fail = (code, x = {}) => ({ ok: false, code, ...x });
 export const GRADES = L.GRADE_MODES;
@@ -75,11 +77,11 @@ export function dueMinOf(v) {
   return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
 }
 /** The zone a handout's due time is counted in. */
-const dueZoneOf = (c, z) => S.zoneOf(S.getSchool(c.school_id)) || (S.isZone(z) ? z : 'UTC');
+const dueZoneOf = async (c, z) => S.zoneOf(await S.getSchool(c.school_id)) || (S.isZone(z) ? z : 'UTC');
 /** The instant a handout is due: the due day's local midnight plus due_min, else the end of the due day. null: no due day. */
-export function dueByOf(c, dueAt, dueMin, zone = '') {
+export async function dueByOf(c, dueAt, dueMin, zone = '') {
   if (!dueAt) return null;
-  const { start, end } = L.dayBounds(dueAt, dueZoneOf(c, zone));
+  const { start, end } = L.dayBounds(dueAt, await dueZoneOf(c, zone));
   return Number.isInteger(dueMin) && dueMin >= 0 && dueMin < 1440 ? start + dueMin * 60e3 : end;
 }
 /** A hand-out's due time checked (a time needs a day). -> { ok, min, zone } | fail('badDate') */
@@ -89,12 +91,12 @@ export function dueOf({ dueAt = null, dueTime = null, tz = '' } = {}) {
   return ok({ min, zone: S.isZone(tz) ? tz : '' });
 }
 /** The due time on handouts just made (their class assignment holds the day). */
-export function setDue(ids, due) {
+export async function setDue(ids, due) {
   if (!due || due.min === null) return;
-  for (const id of ids) q.run('UPDATE homeroom_handouts SET due_min=?, due_zone=? WHERE class_lesson_id=?', due.min, due.zone || '', id);
+  for (const id of ids) await qa.run('UPDATE homeroom_handouts SET due_min=?, due_zone=? WHERE class_lesson_id=?', due.min, due.zone || '', id);
 }
 /** What pages get about a row's due date: { due (the day), dueMin, dueBy (the instant) } or {}. */
-const dueFields = (c, r) => (r.due_at ? { due: r.due_at, dueMin: Number.isInteger(r.due_min) ? r.due_min : null, dueBy: dueByOf(c, r.due_at, r.due_min, r.due_zone) } : { due: null });
+const dueFields = async (c, r) => (r.due_at ? { due: r.due_at, dueMin: Number.isInteger(r.due_min) ? r.due_min : null, dueBy: await dueByOf(c, r.due_at, r.due_min, r.due_zone) } : { due: null });
 /** Cards without In order sorted by when they are due (soonest first, then as handed out); In order cards keep their places. */
 export function byDue(cards) {
   const slots = [], free = [];
@@ -112,22 +114,22 @@ export function cleanInstructions(s) {
     .replace(/[ \t]+/g, ' ').split('\n').map(x => x.trim()).filter((x, i, a) => x || (i && a[i - 1])).slice(0, 4).join('\n').trim().slice(0, INSTRUCTIONS_MAX);
 }
 /** Can this game go on a desk as free play? Any game the teacher can see that is not hosted live only (Quest Race...). */
-export function handable(u, g) {
-  if (!g || g.status === 'deleted' || !games.canView(u, g)) return false;
-  if (gameHidden(g) && !mayOpenHidden(u, g)) return false;
+export async function handable(u, g) {
+  if (!g || g.status === 'deleted' || !(await games.canView(u, g))) return false;
+  if (gameHidden(g) && !(await mayOpenHidden(u, g))) return false;
   const lg = g.source === 'seed' ? liveGameOf(g) : null;
   return !(lg && !lg.play);
 }
 /** Is this game in the Hub's lists (the Activities drawer, its phone sheet, My library, suggestions)? A game it can hand
  *  out, but a hidden official game only when one of the teacher's classes has it assigned: the platform admin may hand
  *  one out (handable) and open it, but it is not listed for them (game-focus.js mayListHidden). */
-export const listable = (u, g) => handable(u, g) && !unlisted(u, g);
+export const listable = async (u, g) => (await handable(u, g)) && !(await unlisted(u, g));
 
 // ---------------------------------------------------------------- reading
 /** The class's open handouts in the order they were handed out, each with its game step (or a Reading handout's story
  *  step: services/homeroom-reading.js) and who it is for. */
-function rowsOf(classId) {
-  return q.all(`SELECT h.class_lesson_id id, h.in_order, h.grade, h.target, h.created_at, h.hr_lesson hl, h.version, h.problems, h.batch, h.due_min, h.due_zone, cl.due_at, cl.opens_at, cl.lesson_id, s.id step_id, s.title, s.body, s.options, s.game_id, s.kind step_kind, COALESCE(s.story_id,'') story_id, s.items
+async function rowsOf(classId) {
+  return await qa.all(`SELECT h.class_lesson_id id, h.in_order, h.grade, h.target, h.created_at, h.hr_lesson hl, h.version, h.problems, h.batch, h.due_min, h.due_zone, cl.due_at, cl.opens_at, cl.lesson_id, s.id step_id, s.title, s.body, s.options, s.game_id, s.kind step_kind, COALESCE(s.story_id,'') story_id, s.items
       FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
       JOIN lesson_steps s ON s.lesson_id=cl.lesson_id AND s.kind IN ('game','story','manip','grammar')
       WHERE h.class_id=? ORDER BY h.created_at, h.class_lesson_id`, classId);
@@ -138,20 +140,20 @@ function rowsOf(classId) {
  *  Classroom; never removed from Homeroom: Classroom changes it) and page (a lesson of several steps, or of another kind
  *  of step: its card opens the lesson page; a Manipulatives practice set or a one-game lesson opens in the desk's player
  *  like a handout). */
-function classRows(classId) {
-  return q.all(`SELECT cl.id, 0 in_order, NULL grade, '' target, cl.assigned_at created_at, NULL hl, '' version, 0 problems, '' batch, NULL due_min, '' due_zone, cl.due_at, cl.opens_at, cl.lesson_id,
+async function classRows(classId) {
+  return (await qa.all(`SELECT cl.id, 0 in_order, NULL grade, '' target, cl.assigned_at created_at, NULL hl, '' version, 0 problems, '' batch, NULL due_min, '' due_zone, cl.due_at, cl.opens_at, cl.lesson_id,
       l.title ltitle, (SELECT COUNT(*) FROM lesson_steps x WHERE x.lesson_id=cl.lesson_id) nsteps, s.id step_id, s.title, s.body, s.options, s.game_id, s.kind step_kind, COALESCE(s.story_id,'') story_id, s.items
       FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id JOIN lesson_steps s ON s.id=(SELECT y.id FROM lesson_steps y WHERE y.lesson_id=cl.lesson_id ORDER BY y.position LIMIT 1)
-      WHERE cl.class_id=? AND cl.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM homeroom_handouts h WHERE h.class_lesson_id=cl.id) ORDER BY cl.assigned_at, cl.id`, classId)
+      WHERE cl.class_id=? AND cl.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM homeroom_handouts h WHERE h.class_lesson_id=cl.id) ORDER BY cl.assigned_at, cl.id`, classId))
     .map(r => {
       const one = r.nsteps === 1 && (r.step_kind === 'manip' || r.step_kind === 'game' || r.step_kind === 'grammar');
       return { ...r, cls: true, grade: r.step_kind === 'manip' ? 'score' : 'completion', ...(one ? (r.step_kind === 'manip' || r.step_kind === 'grammar' ? { title: r.ltitle || r.title } : {}) : { page: true, title: r.ltitle || r.title, step_kind: 'page' }) };
     });
 }
 /** Steps done per student on Classroom lessons of several steps: Map 'clId:userId' -> count. */
-function stepsDone(rows) {
+async function stepsDone(rows) {
   const ids = rows.filter(r => r.page).map(r => r.id); if (!ids.length) return new Map();
-  return new Map(q.all(`SELECT class_lesson_id cl, user_id u, COUNT(*) n FROM step_progress WHERE status='done' AND class_lesson_id IN (${ids.map(() => '?').join(',')}) GROUP BY class_lesson_id, user_id`, ...ids).map(r => [`${r.cl}:${r.u}`, r.n]));
+  return new Map((await qa.all(`SELECT class_lesson_id cl, user_id u, COUNT(*) n FROM step_progress WHERE status='done' AND class_lesson_id IN (${ids.map(() => '?').join(',')}) GROUP BY class_lesson_id, user_id`, ...ids)).map(r => [`${r.cl}:${r.u}`, r.n]));
 }
 /** A Classroom lesson of several steps on a desk: done when every step is, else how many steps are done. */
 const pageProg = (r, n) => ({ done: !!r.nsteps && n >= r.nsteps, pct: r.nsteps ? Math.min(r.nsteps && n >= r.nsteps ? 100 : 95, Math.round((100 * n) / r.nsteps)) : 0 });
@@ -162,9 +164,9 @@ const GRAMMAR_ICON = '🔤';
 const grammarSnap = r => (r.step_kind === 'grammar' ? GLA.snapOf({ items: r.items }) : null);
 const grammarHref = snap => (snap.what === 'unit' ? `/courses/grammar-lab/${snap.band}/${snap.unit}` : snap.what === 'room' ? GL.roomHref(snap.unit, snap.topic, snap.band)
   : `/courses/grammar-lab/${snap.band}/${snap.unit}/${snap.topic}`);
-function grammarProg(snap, userId, p) {
+async function grammarProg(snap, userId, p) {
   if (!snap) return { done: false, pct: 0, n: 0 };
-  const pr = GLA.progressFor({ id: userId }, snap);
+  const pr = await GLA.progressFor({ id: userId }, snap);
   const done = (!!p && p.status === 'done') || pr.mastered;
   return { done, pct: done ? 100 : pr.total ? Math.min(95, Math.round((100 * pr.done) / pr.total)) : 0, n: pr.total, got: pr.done };
 }
@@ -190,8 +192,8 @@ function manipQs(p, r) {
 }
 /** A Reading handout's own part of a handout: the book it names ({ book: card | null }, null for their own choice). */
 const readingPart = r => (r.step_kind === 'story' ? { reading: { book: HR.bookCard(r.story_id ? LIB.getBook(r.story_id) : null) } } : {});
-function gameInfo(cache, id, locale) {
-  if (!cache.has(id)) { const g = games.getGame(id); cache.set(id, g ? games.localizeGame(g, locale) : null); }
+async function gameInfo(cache, id, locale) {
+  if (!cache.has(id)) { const g = await games.getGame(id); cache.set(id, g ? games.localizeGame(g, locale) : null); }
   return cache.get(id);
 }
 /** Title as students see it: an Oomba game in their language, a teacher's own game by its name, a lesson by its own. */
@@ -200,9 +202,9 @@ const titleOf = (r, g) => (r.hl || r.step_kind === 'story' || (r.title && /(^|&)
 /** A lesson's card: how many of what ('words' for Crossword, 'cards' for Flashcards, else 'problems'). */
 const lessonOf = (r, g) => (r.hl ? { lesson: true, n: r.problems || 0, unit: unitOf(g && g.slug) } : {});
 /** step_progress for these handouts: Map 'clId:userId' -> row. */
-function progressOf(rows) {
+async function progressOf(rows) {
   if (!rows.length) return new Map();
-  return new Map(q.all(`SELECT class_lesson_id cl, user_id u, status, seconds, score, plays, marks FROM step_progress WHERE class_lesson_id IN (${rows.map(() => '?').join(',')})`, ...rows.map(r => r.id))
+  return new Map((await qa.all(`SELECT class_lesson_id cl, user_id u, status, seconds, score, plays, marks FROM step_progress WHERE class_lesson_id IN (${rows.map(() => '?').join(',')})`, ...rows.map(r => r.id)))
     .map(p => [`${p.cl}:${p.u}`, p]));
 }
 /** How far along: 100 when done, else play time toward the 2 minutes that count a game as done (never 100). */
@@ -228,58 +230,63 @@ export function doneLast(cards, tools = []) {
 
 /** What the teacher's board shows: every open handout ({ id, title, icon, instructions, inOrder, grade, target, due,
  *  students: n, ids: the students it is for when it is not the whole class (the Assigned drawer's "who") }) and each current student's cards ({ desks: { studentId: [{ id, done, pct, score, locked, next }] } }). */
-export function boardView(c, locale = 'en', { assigned = true } = {}) {
-  const rows = [...rowsOf(c.id), ...(assigned ? classRows(c.id) : [])], picks = L.picksIn(c.id), ids = H.studentsOf(c.id).map(s => s.id), prog = progressOf(rows.filter(r => !r.page)), stepsN = stepsDone(rows), cache = new Map(), fb = feedbackOf(c.id);
-  const rds = new Map(rows.filter(r => r.step_kind === 'story').map(r => [r.id, { stepId: r.step_id, storyId: r.story_id }])), infos = HR.infosOf(c.id, rds);
-  const handouts = rows.map(r => {
-    const g = r.game_id ? gameInfo(cache, r.game_id, locale) : null, who = picks.get(r.id);
+export async function boardView(c, locale = 'en', { assigned = true } = {}) {
+  const rows = [...(await rowsOf(c.id)), ...(assigned ? await classRows(c.id) : [])], picks = await L.picksIn(c.id), ids = (await H.studentsOf(c.id)).map(s => s.id), prog = await progressOf(rows.filter(r => !r.page)), stepsN = await stepsDone(rows), cache = new Map(), fb = await feedbackOf(c.id);
+  const rds = new Map(rows.filter(r => r.step_kind === 'story').map(r => [r.id, { stepId: r.step_id, storyId: r.story_id }])), infos = await HR.infosOf(c.id, rds);
+  const handouts = await Promise.all(rows.map(async r => {
+    const g = r.game_id ? await gameInfo(cache, r.game_id, locale) : null, who = picks.get(r.id);
     return { id: r.id, title: titleOf(r, g), icon: r.page ? PAGE_ICON : r.step_kind === 'story' ? READ_ICON : r.step_kind === 'manip' ? manipIcon(r) : r.step_kind === 'grammar' ? GRAMMAR_ICON : (g && g.icon) || '🎮',
-      ...(r.step_kind === 'grammar' ? { grammar: true, n: (grammarSnap(r) || { topics: [] }).topics.length } : {}), ...readingPart(r), ...manipPart(r), instructions: r.page ? '' : r.body || '', inOrder: !!r.in_order, grade: r.grade, target: r.target || (who ? 'desk' : 'all'), ...dueFields(c, r),
+      ...(r.step_kind === 'grammar' ? { grammar: true, n: (grammarSnap(r) || { topics: [] }).topics.length } : {}), ...readingPart(r), ...manipPart(r), instructions: r.page ? '' : r.body || '', inOrder: !!r.in_order, grade: r.grade, target: r.target || (who ? 'desk' : 'all'), ...(await dueFields(c, r)),
       students: who ? ids.filter(id => who.has(id)).length : ids.length, ...(who ? { ids: ids.filter(id => who.has(id)) } : {}), at: r.created_at, ...lessonOf(r, g), ...(r.hl ? { version: r.version || '', batch: r.batch || '' } : {}), ...(r.cls ? { cls: true } : {}), ...(r.page ? { page: true, n: r.nsteps } : {}) };
-  });
-  const desks = {}, t = now(), dueBy = new Map(handouts.map(h => [h.id, h.dueBy])), excused = new Set(AT.missedPairs(c.id, t));
+  }));
+  const desks = {}, t = now(), dueBy = new Map(handouts.map(h => [h.id, h.dueBy])), excused = new Set(await AT.missedPairs(c.id, t));
   for (const sid of ids) {
-    desks[sid] = deskOrder(rows.filter(r => { const who = picks.get(r.id); return !who || who.has(sid); }).map(r => {
-      const p = prog.get(`${r.id}:${sid}`);
-      const f = fb.get(`${r.id}:${sid}`), rd = r.step_kind === 'story' ? infos.get(`${r.id}:${sid}`) : null;
-      const done = !!p && p.status === 'done', by = dueBy.get(r.id);
-      // after due (the teacher's board only, said calmly): not finished past its due time, unless it was given while they
-      // were absent ("Missed while you were out" is never after due by itself)
-      if (r.page) { const pp = pageProg(r, stepsN.get(`${r.id}:${sid}`) || 0); return { id: r.id, inOrder: false, done: pp.done, pct: pp.pct, score: null, ...(!pp.done && !!by && t > by && !excused.has(`${sid}:${r.id}`) ? { late: true } : {}) }; }
-      if (r.step_kind === 'grammar') { const gp = grammarProg(grammarSnap(r), sid, p); return { id: r.id, inOrder: !!r.in_order, done: gp.done, pct: gp.pct, score: null, ...(!gp.done && !!by && t > by && !excused.has(`${sid}:${r.id}`) ? { late: true } : {}), ...(f ? { fb: f } : {}) }; }
-      const late = !done && !!by && t > by && !excused.has(`${sid}:${r.id}`);
-      return { id: r.id, inOrder: !!r.in_order, done, pct: rd ? HR.pctOfInfo(rd) : r.step_kind === 'manip' ? manipPct(p, r) : pctOf(p), score: p && p.score !== null && p.score !== undefined ? p.score : null, ...(late ? { late: true } : {}), ...(f ? { fb: f } : {}), ...(rd ? { rd } : {}),
-        ...(r.step_kind === 'manip' ? { qs: { ...manipQs(p, r), ...(OP.has(c.id, sid, r.id) ? { opened: true } : {}) } } : {}) };
-    }));
+    desks[sid] = deskOrder(await Promise.all(
+      rows.filter(r => { const who = picks.get(r.id); return !who || who.has(sid); }).map(async r => {
+        const p = prog.get(`${r.id}:${sid}`);
+        const f = fb.get(`${r.id}:${sid}`), rd = r.step_kind === 'story' ? infos.get(`${r.id}:${sid}`) : null;
+        const done = !!p && p.status === 'done', by = dueBy.get(r.id);
+        // after due (the teacher's board only, said calmly): not finished past its due time, unless it was given while they
+        // were absent ("Missed while you were out" is never after due by itself)
+        if (r.page) { const pp = pageProg(r, stepsN.get(`${r.id}:${sid}`) || 0); return { id: r.id, inOrder: false, done: pp.done, pct: pp.pct, score: null, ...(!pp.done && !!by && t > by && !excused.has(`${sid}:${r.id}`) ? { late: true } : {}) }; }
+        if (r.step_kind === 'grammar') { const gp = await grammarProg(grammarSnap(r), sid, p); return { id: r.id, inOrder: !!r.in_order, done: gp.done, pct: gp.pct, score: null, ...(!gp.done && !!by && t > by && !excused.has(`${sid}:${r.id}`) ? { late: true } : {}), ...(f ? { fb: f } : {}) }; }
+        const late = !done && !!by && t > by && !excused.has(`${sid}:${r.id}`);
+        return { id: r.id, inOrder: !!r.in_order, done, pct: rd ? HR.pctOfInfo(rd) : r.step_kind === 'manip' ? manipPct(p, r) : pctOf(p), score: p && p.score !== null && p.score !== undefined ? p.score : null, ...(late ? { late: true } : {}), ...(f ? { fb: f } : {}), ...(rd ? { rd } : {}),
+          ...(r.step_kind === 'manip' ? { qs: { ...manipQs(p, r), ...(OP.has(c.id, sid, r.id) ? { opened: true } : {}) } } : {}) };
+      })
+    ));
   }
   // today's attendance marks and the questions waiting from home (docs/decisions.md "Homeroom: K-2 mode, absent and at
   // home"): the board dims an absent desk and leaves it out of its counts
   // Manipulatives tools handed out (services/homeroom-tools.js): their own list, never in the desks' cards (a tool is open
   // practice: it never counts toward Done, Stuck or Today's counts)
   // room: the Manipulatives room running in the class now (one at a time: the hand-out sheet says so up front)
-  return { handouts, desks, tools: HT.boardList(c), room: HT.roomOf(c), att: AT.marksToday(c.id), present: AT.presentToday(c.id), asks: AT.openAsks(c.id) };
+  return { handouts, desks, tools: await HT.boardList(c), room: await HT.roomOf(c), att: await AT.marksToday(c.id), present: await AT.presentToday(c.id), asks: await AT.openAsks(c.id) };
 }
 /** One student's desk: their own handouts only, in order, each with what the card shows and where it opens
  *  ({ id, title, icon, instructions, href, done, pct, locked, next, due, ready }). Nothing about anyone else. */
-export function deskView(c, u, locale = 'en', { assigned = true } = {}) {
-  const rows = [...rowsOf(c.id), ...(assigned ? classRows(c.id) : [])].filter(r => L.isOpen(r) && L.assignedTo(r.id, u.id)), prog = progressOf(rows.filter(r => !r.page)), stepsN = stepsDone(rows), cache = new Map(), fb = feedbackOf(c.id, u.id);
-  const steps = new Map(rows.length ? q.all(`SELECT s.*, g.slug game_slug, g.status game_status, g.visibility game_visibility, g.source game_source, g.owner_id game_owner,
-      g.published_version_id IS NOT NULL game_live, g.hidden_reason!='' game_hidden FROM lesson_steps s LEFT JOIN games g ON g.id=s.game_id WHERE s.id IN (${rows.map(() => '?').join(',')})`, ...rows.map(r => r.step_id)).map(s => [s.id, s]) : []);
-  const rds = new Map(rows.filter(r => r.step_kind === 'story').map(r => [r.id, { stepId: r.step_id, storyId: r.story_id }])), infos = rds.size ? HR.infosOf(c.id, rds, u.id) : new Map();
+export async function deskView(c, u, locale = 'en', { assigned = true } = {}) {
+  const rows = await filterAsync(
+    [...(await rowsOf(c.id)), ...(assigned ? await classRows(c.id) : [])],
+    async r => L.isOpen(r) && (await L.assignedTo(r.id, u.id))
+  ), prog = await progressOf(rows.filter(r => !r.page)), stepsN = await stepsDone(rows), cache = new Map(), fb = await feedbackOf(c.id, u.id);
+  const steps = new Map(rows.length ? (await qa.all(`SELECT s.*, g.slug game_slug, g.status game_status, g.visibility game_visibility, g.source game_source, g.owner_id game_owner,
+      g.published_version_id IS NOT NULL game_live, g.hidden_reason!='' game_hidden FROM lesson_steps s LEFT JOIN games g ON g.id=s.game_id WHERE s.id IN (${rows.map(() => '?').join(',')})`, ...rows.map(r => r.step_id))).map(s => [s.id, s]) : []);
+  const rds = new Map(rows.filter(r => r.step_kind === 'story').map(r => [r.id, { stepId: r.step_id, storyId: r.story_id }])), infos = rds.size ? await HR.infosOf(c.id, rds, u.id) : new Map();
   // (a Manipulatives tool handed out comes after what is not done yet and before what is done: open practice, never
   // Next up or Later; doneLast)
   // (without In order the desk's cards come by when they are due: Next up is the one due soonest)
-  return doneLast(deskOrder(byDue(rows.map(r => {
+  return doneLast(deskOrder(byDue(await Promise.all(rows.map(async r => {
     const p = prog.get(`${r.id}:${u.id}`);
     // A Classroom lesson of several steps (classRows): its card opens the lesson page (never framed), steps done on it.
     if (r.page) {
       const pp = pageProg(r, stepsN.get(`${r.id}:${u.id}`) || 0);
-      return { id: r.id, title: r.title, icon: PAGE_ICON, instructions: '', inOrder: false, ...dueFields(c, r), ready: true, page: true, cls: true, n: r.nsteps, href: `/class/${encodeURIComponent(c.id)}/lessons/${encodeURIComponent(r.id)}`, done: pp.done, pct: pp.pct };
+      return { id: r.id, title: r.title, icon: PAGE_ICON, instructions: '', inOrder: false, ...(await dueFields(c, r)), ready: true, page: true, cls: true, n: r.nsteps, href: `/class/${encodeURIComponent(c.id)}/lessons/${encodeURIComponent(r.id)}`, done: pp.done, pct: pp.pct };
     }
     // A Reading handout (services/homeroom-reading.js): it opens the desk's reading layer, the routine's step on the card.
     if (r.step_kind === 'story') {
       const rd = infos.get(`${r.id}:${u.id}`);
-      return { id: r.id, title: titleOf(r, null), icon: READ_ICON, instructions: r.body || '', inOrder: !!r.in_order, ...dueFields(c, r), ready: true, reading: rd,
+      return { id: r.id, title: titleOf(r, null), icon: READ_ICON, instructions: r.body || '', inOrder: !!r.in_order, ...(await dueFields(c, r)), ready: true, reading: rd,
         href: `/class/${c.id}/desk#read=${encodeURIComponent(r.id)}`, done: !!p && p.status === 'done', pct: HR.pctOfInfo(rd),
         ...(p && p.status === 'done' && fb.get(`${r.id}:${u.id}`) ? { fb: fb.get(`${r.id}:${u.id}`) } : {}) };
     }
@@ -287,21 +294,21 @@ export function deskView(c, u, locale = 'en', { assigned = true } = {}) {
     // student answers one question at a time; the board watches it like a tool (tool: its slug)
     if (r.step_kind === 'manip') {
       const mp = manipPart(r).manip;
-      return { id: r.id, title: titleOf(r, null), icon: manipIcon(r), instructions: r.body || '', inOrder: !!r.in_order, ...dueFields(c, r), ready: !!mp, manip: true, n: mp ? mp.n : 0, tool: mp ? mp.slug : '',
+      return { id: r.id, title: titleOf(r, null), icon: manipIcon(r), instructions: r.body || '', inOrder: !!r.in_order, ...(await dueFields(c, r)), ready: !!mp, manip: true, n: mp ? mp.n : 0, tool: mp ? mp.slug : '',
         href: mp ? MT.hrefOf(r.id, r.step_id) : null, done: !!p && p.status === 'done', pct: manipPct(p, r), ...(p && p.status === 'done' && fb.get(`${r.id}:${u.id}`) ? { fb: fb.get(`${r.id}:${u.id}`) } : {}) };
     }
     // Grammar Lab work (services/grammar-lab-assign.js): opens the course where the work is (never framed: page)
     if (r.step_kind === 'grammar') {
-      const snap = grammarSnap(r), gp = grammarProg(snap, u.id, p);
-      return { id: r.id, title: titleOf(r, null), icon: GRAMMAR_ICON, instructions: r.body || '', inOrder: !!r.in_order, ...dueFields(c, r), ready: !!snap, page: true, grammar: true, what: snap ? snap.what : '',
+      const snap = grammarSnap(r), gp = await grammarProg(snap, u.id, p);
+      return { id: r.id, title: titleOf(r, null), icon: GRAMMAR_ICON, instructions: r.body || '', inOrder: !!r.in_order, ...(await dueFields(c, r)), ready: !!snap, page: true, grammar: true, what: snap ? snap.what : '',
         n: gp.n, got: gp.got || 0, href: snap ? grammarHref(snap) : null, done: gp.done, pct: gp.pct, ...(gp.done && fb.get(`${r.id}:${u.id}`) ? { fb: fb.get(`${r.id}:${u.id}`) } : {}) };
     }
-    const g = gameInfo(cache, r.game_id, locale), s = steps.get(r.step_id);
-    const ready = !!s && !!s.game_slug && L.playableBy(s, c.school_id, c.id);
-    return { id: r.id, title: titleOf(r, g), icon: (g && g.icon) || '🎮', instructions: r.body || '', inOrder: !!r.in_order, ...dueFields(c, r), ready, ...lessonOf(r, g),
+    const g = await gameInfo(cache, r.game_id, locale), s = steps.get(r.step_id);
+    const ready = !!s && !!s.game_slug && (await L.playableBy(s, c.school_id, c.id));
+    return { id: r.id, title: titleOf(r, g), icon: (g && g.icon) || '🎮', instructions: r.body || '', inOrder: !!r.in_order, ...(await dueFields(c, r)), ready, ...lessonOf(r, g),
       href: ready ? `/play/${s.game_slug}?lesson=${encodeURIComponent(r.id)}&step=${encodeURIComponent(s.id)}${s.options ? `&${s.options}` : ''}` : null,
       done: !!p && p.status === 'done', pct: pctOf(p), ...(p && p.status === 'done' && fb.get(`${r.id}:${u.id}`) ? { fb: fb.get(`${r.id}:${u.id}`) } : {}) };
-  }))), HT.deskCards(c, u));
+  })))), await HT.deskCards(c, u));
 }
 /** A short fingerprint of a desk (the poll sends the cards again only when it changed). */
 export const deskVersion = cards => cards.map(x => `${x.id}.${x.dueBy || ''}.${x.done ? 1 : 0}.${x.pct}.${x.locked ? 1 : 0}.${x.ready ? 1 : 0}.${x.fb ? `${x.fb.at}` : ''}.${x.simpler ? 's' : ''}${x.missed ? 'm' : ''}${String(x.instructions || '').length}${x.reading ? `.${x.reading.step}.${x.reading.page}.${x.reading.book ? x.reading.book.id : ''}` : ''}`).join('|');
@@ -320,13 +327,13 @@ export function cleanComment(s) {
   return cleanInstructions(s).split('\n').filter(Boolean).slice(0, 2).join('\n').slice(0, COMMENT_MAX);
 }
 /** Comments and stickers of a class (or one student): Map 'clId:userId' -> { comment, sticker, src, at }. */
-export function feedbackOf(classId, userId = null) {
-  const rows = userId ? q.all('SELECT * FROM homeroom_feedback WHERE class_id=? AND user_id=?', classId, userId) : q.all('SELECT * FROM homeroom_feedback WHERE class_id=?', classId);
+export async function feedbackOf(classId, userId = null) {
+  const rows = userId ? await qa.all('SELECT * FROM homeroom_feedback WHERE class_id=? AND user_id=?', classId, userId) : await qa.all('SELECT * FROM homeroom_feedback WHERE class_id=?', classId);
   return new Map(rows.map(r => [`${r.class_lesson_id}:${r.user_id}`, { comment: r.comment, sticker: STICKERS[r.sticker] ? r.sticker : '', src: stickerSrc(r.sticker), at: r.updated_at }]));
 }
 /** One student's comment and sticker on one class lesson (their own, for the lesson page; parents later), or null. */
-export function feedbackFor(clId, userId) {
-  const r = q.get('SELECT * FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', String(clId || ''), String(userId || ''));
+export async function feedbackFor(clId, userId) {
+  const r = await qa.get('SELECT * FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', String(clId || ''), String(userId || ''));
   return r ? { comment: r.comment, sticker: STICKERS[r.sticker] ? r.sticker : '', src: stickerSrc(r.sticker), at: r.updated_at } : null;
 }
 /** What a comment and sticker may go on (docs/decisions.md "Audit 7c: Hub fixes"): a Hub handout of this class, or
@@ -334,9 +341,9 @@ export function feedbackFor(clId, userId) {
  *  set, Grammar Lab or Reading step). Both are class lessons (homeroom_feedback is keyed by class_lessons), so the desk,
  *  the board and the lesson page show it the same way. A Classroom lesson of several steps opens the lesson page and has
  *  no card feedback (the board offers no button on it). -> { class_lesson_id, lesson_id, cls? } | null */
-function feedbackTarget(c, clId) {
-  const h = handoutOf(c, clId); if (h) return h;
-  const id = String(clId || ''), r = id ? classRows(c.id).find(x => x.id === id) : null;
+async function feedbackTarget(c, clId) {
+  const h = await handoutOf(c, clId); if (h) return h;
+  const id = String(clId || ''), r = id ? (await classRows(c.id)).find(x => x.id === id) : null;
   return r && !r.page ? { class_lesson_id: r.id, lesson_id: r.lesson_id, cls: true } : null;
 }
 /**
@@ -345,53 +352,53 @@ function feedbackTarget(c, clId) {
  * handout of this class (or Classroom work with a card of its own: feedbackTarget) that is on that student's desk and
  * finished. The class's teachers only. -> { ok, feedback }
  */
-export function setFeedback(u, c, clId, studentId, { comment = '', sticker = '' } = {}) {
+export async function setFeedback(u, c, clId, studentId, { comment = '', sticker = '' } = {}) {
   // (step 3c: an aide leaves comments and stickers too)
-  if (!H.canHelp(u, c, ['aide'])) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound');
-  const h = feedbackTarget(c, clId); if (!h) return fail('notFound');
+  if (!(await H.canHelp(u, c, ['aide']))) return fail((await H.helperRole(u, c)) ? 'forbidden' : 'notFound');
+  const h = await feedbackTarget(c, clId); if (!h) return fail('notFound');
   const sid = String(studentId || '');
-  if (!H.studentsOf(c.id).some(s => s.id === sid) || !L.assignedTo(h.class_lesson_id, sid)) return fail('notOnDesk');
+  if (!(await H.studentsOf(c.id)).some(s => s.id === sid) || !(await L.assignedTo(h.class_lesson_id, sid))) return fail('notOnDesk');
   if (typeof comment !== 'string' || comment.trim().length > COMMENT_MAX) return fail('commentLong');
   const st = String(sticker || '');
   if (st && !STICKERS[st]) return fail('badSticker');
-  const done = q.get("SELECT 1 FROM step_progress WHERE class_lesson_id=? AND user_id=? AND status='done'", h.class_lesson_id, sid);
+  const done = await qa.get("SELECT 1 FROM step_progress WHERE class_lesson_id=? AND user_id=? AND status='done'", h.class_lesson_id, sid);
   if (!done) return fail('notFinished');
   const text = cleanComment(comment);
   const bad = textProblem(text); if (bad) return fail(bad);
   if (!text && !st) {
-    q.run('DELETE FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', h.class_lesson_id, sid);
-    audit(u.id, 'homeroom.feedback', c.id, { classLesson: h.class_lesson_id, removed: true });
+    await qa.run('DELETE FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', h.class_lesson_id, sid);
+    await audit(u.id, 'homeroom.feedback', c.id, { classLesson: h.class_lesson_id, removed: true });
     return ok({ feedback: null });
   }
   const t = now();
-  q.run(`INSERT INTO homeroom_feedback(class_lesson_id, class_id, user_id, comment, sticker, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)
+  await qa.run(`INSERT INTO homeroom_feedback(class_lesson_id, class_id, user_id, comment, sticker, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)
     ON CONFLICT(class_lesson_id, user_id) DO UPDATE SET comment=excluded.comment, sticker=excluded.sticker, created_by=excluded.created_by, updated_at=excluded.updated_at`,
   h.class_lesson_id, c.id, sid, text, st, u.id, t, t);
-  audit(u.id, 'homeroom.feedback', c.id, { classLesson: h.class_lesson_id, sticker: st || null, comment: text.length });
-  return ok({ feedback: feedbackFor(h.class_lesson_id, sid) });
+  await audit(u.id, 'homeroom.feedback', c.id, { classLesson: h.class_lesson_id, sticker: st || null, comment: text.length });
+  return ok({ feedback: await feedbackFor(h.class_lesson_id, sid) });
 }
 
 // ---------------------------------------------------------------- changing how a handout is graded (step 2c)
 /** A handout's grading afterwards (the Classroom tab's overview): Score, Completion or Not graded, for every version of
  *  a lesson handed out together (batch). The class's teachers only. -> { ok, grade, ids } */
-export function setGrade(u, c, clId, grade) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
+export async function setGrade(u, c, clId, grade) {
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
   if (!GRADES.includes(grade)) return fail('badGrade');
-  const h = handoutOf(c, clId); if (!h) return fail('notFound');
-  const ids = h.batch ? q.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
-    WHERE h.class_id=? AND h.batch=?`, c.id, h.batch).map(x => x.id) : [h.class_lesson_id];
-  for (const id of ids) q.run('UPDATE homeroom_handouts SET grade=? WHERE class_lesson_id=?', grade, id);
-  audit(u.id, 'homeroom.grade', c.id, { classLesson: h.class_lesson_id, grade, ...(ids.length > 1 ? { versions: ids.length } : {}) });
+  const h = await handoutOf(c, clId); if (!h) return fail('notFound');
+  const ids = h.batch ? (await qa.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
+    WHERE h.class_id=? AND h.batch=?`, c.id, h.batch)).map(x => x.id) : [h.class_lesson_id];
+  for (const id of ids) await qa.run('UPDATE homeroom_handouts SET grade=? WHERE class_lesson_id=?', grade, id);
+  await audit(u.id, 'homeroom.grade', c.id, { classLesson: h.class_lesson_id, grade, ...(ids.length > 1 ? { versions: ids.length } : {}) });
   return ok({ grade, ids });
 }
 
 // ---------------------------------------------------------------- handing out
 /** Who a drop goes to: { kind: 'all' } (the whole class), { kind: 'group', id } (the group's students now), { kind:
  *  'desk', id } (one student). -> { ok, students: [] (whole class) | [ids], target } */
-export function studentsFor(c, to) {
+export async function studentsFor(c, to) {
   const kind = to && TARGETS.includes(to.kind) ? to.kind : null;
   if (!kind) return fail('badTarget');
-  const room = H.roomOf(c.id), ids = room.students.map(s => s.id);
+  const room = await H.roomOf(c.id), ids = room.students.map(s => s.id);
   // Whole class works with no students yet ([]: whoever joins later gets it, as Classroom's Assign does).
   if (kind === 'all') return ok({ students: [], target: 'all', all: ids });
   const id = String(to.id || '');
@@ -402,27 +409,27 @@ export function studentsFor(c, to) {
   return list.length ? ok({ students: list, target: 'group', all: list }) : fail('emptyGroup');
 }
 /** Open handouts of the class (games and lessons' versions). */
-export const openCount = classId => q.get('SELECT COUNT(*) n FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_id=?', classId).n;
+export const openCount = async classId => (await qa.get('SELECT COUNT(*) n FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_id=?', classId)).n;
 /** Students of the class who already have this game open in the class as free play (a handout, or one made in
  *  Classroom; a Homeroom lesson of the game is its own thing: services/homeroom-lessons.js checks those), among ids. */
-function alreadyHave(c, gameId, ids, setId = null) {
+async function alreadyHave(c, gameId, ids, setId = null) {
   // (setId: one activity of a set game, which is its own thing beside the game's free play and its other activities)
-  const open = q.all(`SELECT cl.id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='game' JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind='game'
+  const open = await qa.all(`SELECT cl.id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='game' JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind='game'
     LEFT JOIN homeroom_handouts h ON h.class_lesson_id=cl.id
     WHERE cl.class_id=? AND cl.removed_at IS NULL AND s.game_id=? AND h.hr_lesson IS NULL${setId ? ' AND s.options LIKE ?' : ''}`, c.id, gameId, ...(setId ? [`%chapter=${setId}%`] : []));
   if (!open.length) return [];
-  const picks = L.picksIn(c.id);
+  const picks = await L.picksIn(c.id);
   return ids.filter(id => open.some(r => !picks.has(r.id) || picks.get(r.id).has(id)));
 }
 /** A removed class lesson's Homeroom lesson (homeroom_handouts.hr_lesson), or '' (a plain handout, or work from Classroom). */
-export const hrLessonOf = clId => (q.get('SELECT hr_lesson FROM homeroom_handouts WHERE class_lesson_id=?', clId) || {}).hr_lesson || '';
+export const hrLessonOf = async clId => ((await qa.get('SELECT hr_lesson FROM homeroom_handouts WHERE class_lesson_id=?', clId)) || {}).hr_lesson || '';
 const HANDOUT_COLS = ['in_order', 'grade', 'target', 'created_by', 'problems', 'hr_lesson', 'version', 'batch'];
 /** Write a handout's row (homeroom_handouts) for a class lesson handed out now. One handed out before, taken back and
  *  now brought back (lessons.js assignAgain) already has one: it is replaced by this hand-out's (order, grading, who,
  *  when), and its simpler wording is dropped (the instructions are new). Feedback left on it stays. */
-export function putHandout(clId, classId, v) {
+export async function putHandout(clId, classId, v) {
   const row = { problems: 0, hr_lesson: null, version: '', batch: '', ...v };
-  q.run(`INSERT INTO homeroom_handouts(class_lesson_id, class_id, created_at, ${HANDOUT_COLS.join(', ')}) VALUES (?,?,?,${HANDOUT_COLS.map(() => '?').join(',')})
+  await qa.run(`INSERT INTO homeroom_handouts(class_lesson_id, class_id, created_at, ${HANDOUT_COLS.join(', ')}) VALUES (?,?,?,${HANDOUT_COLS.map(() => '?').join(',')})
     ON CONFLICT(class_lesson_id) DO UPDATE SET created_at=excluded.created_at, simple_body='', due_min=NULL, ${HANDOUT_COLS.map(k => `${k}=excluded.${k}`).join(', ')}`,
   clId, classId, now(), ...HANDOUT_COLS.map(k => row[k]));
 }
@@ -431,8 +438,12 @@ export function putHandout(clId, classId, v) {
  * ('HH:MM', optional; needs dueAt), tz (the teacher's browser's zone, for a school without one) }.
  * The class's teachers only (the Homeroom gate). -> { ok, classLesson, handout } | { ok: false, code, count? }
  */
-export function handOut(u, c, { gameId, setId = '', to, instructions = '', order = 'in', grade = 'completion', dueAt = null, dueTime = null, tz = '', t = tEn } = {}) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
+export async function handOut(
+  u,
+  c,
+  { gameId, setId = '', to, instructions = '', order = 'in', grade = 'completion', dueAt = null, dueTime = null, tz = '', t = tEn } = {}
+) {
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
   const due = dueOf({ dueAt, dueTime, tz }); if (!due.ok) return due;
   if (!['in', 'any'].includes(order)) return fail('badOrder');
   if (!GRADES.includes(grade)) return fail('badGrade');
@@ -441,24 +452,24 @@ export function handOut(u, c, { gameId, setId = '', to, instructions = '', order
   const bad = textProblem(text); if (bad) return fail(bad);
   // One of the teacher's own activities (a set of an official set game: the Hub catalog's My library,
   // services/homeroom-library.js): that game opening at the set, with the options its Assign page sends.
-  const set = setId ? q.get('SELECT id, game_id, owner_id FROM game_sets WHERE id=?', String(setId)) : null;
+  const set = setId ? await qa.get('SELECT id, game_id, owner_id FROM game_sets WHERE id=?', String(setId)) : null;
   if (setId && (!set || set.owner_id !== u.id)) return fail('pickGame');
-  const g = games.getGame(String(set ? set.game_id : gameId || ''));
-  if (!handable(u, g)) return fail('pickGame');
-  const sa = set ? SA.setAssign(t, g, SA.setOptions(set.id)) : null;
+  const g = await games.getGame(String(set ? set.game_id : gameId || ''));
+  if (!(await handable(u, g))) return fail('pickGame');
+  const sa = set ? await SA.setAssign(t, g, SA.setOptions(set.id)) : null;
   if (set && !(sa && sa.what)) return fail('pickGame');
-  const who = studentsFor(c, to); if (!who.ok) return who;
-  if (openCount(c.id) >= HANDOUTS_MAX) return fail('tooManyHandouts');
-  const have = alreadyHave(c, g.id, who.all, set ? set.id : null);
+  const who = await studentsFor(c, to); if (!who.ok) return who;
+  if ((await openCount(c.id)) >= HANDOUTS_MAX) return fail('tooManyHandouts');
+  const have = await alreadyHave(c, g.id, who.all, set ? set.id : null);
   if (have.length) return fail('alreadyOnDesk', { count: have.length });
   // The same game or set taken back (or removed from the class) before comes back with its students' work (restored),
   // never a Homeroom lesson's version (services/homeroom-lessons.js brings those back itself).
-  const r = F.assignGame(u, c.id, g.id, { dueAt: dueAt || null, students: who.students, body: text, again: true, restore: id => !hrLessonOf(id),
+  const r = await F.assignGame(u, c.id, g.id, { dueAt: dueAt || null, students: who.students, body: text, again: true, restore: async id => !(await hrLessonOf(id)),
     ...(sa ? { options: sa.opts, title: sa.title, ...(sa.summary ? { summary: sa.summary } : {}) } : {}) });
   if (!r.ok) return r;
-  putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id });
-  setDue([r.classLesson.id], due);
-  audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, game: g.slug || g.id, ...(set ? { set: set.id } : {}), target: who.target, students: who.all.length, order, grade, ...(r.restored ? { restored: true } : {}) });
+  await putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id });
+  await setDue([r.classLesson.id], due);
+  await audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, game: g.slug || g.id, ...(set ? { set: set.id } : {}), target: who.target, students: who.all.length, order, grade, ...(r.restored ? { restored: true } : {}) });
   return ok({ classLesson: r.classLesson, game: g, students: who.all.length, ...(sa ? { title: sa.title } : {}), ...(r.restored ? { restored: true, workBack: !!r.workBack } : {}) });
 }
 /**
@@ -468,9 +479,13 @@ export function handOut(u, c, { gameId, setId = '', to, instructions = '', order
  * a homeroom_handouts row (problems: how many questions). Only a teacher who may use Manipulatives.
  * -> { ok, classLesson, title, n, students } | { ok: false, code }
  */
-export function handOutTask(u, c, { tasks, count = 5, to, instructions = '', order = 'in', grade = 'score', dueAt = null, dueTime = null, tz = '' } = {}) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
-  if (!M.canHostClass(u, c)) return fail('noTools');
+export async function handOutTask(
+  u,
+  c,
+  { tasks, count = 5, to, instructions = '', order = 'in', grade = 'score', dueAt = null, dueTime = null, tz = '' } = {}
+) {
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
+  if (!(await M.canHostClass(u, c))) return fail('noTools');
   const due = dueOf({ dueAt, dueTime, tz }); if (!due.ok) return due;
   if (!['in', 'any'].includes(order)) return fail('badOrder');
   if (!GRADES.includes(grade)) return fail('badGrade');
@@ -478,13 +493,13 @@ export function handOutTask(u, c, { tasks, count = 5, to, instructions = '', ord
   const text = cleanInstructions(instructions);
   const bad = textProblem(text); if (bad) return fail(bad);
   const pick = MT.cleanPick({ tasks, count }); if (!pick.ok) return pick;
-  const who = studentsFor(c, to); if (!who.ok) return who;
-  if (openCount(c.id) >= HANDOUTS_MAX) return fail('tooManyHandouts');
-  const r = MT.makeAssignment(u, c, { tasks: pick.tasks, count: pick.n, students: who.students, dueAt: dueAt || null, body: text });
+  const who = await studentsFor(c, to); if (!who.ok) return who;
+  if ((await openCount(c.id)) >= HANDOUTS_MAX) return fail('tooManyHandouts');
+  const r = await MT.makeAssignment(u, c, { tasks: pick.tasks, count: pick.n, students: who.students, dueAt: dueAt || null, body: text });
   if (!r.ok) return r;
-  putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id, problems: r.n });
-  setDue([r.classLesson.id], due);
-  audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, tasks: pick.tasks, n: r.n, target: who.target, students: who.all.length, order, grade });
+  await putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id, problems: r.n });
+  await setDue([r.classLesson.id], due);
+  await audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, tasks: pick.tasks, n: r.n, target: who.target, students: who.all.length, order, grade });
   return ok({ classLesson: r.classLesson, title: r.title, n: r.n, students: who.all.length });
 }
 /**
@@ -493,9 +508,13 @@ export function handOutTask(u, c, { tasks, count = 5, to, instructions = '', ord
  * homeroom_handouts row (problems: how many topics). Only a teacher Grammar Lab lets in.
  * -> { ok, classLesson, title, n, students } | { ok: false, code }
  */
-export function handOutGrammar(u, c, { key, to, instructions = '', order = 'in', grade = 'completion', dueAt = null, dueTime = null, tz = '' } = {}) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
-  if (!GLA.canAssignTo(u, c)) return fail('noGrammar');
+export async function handOutGrammar(
+  u,
+  c,
+  { key, to, instructions = '', order = 'in', grade = 'completion', dueAt = null, dueTime = null, tz = '' } = {}
+) {
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
+  if (!(await GLA.canAssignTo(u, c))) return fail('noGrammar');
   const due = dueOf({ dueAt, dueTime, tz }); if (!due.ok) return due;
   if (!['in', 'any'].includes(order)) return fail('badOrder');
   if (!GRADES.includes(grade)) return fail('badGrade');
@@ -504,13 +523,13 @@ export function handOutGrammar(u, c, { key, to, instructions = '', order = 'in',
   const bad = textProblem(text); if (bad) return fail(bad);
   const m = /^(k-2|3-5|6-8|9-12)\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(String(key || ''));
   if (!m) return fail('pickGame');
-  const who = studentsFor(c, to); if (!who.ok) return who;
-  if (openCount(c.id) >= HANDOUTS_MAX) return fail('tooManyHandouts');
-  const r = GLA.assign(u, { classId: c.id, what: 'unit', unit: m[2], band: m[1], students: who.students, dueAt: dueAt || null, body: text });
+  const who = await studentsFor(c, to); if (!who.ok) return who;
+  if ((await openCount(c.id)) >= HANDOUTS_MAX) return fail('tooManyHandouts');
+  const r = await GLA.assign(u, { classId: c.id, what: 'unit', unit: m[2], band: m[1], students: who.students, dueAt: dueAt || null, body: text });
   if (!r.ok) return r.code === 'noClass' ? fail('notFound') : r;
-  putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id, problems: r.n });
-  setDue([r.classLesson.id], due);
-  audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, grammar: key, n: r.n, target: who.target, students: who.all.length, order, grade });
+  await putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id, problems: r.n });
+  await setDue([r.classLesson.id], due);
+  await audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, grammar: key, n: r.n, target: who.target, students: who.all.length, order, grade });
   return ok({ classLesson: r.classLesson, title: r.title, n: r.n, students: who.all.length });
 }
 /**
@@ -521,38 +540,38 @@ export function handOutGrammar(u, c, { key, to, instructions = '', order = 'in',
  * steps and grading, so there are no instructions, order or grading here, and its due is a day.
  * -> { ok, classLesson, title, students } | { ok: false, code }
  */
-export function handOutPlan(u, c, { lessonId, to, dueAt = null } = {}) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
-  const l = L.getLesson(String(lessonId || ''));
+export async function handOutPlan(u, c, { lessonId, to, dueAt = null } = {}) {
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
+  const l = await L.getLesson(String(lessonId || ''));
   if (!l || l.kind !== 'lesson' || l.archived_at || l.owner_id !== u.id || l.school_id !== c.school_id) return fail('noPlanHere');
-  const who = studentsFor(c, to); if (!who.ok) return who;
-  const r = L.assign(u, c.id, l.id, { dueAt: dueAt || null, students: who.students });
+  const who = await studentsFor(c, to); if (!who.ok) return who;
+  const r = await L.assign(u, c.id, l.id, { dueAt: dueAt || null, students: who.students });
   if (!r.ok) return fail(r.code === 'alreadyAssigned' ? 'planInClass' : r.code);
-  audit(u.id, 'homeroom.planHandout', c.id, { classLesson: r.classLesson.id, lesson: l.id, target: who.target, students: who.all.length });
+  await audit(u.id, 'homeroom.planHandout', c.id, { classLesson: r.classLesson.id, lesson: l.id, target: who.target, students: who.all.length });
   return ok({ classLesson: r.classLesson, title: l.title, students: who.all.length });
 }
-export const handoutOf = (c, clId) => q.get(`SELECT h.*, cl.lesson_id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
-  WHERE h.class_lesson_id=? AND h.class_id=?`, String(clId || ''), c.id) || null;
+export const handoutOf = async (c, clId) => (await qa.get(`SELECT h.*, cl.lesson_id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
+  WHERE h.class_lesson_id=? AND h.class_id=?`, String(clId || ''), c.id)) || null;
 /** Take a handout off one desk (studentId) or off every desk (studentId empty). The class's teachers only. Work done
  *  on it is kept (as when any assignment is removed). -> { ok, removed: 'desk' | 'all' } */
-export function removeHandout(u, c, clId, studentId = null) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
-  const h = handoutOf(c, clId); if (!h) return fail('notFound');
+export async function removeHandout(u, c, clId, studentId = null) {
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
+  const h = await handoutOf(c, clId); if (!h) return fail('notFound');
   if (!studentId) {
     // a lesson's versions handed out together go together
-    const all = h.batch ? q.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
-      WHERE h.class_id=? AND h.batch=?`, c.id, h.batch).map(x => x.id) : [h.class_lesson_id];
-    for (const id of all) { const r = L.unassign(u, id); if (!r.ok) return r; }
-    audit(u.id, 'homeroom.handoutRemove', c.id, { classLesson: h.class_lesson_id, ...(all.length > 1 ? { versions: all.length } : {}) });
+    const all = h.batch ? (await qa.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
+      WHERE h.class_id=? AND h.batch=?`, c.id, h.batch)).map(x => x.id) : [h.class_lesson_id];
+    for (const id of all) { const r = await L.unassign(u, id); if (!r.ok) return r; }
+    await audit(u.id, 'homeroom.handoutRemove', c.id, { classLesson: h.class_lesson_id, ...(all.length > 1 ? { versions: all.length } : {}) });
     return ok({ removed: 'all' });
   }
-  const current = H.studentsOf(c.id).map(s => s.id), sid = String(studentId);
-  const list = L.studentsOfLesson(h.class_lesson_id), on = list.length ? list : current;
+  const current = (await H.studentsOf(c.id)).map(s => s.id), sid = String(studentId);
+  const list = await L.studentsOfLesson(h.class_lesson_id), on = list.length ? list : current;
   if (!on.includes(sid)) return fail('notOnDesk');
   const rest = on.filter(id => id !== sid && current.includes(id));
-  const r = rest.length ? L.setStudents(u, h.class_lesson_id, rest) : L.unassign(u, h.class_lesson_id);
+  const r = rest.length ? await L.setStudents(u, h.class_lesson_id, rest) : await L.unassign(u, h.class_lesson_id);
   if (!r.ok) return r;
-  audit(u.id, 'homeroom.handoutRemove', c.id, { classLesson: h.class_lesson_id, student: sid });
+  await audit(u.id, 'homeroom.handoutRemove', c.id, { classLesson: h.class_lesson_id, student: sid });
   return ok({ removed: rest.length ? 'desk' : 'all' });
 }
 
@@ -560,15 +579,15 @@ export function removeHandout(u, c, clId, studentId = null) {
 // A handout opened on the play page: Back goes to the student's desk ("Back to my desk"), and the teacher's
 // instructions show again at the top of the game. Only for the class's own students with a desk; anyone else (a
 // teacher trying it, the class without Homeroom now) gets the lesson's usual frame.
-L.onPlayFrame((u, cl, step, t) => {
-  if (!u || !cl || !q.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', cl.id)) return null;
-  const c = S.getClass(cl.class_id);
-  if (!H.canUseDesk(u, c)) return null;
+L.onPlayFrame(async (u, cl, step, t) => {
+  if (!u || !cl || !(await qa.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', cl.id))) return null;
+  const c = await S.getClass(cl.class_id);
+  if (!(await H.canUseDesk(u, c))) return null;
   // step 3a: the game page pulses too (public/js/homeroom-pulse.js: which handout, how long since the last input, the
   // game's own steps forward), so the teacher's board knows what the student is on; and it shows a desk lock or Pause.
   // Step 3c: the student's own supports (services/homeroom-supports.js): the simpler wording as the note, and for the
   // page (bigger text, read aloud on the note: public/js/homeroom-support.js) and the game's frame (BRB.support).
-  const sup = SUP.supportOf(c.id, u.id), simple = sup.simple ? SUP.simpleOf(cl.id) : '';
+  const sup = await SUP.supportOf(c.id, u.id), simple = sup.simple ? await SUP.simpleOf(cl.id) : '';
   const on = SUP.anySup(sup);
   return { backHref: `/class/${c.id}/desk`, backLabel: t('homeroom.desk.backToDesk'), note: simple || (step && step.body ? step.body : ''),
     script: '/js/homeroom-pulse.js', data: { hrPulse: { classId: c.id, on: cl.id }, ...(on ? { hrSupport: sup } : {}) }, ...(on ? { support: sup, i18n: ['js.homeroom-support'] } : {}) };
@@ -578,11 +597,11 @@ L.onPlayFrame((u, cl, step, t) => {
 // The desk shows a waiting In order card as 🔒 Later and never opens it. Anywhere else it can be opened from (the To do
 // list on /classes, the lesson page, a saved play link) asks here: for the class's own student with a desk, a handout
 // that waits on their desk opens a calm "Finish the one before it first" with the way back to the desk instead.
-L.onLessonWait((u, cl, t) => {
-  if (!u || !cl || !q.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=? AND in_order=1', cl.id)) return null;
-  const c = S.getClass(cl.class_id);
-  if (!H.canUseDesk(u, c)) return null;
-  const card = deskView(c, u).find(x => x.id === cl.id);
+L.onLessonWait(async (u, cl, t) => {
+  if (!u || !cl || !(await qa.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=? AND in_order=1', cl.id))) return null;
+  const c = await S.getClass(cl.class_id);
+  if (!(await H.canUseDesk(u, c))) return null;
+  const card = (await deskView(c, u)).find(x => x.id === cl.id);
   return card && card.locked ? { title: t('homeroom.desk.waitTitle'), text: t('homeroom.desk.waitText'), backHref: `/class/${c.id}/desk`, backLabel: t('homeroom.desk.backToDesk') } : null;
 });
 
@@ -590,8 +609,8 @@ L.onLessonWait((u, cl, t) => {
 // A student opening their own finished handout's lesson page sees the comment and sticker their teacher left. Only
 // their own (never a classmate's).
 // (a Hub handout or work assigned from Classroom: feedbackTarget; only a comment the class's teachers left there exists)
-L.onLessonNote((u, cl) => {
+L.onLessonNote(async (u, cl) => {
   if (!u || !cl) return null;
-  const f = feedbackFor(cl.id, u.id);
+  const f = await feedbackFor(cl.id, u.id);
   return f && (f.comment || f.src) ? f : null;
 });

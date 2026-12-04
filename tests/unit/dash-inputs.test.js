@@ -87,35 +87,35 @@ async function setup() {
   if (env) return env;
   const { config } = await import('../../server/config.js');
   config.anthropicKey = '';
-  const { q } = await import('../../server/db.js');
+  const { qa } = await import('../../server/db.js');
   const { createUser, startSession, getUser } = await import('../../server/auth.js');
   const S = await import('../../server/services/schools.js');
   const D = await import('../../server/services/dash.js');
   const { createApp } = await import('../../server/app.js');
   const { tFor } = await import('../../server/i18n/index.js');
-  const boss = createUser({ username: 'InBoss', password: 'secret123', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Inputs School' }).school;
-  const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' }).user.id);
-  const C = S.createClass(T, school.id, { name: 'Class 4B' }).class;
-  const kid = getUser(S.createSchoolAccount(T, school.id, { rosterName: 'Kid' }).user.id); S.addToClass(boss, C.id, kid.id);
-  q.run('UPDATE users SET display_name=? WHERE id=?', 'QuietPanda88', kid.id);
-  D.ensureLayouts(T, C, tFor('en'));
-  const first = D.layoutsOf(C.id, T.id)[0];
+  const boss = await createUser({ username: 'InBoss', password: 'secret123', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Inputs School' })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' })).user.id);
+  const C = (await S.createClass(T, school.id, { name: 'Class 4B' })).class;
+  const kid = await getUser((await S.createSchoolAccount(T, school.id, { rosterName: 'Kid' })).user.id); await S.addToClass(boss, C.id, kid.id);
+  await qa.run('UPDATE users SET display_name=? WHERE id=?', 'QuietPanda88', kid.id);
+  await D.ensureLayouts(T, C, tFor('en'));
+  const first = (await D.layoutsOf(C.id, T.id))[0];
   const widgets = [
     { id: 'wfrac', type: 'fractions', x: 0, y: 0, w: 6, h: 8, s: { state: { tab: 'fdp', fdp: { n: 8, d: 50 } } } },
     { id: 'wclock', type: 'clock', x: 6, y: 0, w: 3, h: 2, s: { face: 'digital' }, pin: true },
     { id: 'wscore', type: 'score', x: 6, y: 2, w: 6, h: 3, s: { teams: 'Red\nBlue', scores: [3, 5] } },
     { id: 'wcoord', type: 'coord', x: 6, y: 5, w: 6, h: 6, s: { state: { mi: 15, b: 1 } } },
   ];
-  D.updateLayout(T, C, first.id, { name: 'Test', widgets });
-  D.useLayout(T, C, first.id);
+  await D.updateLayout(T, C, first.id, { name: 'Test', widgets });
+  await D.useLayout(T, C, first.id);
   const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+  const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   const open = async (who, size = [1440, 900]) => {
     const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: 'reduce' });
-    const [cn, cv] = cookieFor(who.id).split('=');
+    const [cn, cv] = (await cookieFor(who.id)).split('=');
     await ctx.addCookies([{ name: cn, value: cv, url: base }, { name: 'lang', value: 'en', url: base }]);
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -123,8 +123,8 @@ async function setup() {
     await page.waitForSelector('.dash-w');
     return { page, ctx, errors };
   };
-  const layout = () => D.getLayout(first.id).widgets;
-  const wOf = id => layout().find(w => w.id === id);
+  const layout = async () => (await D.getLayout(first.id)).widgets;
+  const wOf = async id => (await layout()).find(w => w.id === id);
   env = { D, T, C, kid, first, server, browser, open, layout, wOf, done: async () => { await browser.close(); server.close(); } };
   return env;
 }
@@ -134,7 +134,7 @@ const frac = '[data-id="wfrac"]';
 const field = (page, name) => page.locator(`${frac} input.dash-num[aria-label="${name}"]`);
 const fdpText = page => page.locator(`${frac} .dt-read .dt-sub`).first().textContent();
 /** Wait for the layout to be saved (the page saves 700 ms after a change). */
-const saved = async (E, id, test2) => { for (let i = 0; i < 40; i++) { if (test2(E.wOf(id))) return E.wOf(id); await new Promise(r => setTimeout(r, 100)); } return E.wOf(id); };
+const saved = async (E, id, test2) => { for (let i = 0; i < 40; i++) { if (test2(await E.wOf(id))) return await E.wOf(id); await new Promise(r => setTimeout(r, 100)); } return await E.wOf(id); };
 
 test('Fractions, fraction decimal percent: the numerator and denominator are typed, kept to the − and + rules, and saved', { skip, timeout: 120e3 }, async () => {
   const E = await setup();
@@ -262,11 +262,11 @@ test('settings from the board: the teacher\'s gear opens that widget\'s settings
   await page.click('#dash-edit');
   assert.equal(await page.locator('.dash-wgear').count(), 0);
   await page.click('#dash-done');
-  assert.ok(await page.locator('.dash-wgear').count() >= 2);
+  assert.ok((await page.locator('.dash-wgear').count()) >= 2);
   assert.deepEqual(errors, []);
   await ctx.close();
   // Put the pin back for the student test.
-  E.D.updateLayout(E.T, E.C, E.first.id, { widgets: E.layout().map(x => (x.id === 'wclock' ? { ...x, pin: true } : x)) });
+  E.D.updateLayout(E.T, E.C, E.first.id, { widgets: (await E.layout()).map(x => (x.id === 'wclock' ? { ...x, pin: true } : x)) });
 });
 
 test('settings from the board: never on a student\'s screen (pinned or their own widgets, laptop and phone); the teacher\'s phone has it', { skip, timeout: 120e3 }, async () => {
@@ -274,14 +274,14 @@ test('settings from the board: never on a student\'s screen (pinned or their own
   E.D.saveStudent(E.kid, E.C, { widgets: [{ id: 'myclock', type: 'clock', x: 0, y: 6, w: 3, h: 2, s: {} }], pins: {} });
   for (const size of [[1366, 768], [390, 844]]) {
     const { page, ctx, errors } = await E.open(E.kid, size);
-    assert.ok(await page.locator('.dash-w.is-pinned').count() >= 1, 'the pinned clock is there');
-    assert.equal(await page.locator('.dash-w').count() >= 2, true);
+    assert.ok((await page.locator('.dash-w.is-pinned').count()) >= 1, 'the pinned clock is there');
+    assert.equal((await page.locator('.dash-w').count()) >= 2, true);
     assert.equal(await page.locator('.dash-wgear').count(), 0);
     assert.deepEqual(errors, []);
     await ctx.close();
   }
   // The teacher's phone has it (always shown, faint, on a touch screen).
   const { page, ctx } = await E.open(E.T, [390, 844]);
-  assert.ok(await page.locator('.dash-wgear').count() >= 2);
+  assert.ok((await page.locator('.dash-wgear').count()) >= 2);
   await ctx.close();
 });

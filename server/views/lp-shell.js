@@ -100,7 +100,7 @@ export function lpHeader(req, { home = false, here = {}, videos = true } = {}) {
  * The footer: "Here to play?", the links, the site's footer line (layout.footer.tagline, as the app's footer) (Plans & pricing only while that page is there: family.js familiesOn), the languages (each to this page in that language: path, langs) and the theme.
  * trademarks: the line naming the other products, only on "/" (its markup, made there).
  */
-export function lpFooter(req, { path = '/', langs = null, trademarks = '' } = {}) {
+export async function lpFooter(req, { path = '/', langs = null, trademarks = '' } = {}) {
   const t = req.t, fb = fbOf(t);
   const locale = req.locale || DEFAULT_LOCALE;
   const live = liveOn();
@@ -110,7 +110,7 @@ export function lpFooter(req, { path = '/', langs = null, trademarks = '' } = {}
   const others = availableLocales().filter(l => !langs || langs.includes(l.code));
   // The grown-ups' pages (research, compliance, terms, refunds, plans) for the signed-out and grown-ups who teach or
   // buy, as in the app's footer (views/layout.js legalReader); a child signed in gets the rest.
-  const adult = signedOut(req.user) || legalReader(req.user);
+  const adult = signedOut(req.user) || (await legalReader(req.user));
   const playBand = html`<section class="lp-play" id="play" aria-labelledby="play-h"><div class="lp-wrap lp-play-in"><h2 id="play-h">${ico('🎮', { size: 28 })} ${t('landing.play.h')}</h2><p>${t(focus.arcadeHidden() ? 'landing.focus.play' : 'landing.play.p')}</p><a class="lp-btn lp-btn-spark" href="${JUST_PLAY_URL}" data-cta="play">${t('landing.play.cta')} ${ARROW}</a></div></section>`;
   return html`<footer class="lp-foot">
   ${playBand}

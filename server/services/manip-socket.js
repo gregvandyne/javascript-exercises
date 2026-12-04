@@ -23,14 +23,14 @@ export const hooks = { log, pingMs: 15000 };
 let wss = null;
 
 /** The checks before the upgrade. -> { status, why } | { s, who, u } */
-export function gate(req) {
+export async function gate(req) {
   if (lifecycle.draining || config.maintenance || config.movedTo) return { status: 503, why: 'closed' };
   if (!M.on()) return { status: 404, why: 'off' };
   if (!originOk(req)) return { status: 403, why: 'origin' };
   if (!allow(`mws-ip:${ipOf(req)}`, LIMITS.perIp, 60e3)) return { status: 429, why: 'ip' };
-  const { u } = userFromRequest(req);
+  const { u } = await userFromRequest(req);
   let sid = ''; try { sid = new URL(req.url, 'http://x').searchParams.get('s') || ''; } catch { /* no id */ }
-  const s = u ? M.getSession(sid) : null, who = s && s.status === 'active' ? M.roomRole(u, s) : null;
+  const s = u ? await M.getSession(sid) : null, who = s && s.status === 'active' ? await M.roomRole(u, s) : null;
   if (!who) return { status: 404, why: 'room' };
   return { s, who, u };
 }
@@ -38,9 +38,9 @@ export function gate(req) {
 export const route = {
   name: 'manipulatives',
   match: PATH,
-  handle(req, socket, head) {
+  async handle(req, socket, head) {
     if (!wss) wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false, clientTracking: false });
-    const g = gate(req);
+    const g = await gate(req);
     if (g.status) { hooks.log('info', 'manipulatives socket refused', { status: g.status, why: g.why }); return refuse(socket, g.status); }
     wss.handleUpgrade(req, socket, head, ws => connection(ws, g));
   },
@@ -56,19 +56,19 @@ function connection(ws, { s, who, u }) {
   LIVE.connected(sid, key, 1);
   send({ t: 'hi', me: key, cur: LIVE.cursorsOf(sid), bring: LIVE.bringOf(sid), hands: M.handsFor(sid, who) });
   // Still allowed? (removed from the class, the session ended, the feature turned off): looked up again every few seconds.
-  const still = () => { const fresh = M.getSession(sid); return M.on() && fresh && fresh.status === 'active' && !!M.roomRole(u, fresh); };
-  const ping = setInterval(() => {
-    if (!alive || !still()) { try { ws.terminate(); } catch { /* gone */ } return; }
+  const still = async () => { const fresh = await M.getSession(sid); return M.on() && fresh && fresh.status === 'active' && !!(await M.roomRole(u, fresh)); };
+  const ping = setInterval(async () => {
+    if (!alive || !(await still())) { try { ws.terminate(); } catch { /* gone */ } return; }
     alive = false; try { ws.ping(); } catch { /* gone */ }
   }, hooks.pingMs);
   ping.unref?.();
   ws.on('pong', () => { alive = true; });
-  ws.on('message', (data, isBinary) => {
+  ws.on('message', async (data, isBinary) => {
     if (isBinary || data.length > 200) return;
     if (!allow(`mws:${sid}:${key}`, LIMITS.perSecond, 1000)) return;   // a flood is dropped, not answered
     let m; try { m = JSON.parse(String(data)); } catch { return; }
     if (!m || (m.t !== 'c' && m.t !== 'h')) return;
-    if (Date.now() - checked > LIMITS.recheckMs) { checked = Date.now(); if (!still()) { try { ws.close(4403); } catch { /* gone */ } return; } }
+    if (Date.now() - checked > LIMITS.recheckMs) { checked = Date.now(); if (!(await still())) { try { ws.close(4403); } catch { /* gone */ } return; } }
     if (m.t === 'h') { if (who.role === 'student') M.handFor(sid, key, !!m.up); return; }   // a student's own hand only
     if (!Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return;
     LIVE.setCursor(sid, key, { x: m.x, y: m.y, touch: !!m.touch });

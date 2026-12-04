@@ -145,7 +145,7 @@ const pending = new Map();
 export async function ensureQuiz(b, { client } = {}) {
   const have = await quizOf(b); if (have) return have;
   if (!b) return { source: 'retell', items: [] };
-  const ai = client === undefined ? anthropic() : client;
+  const ai = client === undefined ? await anthropic() : client;
   if (!ai) return { source: 'retell', items: retell(b) };
   if (!pending.has(b.id)) pending.set(b.id, (async () => {
     const t0 = Date.now();
@@ -155,7 +155,7 @@ export async function ensureQuiz(b, { client } = {}) {
         output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
         messages: [{ role: 'user', content: bookPrompt(b) }],
       }, { timeoutMs: 45e3 });
-      aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+      await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
       const block = (res.content || []).find(c => c.type === 'text');
       let d; try { d = JSON.parse(block ? block.text : '{}'); } catch { d = null; }
       const items = validate(d, b);

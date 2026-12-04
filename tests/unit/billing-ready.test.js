@@ -13,7 +13,7 @@ process.env.STRIPE_WEBHOOK_SECRET = SECRET;
 process.env.STRIPE_API_BASE = fake.url;
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { q, uid } = await import('../../server/db.js');
+const { uid, qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const B = await import('../../server/services/billing.js');
 const S = await import('../../server/services/stripe.js');
@@ -32,14 +32,14 @@ test.after(async () => { server.close(); await fake.close(); });
 const LIVE_KEY = 'rk_live_fakeready', TEST_KEY = 'rk_test_fake';
 const defaults = { stripeApiKey: TEST_KEY, stripeWebhookSecret: SECRET, stripeWebhookSecretOld: '', stripeApiBase: fake.url, stripeLiveOk: false, stripeTax: false, stripePmcFamily: '', stripePmcSchool: '',
   termsPublished: false, billingPublic: false, contactEmail: '', publicUrl: '', anthropicKey: '', proTurnWeight: 1, builderFullForAll: false };
-test.beforeEach(() => { Object.assign(config, defaults); S._reset(); q.run('DELETE FROM billing_events'); });
+test.beforeEach(async () => { Object.assign(config, defaults); S._reset(); await qa.run('DELETE FROM billing_events'); });
 
-function signIn(u) { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return { cookie: c }; }
+async function signIn(u) { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return { cookie: c }; }
 async function get(who, path) {
   const r = await fetch(base + path, { headers: who ? { cookie: who.cookie } : {}, redirect: 'manual' });
   return { status: r.status, text: deicon(await r.text()) };
 }
-const admin = () => signIn(auth.createUser({ username: `Rdy${uid(4)}`, password: 'admin-password-1', role: 'admin' }));
+const admin = async () => await signIn(await auth.createUser({ username: `Rdy${uid(4)}`, password: 'admin-password-1', role: 'admin' }));
 const byId = r => Object.fromEntries(r.rows.map(x => [x.id, x]));
 const liveEvent = (type = 'customer.created') => fake.deliver(fake.event(type, { id: `cus_${uid(6)}`, object: 'customer' }, { livemode: true }));
 
@@ -111,7 +111,7 @@ test('a paid-plan word missing in one language turns the translations row red an
 
 test('/admin/billing shows the panel to the admin only, by setting name, never a key, secret or id', async () => {
   Object.assign(config, { stripeApiKey: LIVE_KEY, stripeLiveOk: true, stripePmcFamily: 'pmc_fakesecretid', stripePmcSchool: 'pmc_fakeschoolid', contactEmail: 'help@example.com', publicUrl: 'https://oomba.example', stripeWebhookSecretOld: 'whsec_fake_old_one' });
-  const r = await get(admin(), '/admin/billing');
+  const r = await get(await admin(), '/admin/billing');
   assert.equal(r.status, 200);
   assert.match(r.text, /<section class="panel" id="ready"><h2>🚦 Ready to go live\?<\/h2>/);
   assert.match(r.text, /href="#ready">Go-live checks/);
@@ -123,17 +123,17 @@ test('/admin/billing shows the panel to the admin only, by setting name, never a
   assert.match(r.text, /\d+ of \d+<\/b>&nbsp;ready/);
   // Check again reads the prices from Stripe again.
   const n = fake.requests.filter(x => x.path === '/v1/prices').length;
-  assert.equal((await get(admin(), '/admin/billing?recheck=1')).status, 200);
+  assert.equal((await get(await admin(), '/admin/billing?recheck=1')).status, 200);
   assert.ok(fake.requests.filter(x => x.path === '/v1/prices').length > n);
   // Nobody else gets the page: not a kid, a grown-up, a guest, a school admin, a teacher or a student.
-  const boss = auth.createUser({ username: `RdyBoss${uid(4)}`, password: 'admin-password-1', role: 'admin' });
-  const school = SC.createSchool(boss, { name: `Rdy School ${uid(4)}` }).school;
-  const schoolAdmin = SC.createSchoolAccount(boss, school.id, { rosterName: 'Rdy Head', role: 'admin' }).user;
-  const teacher = SC.createSchoolAccount(boss, school.id, { rosterName: 'Ms Rdy', role: 'teacher' }).user;
-  const student = SC.createSchoolAccount(teacher, school.id, { rosterName: 'Stu Rdy' }).user;
-  const others = [auth.createUser({ username: `RdyKid${uid(4)}`, password: 'rainbow-77' }), auth.createUser({ username: `RdyPar${uid(4)}`, password: 'grownup-password-1', accountType: 'grownup' }),
-    auth.createGuest(), schoolAdmin, teacher, student];
-  for (const who of [null, ...others.map(signIn)]) {
+  const boss = await auth.createUser({ username: `RdyBoss${uid(4)}`, password: 'admin-password-1', role: 'admin' });
+  const school = (await SC.createSchool(boss, { name: `Rdy School ${uid(4)}` })).school;
+  const schoolAdmin = (await SC.createSchoolAccount(boss, school.id, { rosterName: 'Rdy Head', role: 'admin' })).user;
+  const teacher = (await SC.createSchoolAccount(boss, school.id, { rosterName: 'Ms Rdy', role: 'teacher' })).user;
+  const student = (await SC.createSchoolAccount(teacher, school.id, { rosterName: 'Stu Rdy' })).user;
+  const others = [await auth.createUser({ username: `RdyKid${uid(4)}`, password: 'rainbow-77' }), await auth.createUser({ username: `RdyPar${uid(4)}`, password: 'grownup-password-1', accountType: 'grownup' }),
+    await auth.createGuest(), schoolAdmin, teacher, student];
+  for (const who of [null, ...(await Promise.all(others.map(signIn)))]) {
     for (const path of ['/admin/billing', '/admin/billing?recheck=1']) {
       const o = await get(who, path);
       assert.equal(o.status, 404, `${path} is not found for anyone but the platform admin`);
@@ -152,9 +152,9 @@ test('every row green folds the list away behind "Show the checks"', async () =>
   Object.assign(config, { stripeApiKey: LIVE_KEY, stripeLiveOk: true, stripePmcFamily: 'pmc_fakefamily', termsPublished: true,
     contactEmail: 'help@example.com', publicUrl: 'https://oomba.example', anthropicKey: 'fake-ai-key', billingPublic: true, stripeTax: false, proTurnWeight: 2 });
   await liveEvent();
-  let t = (await get(admin(), '/admin/billing')).text;
+  let t = (await get(await admin(), '/admin/billing')).text;
   assert.doesNotMatch(t, /Show the checks/, 'one red row (tax): the list shows');
   config.stripeTax = true; fake.st.tax.registrations.length || fake.st.tax.registrations.push({ id: 'taxreg_fake2', object: 'tax.registration', status: 'active', country: 'US' });
-  t = (await get(admin(), '/admin/billing?recheck=1')).text;
+  t = (await get(await admin(), '/admin/billing?recheck=1')).text;
   assert.match(t, /Every check is green\./); assert.match(t, /<summary>Show the checks<\/summary>/);
 });

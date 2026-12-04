@@ -98,7 +98,7 @@ export async function classItems(classId, { userId = null } = {}) {
       JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id
       JOIN games g ON g.id=s.game_id AND g.slug=? AND g.source='seed'
       WHERE c.class_id=? AND s.kind='game' AND p.score IS NOT NULL AND s.options LIKE '%mode=%' AND ${L.assignedSql('c.id', 'p.user_id')} ${userId ? 'AND p.user_id=?' : ''}`, TY.SLUG, classId, ...who)) {
-    const pass = TY.passOfStep(r), g = TY.gradeOf(pass, r.score, r.label);
+    const pass = await TY.passOfStep(r), g = TY.gradeOf(pass, r.score, r.label);
     if (g !== null) add(r.u, r.cl, { kind: 'typing', stepId: r.sid, title: r.title || '', stepKind: 'game', pos: r.pos, earned: (g * TY.GRADE_POINTS) / 100, possible: TY.GRADE_POINTS });
   }
   // A Homeroom lesson graded by Score (services/homeroom-lessons.js): its problems are the points. Arithmetic Lab reports

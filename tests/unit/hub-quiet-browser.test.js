@@ -11,6 +11,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
+import { filterAsync } from '../../server/db/each.js';
+
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
@@ -24,27 +26,30 @@ const { MIC_GAMES } = await import('../../server/services/mic-games.js');
 const TOOLS = await import('./_tools-plan.js');
 const HA = await import('../../server/services/homeroom-aides.js');
 const SB = await import('../../server/services/homeroom-sub.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 TOOLS.plansOn();
 await seed({ quiet: true });
 
-let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* */ } }
+let pw = null;try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* */ } }
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p) && fs.statSync(p).isFile());
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'HqBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Quiet Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Hush', role: 'teacher' }).user.id);
-const aide = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Aide', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HqBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Quiet Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Hush', role: 'teacher' })).user.id);
+const aide = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Aide', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 2Q', teacherId: teacher.id }).class;
-for (const n of ['Ada', 'Ben']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
-const QUIET = [...MIC_GAMES].filter(s => { const g = games.getGameBySlug(s); return g && g.status === 'published'; });
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 2Q', teacherId: teacher.id })).class;
+for (const n of ['Ada', 'Ben']) { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const QUIET = await filterAsync(
+  [...MIC_GAMES],
+  async s => { const g = await games.getGameBySlug(s); return g && g.status === 'published'; }
+);
 
 let server, BASE;
 test.before(async () => {
@@ -54,7 +59,7 @@ test.before(async () => {
   try { browser = await launch(); } catch { skip = 'needs Chromium'; }
 });
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
-const get = (p, who) => fetch(BASE + p, { headers: who ? { cookie: cookieOf(who.id) } : {}, redirect: 'manual' });
+const get = async (p, who) => fetch(BASE + p, { headers: who ? { cookie: await cookieOf(who.id) } : {}, redirect: 'manual' });
 
 test('the microphone stays on the play page: the Hub passes it on (its teachers only), the play page may use it, the game frame never', async t => {
   if (!QUIET.length) return t.skip('the quiet games are not seeded here');
@@ -78,10 +83,10 @@ test('the microphone stays on the play page: the Hub passes it on (its teachers 
   }
 });
 
-test('the chat\'s card for a quiet game: Open in Hub shows it on my screen, never Hand out', t => {
+test('the chat\'s card for a quiet game: Open in Hub shows it on my screen, never Hand out', async t => {
   if (!QUIET.length) return t.skip('not seeded');
-  const g = games.getGameBySlug('popcorn-hush'); if (!g) return t.skip('no Popcorn Hush');
-  const hit = CO.searchGames({ topic: games.localizeGame(g).title }).find(x => x.id === 'popcorn-hush');
+  const g = await games.getGameBySlug('popcorn-hush'); if (!g) return t.skip('no Popcorn Hush');
+  const hit = (await CO.searchGames({ topic: games.localizeGame(g).title })).find(x => x.id === 'popcorn-hush');
   assert.ok(hit); assert.equal(hit.handOut, false); assert.ok(hit.quiet);
 });
 
@@ -89,7 +94,7 @@ test('each quiet game opens on the teacher\'s screen in the Hub, its play page a
   if (skip) return t.skip(skip);
   if (!QUIET.length) return t.skip('not seeded');
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/class/${cls.id}/hub`);
   await page.waitForSelector('#hr-stage');
@@ -118,12 +123,12 @@ test('each quiet game opens on the teacher\'s screen in the Hub, its play page a
 // ---------------------------------------------------------------- an aide and a sub
 const helperCase = async (who) => {
   if (who === 'aide') {
-    const inv = HA.invite(teacher, cls, {}); assert.ok(inv.ok, JSON.stringify(inv));
-    const acc = HA.accept(aide, inv.token); assert.ok(acc.ok, JSON.stringify(acc));
-    return { path: `/class/${cls.id}/hub`, cookie: cookieOf(aide.id) };
+    const inv = await HA.invite(teacher, cls, {}); assert.ok(inv.ok, JSON.stringify(inv));
+    const acc = await HA.accept(aide, inv.token); assert.ok(acc.ok, JSON.stringify(acc));
+    return { path: `/class/${cls.id}/hub`, cookie: await cookieOf(aide.id) };
   }
-  const made = SB.createLink(teacher, cls, { day: 'today' }); assert.ok(made.ok, JSON.stringify(made));
-  const row = q.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
+  const made = await SB.createLink(teacher, cls, { day: 'today' }); assert.ok(made.ok, JSON.stringify(made));
+  const row = await qa.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
   return { path: '/sub', cookie: `${SB.COOKIE}=${SB.cookieValue(made.token, row)}` };
 };
 for (const who of ['aide', 'sub']) {

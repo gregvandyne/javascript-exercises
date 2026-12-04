@@ -16,7 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -41,28 +41,30 @@ AC.hooks.log = () => {};
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body, headers: more = {} } = {}) => {
-  const headers = { ...(who ? { cookie: cookieFor(who.id) } : {}), ...more };
+  const headers = { ...(who ? { cookie: await cookieFor(who.id) } : {}), ...more };
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json, headers: r.headers };
 };
 
-const boss = createUser({ username: 'RdBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Reading Oak' }).school;
-const staff = name => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
-const rivera = staff('Ms Rivera'), other = staff('Mr Other');
-for (const u of [rivera, other]) TOOLS.givePlan(u.id);
-const cls = S.createClass(boss, oak.id, { name: 'Room 2R', teacherId: rivera.id, grade: '2' }).class;
-const otherCls = S.createClass(boss, oak.id, { name: 'Room 9Z', teacherId: other.id }).class;
-const kidIn = (c, n) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-const [zoe, ava, ben, cleo] = ['Zoe Quinn', 'Ava Stone', 'Ben Hill', 'Cleo Park'].map(n => kidIn(cls, n));
-const eli = kidIn(otherCls, 'Eli Moss');
+const boss = await createUser({ username: 'RdBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Reading Oak' })).school;
+const staff = async name => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' })).user.id);
+const rivera = await staff('Ms Rivera'), other = await staff('Mr Other');
+for (const u of [rivera, other]) await TOOLS.givePlan(u.id);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 2R', teacherId: rivera.id, grade: '2' })).class;
+const otherCls = (await S.createClass(boss, oak.id, { name: 'Room 9Z', teacherId: other.id })).class;
+const kidIn = async (c, n) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+const [zoe, ava, ben, cleo] = await Promise.all(
+  ['Zoe Quinn', 'Ava Stone', 'Ben Hill', 'Cleo Park'].map(async n => await kidIn(cls, n))
+);
+const eli = await kidIn(otherCls, 'Eli Moss');
 config.homeroom = true; config.homeroomUsers = [rivera, other].map(u => u.username.toLowerCase());
-const room = H.roomOf(cls.id), [stretch] = room.groups;
-assert.ok(H.saveGroups(rivera, cls, { groups: room.groups, members: { [ava.id]: stretch.id, [ben.id]: stretch.id } }).ok);
+const room = await H.roomOf(cls.id), [stretch] = room.groups;
+assert.ok((await H.saveGroups(rivera, cls, { groups: room.groups, members: { [ava.id]: stretch.id, [ben.id]: stretch.id } })).ok);
 
 // two real library books (each with its 3 questions), and one added without questions (for the AI's quiz)
 const [bookA, bookB] = LIB.books().filter(b => b.grade === '2' && b.pages.length >= 4 && b.pages.length <= 20);
@@ -80,9 +82,9 @@ test('handing out Reading: a real story assignment, Completion by default, refus
   const h = one.json.handouts.find(x => x.title === bookA.title);
   assert.ok(h, 'on the board'); assert.equal(h.icon, '📖'); assert.equal(h.grade, 'completion'); assert.equal(h.target, 'group'); assert.equal(h.students, 2);
   assert.equal(h.reading.book.id, bookA.id);
-  const cl = L.getClassLesson(h.id), l = L.getLesson(cl.lesson_id), st = L.steps(l.id);
+  const cl = await L.getClassLesson(h.id), l = await L.getLesson(cl.lesson_id), st = await L.steps(l.id);
   assert.equal(l.kind, 'story'); assert.equal(st.length, 1); assert.equal(st[0].kind, 'story'); assert.equal(st[0].story_id, bookA.id); assert.equal(st[0].body, 'Read it twice.');
-  assert.deepEqual(L.studentsOfLesson(h.id).sort(), [ava.id, ben.id].sort());
+  assert.deepEqual((await L.studentsOfLesson(h.id)).sort(), [ava.id, ben.id].sort());
   // the same book for one of them again: refused; another student may have it
   const again = await give(rivera, { bookId: bookA.id, to: { kind: 'desk', id: ava.id } });
   assert.equal(again.status, 400); assert.equal(again.json.code, 'alreadyOnDesk');
@@ -98,15 +100,15 @@ test('handing out Reading: a real story assignment, Completion by default, refus
   assert.equal((await give(null, { bookId: bookB.id, to: { kind: 'all' } })).status, 404);
 });
 
-const byTitle = (title, c = cls) => HO.boardView(c).handouts.find(x => x.title === title);
+const byTitle = async (title, c = cls) => (await HO.boardView(c)).handouts.find(x => x.title === title);
 
 test('the routine: Read, then the quiz (first try, the page for a wrong answer), then 3 notes in the notebook', async () => {
-  const h = byTitle(bookA.title);
+  const h = await byTitle(bookA.title);
   // Ava's desk: the card opens the reading layer, at Read
-  const card = HO.deskView(cls, ava).find(x => x.id === h.id);
+  const card = (await HO.deskView(cls, ava)).find(x => x.id === h.id);
   assert.equal(card.reading.step, 'read'); assert.match(card.href, new RegExp(`/class/${cls.id}/desk#read=`)); assert.equal(card.reading.book.title, bookA.title);
   // Zoe has no such card (not in the group), and can't open Ava's routine
-  assert.equal(HO.deskView(cls, zoe).some(x => x.id === h.id), false);
+  assert.equal((await HO.deskView(cls, zoe)).some(x => x.id === h.id), false);
   assert.equal((await desk(zoe, h.id)).status, 404);
   // no quiz, no notes before the book is read
   assert.equal((await as(ava)(`/api/desk/${cls.id}/reading/${h.id}/quiz`)).json.code, 'readFirst');
@@ -115,11 +117,11 @@ test('the routine: Read, then the quiz (first try, the page for a wrong answer),
   assert.equal(v0.json.step, 'read'); assert.equal(v0.json.instructions, 'Read it twice.');
   const half = Math.floor(bookA.pages.length / 2);
   await desk(ava, h.id, { action: 'progress', page: half, aloud: true });
-  let b = HO.boardView(cls).desks[ava.id].find(x => x.id === h.id);
+  let b = (await HO.boardView(cls)).desks[ava.id].find(x => x.id === h.id);
   assert.equal(b.rd.step, 'read'); assert.equal(b.rd.page, half); assert.ok(b.pct > 0 && b.pct < 65);
   // going back keeps the furthest page
   await desk(ava, h.id, { action: 'progress', page: 1 });
-  assert.equal(HO.boardView(cls).desks[ava.id].find(x => x.id === h.id).rd.page, half);
+  assert.equal((await HO.boardView(cls)).desks[ava.id].find(x => x.id === h.id).rd.page, half);
   await readAll(ava, h.id, bookA.pages.length);
   assert.equal((await desk(ava, h.id)).json.step, 'quiz');
   // the quiz: the book's own questions, never the answers
@@ -138,7 +140,7 @@ test('the routine: Read, then the quiz (first try, the page for a wrong answer),
   assert.equal(last.json.done, true); assert.deepEqual(last.json.score, { right: bookA.questions.length - 1, total: bookA.questions.length });
   // not done yet in the class: the notes are the last step
   assert.notEqual((await P.lessonProgress(h.id)).students.find(p => p.id === ava.id).done, 1);
-  b = HO.boardView(cls).desks[ava.id].find(x => x.id === h.id);
+  b = (await HO.boardView(cls)).desks[ava.id].find(x => x.id === h.id);
   assert.equal(b.rd.step, 'notes'); assert.equal(b.done, false); assert.equal(b.rd.right, bookA.questions.length - 1);
   // the notes: all three, each short
   assert.equal((await desk(ava, h.id, { action: 'notes', notes: { ...NOTES, think: '  ' } })).json.code, 'noteEmpty');
@@ -146,33 +148,33 @@ test('the routine: Read, then the quiz (first try, the page for a wrong answer),
   const saved = await desk(ava, h.id, { action: 'notes', notes: NOTES });
   assert.equal(saved.status, 200, saved.text); assert.equal(saved.json.step, 'done');
   // one page in the class's tab of her notebook, titled with the book, the prompts and her words (escaped)
-  const pg = q.get('SELECT p.*, t.kind, t.class_id tclass FROM notebook_pages p JOIN notebook_tabs t ON t.id=p.tab_id WHERE p.id=?', saved.json.page);
+  const pg = await qa.get('SELECT p.*, t.kind, t.class_id tclass FROM notebook_pages p JOIN notebook_tabs t ON t.id=p.tab_id WHERE p.id=?', saved.json.page);
   assert.equal(pg.title, bookA.title); assert.equal(pg.kind, 'class'); assert.equal(pg.tclass, cls.id); assert.equal(pg.class_lesson_id, h.id);
   assert.match(pg.body, /<b>Something that happened<\/b>/); assert.match(pg.body, /The boat went out to sea\./); assert.match(pg.body, /A new word/);
   assert.match(pg.body, /I liked &lt;b&gt;it&lt;\/b&gt;/, 'her words are text, never markup');
   assert.equal((await desk(ava, h.id, { action: 'notes', notes: NOTES })).json.code, 'notesSaved', 'once');
   // the class's row: done, with the first-try marks (the gradebook and the Score)
-  const row = q.get('SELECT * FROM step_progress WHERE class_lesson_id=? AND user_id=?', h.id, ava.id);
+  const row = await qa.get('SELECT * FROM step_progress WHERE class_lesson_id=? AND user_id=?', h.id, ava.id);
   assert.equal(row.status, 'done'); assert.equal(row.marks, `0${'1'.repeat(bookA.questions.length - 1)}`); assert.equal(row.label, 'aloud');
-  b = HO.boardView(cls).desks[ava.id].find(x => x.id === h.id);
+  b = (await HO.boardView(cls)).desks[ava.id].find(x => x.id === h.id);
   assert.equal(b.done, true); assert.equal(b.pct, 100); assert.equal(b.rd.notes, saved.json.page);
   // her teacher reads it (the notebook they already read); the AI never: nothing about it reaches a prompt
-  const nb = NB.forTeacher(rivera, ava.id, cls.id);
+  const nb = await NB.forTeacher(rivera, ava.id, cls.id);
   assert.ok(nb.ok && nb.tabs.some(t => t.pages.some(p => p.id === saved.json.page)));
 });
 
 test('grading: Completion is done after the notes; Score is the quiz\'s first try, in the overview and to Google Classroom', async () => {
-  const comp = byTitle(bookA.title);
+  const comp = await byTitle(bookA.title);
   const ov = await OV.overview(cls), col = ov.columns.findIndex(x => x.id === comp.id);
   assert.equal(ov.columns[col].kind, 'reading'); assert.equal(ov.columns[col].grade, 'completion');
   assert.equal(ov.students.find(s => s.id === ava.id).cells[col].state, 'done');
   assert.deepEqual(ov.students.find(s => s.id === ava.id).cells[col].quiz, { right: bookA.questions.length - 1, total: bookA.questions.length }, 'the quiz beside a Completion cell');
   assert.equal(ov.students.find(s => s.id === ben.id).cells[col].state, 'notDone');
   assert.deepEqual(ov.students.map(s => s.name), ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Zoe Quinn'], 'alphabetical, never ranked');
-  assert.equal(GC.gradeBasis(comp.id), 'completion');
+  assert.equal(await GC.gradeBasis(comp.id), 'completion');
   assert.equal(GC.gradeOf((await P.lessonProgress(comp.id)).students.find(p => p.id === ava.id), 'completion'), 100);
   // the free choice, graded by Score: Zoe picks a book, reads, gets 2 of 3 first time, writes her notes
-  const any = byTitle('Read a book');
+  const any = await byTitle('Read a book');
   assert.equal((await desk(zoe, any.id)).json.step, 'choose');
   assert.equal((await desk(zoe, any.id, { action: 'progress', page: 1 })).json.code, 'pickBook');
   const ch = await desk(zoe, any.id, { action: 'choose', bookId: bookB.id });
@@ -189,18 +191,18 @@ test('grading: Completion is done after the notes; Score is the quiz\'s first tr
     await desk(zoe, any.id, { action: 'answer', i, c: rightOf(bookB, i) });
   }
   // a page made earlier from the card's Notes button ("Read a book") is the book's page now
-  const early = NB.handoutPage(zoe, cls, any.id, HO.deskView(cls, zoe));
+  const early = await NB.handoutPage(zoe, cls, any.id, await HO.deskView(cls, zoe));
   assert.ok(early.ok);
   const saved = await desk(zoe, any.id, { action: 'notes', notes: NOTES });
   assert.equal(saved.status, 200, saved.text); assert.equal(saved.json.page, early.page);
-  assert.equal(q.get('SELECT title FROM notebook_pages WHERE id=?', early.page).title, bookB.title);
+  assert.equal((await qa.get('SELECT title FROM notebook_pages WHERE id=?', early.page)).title, bookB.title);
   const pct = Math.round((100 * (n - 1)) / n);
   const ov2 = await OV.overview(cls), c2 = ov2.columns.findIndex(x => x.id === any.id);
   assert.deepEqual([ov2.students.find(s => s.id === zoe.id).cells[c2].state, ov2.students.find(s => s.id === zoe.id).cells[c2].pct], ['score', pct]);
-  assert.equal(GC.gradeBasis(any.id), 'score');
+  assert.equal(await GC.gradeBasis(any.id), 'score');
   assert.equal(GC.gradeOf((await P.lessonProgress(any.id)).students.find(p => p.id === zoe.id), 'score'), pct);
   // Today: each student it went to, with their step and score (the board's cards carry them)
-  const z = HO.boardView(cls).desks[zoe.id].find(x => x.id === any.id);
+  const z = (await HO.boardView(cls)).desks[zoe.id].find(x => x.id === any.id);
   assert.deepEqual([z.rd.step, z.rd.right, z.rd.total, z.rd.book.id], ['done', n - 1, n, bookB.id]);
   // the results page: alphabetical, the book, the step, the quiz
   const pgRes = await as(rivera)(`/class/${cls.id}/progress/${any.id}`);
@@ -252,7 +254,7 @@ test('the quiz for a book without questions: the AI\'s, checked and cached; the 
   // a student on that book gets it through the routine, with the AI's questions (no answers)
   const out = await give(rivera, { bookId: bare.id, to: { kind: 'desk', id: cleo.id }, order: 'any' });
   assert.equal(out.status, 200, out.text);
-  const h = byTitle(bare.title);
+  const h = await byTitle(bare.title);
   await readAll(cleo, h.id, bare.pages.length);
   const qz = await as(cleo)(`/api/desk/${cls.id}/reading/${h.id}/quiz`);
   assert.equal(qz.json.source, 'ai'); assert.equal(qz.json.items.length, 4); assert.doesNotMatch(qz.text, /"answer"/);
@@ -263,8 +265,8 @@ test('who: only their own routine, their own desk; a waiting In order handout; t
   // In order: Cleo's book (not done) waits for nothing before it on her desk; a second In order one waits for it
   const second = await give(rivera, { bookId: bookB.id, to: { kind: 'desk', id: cleo.id }, order: 'in' });
   assert.equal(second.status, 200, second.text);
-  const h2 = HO.boardView(cls).handouts.filter(x => x.reading && x.reading.book && x.reading.book.id === bookB.id).find(x => x.students === 1);
-  const card = HO.deskView(cls, cleo).find(x => x.id === h2.id);
+  const h2 = (await HO.boardView(cls)).handouts.filter(x => x.reading && x.reading.book && x.reading.book.id === bookB.id).find(x => x.students === 1);
+  const card = (await HO.deskView(cls, cleo)).find(x => x.id === h2.id);
   assert.equal(card.locked, true);
   assert.equal((await desk(cleo, h2.id)).json.code, 'later');
   assert.equal((await desk(cleo, h2.id, { action: 'progress', page: 1 })).json.code, 'later');
@@ -279,11 +281,11 @@ test('who: only their own routine, their own desk; a waiting In order handout; t
 });
 
 test('opening a Reading handout elsewhere goes to the desk; the library\'s own reader never counts it', async () => {
-  const h = byTitle(bookA.title);
-  const cl = L.getClassLesson(h.id), step = L.steps(cl.lesson_id)[0];
+  const h = await byTitle(bookA.title);
+  const cl = await L.getClassLesson(h.id), step = (await L.steps(cl.lesson_id))[0];
   const r = await as(ben)(`/class/${cls.id}/lessons/${h.id}`);
   assert.equal(r.status, 302); assert.equal(r.headers.get('location'), `/class/${cls.id}/desk#read=${encodeURIComponent(h.id)}`);
-  assert.equal(LIB.assignmentCtx(ben, bookA, h.id, step.id), null);
+  assert.equal(await LIB.assignmentCtx(ben, bookA, h.id, step.id), null);
   // the reader inside Homeroom: framed by this site only, no site bar, the routine's end instead of the questions
   const inFrame = await as(ben)(`/library/${bookA.id}/read?in=hr&hr=1&big=1`, { headers: { 'sec-fetch-dest': 'iframe' } });
   assert.equal(inFrame.status, 200);
@@ -299,26 +301,26 @@ test('opening a Reading handout elsewhere goes to the desk; the library\'s own r
 });
 
 test('live class: a desk reading says "Reading <book>" with its page, from the dock or a handout', async () => {
-  H.setLive(rivera, cls, 'start');
+  await H.setLive(rivera, cls, 'start');
   try {
-    assert.ok(HV.pulse(ben, cls, { where: 'reading', on: '', book: bookB.id, page: 3, idle: 1 }).ok);
+    assert.ok((await HV.pulse(ben, cls, { where: 'reading', on: '', book: bookB.id, page: 3, idle: 1 })).ok);
     // not in the room (no class sign-in, not marked Here): the book, never the page they are on
-    let d = HV.liveView(cls).desks[ben.id];
+    let d = (await HV.liveView(cls)).desks[ben.id];
     assert.equal(d.where, 'reading'); assert.equal(d.book.title, bookB.title); assert.equal(d.book.page, undefined); assert.equal(d.book.words, undefined);
     // marked Here in the room: the page too (services/homeroom-watch.js seeOf)
-    assert.ok(AT.mark(rivera, cls, ben.id, 'present').ok);
-    d = HV.liveView(cls).desks[ben.id];
+    assert.ok((await AT.mark(rivera, cls, ben.id, 'present')).ok);
+    d = (await HV.liveView(cls)).desks[ben.id];
     assert.deepEqual([d.book.title, d.book.page], [bookB.title, 3]);
-    AT.mark(rivera, cls, ben.id, '');
+    await AT.mark(rivera, cls, ben.id, '');
     // a made-up book is nothing
-    HV.pulse(ben, cls, { where: 'reading', book: 'nope', page: 3 });
-    assert.equal(HV.liveView(cls).desks[ben.id].book, undefined);
-  } finally { H.setLive(rivera, cls, 'end'); }
+    await HV.pulse(ben, cls, { where: 'reading', book: 'nope', page: 3 });
+    assert.equal((await HV.liveView(cls)).desks[ben.id].book, undefined);
+  } finally { await H.setLive(rivera, cls, 'end'); }
 });
 
 test('deleting: the routines go with the student\'s account, the class and the school; a leaver\'s too', async () => {
   assert.ok(SD.BY_CLASS.includes('homeroom_reading'));
-  assert.ok(q.get('SELECT 1 FROM homeroom_reading WHERE user_id=?', zoe.id));
-  S.removeFromClass(boss, cls.id, zoe.id);
-  assert.equal(q.get('SELECT 1 FROM homeroom_reading WHERE user_id=?', zoe.id), undefined);
+  assert.ok(await qa.get('SELECT 1 FROM homeroom_reading WHERE user_id=?', zoe.id));
+  await S.removeFromClass(boss, cls.id, zoe.id);
+  assert.equal(await qa.get('SELECT 1 FROM homeroom_reading WHERE user_id=?', zoe.id), undefined);
 });

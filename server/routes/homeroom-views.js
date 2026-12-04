@@ -15,13 +15,18 @@ import * as H from '../services/homeroom.js';
 import * as DASH from '../services/dash.js';
 import { dashCsp, DASH_TEACHER_POLICY, VIDEO_HOSTS } from '../services/dash-media.js';
 
+import { filterAsync } from '../db/each.js';
+
 export const VIEWS = ['homeroom', 'classroom', 'dashboard'];
 const urlOf = (c, k) => (k === 'homeroom' ? `/class/${c.id}/hub` : k === 'dashboard' ? `/class/${c.id}/dashboard` : `/class/${c.id}`);
-const viewsOf = (req, c) => VIEWS.filter(k => k !== 'dashboard' || DASH.isTeacher(req.user, c));
+const viewsOf = async (req, c) => await filterAsync(VIEWS, async k => k !== 'dashboard' || (await DASH.isTeacher(req.user, c)));
 
 /** The views a class card on My classes (/teach) opens the class in (docs/decisions.md "A simpler teacher home"):
  *  Homeroom for a teacher Homeroom lets into the class, Classroom always, Dashboard for the class's own teacher. */
-export const cardViews = (req, c) => VIEWS.filter(k => k === 'classroom' || (k === 'homeroom' ? H.canUseClass(req.user, c) : DASH.isTeacher(req.user, c)))
+export const cardViews = async (req, c) => (await filterAsync(
+  VIEWS,
+  async k => k === 'classroom' || (k === 'homeroom' ? await H.canUseClass(req.user, c) : await DASH.isTeacher(req.user, c))
+))
   .map(k => ({ k, href: urlOf(c, k) }));
 
 /** The tabs' order on screen: Overview (the 'classroom' view, its id, routes and addresses kept), Hub, Dashboard
@@ -29,45 +34,45 @@ export const cardViews = (req, c) => VIEWS.filter(k => k === 'classroom' || (k =
 const TAB_ORDER = ['classroom', 'homeroom', 'dashboard'];
 /** The Overview | Hub | Class screen pill (real links: without script each opens its page). '' for anyone Homeroom
  *  does not let into this class. */
-export function homeroomTabs(req, c, active) {
-  if (!H.canUseClass(req.user, c)) return '';
+export async function homeroomTabs(req, c, active) {
+  if (!(await H.canUseClass(req.user, c))) return '';
   const t = req.t;
-  return html`<nav class="hr-tabs" aria-label="${t('homeroom.tabs.label')}">${TAB_ORDER.filter(k => viewsOf(req, c).includes(k)).map(k => html`<a href="${urlOf(c, k)}" data-cv-go="${k}"${k === active ? raw(' aria-current="page"') : ''}>${t(`homeroom.tabs.${k}`)}</a>`)}</nav>`;
+  return html`<nav class="hr-tabs" aria-label="${t('homeroom.tabs.label')}">${(await filterAsync(TAB_ORDER, async k => (await viewsOf(req, c)).includes(k))).map(k => html`<a href="${urlOf(c, k)}" data-cv-go="${k}"${k === active ? raw(' aria-current="page"') : ''}>${t(`homeroom.tabs.${k}`)}</a>`)}</nav>`;
 }
 
 /** Marks this page as one of the class's views, with the buttons it puts in the shared bar. false (and nothing marked)
  *  for anyone who keeps today's separate pages. */
-export function markView(req, c, view, actions = '') {
-  if (!c || !H.canUseClass(req.user, c)) return false;
+export async function markView(req, c, view, actions = '') {
+  if (!c || !(await H.canUseClass(req.user, c))) return false;
   req.classView = { c, view, actions };
   return true;
 }
 
-function shell(req, c, view, { content, actions, bodyClass, mid }) {
+async function shell(req, c, view, { content, actions, bodyClass, mid }) {
   const t = req.t, u = req.user;
-  const classes = H.switchable(u);
+  const classes = await H.switchable(u);
   if (!classes.some(x => x.id === c.id)) classes.unshift({ id: c.id, name: c.name });
-  const urls = Object.fromEntries(viewsOf(req, c).map(k => [k, urlOf(c, k)]));
+  const urls = Object.fromEntries((await viewsOf(req, c)).map(k => [k, urlOf(c, k)]));
   return html`<div class="cv" id="cv" data-class="${c.id}" data-view="${view}" data-urls="${JSON.stringify(urls)}">
     <header class="cv-bar" id="cv-bar">
       <div class="cv-nav">
         <label class="sr-only" for="hr-class">${t('homeroom.switchClass')}</label>
         <select class="input cv-class" id="hr-class" data-cv-switch autocomplete="off">${classes.map(x => html`<option value="${x.id}"${x.id === c.id ? raw(' selected') : ''}>${x.name}</option>`)}<option value="" data-cv-href="/teach?all=1">${t('teach.home.allClasses')}</option></select>
-        ${homeroomTabs(req, c, view)}
+        ${await homeroomTabs(req, c, view)}
       </div>
       <p class="sr-only" id="cv-say" aria-live="polite"></p>
-      ${viewsOf(req, c).map(k => html`<div class="cv-acts cv-acts-${k}${k === 'homeroom' ? ' hr' : ''}" data-cv-acts="${k}">${k === view ? raw(String(actions || '')) : ''}</div>`)}
+      ${(await viewsOf(req, c)).map(k => html`<div class="cv-acts cv-acts-${k}${k === 'homeroom' ? ' hr' : ''}" data-cv-acts="${k}">${k === view ? raw(String(actions || '')) : ''}</div>`)}
     </header>
     <div class="cv-views">
-      ${viewsOf(req, c).map(k => html`<section class="cv-view cv-view-${k}${k === 'classroom' ? ` wrap${mid ? ' mid' : ''}` : ''}" data-cv-view="${k}" aria-label="${t(`homeroom.tabs.${k}`)}"${k === view
+      ${(await viewsOf(req, c)).map(k => html`<section class="cv-view cv-view-${k}${k === 'classroom' ? ` wrap${mid ? ' mid' : ''}` : ''}" data-cv-view="${k}" aria-label="${t(`homeroom.tabs.${k}`)}"${k === view
         ? raw(` data-cv-body="${esc(bodyClass)}" data-cv-url="${esc(req.originalUrl)}"`) : raw(' hidden')}>${k === view ? content : ''}</section>`)}
     </div>
   </div>`;
 }
 
-setViewShell((req, res, opts) => {
+setViewShell(async (req, res, opts) => {
   const { c, view, actions = '' } = req.classView;
-  if (!H.canUseClass(req.user, c) || !VIEWS.includes(view)) return null;
+  if (!(await H.canUseClass(req.user, c)) || !VIEWS.includes(view)) return null;
   const t = req.t;
   // The dashboard's own full-page look (no site bar) gives way to the shared bar; its class on <body> that drops the
   // tab bar's space on a phone is left off (the site's tab bar stays, as on the other two views).
@@ -82,13 +87,13 @@ setViewShell((req, res, opts) => {
   if (req.get('X-View') === '1') return { fragment: true, opts: vopts, extra: { view, actions: String(actions || ''), mid: !!opts.mid } };
   // The page may become the dashboard without loading again: it gets the dashboard's frames (the two video hosts) and
   // camera and microphone (after a tap) from the start, as the dashboard page itself does (routes/dash.js).
-  if (DASH.isTeacher(req.user, c) && !res.headersSent) {
+  if ((await DASH.isTeacher(req.user, c)) && !res.headersSent) {
     const csp = String(res.get('Content-Security-Policy') || '');
     if (csp && !csp.includes(VIDEO_HOSTS.youtube)) res.set('Content-Security-Policy', dashCsp(csp));
     res.set('Permissions-Policy', DASH_TEACHER_POLICY);
   }
   return { opts: { ...vopts, mid: false, bodyClass: `${bodyClass} cv-page cv-on-${view}`.trim(),
-    body: shell(req, c, view, { content, actions, bodyClass, mid: !!opts.mid }),
+    body: await shell(req, c, view, { content, actions, bodyClass, mid: !!opts.mid }),
     head: raw(`${String(opts.head || '')}<link rel="stylesheet" href="/css/class-views.css?v=${VERSION}" data-cv-css>`),
     scripts: [...(opts.scripts || []), '/js/class-views.js'] } };
 });

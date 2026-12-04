@@ -98,7 +98,7 @@ function safetyEnd(req) {
   if (!t.own(key)) return '';   // a translated page stays in one language
   return html`<p class="row lp-cta"><a class="btn btn-primary btn-big" href="${href}">${t(key)}</a></p>`;
 }
-router.get('/safety', (req, res) => page(req, res, { title: req.t('info.safety.title'), back: '/', description: req.t('info.safety.description'), body: info(req, 'safety', '🛡️', ['box', 'checked', 'chat', 'personal', 'ads'], safetyEnd(req)), seo: indexed('/safety', 'info.safety.heading') }));
+router.get('/safety', async (req, res) => await page(req, res, { title: req.t('info.safety.title'), back: '/', description: req.t('info.safety.description'), body: info(req, 'safety', '🛡️', ['box', 'checked', 'chat', 'personal', 'ads'], safetyEnd(req)), seo: indexed('/safety', 'info.safety.heading') }));
 // "Contact us" (CONTACT_EMAIL): where the page's "a grown-up can contact us" leads. Not shown until it is set.
 export const contact = (req, level = 2) => (config.contactEmail ? html`<section class="panel" id="contact">${raw(`<h${level}>`)}${req.t('info.parents.contact.h')}${raw(`</h${level}>`)}
   <p>${tHtml(req.t, 'info.parents.contact.p1', { email: html`<a href="mailto:${config.contactEmail}" dir="ltr">${config.contactEmail}</a>` })}</p></section>` : '');
@@ -117,7 +117,7 @@ export function googlePrivacy(req, level = 2, { fold = false } = {}) {
 // Its Plans and Family accounts sections (only once paid plans are public) are its own, higher up the page.
 /** The /parents privacy and safety sections, in order. /privacy repeats stored, never, ai and keep. */
 export const parentSections = () => ['what', 'stored', 'never', 'ai', 'keep', 'friends', 'builder', 'languages'];
-router.get('/sdk', (req, res) => {
+router.get('/sdk', async (req, res) => {
   const t = req.t;
   // The SDK names (BRB.storage.get...) are code and stay as they are in every language.
   const body = html`<div class="wrap narrow" style="padding:0"><h1>${ico('🧰', { size: 36 })} ${t('info.sdk.heading')}</h1>
@@ -129,32 +129,32 @@ router.get('/sdk', (req, res) => {
       <p>${tHtml(t, 'info.sdk.brb.p5', { lang: codeBlock('BRB.user.lang'), dir: codeBlock('BRB.user.dir') })}</p>
     </section>
     <section class="panel"><h2>${t('info.sdk.rules.h')}</h2><p>${t('info.sdk.rules.p1')}</p></section></div>`;
-  page(req, res, { title: t('info.sdk.title'), back: '/build', backLabel: t('nav.build'), description: t('info.sdk.description'), body, seo: { index: true, path: '/sdk/' } });
+  await page(req, res, { title: t('info.sdk.title'), back: '/build', backLabel: t('nav.build'), description: t('info.sdk.description'), body, seo: { index: true, path: '/sdk/' } });
 });
 
 // ---------------------------------------------------------------- legal pages
 // Always public (also before BILLING_PUBLIC): /terms, /refunds and /privacy. Until paid plans are public they say so at
 // the top. Turning on TERMS_PUBLISHED (Checkout asks the buyer to agree to /terms) stays the owner's choice, after the
 // legal review (docs/legal-review.md).
-function legal(req, pageKey, emoji, sections) {
+async function legal(req, pageKey, emoji, sections) {
   const t = req.t;
   const date = fmt(req.locale || DEFAULT_LOCALE).day(Date.parse(`${LEGAL_UPDATED}T00:00:00Z`), { year: 'numeric', month: 'long', day: 'numeric' });
   // The "not on sale yet" notice is about the billing sections, so not on the /privacy that leaves them out.
-  const notYet = familiesOn(req) || (pageKey === 'privacy' && !fullPrivacy(req)) ? '' : html`<p class="notice legal-notyet"${fallback(t, 'info.legal.notYet')}>${t('info.legal.notYet')}</p>`;
+  const notYet = familiesOn(req) || (pageKey === 'privacy' && !(await fullPrivacy(req))) ? '' : html`<p class="notice legal-notyet"${fallback(t, 'info.legal.notYet')}>${t('info.legal.notYet')}</p>`;
   return html`<div class="wrap narrow legal" style="padding:0"><h1${fallback(t, `info.${pageKey}.heading`)}>${emoji} ${t(`info.${pageKey}.heading`)}</h1>
     <p class="muted legal-updated"${fallback(t, 'info.legal.updated')}>${tHtml(t, 'info.legal.updated', { date: html`<time datetime="${LEGAL_UPDATED}">${date}</time>` })}</p>${notYet}
     ${sections.filter(Boolean).map(s => (typeof s === 'string' ? section(req, `info.${pageKey}.${s}`, { id: s }) : s))}</div>`;
 }
-const legalPage = (pageKey, emoji, sections) => (req, res) => page(req, res, { title: req.t(`info.${pageKey}.title`), back: '/', description: req.t(`info.${pageKey}.description`), body: legal(req, pageKey, emoji, sections(req)), seo: { index: true, path: `/${pageKey}` } });
+const legalPage = (pageKey, emoji, sections) => async (req, res) => await page(req, res, { title: req.t(`info.${pageKey}.title`), back: '/', description: req.t(`info.${pageKey}.description`), body: await legal(req, pageKey, emoji, await sections(req)), seo: { index: true, path: `/${pageKey}` } }); // db-async: awaited
 router.get('/terms', legalPage('terms', '📜', () => ['who', 'accounts', 'schools', 'rules', 'ai', 'games', 'plans', 'ending', 'disclaimers', 'liability', 'disputes', 'changes', 'other', 'contact']));
 router.get('/refunds', legalPage('refunds', '💳', () => ['intro', 'cancel', 'refunds', 'sparks', 'special', 'rights', 'contact']));
 // The site's privacy text (the /parents sections, with the same paid-plan swaps) plus grown-up accounts, payments and
 // school billing. The billing sections name plans, so they show only to grown-up accounts, school staff and the
 // platform admin, or with ?for=grownups. Kids, students and guests (whose footer links here) get the rest; the
 // signed-out also get a "For grown-ups and schools" link to the full text.
-export const fullPrivacy = req => legalReader(req.user) || req.query.for === 'grownups';
-router.get('/privacy', legalPage('privacy', '🔒', req => {
-  const full = fullPrivacy(req);
+export const fullPrivacy = async req => (await legalReader(req.user)) || req.query.for === 'grownups';
+router.get('/privacy', legalPage('privacy', '🔒', async req => {
+  const full = await fullPrivacy(req);
   return ['intro',
     ...['stored', 'never', 'ai', 'keep'].map(s => section(req, `info.parents.${s}`, { id: s })), 'manip', 'companion',
     // The Hub (docs/homeroom.md): what it keeps, who sees it, what the AI sees, how long. Always shown: the Hub is open.

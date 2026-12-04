@@ -32,7 +32,7 @@ import { isTester, plansOn } from './teacher-tools.js';
 import { teacherPlan } from './teacher-plan.js';
 import { log } from './log.js';
 
-import { everyAsync } from '../db/each.js';
+import { everyAsync, flatMapAsync, someAsync } from '../db/each.js';
 
 /** Test hooks: create replaces the AI client's messages.create (no network in tests). */
 export const hooks = { create: null };
@@ -44,11 +44,11 @@ export const AI_LIMITS = { topic: 200, passages: 5, scanText: 6000, flags: 12, w
 // ---------------------------------------------------------------- who, and how many a day
 /** The AI tools for this account: 'plan' (no daily cap), 'free' (school staff without the Teacher plan: the daily cap)
  *  or null (never: students, kids, family grown-ups, guests, banned). */
-export function aiAccess(u) {
+export async function aiAccess(u) {
   if (!u || u.is_guest || u.banned || isGrownup(u)) return null;
   if (S.isPlatformAdmin(u)) return 'plan';
-  if (!S.isSchoolStaff(u)) return null;
-  if (isTester(u) || teacherPlan(u.id).entitled) return 'plan';
+  if (!(await S.isSchoolStaff(u))) return null;
+  if (isTester(u) || (await teacherPlan(u.id)).entitled) return 'plan';
   return 'free';
 }
 /** The free cap's bookkeeping: a free teacher's count lives in proof_ai_days, one row a UTC calendar day (the count
@@ -64,7 +64,10 @@ async function prune() {
 }
 export const _resetPrune = () => { pruned = 0; };
 /** How many free AI requests are left today (Infinity for 'plan'). The page's "left" number comes from here too. */
-export async function left(u, access = aiAccess(u)) {
+export async function left(u, access) {
+  if (access === undefined)
+    access = await aiAccess(u);
+
   if (access === 'plan') return Infinity;
   if (access !== 'free') return 0;
   return Math.max(0, config.proofAiFreePerDay - (await usedToday(u)));
@@ -94,32 +97,35 @@ export const drafted = async (u, x) => !!(await qa.get('SELECT 1 FROM proof_ai_d
 /** Mistake Hunt, Phase 3: Oomba's chat on a set and the class insights are Teacher plan tools (teacher-tools.js
  *  toolAccess's people: plan holders, testers, the platform admin): 'yes'; a teacher without the plan while paid plans
  *  are on: 'plan' (a calm "part of the Teacher plan" note with the trial); anyone else: null. */
-export function planTools(u) {
-  const a = aiAccess(u);
+export async function planTools(u) {
+  const a = await aiAccess(u);
   if (a === 'plan') return 'yes';
   if (a === 'free' && plansOn()) return 'plan';
   return null;
 }
 /** What the page needs to know: { access, left, plans, chat } (left: null when there is no cap; chat: planTools). */
 export async function aiInfo(u) {
-  const a = aiAccess(u); if (!a) return null;
-  return { access: a, left: a === 'plan' ? null : await left(u, a), plans: plansOn(), chat: planTools(u) };
+  const a = await aiAccess(u); if (!a) return null;
+  return { access: a, left: a === 'plan' ? null : await left(u, a), plans: plansOn(), chat: await planTools(u) };
 }
 
 // ---------------------------------------------------------------- names of the teacher's students
 /** The teacher's classes (taught, or of a school they run). */
-function classesFor(u) {
-  const mine = S.classesOf(u.id, 'teacher');
-  const admin = S.schoolsOf(u.id).filter(s => s.role === 'admin').flatMap(s => S.classesOfSchool(s.id));
+async function classesFor(u) {
+  const mine = await S.classesOf(u.id, 'teacher');
+  const admin = await flatMapAsync(
+    (await S.schoolsOf(u.id)).filter(s => s.role === 'admin'),
+    async s => await S.classesOfSchool(s.id)
+  );
   const seen = new Set();
   return [...mine, ...admin].filter(c => (seen.has(c.id) ? false : seen.add(c.id)));
 }
 /** Does the text carry the name of one of the teacher's students? (Names never go to the AI.) */
-export function namesIn(u, text) {
+export async function namesIn(u, text) {
   const words = new Set(String(text || '').toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(w => w.length >= 3));
   const flat = ` ${String(text || '').toLowerCase().replace(/\s+/g, ' ')} `;
-  for (const c of classesFor(u)) {
-    for (const p of S.roster(c.id).filter(x => x.role === 'student')) {
+  for (const c of await classesFor(u)) {
+    for (const p of (await S.roster(c.id)).filter(x => x.role === 'student')) {
       for (const n of [p.roster_name, p.display_name, p.username]) {
         const v = String(n || '').toLowerCase().trim(); if (v.length < 3) continue;
         if (words.has(v) || flat.includes(` ${v} `) || v.split(/\s+/).some(part => part.length >= 3 && words.has(part))) return true;
@@ -132,12 +138,12 @@ export function namesIn(u, text) {
 // ---------------------------------------------------------------- one AI call
 /** The model's JSON for a prompt, or a failure kind. -> { raw } | { reason } */
 async function ask(u, prompt, { maxTokens, what, at = {} }) {
-  const client = hooks.create ? { messages: { create: hooks.create } } : anthropic('free');
+  const client = hooks.create ? { messages: { create: hooks.create } } : await anthropic('free');
   if (!client) return { reason: 'resting' };
   const t0 = Date.now();
   try {
     const res = await callAi(client, { model: config.builderModel, max_tokens: maxTokens, output_config: { effort: 'low' }, messages: [{ role: 'user', content: prompt }] });
-    if (res && res.usage) aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+    if (res && res.usage) await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
     const block = ((res && res.content) || []).find(c => c.type === 'text');
     const raw = jsonIn(block ? block.text : '');
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new SyntaxError('not an object');
@@ -148,11 +154,11 @@ async function ask(u, prompt, { maxTokens, what, at = {} }) {
   }
 }
 /** A brief or topic: words that pass the site's rules and name none of the teacher's students. -> '' | code */
-function briefProblem(u, s, min = 3) {
+async function briefProblem(u, s, min = 3) {
   const v = String(s || '').replace(/\s+/g, ' ').trim();
   if (v.length < min) return 'topic';
   const p = textProblem(v); if (p) return p;
-  if (namesIn(u, v)) return 'names';
+  if (await namesIn(u, v)) return 'names';
   return '';
 }
 const gradeName = g => (g === 0 ? 'kindergarten' : `grade ${g}`);
@@ -179,9 +185,9 @@ export function passagesPrompt({ topic, grade, length, n }) {
  * | { ok: false, code: 'notAllowed'|'topic'|'words'|'personal'|'names'|'cap' }
  */
 export async function draftPassages(u, { topic, grade = 4, length = 'short', n = 1, types = [], count = 6, seed = 1 } = {}) {
-  const access = aiAccess(u); if (!access) return fail('notAllowed');
+  const access = await aiAccess(u); if (!access) return fail('notAllowed');
   const tp = String(topic || '').replace(/\s+/g, ' ').trim().slice(0, AI_LIMITS.topic);
-  const bad = briefProblem(u, tp); if (bad) return fail(bad);
+  const bad = await briefProblem(u, tp); if (bad) return fail(bad);
   if (!(await left(u, access))) return fail('cap');
   const P = proofCore();
   const g = Math.max(0, Math.min(8, Math.round(+grade) || 0)), len = LENGTHS[length] ? length : 'short';
@@ -189,7 +195,7 @@ export async function draftPassages(u, { topic, grade = 4, length = 'short', n =
   const kinds = (Array.isArray(types) ? types : []).filter(k => typeof k === 'string' && P.BY[k]).filter((k, i, a) => a.indexOf(k) === i);
   const plant = kinds.length ? kinds : P.preset(g);
   const many = Math.max(1, Math.min(P.LIMITS.perPassage, Math.round(+count) || 6));
-  if (!anthropic('free') && !hooks.create) return ok({ passages: [], ai: false, reason: 'resting', left: await left(u, access) });
+  if (!(await anthropic('free')) && !hooks.create) return ok({ passages: [], ai: false, reason: 'resting', left: await left(u, access) });
   if (!(await take(u, access))) return fail('cap');
   const r = await ask(u, passagesPrompt({ topic: tp, grade: g, length: len, n: howMany }), { maxTokens: 900 * howMany + 300, what: 'passages' });
   if (r.reason) return ok({ passages: [], ai: false, reason: r.reason, left: await left(u, access) });
@@ -205,7 +211,7 @@ export async function draftPassages(u, { topic, grade = 4, length = 'short', n =
     out.push({ t: ct.ok ? ct.value : '', x, m });
   }
   await rememberDrafts(u, out.map(p => p.x));
-  audit(u.id, 'proof.ai.passages', 'mistake-hunt', { asked: howMany, got: out.length, dropped });
+  await audit(u.id, 'proof.ai.passages', 'mistake-hunt', { asked: howMany, got: out.length, dropped });
   if (!out.length) return ok({ passages: [], ai: false, reason: 'filtered', left: await left(u, access) });
   return ok({ passages: out, ai: true, dropped, left: await left(u, access) });
 }
@@ -238,12 +244,12 @@ export function scanPrompt(text) {
  * flag and the teacher accepts or ignores it.
  */
 export async function scanPassage(u, { text } = {}) {
-  const access = aiAccess(u); if (!access) return fail('notAllowed');
+  const access = await aiAccess(u); if (!access) return fail('notAllowed');
   const x = String(text || '').replace(/\r\n?/g, '\n').slice(0, AI_LIMITS.scanText);
   if (x.trim().length < 20) return fail('short');
-  const bad = briefProblem(u, x); if (bad) return fail(bad);
+  const bad = await briefProblem(u, x); if (bad) return fail(bad);
   if (!(await left(u, access))) return fail('cap');
-  if (!anthropic('free') && !hooks.create) return ok({ flags: [], ai: false, reason: 'resting', left: await left(u, access) });
+  if (!(await anthropic('free')) && !hooks.create) return ok({ flags: [], ai: false, reason: 'resting', left: await left(u, access) });
   if (!(await take(u, access))) return fail('cap');
   const r = await ask(u, scanPrompt(x), { maxTokens: 1500, what: 'scan' });
   if (r.reason) return ok({ flags: [], ai: false, reason: r.reason, left: await left(u, access) });
@@ -258,7 +264,7 @@ export async function scanPassage(u, { text } = {}) {
     if (!cf.ok || cf.value !== fix) continue;
     out.push({ at, len: was.length, was, fix, why: cw.ok ? cw.value : '' });
   }
-  audit(u.id, 'proof.ai.scan', 'mistake-hunt', { flags: out.length });
+  await audit(u.id, 'proof.ai.scan', 'mistake-hunt', { flags: out.length });
   return ok({ flags: out.sort((a, b) => a.at - b.at), ai: true, left: await left(u, access) });
 }
 
@@ -281,7 +287,7 @@ export function whyPrompt(grade, items) {
  * none are left (otherwise any text could be sent here for free). Plan holders, testers, the admin: no cap.
  */
 export async function whyLines(u, { grade = 4, items = [] } = {}) {
-  const access = aiAccess(u); if (!access) return fail('notAllowed');
+  const access = await aiAccess(u); if (!access) return fail('notAllowed');
   const P = proofCore();
   if (!Array.isArray(items) || !items.length || items.length > AI_LIMITS.whyItems) return fail('bad');
   const asks = [];
@@ -292,10 +298,10 @@ export async function whyLines(u, { grade = 4, items = [] } = {}) {
     const right = toks.slice(it.a, it.b).map(t => t.s).join(' ');
     asks.push({ sentence: sent.filter(s => s !== null).join(' '), wrong: it.w, right, kind: proofT('en')(`ty.${it.k}`) });
   }
-  if (asks.some(a => namesIn(u, a.sentence))) return fail('names');
+  if (await someAsync(asks, async a => await namesIn(u, a.sentence))) return fail('names');
   const costs = access === 'free' && !(await everyAsync(items, async it => await drafted(u, it.x)));
   if (costs && !(await left(u, access))) return fail('cap');
-  if (!anthropic('free') && !hooks.create) return ok({ lines: [], ai: false, reason: 'resting', left: await left(u, access) });
+  if (!(await anthropic('free')) && !hooks.create) return ok({ lines: [], ai: false, reason: 'resting', left: await left(u, access) });
   if (costs && !(await take(u, access))) return fail('cap');
   const g = Math.max(0, Math.min(8, Math.round(+grade) || 0));
   const r = await ask(u, whyPrompt(g, asks), { maxTokens: 60 * asks.length + 200, what: 'why' });
@@ -307,6 +313,6 @@ export async function whyLines(u, { grade = 4, items = [] } = {}) {
     const c = cleanText(s, AI_LIMITS.why);
     return c.ok && c.value === s ? s : '';
   });
-  audit(u.id, 'proof.ai.why', 'mistake-hunt', { n: lines.length, kept: lines.filter(Boolean).length, counted: costs });
+  await audit(u.id, 'proof.ai.why', 'mistake-hunt', { n: lines.length, kept: lines.filter(Boolean).length, counted: costs });
   return ok({ lines, ai: true, left: await left(u, access) });
 }

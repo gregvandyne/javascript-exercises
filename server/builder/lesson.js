@@ -14,7 +14,7 @@
 // idea): no new library, no AI. A PDF whose text cannot be read here (a scan, a font without a map) is turned away: the
 // file never goes to the model.
 import fs from 'node:fs';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import * as S from '../services/schools.js';
 import { docxText } from '../services/docx-text.js';
 import { pdfInfo } from '../services/pdf-text.js';
@@ -95,21 +95,21 @@ const fold = s => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim();
 /** The names this teacher's students go by: [{ name, strict }] (strict: only with a capital letter). Every class they
  *  teach (and, for a school's admin, every class of that school): the roster name, the display name and the username
  *  of each student, and the roster name of each Google Classroom student still waiting to join. */
-export function studentNames(user) {
+export async function studentNames(user) {
   if (!user || user.is_guest) return [];
-  const { classes, schools } = classesFor(user);
+  const { classes, schools } = await classesFor(user);
   const raw = new Set();
   for (const id of [...classes.keys()].slice(0, 200)) {
-    for (const r of S.roster(id)) if (r.role === 'student') for (const v of [r.roster_name, r.display_name, r.username]) if (v) raw.add(fold(v));
-    for (const r of q.all("SELECT roster_name FROM gc_pending WHERE class_id=? AND roster_name!=''", id)) raw.add(fold(r.roster_name));
+    for (const r of await S.roster(id)) if (r.role === 'student') for (const v of [r.roster_name, r.display_name, r.username]) if (v) raw.add(fold(v));
+    for (const r of await qa.all("SELECT roster_name FROM gc_pending WHERE class_id=? AND roster_name!=''", id)) raw.add(fold(r.roster_name));
   }
   return withKeep(namesFrom([...raw]), [...[...classes.values()].map(c => c.name), ...schools.map(s => s.name)]);
 }
 /** The classes studentNames reads (the teacher's own, and every class of a school they run) and their schools. */
-function classesFor(user) {
-  const classes = new Map(S.classesOf(user.id, 'teacher').map(c => [c.id, c]));
-  const schools = S.schoolsOf(user.id);
-  for (const s of schools) if (s.role === 'admin') for (const c of S.classesOfSchool(s.id)) classes.set(c.id, c);
+async function classesFor(user) {
+  const classes = new Map((await S.classesOf(user.id, 'teacher')).map(c => [c.id, c]));
+  const schools = await S.schoolsOf(user.id);
+  for (const s of schools) if (s.role === 'admin') for (const c of await S.classesOfSchool(s.id)) classes.set(c.id, c);
   return { classes, schools };
 }
 /**
@@ -121,19 +121,19 @@ function classesFor(user) {
  * A username that is a single plain word and also a word of a student's name ("george") is a first name too, and stays.
  * The same students as studentNames, the same `keep` (class and school names stay whole). -> [{ name, strict: false }]
  */
-export function answerNames(user) {
+export async function answerNames(user) {
   if (!user || user.is_guest) return [];
-  const { classes, schools } = classesFor(user);
+  const { classes, schools } = await classesFor(user);
   const full = new Set(), users = new Set(), words = new Set();
   const many = v => fold(v).split(/\s+/u).filter(p => /\p{L}/u.test(p)).length >= 2;
   const name = v => { if (!v) return; for (const w of fold(v).toLocaleLowerCase().split(/[\s-]+/u)) words.add(w); if (many(v)) full.add(fold(v)); };
   for (const id of [...classes.keys()].slice(0, 200)) {
-    for (const r of S.roster(id)) {
+    for (const r of await S.roster(id)) {
       if (r.role !== 'student') continue;
       name(r.roster_name); name(r.display_name);
       if (r.username) users.add(fold(r.username));
     }
-    for (const r of q.all("SELECT roster_name FROM gc_pending WHERE class_id=? AND roster_name!=''", id)) name(r.roster_name);
+    for (const r of await qa.all("SELECT roster_name FROM gc_pending WHERE class_id=? AND roster_name!=''", id)) name(r.roster_name);
   }
   for (const u of users) if (/[^\p{L}]/u.test(u) || !words.has(u.toLocaleLowerCase())) full.add(u);
   const out = [...new Map([...full].filter(n => [...n].length >= 2).map(n => [n.toLocaleLowerCase(), { name: n, strict: false }])).values()]
@@ -239,10 +239,10 @@ const lessonTexts = l => [l.goal, l.mistakes, l.vocabulary, l.avoid, l.details, 
  * pre-filter's category when the lesson fails it (the plan then has no lesson: it is never used). Only for a classroom
  * activity's plan; any other plan comes back as it is.
  */
-export function scrubPlan(plan, user, { names = null } = {}) {
+export async function scrubPlan(plan, user, { names = null } = {}) {
   const removed = { names: 0, emails: 0, phones: 0, links: 0 };
   if (!isActivity(plan)) return { plan, removed, blocked: null };
-  const list = names || studentNames(user);
+  const list = names || (await studentNames(user));
   const one = s => { const r = scrub(s, list); for (const k of Object.keys(removed)) removed[k] += r.removed[k]; return r.text; };
   const out = { ...plan };
   if (out.topic && out.topic.text) out.topic = { text: one(out.topic.text) };

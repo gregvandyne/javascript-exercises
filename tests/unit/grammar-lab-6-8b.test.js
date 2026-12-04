@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -30,17 +30,17 @@ const NEW = IDS.filter(id => !P1.has(id));
 let server, base;
 test.before(async () => { config.grammarLab = true; config.grammarLabUsers = ['*']; server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
+const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: await cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 const post = async (p, u, body) => {
-  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
+  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: await cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, json, text };
 };
 let n = 0;
-const newKid = () => auth.createUser({ username: `g68b${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = (u, id) => q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '6-8', 1, 1, 0, NULL, 1)", u.id, id);
+const newKid = async () => await auth.createUser({ username: `g68b${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '6-8', 1, 1, 0, NULL, 1)", u.id, id);
 const T = id => GL.topic(id);
 const units68 = id => GL.unitsWith(id).filter(p => p.band === '6-8').map(p => p.id);
 const item = id => T(id.replace(/-\d+$/, '')).items.find(it => it.id === id);
@@ -291,30 +291,30 @@ test('the server grades what is new, and the page never gets an answer', () => {
 });
 
 test('playing part 2 topics over the API: one wrong answer each, mastery shared with part 1 and between units', async () => {
-  const kid = newKid();
+  const kid = await newKid();
   for (const [unit, topic, before] of [['capitalization-1', 'cap-first-word', []], ['pronoun-agreement', 'indefinite-agreement', ['identifying-pronouns', 'pronouns-agree']],
     ['plurals-and-possessives', 'fixing-shared-possession', ['regular-plurals', 'plural-or-possessive', 'singular-possessives', 'others-apostrophes', 'shared-unshared']],
     ['phrases-and-clauses', 'restrictive-clauses', ['appositive-refers', 'participial-modifies', 'commas-introductory', 'dependent-fragments']],
     ['perfect-progressive', 'progressive-tenses', ['verb-tenses', 'present-participles']], ['modifiers', 'misplaced-meaning', ['identifying-modifiers']]]) {
-    for (const id of before) master(kid, id);
+    for (const id of before) await master(kid, id);
     const last = await playTopic(kid, unit, topic);
     assert.equal(last.closing.answered, 13);
     assert.match(last.closing.next.href, /^\/courses\/grammar-lab\/6-8\//);
   }
   // restrictive-clauses is one topic in two units; identifying-modifiers in Modifiers and Verbals
-  for (const unit of ['phrases-and-clauses', 'restrictive-clauses']) assert.ok(GL.unitStates(kid, GL.pathway(unit, '6-8')).find(s => s.topic.id === 'restrictive-clauses').mastered, unit);
-  const verbals = GL.unitStates(kid, GL.pathway('verbals', '6-8'));
+  for (const unit of ['phrases-and-clauses', 'restrictive-clauses']) assert.ok((await GL.unitStates(kid, GL.pathway(unit, '6-8'))).find(s => s.topic.id === 'restrictive-clauses').mastered, unit);
+  const verbals = await GL.unitStates(kid, GL.pathway('verbals', '6-8'));
   assert.deepEqual(verbals.map(s => [s.topic.id, !!s.mastered]), [['verb-tenses', true], ['verb-or-verbal', false], ['identifying-modifiers', true], ['verbal-functions', false]]);
   assert.ok(verbals[1].open && verbals[3].open, 'a topic opens once the one before it is mastered, in whichever unit');
-  const sva = GL.unitStates(kid, GL.pathway('agreement-2', '6-8'));
+  const sva = await GL.unitStates(kid, GL.pathway('agreement-2', '6-8'));
   assert.ok(sva[0].open && !sva[1].open, 'locks follow the order');
   // Parts of Speech II is all part 1 topics: mastering them in part 1 fills its ring
-  for (const id of topicsOf(['parts-of-speech-2'])) master(kid, id);
-  assert.deepEqual(GL.unitProgress(kid, GL.pathway('parts-of-speech-2', '6-8')), { done: 9, total: 9, started: 0 });
-  assert.deepEqual(GL.unitProgress(kid, GL.pathway('parts-of-speech-6-8', '6-8')), { done: 5, total: 5, started: 0 });
+  for (const id of topicsOf(['parts-of-speech-2'])) await master(kid, id);
+  assert.deepEqual(await GL.unitProgress(kid, GL.pathway('parts-of-speech-2', '6-8')), { done: 9, total: 9, started: 0 });
+  assert.deepEqual(await GL.unitProgress(kid, GL.pathway('parts-of-speech-6-8', '6-8')), { done: 5, total: 5, started: 0 });
   // the next topic is worked out live, never a mastered one
-  const next = GL.nextTopic(kid, GL.pathway('parts-of-speech-3', '6-8'));
-  assert.ok(next && !GL.masteredSet(kid).has(next.id));
+  const next = await GL.nextTopic(kid, GL.pathway('parts-of-speech-3', '6-8'));
+  assert.ok(next && !(await GL.masteredSet(kid)).has(next.id));
   // pages render behind the flag, the checkpoint marked and the card's sections shown
   const page = await get('/courses/grammar-lab/6-8/verbals', kid);
   assert.equal(page.status, 200);
@@ -330,7 +330,7 @@ test('playing part 2 topics over the API: one wrong answer each, mastery shared 
 });
 
 // ------------------------------------------------------------------------------------------------- Mistake Hunt rooms
-test('part 2\'s Mistake Hunt rooms: planted from the topic\'s own right sentences, only its kinds (and its words), checked on the server', () => {
+test('part 2\'s Mistake Hunt rooms: planted from the topic\'s own right sentences, only its kinds (and its words), checked on the server', async () => {
   const rooms = NEW.filter(id => GL.room(id)).sort();
   assert.deepEqual(rooms, ['agree-here-there', 'cap-brands', 'cap-buildings', 'cap-days-months', 'cap-first-word', 'cap-holidays', 'cap-places', 'cap-political-groups', 'cap-seasons',
     'cap-social-titles', 'plural-possessives', 'pronouns-in-compounds', 'singular-possessives', 'subject-object-pronouns']);
@@ -348,10 +348,10 @@ test('part 2\'s Mistake Hunt rooms: planted from the topic\'s own right sentence
   // optional or judgment mistakes get no room
   for (const id of ['restrictive-clauses', 'thesis-fact-opinion', 'indefinite-agreement']) assert.equal(GL.room(id), null, id);
   // handing a room in with every fix passes it; it is its own mark, not mastery
-  const kid = newKid(), p = GL.room('cap-holidays').passages[0];
-  GL.roomOpen(kid, 'cap-holidays');
-  const r = GL.roomSave(kid, 'cap-holidays', [P.key(p.x, p.m).map(x => ({ a: x.a, b: x.b, s: x.right }))], { handIn: true });
+  const kid = await newKid(), p = GL.room('cap-holidays').passages[0];
+  await GL.roomOpen(kid, 'cap-holidays');
+  const r = await GL.roomSave(kid, 'cap-holidays', [P.key(p.x, p.m).map(x => ({ a: x.a, b: x.b, s: x.right }))], { handIn: true });
   assert.equal(r.passed, true);
-  assert.ok(GL.roomPassedSet(kid).has('cap-holidays'));
-  assert.ok(!GL.masteredSet(kid).has('cap-holidays'));
+  assert.ok((await GL.roomPassedSet(kid)).has('cap-holidays'));
+  assert.ok(!(await GL.masteredSet(kid)).has('cap-holidays'));
 });

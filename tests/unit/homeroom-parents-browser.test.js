@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -36,52 +36,52 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name, full = false) => (SHOTS ? page.screenshot({ path: `${SHOTS}/pv-${name}.png`, fullPage: full }) : null);
 
-const boss = createUser({ username: 'PvbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Parents Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'PvbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Parents Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 4B', teacherId: teacher.id, grade: '4' }).class;
-const art = S.createClass(boss, oak.id, { name: 'Art and Stories', teacherId: teacher.id, grade: '4' }).class;
-const mia = createUser({ username: 'MiaPvb', password: 'kidpass123', displayName: 'Mia' });
-S.addMember(boss, oak.id, mia.id, 'student', { rosterName: 'Mia Lane' });
-for (const c of [cls, art]) S.addToClass(boss, c.id, mia.id);
-for (const n of ['Ben Hill', 'Cleo Park']) { const u = S.createSchoolAccount(boss, oak.id, { rosterName: n }).user; S.addToClass(boss, cls.id, u.id); }
-const mom = createUser({ username: 'PvbMom', password: 'grownpass12345', accountType: 'grownup' });
-{ const c = F.createCode(getUser(mia.id)); F.redeem(mom, c.code); F.answer(getUser(mia.id), 'yes'); }
-const token = F.requestToken(F.familyOfOwner(mom.id).id, mia.id);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 4B', teacherId: teacher.id, grade: '4' })).class;
+const art = (await S.createClass(boss, oak.id, { name: 'Art and Stories', teacherId: teacher.id, grade: '4' })).class;
+const mia = await createUser({ username: 'MiaPvb', password: 'kidpass123', displayName: 'Mia' });
+await S.addMember(boss, oak.id, mia.id, 'student', { rosterName: 'Mia Lane' });
+for (const c of [cls, art]) await S.addToClass(boss, c.id, mia.id);
+for (const n of ['Ben Hill', 'Cleo Park']) { const u = (await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user; await S.addToClass(boss, cls.id, u.id); }
+const mom = await createUser({ username: 'PvbMom', password: 'grownpass12345', accountType: 'grownup' });
+{ const c = await F.createCode(await getUser(mia.id)); await F.redeem(mom, c.code); await F.answer(await getUser(mia.id), 'yes'); }
+const token = F.requestToken((await F.familyOfOwner(mom.id)).id, mia.id);
 
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon) {
-  const g = games.createGame(official.id, { title });
-  const v = games.addVersion(g.id, '<title>x</title><p>x</p>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
-  return games.getGame(g.id);
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon) {
+  const g = await games.createGame(official.id, { title });
+  const v = await games.addVersion(g.id, '<title>x</title><p>x</p>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
+  return await games.getGame(g.id);
 }
-const pizza = made('Fraction Pizza', 'fraction-pizza-pvb', '🍕'), bees = made('Counting Bees', 'counting-bees-pvb', '🐝'), words = made('Word Hunt', 'word-hunt-pvb', '🔤');
-const doneAll = (u, clId) => { for (const s of L.steps(L.getClassLesson(clId).lesson_id)) P.markDone(u, clId, s.id); };
+const pizza = await made('Fraction Pizza', 'fraction-pizza-pvb', '🍕'), bees = await made('Counting Bees', 'counting-bees-pvb', '🐝'), words = await made('Word Hunt', 'word-hunt-pvb', '🔤');
+const doneAll = async (u, clId) => { for (const s of await L.steps((await L.getClassLesson(clId)).lesson_id)) await P.markDone(u, clId, s.id); };
 const due = new Date(now() + 4 * 86400e3).toISOString().slice(0, 10);
-const kid = () => getUser(mia.id);
+const kid = async () => await getUser(mia.id);
 {
-  const h1 = HO.handOut(teacher, cls, { gameId: pizza.id, to: { kind: 'all' }, instructions: 'Make three pizzas cut in halves, then in quarters.', dueAt: due });
-  doneAll(kid(), h1.classLesson.id);
-  HO.setFeedback(teacher, cls, h1.classLesson.id, mia.id, { comment: 'Lovely halves! You checked every slice.', sticker: 'rocket' });
+  const h1 = await HO.handOut(teacher, cls, { gameId: pizza.id, to: { kind: 'all' }, instructions: 'Make three pizzas cut in halves, then in quarters.', dueAt: due });
+  await doneAll(await kid(), h1.classLesson.id);
+  await HO.setFeedback(teacher, cls, h1.classLesson.id, mia.id, { comment: 'Lovely halves! You checked every slice.', sticker: 'rocket' });
   const book = LIB.books().find(b => b.pages.length >= 4 && b.questions && b.questions.length >= 3);
-  const rd = HR.handOutReading(teacher, cls, { bookId: book.id, to: { kind: 'all' }, order: 'any', grade: 'score', instructions: 'Read it twice if you like.' });
+  const rd = await HR.handOutReading(teacher, cls, { bookId: book.id, to: { kind: 'all' }, order: 'any', grade: 'score', instructions: 'Read it twice if you like.' });
   const t = now();
-  q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
+  await qa.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, rd.classLesson.id, cls.id, mia.id, book.id, book.pages.length, book.pages.length, t, 'library', '101', '111', t, t, t);
-  await HR.saveNotes(kid(), cls, rd.classLesson.id, { happened: 'The fox found its way home.', word: 'burrow', think: 'I liked the ending.' }, { happened: 'Something that happened', word: 'A new word', think: 'What I think' });
-  const w = HO.handOut(teacher, cls, { gameId: words.id, to: { kind: 'all' }, instructions: 'Find five words with a long a.', grade: 'completion' });
-  q.run('UPDATE homeroom_handouts SET created_at=created_at-3*86400000 WHERE class_lesson_id=?', w.classLesson.id);   // given before she was away
-  AT.mark(teacher, cls, mia.id, 'absent');
-  HO.handOut(teacher, cls, { gameId: bees.id, to: { kind: 'all' }, instructions: 'Count the bees to 20.', grade: 'none' });
-  const b = NB.mine(kid()), tab = b.tabs.find(x => x.kind === 'class' && x.classId === cls.id);
-  NB.savePage(kid(), tab.pages[0].id, '<p>Fractions are <mark class="hl-g">equal parts</mark> of a whole.</p><ul class="nb-check"><li class="done">Halves</li><li>Thirds</li></ul>',
+  await HR.saveNotes(await kid(), cls, rd.classLesson.id, { happened: 'The fox found its way home.', word: 'burrow', think: 'I liked the ending.' }, { happened: 'Something that happened', word: 'A new word', think: 'What I think' });
+  const w = await HO.handOut(teacher, cls, { gameId: words.id, to: { kind: 'all' }, instructions: 'Find five words with a long a.', grade: 'completion' });
+  await qa.run('UPDATE homeroom_handouts SET created_at=created_at-3*86400000 WHERE class_lesson_id=?', w.classLesson.id);   // given before she was away
+  await AT.mark(teacher, cls, mia.id, 'absent');
+  await HO.handOut(teacher, cls, { gameId: bees.id, to: { kind: 'all' }, instructions: 'Count the bees to 20.', grade: 'none' });
+  const b = await NB.mine(await kid()), tab = b.tabs.find(x => x.kind === 'class' && x.classId === cls.id);
+  await NB.savePage(await kid(), tab.pages[0].id, '<p>Fractions are <mark class="hl-g">equal parts</mark> of a whole.</p><ul class="nb-check"><li class="done">Halves</li><li>Thirds</li></ul>',
     [{ c: '#1E88E5', pts: [{ x: 0.2, y: 0.3 }, { x: 0.5, y: 0.2 }, { x: 0.8, y: 0.3 }] }, { c: '#FF6B4A', pts: [{ x: 0.3, y: 0.7 }, { x: 0.5, y: 0.8 }, { x: 0.7, y: 0.7 }] }]);
-  NB.savePage(kid(), b.tabs.find(x => x.kind === 'own').pages[0].id, '<p>My own secret page</p>');
+  await NB.savePage(await kid(), b.tabs.find(x => x.kind === 'own').pages[0].id, '<p>My own secret page</p>');
 }
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -94,7 +94,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -146,7 +146,7 @@ test('the parents\' view on a phone, a tablet and a laptop; the /family row link
 test('the student\'s notebook says a grown-up sees the class tabs', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   for (const [name, vp, touch] of VIEWS) {
-    const { ctx, page, errors } = await open(kid(), `/class/${cls.id}`, vp, touch);
+    const { ctx, page, errors } = await open(await kid(), `/class/${cls.id}`, vp, touch);
     await page.waitForSelector('#nb-btn'); await page.click('#nb-btn');
     await page.waitForSelector('#nb .nb-lead');
     const lead = await page.textContent('#nb .nb-lead');
@@ -171,11 +171,11 @@ test('the teacher turns the parents\' view off from the ⋯ menu', { timeout: 12
     assert.equal(await page.getAttribute('[data-parents="1"]', 'aria-checked'), 'true');
     await page.click('[data-parents="0"]');
     await page.waitForSelector('[data-parents="0"][aria-checked="true"]');
-    assert.equal(PV.parentsOn(cls), false);
+    assert.equal(await PV.parentsOn(cls), false);
     await shot(page, `switch-${name}`);
     await page.click('[data-parents="1"]');
     await page.waitForSelector('[data-parents="1"][aria-checked="true"]');
-    assert.equal(PV.parentsOn(cls), true);
+    assert.equal(await PV.parentsOn(cls), true);
     assert.deepEqual(errors, []);
     await ctx.close();
   }

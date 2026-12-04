@@ -14,7 +14,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -37,33 +37,35 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name, opts = {}) => (SHOTS ? page.screenshot({ path: `${SHOTS}/hrpl-${name}.png`, ...opts }) : null);
 
-const boss = createUser({ username: 'HplBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Plan Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HplBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Plan Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const A = S.createClass(boss, oak.id, { name: 'Room 4 Owls', grade: '4', teacherId: teacher.id }).class;
-const T = S.createClass(boss, oak.id, { name: 'Room 5 Foxes', grade: '4', teacherId: teacher.id }).class;
-const kidIn = (c, n) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-const kids = ['Ava', 'Ben', 'Cleo', 'Dev', 'Ezra', 'Fay'].map(n => kidIn(A, n));
-const tkids = ['Gus', 'Hana', 'Ivy'].map(n => kidIn(T, n));
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon) {
-  const g = games.createGame(official.id, { title, icon });
-  const v = games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
-  return games.getGame(g.id);
+const A = (await S.createClass(boss, oak.id, { name: 'Room 4 Owls', grade: '4', teacherId: teacher.id })).class;
+const T = (await S.createClass(boss, oak.id, { name: 'Room 5 Foxes', grade: '4', teacherId: teacher.id })).class;
+const kidIn = async (c, n) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+const kids = await Promise.all(
+  ['Ava', 'Ben', 'Cleo', 'Dev', 'Ezra', 'Fay'].map(async n => await kidIn(A, n))
+);
+const tkids = await Promise.all(['Gus', 'Hana', 'Ivy'].map(async n => await kidIn(T, n)));
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon) {
+  const g = await games.createGame(official.id, { title, icon });
+  const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  return await games.getGame(g.id);
 }
-const pizza = made('Fraction Pizza', 'fraction-pizza-pl', '🍕');
-const sudoku = made('Sudoku', 'sudoku-pl', '🔢');
-const ladder = made('Word Ladder', 'word-ladder-pl', '🪜');
-made('Arithmetic Lab', 'arithmetic-lab', '🧮');
-const warmup = HL.saveLesson(teacher, { slug: 'arithmetic-lab', title: 'Fractions warm-up', base: M.defaults('arithmetic-lab', 3), versions: [] }).lesson;
+const pizza = await made('Fraction Pizza', 'fraction-pizza-pl', '🍕');
+const sudoku = await made('Sudoku', 'sudoku-pl', '🔢');
+const ladder = await made('Word Ladder', 'word-ladder-pl', '🪜');
+await made('Arithmetic Lab', 'arithmetic-lab', '🧮');
+const warmup = (await HL.saveLesson(teacher, { slug: 'arithmetic-lab', title: 'Fractions warm-up', base: M.defaults('arithmetic-lab', 3), versions: [] })).lesson;
 for (const c of [A, T]) {
-  const g = H.roomOf(c.id).groups, ids = c === A ? kids : tkids;
-  assert.ok(H.saveGroups(teacher, c, { groups: g, members: Object.fromEntries(ids.map((k, i) => [k.id, g[i % 3].id])) }).ok);
+  const g = (await H.roomOf(c.id)).groups, ids = c === A ? kids : tkids;
+  assert.ok((await H.saveGroups(teacher, c, { groups: g, members: Object.fromEntries(ids.map((k, i) => [k.id, g[i % 3].id])) })).ok);
 }
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 // The stand-in AI: a plan for the class (the minutes of work time from the teacher's words), then a short answer.
 const draft = work => ({ name: 'Fractions day', topic: 'fractions', parts: [
@@ -94,7 +96,7 @@ test.beforeEach(() => RL._reset());
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${path}`);
   return { ctx, page, errors };
@@ -102,11 +104,11 @@ async function open(who, path, viewport, touch = false) {
 const settle = async page => { await page.waitForTimeout(400); await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); };
 const noSideways = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 /** The running part started this many minutes ago (as if class had gone on): written where the server keeps it. */
-function partStartedAgo(c, min) {
-  const r = q.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', c.id), p = JSON.parse(r.day_plan);
+async function partStartedAgo(c, min) {
+  const r = await qa.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', c.id), p = JSON.parse(r.day_plan);
   const shift = min * 60e3 - (Date.now() - p.run.partAt);
   p.run.partAt -= shift; p.run.startedAt -= shift; p.usedAt -= shift;
-  q.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', JSON.stringify(p), c.id);
+  await qa.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', JSON.stringify(p), c.id);
 }
 /** The pill and its buttons sit inside the shared bar, whole. */
 async function pillFits(page) {
@@ -158,19 +160,19 @@ test('1366 x 768: plan in the chat, Use this plan, Start, the pill counts down, 
   await card.locator('button', { hasText: 'Use this plan' }).click();
   await page.waitForSelector('#hr-planmenu [data-hrplan="start"]');
   assert.match(await page.locator('#hr-planmenu .hr-pm-h').innerText(), /Fractions day[\s\S]*41 min/);
-  assert.ok(HO.boardView(A).handouts.length >= 4, 'the handouts are on desks');
+  assert.ok((await HO.boardView(A)).handouts.length >= 4, 'the handouts are on desks');
   await page.locator('#oc [data-c="min"], #oc [data-c="close"]').first().click().catch(() => {});
   await page.click('#hr-planmenu [data-hrplan="start"]');
   await page.waitForSelector('#hr-plan .hr-pp-run');
   const text1 = await page.locator('#hr-plan').innerText();
   assert.match(text1, /Now[\s\S]*What is a fraction\?[\s\S]*\d+ min left[\s\S]*Next/);
   assert.match(await page.locator('#hr-plan .hr-planpill').getAttribute('title'), /Next: Work time/);
-  assert.ok(await page.locator('#hr-planmenu [data-hrplan="more"]').isVisible() && await page.locator('#hr-plan [data-hrplan="next"]').isVisible(), '+5 min in the drawer, Next in the pill while it runs');
+  assert.ok((await page.locator('#hr-planmenu [data-hrplan="more"]').isVisible()) && (await page.locator('#hr-plan [data-hrplan="next"]').isVisible()), '+5 min in the drawer, Next in the pill while it runs');
   assert.ok(await pillFits(page));
   await settle(page);
   await shot(page, '1366-pill');
   // a reload: the same part, from the server; past its time: Time's up in yellow, on the same part
-  partStartedAgo(A, 12);
+  await partStartedAgo(A, 12);
   await page.reload();
   await page.waitForSelector('#hr-plan .hr-pp-run.up');
   const up = await page.locator('#hr-plan').innerText();
@@ -222,10 +224,10 @@ test('1366 x 768: plan in the chat, Use this plan, Start, the pill counts down, 
   await settle(page);
   await shot(page, '1366-summary');
   await page.waitForSelector('#hr-live[hidden]', { state: 'attached' });
-  assert.equal(H.liveOf(A.id), null, 'class ended');
-  assert.ok(HO.boardView(A).handouts.length >= 4, 'unfinished handouts stay on desks');
+  assert.equal(await H.liveOf(A.id), null, 'class ended');
+  assert.ok((await HO.boardView(A)).handouts.length >= 4, 'unfinished handouts stay on desks');
   await page.locator('.sheet .close').click().catch(() => {});
-  if (await page.getAttribute('#hr-rail [data-hrrail="plan"]', 'aria-pressed') !== 'true') await page.click('#hr-rail [data-hrrail="plan"]');
+  if ((await page.getAttribute('#hr-rail [data-hrrail="plan"]', 'aria-pressed')) !== 'true') await page.click('#hr-rail [data-hrrail="plan"]');
   await page.waitForFunction(() => /Class finished/.test(document.getElementById('hr-planmenu')?.textContent || ''));
   assert.equal(await page.locator('#hr-plan > *').count(), 0, 'no Now pill once class is finished');
   assert.ok(await noSideways(page));
@@ -255,7 +257,7 @@ test('a tablet, 820 wide: the card, the pill, Time\'s up and the summary fit, no
   assert.ok(await pillFits(page), 'the pill and its buttons inside the bar');
   await settle(page);
   await shot(page, '820-pill');
-  partStartedAgo(T, 9);
+  await partStartedAgo(T, 9);
   await page.reload();
   await page.waitForSelector('#hr-plan .hr-pp-run.up');
   assert.ok(await pillFits(page));
@@ -279,10 +281,10 @@ test('a tablet, 820 wide: the card, the pill, Time\'s up and the summary fit, no
 
 test('a phone, 390 wide, a live class: the pill is its clock, its menu has the rest; every button whole, nothing sideways', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  q.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", T.id);
-  assert.ok(HP.usePlan(teacher, T, HP.cleanPlan(teacher, T, draft(20)).plan).ok);
-  assert.ok(HP.runAction(teacher, T, 'start').ok);
-  H.setLive(teacher, T, 'start');
+  await qa.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", T.id);
+  assert.ok((await HP.usePlan(teacher, T, (await HP.cleanPlan(teacher, T, draft(20))).plan)).ok);
+  assert.ok((await HP.runAction(teacher, T, 'start')).ok);
+  await H.setLive(teacher, T, 'start');
   try {
     const { ctx, page, errors } = await open(teacher, `/class/${T.id}/hub`, { width: 390, height: 844 }, true);
     await page.waitForSelector('#hr-plan .hr-pp-run');
@@ -312,5 +314,5 @@ test('a phone, 390 wide, a live class: the pill is its clock, its menu has the r
     await shot(page, '390-menu');
     assert.deepEqual(errors, []);
     await ctx.close();
-  } finally { H.setLive(teacher, T, 'end'); }
+  } finally { await H.setLive(teacher, T, 'end'); }
 });

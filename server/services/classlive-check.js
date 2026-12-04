@@ -10,13 +10,13 @@ export { hooks, PACK, hasLivePack, checkHtml, LIVE_NOTES } from './classlive-lin
 
 const cache = new Map();
 /** The check for a stored version (cached: versions never change). Unknown version: not ready. */
-export function liveCheck(versionId) {
+export async function liveCheck(versionId) {
   if (cache.has(versionId)) return cache.get(versionId);
-  const v = games.getVersion(versionId);
+  const v = await games.getVersion(versionId);
   const r = v ? checkHtml(v.html) : { ready: false, issues: [{ level: 'fail', code: 'live_pack' }] };
   if (v) { if (cache.size > 500) cache.delete(cache.keys().next().value); cache.set(versionId, r); }
   return r;
 }
 /** Is a game's published version live-ready? (Game pages and the /live landing.) */
-export const gameReady = game => !!(game && game.published_version_id && liveCheck(game.published_version_id).ready);
+export const gameReady = async game => !!(game && game.published_version_id && (await liveCheck(game.published_version_id)).ready);
 export const _clearCache = () => cache.clear();
