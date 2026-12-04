@@ -8,7 +8,8 @@
 //   - a picture moves by a drag anywhere on it, with a mouse or a finger (docs/decisions.md "Hub: drag a picture by
 //     itself"); so does a PDF with a mouse; with a finger a PDF's page swipes its pages, and a press and hold on it,
 //     then a drag, moves it (as does its frame); a Word file scrolls inside it and moves by its bar;
-//   - tapped, it is selected (a tap never moves it): the arrow keys turn its pages;
+//   - tapped, it is selected (a tap never moves it): the arrow keys turn its pages, Delete or Backspace takes it off
+//     the board as its ✕ does (docs/decisions.md "Hub: PowerPoint slides: missing pictures and fonts");
 //   - a PDF's page is drawn again at the board's zoom (x devicePixelRatio, capped: hub-file-view.js), so it is crisp at
 //     200%; on a phone, zoomed far out, its bar keeps a size a finger can use;
 //   - where it is, its size and its page are saved with the class's board (POST /api/homeroom/:id/board-files).
@@ -241,7 +242,8 @@ export function boardFiles(ctx) {
       for (const x of S.list) frame(x);
     }
   });
-  // a tap elsewhere lets go; the arrow keys turn the selected file's pages (never the board's nudge while it is selected)
+  // a tap elsewhere lets go; the arrow keys turn the selected file's pages (never the board's nudge while it is selected);
+  // Delete or Backspace takes it off the board (never also the board's own selection: the key stops here)
   document.addEventListener('pointerdown', e => { if (S.sel && !e.target.closest('.hr-bf')) { S.sel = null; for (const x of layer.querySelectorAll('.hr-bf.on')) x.classList.remove('on'); } });
   document.addEventListener('keydown', e => {
     // (never a key from inside a Hub window: public/js/hub-windows.js, HUB_WINDOWS)
@@ -250,6 +252,7 @@ export function boardFiles(ctx) {
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); turn(o, 1); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); turn(o, -1); }
     else if (e.key === 'Escape') { S.sel = null; frame(o); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); off(o); }
   }, true);
 
   if (S.list.some(o => o.kind === 'pdf')) warmPdf();
