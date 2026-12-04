@@ -37,15 +37,17 @@ const { chromium } = await import('playwright-core');
 
 const PRICE = /[$€£¥₹]\s?\d|\/(month|year|mo|yr)\b|per (month|year)/i;
 const STUDENTS = ['Pixel Panda', 'Rocket Otter', 'Comet Fox', 'Maple Koala', 'Nova Newt', 'Star Gecko'];
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 // ------------------------------------------------------------------ the demo school
-const admin = createUser({ username: 'DemoAdmin', password: 'demo-pass-123', role: 'admin' });
-const school = S.createSchool(admin, { name: 'Sunny Hill Demo School' }).school;
-const teacher = createUser({ username: 'MsRivera', password: 'demo-pass-123', displayName: 'Ms. Rivera', avatar: '🍎', color: '#ec4899' });
-S.addMember(admin, school.id, teacher.id, 'teacher', { rosterName: 'Ms. Rivera' });
-const cls = S.createClass(admin, school.id, { name: "Ms. Rivera's Class", grade: '2', teacherId: teacher.id }).class;
-const kids = STUDENTS.map(n => { const u = getUser(S.createSchoolAccount(admin, school.id, { rosterName: n }).user.id); S.addToClass(admin, cls.id, u.id); return u; });
+const admin = await createUser({ username: 'DemoAdmin', password: 'demo-pass-123', role: 'admin' });
+const school = (await S.createSchool(admin, { name: 'Sunny Hill Demo School' })).school;
+const teacher = await createUser({ username: 'MsRivera', password: 'demo-pass-123', displayName: 'Ms. Rivera', avatar: '🍎', color: '#ec4899' });
+await S.addMember(admin, school.id, teacher.id, 'teacher', { rosterName: 'Ms. Rivera' });
+const cls = (await S.createClass(admin, school.id, { name: "Ms. Rivera's Class", grade: '2', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  STUDENTS.map(async n => { const u = await getUser((await S.createSchoolAccount(admin, school.id, { rosterName: n })).user.id); await S.addToClass(admin, cls.id, u.id); return u; })
+);
 
 // The clock board Oomba drafts on the board shot, saved for the room too: four clocks at half past, each with an answer box.
 const TIMES = ['3:30', '7:30', '11:30', '5:30'];
@@ -64,7 +66,7 @@ const made = [];
 
 async function open(who, hash, opts) {
   const ctx = await browser.newContext({ ...opts, colorScheme: 'light', locale: 'en-US', reducedMotion: 'reduce' });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); page.setDefaultTimeout(20_000);
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives?theme=light${hash}`);
@@ -110,9 +112,9 @@ try {
   CO.hooks.create = null;
 
   // 2. The live room: the same board (the one the board shot saved), pushed to the class, everyone joined.
-  const s = M.createSession(teacher, { classId: cls.id, boardId }).session;
-  for (const k of kids) M.join(k, { code: s.code });
-  M.push(teacher, s.id, boardId);
+  const s = (await M.createSession(teacher, { classId: cls.id, boardId })).session;
+  for (const k of kids) await M.join(k, { code: s.code });
+  await M.push(teacher, s.id, boardId);
   // Each student loads the pushed board into their own square on their phone (the page's own button), then most of
   // them answer: all four right, one with a slip, one still working.
   for (const [i, k] of kids.entries()) {
@@ -124,11 +126,11 @@ try {
     if (i === 0) await shot(page, 'tools-student', 'phone');
     if (errors.length) throw new Error(`load: ${errors.join('; ')}`);
     await ctx.close();
-    const st = JSON.parse(M.studentView(k, s.id).mine || '{}');
+    const st = JSON.parse((await M.studentView(k, s.id)).mine || '{}');
     const answers = (st.objects || []).filter(o => o.k === 'answer');
     if (!answers.length) throw new Error(`${STUDENTS[i]}: the pushed board did not load`);
     answers.forEach((o, j) => { if (j < (i === 3 ? 2 : 4)) o.st = { ...o.st, ans: i === 4 && j === 1 ? '6:30' : TIMES[j] }; });
-    const r = M.saveArea(k, s.id, k.id, st); if (!r.ok) throw new Error(`${STUDENTS[i]}: ${JSON.stringify(r)}`);
+    const r = await M.saveArea(k, s.id, k.id, st); if (!r.ok) throw new Error(`${STUDENTS[i]}: ${JSON.stringify(r)}`);
   }
   {
     const { ctx, page, errors } = await open(teacher, `#live/${s.id}`, LAPTOP);

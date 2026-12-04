@@ -14,7 +14,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -34,20 +34,20 @@ test.beforeEach(() => { RL._reset(); PT.hooks.run = PASS; });
 
 const get = (p, cookie = '') => fetch(base + p, { redirect: 'manual', headers: cookie ? { cookie } : {} });
 const post = (p, body, cookie = '') => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body || {}) });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 let n = 0;
 const uname = p => `${p}${++n}x${Date.now() % 1000}`.slice(0, 16);
-function world() {
-  const admin = createUser({ username: uname('CSAdm'), password: 'admin-pass-12345' });
-  const s = S.createSchool({ id: admin.id }, { name: `Studio ${++n}` }).school;
-  S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
-  const teacher = createUser({ username: uname('CST'), password: 'teach-pass-12345' });
-  S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
-  config.manipulativesUsers = [...(config.manipulativesUsers || []), getUser(teacher.id).username.toLowerCase()];   // Teacher plan tools (the companion)
-  const A = S.createClass({ id: teacher.id }, s.id, { name: '4b math', grade: '4' }).class;
-  const kid = S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '4' }).user;
-  S.addToClass({ id: admin.id }, A.id, kid.id, 'student');
-  return { s, teacher: getUser(teacher.id), kid: getUser(kid.id), A, tc: cookieFor(teacher.id), kc: cookieFor(kid.id) };
+async function world() {
+  const admin = await createUser({ username: uname('CSAdm'), password: 'admin-pass-12345' });
+  const s = (await S.createSchool({ id: admin.id }, { name: `Studio ${++n}` })).school;
+  await S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
+  const teacher = await createUser({ username: uname('CST'), password: 'teach-pass-12345' });
+  await S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
+  config.manipulativesUsers = [...(config.manipulativesUsers || []), (await getUser(teacher.id)).username.toLowerCase()];   // Teacher plan tools (the companion)
+  const A = (await S.createClass({ id: teacher.id }, s.id, { name: '4b math', grade: '4' })).class;
+  const kid = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '4' })).user;
+  await S.addToClass({ id: admin.id }, A.id, kid.id, 'student');
+  return { s, teacher: await getUser(teacher.id), kid: await getUser(kid.id), A, tc: await cookieFor(teacher.id), kc: await cookieFor(kid.id) };
 }
 let aiCalls = [];
 function standIn(script) {
@@ -82,33 +82,33 @@ agent.registerProvider('csgate', {
 });
 CB.hooks.provider = 'csgate';
 /** A game the teacher made in Studio (not in the chat), with its first version. */
-function studioGame(u, title = 'Fraction Pizza') {
-  const g = games.createGame(u.id, { title });
-  games.addVersion(g.id, GAME, { notes: 'First version', createdBy: u.id, safetyStatus: 'pass' });
-  return games.getGame(g.id);
+async function studioGame(u, title = 'Fraction Pizza') {
+  const g = await games.createGame(u.id, { title });
+  await games.addVersion(g.id, GAME, { notes: 'First version', createdBy: u.id, safetyStatus: 'pass' });
+  return await games.getGame(g.id);
 }
-const jobsOf = u => q.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
+const jobsOf = async u => await qa.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
 
-test('the game page: only the teacher\'s own game, its version read on the server', () => {
-  const x = world(), y = world();
-  const g = studioGame(x.teacher), other = studioGame(y.teacher, 'Not yours');
-  assert.deepEqual(CO.pageOf(x.teacher, { type: 'game', gameId: g.id, version: 99 }), { type: 'game', gameId: g.id, version: 1 }, 'the page\'s own version number is never taken');
-  assert.deepEqual(CO.pageOf(x.teacher, { type: 'game', gameId: other.id }), { type: 'build' }, 'another teacher\'s game is refused');
-  assert.deepEqual(CO.pageOf(x.teacher, { type: 'game', gameId: 'nope' }), { type: 'build' });
-  assert.deepEqual(CO.pageOf(x.teacher, { type: 'game', gameId: '<script>' }), { type: 'build' });
-  q.run("UPDATE games SET status='deleted' WHERE id=?", g.id);
-  assert.equal(CO.pageOf(x.teacher, { type: 'game', gameId: g.id }).type, 'build', 'a deleted game is refused');
+test('the game page: only the teacher\'s own game, its version read on the server', async () => {
+  const x = await world(), y = await world();
+  const g = await studioGame(x.teacher), other = await studioGame(y.teacher, 'Not yours');
+  assert.deepEqual(await CO.pageOf(x.teacher, { type: 'game', gameId: g.id, version: 99 }), { type: 'game', gameId: g.id, version: 1 }, 'the page\'s own version number is never taken');
+  assert.deepEqual(await CO.pageOf(x.teacher, { type: 'game', gameId: other.id }), { type: 'build' }, 'another teacher\'s game is refused');
+  assert.deepEqual(await CO.pageOf(x.teacher, { type: 'game', gameId: 'nope' }), { type: 'build' });
+  assert.deepEqual(await CO.pageOf(x.teacher, { type: 'game', gameId: '<script>' }), { type: 'build' });
+  await qa.run("UPDATE games SET status='deleted' WHERE id=?", g.id);
+  assert.equal((await CO.pageOf(x.teacher, { type: 'game', gameId: g.id })).type, 'build', 'a deleted game is refused');
   // Building in the chat turned off for this teacher: no game page (and no docked chat in Studio).
-  const h = studioGame(x.teacher, 'Off');
-  q.run('UPDATE users SET builder_enabled=0 WHERE id=?', x.teacher.id);
-  assert.equal(CO.pageOf(getUser(x.teacher.id), { type: 'game', gameId: h.id }).type, 'build');
-  assert.equal(CB.docksIn(getUser(x.teacher.id), games.getGame(h.id)), false);
-  q.run('UPDATE users SET builder_enabled=1 WHERE id=?', x.teacher.id);
+  const h = await studioGame(x.teacher, 'Off');
+  await qa.run('UPDATE users SET builder_enabled=0 WHERE id=?', x.teacher.id);
+  assert.equal((await CO.pageOf(await getUser(x.teacher.id), { type: 'game', gameId: h.id })).type, 'build');
+  assert.equal(await CB.docksIn(await getUser(x.teacher.id), await games.getGame(h.id)), false);
+  await qa.run('UPDATE users SET builder_enabled=1 WHERE id=?', x.teacher.id);
 });
 
 test('a change message on Studio goes to that game\'s Builder, verbatim and without a tap', async () => {
-  const x = world(); sent = []; aiCalls = [];
-  const g = studioGame(x.teacher);
+  const x = await world(); sent = []; aiCalls = [];
+  const g = await studioGame(x.teacher);
   const words = 'Make the pizza slices bigger and add a second level with sixths.';
   standIn((p, i) => (i === 0 ? uses('changeGame', { game: 'last' }) : 'Sending that to the Builder now.'));
   await sayOn(x, words, { type: 'game', gameId: g.id, version: 1 });
@@ -123,28 +123,28 @@ test('a change message on Studio goes to that game\'s Builder, verbatim and with
   assert.equal(sent.length, 1); assert.equal(sent[0].text, words, 'the teacher\'s words, as written');
   const done = (await chatOf(x.tc)).turns.find(t => t.id === bot.id).note.jobs[0];
   assert.equal(done.state, 'done'); assert.equal(done.game.number, 2);
-  assert.equal(games.getGame(g.id).current_version_id, done.game.versionId, 'version 2 is the game\'s newest');
+  assert.equal((await games.getGame(g.id)).current_version_id, done.game.versionId, 'version 2 is the game\'s newest');
   // The same message on another teacher's game page: the page is refused, so nothing goes to any Builder.
   // (a teacher with no game of their own in the chat, so changeGame has nothing to fall back on)
-  const y = world(), z = world(); sent = [];
-  const theirs = studioGame(y.teacher, 'Theirs');
+  const y = await world(), z = await world(); sent = [];
+  const theirs = await studioGame(y.teacher, 'Theirs');
   standIn((p, i) => (i === 0 ? uses('changeGame', { game: 'Theirs' }) : 'ok'));
   await sayOn(z, 'Make it red', { type: 'game', gameId: theirs.id });
   await settle(theirs.id);
   assert.equal(sent.length, 0);
-  assert.equal(jobsOf(z.teacher).length, 0);
-  assert.equal(games.listVersions(theirs.id).length, 1);
+  assert.equal((await jobsOf(z.teacher)).length, 0);
+  assert.equal((await games.listVersions(theirs.id)).length, 1);
   // And x, whose own game is in the chat: the refused page never sends to the other teacher's game.
   standIn((p, i) => (i === 0 ? uses('changeGame', { game: 'Theirs' }) : 'ok'));
   await sayOn(x, 'Make it red', { type: 'game', gameId: theirs.id });
   await settle(theirs.id); await settle(g.id);
-  assert.equal(jobsOf(x.teacher).filter(j => JSON.parse(j.input).gameId === theirs.id).length, 0);
-  assert.equal(games.listVersions(theirs.id).length, 1);
+  assert.equal((await jobsOf(x.teacher)).filter(j => JSON.parse(j.input).gameId === theirs.id).length, 0);
+  assert.equal((await games.listVersions(theirs.id)).length, 1);
 });
 
 test('Studio\'s own buttons send their words through the chat to this game\'s Builder', async () => {
-  const x = world(); sent = [];
-  const g = studioGame(x.teacher);
+  const x = await world(); sent = [];
+  const g = await studioGame(x.teacher);
   const r = await post('/api/companion/build/studio', { gameId: g.id, text: 'Make it a live game.' }, x.tc);
   assert.equal(r.status, 200, await r.clone().text());
   const turns = (await r.json()).chat.turns;
@@ -154,7 +154,7 @@ test('Studio\'s own buttons send their words through the chat to this game\'s Bu
   await settle(g.id);
   assert.deepEqual(sent.map(s => s.text), ['Make it a live game.']);
   // Not for another teacher's game, a kid or a game that is not there.
-  const y = world();
+  const y = await world();
   assert.equal((await post('/api/companion/build/studio', { gameId: g.id, text: 'x' }, y.tc)).status, 404);
   assert.equal((await post('/api/companion/build/studio', { gameId: g.id, text: 'x' }, x.kc)).status, 404);
   assert.equal((await post('/api/companion/build/studio', { gameId: 'nope', text: 'x' }, x.tc)).status, 404);
@@ -163,8 +163,8 @@ test('Studio\'s own buttons send their words through the chat to this game\'s Bu
 
 const dataOc = h => { const m = /data-oc="([^"]*)"/.exec(h); return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : null; };
 test('a teacher\'s Studio has the docked chat instead of the Builder column; a kid\'s Studio is unchanged', async () => {
-  const x = world();
-  const g = studioGame(x.teacher);
+  const x = await world();
+  const g = await studioGame(x.teacher);
   const h = await (await get(`/studio/${g.id}`, x.tc)).text();
   assert.deepEqual(dataOc(h), { type: 'game', gameId: g.id, me: dataOc(h).me });
   assert.match(h, /<section class="st-dock" id="st-dock"/);

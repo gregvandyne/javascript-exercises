@@ -25,24 +25,24 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { CO.hooks.create = null; server.close(); });
 test.beforeEach(() => RL._reset());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body } = {}) => {
-  const headers = { cookie: cookieFor(who.id) };
+  const headers = { cookie: await cookieFor(who.id) };
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   return { status: r.status, json: await r.json().catch(() => null) };
 };
 let n = 0;
-function teacher() {
+async function teacher() {
   const k = ++n;
-  const boss = createUser({ username: `CoVerify${k}`, password: 'secret123', role: 'admin' });
-  const oak = S.createSchool(boss, { name: `Verify Oak ${k}` }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+  const boss = await createUser({ username: `CoVerify${k}`, password: 'secret123', role: 'admin' });
+  const oak = (await S.createSchool(boss, { name: `Verify Oak ${k}` })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
   return boss;
 }
 const say = (who, page, text, extra = {}) => as(who)('/api/companion/chat', { body: { page, text, ...extra } });
 const chatOf = async who => (await as(who)('/api/companion/chat')).json.chat;
-const reset = async who => { await C.allSettled(); CO.reset(who); };
+const reset = async who => { await C.allSettled(); await CO.reset(who); };
 const toolResults = calls => calls.flatMap(p => (Array.isArray(p.messages.at(-1).content) ? p.messages.at(-1).content.filter(c => c.type === 'tool_result').map(c => JSON.parse(c.content)) : []));
 
 /** The stand-in: each round is a page tool call ({ tool, input }) or, after a tool, words made from what the tool
@@ -67,17 +67,17 @@ const SQUARE = { kind: 'rectangle', data: { AB: 5, BC: 5, square: true, unit: 'c
 const area = (AB, BC) => ({ kind: 'rectangle', data: { AB, BC, unit: 'cm' }, question: 'What is the area of the rectangle?', answerType: 'number', answerKey: 'area' });
 
 test('the owner\'s flow: replacing question 1 ("What is the area of the rectangle?") with a name-the-shape multiple-choice question lands, options kept, though its figure needed repairing', async () => {
-  const boss = teacher();
+  const boss = await teacher();
   // The test as the owner had it: eight questions, question 1 the area question the first repair left.
-  const id = F.createWorksheet(boss, { purpose: 'test', title: 'Shapes', items: [area(6, 4), ...Array.from({ length: 7 }, (_, i) => area(i + 2, 3))] }).id;
-  const q1 = F.itemsOf(id)[0].id;
+  const id = (await F.createWorksheet(boss, { purpose: 'test', title: 'Shapes', items: [area(6, 4), ...Array.from({ length: 7 }, (_, i) => area(i + 2, 3))] })).id;
+  const q1 = (await F.itemsOf(id))[0].id;
   const calls = standIn([{ input: { edits: [{ op: 'replace', n: 1, item: SQUARE }] } }], grounded);
   try {
     const r = await say(boss, { type: 'figures-sheet', sheetId: id }, 'The first question isn\'t multiple choice');
     assert.equal(r.status, 200, JSON.stringify(r.json));
     await C.allSettled();
     // On the worksheet (what the page shows): question 1 is the name-the-shape question, multiple choice, its options kept.
-    const it = F.itemsOf(id)[0];
+    const it = (await F.itemsOf(id))[0];
     assert.equal(it.id, q1, 'the same question, replaced in place');
     assert.equal(it.question, 'What is the name of this shape?');
     assert.equal(it.answerType, 'choice');
@@ -109,13 +109,13 @@ test('the owner\'s flow: replacing question 1 ("What is the area of the rectangl
 });
 
 test('the first draft of the owner\'s test keeps the name-the-shape question as asked (no swap for an area question)', async () => {
-  const boss = teacher();
-  const id = F.createWorksheet(boss, { purpose: 'test' }).id;
+  const boss = await teacher();
+  const id = (await F.createWorksheet(boss, { purpose: 'test' })).id;
   const calls = standIn([{ input: { title: 'Name the shapes', edits: [SQUARE, ...Array.from({ length: 7 }, (_, i) => area(i + 2, 3))].map(item => ({ op: 'add', item })) } }], grounded);
   try {
     await say(boss, { type: 'figures-sheet', sheetId: id }, 'a multiple choice test asking students to name different shapes');
     await C.allSettled();
-    const items = F.itemsOf(id);
+    const items = await F.itemsOf(id);
     assert.equal(items.length, 8);
     assert.equal(items[0].question, 'What is the name of this shape?');
     assert.equal(items[0].answerType, 'choice');
@@ -130,16 +130,16 @@ test('the first draft of the owner\'s test keeps the name-the-shape question as 
 });
 
 test('an edit that cannot land is reported truthfully: the AI is told it did not change and why, the card says so with Try again, and nothing is called changed', async () => {
-  const boss = teacher();
-  const id = F.createWorksheet(boss, { purpose: 'test', items: [area(6, 4), area(3, 3)] }).id;
-  const before = JSON.stringify(F.itemsOf(id));
+  const boss = await teacher();
+  const id = (await F.createWorksheet(boss, { purpose: 'test', items: [area(6, 4), area(3, 3)] })).id;
+  const before = JSON.stringify(await F.itemsOf(id));
   // A multiple-choice question on a triangle that cannot exist (sides 1, 2 and 10): not swapped for a number question.
   const bad = { kind: 'triangle', data: { AB: 1, BC: 2, CA: 10 }, question: 'What kind of triangle is this?', answerType: 'choice', choices: ['Right', 'Equilateral', 'Isosceles'], correct: 0 };
   const calls = standIn([{ input: { edits: [{ op: 'replace', n: 1, item: bad }] } }], grounded);
   try {
     await say(boss, { type: 'figures-sheet', sheetId: id }, 'make question 1 a multiple choice triangle question');
     await C.allSettled();
-    assert.equal(JSON.stringify(F.itemsOf(id)), before, 'the worksheet is as it was');
+    assert.equal(JSON.stringify(await F.itemsOf(id)), before, 'the worksheet is as it was');
     const [res] = toolResults(calls);
     assert.equal(res.applied, false);
     assert.deepEqual(res.landed, []);
@@ -156,8 +156,8 @@ test('an edit that cannot land is reported truthfully: the AI is told it did not
 });
 
 test('a second try in the same answer: the rejected edit, then the fixed one; one change, one Undo, the card shows only what is true', async () => {
-  const boss = teacher();
-  const id = F.createWorksheet(boss, { purpose: 'test', items: [area(6, 4), area(3, 3)] }).id;
+  const boss = await teacher();
+  const id = (await F.createWorksheet(boss, { purpose: 'test', items: [area(6, 4), area(3, 3)] })).id;
   const bad = { ...SQUARE, data: { AB: 1, BC: 2, CA: 10 }, kind: 'triangle' };
   const calls = standIn([{ input: { edits: [{ op: 'replace', n: 1, item: bad }] } }, { input: { edits: [{ op: 'replace', n: 1, item: SQUARE }] } }], grounded);
   try {
@@ -165,7 +165,7 @@ test('a second try in the same answer: the rejected edit, then the fixed one; on
     await C.allSettled();
     const [r1, r2] = toolResults(calls);
     assert.equal(r1.applied, false); assert.equal(r2.applied, true);
-    assert.equal(F.itemsOf(id)[0].answerType, 'choice');
+    assert.equal((await F.itemsOf(id))[0].answerType, 'choice');
     const last = (await chatOf(boss)).turns.at(-1);
     assert.deepEqual(last.change.changed, [1]);
     assert.equal(last.verify.ok, true, 'the first try\'s miss is no longer news');
@@ -174,9 +174,9 @@ test('a second try in the same answer: the rejected edit, then the fixed one; on
 });
 
 test('a write that lands other than the AI was told (the question deleted by hand while Oomba was answering): the reply is corrected and the card says what did not land', async () => {
-  const boss = teacher();
-  const id = F.createWorksheet(boss, { purpose: 'test', items: [area(6, 4), area(3, 3), area(4, 2)] }).id;
-  const q1 = F.itemsOf(id)[0].id;
+  const boss = await teacher();
+  const id = (await F.createWorksheet(boss, { purpose: 'test', items: [area(6, 4), area(3, 3), area(4, 2)] })).id;
+  const q1 = (await F.itemsOf(id))[0].id;
   let release; const gate = new Promise(r => { release = r; });
   const calls = [];
   CO.hooks.create = async params => {
@@ -190,20 +190,20 @@ test('a write that lands other than the AI was told (the question deleted by han
   try {
     await say(boss, { type: 'figures-sheet', sheetId: id }, 'make question 1 ask which shape it is');
     while (calls.length < 2) await new Promise(r => setTimeout(r, 10));
-    assert.ok(F.deleteItem(boss, id, q1).ok, 'the teacher deletes question 1 by hand meanwhile');
+    assert.ok((await F.deleteItem(boss, id, q1)).ok, 'the teacher deletes question 1 by hand meanwhile');
     release(); await C.allSettled();
     const last = (await chatOf(boss)).turns.at(-1);
     assert.match(last.text, /^Done: question 1 is now/, 'what the AI was told');
     assert.match(last.text, /Nothing changed after all: the page changed while I was working\. Please try again\.$/, 'the app\'s own correction');
     assert.equal(last.change, undefined);
     assert.deepEqual(last.verify.notLanded, [{ code: 'meanwhile', n: 1 }]);
-    assert.equal(F.itemsOf(id).length, 2);
+    assert.equal((await F.itemsOf(id)).length, 2);
   } finally { await reset(boss); }
 });
 
 test('Change undone. only after the teacher\'s Undo', async () => {
-  const boss = teacher();
-  const id = F.createWorksheet(boss, { purpose: 'test', items: [area(6, 4)] }).id;
+  const boss = await teacher();
+  const id = (await F.createWorksheet(boss, { purpose: 'test', items: [area(6, 4)] })).id;
   standIn([{ input: { edits: [{ op: 'replace', n: 1, item: SQUARE }] } }], grounded);
   try {
     await say(boss, { type: 'figures-sheet', sheetId: id }, 'question 1 should ask which shape it is'); await C.allSettled();
@@ -213,12 +213,12 @@ test('Change undone. only after the teacher\'s Undo', async () => {
     assert.equal(u.status, 200);
     last = u.json.chat.turns.at(-1);
     assert.equal(last.change.undone, true); assert.equal(last.change.by, 'teacher');
-    assert.equal(F.itemsOf(id)[0].question, 'What is the area of the rectangle?');
+    assert.equal((await F.itemsOf(id))[0].question, 'What is the area of the rectangle?');
   } finally { await reset(boss); }
 });
 
 test('Manipulatives changeBoard: the result is the board read back, with what the checks left out; a board that cannot be built says nothing changed', async () => {
-  const boss = teacher();
+  const boss = await teacher();
   const page = { type: 'manip', tool: 'clock' };
   const board = { tool: 'clock', boardId: null, title: '', state: {} };
   const calls = standIn([{ tool: 'changeBoard', input: { title: 'Quarter hours', steps: ['Read each clock.'], items: [{ time: '3:15' }, { time: '3:15' }, { time: '99:99' }, { time: '4:45' }] } }],
@@ -236,7 +236,7 @@ test('Manipulatives changeBoard: the result is the board read back, with what th
     assert.equal(last.note.manip.dropped, 1); assert.equal(res.notLanded[0].items, 1);
     assert.equal(last.verify.ok, false); assert.deepEqual(last.verify.notLanded, [{ code: 'filtered', count: 1 }]); assert.match(last.text, /1 left out/);
     // Nothing the tool can build: nothing changed, and the card says so.
-    CO.reset(boss);
+    await CO.reset(boss);
     const calls2 = standIn([{ tool: 'changeBoard', input: { title: 'x', items: [{ nonsense: true }] } }], r => (r && r.applied ? 'Done!' : 'Nothing changed on the board.'));
     await say(boss, page, 'make it something odd', { board }); await C.allSettled();
     const [res2] = toolResults(calls2);
@@ -248,11 +248,11 @@ test('Manipulatives changeBoard: the result is the board read back, with what th
   } finally { await reset(boss); }
 });
 
-test('verify-change: dryRun keeps nothing, kept() says what landed after filtering, correction() only when the write differs', () => {
-  const boss = teacher();
-  const id = F.createWorksheet(boss, { items: [area(6, 4)] }).id;
-  const seen = VC.dryRun(() => { F.deleteItem(boss, id, F.itemsOf(id)[0].id); return F.itemsOf(id).length; });
-  assert.equal(seen, 0); assert.equal(F.itemsOf(id).length, 1, 'rolled back');
+test('verify-change: dryRun keeps nothing, kept() says what landed after filtering, correction() only when the write differs', async () => {
+  const boss = await teacher();
+  const id = (await F.createWorksheet(boss, { items: [area(6, 4)] })).id;
+  const seen = await VC.dryRunAsync(async () => { await F.deleteItem(boss, id, (await F.itemsOf(id))[0].id); return (await F.itemsOf(id)).length; });
+  assert.equal(seen, 0); assert.equal((await F.itemsOf(id)).length, 1, 'rolled back');
   assert.equal(VC.kept({ asked: 15, kept: 12, removed: { 'removed by the filter': 3 }, noun: 'words' }).text, '12 of 15 words kept, 3 removed by the filter');
   assert.equal(VC.kept({ asked: 5, kept: 5, noun: 'words' }).text, '5 words kept');
   assert.equal(VC.kept({ asked: 4, kept: 0 }).nothing, true);
@@ -280,15 +280,15 @@ test('a dashboard change applied after a widget was removed by hand: the card sa
   const D = await import('../../server/services/dash.js');
   const { tFor } = await import('../../server/i18n/index.js');
   const { getUser } = await import('../../server/auth.js');
-  const boss = teacher();
-  const oak = S.schoolsOf(boss.id)[0];
-  const cls = S.createClass(boss, oak.id, { name: 'Verify 3B', teacherId: boss.id }).class;
-  const l = D.ensureLayouts(getUser(boss.id), cls, tFor('en'))[0];
+  const boss = await teacher();
+  const oak = (await S.schoolsOf(boss.id))[0];
+  const cls = (await S.createClass(boss, oak.id, { name: 'Verify 3B', teacherId: boss.id })).class;
+  const l = (await D.ensureLayouts(await getUser(boss.id), cls, tFor('en')))[0];
   const w = l.widgets[0];
   // Planned on a card: change that widget and add a timer. Then the teacher removes the widget by hand before Apply.
   const p = { classId: cls.id, layoutId: l.id, lines: [], ops: [{ op: 'set', id: w.id, type: w.type, settings: {} }, { op: 'add', type: 'timer', settings: {} }] };
-  D.updateLayout(getUser(boss.id), cls, l.id, { widgets: l.widgets.filter(x => x.id !== w.id) });
-  const a = CO.applyProposal(getUser(boss.id), p);
+  await D.updateLayout(await getUser(boss.id), cls, l.id, { widgets: l.widgets.filter(x => x.id !== w.id) });
+  const a = await CO.applyProposal(await getUser(boss.id), p);
   assert.equal(a.verify.ok, false);
   assert.equal(a.verify.landed, 1, 'only the timer landed');
   assert.deepEqual(a.verify.notLanded, [{ code: 'meanwhile', count: 1 }]);

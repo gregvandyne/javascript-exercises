@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -37,44 +37,46 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { CO.hooks.create = null; server.close(); });
 test.beforeEach(() => RL._reset());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body } = {}) => {
-  const headers = who ? { cookie: cookieFor(who.id) } : {};
+  const headers = who ? { cookie: await cookieFor(who.id) } : {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json };
 };
 
-const boss = createUser({ username: 'HpBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Plan Oak' }).school;
-const staff = name => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
-const rivera = staff('Ms Rivera'), other = staff('Mr Other');
-for (const u of [rivera, other]) TOOLS.givePlan(u.id);
+const boss = await createUser({ username: 'HpBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Plan Oak' })).school;
+const staff = async name => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' })).user.id);
+const rivera = await staff('Ms Rivera'), other = await staff('Mr Other');
+for (const u of [rivera, other]) await TOOLS.givePlan(u.id);
 config.homeroom = true; config.homeroomUsers = [rivera, other].map(u => u.username.toLowerCase());
-const A = S.createClass(boss, oak.id, { name: 'Room 7A', grade: '4', teacherId: rivera.id }).class;
-const B = S.createClass(boss, oak.id, { name: 'Room 7B', grade: '4', teacherId: rivera.id }).class;
-const kidIn = (c, n) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-const kids = ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Dev Rao'].map(n => kidIn(A, n));
-const eli = kidIn(B, 'Eli Moss');
+const A = (await S.createClass(boss, oak.id, { name: 'Room 7A', grade: '4', teacherId: rivera.id })).class;
+const B = (await S.createClass(boss, oak.id, { name: 'Room 7B', grade: '4', teacherId: rivera.id })).class;
+const kidIn = async (c, n) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+const kids = await Promise.all(
+  ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Dev Rao'].map(async n => await kidIn(A, n))
+);
+const eli = await kidIn(B, 'Eli Moss');
 const NAMES = /Ava|Stone|Ben\b|Hill|Cleo|Park|Dev\b|Rao|Eli\b|Moss/;
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug) {
-  const g = games.createGame(official.id, { title });
-  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 200 - title.length, g.id);
-  return games.getGame(g.id);
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug) {
+  const g = await games.createGame(official.id, { title });
+  const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 200 - title.length, g.id);
+  return await games.getGame(g.id);
 }
-const pizza = made('Fraction Pizza', 'fraction-pizza-hp');
-const sudoku = made('Sudoku Garden', 'sudoku-garden-hp');
-const ladder = made('Word Ladder', 'word-ladder-hp');
-made('Arithmetic Lab', 'arithmetic-lab');
-const warmup = HL.saveLesson(rivera, { slug: 'arithmetic-lab', title: 'Fractions warm-up', base: M.defaults('arithmetic-lab', 5), versions: [] }).lesson;
+const pizza = await made('Fraction Pizza', 'fraction-pizza-hp');
+const sudoku = await made('Sudoku Garden', 'sudoku-garden-hp');
+const ladder = await made('Word Ladder', 'word-ladder-hp');
+await made('Arithmetic Lab', 'arithmetic-lab');
+const warmup = (await HL.saveLesson(rivera, { slug: 'arithmetic-lab', title: 'Fractions warm-up', base: M.defaults('arithmetic-lab', 5), versions: [] })).lesson;
 // Groups in A: Stretch (Ava, Ben), Building (Cleo); Dev in none. B: Eli in Stretch.
-const [stretch, onTrack, building] = H.roomOf(A.id).groups;
-assert.ok(H.saveGroups(rivera, A, { groups: H.roomOf(A.id).groups, members: { [kids[0].id]: stretch.id, [kids[1].id]: stretch.id, [kids[2].id]: building.id } }).ok);
-const bGroups = H.roomOf(B.id).groups;
-assert.ok(H.saveGroups(rivera, B, { groups: bGroups, members: { [eli.id]: bGroups[0].id } }).ok);
+const [stretch, onTrack, building] = (await H.roomOf(A.id)).groups;
+assert.ok((await H.saveGroups(rivera, A, { groups: (await H.roomOf(A.id)).groups, members: { [kids[0].id]: stretch.id, [kids[1].id]: stretch.id, [kids[2].id]: building.id } })).ok);
+const bGroups = (await H.roomOf(B.id)).groups;
+assert.ok((await H.saveGroups(rivera, B, { groups: bGroups, members: { [eli.id]: bGroups[0].id } })).ok);
 const page = c => ({ type: 'homeroom', classId: c.id });
 
 /** The stand-in AI: script(params, i) -> a response, or a plain text answer. */
@@ -94,7 +96,7 @@ const chatOf = async who => (await as(who)('/api/companion/chat')).json.chat;
 const lastBot = async who => (await chatOf(who)).turns.filter(x => x.role === 'oomba').at(-1);
 const act = (who, turnId, a, value) => as(who)('/api/companion/chat/act', { body: { turnId, act: a, ...(value !== undefined ? { value } : {}) } });
 const resultOf = (calls, i) => JSON.parse(calls[i].messages.at(-1).content.find(c => c.type === 'tool_result').content);
-const reset = c => q.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", c.id);
+const reset = async c => await qa.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", c.id);
 
 test('the timer: Now and its countdown, Next, Time\'s up that never moves on by itself, +5 min, running behind', () => {
   const parts = [{ kind: 'slides', minutes: 8 }, { kind: 'work', minutes: 20 }, { kind: 'break', minutes: 3 }, { kind: 'exit', minutes: 5 }];
@@ -118,8 +120,8 @@ test('the timer: Now and its countdown, Next, Time\'s up that never moves on by 
   assert.equal(x.done, true); assert.equal(x.part, null); assert.equal(x.usedMin, 40); assert.equal(x.behindMin, 4);
 });
 
-test('what the AI sends is checked: kinds, minutes and the total clamped, only real games, lessons and groups, titles without names', () => {
-  const r = HP.cleanPlan(rivera, A, {
+test('what the AI sends is checked: kinds, minutes and the total clamped, only real games, lessons and groups, titles without names', async () => {
+  const r = await HP.cleanPlan(rivera, A, {
     name: 'Fractions day', topic: 'fractions',
     parts: [
       { kind: 'slides', minutes: 90, title: 'Fractions with Ava' },
@@ -141,16 +143,16 @@ test('what the AI sends is checked: kinds, minutes and the total clamped, only r
   const codes = r.notes.map(n => n.k);
   for (const k of ['minutes', 'kind', 'group', 'pick', 'title', 'total']) assert.ok(codes.includes(k), `noted: ${k}`);
   // every group the same game: one handout for the whole class
-  const same = HP.cleanPlan(rivera, A, { parts: [{ kind: 'work', minutes: 15, groups: [{ group: 'Stretch', gameId: pizza.slug }, { group: 'On track', gameId: pizza.id }, { group: 'Building', gameId: pizza.id }] }] }).plan;
+  const same = (await HP.cleanPlan(rivera, A, { parts: [{ kind: 'work', minutes: 15, groups: [{ group: 'Stretch', gameId: pizza.slug }, { group: 'On track', gameId: pizza.id }, { group: 'Building', gameId: pizza.id }] }] })).plan;
   assert.deepEqual(same.parts[0].versions, [{ group: '', pick: { type: 'game', id: pizza.id } }], 'by slug or id; merged');
   // a lesson the builder makes: only Arithmetic Lab and Algebra Builder, with a known op
-  const mk = HP.cleanPlan(rivera, A, { parts: [{ kind: 'work', minutes: 15, make: { slug: 'arithmetic-lab', op: 'multiply', title: 'Times tables' } }, { kind: 'exit', minutes: 5, make: { slug: 'crossword' } }] }).plan;
+  const mk = (await HP.cleanPlan(rivera, A, { parts: [{ kind: 'work', minutes: 15, make: { slug: 'arithmetic-lab', op: 'multiply', title: 'Times tables' } }, { kind: 'exit', minutes: 5, make: { slug: 'crossword' } }] })).plan;
   assert.deepEqual(mk.parts[0].versions[0].pick, { type: 'make', slug: 'arithmetic-lab', op: 'multiply', title: 'Times tables' });
   assert.deepEqual(mk.parts[1].versions, []);
 });
 
 test('in the chat: Oomba drafts a card; the AI sees groups and titles, never a student; Use this plan puts the handouts on desks per group; the pill runs it', async () => {
-  reset(A);
+  await reset(A);
   const calls = standIn((p, i) => (i === 0 ? toolUse('getPageContext', {}) : i === 1 ? toolUse('draftDayPlan', {
     name: 'Fractions day', topic: 'fractions',
     parts: [{ kind: 'slides', minutes: 10, title: 'What is a fraction?' },
@@ -181,7 +183,7 @@ test('in the chat: Oomba drafts a card; the AI sees groups and titles, never a s
   assert.deepEqual(card.parts[1].give.map(g => [g.who, g.what]), [['Everyone else', 'Sudoku Garden'], ['Stretch', 'Fraction Pizza'], ['Building', 'Fractions warm-up']]);
   assert.deepEqual(card.copy.map(c => c.name), ['Room 7B']);
   assert.equal((await as(rivera)(`/api/homeroom/${A.id}/plan`)).json.plan, null, 'nothing is today\'s plan before Use this plan');
-  assert.equal(HO.boardView(A).handouts.length, 0, 'nothing on desks yet');
+  assert.equal((await HO.boardView(A)).handouts.length, 0, 'nothing on desks yet');
 
   // Use this plan: per group (Stretch: pizza, Building: the lesson), everyone else (On track and Dev, no group) Sudoku
   // desk by desk, and the exit check's game for the whole class
@@ -189,28 +191,28 @@ test('in the chat: Oomba drafts a card; the AI sees groups and titles, never a s
   assert.equal(used.status, 200, used.text);
   assert.equal(used.json.plan.state, 'ready'); assert.equal(used.json.classId, A.id);
   assert.match(used.json.toast, /handouts are on desks/);
-  const desk = k => HO.deskView(A, k).map(x => x.title).sort();
-  assert.deepEqual(desk(kids[0]), ['Fraction Pizza', 'Word Ladder']);
-  assert.deepEqual(desk(kids[1]), ['Fraction Pizza', 'Word Ladder']);
-  assert.deepEqual(desk(kids[2]), ['Fractions warm-up', 'Word Ladder']);
-  assert.deepEqual(desk(kids[3]), ['Sudoku Garden', 'Word Ladder']);
-  const ladderHo = HO.boardView(A).handouts.find(h => h.title === 'Word Ladder');
+  const desk = async k => (await HO.deskView(A, k)).map(x => x.title).sort();
+  assert.deepEqual(await desk(kids[0]), ['Fraction Pizza', 'Word Ladder']);
+  assert.deepEqual(await desk(kids[1]), ['Fraction Pizza', 'Word Ladder']);
+  assert.deepEqual(await desk(kids[2]), ['Fractions warm-up', 'Word Ladder']);
+  assert.deepEqual(await desk(kids[3]), ['Sudoku Garden', 'Word Ladder']);
+  const ladderHo = (await HO.boardView(A)).handouts.find(h => h.title === 'Word Ladder');
   assert.equal(ladderHo.target, 'all'); assert.equal(ladderHo.students, 4);
-  assert.equal(HO.boardView(A).handouts.find(h => h.title === 'Fraction Pizza').target, 'group');
-  assert.equal(HO.boardView(A).handouts.find(h => h.title === 'Fraction Pizza').instructions, 'Two rounds, then check with a partner.');
+  assert.equal((await HO.boardView(A)).handouts.find(h => h.title === 'Fraction Pizza').target, 'group');
+  assert.equal((await HO.boardView(A)).handouts.find(h => h.title === 'Fraction Pizza').instructions, 'Two rounds, then check with a partner.');
   // the card follows; the same card can't put them on desks twice
   assert.equal((await lastBot(rivera)).note.plan.state, 'ready');
-  const n0 = HO.boardView(A).handouts.length;
+  const n0 = (await HO.boardView(A)).handouts.length;
   assert.equal((await act(rivera, bot.id, 'planUse')).status, 200);
-  assert.equal(HO.boardView(A).handouts.length, n0, 'used once');
+  assert.equal((await HO.boardView(A)).handouts.length, n0, 'used once');
 
   // Start plan from the card; the pill's view is the server's
   const st = await act(rivera, bot.id, 'planStart');
   assert.equal(st.json.plan.state, 'running'); assert.equal(st.json.plan.run.idx, 0);
-  const t0 = HP.todayOf(A).run.startedAt;
-  let v = HP.teacherView(A, t0 + 25 * MIN);
+  const t0 = (await HP.todayOf(A)).run.startedAt;
+  let v = await HP.teacherView(A, t0 + 25 * MIN);
   assert.equal(v.run.idx, 0, 'Time\'s up never moves on by itself'); assert.equal(v.timesUp, true); assert.equal(v.behindMin, 15);
-  assert.equal(HP.teacherView(A, t0 + 60 * MIN).run.idx, 0, 'not even an hour later');
+  assert.equal((await HP.teacherView(A, t0 + 60 * MIN)).run.idx, 0, 'not even an hour later');
   // +5 and Next through the route
   const more = await as(rivera)(`/api/homeroom/${A.id}/plan`, { body: { action: 'more' } });
   assert.equal(more.json.plan.run.extra, 5 * MIN);
@@ -218,7 +220,7 @@ test('in the chat: Oomba drafts a card; the AI sees groups and titles, never a s
   assert.equal(nx.json.plan.run.idx, 1); assert.equal(nx.json.plan.run.extra, 0, '+5 was for that part only');
   // a student finishes the exit game; the summary counts it
   const exitCl = ladderHo.id;
-  q.run("INSERT INTO step_progress(class_lesson_id, user_id, step_id, status, seconds, started_at, done_at, updated_at) VALUES (?,?,?,'done',200,?,?,?)", exitCl, kids[0].id, L.steps(L.getClassLesson(exitCl).lesson_id)[0].id, Date.now(), Date.now(), Date.now());
+  await qa.run("INSERT INTO step_progress(class_lesson_id, user_id, step_id, status, seconds, started_at, done_at, updated_at) VALUES (?,?,?,'done',200,?,?,?)", exitCl, kids[0].id, (await L.steps((await L.getClassLesson(exitCl)).lesson_id))[0].id, Date.now(), Date.now(), Date.now());
   const fin = await as(rivera)(`/api/homeroom/${A.id}/plan`, { body: { action: 'finish' } });
   assert.equal(fin.status, 200, fin.text);
   const s = fin.json.summary;
@@ -229,40 +231,40 @@ test('in the chat: Oomba drafts a card; the AI sees groups and titles, never a s
   assert.equal(s.homework, 7);
   assert.doesNotMatch(JSON.stringify(s), NAMES);
   for (const k of kids) assert.ok(!JSON.stringify(s).includes(k.id), 'no student in the summary');
-  assert.equal(HO.boardView(A).handouts.length, n0, 'unfinished handouts stay on desks (homework)');
+  assert.equal((await HO.boardView(A)).handouts.length, n0, 'unfinished handouts stay on desks (homework)');
   assert.equal(fin.json.plan.state, 'finished');
   assert.equal((await as(rivera)(`/api/homeroom/${A.id}/plan`, { body: { action: 'next' } })).status, 400, 'nothing runs after Finish class');
 });
 
-test('Start, +5, Next and Finish: only while it runs; Next past the last part waits for Finish class', () => {
-  reset(A);
-  const plan = HP.cleanPlan(rivera, A, { parts: [{ kind: 'slides', minutes: 5 }, { kind: 'break', minutes: 2 }] }).plan;
-  assert.ok(HP.usePlan(rivera, A, plan).ok);
-  assert.equal(HP.runAction(rivera, A, 'more').code, 'notRunning');
-  assert.equal(HP.runAction(rivera, A, 'finish').code, 'notRunning');
+test('Start, +5, Next and Finish: only while it runs; Next past the last part waits for Finish class', async () => {
+  await reset(A);
+  const plan = (await HP.cleanPlan(rivera, A, { parts: [{ kind: 'slides', minutes: 5 }, { kind: 'break', minutes: 2 }] })).plan;
+  assert.ok((await HP.usePlan(rivera, A, plan)).ok);
+  assert.equal((await HP.runAction(rivera, A, 'more')).code, 'notRunning');
+  assert.equal((await HP.runAction(rivera, A, 'finish')).code, 'notRunning');
   const t = Date.now();
-  assert.ok(HP.runAction(rivera, A, 'start', t).ok);
-  for (let k = 0; k < 20; k++) assert.equal(HP.runAction(rivera, A, 'more', t + 1000).ok, true);
-  assert.equal(HP.todayOf(A).run.extra, 60 * MIN, '+5 at most an hour on one part');
-  assert.ok(HP.runAction(rivera, A, 'next', t + 6 * MIN).ok);
-  assert.ok(HP.runAction(rivera, A, 'next', t + 9 * MIN).ok);
-  const v = HP.teacherView(A, t + 10 * MIN);
+  assert.ok((await HP.runAction(rivera, A, 'start', t)).ok);
+  for (let k = 0; k < 20; k++) assert.equal((await HP.runAction(rivera, A, 'more', t + 1000)).ok, true);
+  assert.equal((await HP.todayOf(A)).run.extra, 60 * MIN, '+5 at most an hour on one part');
+  assert.ok((await HP.runAction(rivera, A, 'next', t + 6 * MIN)).ok);
+  assert.ok((await HP.runAction(rivera, A, 'next', t + 9 * MIN)).ok);
+  const v = await HP.teacherView(A, t + 10 * MIN);
   assert.equal(v.state, 'done'); assert.equal(v.run.done, true);
-  assert.equal(HP.runAction(rivera, A, 'next', t + 10 * MIN).code, 'notRunning');
-  const f = HP.runAction(rivera, A, 'finish', t + 11 * MIN);
+  assert.equal((await HP.runAction(rivera, A, 'next', t + 10 * MIN)).code, 'notRunning');
+  const f = await HP.runAction(rivera, A, 'finish', t + 11 * MIN);
   assert.deepEqual(f.summary.parts.map(x => [x.used, x.done]), [[6, true], [3, true]]);
   assert.equal(f.summary.used, 11); assert.equal(f.summary.planned, 7);
   // another plan can't be used while one runs
-  reset(A);
-  assert.ok(HP.usePlan(rivera, A, HP.cleanPlan(rivera, A, { parts: [{ kind: 'slides', minutes: 5 }] }).plan).ok);
-  HP.runAction(rivera, A, 'start');
-  assert.equal(HP.usePlan(rivera, A, HP.cleanPlan(rivera, A, { parts: [{ kind: 'break', minutes: 5 }] }).plan).code, 'planRunning');
-  assert.ok(HP.runAction(rivera, A, 'clear').ok);
-  assert.equal(HP.teacherView(A), null);
+  await reset(A);
+  assert.ok((await HP.usePlan(rivera, A, (await HP.cleanPlan(rivera, A, { parts: [{ kind: 'slides', minutes: 5 }] })).plan)).ok);
+  await HP.runAction(rivera, A, 'start');
+  assert.equal((await HP.usePlan(rivera, A, (await HP.cleanPlan(rivera, A, { parts: [{ kind: 'break', minutes: 5 }] })).plan)).code, 'planRunning');
+  assert.ok((await HP.runAction(rivera, A, 'clear')).ok);
+  assert.equal(await HP.teacherView(A), null);
 });
 
 test('without the AI: a starting plan from the teacher\'s own lessons, then "make work time 25 minutes", "swap the brain break"', async () => {
-  reset(A);
+  await reset(A);
   CO.hooks.create = null;   // no key, no stand-in: the AI is resting
   await say(rivera, 'Plan today on fractions', page(A));
   let bot = await lastBot(rivera);
@@ -286,7 +288,7 @@ test('without the AI: a starting plan from the teacher\'s own lessons, then "mak
 });
 
 test('saved plans: Save plan names it, "use my Fractions day plan again", Saved plans, Copy to another class (groups by name), a lesson the builder makes', async () => {
-  reset(A); reset(B);
+  await reset(A); await reset(B);
   standIn((p, i) => (i === 0 ? toolUse('draftDayPlan', { name: 'Fractions day', parts: [{ kind: 'slides', minutes: 5 }, { kind: 'work', minutes: 15, groups: [{ group: 'Stretch', gameId: pizza.id }, { group: 'Building', gameId: sudoku.id }] }, { kind: 'exit', minutes: 5, make: { slug: 'arithmetic-lab', op: 'multiply', title: 'Times check' } }] }) : 'Drafted.'));
   await say(rivera, 'Plan a fractions day', page(A));
   const bot = await lastBot(rivera);
@@ -294,11 +296,11 @@ test('saved plans: Save plan names it, "use my Fractions day plan again", Saved 
   const sv = await act(rivera, bot.id, 'planSave', 'Fractions day');
   assert.equal(sv.status, 200, sv.text);
   assert.equal((await lastBot(rivera)).note.plan.savedAs.name, 'Fractions day');
-  assert.equal(HP.listSaved(rivera).length, 1);
+  assert.equal((await HP.listSaved(rivera)).length, 1);
   assert.equal((await act(rivera, bot.id, 'planSave', '  fractions day ')).status, 200);
-  assert.equal(HP.listSaved(rivera).length, 1, 'the same name (any case) replaces it');
+  assert.equal((await HP.listSaved(rivera)).length, 1, 'the same name (any case) replaces it');
   assert.equal((await act(rivera, bot.id, 'planSave', 'Fractions day')).status, 200);
-  const saved = q.get('SELECT parts FROM homeroom_day_plans WHERE owner_id=?', rivera.id).parts;
+  const saved = (await qa.get('SELECT parts FROM homeroom_day_plans WHERE owner_id=?', rivera.id)).parts;
   assert.match(saved, /"group":"k:stretch"/, 'groups kept by their identity, never a student');
   assert.doesNotMatch(saved, NAMES);
 
@@ -316,7 +318,7 @@ test('saved plans: Save plan names it, "use my Fractions day plan again", Saved 
   card = (await lastBot(rivera)).note.plan;
   assert.equal(card.from.name, 'Fractions day');
   // Saved plans on the card: a new card from it
-  const pick = await act(rivera, (await lastBot(rivera)).id, 'planPick', HP.listSaved(rivera)[0].id);
+  const pick = await act(rivera, (await lastBot(rivera)).id, 'planPick', (await HP.listSaved(rivera))[0].id);
   assert.equal(pick.status, 200, pick.text);
 
   // Copy to Room 7B: Stretch found there by name (Eli), Building too (no students: skipped when handing out)
@@ -327,29 +329,29 @@ test('saved plans: Save plan names it, "use my Fractions day plan again", Saved 
   assert.match(bBot.text, /Room 7B/);
   assert.deepEqual(bBot.note.plan.parts[1].give.map(g => g.who), ['Stretch', 'Building']);
   assert.equal((await act(rivera, bot.id, 'planCopy', A.id)).status, 404, 'not to the same class');
-  const otherCls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: other.id }).class;
+  const otherCls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: other.id })).class;
   assert.equal((await act(rivera, bot.id, 'planCopy', otherCls.id)).status, 404, 'only the teacher\'s own classes');
   // used in 7B: Eli gets the pizza game; the exit check is a new Arithmetic Lab lesson made by the builder's own model
   const u = await act(rivera, bBot.id, 'planUse');
   assert.equal(u.status, 200, u.text);
-  assert.deepEqual(HO.deskView(B, eli).map(x => x.title).sort(), ['Fraction Pizza', 'Times check']);
-  const ml = HL.listMine(rivera).find(l => l.title === 'Times check');
+  assert.deepEqual((await HO.deskView(B, eli)).map(x => x.title).sort(), ['Fraction Pizza', 'Times check']);
+  const ml = (await HL.listMine(rivera)).find(l => l.title === 'Times check');
   assert.ok(ml, 'a real lesson of the teacher\'s'); assert.equal(ml.base.op, 'multiply');
   assert.deepEqual(ml.versions.map(v => v.label), ['Stretch', 'On track', 'Building'], 'a version per group');
-  assert.equal(HP.todayOf(B).parts[2].versions[0].pick.type, 'lesson', 'the plan now names that lesson');
-  assert.equal(HP.todayOf(A), null, 'Room 7A is untouched');
+  assert.equal((await HP.todayOf(B)).parts[2].versions[0].pick.type, 'lesson', 'the plan now names that lesson');
+  assert.equal(await HP.todayOf(A), null, 'Room 7A is untouched');
 });
 
 test('who: only the class\'s teachers; the projector and desks get part names and the timer, never a name or a group', async () => {
-  reset(A);
-  const plan = HP.cleanPlan(rivera, A, { parts: [{ kind: 'work', minutes: 10, title: 'Pizza fractions', groups: [{ group: 'Stretch', gameId: pizza.id }, { group: 'Building', gameId: sudoku.id }] }, { kind: 'exit', minutes: 5 }] }).plan;
-  assert.ok(HP.usePlan(rivera, A, plan).ok);
+  await reset(A);
+  const plan = (await HP.cleanPlan(rivera, A, { parts: [{ kind: 'work', minutes: 10, title: 'Pizza fractions', groups: [{ group: 'Stretch', gameId: pizza.id }, { group: 'Building', gameId: sudoku.id }] }, { kind: 'exit', minutes: 5 }] })).plan;
+  assert.ok((await HP.usePlan(rivera, A, plan)).ok);
   for (const who of [other, kids[0], null]) {
     assert.equal((await as(who)(`/api/homeroom/${A.id}/plan`)).status, 404);
     assert.equal((await as(who)(`/api/homeroom/${A.id}/plan`, { body: { action: 'start' } })).status, 404);
   }
-  assert.equal(HP.runAction(other, A, 'start').code, 'notFound');
-  assert.equal(HP.usePlan(other, A, plan).code, 'notFound');
+  assert.equal((await HP.runAction(other, A, 'start')).code, 'notFound');
+  assert.equal((await HP.usePlan(other, A, plan)).code, 'notFound');
   assert.equal((await as(rivera)(`/api/homeroom/${A.id}/plan`, { body: { action: 'start' } })).status, 200);
   const proj = await as(rivera)(`/api/homeroom/${A.id}/state`);
   assert.deepEqual(Object.keys(proj.json.plan).sort(), ['done', 'endsAt', 'next', 'now', 'part', 'timesUp']);
@@ -364,19 +366,19 @@ test('who: only the class\'s teachers; the projector and desks get part names an
   const board = await as(rivera)(`/class/${A.id}/hub`);
   assert.match(board.text, /id="hr-plan"/);
   assert.match(board.text, /&quot;type&quot;:&quot;homeroom&quot;|"type":"homeroom"/);
-  assert.equal(CO.pageOf(rivera, page(A)).type, 'homeroom');
-  assert.equal(CO.pageOf(other, page(A)).type, 'other', 'another teacher: not this Homeroom');
+  assert.equal((await CO.pageOf(rivera, page(A))).type, 'homeroom');
+  assert.equal((await CO.pageOf(other, page(A))).type, 'other', 'another teacher: not this Homeroom');
   // a card's act for a class the teacher no longer runs: refused
   config.homeroomUsers = [other.username.toLowerCase()];
-  try { assert.equal(CO.pageOf(rivera, page(A)).type, 'class'); } finally { config.homeroomUsers = [rivera, other].map(u => u.username.toLowerCase()); }
+  try { assert.equal((await CO.pageOf(rivera, page(A))).type, 'class'); } finally { config.homeroomUsers = [rivera, other].map(u => u.username.toLowerCase()); }
 });
 
 test('the account goes: its saved plans go too', async () => {
-  const t = staff('Ms Gone'); TOOLS.givePlan(t.id);
+  const t = await staff('Ms Gone'); await TOOLS.givePlan(t.id);
   config.homeroomUsers = [...config.homeroomUsers, t.username.toLowerCase()];
-  const c = S.createClass(boss, oak.id, { name: 'Room 3', teacherId: t.id }).class;
-  assert.ok(HP.savePlan(t, c, HP.cleanPlan(t, c, { parts: [{ kind: 'slides', minutes: 5 }] }).plan, 'Mine').ok);
-  assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_day_plans WHERE owner_id=?', t.id).n, 1);
+  const c = (await S.createClass(boss, oak.id, { name: 'Room 3', teacherId: t.id })).class;
+  assert.ok((await HP.savePlan(t, c, (await HP.cleanPlan(t, c, { parts: [{ kind: 'slides', minutes: 5 }] })).plan, 'Mine')).ok);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_day_plans WHERE owner_id=?', t.id)).n, 1);
   assert.ok((await deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true })).ok);
-  assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_day_plans WHERE owner_id=?', t.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_day_plans WHERE owner_id=?', t.id)).n, 0);
 });

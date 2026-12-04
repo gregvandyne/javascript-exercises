@@ -10,7 +10,7 @@
 // of a class that has the game (or, for courses, a course lesson) assigned. For hidden games the admin's exception is
 // opening only (by its address): the lists a teacher browses or searches show one only when a class has it assigned
 // (mayListHidden), the admin's own included.
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { config } from '../config.js';
 import { canonicalSlug } from './slug-aliases.js';
 
@@ -61,27 +61,27 @@ const MINE = `(cl.assigned_by=? OR (cl.class_id IN (SELECT class_id FROM class_m
       OR EXISTS (SELECT 1 FROM class_lesson_students x WHERE x.class_lesson_id=cl.id AND x.user_id=?)
       OR cl.class_id IN (SELECT class_id FROM class_members WHERE user_id=? AND status='active' AND role!='student'))))`;
 const mine = user => [user.id, user.id, user.id, user.id];
-export const assignedToMe = (user, gameId) => !!(user && gameId && q.get(`SELECT 1 FROM class_lessons cl
+export const assignedToMe = async (user, gameId) => !!(user && gameId && (await qa.get(`SELECT 1 FROM class_lessons cl
   JOIN lesson_steps s ON s.lesson_id=cl.lesson_id AND s.game_id=?
   WHERE cl.removed_at IS NULL AND ${MINE} LIMIT 1`,
-  gameId, ...mine(user)));
+  gameId, ...mine(user))));
 /** May this person open a hidden official game anyway? The platform admin, and a class that has it assigned. */
-export const mayOpenHidden = (user, g) => !!(user && (user.role === 'admin' || assignedToMe(user, g && g.id)));
+export const mayOpenHidden = async (user, g) => !!(user && (user.role === 'admin' || (await assignedToMe(user, g && g.id))));
 /** Is a hidden official game listed for this person anyway (the Hub's Activities drawer and its phone sheet, Find
  *  lessons, My library, folders, favorites, the chat's search, cards and suggestions, the lesson builder's picker)? Only
  *  when one of their classes has it assigned: never just because they are the platform admin, who may still open it by
  *  its address (mayOpenHidden). docs/decisions.md "Hidden games: the admin's lists too (2 Dec 2026)". */
-export const mayListHidden = (user, g) => !!(user && g && assignedToMe(user, g.id));
+export const mayListHidden = async (user, g) => !!(user && g && (await assignedToMe(user, g.id)));
 /** Is this games row left out of the lists this person browses or searches (hidden, and not assigned to them)? */
-export const unlisted = (user, g) => gameHidden(g) && !mayListHidden(user, g);
+export const unlisted = async (user, g) => gameHidden(g) && !(await mayListHidden(user, g));
 
 /** Has one of this person's classes a ready-made course lesson assigned (lessons.kind='course'), or did they assign
  *  one? Those classes keep their course pages while COURSES is off. */
-export const hasCourseLesson = user => !!(user && q.get(`SELECT 1 FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='course'
+export const hasCourseLesson = async user => !!(user && (await qa.get(`SELECT 1 FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='course'
   WHERE cl.removed_at IS NULL AND ${MINE} LIMIT 1`,
-  ...mine(user)));
+  ...mine(user))));
 /** May this person see the courses? Everyone while COURSES is on; else the platform admin and course-lesson classes. */
-export const mayOpenCourses = user => !coursesHidden() || !!(user && (user.role === 'admin' || hasCourseLesson(user)));
+export const mayOpenCourses = async user => !coursesHidden() || !!(user && (user.role === 'admin' || (await hasCourseLesson(user))));
 
 /** The /learn/<hub> subject pages still worth a page (learn.js HUBS): the make-a-game page, and every page with a game
  *  that is not hidden. All of them while ARCADE is on. */

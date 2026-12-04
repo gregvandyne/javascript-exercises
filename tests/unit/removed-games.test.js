@@ -24,28 +24,28 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => { resetLimits(); config.arcade = false; config.removedGames = null; });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (path, u) => { const r = await fetch(base + path, { headers: { ...H, ...(u ? { cookie: cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
-const post = async (path, u, body) => { const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, cookie: cookieFor(u.id) }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json().catch(() => null) }; };
+const get = async (path, u) => { const r = await fetch(base + path, { headers: { ...H, ...(u ? { cookie: await cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
+const post = async (path, u, body) => { const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, cookie: await cookieFor(u.id) }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json().catch(() => null) }; };
 const NAMES = /tug-of-math|question-battle|Tug of Math|Question Battle/;
 // The page's words, without its screenshots: the marketing pictures of Oomba Live were taken in a Question Battle room
 // (scripts/how-shots.js) and their alt text says what they show.
 const words = s => s.replace(/<img\b[^>]*>/g, '').replace(/<source\b[^>]*>/g, '');
 
-const boss = auth.createUser({ username: 'RemovedBoss', password: 'boss-password-1', role: 'admin' });
-const school = SC.createSchool(boss, { name: 'Removed School' }).school;
-const teacher = auth.getUser(SC.createSchoolAccount(boss, school.id, { rosterName: 'Ms Rope', role: 'teacher' }).user.id);
-const cls = SC.createClass(boss, school.id, { name: '4B Math', teacherId: teacher.id }).class;
+const boss = await auth.createUser({ username: 'RemovedBoss', password: 'boss-password-1', role: 'admin' });
+const school = (await SC.createSchool(boss, { name: 'Removed School' })).school;
+const teacher = await auth.getUser((await SC.createSchoolAccount(boss, school.id, { rosterName: 'Ms Rope', role: 'teacher' })).user.id);
+const cls = (await SC.createClass(boss, school.id, { name: '4B Math', teacherId: teacher.id })).class;
 
-test('the list: both games, by default, whatever ARCADE says; REMOVED_GAMES replaces it and none brings them back', () => {
+test('the list: both games, by default, whatever ARCADE says; REMOVED_GAMES replaces it and none brings them back', async () => {
   config.removedGames = null;
   assert.deepEqual([...FOCUS.removedGames()], ['tug-of-math', 'question-battle']);
   for (const arcade of [false, true]) {
     config.arcade = arcade;
     for (const slug of FOCUS.REMOVED_GAMES) {
       assert.ok(FOCUS.slugHidden(slug) && FOCUS.slugRemoved(slug), `${slug} hidden with ARCADE=${arcade}`);
-      assert.ok(G.getGameBySlug(slug), `${slug} is still in the database`);
+      assert.ok(await G.getGameBySlug(slug), `${slug} is still in the database`);
     }
     assert.ok(!FOCUS.slugHidden('brain-board'));
     assert.match(FOCUS.hiddenSql('g'), /'tug-of-math','question-battle'/);
@@ -99,7 +99,7 @@ test('Oomba Live: neither mode is offered or can be opened; the quick room is Br
 test('no page names a hidden game: /, /teachers, /teachers/live, /parents, every open Learn page; the demo videos are off', async () => {
   config.arcade = false; config.removedGames = null;
   const hidden = [...FOCUS.HIDDEN_GAMES, ...FOCUS.removedGames()];
-  const names = hidden.map(s => (G.getGameBySlug(s) || {}).title).filter(Boolean).map(t => t.replace(/[?!]+$/, ''));
+  const names = (await Promise.all(hidden.map(async s => ((await G.getGameBySlug(s)) || {}).title))).filter(Boolean).map(t => t.replace(/[?!]+$/, ''));
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // "Would You Rather" alone is also the live mode (Would You Rather? (Live)), which is on the site.
   const RE = new RegExp(`(?<![\\w-])(${names.filter(n => n !== 'Would You Rather').map(esc).join('|')})(?![\\w-])`);

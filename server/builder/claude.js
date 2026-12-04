@@ -11,7 +11,7 @@
 //   (time cap, game deleted, ban, Builder off, a restart hand-off), and hands over the builder's new messages (sent
 //   while the AI works). They go, as the builder's own words, into the user turn about to be sent: after its
 //   tool_result blocks, never inside one, so messages already sent never change. ctx.settle() after the answer is
-//   complete marks them read; ctx.pending() keeps the loop going for messages that arrive while it would end.
+//   complete marks them read; ctx.pending() keeps the loop going for messages that arrive while it would end (also one still being accepted).
 //   ctx.maxRounds is smaller for a resumed attempt, which also gets a note saying what was already done (ctx.resume).
 // - Web search (search.js), when on for the build: the server tool sits in every round's tools, unchanged. A search
 //   shows as a "search" row (never its query or sites). A query is checked as soon as it is complete (a bad one stops
@@ -125,7 +125,7 @@ const COLUMN_GAME_NOTE = `THIS BUILD: a new game that practises column arithmeti
 const CUT_OFF_NUDGE = 'You ran out of room before calling a tool, so nothing was built yet. Keep your planning very short now and call write_game (or edit_game for a change to the current game) right away. If the request is big, build the most important part first; the player can ask for the rest next.';
 
 export async function run(ctx) {
-  const client = anthropic(ctx.pool || 'free'); if (!client) throw new Error('No API key');
+  const client = await anthropic(ctx.pool || 'free'); if (!client) throw new Error('No API key');
   const t = ctx.t || tEn;
   const model = ctx.pro ? config.builderProModel : config.builderModel;
   const userContent = [...(await modelBlocks(ctx.uploads || [])), ...(ctx.text ? [{ type: 'text', text: ctx.text }] : []),
@@ -155,7 +155,7 @@ export async function run(ctx) {
     const fresh = a.issues.filter(i => !i.soft || !auto.seen.has(i.key));
     for (const i of a.issues) auto.seen.add(i.key);
     if (!fresh.length) return null;
-    if (auto.left < 1 || !aiBudget.ok(ctx.pool || 'free') || timeLeft() < autotest.FIX_NEEDS_MS) return null;
+    if (auto.left < 1 || !(await aiBudget.ok(ctx.pool || 'free')) || timeLeft() < autotest.FIX_NEEDS_MS) return null;
     auto.left--; auto.left2fix = null; if (perf) perf.fixes++;
     max = Math.max(max, step0() + 4);   // room for the fix round and one retry
     return a;
@@ -175,7 +175,7 @@ export async function run(ctx) {
   let searchedBuild = false;    // a search ran in this build: later rounds' chat text is held and checked too
   let skip = null;              // chat text a stopped round already showed: dropped if the retry says it again
   // The builder's (and the game owner's) own names: a query with them is stopped and never logged.
-  const owner = ctx.game && ctx.user && ctx.game.owner_id && ctx.game.owner_id !== ctx.user.id ? getUser(ctx.game.owner_id) : null;
+  const owner = ctx.game && ctx.user && ctx.game.owner_id && ctx.game.owner_id !== ctx.user.id ? await getUser(ctx.game.owner_id) : null;
   const names = searchOn ? search.namesOf(ctx.user, owner) : [];
   const notes = [];            // platform notes waiting for a user turn that may carry text
   let continuing = false;      // after pause_turn: the assistant turn goes on, with no new user message
@@ -186,7 +186,7 @@ export async function run(ctx) {
     stepNow = step;
     if (ctx.signal && ctx.signal.aborted) break;
     // The AI budget can run out in the middle of a turn: finish what we have instead of starting another call.
-    if (step && !aiBudget.ok(ctx.pool || 'free')) { ctx.emit('text', { text: '\n\n' + t('builder.budgetStop') }); break; }
+    if (step && !(await aiBudget.ok(ctx.pool || 'free'))) { ctx.emit('text', { text: '\n\n' + t('builder.budgetStop') }); break; }
     // The runner's checkpoint: stopped, deleted, banned or switched off -> no more model calls. Otherwise it hands over
     // the builder's new messages (after the budget check above, so none is handed over and then not sent). A round
     // that may not carry them (a paused turn going on, or only tool results allowed) keeps them waiting.
@@ -202,7 +202,7 @@ export async function run(ctx) {
       if (!last.content.length) break;              // never send an empty user turn
     }
     const c = !step ? (fresh.length && !ctx.text ? 'msg' : 'start') : fresh.length ? 'msg' : prev.c;
-    const cur = ctx.tools.current();
+    const cur = await ctx.tools.current();
     // Every round re-sends the system prompt, the current game and the chat so far: the model keeps no memory.
     steps.start('think', { n: step + 1, c, ...(c === 'msg' ? { m: fresh.length } : {}), ...(c === 'auto' && prev.p ? { p: prev.p } : {}), ...(!step && cur ? { g: 1 } : {}) });
     // The short language block goes last, after the cache points, so the cached prefix is the same for every language.
@@ -240,7 +240,7 @@ export async function run(ctx) {
       ...(!k2 && wantsCanvas(st, ctx.text, cur, { plan: ctx.plan }) ? [{ type: 'text', text: CANVAS_RULES }] : []),
       // Science, maths or graph figures (Oomba Figures): its fixed rules, only for builds that call for them (builder/figures.js).
       ...(!k2 && wantsFigures(st, ctx.text, cur, ctx.plan) ? [{ type: 'text', text: FIGURE_RULES }] : []),
-      { type: 'text', text: sourceBlock(cur, ctx.tools.game()), cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: sourceBlock(cur, await ctx.tools.game()), cache_control: { type: 'ephemeral' } },
       ...(k2 ? [{ type: 'text', text: kit2Note(k2) }] : []),
       // The 2D art rules and this turn's pick: after the cached blocks (at most four cache points are allowed, and
       // the blocks before this keep their places), only on turns that pick a 2D world, a sprite hero or an animal.
@@ -284,11 +284,11 @@ export async function run(ctx) {
         if (round.blocked) continue;   // a stopped search: nothing more from this round is used
         // The first event means the AI has read everything and is now working on its answer: the round is no longer
         // "reading", it is planning (a big new game can take a minute or two here before any code appears).
-        if (!answering && steps.current() === 'think') { answering = true; steps.info({ a: 1 }); }
+        if (!answering && (await steps.current()) === 'think') { answering = true; steps.info({ a: 1 }); }
         if (ev.type === 'content_block_start' && ev.content_block) {
           const cb = ev.content_block; building = null;
           // A thinking block really streamed (its text is never read or shown): the round is "thinking it through".
-          if ((cb.type === 'thinking' || cb.type === 'redacted_thinking') && !thought && steps.current() === 'think') { thought = true; steps.info({ th: 1 }); }
+          if ((cb.type === 'thinking' || cb.type === 'redacted_thinking') && !thought && (await steps.current()) === 'think') { thought = true; steps.info({ th: 1 }); }
           else if (cb.type === 'tool_use' && AUTHORING[cb.name]) {
             const via = AUTHORING[cb.name];
             const key = prev.fixing ? 'fix' : via;
@@ -336,7 +336,7 @@ export async function run(ctx) {
       if (round.blocked) throw new Error('web search stopped');   // the answer was complete before the stop took hold
     } catch (e) {
       // The round was cut off (time cap, stop, delete, ban, hand-off, a broken stream): it was still paid for.
-      payCutOff(stream, model, streamed, ctx);
+      await payCutOff(stream, model, streamed, ctx);
       const stopped = ctx.signal && ctx.signal.aborted;
       // A search we stopped: nothing from this round is kept (its held text is dropped). The round is asked again
       // with a note, unless this keeps happening.
@@ -357,10 +357,10 @@ export async function run(ctx) {
       }
       throw e;
     }
-    if (ctx.settle) ctx.settle();   // the model answered this request
+    if (ctx.settle) await ctx.settle();   // the model answered this request
     const u = msg.usage || {};
-    const usd = aiBudget.recordUsage(msg.model || model, u, undefined, ctx.pool || 'free');
-    if (ctx.cost) ctx.cost(usd);   // the build's own cost (builder_turns.usd, /admin/stats cost per message)
+    const usd = await aiBudget.recordUsage(msg.model || model, u, undefined, ctx.pool || 'free');
+    if (ctx.cost) await ctx.cost(usd);   // the build's own cost (builder_turns.usd, /admin/stats cost per message)
     tokensIn += (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
     tokensOut += u.output_tokens || 0;
     // Web search: count what ran (max_uses is per request; the cap is per build), check what it found, then show
@@ -397,7 +397,7 @@ export async function run(ctx) {
     const tainted = !!unsafe || notes.includes(search.NOTES.unsafe);
     const uses = content.filter(b => b.type === 'tool_use');
     // A message from the builder is waiting and there are rounds left: the loop goes on, so the AI reads it now.
-    const more = () => (ctx.pending ? ctx.pending() : 0) > 0 && step + 1 < max;
+    const more = async () => (ctx.pending ? await ctx.pending() : 0) > 0 && step + 1 < max;
     if (!uses.length) {
       if (pastCap) { endKindly(); break; }
       // Its chat text was held back and dropped: once, ask it to say it again (never a silent, empty reply).
@@ -406,7 +406,7 @@ export async function run(ctx) {
           found.heldNoted = true; if (!unsafe) notes.push(HELD_NOTE);
           messages.push({ role: 'user', content: [] }); prev = { c: 'next', fixing: prev.fixing }; continue;
         }
-        if (!more()) { endKindly(); break; }
+        if (!(await more())) { endKindly(); break; }
       }
       // The AI used its whole output allowance (mostly thinking) before it used a tool, so nothing was made. Once, ask
       // it to plan briefly and start writing; a second time, say so and end with an error (the turn is given back
@@ -420,7 +420,7 @@ export async function run(ctx) {
         ctx.emit('error', { message: t('builder.cutOffNothing') });
         return { model, tokensIn, tokensOut, error: 'cut_off' };
       }
-      if (more()) { messages.push({ role: 'user', content: [] }); prev = { c: 'msg', fixing: false }; continue; }
+      if (await more()) { messages.push({ role: 'user', content: [] }); prev = { c: 'msg', fixing: false }; continue; }
       // The AI is done: the platform plays what it made, and sends back what it found (once per fix round).
       const a = await autoCheck();
       if (a) { messages.push({ role: 'user', content: [{ type: 'text', text: a.forModel }] }); prev = { c: 'auto', fixing: true, p: a.problems.length }; continue; }
@@ -454,7 +454,7 @@ export async function run(ctx) {
     }
     prev = { c: playtested ? 'look' : failedScan ? 'scan' : shownErr ? 'retry' : 'next', fixing: failedScan || probs > 0 };
     if (pastCap) { if (!results.some(x => !x.is_error)) endKindly(); break; }
-    if (stop && !more()) {   // ask_user waits for the answer, unless it may be here already
+    if (stop && !(await more())) {   // ask_user waits for the answer, unless it may be here already
       // ...but first the platform plays what the AI made: real problems get a fix round (the question stays on screen).
       const a = failedScan ? null : await autoCheck();
       if (!a) break;
@@ -475,7 +475,7 @@ export async function run(ctx) {
   // The AI's last change did not save (an edit whose text was not found, a version refused by a check) and nothing saved
   // after it: whatever the AI wrote, the builder hears it in the app's own words, with the version the game is still on.
   if (!aborted() && lastTry && !lastTry.saved) {
-    const c0 = ctx.tools.current ? ctx.tools.current() : null, cur = c0 && !c0.draft ? c0 : null;
+    const c0 = ctx.tools.current ? await ctx.tools.current() : null, cur = c0 && !c0.draft ? c0 : null;
     ctx.emit('text', { text: '\n\n' + (cur ? t('builder.lastNotSaved', { n: cur.number }) : t('builder.lastNotSavedNone')) });
   }
   return { model, tokensIn, tokensOut, ...(found.count ? { searches: found.count } : {}), ...(auto.seen.size || auto.left2fix ? { autotest: { left: still } } : {}) };
@@ -486,14 +486,14 @@ export async function run(ctx) {
  * event; the output count only comes at the end, so it is estimated from what streamed (about 4 characters a token).
  * Nothing streamed at all: nothing is known, nothing is recorded. Never throws (the caller rethrows the real error).
  */
-export function payCutOff(stream, model, chars, ctx) {
+export async function payCutOff(stream, model, chars, ctx) {
   try {
     // A message that arrived whole just before the stop has its real counts; else the one still streaming.
     const m = stream && (stream.currentMessage || (stream.receivedMessages || []).at(-1));
     if (!m || !m.usage) return 0;
     const u = { ...m.usage, output_tokens: Math.max(m.usage.output_tokens || 0, Math.ceil(chars / 4)) };
-    const usd = aiBudget.recordUsage(m.model || model, u, undefined, ctx.pool || 'free');
-    if (ctx.cost) ctx.cost(usd);
+    const usd = await aiBudget.recordUsage(m.model || model, u, undefined, ctx.pool || 'free');
+    if (ctx.cost) await ctx.cost(usd);
     return usd;
   } catch { return 0; }
 }

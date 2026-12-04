@@ -58,24 +58,24 @@ async function tagsOfLessons(ids, framework) {
 }
 /** Tag a lesson (stepId '' / null) or one of its steps with a Common Core code. Only someone who can edit the lesson. */
 export async function addTag(u, lessonId, { framework, code, stepId = '' } = {}) {
-  const l = L.getLesson(lessonId);
-  if (!L.canEditLesson(u, l)) return fail('notFound');
+  const l = await L.getLesson(lessonId);
+  if (!(await L.canEditLesson(u, l))) return fail('notFound');
   if (!FW.isCcss(framework)) return fail('badFramework');
   const c = FW.ccssCode(code, framework); if (!c) return fail('badCode');
   const sid = stepId ? String(stepId) : '';
-  if (sid) { const s = L.getStep(sid); if (!s || s.lesson_id !== l.id) return fail('badStep'); }
+  if (sid) { const s = await L.getStep(sid); if (!s || s.lesson_id !== l.id) return fail('badStep'); }
   if (await qa.get('SELECT 1 FROM lesson_standards WHERE lesson_id=? AND step_id=? AND framework=? AND code=?', l.id, sid, framework, c.code)) return ok({ code: c.code, added: false });
   if ((await qa.get('SELECT COUNT(*) n FROM lesson_standards WHERE lesson_id=?', l.id)).n >= MAX_TAGS) return fail('tooMany');
   await qa.run('INSERT INTO lesson_standards(lesson_id, step_id, framework, code, added_by, created_at) VALUES (?,?,?,?,?,?)', l.id, sid, framework, c.code, u.id, now());
-  audit(u.id, 'lesson.standard_add', l.id, { framework, code: c.code, step: sid || undefined });
+  await audit(u.id, 'lesson.standard_add', l.id, { framework, code: c.code, step: sid || undefined });
   return ok({ code: c.code, added: true });
 }
 export async function removeTag(u, lessonId, { framework, code, stepId = '' } = {}) {
-  const l = L.getLesson(lessonId);
-  if (!L.canEditLesson(u, l)) return fail('notFound');
+  const l = await L.getLesson(lessonId);
+  if (!(await L.canEditLesson(u, l))) return fail('notFound');
   const c = FW.isCcss(framework) ? FW.ccssCode(code, framework) : null; if (!c) return fail('badCode');
   const r = await qa.run('DELETE FROM lesson_standards WHERE lesson_id=? AND step_id=? AND framework=? AND code=?', l.id, stepId ? String(stepId) : '', framework, c.code);
-  if (r.changes) audit(u.id, 'lesson.standard_remove', l.id, { framework, code: c.code, step: stepId || undefined });
+  if (r.changes) await audit(u.id, 'lesson.standard_remove', l.id, { framework, code: c.code, step: stepId || undefined });
   return ok({ removed: r.changes > 0 });
 }
 
@@ -103,8 +103,8 @@ const blank = () => ({ practiced: false, right: 0, answered: 0, rubric: [], last
 export async function classView(classId, framework, { grade = '' } = {}) {
   const fw = FW.CCSS[framework];
   if (!fw) throw new Error(`not a CCSS framework: ${framework}`);
-  const lessons = L.classLessons(classId);
-  const students = S.roster(classId).filter(p => p.role === 'student');
+  const lessons = await L.classLessons(classId);
+  const students = (await S.roster(classId)).filter(p => p.role === 'student');
   const sid = new Set(students.map(p => p.id));
   const seen = new Set();
   const lessonIds = [...new Set(lessons.map(cl => cl.lesson_id))];
@@ -121,8 +121,8 @@ export async function classView(classId, framework, { grade = '' } = {}) {
     const t = tags.get(s.lesson_id) || [];
     const own = t.filter(x => x.step_id === s.id).map(x => x.code), whole = t.filter(x => !x.step_id).map(x => x.code);
     const official = s.kind === 'game' && s.game_source === 'seed';
-    const game = official ? OT.stepGameCodes(s.game_slug, framework, gradeOf.get(s.lesson_id), s.options) : [];
-    const gameCover = official ? OT.stepGameCover(s.game_slug, framework, gradeOf.get(s.lesson_id), s.options) : [];
+    const game = official ? await OT.stepGameCodes(s.game_slug, framework, gradeOf.get(s.lesson_id), s.options) : [];
+    const gameCover = official ? await OT.stepGameCover(s.game_slug, framework, gradeOf.get(s.lesson_id), s.options) : [];
     const practice = [...new Set([...own, ...(LESSON_TAG_KINDS.has(s.kind) ? whole : []), ...game])];
     const fallback = [...new Set([...own, ...whole])];
     // A graded Mistake Hunt set (services/proof-steps.js): one mark a mistake, credited to that mistake's Common Core code.
@@ -209,7 +209,7 @@ export async function classView(classId, framework, { grade = '' } = {}) {
   // Rubric sources.
   for (const fn of rubricSources) {
     let list = [];
-    try { list = fn({ classId, framework, studentIds: new Set(sid) }) || []; } catch { list = []; }
+    try { list = (await fn({ classId, framework, studentIds: new Set(sid) })) || []; } catch { list = []; }
     for (const x of Array.isArray(list) ? list : []) {
       const c = x && valid(x.code); if (!c || !sid.has(x.userId)) continue;
       const max = +x.max, score = +x.score;

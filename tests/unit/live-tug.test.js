@@ -15,7 +15,7 @@ const { LIVE_GAMES } = await import('../../server/live/live-games.js');
 const { tug } = await import('../../server/live/tug-gen.js');
 const { TugGen: G } = tug();
 
-publish(official, liveHtml("live.on('event', () => {});"), { source: 'seed', slug: 'tug-of-math', title: 'Tug of Math' });
+await publish(official, liveHtml("live.on('event', () => {});"), { source: 'seed', slug: 'tug-of-math', title: 'Tug of Math' });
 TG.hooks.holdMs = 60; TG.hooks.gap = { right: 40, wrong: 80 };
 
 /** Start the match and wait until every player has its first question. -> the tq events in player order */
@@ -54,7 +54,7 @@ test('the starter, the mode and its place on the site', () => {
 
 test('two even teams made for the room; each player gets only their own questions; the server checks every answer', async () => {
   reset();
-  const s = open(teacher, { mode: 'tug', starter: 'tug:3:120', audience: 'open', lang: 'en', teams: { n: 4, scoring: 'sum' } });
+  const s = await open(teacher, { mode: 'tug', starter: 'tug:3:120', audience: 'open', lang: 'en', teams: { n: 4, scoring: 'sum' } });
   assert.equal(s.quiz, false); assert.equal(s.items, null);
   assert.equal(s.tug.g, 3); assert.equal(s.tug.len, 120);
   assert.equal(s.teams.on, true); assert.equal(s.teams.n, 2, 'always two teams, whatever the landing said');
@@ -116,7 +116,7 @@ test('two even teams made for the room; each player gets only their own question
 
 test('uneven teams pull fairly: the rope moves by each team\'s average', async () => {
   reset();
-  const s = open(teacher, { mode: 'tug', starter: 'tug:1:120', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'tug', starter: 'tug:1:120', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const ps = []; for (let k = 0; k < 5; k++) ps.push(await player(s));
   await started(s, h, ps);
@@ -144,7 +144,7 @@ test('uneven teams pull fairly: the rope moves by each team\'s average', async (
 
 test('the line wins at once, then the winner shows and the session ends with team results', async () => {
   reset();
-  const s = open(teacher, { mode: 'tug', starter: 'tug:2:0', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'tug', starter: 'tug:2:0', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s);
   await started(s, h, [a, b]);
@@ -177,7 +177,7 @@ test('the line wins at once, then the winner shows and the session ends with tea
 
 test('the clock: pause and resume move it, time up decides by the rope (or a draw)', async () => {
   reset();
-  const s = open(teacher, { mode: 'tug', starter: 'tug:5:60', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'tug', starter: 'tug:5:60', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s);
   await started(s, h, [a, b]);
@@ -204,7 +204,7 @@ test('the clock: pause and resume move it, time up decides by the rope (or a dra
 
 test('a late joiner goes to the smaller team and gets a question; teams stay two, by average', async () => {
   reset();
-  const s = open(teacher, { mode: 'tug', starter: 'tug:8:90', audience: 'class', classId: (await import('./_live.js')).cls.id, lang: 'en' });
+  const s = await open(teacher, { mode: 'tug', starter: 'tug:8:90', audience: 'class', classId: (await import('./_live.js')).cls.id, lang: 'en' });
   assert.equal(s.settings.autoLock, false, 'class rooms let late joiners in');
   const h = await hostSocket(s, teacher);
   const { mia, leo } = await import('./_live.js');
@@ -238,7 +238,7 @@ test('with teams switched off on the server, Tug of Math Live is not offered and
   reset();
   config.liveTeams = false;
   try {
-    const r = LS.createSession(teacher, { mode: 'tug', audience: 'open' });
+    const r = await LS.createSession(teacher, { mode: 'tug', audience: 'open' });
     assert.deepEqual(r, { ok: false, code: 'tugTeams' });
     const page = await call('/live', { user: teacher });
     assert.doesNotMatch(page.text, /value="mode:tug"/);
@@ -284,7 +284,7 @@ test('the landing offers it with a grade and a length; the form makes the right 
 
 test('30 players: everyone has their own questions, the state stays small, the rope keeps up', async () => {
   reset();
-  const s = open(teacher, { mode: 'tug', starter: 'tug:4:120', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'tug', starter: 'tug:4:120', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const ps = []; for (let k = 0; k < 30; k++) ps.push(await player(s));
   const qs = await started(s, h, ps);

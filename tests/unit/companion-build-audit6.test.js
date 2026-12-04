@@ -51,7 +51,7 @@ config.liveClassroom = true;
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -75,20 +75,20 @@ test.beforeEach(() => { RL._reset(); PT.hooks.run = PASS; CB.hooks.provider = nu
 
 const get = (p, cookie = '') => fetch(base + p, { redirect: 'manual', headers: cookie ? { cookie } : {} });
 const post = (p, body, cookie = '') => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body || {}) });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 let n = 0;
 const uname = p => `${p}${++n}x${Date.now() % 1000}`.slice(0, 16);
-function world() {
-  const admin = createUser({ username: uname('A6Adm'), password: 'admin-pass-12345' });
-  const s = S.createSchool({ id: admin.id }, { name: `Audit six ${++n}` }).school;
-  S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
-  const teacher = createUser({ username: uname('A6T'), password: 'teach-pass-12345' });
-  S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
-  config.manipulativesUsers = [...(config.manipulativesUsers || []), getUser(teacher.id).username.toLowerCase()];
-  const A = S.createClass({ id: teacher.id }, s.id, { name: '4b math', grade: '4' }).class;
-  const kid = S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '4' }).user;
-  S.addToClass({ id: admin.id }, A.id, kid.id, 'student');
-  return { s, teacher: getUser(teacher.id), A, tc: cookieFor(teacher.id) };
+async function world() {
+  const admin = await createUser({ username: uname('A6Adm'), password: 'admin-pass-12345' });
+  const s = (await S.createSchool({ id: admin.id }, { name: `Audit six ${++n}` })).school;
+  await S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
+  const teacher = await createUser({ username: uname('A6T'), password: 'teach-pass-12345' });
+  await S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
+  config.manipulativesUsers = [...(config.manipulativesUsers || []), (await getUser(teacher.id)).username.toLowerCase()];
+  const A = (await S.createClass({ id: teacher.id }, s.id, { name: '4b math', grade: '4' })).class;
+  const kid = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '4' })).user;
+  await S.addToClass({ id: admin.id }, A.id, kid.id, 'student');
+  return { s, teacher: await getUser(teacher.id), A, tc: await cookieFor(teacher.id) };
 }
 let tuN = 0;
 const uses = (name, input) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: `tu6_${++tuN}`, name, input }] });
@@ -109,8 +109,8 @@ const chatOf = async cookie => (await (await get('/api/companion/chat', cookie))
 const lastBot = async cookie => (await chatOf(cookie)).turns.filter(t => t.role === 'oomba').at(-1);
 const tap = (x, turnId, a, value = '') => post('/api/companion/build/act', { turnId, act: a, value }, x.tc);
 const settle = async gameId => { await J.idle(); if (gameId) await runner.idle(gameId); await J.idle(); };
-const gamesOf = u => q.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
-const turnsOf = gameId => q.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', gameId).n;
+const gamesOf = async u => await qa.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
+const turnsOf = async gameId => (await qa.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', gameId)).n;
 const PASS = async () => ({ end: true, kind: 'free', ms: 1200, score: 3, endHow: 'played' });
 const shot = (at, moved, same = 0.2) => ({ at, t: 0, moved, same });
 const good = () => ({
@@ -135,22 +135,22 @@ async function built(x) {
   let bot = await lastBot(x.tc);
   if (bot.note.build.state === 'ask') { assert.equal((await tap(x, bot.id, 'buildPlan', JSON.stringify({ kind: 'game', use: 'devices', help: 'hints' }))).status, 200); bot = await lastBot(x.tc); }
   assert.equal((await tap(x, bot.id, 'buildGo', bot.note.build.words)).status, 200);
-  const g = gamesOf(x.teacher).at(-1);
+  const g = (await gamesOf(x.teacher)).at(-1);
   await settle(g.id);
   const turn = (await chatOf(x.tc)).turns.filter(t => t.role === 'oomba' && t.note && (t.note.jobs || []).some(j => j.kind === 'game' && j.gameId === g.id)).at(-1);
-  return { g: games.getGame(g.id), job: turn.note.jobs.find(j => j.kind === 'game') };
+  return { g: await games.getGame(g.id), job: turn.note.jobs.find(j => j.kind === 'game') };
 }
 
 test('1. "Make it a live activity" is never sent to the Builder; the app says live play is not available and suggests Brain Board', async () => {
-  const x = world();
+  const x = await world();
   const { g, job } = await built(x);
   assert.equal(job.state, 'done'); assert.equal(job.game.ok, true);
   // Nothing offers live play: the done card carries live: false (the page draws no Host live), and its words name Assign only.
   assert.equal(job.game.live, false);
   assert.equal(job.game.say.includes('Students only see it when you assign it.'), true, job.game.say);
   assert.doesNotMatch(job.game.say, /host it live/);
-  assert.equal(CB.liveHidden(g.id), true);
-  const before = turnsOf(g.id), versions = games.listVersions(g.id).length;
+  assert.equal(await CB.liveHidden(g.id), true);
+  const before = await turnsOf(g.id), versions = (await games.listVersions(g.id)).length;
   // Typed in the chat docked in Studio (the audit): the AI calls changeGame; the app answers, nothing reaches the Builder.
   const page = { type: 'game', gameId: g.id };
   standIn((p, i) => (i === 0 ? uses('changeGame', { game: 'last' }) : 'Making it live now!'));
@@ -162,13 +162,13 @@ test('1. "Make it a live activity" is never sent to the Builder; the app says li
   assert.doesNotMatch(bot.text, /Making it live/);
   assert.ok(!((bot.note && bot.note.jobs) || []).length, 'no build card');
   await settle(g.id);
-  assert.equal(turnsOf(g.id), before, 'no Builder build started'); assert.equal(games.listVersions(g.id).length, versions);
+  assert.equal(await turnsOf(g.id), before, 'no Builder build started'); assert.equal((await games.listVersions(g.id)).length, versions);
   // The rule is in Oomba's prompt: never offer live play for these games.
   assert.match(seen.at(-1).system, /Live play: activities made in the Builder cannot be played live yet\. Never offer to make one live/);
   // Another language: the AI's own reading (live: true) is enough.
   standIn((p, i) => (i === 0 ? uses('changeGame', { game: 'last', live: true }) : 'ok'));
   await say(x, 'Mach daraus ein Spiel, das die ganze Klasse gleichzeitig spielt', page);
-  assert.equal(turnsOf(g.id), before);
+  assert.equal(await turnsOf(g.id), before);
   // Studio's fixed live words (a page loaded before the button was hidden), docked: answered, nothing built.
   for (const text of [tFor('en')('live.entry.studioAskText'), tFor('de')('js.studio.liveLine.make')]) {
     const s = await post('/api/companion/build/studio', { gameId: g.id, text }, x.tc);
@@ -176,7 +176,7 @@ test('1. "Make it a live activity" is never sent to the Builder; the app says li
     const last = (await chatOf(x.tc)).turns.at(-1);
     assert.match(last.text, /^Live play isn’t available yet/);
     await settle(g.id);
-    assert.equal(turnsOf(g.id), before, `no build for "${text}"`);
+    assert.equal(await turnsOf(g.id), before, `no build for "${text}"`);
   }
   // Without Oomba Live for this teacher: the plain line, no Brain Board.
   config.liveClassroom = false;
@@ -188,7 +188,7 @@ test('1. "Make it a live activity" is never sent to the Builder; the app says li
   } finally { config.liveClassroom = true; }
   // A game that can be live (the arcade side on: a game on the kit's terms) is not blocked: the words go to its Builder.
   config.arcade = true;
-  try { assert.equal(CB.liveHidden(g.id), false); } finally { config.arcade = false; }
+  try { assert.equal(await CB.liveHidden(g.id), false); } finally { config.arcade = false; }
 });
 
 test('1. what counts as a live request (and what never does)', () => {
@@ -231,7 +231,7 @@ test('1. the screening classifier: live play is not chat; real chat between play
 });
 
 test('2. a build the safety check stopped is over: the card ends, and the next answer is told nothing is building', async () => {
-  const x = world();
+  const x = await world();
   const { g } = await built(x);
   const page = { type: 'game', gameId: g.id };
   // The Builder's screening refuses this change (the fake model classifier says chat).
@@ -244,7 +244,7 @@ test('2. a build the safety check stopped is over: the card ends, and the next a
   assert.match(turn.text, /Version 2 is building/, 'the chat\'s own words when it was sent');
   assert.equal(job.state, 'done'); assert.equal(job.game.why, 'refused'); assert.equal(job.game.versionId, undefined);
   assert.match(job.game.say, /safety check stopped that message/);
-  assert.equal(games.listVersions(g.id).length, 1, 'nothing built');
+  assert.equal((await games.listVersions(g.id)).length, 1, 'nothing built');
   const view = await (await get(`/api/companion/build/${g.id}`, x.tc)).json();
   assert.equal(view.busy, false); assert.equal(view.rows, null, 'no live rows: the card is over');
   // The next message asks for something else: the AI reads that the build is over and that nothing is building.
@@ -268,14 +268,14 @@ test('2. how a card stands, for the AI', () => {
 });
 
 test('3. "I\'ll just describe it" (Classroom activity): "My new activity", no saved starter, not listed until built; its first build is Version 1', async () => {
-  const x = world();
+  const x = await world();
   const r = await post('/api/studio/new', { describe: 'activity' }, x.tc);
   assert.equal(r.status, 200, await r.clone().text());
   const { id } = await r.json();
-  const g = games.getGame(id);
+  const g = await games.getGame(id);
   assert.equal(g.title, 'My new activity', 'named as every new game is (it was "Classroom activity")');
-  assert.equal(g.current_version_id, null, 'no starter saved as a version'); assert.equal(games.listVersions(id).length, 0);
-  assert.deepEqual(loadChat(id).state.start, { kind: 'activity', chat: true });
+  assert.equal(g.current_version_id, null, 'no starter saved as a version'); assert.equal((await games.listVersions(id)).length, 0);
+  assert.deepEqual((await loadChat(id)).state.start, { kind: 'activity', chat: true });
   // A teacher's Build list is My library's (docs/decisions.md "My library: no All my lessons row, drag into collections
   // (29 Nov)").
   const list = await (await get('/tools?view=library&type=games', x.tc)).text();
@@ -290,21 +290,21 @@ test('3. "I\'ll just describe it" (Classroom activity): "My new activity", no sa
   const s = await runner.submit({ user: x.teacher, game: g, text: 'A game about adding fractions with pizza slices for grade 5' });
   assert.ok(s.job, JSON.stringify(s.body));
   await runner.idle(id);
-  const vs = games.listVersions(id);
+  const vs = await games.listVersions(id);
   assert.deepEqual(vs.map(v => v.number), [1], 'Version 1, the game made for them (no starter version before it)');
-  const v1 = games.getVersion(vs[0].id);
+  const v1 = await games.getVersion(vs[0].id);
   assert.match(v1.html, /oomba-canvas/, 'built on the canvas');
   assert.match(v1.html, /<title>Fraction Pizza<\/title>/);
-  assert.equal(loadChat(id).state.canvas, true);
-  const first = loadChat(id).messages.find(m => m.role === 'user');
+  assert.equal((await loadChat(id)).state.canvas, true);
+  const first = (await loadChat(id)).messages.find(m => m.role === 'user');
   assert.equal(first.text, 'A game about adding fractions with pizza slices for grade 5', 'the teacher\'s words, as they are');
   assert.match(await (await get('/tools?view=library&type=games', x.tc)).text(), new RegExp(`data-id="${id}"`), 'listed once built');
   // The other doors are as before: an empty arcade-style game, and the canvas template itself (Studio's own starters).
   const plain = await (await post('/api/studio/new', {}, x.tc)).json();
-  assert.equal(games.getGame(plain.id).title, 'My new activity'); assert.equal(loadChat(plain.id).state.start, undefined);
+  assert.equal((await games.getGame(plain.id)).title, 'My new activity'); assert.equal((await loadChat(plain.id)).state.start, undefined);
   // In the teacher's language.
   const de = await post('/api/studio/new?lang=de', { describe: 'activity' }, `${x.tc}; brb_lang=de`);
-  assert.equal(games.getGame((await de.json()).id).title, 'Meine neue Aktivität');
+  assert.equal((await games.getGame((await de.json()).id)).title, 'Meine neue Aktivität');
 });
 
 test('strings: the new words in the 12 full locales, translated, no em dashes', () => {

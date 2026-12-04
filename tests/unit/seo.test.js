@@ -10,34 +10,34 @@ const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { HUBS } = await import('../../server/learn.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const seo = await import('../../server/seo.js');
 
 await seed({ quiet: true });
 // A child, their published and reviewed public game, their private game, and a class-only game.
-const kid = auth.createUser({ username: 'KidBuilder7', password: 'a-long-password-1', displayName: 'Zoe Kidname' });
-function kidGame(slug, visibility) {
-  const g = games.createGame(kid.id, { title: `Kid game ${slug}`, slug, description: 'A game a child made.', category: 'arcade' });
-  const v = games.addVersion(g.id, '<p>hi</p>', { createdBy: kid.id });
-  q.run("UPDATE games SET status='published', visibility=?, published_version_id=?, published_at=? WHERE id=?", visibility, v.id, now(), g.id);
-  return games.getGame(g.id);
+const kid = await auth.createUser({ username: 'KidBuilder7', password: 'a-long-password-1', displayName: 'Zoe Kidname' });
+async function kidGame(slug, visibility) {
+  const g = await games.createGame(kid.id, { title: `Kid game ${slug}`, slug, description: 'A game a child made.', category: 'arcade' });
+  const v = await games.addVersion(g.id, '<p>hi</p>', { createdBy: kid.id });
+  await qa.run("UPDATE games SET status='published', visibility=?, published_version_id=?, published_at=? WHERE id=?", visibility, v.id, now(), g.id);
+  return await games.getGame(g.id);
 }
-const kidPublic = kidGame('kid-public-game', 'public');
-kidGame('kid-private-game', 'private');
-kidGame('kid-class-game', 'class');
-const guest = auth.createGuest();
+const kidPublic = await kidGame('kid-public-game', 'public');
+await kidGame('kid-private-game', 'private');
+await kidGame('kid-class-game', 'class');
+const guest = await auth.createGuest();
 // A kid's score on Sum Racer (there is no leaderboard: it must never put their name anywhere).
-const sum = games.getGameBySlug('sum-racer');
-q.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', 'p-seo-1', sum.id, kid.id, now());
-games.submitScore(sum.id, kid.id, 999, '');
+const sum = await games.getGameBySlug('sum-racer');
+await qa.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', 'p-seo-1', sum.id, kid.id, now());
+await games.submitScore(sum.id, kid.id, 999, '');
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => resetLimits());
-function cookieOf(u) { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; }
+async function cookieOf(u) { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; }
 const get = async (path, headers = {}) => { const r = await fetch(base + path, { headers, redirect: 'manual' }); return { status: r.status, headers: r.headers, text: await r.text() }; };
 const robotsMeta = html => (/<meta name="robots" content="([^"]+)">/.exec(html) || [])[1];
 const canonical = html => (/<link rel="canonical" href="([^"]+)">/.exec(html) || [])[1];
@@ -210,10 +210,10 @@ test('children\'s names never reach a signed-out page, and no leaderboard shows 
     const r = await get(p);
     assert.ok(!r.text.includes('Zoe Kidname'), `${p} shows no child's display name`);
   }
-  const other = auth.createUser({ username: 'SeoOtherKid', password: 'secret123' });
-  const signedIn = await get('/g/sum-racer', { cookie: cookieOf(other) });
+  const other = await auth.createUser({ username: 'SeoOtherKid', password: 'secret123' });
+  const signedIn = await get('/g/sum-racer', { cookie: await cookieOf(other) });
   assert.ok(!signedIn.text.includes('Zoe Kidname'), 'no leaderboard: another player never sees the name');
-  assert.match((await get('/g/sum-racer', { cookie: cookieOf(kid) })).text, /id="mybest"/, 'the kid sees their own best');
+  assert.match((await get('/g/sum-racer', { cookie: await cookieOf(kid) })).text, /id="mybest"/, 'the kid sees their own best');
   // Cards for signed-out visitors credit only the official account.
   const home = await get('/');
   assert.ok(!home.text.includes(`by ${kid.display_name}`));
@@ -232,15 +232,15 @@ test('teacher and subject pages: one H1, real launch games only, links in the me
   // The teacher site's own header and footer (views/lp-shell.js): /teachers in its footer; the app's menu links it.
   assert.match(t.text, /<footer class="lp-foot"[\s\S]*href="\/teachers"/, 'footer, signed out');
   assert.match((await get('/learn')).text, /<a class="navlink" href="\/teachers"/, 'the app\'s top menu, signed out');
-  const kidHome = await get('/', { cookie: cookieOf(kid) });
+  const kidHome = await get('/', { cookie: await cookieOf(kid) });
   assert.doesNotMatch(kidHome.text, /class="navlink" href="\/teachers"/, 'not in a child\'s menu');
   // Hidden games drop out of the pages.
-  const wh = games.getGameBySlug('word-hunt');
-  q.run("UPDATE games SET hidden_reason='reports' WHERE id=?", wh.id);
+  const wh = await games.getGameBySlug('word-hunt');
+  await qa.run("UPDATE games SET hidden_reason='reports' WHERE id=?", wh.id);
   try {
     assert.ok(!(await get('/learn/word-games')).text.includes('href="/g/word-hunt"'));
     assert.ok(!(await get('/sitemap.xml')).text.includes('/g/word-hunt<'));
-  } finally { q.run("UPDATE games SET hidden_reason='' WHERE id=?", wh.id); }
+  } finally { await qa.run("UPDATE games SET hidden_reason='' WHERE id=?", wh.id); }
   assert.equal((await get('/learn/nope')).status, 404);
   // The home page's H1 is about the site, not the featured game.
   const home = await get('/');
@@ -252,7 +252,7 @@ test('speed: signed-out pages compressed, signed-in ones not; versioned CSS and 
   const r = await fetch(base + '/teachers', { headers: { 'accept-encoding': 'gzip' } });
   assert.equal(r.headers.get('content-encoding'), 'gzip');
   assert.match(r.headers.get('vary'), /Accept-Encoding/);
-  const raw = await fetch(base + '/teachers', { headers: { 'accept-encoding': 'gzip', cookie: cookieOf(kid) } });
+  const raw = await fetch(base + '/teachers', { headers: { 'accept-encoding': 'gzip', cookie: await cookieOf(kid) } });
   assert.equal(raw.headers.get('content-encoding'), null, 'signed-in pages may hold secrets: never compressed (BREACH)');
   // The CSP is untouched by the JSON-LD.
   assert.match(r.headers.get('content-security-policy'), /script-src 'self';/);
@@ -269,15 +269,15 @@ test('speed: signed-out pages compressed, signed-in ones not; versioned CSS and 
 });
 
 test('no guest account for search-engine robots on /play', async () => {
-  const before = q.get('SELECT COUNT(*) n FROM users WHERE is_guest=1').n;
+  const before = (await qa.get('SELECT COUNT(*) n FROM users WHERE is_guest=1')).n;
   const r = await get('/play/sum-racer', { 'sec-fetch-mode': 'navigate', 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' });
   assert.equal(r.status, 200);
-  assert.equal(q.get('SELECT COUNT(*) n FROM users WHERE is_guest=1').n, before);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM users WHERE is_guest=1')).n, before);
   assert.equal(r.headers.get('x-robots-tag'), 'noindex, nofollow');
 });
 
 test('every launch game has a real search title in English and en-GB (never a raw locale key)', async () => {
-  const slugs = q.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND hidden_reason=''").map(r => r.slug);
+  const slugs = (await qa.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND hidden_reason=''")).map(r => r.slug);
   assert.ok(slugs.length >= 10, `launch games: ${slugs.length}`);
   for (const slug of slugs) {
     for (const p of [`/g/${slug}`, `/en-gb/g/${slug}`]) {
@@ -314,13 +314,13 @@ test('a plain address is the indexable English page whatever Accept-Language, co
 test('the old leaderboard API is empty; launch-game "More like this" lists launch games only signed out', async () => {
   const out = await fetch(`${base}/api/games/${sum.id}/leaderboard`);
   assert.equal(out.status, 410); assert.deepEqual(await out.json(), { rows: [] });
-  const inn = await (await fetch(`${base}/api/games/${sum.id}/leaderboard`, { headers: { cookie: cookieOf(kid) } })).json();
+  const inn = await (await fetch(`${base}/api/games/${sum.id}/leaderboard`, { headers: { cookie: await cookieOf(kid) } })).json();
   assert.deepEqual(inn.rows, [], 'signed in, nothing either');
   // The kid's public game is an arcade game: it would be a candidate on an arcade launch game's page.
-  const arcade = q.get("SELECT slug FROM games WHERE source='seed' AND category='arcade' AND status='published' AND visibility='public' LIMIT 1");
+  const arcade = await qa.get("SELECT slug FROM games WHERE source='seed' AND category='arcade' AND status='published' AND visibility='public' LIMIT 1");
   if (arcade) {
     assert.ok(!(await get(`/g/${arcade.slug}`)).text.includes(kidPublic.title), 'signed out: no child-made title');
-    assert.ok((await get(`/g/${arcade.slug}`, { cookie: cookieOf(kid) })).text.includes(kidPublic.title), 'signed in: as before');
+    assert.ok((await get(`/g/${arcade.slug}`, { cookie: await cookieOf(kid) })).text.includes(kidPublic.title), 'signed in: as before');
   }
 });
 
@@ -332,7 +332,7 @@ test('structured data: no Software App fields without a rating; game pages show 
   // Home › Learn › Math games › Sum Racer, signed out; signed in, the trail starts at Learn (Home is another tab).
   assert.match(page, /<nav class="crumbs small"[^>]*><ol><li><a href="\/">Home<\/a><\/li><li><a href="\/learn">Learn<\/a><\/li><li><a href="\/learn\/math-games">Math activities<\/a><\/li><li><span aria-current="page">Sum Racer<\/span>/);
   assert.deepEqual(ofType(page, 'BreadcrumbList')[0].itemListElement.map(x => x.name), ['Home', 'Learn', 'Math activities', 'Sum Racer']);
-  assert.match((await get('/g/sum-racer', { cookie: cookieOf(kid) })).text, /<nav class="crumbs small"[^>]*><ol><li><a href="\/learn">Learn<\/a><\/li><li><a href="\/learn\/math-games">/);
+  assert.match((await get('/g/sum-racer', { cookie: await cookieOf(kid) })).text, /<nav class="crumbs small"[^>]*><ol><li><a href="\/learn">Learn<\/a><\/li><li><a href="\/learn\/math-games">/);
   assert.ok(page.includes('href="/learn/math-games"'), 'links to its subject page');
   assert.match(page, /What it practices:/);
   assert.match(page, /Grades 1–5/);
@@ -425,7 +425,7 @@ test('/teachers/live: the Oomba Live page for teachers, linked from /teachers, i
   for (const f of ['/video/oomba-demo.mp4', '/video/oomba-demo-poster.jpg', '/video/oomba-demo.en.vtt']) assert.equal((await get(f)).status, 200, f);
   assert.match((await get('/es/teachers/live')).text, /Míralo en un minuto/);
   // A child's account can't host: it is shown the join page instead of a sign-up.
-  const k = (await get('/teachers/live', { cookie: cookieOf(kid) })).text;
+  const k = (await get('/teachers/live', { cookie: await cookieOf(kid) })).text;
   assert.doesNotMatch(k, /next=%2Flive|href="\/teachers\/host"/);
   assert.match(k, /Ask your teacher for the code/);
 });

@@ -25,41 +25,41 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => RL._reset());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
-const boss = createUser({ username: 'HhoBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Hand Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HhoBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Hand Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 config.homeroom = true; config.homeroomUsers = [...(config.homeroomUsers || []), teacher.username.toLowerCase()];
-const A = S.createClass(boss, oak.id, { name: 'Room 6B', grade: '6', teacherId: teacher.id }).class;
-const kid = (() => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ava Stone' }).user.id); S.addToClass(boss, A.id, u.id); return getUser(u.id); })();
+const A = (await S.createClass(boss, oak.id, { name: 'Room 6B', grade: '6', teacherId: teacher.id })).class;
+const kid = await (async () => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ava Stone' })).user.id); await S.addToClass(boss, A.id, u.id); return await getUser(u.id); })();
 const published = g => g && g.status === 'published';
 
 test('the Hub\'s drawer lists every Oomba activity of the chat\'s list, Arithmetic Lab and Algebra Builder included; a classroom tool has no Hand out in the chat', async () => {
-  const r = await fetch(`${base}/class/${A.id}/hub`, { headers: { cookie: cookieFor(teacher.id) }, redirect: 'manual' });
+  const r = await fetch(`${base}/class/${A.id}/hub`, { headers: { cookie: await cookieFor(teacher.id) }, redirect: 'manual' });
   assert.equal(r.status, 200);
   const html = await r.text();
   const missing = [];
   for (const m of GAMES_META) {
-    const g = games.getGameBySlug(m.slug); if (!published(g)) continue;
-    const card = CO.searchGames({ topic: games.localizeGame(g).title }).find(x => x.id === m.slug || x.liveId === m.slug);
+    const g = await games.getGameBySlug(m.slug); if (!published(g)) continue;
+    const card = (await CO.searchGames({ topic: games.localizeGame(g).title })).find(x => x.id === m.slug || x.liveId === m.slug);
     if (m.live) continue;   // hosted live (its card's Open in Hub: Host live)
     if (CLASS_TOOLS.includes(m.slug)) { if (card) assert.equal(card.handOut, false, `${m.slug}: a classroom tool, no Hand out`); continue; }
     if (card) assert.equal(card.handOut, undefined, `${m.slug}: Hand out on its chat card`);
     if (!html.includes(`data-hritem="${g.id}"`)) missing.push(m.slug);
   }
   assert.deepEqual(missing, [], 'every activity the chat offers to hand out is in the drawer');
-  for (const slug of ['arithmetic-lab', 'algebra-builder']) { const g = games.getGameBySlug(slug); if (published(g)) assert.ok(html.includes(`data-hritem="${g.id}"`), slug); }
+  for (const slug of ['arithmetic-lab', 'algebra-builder']) { const g = await games.getGameBySlug(slug); if (published(g)) assert.ok(html.includes(`data-hritem="${g.id}"`), slug); }
 });
 
-test('Arithmetic Lab and Algebra Builder handed out from the Hub: the student\'s desk opens the same activity', t => {
+test('Arithmetic Lab and Algebra Builder handed out from the Hub: the student\'s desk opens the same activity', async t => {
   let n = 0;
   for (const slug of ['arithmetic-lab', 'algebra-builder']) {
-    const g = games.getGameBySlug(slug); if (!published(g)) continue;
-    const r = HO.handOut(teacher, A, { gameId: g.id, to: { kind: 'desk', id: kid.id } });
+    const g = await games.getGameBySlug(slug); if (!published(g)) continue;
+    const r = await HO.handOut(teacher, A, { gameId: g.id, to: { kind: 'desk', id: kid.id } });
     assert.ok(r.ok, `${slug}: ${JSON.stringify(r)}`);
-    const desk = JSON.stringify(HO.deskView(A, kid, 'en'));
+    const desk = JSON.stringify(await HO.deskView(A, kid, 'en'));
     assert.match(desk, new RegExp(`/play/${slug}\\?lesson=`), `${slug} on the student's desk`);
     n++;
   }

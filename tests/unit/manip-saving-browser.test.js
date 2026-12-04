@@ -13,7 +13,7 @@ const { createUser, startSession, getUser } = await import('../../server/auth.js
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
 const D = await import('../../server/services/manip-drafts.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -21,8 +21,8 @@ let chromium = null; try { ({ chromium } = await import('playwright-core')); } c
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'SavingBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'SavingBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -37,7 +37,7 @@ test.after(async () => { M.hooks.create = null; if (browser) await browser.close
 const LAPTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
 async function open(who, hash, ctxOpts = LAPTOP) {
   const ctx = await browser.newContext(ctxOpts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives${hash}`);
   return { ctx, page, errors };
@@ -65,7 +65,7 @@ test('a board saves itself ("Saved") and comes back after a refresh; Save as tem
   await shot(page, 'save-as-template');
   await page.click('#mp-tpl [type="submit"]');
   await page.waitForFunction(() => /Saved as template/.test(document.getElementById('mp-status')?.textContent || ''));
-  const tpl = q.get("SELECT * FROM manip_boards WHERE owner_id=? AND kind='template' AND title='Clock warm-up'", boss.id);
+  const tpl = await qa.get("SELECT * FROM manip_boards WHERE owner_id=? AND kind='template' AND title='Clock warm-up'", boss.id);
   assert.ok(tpl);
   // My boards: the template, opened, gives a fresh copy (the address is the tool's, not the template's).
   await page.goto(`${BASE}/manipulatives#`);
@@ -91,26 +91,28 @@ test('a board saves itself ("Saved") and comes back after a refresh; Save as tem
   assert.equal(await page.evaluate(() => document.activeElement.dataset.ob), 'cancel');
   await box.locator('[data-ob="cancel"]').click();
   await box.waitFor({ state: 'detached' });
-  assert.ok(M.ownBoard(boss, tpl.id), 'cancel keeps the board');
+  assert.ok(await M.ownBoard(boss, tpl.id), 'cancel keeps the board');
   await page.locator('.mp-brow:has-text("Clock warm-up 2") .mp-more').click();
   await page.locator('.mp-brow:has-text("Clock warm-up 2") [data-act="delete"]').click();
   await box.locator('[data-ob="ok"]').click();
   await page.waitForFunction(() => !/Clock warm-up 2/.test(document.querySelector('.mp-boards').textContent));
-  assert.equal(M.ownBoard(boss, tpl.id), null);
+  assert.equal(await M.ownBoard(boss, tpl.id), null);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('after recess: the room ended, the teacher reopens it from My boards, and a student gets their same square back', { skip }, async () => {
-  const oak = S.createSchool(boss, { name: 'Recess Oak' }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-  const A = S.createClass(boss, oak.id, { name: 'Recess 3A' }).class;
-  const kids = ['Ivy Elm', 'Jo Fir'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, A.id, u.id); return u; });
-  const s = M.createSession(boss, { classId: A.id, tool: 'base-ten-blocks', title: 'Making 10' }).session;
-  for (const k of kids) assert.ok(M.join(k, { id: s.id }).ok);
-  const slot = q.get('SELECT slot FROM manip_work WHERE session_id=? AND user_id=?', s.id, kids[1].id).slot;
-  assert.ok(M.saveArea(kids[1], s.id, kids[1].id, { v: 2, pieces: [{ id: 'p1', kind: 'rod', x: 20, y: 20, label: '10', value: 10, color: '#4ECDC4', w: 24, h: 120 }] }).ok);
-  M.end(boss, s.id);
+  const oak = (await S.createSchool(boss, { name: 'Recess Oak' })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+  const A = (await S.createClass(boss, oak.id, { name: 'Recess 3A' })).class;
+  const kids = await Promise.all(
+    ['Ivy Elm', 'Jo Fir'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, A.id, u.id); return u; })
+  );
+  const s = (await M.createSession(boss, { classId: A.id, tool: 'base-ten-blocks', title: 'Making 10' })).session;
+  for (const k of kids) assert.ok((await M.join(k, { id: s.id })).ok);
+  const slot = (await qa.get('SELECT slot FROM manip_work WHERE session_id=? AND user_id=?', s.id, kids[1].id)).slot;
+  assert.ok((await M.saveArea(kids[1], s.id, kids[1].id, { v: 2, pieces: [{ id: 'p1', kind: 'rod', x: 20, y: 20, label: '10', value: 10, color: '#4ECDC4', w: 24, h: 120 }] })).ok);
+  await M.end(boss, s.id);
   const t = await open(boss, '');
   await t.page.waitForSelector('.mp-brow');
   const row = t.page.locator('.mp-brow:has-text("Making 10")');
@@ -120,15 +122,15 @@ test('after recess: the room ended, the teacher reopens it from My boards, and a
   await row.locator('[data-act="reopen"]').click();
   await t.page.waitForFunction(id => location.hash === `#live/${id}`, s.id);
   await t.page.waitForSelector('.rm-live');
-  assert.equal(M.getSession(s.id).status, 'active');
+  assert.equal((await M.getSession(s.id)).status, 'active');
   // The student comes back (by the same code, as on the board) to their own square, their rod still in it.
   const k = await open(kids[1], `#join/${s.id}`);
   await k.page.waitForSelector('.rm-area.mine.editable');
   assert.equal(await k.page.locator('.rm-area.mine .mp-piece').count(), 1);
-  assert.equal(q.get('SELECT slot FROM manip_work WHERE session_id=? AND user_id=?', s.id, kids[1].id).slot, slot, 'the same square');
-  assert.equal(q.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id).n, 2, 'no new square');
+  assert.equal((await qa.get('SELECT slot FROM manip_work WHERE session_id=? AND user_id=?', s.id, kids[1].id)).slot, slot, 'the same square');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id)).n, 2, 'no new square');
   assert.deepEqual([...t.errors, ...k.errors], []);
   await t.ctx.close(); await k.ctx.close();
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });
 

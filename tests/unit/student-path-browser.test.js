@@ -28,17 +28,17 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 let skip = !chromium ? 'needs Playwright' : false;
 
 TOOLS.plansOn();
-const boss = createUser({ username: 'StuPathBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Student Path School' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'StuPathBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Student Path School' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 config.homeroom = true; config.homeroomUsers = [...(config.homeroomUsers || []), teacher.username.toLowerCase()];
-const A = S.createClass(boss, school.id, { name: 'Room 5S', grade: '5', teacherId: teacher.id }).class;
-const kid = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Kim Pupil' }).user.id);
-S.addToClass(boss, A.id, kid.id);
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+const A = (await S.createClass(boss, school.id, { name: 'Room 5S', grade: '5', teacherId: teacher.id })).class;
+const kid = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Kim Pupil' })).user.id);
+await S.addToClass(boss, A.id, kid.id);
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 const gameOf = async slug => await importGame(path.join(ROOT, `seed-games/${slug}.html`), path.join(ROOT, `seed-games/${slug}.json`), official.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 // Each game: what the student's own screen shows, and what only the chooser and the teacher path show.
 const GAMES = [
@@ -56,9 +56,9 @@ test.before(async () => {
   BASE = `http://127.0.0.1:${server.address().port}`;
   for (const G of GAMES) {
     const g = await gameOf(G.slug);
-    const r = HO.handOut(teacher, A, { gameId: g.id, to: { kind: 'desk', id: kid.id }, order: 'any' });
+    const r = await HO.handOut(teacher, A, { gameId: g.id, to: { kind: 'desk', id: kid.id }, order: 'any' });
     assert.ok(r.ok, `${G.slug}: ${JSON.stringify(r)}`);
-    const desk = JSON.stringify(HO.deskView(A, kid, 'en'));
+    const desk = JSON.stringify(await HO.deskView(A, kid, 'en'));
     const href = new RegExp(`/play/${G.slug}\\?lesson=[^"\\\\]+`).exec(desk);
     assert.ok(href, `${G.slug} is on the student's desk`);
     HANDED.set(G.slug, href[0].replace(/\\u0026/g, '&').replace(/&amp;/g, '&'));
@@ -69,7 +69,7 @@ test.beforeEach(() => RL._reset());
 
 async function openAs(who, url) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  if (who) { const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
+  if (who) { const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const res = await page.goto(BASE + url);

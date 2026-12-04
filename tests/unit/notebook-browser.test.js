@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -29,32 +29,34 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/nb-${name}.png` }) : null);
 
-const boss = createUser({ username: 'NbbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Notebook Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'NbbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Notebook Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id }).class;
-const kids = ['Ada', 'Ben', 'Cleo', 'Dev'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  ['Ada', 'Ben', 'Cleo', 'Dev'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
 const [me, ben] = kids;
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-const g = games.createGame(official.id, { title: 'Fraction Pizza' });
-const v = games.addVersion(g.id, '<title>x</title><p>x</p>', { createdBy: official.id, safetyStatus: 'pass' });
-q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-nbb' WHERE id=?", v.id, g.id);
-const handout = HO.handOut(teacher, cls, { gameId: g.id, to: { kind: 'all' }, instructions: 'Slice the pizza into equal parts.', order: 'any', grade: 'completion' });
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+const g = await games.createGame(official.id, { title: 'Fraction Pizza' });
+const v = await games.addVersion(g.id, '<title>x</title><p>x</p>', { createdBy: official.id, safetyStatus: 'pass' });
+await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-nbb' WHERE id=?", v.id, g.id);
+const handout = await HO.handOut(teacher, cls, { gameId: g.id, to: { kind: 'all' }, instructions: 'Slice the pizza into equal parts.', order: 'any', grade: 'completion' });
 // Ben's notebook, for his teacher's read-only view
 {
-  const b = NB.mine(ben);
-  NB.savePage(ben, b.tabs[0].pages[0].id, '<p>Things I want to <mark class="hl-y">remember</mark>:</p><ul class="nb-check"><li class="done">Bring my library book</li><li>Practice <b>times tables</b></li></ul>');
-  const f = NB.tabs(ben, { action: 'add', name: 'Fractions' });
-  NB.savePage(ben, f.tabs.find(t => t.id === f.tab).pages[0].id, '<p>A <b>fraction</b> is a part of a whole.</p><p>The <mark class="hl-g">denominator</mark> is how many equal parts.</p>');
-  const rl = NB.tabs(ben, { action: 'add', name: 'Reading log' });
-  NB.savePage(ben, rl.tabs.find(t => t.id === rl.tab).pages[0].id, '<p>Charlotte\'s Web, chapter 3. Wilbur is lonely.</p>');
+  const b = await NB.mine(ben);
+  await NB.savePage(ben, b.tabs[0].pages[0].id, '<p>Things I want to <mark class="hl-y">remember</mark>:</p><ul class="nb-check"><li class="done">Bring my library book</li><li>Practice <b>times tables</b></li></ul>');
+  const f = await NB.tabs(ben, { action: 'add', name: 'Fractions' });
+  await NB.savePage(ben, f.tabs.find(t => t.id === f.tab).pages[0].id, '<p>A <b>fraction</b> is a part of a whole.</p><p>The <mark class="hl-g">denominator</mark> is how many equal parts.</p>');
+  const rl = await NB.tabs(ben, { action: 'add', name: 'Reading log' });
+  await NB.savePage(ben, rl.tabs.find(t => t.id === rl.tab).pages[0].id, '<p>Charlotte\'s Web, chapter 3. Wilbur is lonely.</p>');
   // his class tab (the only one his teacher reads: docs/decisions.md "Hub privacy")
-  const ct = NB.mine(ben).tabs.find(t => t.classId === cls.id);
-  NB.savePage(ben, ct.pages[0].id, '<p>We cut the pizza into <mark class="hl-y">equal parts</mark>.</p>');
+  const ct = (await NB.mine(ben)).tabs.find(t => t.classId === cls.id);
+  await NB.savePage(ben, ct.pages[0].id, '<p>We cut the pizza into <mark class="hl-y">equal parts</mark>.</p>');
 }
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -67,7 +69,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -125,8 +127,8 @@ test('the corner button on a normal page, then the notebook: tabs, typing, bold,
       await page.keyboard.press('Enter'); await page.keyboard.type('Finish the pizza game');
       await page.waitForSelector('#nb-status[data-k="saved"]', { timeout: 5000 });
       await page.waitForTimeout(900);
-      const tab = q.get("SELECT id FROM notebook_tabs WHERE user_id=? AND name='Fractions'", me.id);
-      const body = q.get('SELECT body FROM notebook_pages WHERE tab_id=?', tab.id).body;
+      const tab = await qa.get("SELECT id FROM notebook_tabs WHERE user_id=? AND name='Fractions'", me.id);
+      const body = (await qa.get('SELECT body FROM notebook_pages WHERE tab_id=?', tab.id)).body;
       assert.match(body, /<mark class="hl-y">equal<\/mark>/, body);
       assert.match(body, /<b>Quarters<\/b>/, body);
       assert.match(body, /<ul class="nb-check"><li>Ask about thirds<\/li><li>Finish the pizza game<\/li><\/ul>/, body);
@@ -134,7 +136,7 @@ test('the corner button on a normal page, then the notebook: tabs, typing, bold,
       const li = page.locator('#nb ul.nb-check li').first(), lb = await li.boundingBox();
       await page.mouse.click(lb.x + 10, lb.y + lb.height / 2);
       await page.waitForTimeout(1300);
-      assert.match(q.get('SELECT body FROM notebook_pages WHERE tab_id=?', tab.id).body, /<li class="done">Ask about thirds<\/li>/);
+      assert.match((await qa.get('SELECT body FROM notebook_pages WHERE tab_id=?', tab.id)).body, /<li class="done">Ask about thirds<\/li>/);
     } else {
       await page.click('#nb .nb-tab:has-text("Fractions")');
     }
@@ -182,7 +184,7 @@ test('the desk: Notebook in the dock, Notes on a handout opens its page in the c
     if (name === 'phone') {
       await page.keyboard.type('Each slice is one eighth.');
       await page.waitForTimeout(1400);
-      const p = q.get('SELECT * FROM notebook_pages WHERE user_id=? AND class_lesson_id=?', me.id, handout.classLesson.id);
+      const p = await qa.get('SELECT * FROM notebook_pages WHERE user_id=? AND class_lesson_id=?', me.id, handout.classLesson.id);
       assert.equal(p.title, 'Fraction Pizza'); assert.match(p.body, /one eighth/);
     }
     await shot(page, `desk-handout-${name}`);

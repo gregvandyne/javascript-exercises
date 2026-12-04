@@ -50,7 +50,7 @@ test('box-by-box sets: the method is one of the kind’s own (never free text); 
 
 test('box-by-box: a teacher saves an activity, its link opens it, the Assign page and the lesson name it', async () => {
   reset();
-  const g = publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' });
+  const g = await publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' });
   const r = await call(`/api/games/${g.id}/sets`, { method: 'POST', body: { items: [DIV] }, user: teacher });
   assert.equal(r.status, 200, r.text);
   assert.match(r.json.id, gameSets.SET_ID);
@@ -60,10 +60,10 @@ test('box-by-box: a teacher saves an activity, its link opens it, the Assign pag
   const fr = await call(/data-src="(\/frame\/[^"]+?)"/.exec(page.text)[1].replace(/&amp;/g, '&'), { user: kid });
   const init = JSON.parse(/window\.__BRB_INIT__=(\{.*?\});<\/script>/.exec(fr.text)[1]);
   assert.deepEqual(init.set, { id: r.json.id, items: [DIV], mine: false });
-  assert.deepEqual(gameSets.describe(g.id, parseParams(`chapter=${r.json.id}&lock=1`), 'arithmetic-lab'), { kind: 'one', label: 'Long division, 3 problems, Guided' });
-  const per = gameSets.save(g.id, teacher.id, [{ k: 'multiply', p: [[24, 13], [57, 16]], l: 'onMyOwn', d: 1, g: { count: 12, tops: [10, 99], bottoms: [10, 99] } }], null, 'arithmetic-lab');
-  assert.equal(gameSets.describe(g.id, { chapter: per.id }, 'arithmetic-lab').label, 'Multiplication, 2 problems (different for each student), On my own');
-  assert.equal(gameSets.describe(g.id, { mode: 'solve', chapter: '2xp3q7' }, 'arithmetic-lab'), null, 'only its own sets');
+  assert.deepEqual(await gameSets.describe(g.id, parseParams(`chapter=${r.json.id}&lock=1`), 'arithmetic-lab'), { kind: 'one', label: 'Long division, 3 problems, Guided' });
+  const per = await gameSets.save(g.id, teacher.id, [{ k: 'multiply', p: [[24, 13], [57, 16]], l: 'onMyOwn', d: 1, g: { count: 12, tops: [10, 99], bottoms: [10, 99] } }], null, 'arithmetic-lab');
+  assert.equal((await gameSets.describe(g.id, { chapter: per.id }, 'arithmetic-lab')).label, 'Multiplication, 2 problems (different for each student), On my own');
+  assert.equal(await gameSets.describe(g.id, { mode: 'solve', chapter: '2xp3q7' }, 'arithmetic-lab'), null, 'only its own sets');
   const pg = await call(`/teach/assign?game=arithmetic-lab&opts=${encodeURIComponent(`chapter=${r.json.id}&lock=1`)}`, { user: teacher });
   assert.match(pg.text, /Students open: Long division, 3 problems, Guided/);
   // nothing made yet: the Assign button goes straight into the game to make one (then Save and assign comes back here)
@@ -73,16 +73,16 @@ test('box-by-box: a teacher saves an activity, its link opens it, the Assign pag
 
 test('arithmetic lab: a named activity is assigned under its own name, the label under it; step fixes read as words', async () => {
   reset();
-  const g = games.getGameBySlug('arithmetic-lab') || publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' });
-  const named = gameSets.save(g.id, teacher.id, [DIV], null, 'arithmetic-lab', { title: '4b math - Long division test' });
-  assert.deepEqual(gameSets.describe(g.id, { chapter: named.id }, 'arithmetic-lab'), { kind: 'one', label: 'Long division, 3 problems, Guided', title: '4b math - Long division test' });
+  const g = (await games.getGameBySlug('arithmetic-lab')) || (await publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' }));
+  const named = await gameSets.save(g.id, teacher.id, [DIV], null, 'arithmetic-lab', { title: '4b math - Long division test' });
+  assert.deepEqual(await gameSets.describe(g.id, { chapter: named.id }, 'arithmetic-lab'), { kind: 'one', label: 'Long division, 3 problems, Guided', title: '4b math - Long division test' });
   const opts = `chapter=${named.id}&lock=1`;
   const pg = await call(`/teach/assign?id=${g.id}&opts=${encodeURIComponent(opts)}`, { user: teacher });
   assert.match(pg.text, /Students open: 4b math - Long division test/);
   assert.match(pg.text, /class="small muted assign-sub" dir="auto">Long division, 3 problems, Guided</);
   const r = await call('/api/teach/assign-game', { method: 'POST', body: { gameId: g.id, classId: cls.id, opts }, user: teacher });
   assert.equal(r.status, 200, r.text);
-  const cl = L.classLessons(cls.id).find((x) => x.first_game === g.id || x.title === '4b math - Long division test');
+  const cl = (await L.classLessons(cls.id)).find((x) => x.first_game === g.id || x.title === '4b math - Long division test');
   assert.equal(cl.title, '4b math - Long division test', 'the lesson is the teacher\'s own name');
   assert.equal(cl.summary, 'Long division, 3 problems, Guided', 'with the label under it');
   const cp = await call(`/class/${cls.id}`, { user: teacher });
@@ -91,7 +91,7 @@ test('arithmetic lab: a named activity is assigned under its own name, the label
   assert.match(pp.text, /<h2 dir="auto">4b math - Long division test<\/h2><p class="lp-sub muted" dir="auto">Long division, 3 problems, Guided<\/p>/);
   // a student's run: the end (won, with the score), then the score with its label, as the play page sends them; the
   // progress page shows the score and "2 step fixes", never the bare 'won'
-  const step = L.steps(cl.lesson_id)[0];
+  const step = (await L.steps(cl.lesson_id))[0];
   assert.equal((await call(`/api/progress/${cl.id}/${step.id}/game`, { method: 'POST', body: { event: 'end', score: 3, won: true }, user: mia })).status, 200);
   assert.equal((await call(`/api/progress/${cl.id}/${step.id}/game`, { method: 'POST', body: { event: 'score', score: 3, label: 'fixes:2' }, user: mia })).status, 200);
   const pp2 = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
@@ -151,7 +151,7 @@ test('box-by-box: nothing in the game, its sources, its metadata or its docs poi
 
 test('box-by-box: a student types a saved activity’s class code and gets it to play', async () => {
   reset();
-  const g = games.getGameBySlug('arithmetic-lab') || publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' });
+  const g = (await games.getGameBySlug('arithmetic-lab')) || (await publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' }));
   const r = await call(`/api/games/${g.id}/sets`, { method: 'POST', body: { items: [MUL] }, user: teacher });
   const code = r.json.id.slice(2).toUpperCase();
   const got = await call(`/api/games/${g.id}/sets/${code.slice(0, 5)}%20${code.slice(5)}`, { user: kid });
@@ -160,14 +160,14 @@ test('box-by-box: a student types a saved activity’s class code and gets it to
 
 test('box-by-box: the activity’s label names its method (Ladder, Area model, Partial products), and not the standard one', async () => {
   reset();
-  const g = games.getGameBySlug('arithmetic-lab') || publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' });
-  const label = items => gameSets.describe(g.id, { chapter: gameSets.save(g.id, teacher.id, items, null, 'arithmetic-lab').id }, 'arithmetic-lab').label;
-  assert.equal(label([{ ...DIV, m: 'ladder' }]), 'Long division, 3 problems, Ladder, Guided');
-  assert.equal(label([{ ...DIV, m: 'area', l: 'onMyOwn' }]), 'Long division, 3 problems, Area model, On my own');
-  assert.equal(label([{ ...MUL, m: 'partial' }]), 'Multiplication, 2 problems, Partial products, Count up');
-  assert.equal(label([{ ...MUL, m: 'area', l: 'watch' }]), 'Multiplication, 2 problems, Area model, Watch');
-  assert.equal(label([DIV]), 'Long division, 3 problems, Guided', 'an old set: as before');
-  assert.equal(label([{ ...DIV, m: 'standard' }]), 'Long division, 3 problems, Guided');
+  const g = (await games.getGameBySlug('arithmetic-lab')) || (await publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' }));
+  const label = async items => (await gameSets.describe(g.id, { chapter: (await gameSets.save(g.id, teacher.id, items, null, 'arithmetic-lab')).id }, 'arithmetic-lab')).label;
+  assert.equal(await label([{ ...DIV, m: 'ladder' }]), 'Long division, 3 problems, Ladder, Guided');
+  assert.equal(await label([{ ...DIV, m: 'area', l: 'onMyOwn' }]), 'Long division, 3 problems, Area model, On my own');
+  assert.equal(await label([{ ...MUL, m: 'partial' }]), 'Multiplication, 2 problems, Partial products, Count up');
+  assert.equal(await label([{ ...MUL, m: 'area', l: 'watch' }]), 'Multiplication, 2 problems, Area model, Watch');
+  assert.equal(await label([DIV]), 'Long division, 3 problems, Guided', 'an old set: as before');
+  assert.equal(await label([{ ...DIV, m: 'standard' }]), 'Long division, 3 problems, Guided');
 });
 
 test('box-by-box sets: remainders as a fraction or a decimal ride in r (division only, one of two words); old sets stay exactly as they were', () => {
@@ -185,11 +185,11 @@ test('box-by-box sets: remainders as a fraction or a decimal ride in r (division
 
 test('box-by-box: the label says how remainders are written when they are a fraction or a decimal', async () => {
   reset();
-  const g = games.getGameBySlug('arithmetic-lab') || publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' });
-  const label = items => gameSets.describe(g.id, { chapter: gameSets.save(g.id, teacher.id, items, null, 'arithmetic-lab').id }, 'arithmetic-lab').label;
-  assert.equal(label([{ ...DIV, r: 'fraction' }]), 'Long division, 3 problems, remainders as fractions, Guided');
-  assert.equal(label([{ ...DIV, r: 'decimal', l: 'onMyOwn' }]), 'Long division, 3 problems, answers as decimals, On my own');
-  assert.equal(label([{ ...DIV, r: 'fraction', m: 'ladder' }]), 'Long division, 3 problems, remainders as fractions, Ladder, Guided');
+  const g = (await games.getGameBySlug('arithmetic-lab')) || (await publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' }));
+  const label = async items => (await gameSets.describe(g.id, { chapter: (await gameSets.save(g.id, teacher.id, items, null, 'arithmetic-lab')).id }, 'arithmetic-lab')).label;
+  assert.equal(await label([{ ...DIV, r: 'fraction' }]), 'Long division, 3 problems, remainders as fractions, Guided');
+  assert.equal(await label([{ ...DIV, r: 'decimal', l: 'onMyOwn' }]), 'Long division, 3 problems, answers as decimals, On my own');
+  assert.equal(await label([{ ...DIV, r: 'fraction', m: 'ladder' }]), 'Long division, 3 problems, remainders as fractions, Ladder, Guided');
 });
 
 test('box-by-box sets: decimals only with dec: 1 (at most 2 places each); the label says decimals', async () => {
@@ -202,10 +202,10 @@ test('box-by-box sets: decimals only with dec: 1 (at most 2 places each); the la
   for (const bad of [{ ...DEC, dec: undefined }, { ...DEC, dec: 2 }, { ...DEC, dec: true }, { ...DEC, dec: 'yes' }, { ...DEC, p: [[7.555, 3]] }, { ...DEC, p: [[7.5, 0.1]] }, { ...DEC, p: [[-7.5, 3]] }, { ...MDEC, p: [[2.4, 13.5]] }])
     assert.equal(clean([JSON.parse(JSON.stringify(bad))]), null, JSON.stringify(bad));
   reset();
-  const g = games.getGameBySlug('arithmetic-lab') || publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' });
-  const label = items => gameSets.describe(g.id, { chapter: gameSets.save(g.id, teacher.id, items, null, 'arithmetic-lab').id }, 'arithmetic-lab').label;
-  assert.equal(label([DEC]), 'Long division, 3 problems, decimals, Guided');
-  assert.equal(label([MDEC]), 'Multiplication, 2 problems, decimals, On my own');
+  const g = (await games.getGameBySlug('arithmetic-lab')) || (await publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' }));
+  const label = async items => (await gameSets.describe(g.id, { chapter: (await gameSets.save(g.id, teacher.id, items, null, 'arithmetic-lab')).id }, 'arithmetic-lab')).label;
+  assert.equal(await label([DEC]), 'Long division, 3 problems, decimals, Guided');
+  assert.equal(await label([MDEC]), 'Multiplication, 2 problems, decimals, On my own');
 });
 
 test('box-by-box sets: addition and subtraction (2 to 4 digits, the bigger on top), their plans, and their labels', async () => {
@@ -221,9 +221,9 @@ test('box-by-box sets: addition and subtraction (2 to 4 digits, the bigger on to
     assert.equal(clean([bad]), null, JSON.stringify(bad));
   assert.deepEqual(clean([{ ...ADD, m: 'standard' }]), [ADD]);
   reset();
-  const g = games.getGameBySlug('arithmetic-lab') || publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' });
-  const label = items => gameSets.describe(g.id, { chapter: gameSets.save(g.id, teacher.id, items, null, 'arithmetic-lab').id }, 'arithmetic-lab').label;
-  assert.equal(label([ADD]), 'Addition, 2 problems, Guided');
-  assert.equal(label([{ ...SUB, p: [[5.2, 1.75]], dec: 1 }]), 'Subtraction, 1 problem, decimals, On my own');
-  assert.equal(label([{ k: 'subtract', p: [], l: 'watch', d: 1, g: plan }]), 'Subtraction, 12 problems (different for each student), Watch');
+  const g = (await games.getGameBySlug('arithmetic-lab')) || (await publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' }));
+  const label = async items => (await gameSets.describe(g.id, { chapter: (await gameSets.save(g.id, teacher.id, items, null, 'arithmetic-lab')).id }, 'arithmetic-lab')).label;
+  assert.equal(await label([ADD]), 'Addition, 2 problems, Guided');
+  assert.equal(await label([{ ...SUB, p: [[5.2, 1.75]], dec: 1 }]), 'Subtraction, 1 problem, decimals, On my own');
+  assert.equal(await label([{ k: 'subtract', p: [], l: 'watch', d: 1, g: plan }]), 'Subtraction, 12 problems (different for each student), Watch');
 });

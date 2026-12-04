@@ -12,11 +12,11 @@ import { PRINTERS } from '../../server/services/game-print.js';
 import { cleanTimePrintDoc } from '../../server/services/time-master-print.js';
 
 const SET = { b: '35', p: ['l2', 'l4'], n: 4, s: 12 };
-const game = () => games.getGameBySlug('time-master') || publish(official, '<!doctype html><title>t</title><p>tm</p>', { source: 'seed', slug: 'time-master', title: 'Time Master' });
+const game = async () => (await games.getGameBySlug('time-master')) || (await publish(official, '<!doctype html><title>t</title><p>tm</p>', { source: 'seed', slug: 'time-master', title: 'Time Master' }));
 
 test('time master: a set saved through the route opens by its link; another game\'s shape or free text is refused', async () => {
   reset();
-  const g = game();
+  const g = await game();
   const r = await call(`/api/games/${g.id}/sets`, { method: 'POST', body: { items: [SET], title: 'Clocks, week 2' }, user: teacher });
   assert.equal(r.status, 200, r.text);
   for (const bad of [[{ ...SET, p: ['gb'] }], [{ ...SET, t: 'free text' }], [{ k: 'divide', p: [[92, 4]], l: 'guided' }]])
@@ -26,7 +26,7 @@ test('time master: a set saved through the route opens by its link; another game
   const init = JSON.parse(/window\.__BRB_INIT__=(\{.*?\});<\/script>/.exec(fr.text)[1]);
   assert.deepEqual(init.set, { id: r.json.id, items: [SET], mine: false });
   assert.equal(init.print, true, 'the game prints');
-  assert.deepEqual(gameSets.describe(g.id, parseParams(`chapter=${r.json.id}&lock=1`), 'time-master'),
+  assert.deepEqual(await gameSets.describe(g.id, parseParams(`chapter=${r.json.id}&lock=1`), 'time-master'),
     { kind: 'one', label: 'Time Master, grades 3-5: Quarter past and quarter to, Elapsed time (8 problems)', title: 'Clocks, week 2' });
   // nothing made yet: Assign opens the game's set maker
   assert.match((await call('/teach/assign?game=time-master', { user: teacher })).text, /Redirecting to \/play\/time-master\?mode=assign/);
@@ -34,20 +34,20 @@ test('time master: a set saved through the route opens by its link; another game
 
 test('time master: assigned under the teacher\'s own name on the class and Progress pages; done at the last problem with no end screen', async () => {
   reset();
-  const g = game();
-  const named = gameSets.save(g.id, teacher.id, [SET], null, 'time-master', { title: 'Clocks, week 2' });
+  const g = await game();
+  const named = await gameSets.save(g.id, teacher.id, [SET], null, 'time-master', { title: 'Clocks, week 2' });
   const opts = `chapter=${named.id}&lock=1`;
   const pg = await call(`/teach/assign?id=${g.id}&opts=${encodeURIComponent(opts)}`, { user: teacher });
   assert.match(pg.text, /Students open: Clocks, week 2/);
   const r = await call('/api/teach/assign-game', { method: 'POST', body: { gameId: g.id, classId: cls.id, opts }, user: teacher });
   assert.equal(r.status, 200, r.text);
-  const cl = L.classLessons(cls.id).find(x => x.title === 'Clocks, week 2');
+  const cl = (await L.classLessons(cls.id)).find(x => x.title === 'Clocks, week 2');
   assert.ok(cl, 'the lesson is the teacher\'s own name');
   assert.match(cl.summary, /Time Master, grades 3-5/);
   const cp = await call(`/class/${cls.id}`, { user: teacher });
   assert.match(cp.text, /Clocks, week 2<\/b>/);
   // a student plays: progress after each settled problem (as BRB.setProgress sends it through the play page)
-  const step = L.steps(cl.lesson_id)[0];
+  const step = (await L.steps(cl.lesson_id))[0];
   const send = body => call(`/api/progress/${cl.id}/${step.id}/game`, { method: 'POST', body, user: mia });
   assert.equal((await send({ event: 'progress', done: 1, total: 8, score: 1 })).status, 200);
   let pp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
@@ -61,7 +61,7 @@ test('time master: assigned under the teacher\'s own name on the class and Progr
 
 test('time master: the worksheet route prints the set, and the answer key only for staff', async () => {
   reset();
-  const g = game();
+  const g = await game();
   assert.ok(PRINTERS.has('time-master'));
   assert.equal(cleanTimePrintDoc({ ...SET, key: true, set: '', note: 'x'.repeat(301) }).ok, false, 'a note over 300 characters');
   assert.equal(cleanTimePrintDoc({ ...SET, p: ['gb'] }).ok, false);
@@ -77,15 +77,15 @@ test('time master: the worksheet route prints the set, and the answer key only f
 
 test('time master: Plan Ahead is assigned, labeled and printed like any level, its answer key worked out', async () => {
   reset();
-  const g = game();
+  const g = await game();
   const PLAN = { b: '35', p: ['l6'], n: 0, s: 0 };
   const r = await call(`/api/games/${g.id}/sets`, { method: 'POST', body: { items: [PLAN], title: 'Getting there on time' }, user: teacher });
   assert.equal(r.status, 200, r.text);
-  assert.equal(gameSets.describe(g.id, parseParams(`chapter=${r.json.id}&lock=1`), 'time-master').label, 'Time Master, grades 3-5: Plan ahead (10 problems)');
+  assert.equal((await gameSets.describe(g.id, parseParams(`chapter=${r.json.id}&lock=1`), 'time-master')).label, 'Time Master, grades 3-5: Plan ahead (10 problems)');
   assert.equal(gameSets.timeTotal(PLAN), 10);
   const opts = `chapter=${r.json.id}&lock=1`;
   assert.equal((await call('/api/teach/assign-game', { method: 'POST', body: { gameId: g.id, classId: cls.id, opts }, user: teacher })).status, 200);
-  assert.ok(L.classLessons(cls.id).find(x => x.title === 'Getting there on time'));
+  assert.ok((await L.classLessons(cls.id)).find(x => x.title === 'Getting there on time'));
   const p = await call(`/api/games/${g.id}/print`, { method: 'POST', body: { doc: { ...PLAN, key: true, set: '' } }, user: teacher });
   assert.equal(p.status, 200, p.text);
   const html = p.json.html;
@@ -100,7 +100,7 @@ test('time master: Plan Ahead is assigned, labeled and printed like any level, i
 
 test('time master: Plan Your Day prints as stories with every duration given, its answer key worked out', async () => {
   reset();
-  const g = game();
+  const g = await game();
   const DAY = { b: '35', p: ['l5'], n: 0, s: 0 };
   const p = await call(`/api/games/${g.id}/print`, { method: 'POST', body: { doc: { ...DAY, key: true, set: '' } }, user: teacher });
   assert.equal(p.status, 200, p.text);

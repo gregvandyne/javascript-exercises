@@ -14,7 +14,10 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
-const { q } = await import('../../server/db.js');
+const {
+  q,
+  qa
+} = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -22,8 +25,8 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'TextGraphBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'TextGraphBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -39,7 +42,7 @@ const PHONE = () => ({ ...devices['iPhone 13'], deviceScaleFactor: 2 });
 const LAPTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
 async function open(who, hash, ctxOpts = LAPTOP) {
   const ctx = await browser.newContext(ctxOpts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.text().startsWith('SNAP')) console.log(m.text()); });
   await page.goto(`${BASE}/manipulatives${hash}`);
   const cdp = ctxOpts.hasTouch ? await ctx.newCDPSession(page) : null;
@@ -48,7 +51,7 @@ async function open(who, hash, ctxOpts = LAPTOP) {
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
 /** A saved board opened through its share code, fitted to the screen. */
 async function load(page, tool, state) {
-  const code = M.saveBoard(boss, { tool, title: 'Text and graph', state: { v: 2, ...state } }).board.code;
+  const code = (await M.saveBoard(boss, { tool, title: 'Text and graph', state: { v: 2, ...state } })).board.code;
   await page.waitForSelector('#mp-redeem-in');
   await page.fill('#mp-redeem-in', code); await page.press('#mp-redeem-in', 'Enter');
   await page.waitForFunction(() => document.querySelectorAll('#mp-content .mp-obj').length > 0);
@@ -87,7 +90,7 @@ const stable = (page, sel) => page.waitForFunction(s => new Promise(done => {
   requestAnimationFrame(() => requestAnimationFrame(() => { const b = el.getBoundingClientRect(); done(a.width > 0 && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height); }));
 }), sel, { timeout: 15_000 });
 /** Poll fn (a check of what the server saved) until it holds, at most `ms`; the assertions after it say what is wrong. */
-async function saving(fn, ms = 10_000) { const end = Date.now() + ms; for (;;) { let ok = false; try { ok = fn(); } catch { /* not saved yet */ } if (ok || Date.now() > end) return; await new Promise(r => setTimeout(r, 50)); } }
+async function saving(fn, ms = 10_000) { const end = Date.now() + ms; for (;;) { let ok = false; try { ok = await fn(); } catch { /* not saved yet */ } if (ok || Date.now() > end) return; await new Promise(r => setTimeout(r, 50)); } }
 /** Bring sel to the middle of the screen (where the board ends up after it loads varies on a phone, and a finger on a
  *  text at the top bar's edge pans the page instead), wait for the page to hold still, then until sel is below the top
  *  bar, in the same place two frames running, and the element at its point (dx, dy): what a finger there would touch. */
@@ -252,7 +255,7 @@ test('the coordinate grid: a point drags alone (its line follows); the line betw
   await mdrag(page, await gridAt(page, svg, 5, 4), await gridAt(page, svg, 9.8, 4));
   assert.deepEqual(await tablePts(page), ['(2,-1)', '(6,5)', '(10,3)', '(2,6)']);
   // A tap on empty grid still plots a point; the drags plotted nothing; Undo takes back the last drag.
-  await page.waitForTimeout(300); await page.mouse.click(...await gridAt(page, svg, -7, 7)); await page.waitForTimeout(150);
+  await page.waitForTimeout(300); await page.mouse.click(...(await gridAt(page, svg, -7, 7))); await page.waitForTimeout(150);
   assert.equal((await tablePts(page)).length, 5);
   await page.click('[data-tool="undo"]'); await page.click('[data-tool="undo"]');
   assert.deepEqual(await tablePts(page), ['(-1,-1)', '(3,5)', '(7,3)', '(2,6)']);
@@ -265,22 +268,22 @@ test('the coordinate grid: a point drags alone (its line follows); the line betw
 });
 
 test('the live room on a phone: answer box, text box and grid line changes are saved for everyone', { skip }, async () => {
-  const oak = S.createSchool(boss, { name: 'Text Oak' }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-  const A = S.createClass(boss, oak.id, { name: 'Text 5B' }).class;
-  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Bo Pear' }).user.id); S.addToClass(boss, A.id, kid.id);
-  const saved = s => JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id).state);
+  const oak = (await S.createSchool(boss, { name: 'Text Oak' })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+  const A = (await S.createClass(boss, oak.id, { name: 'Text 5B' })).class;
+  const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Bo Pear' })).user.id); await S.addToClass(boss, A.id, kid.id);
+  const saved = async s => JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id)).state);
   // An answer box and a text in Bo's square.
-  const s = M.createSession(boss, { classId: A.id, tool: 'clock', title: 'Elapsed time' }).session;
-  assert.ok(M.join(kid, { code: s.code }).ok);
-  assert.ok(M.saveArea(boss, s.id, kid.id, { v: 2, objects: [{ id: 'A', k: 'answer', x: 20, y: 20, s: 1, st: { ans: '', size: 'M' } }], __ann: { notes: [], strokes: [], texts: [] } }).ok);
+  const s = (await M.createSession(boss, { classId: A.id, tool: 'clock', title: 'Elapsed time' })).session;
+  assert.ok((await M.join(kid, { code: s.code })).ok);
+  assert.ok((await M.saveArea(boss, s.id, kid.id, { v: 2, objects: [{ id: 'A', k: 'answer', x: 20, y: 20, s: 1, st: { ans: '', size: 'M' } }], __ann: { notes: [], strokes: [], texts: [] } })).ok);
   const { ctx, page, errors, cdp } = await open(kid, `#live/${s.id}`, PHONE());
   const mine = '.rm-area.mine';
   await page.waitForSelector(`${mine} textarea.mp-answer`); await stable(page, `${mine} textarea.mp-answer`);
   await tap(page, cdp, await center(page, `${mine} textarea.mp-answer`));
   await page.keyboard.type(LONG);
-  await saving(() => saved(s).objects.find(o => o.id === 'A').st.ans === LONG);
-  let st = saved(s).objects.find(o => o.id === 'A').st;
+  await saving(async () => (await saved(s)).objects.find(o => o.id === 'A').st.ans === LONG);
+  let st = (await saved(s)).objects.find(o => o.id === 'A').st;
   assert.equal(st.ans, LONG, 'the long answer is saved whole');
   assert.ok(st.h > 58, `the box grew taller (${st.h})`);
   await page.keyboard.press('Enter');
@@ -289,10 +292,10 @@ test('the live room on a phone: answer box, text box and grid line changes are s
   await page.waitForSelector(`${mine} .mp-obj[data-oid="A"] .mp-oresize`); await stable(page, `${mine} .mp-obj[data-oid="A"] .mp-oresize`);
   const c = await center(page, `${mine} .mp-obj[data-oid="A"] .mp-oresize`);
   await tdrag(page, cdp, c, [c[0] + 60, c[1] + 20]);
-  await saving(() => saved(s).objects.find(o => o.id === 'A').st.w > 240);
-  st = saved(s).objects.find(o => o.id === 'A').st;
+  await saving(async () => (await saved(s)).objects.find(o => o.id === 'A').st.w > 240);
+  st = (await saved(s)).objects.find(o => o.id === 'A').st;
   assert.ok(st.w > 240, `wider, saved (${st.w})`);
-  assert.equal(saved(s).objects.find(o => o.id === 'A').s, 1, 'never scaled');
+  assert.equal((await saved(s)).objects.find(o => o.id === 'A').s, 1, 'never scaled');
   // A text: placed with T, A+ once, then moved by its grip.
   await tap(page, cdp, await center(page, '[data-rtool="text"]'));
   const ab = await box(page, `${mine} .mp-obj[data-oid="A"]`);
@@ -306,26 +309,26 @@ test('the live room on a phone: answer box, text box and grid line changes are s
   assert.ok(await page.locator(`${mine} .mp-text.editing textarea`).count(), 'still being written');
   await page.keyboard.press('Enter');
   const ws = await page.$eval(`${mine} .rm-in`, e => e.getBoundingClientRect());
-  await saving(() => { const t = saved(s).__ann.texts; return t.length === 1 && t[0].text === 'My work' && t[0].fs === 'L' && Math.abs(t[0].x * ws.width + ws.left - tb1.x) < 6; });
-  const tx = saved(s).__ann.texts;
+  await saving(async () => { const t = (await saved(s)).__ann.texts; return t.length === 1 && t[0].text === 'My work' && t[0].fs === 'L' && Math.abs(t[0].x * ws.width + ws.left - tb1.x) < 6; });
+  const tx = (await saved(s)).__ann.texts;
   assert.equal(tx.length, 1); assert.equal(tx[0].text, 'My work'); assert.equal(tx[0].fs, 'L', 'its size is saved');
   assert.ok(Math.abs(tx[0].x * ws.width + ws.left - tb1.x) < 6, 'its new place is saved');
   await shot(page, 'room-phone-answer-text');
   await ctx.close();
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
   // A grid in Bo's square: the line dragged as one.
-  const s2 = M.createSession(boss, { classId: A.id, tool: 'xy-coordinate-board', title: 'Lines' }).session;
-  assert.ok(M.join(kid, { code: s2.code }).ok);
+  const s2 = (await M.createSession(boss, { classId: A.id, tool: 'xy-coordinate-board', title: 'Lines' })).session;
+  assert.ok((await M.join(kid, { code: s2.code })).ok);
   const grid = xyBoard().objects[0];
-  assert.ok(M.saveArea(boss, s2.id, kid.id, { v: 2, objects: [{ ...grid, x: 10, y: 10, s: 0.6 }] }).ok);
+  assert.ok((await M.saveArea(boss, s2.id, kid.id, { v: 2, objects: [{ ...grid, x: 10, y: 10, s: 0.6 }] })).ok);
   const p2 = await open(kid, `#live/${s2.id}`, PHONE());
   await p2.page.waitForSelector(`${mine} svg.mp-grid`); await stable(p2.page, `${mine} svg.mp-grid`);
   const svg = `${mine} svg.mp-grid`;
   await tdrag(p2.page, p2.cdp, await gridAt(p2.page, svg, 2, 0), await gridAt(p2.page, svg, 4, -2));
-  await saving(() => JSON.stringify(saved(s2).objects[0].st.pts.map(p => [p.x, p.y])) === JSON.stringify([[-2, -5], [2, -3], [6, -1], [2, 6]]));
-  assert.deepEqual(saved(s2).objects[0].st.pts.map(p => [p.x, p.y]), [[-2, -5], [2, -3], [6, -1], [2, 6]], 'the blue line moved 2 right and 2 down, saved');
+  await saving(async () => JSON.stringify((await saved(s2)).objects[0].st.pts.map(p => [p.x, p.y])) === JSON.stringify([[-2, -5], [2, -3], [6, -1], [2, 6]]));
+  assert.deepEqual((await saved(s2)).objects[0].st.pts.map(p => [p.x, p.y]), [[-2, -5], [2, -3], [6, -1], [2, 6]], 'the blue line moved 2 right and 2 down, saved');
   await shot(p2.page, 'room-phone-graph');
   assert.deepEqual([...errors, ...p2.errors], []);
   await p2.ctx.close();
-  M.end(boss, s2.id);
+  await M.end(boss, s2.id);
 });

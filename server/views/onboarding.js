@@ -15,7 +15,11 @@ export function progress(req, at, total) {
 export const backLink = (req, href) => (href ? html`<a class="ob-back" href="${href}"><span class="flip" aria-hidden="true">‹</span> ${req.t('onboard.back')}</a>` : '');
 
 /** One screen: back link and progress on top, an emoji, the question (h1), a line under it, then the body. */
-export function screen(req, res, { title, back = '', at = 0, total = 0, emoji = '', heading, lead = '', body, status = 200, wide = false }) {
+export async function screen(
+  req,
+  res,
+  { title, back = '', at = 0, total = 0, emoji = '', heading, lead = '', body, status = 200, wide = false }
+) {
   const top = back || total ? html`<div class="ob-top">${backLink(req, back) || html`<span></span>`}${progress(req, at, total)}</div>` : '';
   const content = html`<div class="authbox ob${wide ? ' ob-wide' : ''}"><div class="panel">
     ${top}
@@ -25,7 +29,7 @@ export function screen(req, res, { title, back = '', at = 0, total = 0, emoji = 
     ${body}
   </div></div>`;
   res.set('Cache-Control', 'no-store');   // a step can show the account's username, and each answer changes the next
-  page(req, res, { title: title || heading, active: 'me', body: content, head: SIGNUP_CSS, scripts: ['/js/signup.js'] }, status);
+  await page(req, res, { title: title || heading, active: 'me', body: content, head: SIGNUP_CSS, scripts: ['/js/signup.js'] }, status);
 }
 
 /** A big choice (the home page's door style): emoji, title, a line under it, the arrow. */

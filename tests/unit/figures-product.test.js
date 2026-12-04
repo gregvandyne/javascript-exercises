@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, MIGRATIONS } = await import('../../server/db.js');
+const { MIGRATIONS, qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/figures.js');
@@ -33,9 +33,9 @@ TOOLS.plansOn();
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body } = {}) => {
-  const headers = who ? { cookie: cookieFor(who.id) } : {};
+  const headers = who ? { cookie: await cookieFor(who.id) } : {};
   if (body !== undefined) { headers['content-type'] = 'application/json'; method = method === 'GET' ? 'POST' : method; }
   const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
@@ -44,33 +44,33 @@ const as = who => async (p, { method = 'GET', body } = {}) => {
 const withFlags = async (flags, fn) => { const old = { f: config.figures, m: config.manipulatives, u: config.manipulativesUsers }; Object.assign(config, flags); try { await fn(); } finally { config.figures = old.f; config.manipulatives = old.m; config.manipulativesUsers = old.u; } };
 
 // The platform admin teaches a class of their own school; T is a teacher of the same school, a1 a student.
-const boss = createUser({ username: 'FigBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Figures Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-const A = S.createClass(boss, oak.id, { name: '7A' }).class;
-const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Teacher', role: 'teacher' }).user.id);
-const T2 = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user.id);
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Zelda Quokka' }).user.id);
-S.addToClass(boss, A.id, kid.id);
-TOOLS.givePlan(T.id); TOOLS.givePlan(T2.id);
+const boss = await createUser({ username: 'FigBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Figures Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+const A = (await S.createClass(boss, oak.id, { name: '7A' })).class;
+const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Teacher', role: 'teacher' })).user.id);
+const T2 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user.id);
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Zelda Quokka' })).user.id);
+await S.addToClass(boss, A.id, kid.id);
+await TOOLS.givePlan(T.id); await TOOLS.givePlan(T2.id);
 
-test('migration 0095: once, after the manipulatives, its tables exist', () => {
+test('migration 0095: once, after the manipulatives, its tables exist', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.filter(n => n.startsWith('0095')).length, 1);
   assert.ok(names.indexOf('0095_figures_question_sets') > names.indexOf('0094_manipulatives_show_work'));
-  for (const tb of ['question_sets', 'question_set_items', 'figure_presets', 'figure_prefs']) assert.ok(q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
-  assert.ok(q.all('PRAGMA table_info(question_sets)').some(c => c.name === 'purpose'), 'one question-set model: purpose');
+  for (const tb of ['question_sets', 'question_set_items', 'figure_presets', 'figure_prefs']) assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
+  assert.ok((await qa.all('PRAGMA table_info(question_sets)')).some(c => c.name === 'purpose'), 'one question-set model: purpose');
 });
 
 test('who can open it (docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"): every school staff member and the platform admin, with or without the Teacher plan, paid plans on or off; guests, grown-ups, students and banned accounts the normal 404; FIGURES=0 hides it from everyone', async () => {
-  const grown = createUser({ username: 'FigParent', password: 'secret123', accountType: 'grownup' });
-  const guest = createUser({ username: 'FigGuest', isGuest: true });
-  const head = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Hana Head', role: 'admin' }).user.id);
-  const trial = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tara Trial', role: 'teacher' }).user.id);
-  const seat = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Sam Seat', role: 'teacher' }).user.id);
-  const free = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Fred Free', role: 'teacher' }).user.id);
-  const tester = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tess Tester', role: 'teacher' }).user.id);
-  TOOLS.givePlan(head.id); TOOLS.giveTrial(trial.id); TOOLS.giveSeat(oak.id, seat.id, boss.id);
+  const grown = await createUser({ username: 'FigParent', password: 'secret123', accountType: 'grownup' });
+  const guest = await createUser({ username: 'FigGuest', isGuest: true });
+  const head = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Hana Head', role: 'admin' })).user.id);
+  const trial = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tara Trial', role: 'teacher' })).user.id);
+  const seat = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Sam Seat', role: 'teacher' })).user.id);
+  const free = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Fred Free', role: 'teacher' })).user.id);
+  const tester = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tess Tester', role: 'teacher' })).user.id);
+  await TOOLS.givePlan(head.id); await TOOLS.giveTrial(trial.id); await TOOLS.giveSeat(oak.id, seat.id, boss.id);
   const PAGES = ['/figures', '/figures/triangle', '/figures/worksheets/new', '/figures/tests/new', '/figures/terms', '/figures/thumb/triangle.svg'];
   for (const who of [guest, grown, kid]) {
     for (const p of PAGES) {
@@ -93,7 +93,7 @@ test('who can open it (docs/decisions.md "Manipulatives and Figures free for eve
   // platform admin: every page, never a plan page.
   await withFlags({ manipulativesUsers: [tester.username.toLowerCase()] }, async () => {
     for (const who of [T, head, trial, seat, tester, free, boss]) {
-      assert.equal(F.canMake(who), true, who.username);
+      assert.equal(await F.canMake(who), true, who.username);
       for (const p of PAGES) assert.equal((await as(who)(p)).status, 200, `${p} for ${who.username}`);
       const ok = await as(who)('/figures');
       assert.match(ok.headers.get('x-robots-tag'), /noindex/);
@@ -105,13 +105,13 @@ test('who can open it (docs/decisions.md "Manipulatives and Figures free for eve
     }
   });
   // A teacher without the plan makes worksheets like anyone else.
-  assert.equal(F.roleOf(free), 'teacher');
+  assert.equal(await F.roleOf(free), 'teacher');
   assert.equal((await as(free)('/api/figures/worksheets', { body: { title: 'Mine' } })).status, 200);
   // A lapsed plan changes nothing.
-  const lapse = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Lee Lapse', role: 'teacher' }).user.id);
-  const sid = TOOLS.givePlan(lapse.id);
-  TOOLS.endPlan(sid);
-  assert.equal(F.canMake(lapse), true); assert.equal(F.roleOf(lapse), 'teacher');
+  const lapse = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Lee Lapse', role: 'teacher' })).user.id);
+  const sid = await TOOLS.givePlan(lapse.id);
+  await TOOLS.endPlan(sid);
+  assert.equal(await F.canMake(lapse), true); assert.equal(await F.roleOf(lapse), 'teacher');
   // Paid plans off (no billing, or not yet public): the same, every staff member.
   for (const off of [() => TOOLS.plansOn(false), () => { config.billingPublic = false; }]) {
     off();
@@ -125,15 +125,15 @@ test('who can open it (docs/decisions.md "Manipulatives and Figures free for eve
       assert.equal((await as(who)('/api/figures/state')).status, 404);
     }
   });
-  const banned = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Bo Banned', role: 'teacher' }).user.id);
-  TOOLS.givePlan(banned.id);
-  assert.equal(F.canMake(banned), true);
-  q.run('UPDATE users SET banned=1 WHERE id=?', banned.id);
-  assert.equal(F.canMake(getUser(banned.id)), false, 'a banned teacher'); assert.equal(F.roleOf(getUser(banned.id)), null);
-  const bannedAdmin = createUser({ username: 'FigBanned', password: 'secret123', role: 'admin' });
-  q.run('UPDATE users SET banned=1 WHERE id=?', bannedAdmin.id);
-  assert.equal(F.canMake(getUser(bannedAdmin.id)), false);
-  for (const u of [guest, grown, kid, createUser({ username: 'FigKid', password: 'secret123' })]) { assert.equal(F.canMake(u), false, u.username); assert.equal(F.roleOf(u), null, u.username); }
+  const banned = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Bo Banned', role: 'teacher' })).user.id);
+  await TOOLS.givePlan(banned.id);
+  assert.equal(await F.canMake(banned), true);
+  await qa.run('UPDATE users SET banned=1 WHERE id=?', banned.id);
+  assert.equal(await F.canMake(await getUser(banned.id)), false, 'a banned teacher'); assert.equal(await F.roleOf(await getUser(banned.id)), null);
+  const bannedAdmin = await createUser({ username: 'FigBanned', password: 'secret123', role: 'admin' });
+  await qa.run('UPDATE users SET banned=1 WHERE id=?', bannedAdmin.id);
+  assert.equal(await F.canMake(await getUser(bannedAdmin.id)), false);
+  for (const u of [guest, grown, kid, await createUser({ username: 'FigKid', password: 'secret123' })]) { assert.equal(await F.canMake(u), false, u.username); assert.equal(await F.roleOf(u), null, u.username); }
 });
 
 test('the menu: every catalog kind as a card with a server-drawn thumbnail; every subject open, Economics since 1.4.0, and nothing Coming soon', async () => {
@@ -283,7 +283,7 @@ test('worksheets: create, add, change, reorder, regenerate and delete; answers w
   const menu = await B('/figures'); assert.match(menu.text, /Area and triangles/);
   // delete the worksheet
   r = await B(`/api/figures/worksheets/${w.id}/delete`, { body: {} }); assert.equal(r.status, 200);
-  assert.equal(q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n, 0);
   assert.equal((await B(`/api/figures/worksheets/${w.id}`)).status, 404);
 });
 
@@ -325,15 +325,15 @@ test('presets are the teacher\'s own; the "Power with AI" switch is remembered',
     assert.equal((await as(T)(`/api/figures/presets/${id}/delete`, { body: {} })).status, 404);
   });
   assert.equal((await B(`/api/figures/presets/${id}/delete`, { body: {} })).status, 200);
-  assert.equal(F.aiPref(boss), true, 'on until turned off');
-  await B('/api/figures/prefs', { body: { ai: false } }); assert.equal(F.aiPref(boss), false);
+  assert.equal(await F.aiPref(boss), true, 'on until turned off');
+  await B('/api/figures/prefs', { body: { ai: false } }); assert.equal(await F.aiPref(boss), false);
   assert.match((await B('/figures/worksheets/new')).text, /"ai":false/);
-  await B('/api/figures/prefs', { body: { ai: true } }); assert.equal(F.aiPref(boss), true);
+  await B('/api/figures/prefs', { body: { ai: true } }); assert.equal(await F.aiPref(boss), true);
 });
 
 // The one-shot draft's service (services/figures.js draftWorksheet); its route is retired (410: drafting with AI is in the
 // Oomba chat now, services/companion-tools.js, which runs the same prompt and repairDraft through draftItems).
-const draftVia = async (u, id, b) => { const r = await F.draftWorksheet(u, id, b); return { status: r.ok ? 200 : 400, json: r.ok ? { ...r, worksheet: F.worksheetView(u, id) } : { code: r.code } }; };
+const draftVia = async (u, id, b) => { const r = await F.draftWorksheet(u, id, b); return { status: r.ok ? 200 : 400, json: r.ok ? { ...r, worksheet: await F.worksheetView(u, id) } : { code: r.code } }; };
 test('Power with AI (mocked): catalog kinds only, every item checked with OF.check, repairs logged, answers from OF.solve', async () => {
   const B = as(boss), logs = [];
   const id = (await B('/api/figures/worksheets', { body: { title: '' } })).json.worksheet.id;
@@ -370,7 +370,7 @@ test('Power with AI (mocked): catalog kinds only, every item checked with OF.che
     assert.deepEqual(logs.map(l => [l.kind, l.action]), [['triangle', 'replaced by its generator'], ['pentagram', 'dropped'], ['cylinder', 'replaced by its generator'], ['boxPlot', 'replaced by its generator']]);
     assert.match(logs[0].why, /OF\.check: these sides cannot make a triangle/);
     assert.match(logs[2].why, /answerKey/);
-    const a = q.get("SELECT details FROM audit_log WHERE action='figures.draft' AND target=? ORDER BY rowid DESC", id);
+    const a = await qa.get("SELECT details FROM audit_log WHERE action='figures.draft' AND target=? ORDER BY rowid DESC", id);
     assert.deepEqual(JSON.parse(a.details), { ai: true, added: 4, repaired: 3, dropped: 1 });
     // a failing call falls back to the starter set
     F.hooks.create = async () => { const e = new Error('529 overloaded_error'); e.status = 529; throw e; };
@@ -421,12 +421,12 @@ test('i18n: every kind has a name and a line in English and in every translated 
 });
 
 test('deleting an account takes its worksheets, presets and switch', async () => {
-  const u = createUser({ username: 'FigGone', password: 'secret123', role: 'admin' });
-  const id = F.createWorksheet(u, { title: 'Bye', items: [{ kind: 'rectangle', data: { AB: 2, BC: 1 } }] }).id;
-  F.savePreset(u, { kind: 'rectangle', name: 'tiny', data: { AB: 2, BC: 1 } }); F.setAiPref(u, false);
+  const u = await createUser({ username: 'FigGone', password: 'secret123', role: 'admin' });
+  const id = (await F.createWorksheet(u, { title: 'Bye', items: [{ kind: 'rectangle', data: { AB: 2, BC: 1 } }] })).id;
+  await F.savePreset(u, { kind: 'rectangle', name: 'tiny', data: { AB: 2, BC: 1 } }); await F.setAiPref(u, false);
   await deleteAccount(u.id, u, { by: 'self', parentMade: false });
-  assert.equal(q.get('SELECT COUNT(*) n FROM question_sets WHERE id=?', id).n, 0);
-  assert.equal(q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', id).n, 0);
-  assert.equal(q.get('SELECT COUNT(*) n FROM figure_presets WHERE owner_id=?', u.id).n, 0);
-  assert.equal(q.get('SELECT COUNT(*) n FROM figure_prefs WHERE user_id=?', u.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM question_sets WHERE id=?', id)).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', id)).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM figure_presets WHERE owner_id=?', u.id)).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM figure_prefs WHERE user_id=?', u.id)).n, 0);
 });

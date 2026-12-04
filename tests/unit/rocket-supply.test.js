@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { forEachAsync } from '../../server/db/each.js';
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
@@ -237,7 +238,7 @@ test('words: every instruction, hint and answer line is a registered spoken line
   for (const text of Object.values(T)) assert.doesNotMatch(text, /\b(price|buy|bought|sell|sold|shop|money|coins?|dollars?|cents?|pay|cost)\b/i, `a launch pad, not a shop: ${text}`);
 });
 
-test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', () => {
+test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', async () => {
   assert.ok(SEED_GAMES.includes('rocket-supply'));
   assert.equal(META.slug, 'rocket-supply'); assert.equal(META.title, 'Rocket Supply'); assert.equal(META.category, 'learning'); assert.equal(META.shelf, 'learn'); assert.equal(META.players_max, 1); assert.equal(META.featured, true);
   assert.doesNotMatch(META.description + META.tags, /\b(price|buy|sell|shop|money)\b/i);
@@ -256,7 +257,7 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
   const ccss = JSON.stringify(JSON.parse(fs.readFileSync(path.join(ROOT, 'server/standards/ccss-math.json'), 'utf8')));
   const locked = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-lessons/number-quest/standards.json'), 'utf8')).launchpadCodes.codes;
   for (const code of Object.values(TAGS.ROCKET_CHAPTERS).flat()) assert.ok(locked[code] && ccss.includes(JSON.stringify(locked[code])), `${code}: the published statement`);
-  STEPS.forEach((s, i) => {
+  await forEachAsync(STEPS, async (s, i) => {
     const g = s.game.launchpad, st = s.standards.launchpad, id = CHAPTERS[i];
     assert.equal(g.slug, 'rocket-supply'); assert.equal(g.params, `chapter=${id}&lock=1`); assert.equal(g.chapterTitle, T[`ch.${id}`], `${s.n}: the chapter is named as the game names it`);
     // the step's lesson parameters reach the game as they were written
@@ -266,11 +267,11 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
     assert.deepEqual(RS.params(PP.parseParams(g.params)), { chapter: id, lock: true });
     // and the step is credited with exactly the chapter's codes, whatever grade the lesson names: its primary codes,
     // then the ones it also touches
-    for (const grade of ['K', '1', '2', '']) assert.deepEqual(TAGS.stepGameCodes('rocket-supply', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
+    for (const grade of ['K', '1', '2', '']) assert.deepEqual(await TAGS.stepGameCodes('rocket-supply', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
   });
-  assert.deepEqual(TAGS.stepGameCodes('rocket-supply', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
-  assert.deepEqual(TAGS.stepGameCodes('rocket-supply', 'ccss-math', '2', ''), ['2.NBT.A.1', '2.NBT.A.3', '2.NBT.A.2', '2.NBT.A.4', '2.NBT.B.5', '2.OA.B.2'], 'an unlocked grade 2 step claims the game’s grade 2 codes');
-  assert.deepEqual(TAGS.stepGameCodes('rocket-supply', 'ccss-math', '1', ''), [], 'and nothing for grade 1');
+  assert.deepEqual(await TAGS.stepGameCodes('rocket-supply', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
+  assert.deepEqual(await TAGS.stepGameCodes('rocket-supply', 'ccss-math', '2', ''), ['2.NBT.A.1', '2.NBT.A.3', '2.NBT.A.2', '2.NBT.A.4', '2.NBT.B.5', '2.OA.B.2'], 'an unlocked grade 2 step claims the game’s grade 2 codes');
+  assert.deepEqual(await TAGS.stepGameCodes('rocket-supply', 'ccss-math', '1', ''), [], 'and nothing for grade 1');
 });
 
 // ---------------------------------------------------------------------------------------------- the game, played

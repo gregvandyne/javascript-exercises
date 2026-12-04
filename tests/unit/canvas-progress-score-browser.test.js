@@ -19,7 +19,7 @@ const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
 const L = await import('../../server/services/lessons.js');
 const P = await import('../../server/services/progress.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const plan = await import('../../server/builder/plan.js');
 const { loadTemplate } = await import('../../server/builder/templates/index.js');
 const { tFor } = await import('../../server/i18n/index.js');
@@ -31,28 +31,28 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'FruitBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Fruit Market Primary' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Orchard', role: 'teacher' }).user.id);
-const cls = S.createClass(boss, school.id, { name: '3a maths', grade: '3', teacherId: teacher.id }).class;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const publish = (title, html) => {
-  const g = games.createGame(teacher.id, { title, icon: '🍎', cover: 'mint', category: 'learning' });
-  const v = games.addVersion(g.id, html, { notes: 'Builder: made', createdBy: teacher.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
-  return { game: games.getGame(g.id), ver: v };
+const boss = await createUser({ username: 'FruitBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Fruit Market Primary' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Orchard', role: 'teacher' })).user.id);
+const cls = (await S.createClass(boss, school.id, { name: '3a maths', grade: '3', teacherId: teacher.id })).class;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const publish = async (title, html) => {
+  const g = await games.createGame(teacher.id, { title, icon: '🍎', cover: 'mint', category: 'learning' });
+  const v = await games.addVersion(g.id, html, { notes: 'Builder: made', createdBy: teacher.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  return { game: await games.getGame(g.id), ver: v };
 };
 
 // 1. the plan path: Studio's Classroom game, column subtraction (plan.js columnGame), the canvas starter with the plan's data
 const fruitPlan = plan.normalisePlan({ type: null, look: null, world: null, characters: [], learn: [{ text: 'subtraction with borrowing' }], play: 'solo', grade: '3' });
 const fruitData = plan.canvasActivity(fruitPlan, tFor('en'));
-const FRUIT = publish('Fruit Market Subtraction', withActivityData(loadTemplate('canvas'), fruitData));
+const FRUIT = await publish('Fruit Market Subtraction', withActivityData(loadTemplate('canvas'), fruitData));
 
 // 2. an activity built before 1.6.1, still pinned to 1.6.0
 const BARN = { config: { lang: 'en', support: 'guided', supports: ['guided'], count: 2, fresh: false }, task: { title: 'Barnyard Add-Up', say: 'Add the animals.' },
   problems: [{ tool: 'digits.add', a: 64, b: 58 }, { tool: 'digits.add', a: 93, b: 19 }], gen: null, steps: {}, hints: {} };
 const BARN_PAGE = `<title>Barnyard Add-Up</title>\n${canvasTag('1.6.0')}\n<div id="oc-app"></div>\n<script type="application/json" id="oc-activity">\n${JSON.stringify(BARN)}\n</script>\n<script>Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent));</script>`;
-const BARNYARD = publish('Barnyard Add-Up', BARN_PAGE);
+const BARNYARD = await publish('Barnyard Add-Up', BARN_PAGE);
 
 let server, BASE;
 test.before(async () => {
@@ -63,15 +63,15 @@ test.before(async () => {
 });
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
-const assignGame = (game, title) => {
-  const lesson = L.createLesson(teacher, school.id, { title }).lesson;
-  const step = L.addStep(teacher, lesson.id, { kind: 'game', gameId: game.id, body: 'Play it' }).step;
-  const cl = L.assign(teacher, cls.id, lesson.id, {}).classLesson;
+const assignGame = async (game, title) => {
+  const lesson = (await L.createLesson(teacher, school.id, { title })).lesson;
+  const step = (await L.addStep(teacher, lesson.id, { kind: 'game', gameId: game.id, body: 'Play it' })).step;
+  const cl = (await L.assign(teacher, cls.id, lesson.id, {})).classLesson;
   return { step, cl };
 };
 const asUser = async id => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const [name, value] = cookieOf(id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   return ctx;
 };
 /** Answer the problem on screen with the keyboard (ones first), reading it from the task line, and Check. */
@@ -100,23 +100,23 @@ async function playAll(game, step, cl, kid, { endCard }) {
     if (n < total - 1 || endCard) await f.locator('.oc-band .oc-primary').click();   // Next (the last one: the end card)
   }
   if (endCard) await f.locator('.oc-end').waitFor({ timeout: 10e3 });
-  const row = () => P.get(cl.id, step.id, kid.id) || {};
-  for (let i = 0; i < 50 && !(row().status === 'done' && row().outof); i++) await page.waitForTimeout(100);
+  const row = async () => (await P.get(cl.id, step.id, kid.id)) || {};
+  for (let i = 0; i < 50 && !((await row()).status === 'done' && (await row()).outof); i++) await page.waitForTimeout(100);
   // the end card's gameOver ('end') comes after the last setProgress
   for (let i = 0; endCard && i < 50 && !ends.length; i++) await page.waitForTimeout(100);
   if (endCard) assert.equal(ends.length, 1, 'the end card sent its gameOver');
   await page.goto(`${BASE}/`);
   assert.deepEqual(errors, []);
   await ctx.close();
-  return { total, row: row() };
+  return { total, row: await row() };
 }
 
 test('1. a Builder class game as a lesson step: the score reaches the step cell and the Score, leaving before the end card or on it', { skip, timeout: 240e3 }, async () => {
   assert.equal(fruitPlan.kind, 'activity'); assert.equal(canvasVersion(FRUIT.ver.html), CANVAS_LATEST);
   assert.match(fruitData.gen.tool, /^digits\.sub$/);
   for (const [i, endCard] of [false, true].entries()) {
-    const { step, cl } = assignGame(FRUIT.game, `Fruit Market ${i + 1}`);
-    const kid = S.createSchoolAccount(teacher, school.id, { rosterName: `Jamie Lee${i + 1}` }).user; S.addToClass(teacher, cls.id, kid.id);
+    const { step, cl } = await assignGame(FRUIT.game, `Fruit Market ${i + 1}`);
+    const kid = (await S.createSchoolAccount(teacher, school.id, { rosterName: `Jamie Lee${i + 1}` })).user; await S.addToClass(teacher, cls.id, kid.id);
     const { total, row: r } = await playAll(FRUIT.game, step, cl, kid, { endCard });
     assert.deepEqual([r.status, r.score, r.outof], ['done', total, total], `done, ${total} out of ${total} (${endCard ? 'end card' : 'left before it'})`);
     const t = await asUser(teacher.id), tp = await t.newPage();
@@ -135,9 +135,9 @@ test('1. a Builder class game as a lesson step: the score reaches the step cell 
 });
 
 test('2. an activity saved on 1.6.0 plays on the newest kit: a carry box over the tens and the new hundreds (64 + 58), credit part way', { skip, timeout: 120e3 }, async () => {
-  assert.equal(canvasVersion(games.getVersion(BARNYARD.ver.id).html), '1.6.0', 'the stored version is its own');
-  const { step, cl } = assignGame(BARNYARD.game, 'Barnyard Add-Up');
-  const kid = S.createSchoolAccount(teacher, school.id, { rosterName: 'Sam Barn' }).user; S.addToClass(teacher, cls.id, kid.id);
+  assert.equal(canvasVersion((await games.getVersion(BARNYARD.ver.id)).html), '1.6.0', 'the stored version is its own');
+  const { step, cl } = await assignGame(BARNYARD.game, 'Barnyard Add-Up');
+  const kid = (await S.createSchoolAccount(teacher, school.id, { rosterName: 'Sam Barn' })).user; await S.addToClass(teacher, cls.id, kid.id);
   const ctx = await asUser(kid.id), page = await ctx.newPage();
   const kits = []; page.on('request', r => { const m = /\/vendor\/oomba-canvas\/([\d.]+)\//.exec(r.url()); if (m) kits.push(m[1]); });
   await page.goto(`${BASE}/play/${BARNYARD.game.slug}?lesson=${cl.id}&step=${step.id}`);
@@ -149,10 +149,10 @@ test('2. an activity saved on 1.6.0 plays on the newest kit: a carry box over th
   await answer(f, page, 'digits.add');
   await f.locator('.oc-band .oc-primary').click();
   assert.deepEqual(await carry(), [1, 2], '93 + 19 too');
-  for (let i = 0; i < 50 && !(P.get(cl.id, step.id, kid.id) || {}).label; i++) await page.waitForTimeout(100);
-  assert.deepEqual([P.get(cl.id, step.id, kid.id).label, P.get(cl.id, step.id, kid.id).outof], ['part:1/2', 2], 'credit part way, as 1.6.1 gives');
+  for (let i = 0; i < 50 && !((await P.get(cl.id, step.id, kid.id)) || {}).label; i++) await page.waitForTimeout(100);
+  assert.deepEqual([(await P.get(cl.id, step.id, kid.id)).label, (await P.get(cl.id, step.id, kid.id)).outof], ['part:1/2', 2], 'credit part way, as 1.6.1 gives');
   await ctx.close();
   // the stored page is unchanged, data and all
-  const v = games.getVersion(BARNYARD.ver.id);
+  const v = await games.getVersion(BARNYARD.ver.id);
   assert.equal(v.html, BARN_PAGE); assert.deepEqual(activityData(v.html).data, BARN);
 });

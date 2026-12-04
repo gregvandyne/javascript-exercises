@@ -36,24 +36,26 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/hr4b-${name}.png` }) : null);
 
-const boss = createUser({ username: 'HrrdBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Reading Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HrrdBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Reading Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 2 · Readers', teacherId: teacher.id, grade: '2' }).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 2 · Readers', teacherId: teacher.id, grade: '2' })).class;
 // (a grade 2 class gets K-2 desks by itself; this test is the standard desk's routine, so K-2 mode is off here:
 // tests/unit/homeroom-k2-browser.test.js has K-2's reading notes)
-(await import('../../server/services/homeroom-attendance.js')).setClassK2(teacher, cls, 'off');
+await (await import('../../server/services/homeroom-attendance.js')).setClassK2(teacher, cls, 'off');
 const NAMES = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana'];
-const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-H.saveSeats(teacher, cls, { preset: 'pods', seats: {} });
+const kids = await Promise.all(
+  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
+await H.saveSeats(teacher, cls, { preset: 'pods', seats: {} });
 // in the room today (marked Here), so the board shows the page they read (services/homeroom-watch.js seeOf)
-for (const u of kids) AT.mark(teacher, cls, u.id, 'present');
+for (const u of kids) await AT.mark(teacher, cls, u.id, 'present');
 // short books, so turning every page is quick
 const books = LIB.books().filter(b => b.grade === '2' && b.pages.length >= 4 && b.pages.length <= 9 && b.pages.every(p => p.image));
 const [bookA, bookB] = books;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -66,7 +68,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -86,7 +88,7 @@ const frameOf = async page => { const h = await page.waitForSelector('.hd-rdfram
 
 test('the dock\'s Library: books for the class\'s grade, a book read in the desk, and the live board sees it', { timeout: 200000 }, async t => {
   if (skip) return t.skip(skip);
-  H.setLive(teacher, cls, 'start');
+  await H.setLive(teacher, cls, 'start');
   try {
     for (const [name, vp, touch] of VIEWS) {
       const kid = kids[VIEWS.findIndex(v => v[0] === name) + 5];
@@ -108,7 +110,7 @@ test('the dock\'s Library: books for the class\'s grade, a book read in the desk
       await page.waitForFunction(() => true);
       const until = Date.now() + 15000;
       let d = null;
-      while (Date.now() < until) { d = HV.liveView(cls).desks[kid.id]; if (d && d.book) break; await new Promise(r => setTimeout(r, 300)); }
+      while (Date.now() < until) { d = (await HV.liveView(cls)).desks[kid.id]; if (d && d.book) break; await new Promise(r => setTimeout(r, 300)); }
       assert.equal(d.book && d.book.title, bookB.title, `${name}: Reading <book> on the board`);
       await fits(page, `${name} reading`); await shot(page, `free-reading-${name}`);
       await page.click('.hd-rd [data-rd="close"]');
@@ -117,7 +119,7 @@ test('the dock\'s Library: books for the class\'s grade, a book read in the desk
       assert.deepEqual(errors, []);
       await ctx.close();
     }
-  } finally { H.setLive(teacher, cls, 'end'); }
+  } finally { await H.setLive(teacher, cls, 'end'); }
 });
 
 test('Next tapped before the reader\'s script has loaded: the page stays the desk\'s reader, and Back to my desk still closes it', { timeout: 120000 }, async t => {
@@ -147,7 +149,7 @@ test('a Reading handout: Read, the quiz, 3 notes, on a tablet, a Chromebook and 
   if (skip) return t.skip(skip);
   for (const [name, vp, touch] of VIEWS) {
     const kid = kids[VIEWS.findIndex(v => v[0] === name)];
-    const r = HR.handOutReading(teacher, cls, { bookId: bookA.id, to: { kind: 'desk', id: kid.id }, instructions: 'Read it, then tell me your favorite part.' });
+    const r = await HR.handOutReading(teacher, cls, { bookId: bookA.id, to: { kind: 'desk', id: kid.id }, instructions: 'Read it, then tell me your favorite part.' });
     assert.ok(r.ok, JSON.stringify(r));
     const { ctx, page, errors } = await open(kid, `/class/${cls.id}/desk`, vp, touch);
     await page.waitForSelector('.hd-rdcard');
@@ -182,7 +184,7 @@ test('a Reading handout: Read, the quiz, 3 notes, on a tablet, a Chromebook and 
     await page.click('.hd-rdnotes [type="submit"]');
     await page.waitForSelector('.hd-rddone');
     await shot(page, `done-${name}`);
-    const row = HO.boardView(cls).desks[kid.id].find(x => x.id === r.classLesson.id);
+    const row = (await HO.boardView(cls)).desks[kid.id].find(x => x.id === r.classLesson.id);
     assert.equal(row.done, true); assert.equal(row.rd.step, 'done'); assert.equal(row.rd.right, qs.length - 1);
     await page.click('.hd-rd [data-rd="close"]');
     await page.waitForSelector('.hd-rdcard.done');
@@ -207,9 +209,9 @@ test('the teacher: Choose a book, hand it out, the board\'s step, Today, the 3 n
   await page.click('.hr-giveok');
   await page.waitForSelector(`.hr-desk[data-sid="${kids[3].id}"] .hr-rdc`);
   // Dev is half way through his book; Hana picked nothing yet on a free choice for everyone
-  const dev = HO.boardView(cls).handouts.find(h => h.reading && h.reading.book && h.reading.book.id === bookB.id && h.students === 1);
+  const dev = (await HO.boardView(cls)).handouts.find(h => h.reading && h.reading.book && h.reading.book.id === bookB.id && h.students === 1);
   for (let p = 1; p <= 3; p++) await HR.progress(kids[3], cls, dev.id, { page: p });
-  HR.handOutReading(teacher, cls, { bookId: '', to: { kind: 'all' }, title: 'Read a book' });
+  await HR.handOutReading(teacher, cls, { bookId: '', to: { kind: 'all' }, title: 'Read a book' });
   await page.reload(); await page.waitForSelector('.hr-desk .hr-rdc');
   // (the tile lists what is not done newest first (homeroom.js deskFirst), so "Read a book", handed out after, comes before
   // Dev's book: his book's own card says where he is)
@@ -224,7 +226,7 @@ test('the teacher: Choose a book, hand it out, the board\'s step, Today, the 3 n
   await page.waitForTimeout(200); await shot(page, 'teacher-today-1366');
   await page.click('#hr-rail [data-hrrail="today"]');
   // Ada's desk: her book, Done, the quiz's result, and her 3 notes in her notebook (read only)
-  const ada = HO.boardView(cls).desks[kids[0].id].find(x => x.rd && x.rd.notes);
+  const ada = (await HO.boardView(cls)).desks[kids[0].id].find(x => x.rd && x.rd.notes);
   await page.click(`.hr-desk[data-sid="${kids[0].id}"] .hr-rdc[data-hrho="${ada.id}"]`);
   await page.waitForSelector('.hr-drd');
   assert.match(await page.locator('.hr-drd').first().textContent(), /Quiz \d of \d/);

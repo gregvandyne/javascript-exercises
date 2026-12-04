@@ -8,7 +8,7 @@
 //     only that (reachOf: the units, topics and proofread rooms of their open assignments), never the whole course.
 // Grammar Lab sits under /courses/grammar-lab, so the COURSES gate in app.js lets it through for whoever this allows.
 import { config } from '../config.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import * as L from './lessons.js';
 
 /** Is the Grammar Lab flag on? */
@@ -28,9 +28,9 @@ export function fullAccess(u) {
 export const mayAssignGrammarLab = u => !!u && !u.is_guest && fullAccess(u);
 const NONE = Object.freeze({ all: false, units: new Set(), topics: new Set(), rooms: new Set(), any: false });
 /** The open Grammar Lab assignments of this student, from allowed teachers: [{ cl (the class lesson), items }]. */
-export function assignmentsOf(u) {
+export async function assignmentsOf(u) {
   if (!u || u.is_guest || !grammarLabOn()) return [];
-  const rows = q.all(`SELECT cl.id, s.items, u.role trole, u.username tname FROM class_members m
+  const rows = await qa.all(`SELECT cl.id, s.items, u.role trole, u.username tname FROM class_members m
       JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL
       JOIN class_lessons cl ON cl.class_id=c.id AND cl.removed_at IS NULL
       JOIN lessons l ON l.id=cl.lesson_id AND l.kind='grammar'
@@ -41,7 +41,7 @@ export function assignmentsOf(u) {
   for (const r of rows) {
     // the teacher who assigned it is still let in now (the list is read at read time, like the flag)
     if (!(openToAll() || r.trole === 'admin' || config.grammarLabUsers.includes(String(r.tname || '').toLowerCase()))) continue;
-    const cl = L.getClassLesson(r.id);
+    const cl = await L.getClassLesson(r.id);
     if (!cl || !L.isOpen(cl)) continue;
     let items = null; try { items = JSON.parse(r.items || 'null'); } catch { items = null; }
     if (items && typeof items.unit === 'string') out.push({ cl, items });
@@ -54,10 +54,10 @@ export function assignmentsOf(u) {
  * proofread room assigned: open at once) of their open assignments, unitsOf (every unit those name: the unit pages they
  * may open) and any: whether there is anything at all.
  */
-export function reachOf(u) {
+export async function reachOf(u) {
   if (!grammarLabOn() || (u && u.banned)) return NONE;
   if (fullAccess(u)) return { all: true, units: new Set(), topics: new Set(), rooms: new Set(), any: true };
-  const list = assignmentsOf(u);
+  const list = await assignmentsOf(u);
   if (!list.length) return NONE;
   const r = { all: false, units: new Set(), topics: new Set(), rooms: new Set(), any: true, unitsOf: new Set() };
   for (const { items: x } of list) {
@@ -69,10 +69,10 @@ export function reachOf(u) {
   return r;
 }
 /** May this visitor see Grammar Lab at all (the whole course, or work assigned to them)? */
-export function mayOpenGrammarLab(u) {
+export async function mayOpenGrammarLab(u) {
   if (!grammarLabOn()) return false;
   if (u && u.banned) return false;
-  return fullAccess(u) || reachOf(u).any;
+  return fullAccess(u) || (await reachOf(u)).any;
 }
 /** Is a unit (by id) one this reach shows: the whole course, or a unit holding something assigned? */
 export const unitInReach = (reach, unitId) => !!reach && (reach.all || (!!reach.unitsOf && reach.unitsOf.has(unitId)));

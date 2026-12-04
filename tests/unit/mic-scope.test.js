@@ -20,7 +20,7 @@ const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const games = await import('../../server/services/games.js');
 const auth = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { micGame, MIC_GAMES, MIC_POLICY } = await import('../../server/services/mic-games.js');
 const { SANDBOX, frameCsp } = await import('../../server/services/frame.js');
 const { scanVersion } = await import('../../server/services/scanner.js');
@@ -35,12 +35,12 @@ const get = async path => { const r = await fetch(BASE + path, { redirect: 'manu
 const pageData = text => { const m = /<script[^>]*id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(text); return m ? JSON.parse(m[1]) : null; };
 const micOf = h => (/microphone=([^,]*)/.exec(h.get('permissions-policy') || '') || [])[1];
 const REMI = 'remis-quiet-meadow', html = fs.readFileSync(`seed-games/${REMI}.html`, 'utf8');
-const kid = auth.createUser({ username: 'MicKid', password: 'secret123' });
-function publish(owner, body, { slug = null, title = 'G', source = 'studio' } = {}) {
-  const g = games.createGame(owner.id, { title, source, slug });
-  const v = games.addVersion(g.id, body, { createdBy: owner.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
-  return games.getGame(g.id);
+const kid = await auth.createUser({ username: 'MicKid', password: 'secret123' });
+async function publish(owner, body, { slug = null, title = 'G', source = 'studio' } = {}) {
+  const g = await games.createGame(owner.id, { title, source, slug });
+  const v = await games.addVersion(g.id, body, { createdBy: owner.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+  return await games.getGame(g.id);
 }
 
 test('Remi\'s play page may listen: microphone=(self) for this page, page-data.mic, the pill\'s words', async () => {
@@ -82,43 +82,43 @@ test('every other game and page keeps microphone=() and gets no mic flag', async
 });
 
 test('Builder games: code that uses BRB.loudness gets the same page-side listening; code that does not gets nothing', async () => {
-  const uses = publish(kid, html, { title: 'Spooky Farm' });                 // any Builder game that uses BRB.loudness
-  const plain = publish(kid, '<!doctype html><html><body><canvas></canvas><script>BRB.ready && BRB.ready();</script></body></html>', { title: 'Plain' });
-  assert.equal(micGame(uses, games.getVersion(uses.published_version_id).html), true);
+  const uses = await publish(kid, html, { title: 'Spooky Farm' });                 // any Builder game that uses BRB.loudness
+  const plain = await publish(kid, '<!doctype html><html><body><canvas></canvas><script>BRB.ready && BRB.ready();</script></body></html>', { title: 'Plain' });
+  assert.equal(await micGame(uses, (await games.getVersion(uses.published_version_id)).html), true);
   const r = await get(`/play/${uses.slug}`); assert.equal(r.status, 200);
   assert.equal(micOf(r.headers), '(self)'); assert.equal(pageData(r.text).mic, true);
   assert.match(/<iframe id="gameframe"[^>]*>/.exec(r.text)[0], new RegExp(`sandbox="${SANDBOX}"`), 'the frame is unchanged');
-  assert.equal(micGame(plain, games.getVersion(plain.published_version_id).html), false);
+  assert.equal(await micGame(plain, (await games.getVersion(plain.published_version_id)).html), false);
   const p = await get(`/play/${plain.slug}`); assert.equal(micOf(p.headers), '()'); assert.ok(!pageData(p.text).mic);
-  assert.equal(micGame(uses), false, 'no code, no microphone');
-  assert.equal(micGame({ ...uses, hidden_reason: 'review' }, html), false, 'a hidden game never listens');
+  assert.equal(await micGame(uses), false, 'no code, no microphone');
+  assert.equal(await micGame({ ...uses, hidden_reason: 'review' }, html), false, 'a hidden game never listens');
   config.micBuilder = false;
   try {
     const off = await get(`/play/${uses.slug}`); assert.equal(micOf(off.headers), '()'); assert.ok(!pageData(off.text).mic, 'MIC_BUILDER=0');
     assert.equal(micOf((await get(`/play/${REMI}`)).headers), '(self)', 'the official ones keep it');
   } finally { config.micBuilder = true; }
   // the official list is still checked on its own: a row claiming Remi's slug that is not official needs the code
-  const official = games.getGameBySlug(REMI);
-  assert.equal(micGame({ ...official, owner_id: kid.id }), false, 'owner checked');
-  assert.equal(micGame({ ...official, source: 'studio' }), false, 'source checked');
-  assert.equal(micGame(official), true);
+  const official = await games.getGameBySlug(REMI);
+  assert.equal(await micGame({ ...official, owner_id: kid.id }), false, 'owner checked');
+  assert.equal(await micGame({ ...official, source: 'studio' }), false, 'source checked');
+  assert.equal(await micGame(official), true);
 });
 
 test('Remi hidden or unpublished, in an online match, or switched off site-wide: no microphone', async () => {
-  const g = games.getGameBySlug(REMI);
-  assert.equal(micGame({ ...g, hidden_reason: 'review' }), false);
-  assert.equal(micGame({ ...g, status: 'draft' }), false);
-  assert.equal(micGame({ ...g, published_version_id: null }), false);
+  const g = await games.getGameBySlug(REMI);
+  assert.equal(await micGame({ ...g, hidden_reason: 'review' }), false);
+  assert.equal(await micGame({ ...g, status: 'draft' }), false);
+  assert.equal(await micGame({ ...g, published_version_id: null }), false);
   // an online match link that is not the viewer's goes back to the plain game page, and the route never listens in a match
   const m = await get(`/play/${REMI}?match=nope`); assert.equal(m.status, 302); assert.equal(micOf(m.headers), '()');
   const route = fs.readFileSync('server/routes/games.js', 'utf8');
-  assert.match(route, /const mic = !inMatch && micGame\(g, /);
+  assert.match(route, /const mic = !inMatch && \(await micGame\(g, /);
   config.micGames = false;
   try {
     const r = await get(`/play/${REMI}`); assert.equal(micOf(r.headers), '()'); assert.ok(!pageData(r.text).mic);
   } finally { config.micGames = true; }
-  q.run("UPDATE games SET hidden_reason='review' WHERE id=?", g.id);
-  try { const r = await get(`/play/${REMI}`); assert.notEqual(micOf(r.headers), '(self)'); } finally { q.run("UPDATE games SET hidden_reason='' WHERE id=?", g.id); }
+  await qa.run("UPDATE games SET hidden_reason='review' WHERE id=?", g.id);
+  try { const r = await get(`/play/${REMI}`); assert.notEqual(micOf(r.headers), '(self)'); } finally { await qa.run("UPDATE games SET hidden_reason='' WHERE id=?", g.id); }
 });
 
 test('nothing else grants the microphone: no iframe allow names it, SANDBOX is unchanged, only Studio and Remi set (self)', () => {
@@ -203,19 +203,19 @@ test('the companion\'s live mic: teachers with Oomba only; never a kid, a studen
   live.attachLive(server);
   const prev = { p: config.sttProvider, l: config.sttLive, u: config.manipulativesUsers };
   config.sttProvider = 'mock'; config.sttLive = true;
-  const cookie = u => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; };
-  const open = (u, path = '/api/companion/listen') => new Promise(r => {
-    const ws = new WebSocket(`ws://127.0.0.1:${server.address().port}${path}`, { headers: { origin: BASE, ...(u ? { cookie: cookie(u) } : {}) } });
+  const cookie = async u => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; };
+  const open = (u, path = '/api/companion/listen') => new Promise(async r => {
+    const ws = new WebSocket(`ws://127.0.0.1:${server.address().port}${path}`, { headers: { origin: BASE, ...(u ? { cookie: await cookie(u) } : {}) } });
     ws.on('unexpected-response', (req, res) => r({ status: res.statusCode }));
     ws.on('message', d => { const m = JSON.parse(String(d)); if (m.type === 'open' || m.type === 'error') { ws.close(); r({ status: 101, m }); } });
     ws.on('error', () => r({ status: 0 }));
   });
   try {
-    const boss = auth.createUser({ username: 'MicBoss', password: 'secret123', role: 'admin' });
-    const oak = S.createSchool(boss, { name: 'Mic Oak' }).school;
-    const staff = name => auth.getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
-    const tester = staff('Tia Tester'), free = staff('Fay Free');
-    const pupil = auth.getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Pip Pupil' }).user.id);
+    const boss = await auth.createUser({ username: 'MicBoss', password: 'secret123', role: 'admin' });
+    const oak = (await S.createSchool(boss, { name: 'Mic Oak' })).school;
+    const staff = async name => await auth.getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' })).user.id);
+    const tester = await staff('Tia Tester'), free = await staff('Fay Free');
+    const pupil = await auth.getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Pip Pupil' })).user.id);
     config.manipulativesUsers = [tester.username.toLowerCase()];
     const ok = await open(tester);
     assert.equal(ok.status, 101); assert.equal(ok.m.type, 'open', 'a teacher with Oomba: the live mic opens');

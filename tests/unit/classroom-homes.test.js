@@ -21,24 +21,24 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => resetLimits());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (path, u) => { const r = await fetch(base + path, { headers: { ...H, cookie: cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') }; };
+const get = async (path, u) => { const r = await fetch(base + path, { headers: { ...H, cookie: await cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') }; };
 const post = async (path, u, body) => {
-  const r = await fetch(base + path, { method: 'POST', redirect: 'manual', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie: cookieFor(u.id) }, body: JSON.stringify(body) });
+  const r = await fetch(base + path, { method: 'POST', redirect: 'manual', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie: await cookieFor(u.id) }, body: JSON.stringify(body) });
   return { status: r.status, json: await r.json().catch(() => null) };
 };
 const PRICE = /[$€£]\s?\d|\d\s?(?:€|USD|EUR|GBP)\b/;
 
-const boss = auth.createUser({ username: 'HomesBoss', password: 'boss-password-1', role: 'admin' });
-const school = SC.createSchool(boss, { name: 'Homes School' }).school;
-const head = SC.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Homeshead', role: 'admin' }).user;
-const teacher = SC.createSchoolAccount(head, school.id, { rosterName: 'Mr Rowan Teach', role: 'teacher' }).user;
-const pupil = SC.createSchoolAccount(head, school.id, { rosterName: 'Pia Pupil' }).user;
-const mate = SC.createSchoolAccount(head, school.id, { rosterName: 'Zed Classmatename' }).user;
-const busy = SC.createClass(teacher, school.id, { name: 'Homes 4B' }).class;
-const quiet = SC.createClass(teacher, school.id, { name: 'Homes 5A' }).class;
-for (const u of [pupil, mate]) assert.ok(SC.addToClass(teacher, busy.id, u.id).ok);
+const boss = await auth.createUser({ username: 'HomesBoss', password: 'boss-password-1', role: 'admin' });
+const school = (await SC.createSchool(boss, { name: 'Homes School' })).school;
+const head = (await SC.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Homeshead', role: 'admin' })).user;
+const teacher = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Mr Rowan Teach', role: 'teacher' })).user;
+const pupil = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Pia Pupil' })).user;
+const mate = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Zed Classmatename' })).user;
+const busy = (await SC.createClass(teacher, school.id, { name: 'Homes 4B' })).class;
+const quiet = (await SC.createClass(teacher, school.id, { name: 'Homes 5A' })).class;
+for (const u of [pupil, mate]) assert.ok((await SC.addToClass(teacher, busy.id, u.id)).ok);
 const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 test('the Classroom: hello, class cards with what needs attention and their buttons, courses, brain breaks, the old tools', async () => {
@@ -87,7 +87,7 @@ test('the Classroom while a class\'s live room is open: its card\'s chip leads b
   assert.match(r.text, new RegExp(`<a class="chip-s good" href="/live/host/${made.json.sid}">📡 Live activity now</a>`));
   assert.equal([...r.text.matchAll(/Live activity now/g)].length, 1, 'only on the card of the class the room is for');
   assert.doesNotMatch(cards(r.text), hostBtn);
-  LS.endSession(made.json.sid, 'ended');
+  await LS.endSession(made.json.sid, 'ended');
   r = await get('/teach', teacher);
   assert.doesNotMatch(r.text, /Live activity now/);
 });
@@ -112,7 +112,7 @@ test('a student\'s Home (it was the Class tab): To do with due date, progress an
   for (const bad of ['Zed Classmatename', 'Signed in as']) assert.ok(!r.text.includes(bad), bad);
   assert.doesNotMatch(r.text, PRICE);
   // A second class: one To do for both, each row naming its class; the second banner's ids get -1.
-  assert.ok(SC.addToClass(teacher, quiet.id, pupil.id).ok);
+  assert.ok((await SC.addToClass(teacher, quiet.id, pupil.id)).ok);
   r = await get('/home', pupil);
   assert.match(r.text, /class="kh-tag">🏫 <bdi>Homes 4B<\/bdi>/);
   assert.match(r.text, /id="class-live-1" data-class="/); assert.match(r.text, /id="class-live-join-1"/);
@@ -120,8 +120,8 @@ test('a student\'s Home (it was the Class tab): To do with due date, progress an
 
 // ---------------------------------------------------------------- one class: My classes opens it
 test('no class yet: /teach shows the create-class prompt (no redirect)', async () => {
-  const s2 = SC.createSchool(boss, { name: 'Empty Homes' }).school;
-  const fresh = SC.createSchoolAccount(boss, s2.id, { rosterName: 'Ms Fresh', role: 'teacher' }).user;
+  const s2 = (await SC.createSchool(boss, { name: 'Empty Homes' })).school;
+  const fresh = (await SC.createSchoolAccount(boss, s2.id, { rosterName: 'Ms Fresh', role: 'teacher' })).user;
   const r = await get('/teach', fresh); assert.equal(r.status, 200);
   assert.match(r.text, /id="my-classes"/); assert.match(r.text, /id="nc-n"/, 'the New class form');
   assert.match(r.text, /Make your first class/, 'the teaching loop\'s first step');
@@ -130,10 +130,10 @@ test('no class yet: /teach shows the create-class prompt (no redirect)', async (
 });
 
 test('one class: /teach opens it; ?all=1, New class, a welcome or an invite keep the list; the class page links back to All classes', async () => {
-  const s3 = SC.createSchool(boss, { name: 'One Class School' }).school;
-  const solo = auth.createUser({ username: 'HomesSolo', password: 'solo-password-12' });
-  SC.addMember(boss, s3.id, solo.id, 'teacher', { rosterName: 'Mr Solo' });
-  const only = SC.createClass(solo, s3.id, { name: 'Solo 3C' }).class;
+  const s3 = (await SC.createSchool(boss, { name: 'One Class School' })).school;
+  const solo = await auth.createUser({ username: 'HomesSolo', password: 'solo-password-12' });
+  await SC.addMember(boss, s3.id, solo.id, 'teacher', { rosterName: 'Mr Solo' });
+  const only = (await SC.createClass(solo, s3.id, { name: 'Solo 3C' })).class;
   const r = await get('/teach', solo);
   assert.equal(r.status, 302); assert.equal(r.location, `/class/${only.id}`);
   // After sign-in, "/" sends a teacher to /teach, which opens the class.
@@ -151,8 +151,8 @@ test('one class: /teach opens it; ?all=1, New class, a welcome or an invite keep
   assert.match(c.text, /id="cl-newgame"/, 'the class page: New game, Assign a game, ready-made courses');
   assert.match(c.text, /New folder/); assert.doesNotMatch(c.text, /Ready-made courses/, 'courses are on Learn');
   // An invite to answer: the list, where it is said.
-  const other = SC.createSchool(boss, { name: 'Inviting School' }).school;
-  assert.ok(SC.inviteStaff(boss, other.id, solo.id, 'teacher').ok);
+  const other = (await SC.createSchool(boss, { name: 'Inviting School' })).school;
+  assert.ok((await SC.inviteStaff(boss, other.id, solo.id, 'teacher')).ok);
   const i = await get('/teach', solo); assert.equal(i.status, 200); assert.match(i.text, /id="my-invites"/); assert.match(i.text, /Inviting School/);
   // Old Teacher plan links follow the card to the Me page.
   const p = await get('/teach?plan=welcome', solo); assert.equal(p.status, 302); assert.equal(p.location, '/me/settings?plan=welcome#teacher-plan');

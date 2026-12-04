@@ -35,7 +35,7 @@ async function write(classId, p) {
 async function sheetOf(p) {
   const w = await qa.get('SELECT * FROM question_sets WHERE id=? AND owner_id=?', p.ws, p.by);
   if (!w) return null;
-  const items = F.itemsOf(w.id);
+  const items = await F.itemsOf(w.id);
   return items.length ? { w, items } : null;
 }
 
@@ -44,7 +44,7 @@ async function sheetOf(p) {
  * body: { worksheetId, item, showAnswer } | { stop: true }. -> { ok, present: viewOf(...) | null } | { ok: false, code }
  */
 export async function setPresent(u, c, body = {}, { lang = 'en' } = {}) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
   if (body.stop === true) { await write(c.id, null); return ok({ present: null }); }
   const cur = await presentOf(c.id);
   // A teacher's own file (a PDF's page, a picture, a Word file): { fileId, page }. Only its owner shows it.
@@ -54,13 +54,13 @@ export async function setPresent(u, c, body = {}, { lang = 'en' } = {}) {
     const same = cur && cur.file === id;
     const page = Number.isInteger(body.page) ? Math.min(9999, Math.max(1, body.page)) : same ? Math.max(1, cur.page | 0) : 1;
     await write(c.id, { file: id, page, by: u.id, at: now() });
-    if (!same) audit(u.id, 'homeroom.present_file', c.id, { file: id });
+    if (!same) await audit(u.id, 'homeroom.present_file', c.id, { file: id });
     return ok({ present: await viewOf(c.id, null, { lang }) });
   }
-  if (!F.canMake(u)) return fail('notFound');
+  if (!(await F.canMake(u))) return fail('notFound');
   const ws = body.worksheetId !== undefined ? String(body.worksheetId || '') : cur ? cur.ws : '';
-  if (!ID_RE.test(ws) || !F.ownWorksheet(u, ws)) return fail('notFound');
-  const items = F.itemsOf(ws);
+  if (!ID_RE.test(ws) || !(await F.ownWorksheet(u, ws))) return fail('notFound');
+  const items = await F.itemsOf(ws);
   if (!items.length) return fail('emptySheet');
   const same = cur && cur.ws === ws;
   const item = Number.isInteger(body.item) ? Math.min(items.length - 1, Math.max(0, body.item)) : same ? Math.min(items.length - 1, cur.item | 0) : 0;
@@ -68,7 +68,7 @@ export async function setPresent(u, c, body = {}, { lang = 'en' } = {}) {
   const ans = typeof body.showAnswer === 'boolean' ? body.showAnswer : same && item === cur.item ? !!cur.ans : false;
   const p = { ws, item, ans, by: u.id, at: now() };
   await write(c.id, p);
-  if (!same) audit(u.id, 'homeroom.present', c.id, { worksheet: ws });
+  if (!same) await audit(u.id, 'homeroom.present', c.id, { worksheet: ws });
   return ok({ present: await viewOf(c.id, null, { lang }) });
 }
 

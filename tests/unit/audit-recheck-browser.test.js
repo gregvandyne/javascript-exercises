@@ -27,14 +27,14 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'RecheckBrBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Recheck School' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Plain', role: 'teacher' }).user.id);
-S.createClass(boss, school.id, { name: '4b', teacherId: teacher.id });
+const boss = await createUser({ username: 'RecheckBrBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Recheck School' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Plain', role: 'teacher' })).user.id);
+await S.createClass(boss, school.id, { name: '4b', teacherId: teacher.id });
 config.manipulativesUsers = config.manipulativesUsers.filter(n => n !== teacher.username.toLowerCase());   // not a tester
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 await importGame(path.join(ROOT, 'seed-games/typing-zoo.html'), path.join(ROOT, 'seed-games/typing-zoo.json'), official.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -47,7 +47,7 @@ test.after(async () => { await TM.closeBrowser(); if (browser) await browser.clo
 
 async function open(user, viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: 'reduce', ...(viewport.width < 600 ? { isMobile: true, hasTouch: true } : {}) });
-  const [name, value] = cookieOf(user.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(user.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   return { ctx, page, errors };

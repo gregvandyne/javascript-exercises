@@ -26,10 +26,10 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 test('a teacher asks for a bar model: the card, its alt, and PNG, SVG and PowerPoint downloads', async t => {
   if (!pw) return t.skip('needs Playwright');
   let browser; try { browser = await launch(); } catch { return t.skip('no Chromium'); }
-  const boss = auth.createUser({ username: 'DiaBrBoss', password: 'a-long-password-1', role: 'admin' });
-  const oak = S.createSchool(boss, { name: 'Diagram Browser Oak' }).school;
-  const teacher = auth.getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Bea Bars', role: 'teacher' }).user.id);
-  S.createClass(boss, oak.id, { name: '5B', grade: '5', teacherId: teacher.id });
+  const boss = await auth.createUser({ username: 'DiaBrBoss', password: 'a-long-password-1', role: 'admin' });
+  const oak = (await S.createSchool(boss, { name: 'Diagram Browser Oak' })).school;
+  const teacher = await auth.getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Bea Bars', role: 'teacher' })).user.id);
+  await S.createClass(boss, oak.id, { name: '5B', grade: '5', teacherId: teacher.id });
   config.manipulativesUsers = [...(config.manipulativesUsers || []), teacher.username.toLowerCase()];
   let n = 0;
   CO.hooks.create = async params => {
@@ -39,7 +39,7 @@ test('a teacher asks for a bar model: the card, its alt, and PNG, SVG and PowerP
   };
   const server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  let cookie = ''; auth.startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, teacher.id);
+  let cookie = ''; await auth.startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, teacher.id);
   const [name, value] = cookie.split('=');
   try {
     for (const viewport of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {

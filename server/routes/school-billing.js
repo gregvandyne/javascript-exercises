@@ -59,13 +59,13 @@ export const router = Router();
 const LESSONS_PER_SEAT = () => Math.floor(config.schoolTurnsPerSeat / SB.LESSON_MESSAGES);
 
 /** May this request see the school's Billing tab? */
-export const billingTabOn = (req, school) => !!school && F.familiesOn(req) && SC.canManageSchool(req.user, school.id) && !isGrownup(req.user);
+export const billingTabOn = async (req, school) => !!school && F.familiesOn(req) && (await SC.canManageSchool(req.user, school.id)) && !isGrownup(req.user);
 
 const nope = (req, res) => res.status(404).json({ error: req.t('school.errors.notFound') });
 /** The school of /api/billing/school/:id, when this request may manage its plan (else 404). */
-function schoolGate(req, res, next) {
-  const s = SC.getSchool(req.params.id);
-  if (!s || s.archived_at || !req.user || req.user.is_guest || req.user.banned || !billingTabOn(req, s)) return nope(req, res);
+async function schoolGate(req, res, next) {
+  const s = await SC.getSchool(req.params.id);
+  if (!s || s.archived_at || !req.user || req.user.is_guest || req.user.banned || !(await billingTabOn(req, s))) return nope(req, res);
   req.school = s;
   next();
 }
@@ -91,7 +91,7 @@ router.post('/api/billing/school/:id/seats', schoolGate, rateLimit('billing-seat
   const when = b.when === 'renewal' ? 'renewal' : 'now';
   try {
     const r = await SB.changeSeats({ school: req.school, user: req.user, seats, when });
-    const legacy = SB.isLegacy(B.ownerPlan('school', req.school.id));
+    const legacy = SB.isLegacy(await B.ownerPlan('school', req.school.id));
     if (!r.ok) return fail(req, res, r, r.code === 'minSeats' || r.code === 'sameSeats' ? 400 : 409, legacy);
     res.json({ ok: true, toast: req.t(legacy ? `school.billing.seats.${r.did}` : `school.billing.tp.seatsDone.${r.did}`, { seats: r.seats, count: r.seats }) });
   } catch (e) { stripeTrouble(req, res, e); }
@@ -103,13 +103,13 @@ router.post('/api/billing/school/:id/portal', schoolGate, rateLimit('billing-por
     res.json({ ok: true, redirect: r.url });
   } catch (e) { stripeTrouble(req, res, e); }
 });
-router.post('/api/billing/school/:id/invoice-request', schoolGate, rateLimit('billing-request', 30, 3600e3), testerGate, (req, res) => {
-  const r = SB.requestInvoice(req.user, req.school, req.body || {});
+router.post('/api/billing/school/:id/invoice-request', schoolGate, rateLimit('billing-request', 30, 3600e3), testerGate, async (req, res) => {
+  const r = await SB.requestInvoice(req.user, req.school, req.body || {});
   if (!r.ok) return fail(req, res, r, r.code === 'requestOpen' ? 409 : 400);
   res.json({ ok: true, toast: req.t('school.billing.invoice.sent') });
 });
-router.post('/api/billing/school/:id/invoice-request/cancel', schoolGate, rateLimit('billing-request-cancel', 20, 3600e3), (req, res) => {
-  const r = SB.cancelRequest(req.user, req.school);
+router.post('/api/billing/school/:id/invoice-request/cancel', schoolGate, rateLimit('billing-request-cancel', 20, 3600e3), async (req, res) => {
+  const r = await SB.cancelRequest(req.user, req.school);
   if (!r.ok) return fail(req, res, r, 404);
   res.json({ ok: true, toast: req.t('school.billing.invoice.cancelled') });
 });
@@ -128,8 +128,8 @@ router.post('/api/schools/:id/ask-plan', askGate, rateLimit('school-ask', 10, 36
   res.json({ ok: true, toast: req.t('school.asks.sent') });
 });
 router.post('/api/schools/:id/ask-plan/:aid/close', askGate, rateLimit('school-ask-close', 60, 3600e3), async (req, res) => {
-  const s = SC.getSchool(req.params.id);
-  if (!s || !billingTabOn(req, s)) return nope(req, res);
+  const s = await SC.getSchool(req.params.id);
+  if (!s || !(await billingTabOn(req, s))) return nope(req, res);
   const r = await PA.dismiss(req.user, s.id, req.params.aid);
   if (!r.ok) return nope(req, res);
   res.json({ ok: true, toast: req.t('school.asks.dismissed') });
@@ -150,13 +150,13 @@ function asksList(req, s, asks) {
  *  the school isn't archived and has an admin. No prices or plan details. */
 export async function askPanel(req, s) {
   const t = req.t, f = req.fmt, u = req.user;
-  if (!F.familiesOn(req) || !PA.teacherHere(u, s.id)) return '';
-  const school = SC.getSchool(s.id);
+  if (!F.familiesOn(req) || !(await PA.teacherHere(u, s.id))) return '';
+  const school = await SC.getSchool(s.id);
   if (!school || school.archived_at || !(await PA.hasAdmin(s.id))) return '';
   await PA.closeIfPlanOn(s.id);
   const mine = await PA.myOpenAsk(u, s.id);
   let inner;
-  if (PA.planOn(s.id)) inner = html`<p style="margin:0">${t('school.asks.hasPlan')}</p>`;
+  if (await PA.planOn(s.id)) inner = html`<p style="margin:0">${t('school.asks.hasPlan')}</p>`;
   else if (mine) inner = html`<p style="margin:0">${ico('✅', { size: 18 })} ${t('school.asks.askedOn', { date: f.date(mine.created_at) })}</p>`;
   else inner = html`<p>${t('school.asks.text')}</p><form data-api="/api/schools/${s.id}/ask-plan" data-reload><button class="btn" type="submit">${ico('✋', { size: 18 })} ${t('school.asks.button')}</button></form>`;
   const out = html`<section class="panel askplan" aria-labelledby="ap-${s.id}"><h2 id="ap-${s.id}">${t('school.teach.plan.heading', { school: s.name })}</h2>${inner}</section>`;
@@ -227,7 +227,7 @@ async function teacherSeatsTab(req, s, v) {
   // Who has a seat (a plan with teacher seats).
   let seatList = '';
   if (plan.entitled) {
-    const staff = TP.staffSeats(s.id);
+    const staff = await TP.staffSeats(s.id);
     const given = v.seats.assigned.length;
     seatList = html`<section class="panel" aria-labelledby="seat-h" id="seat-list"><h3 id="seat-h">${t('school.billing.tp.seats.h')}</h3>
       ${E('p', 'school.billing.tp.seats.text', { used: f.int(Math.min(given, seatsPaid)), seats: f.int(seatsPaid) }, ' class="small"')}

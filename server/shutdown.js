@@ -11,7 +11,7 @@
 import { lifecycle } from './services/health.js';
 
 /**
- * opts: { server, graceMs, busy: () => number of running Builder builds, stop: () => void (jobs, timers),
+ * opts: { server, graceMs, busy: () => number of running Builder builds, stop: () => void or a promise (jobs, timers, live sessions),
  *         drain: () => void, handOff: () => number handed off (or a promise of it), handoffMs, close: () => void (browser, database),
  *         log, exit, tickMs }
  * Returns shutdown(signal). A second SIGINT (Ctrl+C twice) exits at once; other repeats are ignored.
@@ -24,7 +24,10 @@ export function makeShutdown({ server, graceMs, busy = () => 0, stop = () => {},
     lifecycle.draining = true;
     const t0 = Date.now();
     log('info', 'shutdown', { signal, graceMs, builderTurns: busy() });
-    try { stop(); } catch (e) { log('error', 'shutdown: stop failed', { error: e.message }); }
+    // stop may be async (live sessions are saved): the database stays open until it has finished, within the grace.
+    let stopping = null;
+    try { stopping = Promise.resolve(stop()).catch(e => log('error', 'shutdown: stop failed', { error: e.message })).finally(() => { stopping = null; }); }
+    catch (e) { log('error', 'shutdown: stop failed', { error: e.message }); }
     try { drain(); } catch (e) { log('error', 'shutdown: drain failed', { error: e.message }); }
     let closed = false;
     const handAt = Math.max(0, graceMs - handoffMs);   // a short (test) grace hands off at once
@@ -40,7 +43,7 @@ export function makeShutdown({ server, graceMs, busy = () => 0, stop = () => {},
           .then(n => log('info', 'handed off Builder turns', { turns: n }), e => log('error', 'shutdown: hand-off failed', { error: e.message }))
           .finally(() => { handing = null; });
       }
-      if (handing && Date.now() - t0 < graceMs) return;
+      if ((handing || stopping) && Date.now() - t0 < graceMs) return;
       const turns = busy();
       if (closed && !turns) return finish(0);
       if (Date.now() - t0 >= graceMs) {

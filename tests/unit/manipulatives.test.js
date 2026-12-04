@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const { config } = await import('../../server/config.js');
 config.arcade = true; config.courses = true;   // the arcade games and courses this file tests (both hidden on the site by default)
 config.anthropicKey = '';
-const { q, MIGRATIONS } = await import('../../server/db.js');
+const { MIGRATIONS, qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
@@ -26,9 +26,9 @@ const { TASKS } = await import('../../public/js/manip-tasks.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body } = {}) => {
-  const headers = who ? { cookie: cookieFor(who.id) } : {};
+  const headers = who ? { cookie: await cookieFor(who.id) } : {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const buf = Buffer.from(await r.arrayBuffer()); const text = buf.toString('latin1'); let json = null; try { json = JSON.parse(text); } catch { /* html or pdf */ }
@@ -36,42 +36,42 @@ const as = who => async (p, { method = 'GET', body } = {}) => {
 };
 
 // The platform admin teaches a class of their own school (the "admin-teacher" who tests this on production).
-const boss = createUser({ username: 'ManipBoss', password: 'secret123', role: 'admin' });
+const boss = await createUser({ username: 'ManipBoss', password: 'secret123', role: 'admin' });
 let worlds = 0;
-function world() {
+async function world() {
   const k = ++worlds;
-  const oak = S.createSchool(boss, { name: `Manip Oak ${k}` }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-  const A = S.createClass(boss, oak.id, { name: `4A-${k}` }).class;                 // boss teaches A
-  const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Teacher', role: 'teacher' }).user.id);
-  const B = S.createClass(boss, oak.id, { name: `4B-${k}`, teacherId: T.id }).class; // T teaches B
-  const kid = (name, c) => { const u = S.createSchoolAccount(boss, oak.id, { rosterName: name }).user; if (c) S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-  const a1 = kid('Ada Apple', A), a2 = kid('Abe Acorn', A), b1 = kid('Bea Bloom', B);
+  const oak = (await S.createSchool(boss, { name: `Manip Oak ${k}` })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+  const A = (await S.createClass(boss, oak.id, { name: `4A-${k}` })).class;                 // boss teaches A
+  const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Teacher', role: 'teacher' })).user.id);
+  const B = (await S.createClass(boss, oak.id, { name: `4B-${k}`, teacherId: T.id })).class; // T teaches B
+  const kid = async (name, c) => { const u = (await S.createSchoolAccount(boss, oak.id, { rosterName: name })).user; if (c) await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+  const a1 = await kid('Ada Apple', A), a2 = await kid('Abe Acorn', A), b1 = await kid('Bea Bloom', B);
   return { oak, A, B, T, a1, a2, b1 };
 }
 const board = (extra = {}) => ({ pieces: [{ id: 'p1', kind: 'unit', x: 10, y: 10, label: '1', value: 1, color: '#FFD23F', w: 30, h: 30 }], __ann: { notes: [{ id: 'n1', text: 'Count the units', x: 0.1, y: 0.1 }], strokes: [] }, ...extra });
 const withFlags = async (flags, fn) => { const old = { m: config.manipulatives, u: config.manipulativesUsers }; Object.assign(config, flags); try { await fn(); } finally { config.manipulatives = old.m; config.manipulativesUsers = old.u; } };
 
-test('migrations 0092 and 0093: there once, in order, their tables and columns exist, a session takes its work with it', () => {
+test('migrations 0092 and 0093: there once, in order, their tables and columns exist, a session takes its work with it', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.indexOf('0093_manipulatives_room'), names.indexOf('0092_manipulatives') + 1);
   assert.equal(names.indexOf('0094_manipulatives_show_work'), names.indexOf('0093_manipulatives_room') + 1);
-  assert.ok(q.all('PRAGMA table_info(manip_sessions)').some(c => c.name === 'room')); assert.ok(q.all('PRAGMA table_info(manip_work)').some(c => c.name === 'slot'));
+  assert.ok((await qa.all('PRAGMA table_info(manip_sessions)')).some(c => c.name === 'room')); assert.ok((await qa.all('PRAGMA table_info(manip_work)')).some(c => c.name === 'slot'));
   assert.equal(names.filter(n => n.startsWith('0092')).length, 1);
   assert.ok(names.indexOf('0092_manipulatives') > names.indexOf('0091_story_library'));
   assert.ok(names.slice(names.indexOf('0092_manipulatives') + 1).every(n => n > '0092_manipulatives'), 'numbered in order');
-  for (const tb of ['manip_boards', 'manip_sessions', 'manip_work']) assert.ok(q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'clock', title: 'Cascade' }).session;
-  assert.ok(M.join(w.a1, { code: s.code }).ok);
-  q.run('DELETE FROM manip_sessions WHERE id=?', s.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id).n, 0, 'ON DELETE CASCADE');
+  for (const tb of ['manip_boards', 'manip_sessions', 'manip_work']) assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'clock', title: 'Cascade' })).session;
+  assert.ok((await M.join(w.a1, { code: s.code })).ok);
+  await qa.run('DELETE FROM manip_sessions WHERE id=?', s.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id)).n, 0, 'ON DELETE CASCADE');
 });
 
 test('hidden: signed out, students of no class and grown-ups get the normal 404; every teacher and the admin get a noindex page', async () => {
-  const w = world();
-  const grown = createUser({ username: 'ManipParent', password: 'secret123', accountType: 'grownup' });
-  const loner = getUser(S.createSchoolAccount(boss, w.oak.id, { rosterName: 'Lou Loner' }).user.id);   // a student in no class
+  const w = await world();
+  const grown = await createUser({ username: 'ManipParent', password: 'secret123', accountType: 'grownup' });
+  const loner = await getUser((await S.createSchoolAccount(boss, w.oak.id, { rosterName: 'Lou Loner' })).user.id);   // a student in no class
   for (const who of [null, loner, grown]) {
     const page = await as(who)('/manipulatives');
     assert.equal(page.status, 404, `page for ${who ? who.username : 'signed out'}`);
@@ -112,7 +112,7 @@ test('no link to it anywhere: menus, the home page, the sitemap and robots.txt',
   // links into the tool only: the icon sprite /icons/oomba/manipulatives.svg is not a link, and /teachers/manipulatives is
   // the public page about it.
   const LINK = /<(?:a|link|form)\b[^>]*(?:href|action)="(?:https?:\/\/[^/"]+)?\/manipulatives(?:[/?#"])/i;
-  const w = world();
+  const w = await world();
   for (const who of [null, w.T, boss]) for (const p of ['/', '/teachers']) {
     const text = (await as(who)(p)).text, label = `${p} for ${who ? who.username : 'signed out'}`;
     if (who && p === '/teachers') assert.match(text, LINK, label);
@@ -124,8 +124,8 @@ test('no link to it anywhere: menus, the home page, the sitemap and robots.txt',
 });
 
 test('live sessions belong to a teacher and one of their classes; only that class\'s students join, the code alone grants nothing', async () => {
-  const w = world();
-  assert.equal(M.createSession(boss, { classId: w.B.id, tool: 'clock' }).ok, false, 'not a class the admin teaches');
+  const w = await world();
+  assert.equal((await M.createSession(boss, { classId: w.B.id, tool: 'clock' })).ok, false, 'not a class the admin teaches');
   const r = await as(boss)('/api/manipulatives/live', { method: 'POST', body: { classId: w.A.id, tool: 'base-ten-blocks', title: 'Place value' } });
   assert.equal(r.status, 200); const { id, code } = r.json.session;
   // A student of the class sees the session and joins with the code.
@@ -137,25 +137,25 @@ test('live sessions belong to a teacher and one of their classes; only that clas
   assert.equal(out.status, 404, 'refused like a wrong code');
   // (b1 practises their own teacher's tasks, but never sees this class's session)
   assert.deepEqual((await as(w.b1)('/api/manipulatives/state')).json.sessions, []);
-  assert.equal(M.join(w.b1, { code }).code, 'notFound');
-  assert.equal(M.join(w.b1, { code: 'ZZZZ2222' }).code, 'notFound', 'the same answer as a wrong code');
+  assert.equal((await M.join(w.b1, { code })).code, 'notFound');
+  assert.equal((await M.join(w.b1, { code: 'ZZZZ2222' })).code, 'notFound', 'the same answer as a wrong code');
   // A new session for the class ends the one before it.
-  const again = M.createSession(boss, { classId: w.A.id, tool: 'clock' }).session;
-  assert.equal(M.getSession(id).status, 'ended'); assert.equal(M.getSession(again.id).status, 'active');
-  assert.equal(M.join(w.a1, { code }).code, 'ended');
-  assert.equal(M.join(w.b1, { id }).code, 'notFound', 'nor by id');
-  assert.equal(M.studentView(w.b1, id), null);
+  const again = (await M.createSession(boss, { classId: w.A.id, tool: 'clock' })).session;
+  assert.equal((await M.getSession(id)).status, 'ended'); assert.equal((await M.getSession(again.id)).status, 'active');
+  assert.equal((await M.join(w.a1, { code })).code, 'ended');
+  assert.equal((await M.join(w.b1, { id })).code, 'notFound', 'nor by id');
+  assert.equal(await M.studentView(w.b1, id), null);
   // Guests and grown-ups never join.
-  const guest = createUser({ username: 'ManipGuest', isGuest: true });
-  assert.equal(M.join(guest, { code }).code, 'notFound');
+  const guest = await createUser({ username: 'ManipGuest', isGuest: true });
+  assert.equal((await M.join(guest, { code })).code, 'notFound');
 });
 
 test('only the session\'s teacher (or the admin) opens the dashboard, pushes, exports or ends; a student or another teacher gets 404', async () => {
-  const w = world();
+  const w = await world();
   await withFlags({ manipulativesUsers: [w.T.username.toLowerCase()] }, async () => {
-    const s = M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks', title: 'Push test' }).session;
-    const b = M.saveBoard(boss, { tool: 'base-ten-blocks', title: 'Mine', state: board() }).board;
-    M.join(w.a1, { code: s.code });
+    const s = (await M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks', title: 'Push test' })).session;
+    const b = (await M.saveBoard(boss, { tool: 'base-ten-blocks', title: 'Mine', state: board() })).board;
+    await M.join(w.a1, { code: s.code });
     for (const who of [w.a1, w.T]) {
       const view = await as(who)(`/api/manipulatives/live/${s.id}`);
       if (who === w.a1) { assert.equal(view.status, 200); assert.equal(view.json.role, 'student'); assert.equal(view.json.session.students, undefined, 'no class list for a student'); }
@@ -164,30 +164,30 @@ test('only the session\'s teacher (or the admin) opens the dashboard, pushes, ex
       assert.equal((await as(who)(`/api/manipulatives/live/${s.id}/export.pdf`)).status, 404);
       assert.equal((await as(who)(`/api/manipulatives/live/${s.id}/end`, { method: 'POST', body: {} })).status, 404);
     }
-    assert.equal(M.getSession(s.id).status, 'active');
-    assert.equal(M.getSession(s.id).pushed_state, null);
+    assert.equal((await M.getSession(s.id)).status, 'active');
+    assert.equal((await M.getSession(s.id)).pushed_state, null);
     // The teacher: the dashboard, a push of their own board, the PDF, the end.
     const dash = await as(boss)(`/api/manipulatives/live/${s.id}`);
     assert.equal(dash.json.role, 'teacher'); assert.equal(dash.json.session.students.length, 1);
     assert.equal((await as(boss)(`/api/manipulatives/live/${s.id}/push`, { method: 'POST', body: { boardId: b.id } })).status, 200);
-    const other = M.saveBoard(boss, { tool: 'clock', state: { c1: { h: 1, m: 0 } } }).board;
-    assert.equal(M.push(boss, s.id, other.id).code, 'otherTool');
-    const tBoard = M.saveBoard(w.T, { tool: 'base-ten-blocks', state: board() }).board;
-    assert.equal(M.push(boss, s.id, tBoard.id).code, 'noBoard', 'only the host\'s own boards');
+    const other = (await M.saveBoard(boss, { tool: 'clock', state: { c1: { h: 1, m: 0 } } })).board;
+    assert.equal((await M.push(boss, s.id, other.id)).code, 'otherTool');
+    const tBoard = (await M.saveBoard(w.T, { tool: 'base-ten-blocks', state: board() })).board;
+    assert.equal((await M.push(boss, s.id, tBoard.id)).code, 'noBoard', 'only the host\'s own boards');
     assert.equal((await as(boss)(`/api/manipulatives/live/${s.id}/end`, { method: 'POST', body: {} })).status, 200);
-    assert.equal(M.getSession(s.id).status, 'ended');
+    assert.equal((await M.getSession(s.id)).status, 'ended');
     assert.equal((await as(w.a1)(`/api/manipulatives/live/${s.id}/work`, { method: 'POST', body: { state: board() } })).status, 409, 'no work after the end');
-    assert.equal(M.join(w.a2, { id: s.id }).code, 'ended');
+    assert.equal((await M.join(w.a2, { id: s.id })).code, 'ended');
   });
 });
 
 test('the shared room, when the teacher shows work: everyone sees every square, but typed text reaches only its writer and the teacher', async () => {
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' }).session;
-  M.join(w.a1, { code: s.code }); M.join(w.a2, { code: s.code });
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' })).session;
+  await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
   const ada = board({ __ann: { notes: [{ id: 'x', text: 'Ada secret plan 42', x: 0.5, y: 0.5 }], strokes: [] } });
   assert.equal((await as(w.a1)(`/api/manipulatives/live/${s.id}/area/${w.a1.id}`, { method: 'POST', body: { state: ada } })).status, 200);
-  assert.equal(M.submitWork(w.a2, s.id, { bars: [{ name: 'Abe bar', segs: [{ label: 'Abe label', value: 2 }] }] }).ok, true, 'the old autosave address still saves their own square');
+  assert.equal((await M.submitWork(w.a2, s.id, { bars: [{ name: 'Abe bar', segs: [{ label: 'Abe label', value: 2 }] }] })).ok, true, 'the old autosave address still saves their own square');
   assert.equal((await as(boss)(`/api/manipulatives/live/${s.id}/show`, { method: 'POST', body: { show: true } })).status, 200);
   // Abe (a classmate) sees Ada's square and pieces, by her display name, with no note text and no roster names at all.
   const abe = await as(w.a2)(`/api/manipulatives/live/${s.id}/room`);
@@ -206,77 +206,77 @@ test('the shared room, when the teacher shows work: everyone sees every square, 
   assert.match(JSON.stringify(t), /secret plan/); assert.match(JSON.stringify(t), /Abe bar/);
   // Students can't save boards, make share codes or draft with AI.
   assert.equal((await as(w.a1)('/api/manipulatives/boards', { method: 'POST', body: { tool: 'clock', state: {} } })).status, 404);
-  assert.equal(M.saveBoard(w.a1, { tool: 'clock', state: {} }).ok, false);
+  assert.equal((await M.saveBoard(w.a1, { tool: 'clock', state: {} })).ok, false);
   assert.equal((await as(w.a1)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'tell time' } })).status, 404);
 });
 
 test('the shared room: a student writes only inside their own square; the teacher writes anywhere; teacher notes are everyone\'s', async () => {
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' }).session;
-  M.join(w.a1, { code: s.code }); M.join(w.a2, { code: s.code });
-  const slots = q.all('SELECT user_id, slot FROM manip_work WHERE session_id=? ORDER BY slot', s.id).map(r => r.slot);
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' })).session;
+  await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
+  const slots = (await qa.all('SELECT user_id, slot FROM manip_work WHERE session_id=? ORDER BY slot', s.id)).map(r => r.slot);
   assert.deepEqual(slots, [0, 1], 'one square each, in the grid');
   // Into a classmate's square, or the teacher's area: the same 404 as a wrong address.
   for (const key of [w.a2.id, 't', 'nobody']) assert.equal((await as(w.a1)(`/api/manipulatives/live/${s.id}/area/${key}`, { method: 'POST', body: { state: board() } })).status, 404, key);
-  assert.equal(M.saveArea(w.b1, s.id, w.b1.id, board()).code, 'notFound', 'not in the class');
+  assert.equal((await M.saveArea(w.b1, s.id, w.b1.id, board())).code, 'notFound', 'not in the class');
   // A piece dragged out of the square is put back inside it (its size: services/manip-data roomLayout).
-  M.saveArea(w.a1, s.id, w.a1.id, { pieces: [{ id: 'p', kind: 'rod', x: 5000, y: -300, w: 30, h: 150, label: '10', value: 10 }] });
-  const p = JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id).state).pieces[0];
+  await M.saveArea(w.a1, s.id, w.a1.id, { pieces: [{ id: 'p', kind: 'rod', x: 5000, y: -300, w: 30, h: 150, label: '10', value: 10 }] });
+  const p = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).pieces[0];
   const sq = roomLayout('base-ten-blocks').sq;
   assert.deepEqual([p.x, p.y], [sq.w - 30, 0]);
   // The teacher writes in Ada's square and in their own area; their notes keep their text for everyone.
-  assert.equal(M.saveArea(boss, s.id, w.a1.id, { pieces: [], __ann: { notes: [{ id: 'tn', text: 'Try fewer pieces', x: 0.1, y: 0.1 }], strokes: [] } }).ok, true);
-  assert.equal(M.saveArea(boss, s.id, 't', { pieces: [], __ann: { notes: [{ id: 'big', text: 'Build 232', x: 0.1, y: 0.1, by: 's' }], strokes: [] } }).ok, true);
-  M.showWork(boss, s.id, true);   // (classmates see squares only while the teacher shows work)
-  const abe = M.roomFor(w.a2, s.id);
+  assert.equal((await M.saveArea(boss, s.id, w.a1.id, { pieces: [], __ann: { notes: [{ id: 'tn', text: 'Try fewer pieces', x: 0.1, y: 0.1 }], strokes: [] } })).ok, true);
+  assert.equal((await M.saveArea(boss, s.id, 't', { pieces: [], __ann: { notes: [{ id: 'big', text: 'Build 232', x: 0.1, y: 0.1, by: 's' }], strokes: [] } })).ok, true);
+  await M.showWork(boss, s.id, true);   // (classmates see squares only while the teacher shows work)
+  const abe = await M.roomFor(w.a2, s.id);
   assert.match(abe.areas.find(x => x.key === w.a1.id).state, /Try fewer pieces/, 'a teacher note in a square is read by all');
   assert.equal(JSON.parse(abe.teacher.state).__ann.notes[0].text, 'Build 232');
   // Ada can't change or remove the teacher's note, and can't make her own note look like the teacher's.
-  M.saveArea(w.a1, s.id, w.a1.id, { pieces: [], __ann: { notes: [{ id: 'tn', text: 'changed', x: 0, y: 0, by: 't' }, { id: 'mine', text: 'my words', x: 0.5, y: 0.5, by: 't' }], strokes: [] } });
-  const notes = JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id).state).__ann.notes;
+  await M.saveArea(w.a1, s.id, w.a1.id, { pieces: [], __ann: { notes: [{ id: 'tn', text: 'changed', x: 0, y: 0, by: 't' }, { id: 'mine', text: 'my words', x: 0.5, y: 0.5, by: 't' }], strokes: [] } });
+  const notes = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).__ann.notes;
   assert.deepEqual(notes.map(n => [n.id, n.text, n.by]), [['tn', 'Try fewer pieces', 't'], ['mine', 'my words', undefined]]);
-  assert.doesNotMatch(M.roomFor(w.a2, s.id).areas.find(x => x.key === w.a1.id).state, /my words/);
+  assert.doesNotMatch((await M.roomFor(w.a2, s.id)).areas.find(x => x.key === w.a1.id).state, /my words/);
   // After the end: nobody writes.
-  M.end(boss, s.id);
-  assert.equal(M.saveArea(boss, s.id, 't', {}).code, 'ended');
+  await M.end(boss, s.id);
+  assert.equal((await M.saveArea(boss, s.id, 't', {})).code, 'ended');
 });
 
 test('saved boards are owned: the list is your own, only the owner deletes, a share code opens a copy', async () => {
-  const w = world();
+  const w = await world();
   await withFlags({ manipulativesUsers: [w.T.username.toLowerCase()] }, async () => {
     const mine = (await as(boss)('/api/manipulatives/boards', { method: 'POST', body: { tool: 'base-ten-blocks', title: 'Boss board', state: board() } })).json.board;
-    const his = M.saveBoard(w.T, { tool: 'money', title: 'Tom board', state: { pieces: [] } }).board;
+    const his = (await M.saveBoard(w.T, { tool: 'money', title: 'Tom board', state: { pieces: [] } })).board;
     assert.match(mine.code, /^[A-HJKMNP-Z2-9]{8}$/);
     const list = (await as(w.T)('/api/manipulatives/state')).json.boards;
     assert.ok(list.some(b => b.id === his.id)); assert.ok(!list.some(b => b.id === mine.id), 'never another owner\'s board');
     assert.equal((await as(w.T)(`/api/manipulatives/boards/${mine.id}`)).status, 404);
     assert.equal((await as(w.T)(`/api/manipulatives/boards/${mine.id}/delete`, { method: 'POST', body: {} })).status, 404);
-    assert.ok(M.ownBoard(boss, mine.id), 'still there');
+    assert.ok(await M.ownBoard(boss, mine.id), 'still there');
     // Tom opens Boss's code: a copy for his own board. The saved board does not change, and Tom does not own it.
     const open = await as(w.T)(`/api/manipulatives/code/${mine.code}`);
     assert.equal(open.status, 200); assert.equal(open.json.board.tool, 'base-ten-blocks'); assert.match(open.json.board.state, /Count the units/);
     assert.equal(open.json.board.id, undefined, 'no id to change it by');
-    assert.equal(M.ownBoard(w.T, mine.id), null);
+    assert.equal(await M.ownBoard(w.T, mine.id), null);
     assert.equal((await as(boss)(`/api/manipulatives/boards/${mine.id}/delete`, { method: 'POST', body: {} })).status, 200);
-    assert.equal(M.ownBoard(boss, mine.id), null);
+    assert.equal(await M.ownBoard(boss, mine.id), null);
     assert.equal((await as(w.T)(`/api/manipulatives/code/${mine.code}`)).status, 400, 'a deleted board\'s code opens nothing');
   });
   // A student in a session may open a teacher's code (a copy into their own board).
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'clock' }).session; M.join(w.a1, { code: s.code });
-  const c = M.saveBoard(boss, { tool: 'clock', state: { c1: { h: 3, m: 0 } } }).board;
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'clock' })).session; await M.join(w.a1, { code: s.code });
+  const c = (await M.saveBoard(boss, { tool: 'clock', state: { c1: { h: 3, m: 0 } } })).board;
   assert.equal((await as(w.a1)(`/api/manipulatives/code/${c.code}`)).status, 200);
 });
 
 test('sticky notes and labels go through the site\'s word rules; boards are rebuilt and capped', async () => {
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'bar-models' }).session; M.join(w.a1, { code: s.code });
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'bar-models' })).session; await M.join(w.a1, { code: s.code });
   const note = text => ({ __ann: { notes: [{ id: 'n', text, x: 0.2, y: 0.2 }], strokes: [] } });
   const bad = await as(w.a1)(`/api/manipulatives/live/${s.id}/work`, { method: 'POST', body: { state: note('you are a shit') } });
   assert.equal(bad.status, 400); assert.equal(bad.json.code, 'words');
-  assert.equal(M.submitWork(w.a1, s.id, note('call me 555 123 4567')).code, 'personal');
-  assert.equal(M.submitWork(w.a1, s.id, { bars: [{ name: 'ok', segs: [{ label: 'my insta @someone', value: 1 }] }] }).code, 'personal');
-  assert.equal(M.saveBoard(boss, { tool: 'clock', state: note('www.example.com') }).code, 'personal', 'teachers too');
-  assert.equal(M.saveBoard(boss, { tool: 'clock', state: { weird: 'porn' } }).code, 'words', 'any string on the board');
+  assert.equal((await M.submitWork(w.a1, s.id, note('call me 555 123 4567'))).code, 'personal');
+  assert.equal((await M.submitWork(w.a1, s.id, { bars: [{ name: 'ok', segs: [{ label: 'my insta @someone', value: 1 }] }] })).code, 'personal');
+  assert.equal((await M.saveBoard(boss, { tool: 'clock', state: note('www.example.com') })).code, 'personal', 'teachers too');
+  assert.equal((await M.saveBoard(boss, { tool: 'clock', state: { weird: 'porn' } })).code, 'words', 'any string on the board');
   assert.equal(M.textProblem('Build 246. What changes if you break a hundred?'), null, 'ordinary math text passes');
   assert.equal(M.cleanState('[1,2]').code, 'badState');
   assert.equal(M.cleanState('x'.repeat(M.STATE_MAX + 1)).code, 'badState');
@@ -289,7 +289,7 @@ test('sticky notes and labels go through the site\'s word rules; boards are rebu
 // chat now, services/companion-tools.js, which runs the same runDraft / sanitizeDraft).
 const startDraft = async (u, body) => { const r = await DR.start(u, body); return { status: r.ok ? 200 : r.code === 'notFound' ? 404 : 400, json: r.ok ? r : { code: r.code } }; };
 test('the AI drafter: hosts only, through the site\'s AI client with the configured model; no names in; the model says what, the code checks it and lays it out', async () => {
-  const w = world();
+  const w = await world();
   const calls = [];
   let reply = null;
   M.hooks.create = async params => { calls.push(params); return { model: params.model, usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text: JSON.stringify(reply) }] }; };
@@ -341,35 +341,35 @@ test('the AI drafter: hosts only, through the site\'s AI client with the configu
   assert.equal(M.sanitizeDraft(null, 'money').n, 0);
 });
 test('objects in the room: a student adds them only inside their own square (kept inside it, under its strip); at most 30 there, 40 on a board; unknown kinds dropped', async () => {
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'clock' }).session;
-  M.join(w.a1, { id: s.id });
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'clock' })).session;
+  await M.join(w.a1, { id: s.id });
   const clock = (x, y, sc = 1, extra = {}) => ({ id: `c${x}${y}`, k: 'clock', x, y, s: sc, st: { h: 3, m: 0, start: null, label: '' }, ...extra });
   const many = Array.from({ length: 33 }, (_, i) => clock(i * 10, 5000, 0.35));
-  assert.ok(M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [...many, { id: 'x', k: 'dragon', x: 0, y: 0, s: 1, st: {} }, { id: 'y', k: 'clock', x: 0, y: 0, s: 1, st: 'nope' }] }).ok);
-  const mine = JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id).state).objects;
+  assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [...many, { id: 'x', k: 'dragon', x: 0, y: 0, s: 1, st: {} }, { id: 'y', k: 'clock', x: 0, y: 0, s: 1, st: 'nope' }] })).ok);
+  const mine = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).objects;
   assert.equal(mine.length, 30, 'at most 30 objects in a square'); assert.ok(mine.every(o => o.k === 'clock'));
   const sq = roomLayout('clock').sq;
   for (const o of mine) { assert.ok(o.x >= 0 && o.y >= 0 && o.x + 252 * o.s <= sq.w + 1 && o.y + 382 * o.s <= sq.h + 1, 'inside the square'); }
   // Never in a classmate's square, never in the teacher's area.
-  assert.equal(M.saveArea(w.a1, s.id, 't', { v: 2, objects: [clock(0, 0)] }).ok, false);
+  assert.equal((await M.saveArea(w.a1, s.id, 't', { v: 2, objects: [clock(0, 0)] })).ok, false);
   // A huge object is made to fit; a scale out of range is brought back.
-  assert.ok(M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [clock(0, 0, 40)] }).ok);
-  const big = JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id).state).objects[0];
+  assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [clock(0, 0, 40)] })).ok);
+  const big = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).objects[0];
   assert.ok(big.s <= sq.h / 382 + 0.001);
   // The teacher's area takes up to 40; a saved board up to 40 too.
-  assert.ok(M.saveArea(boss, s.id, 't', { v: 2, objects: Array.from({ length: 45 }, (_, i) => clock(i * 30, 0, 0.35)) }).ok);
-  assert.equal(JSON.parse(q.get('SELECT room FROM manip_sessions WHERE id=?', s.id).room).objects.length, 40);
+  assert.ok((await M.saveArea(boss, s.id, 't', { v: 2, objects: Array.from({ length: 45 }, (_, i) => clock(i * 30, 0, 0.35)) })).ok);
+  assert.equal(JSON.parse((await qa.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room).objects.length, 40);
   const c = JSON.parse(M.cleanState({ v: 2, objects: Array.from({ length: 50 }, (_, i) => clock(i * 300, 100)) }, null, 'clock').state);
   assert.equal(c.objects.length, 40); assert.ok(c.objects.every(o => o.x + 252 * o.s <= 4000 && o.y >= 0));
   // Each object keeps its own state through a save and a share code.
-  const saved = M.saveBoard(boss, { tool: 'clock', title: 'Three', state: { v: 2, objects: [clock(0, 0, 1), { ...clock(300, 0), st: { h: 7, m: 45, start: { h: 7, m: 0 }, label: '' } }, { ...clock(600, 0), st: { h: 11, m: 5, start: null, label: 'End' } }] } });
-  const code = q.get('SELECT code FROM manip_boards WHERE id=?', saved.board.id).code;
-  const back = JSON.parse(M.openCode(boss, code).board.state).objects.map(o => [o.st.h, o.st.m, o.st.label, !!o.st.start]);
+  const saved = await M.saveBoard(boss, { tool: 'clock', title: 'Three', state: { v: 2, objects: [clock(0, 0, 1), { ...clock(300, 0), st: { h: 7, m: 45, start: { h: 7, m: 0 }, label: '' } }, { ...clock(600, 0), st: { h: 11, m: 5, start: null, label: 'End' } }] } });
+  const code = (await qa.get('SELECT code FROM manip_boards WHERE id=?', saved.board.id)).code;
+  const back = JSON.parse((await M.openCode(boss, code)).board.state).objects.map(o => [o.st.h, o.st.m, o.st.label, !!o.st.start]);
   assert.deepEqual(back, [[3, 0, '', false], [7, 45, '', true], [11, 5, 'End', false]]);
   // An old saved board (the first release's format) still opens and is saved as it was until it is changed.
-  const old = M.saveBoard(boss, { tool: 'clock', title: 'Old', state: { c1: { h: 9, m: 10 }, c2: { h: 10, m: 40 }, two: true, tracker: 0 } });
-  assert.ok(old.ok); assert.match(M.ownBoard(boss, old.board.id).state, /"c1"/);
+  const old = await M.saveBoard(boss, { tool: 'clock', title: 'Old', state: { c1: { h: 9, m: 10 }, c2: { h: 10, m: 40 }, two: true, tracker: 0 } });
+  assert.ok(old.ok); assert.match((await M.ownBoard(boss, old.board.id)).state, /"c1"/);
   assert.match(M.summarize(JSON.stringify({ v: 2, objects: [{ k: 'clock', st: { h: 7, m: 45, start: { h: 7, m: 0 } } }] })).join(' '), /Clock: 7:45 \(tracking from 7:00\)/);
 });
 test('a practice set placed in the room: one scale for places and sizes, nothing overlapping, everything inside its area, readable (8 clocks, 12 fraction equations, 6 number lines)', async () => {
@@ -394,60 +394,60 @@ test('a practice set placed in the room: one scale for places and sizes, nothing
     assert.ok([...scales][0] >= B.KMIN - 1e-6, `${tool} ${where}: readable (scale ${[...scales][0]})`);
   };
   for (const [tool, reply] of Object.entries(sets)) {
-    const w = world(), r = buildPractice(tool, reply);
-    const saved = M.saveBoard(boss, { tool, title: 'Set', state: { ...r.board, __steps: [{ id: 's0', text: 'Solve each one.' }] } });
-    const s = M.createSession(boss, { classId: w.A.id, tool, boardId: saved.board.id }).session;
+    const w = await world(), r = buildPractice(tool, reply);
+    const saved = await M.saveBoard(boss, { tool, title: 'Set', state: { ...r.board, __steps: [{ id: 's0', text: 'Solve each one.' }] } });
+    const s = (await M.createSession(boss, { classId: w.A.id, tool, boardId: saved.board.id })).session;
     // The teacher's area: the board fitted (the area grows taller when it must).
-    const room = JSON.parse(q.get('SELECT room FROM manip_sessions WHERE id=?', s.id).room), L = D.roomLayout(tool, D.layoutOf(room));
+    const room = JSON.parse((await qa.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room), L = D.roomLayout(tool, D.layoutOf(room));
     check(tool, room, { w: L.teacher.w, h: L.teacher.h - D.TEACHER_STEP_H }, 'teacher area');
     // A push: every square grows tall enough; the student's page fits it into their square; the server keeps it as is.
-    M.join(w.a1, { id: s.id }); assert.ok(M.push(boss, s.id, saved.board.id).ok);
-    const room2 = JSON.parse(q.get('SELECT room FROM manip_sessions WHERE id=?', s.id).room), L2 = D.roomLayout(tool, D.layoutOf(room2));
-    const pushed = JSON.parse(JSON.parse(q.get('SELECT pushed_state FROM manip_sessions WHERE id=?', s.id).pushed_state).state);
+    await M.join(w.a1, { id: s.id }); assert.ok((await M.push(boss, s.id, saved.board.id)).ok);
+    const room2 = JSON.parse((await qa.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room), L2 = D.roomLayout(tool, D.layoutOf(room2));
+    const pushed = JSON.parse(JSON.parse((await qa.get('SELECT pushed_state FROM manip_sessions WHERE id=?', s.id)).pushed_state).state);
     const ws = { w: L2.sq.w, h: L2.sq.h - M.STRIP_RESERVE };
     const fitted = B.fitInto(tool, B.migrate(tool, pushed), B.WORLD, ws).board;
-    assert.ok(M.saveArea(w.a1, s.id, w.a1.id, fitted).ok);
-    const stored = JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id).state);
+    assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, fitted)).ok);
+    const stored = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state);
     check(tool, stored, ws, 'student square');
     // Laid out for the room as the room is (a narrower square: fewer columns).
     assert.ok(L2.sq.h >= D.areaSize(tool).h);
   }
 });
 test('practice answers are the teacher\'s alone: never in a share code a student opens, a push, the teacher\'s area for students, or a classmate\'s square', async () => {
-  const w = world();
+  const w = await world();
   M.hooks.create = async params => ({ model: params.model, usage: {}, content: [{ type: 'text', text: JSON.stringify({ title: 'Fractions', steps: ['Solve each one.'],
     items: [{ op: '+', a: '1/2', b: '1/3' }, { op: '-', a: '3/4', b: '1/8' }, { op: 'x', a: '1/4', b: '3' }, { op: '/', a: '1/2', b: '3' }, { op: '=', a: '1/2', b: '8' }, { op: 'compare', a: '2/3', b: '3/4' }].map(x => ({ ...x, box: 'answer' })) }) }] });
   try {
     const d = (await M.draftLesson(boss, { tool: 'fraction-tiles', brief: 'Make 6 fraction addition problems with unlike denominators for grade 5' })).draft;
     const eqs = d.board.objects.filter(o => o.k === 'frac-eq');
     assert.equal(eqs.length, 6); assert.deepEqual(eqs.map(o => o.st.key), ['5/6', '5/8', '3/4', '1/6', '4/8', '<']);
-    const saved = M.saveBoard(boss, { tool: 'fraction-tiles', title: 'F', state: { ...d.board, __steps: d.steps.map((text, i) => ({ id: `s${i}`, text })) } });
+    const saved = await M.saveBoard(boss, { tool: 'fraction-tiles', title: 'F', state: { ...d.board, __steps: d.steps.map((text, i) => ({ id: `s${i}`, text })) } });
     assert.ok(saved.ok);
     // The owner reopens it with the answers; a student who opens the code does not get them.
-    const code = q.get('SELECT code FROM manip_boards WHERE id=?', saved.board.id).code;
+    const code = (await qa.get('SELECT code FROM manip_boards WHERE id=?', saved.board.id)).code;
     assert.match((await as(boss)(`/api/manipulatives/code/${code}`)).text, /5\/6/);
     const sOpen = await as(w.a1)(`/api/manipulatives/code/${code}`);
     if (sOpen.status === 200) assert.doesNotMatch(sOpen.text, /"key"/);
     // A session from the board: the teacher's area has the answers for the teacher, not for students; a push neither.
-    const s = M.createSession(boss, { classId: w.A.id, tool: 'fraction-tiles', boardId: saved.board.id }).session;
-    M.join(w.a1, { id: s.id }); M.join(w.a2, { id: s.id });
-    assert.match(JSON.stringify(M.roomFor(boss, s.id).teacher), /key/);
-    assert.doesNotMatch(JSON.stringify(M.roomFor(w.a1, s.id)), /\\"key\\"|5\/6/);
-    assert.ok(M.push(boss, s.id, saved.board.id).ok);
-    assert.doesNotMatch(JSON.stringify(M.roomFor(w.a1, s.id)), /\\"key\\"|5\/6/, 'the push reaches students without answers');
+    const s = (await M.createSession(boss, { classId: w.A.id, tool: 'fraction-tiles', boardId: saved.board.id })).session;
+    await M.join(w.a1, { id: s.id }); await M.join(w.a2, { id: s.id });
+    assert.match(JSON.stringify((await M.roomFor(boss, s.id)).teacher), /key/);
+    assert.doesNotMatch(JSON.stringify(await M.roomFor(w.a1, s.id)), /\\"key\\"|5\/6/);
+    assert.ok((await M.push(boss, s.id, saved.board.id)).ok);
+    assert.doesNotMatch(JSON.stringify(await M.roomFor(w.a1, s.id)), /\\"key\\"|5\/6/, 'the push reaches students without answers');
     // A student can't plant answers, and a classmate never sees a typed answer (work shown).
     const eq = JSON.parse(JSON.stringify(eqs[0])); eq.st.ans = '5/6'; eq.st.key = 'cheat';
-    assert.ok(M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [eq], pieces: [] }).ok);
-    assert.doesNotMatch(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id).state, /cheat/);
-    M.showWork(boss, s.id, true);
-    const mate = M.roomFor(w.a2, s.id).areas.find(a => a.key === w.a1.id);
-    assert.doesNotMatch(mate.state, /5\/6"|"ans":"5/); assert.match(M.roomFor(boss, s.id).areas.find(a => a.key === w.a1.id).state, /"ans":"5\/6"/, 'the teacher sees the answer');
+    assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [eq], pieces: [] })).ok);
+    assert.doesNotMatch((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state, /cheat/);
+    await M.showWork(boss, s.id, true);
+    const mate = (await M.roomFor(w.a2, s.id)).areas.find(a => a.key === w.a1.id);
+    assert.doesNotMatch(mate.state, /5\/6"|"ans":"5/); assert.match((await M.roomFor(boss, s.id)).areas.find(a => a.key === w.a1.id).state, /"ans":"5\/6"/, 'the teacher sees the answer');
   } finally { M.hooks.create = null; }
 });
 test('the PDF: the teacher\'s export of the students\' work, with the names the teacher already sees', async () => {
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks', title: 'PDF test' }).session;
-  M.join(w.a1, { code: s.code }); M.submitWork(w.a1, s.id, board());
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks', title: 'PDF test' })).session;
+  await M.join(w.a1, { code: s.code }); await M.submitWork(w.a1, s.id, board());
   const r = await as(boss)(`/api/manipulatives/live/${s.id}/export.pdf`);
   assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'application/pdf');
   assert.match(r.headers.get('content-disposition'), /attachment; filename="manipulatives-[a-z0-9]{8}\.pdf"/);
@@ -458,22 +458,22 @@ test('the PDF: the teacher\'s export of the students\' work, with the names the 
   assert.equal(M.pdfSafe('Zoë · 3×4 − 1 ✓ ā'), 'Zoë · 3×4 - 1 OK a');
   assert.doesNotMatch(r.text, /\(Steps\)/, 'no steps: no Steps block');
   // A session with steps: they come first, numbered (the teacher's export: every step).
-  assert.ok(M.saveArea(boss, s.id, 't', { v: 2, objects: [], pieces: [], __steps: [{ id: 'a', text: 'Build 23' }, { id: 'b', text: 'Trade a ten' }] }).ok);
+  assert.ok((await M.saveArea(boss, s.id, 't', { v: 2, objects: [], pieces: [], __steps: [{ id: 'a', text: 'Build 23' }, { id: 'b', text: 'Trade a ten' }] })).ok);
   const r2 = await as(boss)(`/api/manipulatives/live/${s.id}/export.pdf`);
   assert.match(r2.text, /\(Steps\) Tj/); assert.match(r2.text, /1\. Build 23/); assert.match(r2.text, /2\. Trade a ten/);
   assert.ok(r2.text.indexOf('1. Build 23') < r2.text.indexOf('Ada Apple'), 'the steps before the students');
   assert.ok(r2.text.indexOf('(Teacher\'s area) Tj') < r2.text.indexOf('Ada Apple'), 'the board before the students');
   // Times in the teacher's own zone (the browser's, sent by the Print sheet), never UTC when it is known; a made-up
   // zone is ignored (the school's, else UTC, and it says so).
-  const at = new Date(M.getSession(s.id).created_at).toLocaleTimeString('en-US', { timeZone: 'Asia/Tokyo', timeStyle: 'short' }).replace(/[  ]/g, ' ');
+  const at = new Date((await M.getSession(s.id)).created_at).toLocaleTimeString('en-US', { timeZone: 'Asia/Tokyo', timeStyle: 'short' }).replace(/[  ]/g, ' ');
   const r3 = await as(boss)(`/api/manipulatives/live/${s.id}/export.pdf?tz=Asia%2FTokyo`);
   assert.ok(r3.text.includes(at), `local time ${at}`); assert.doesNotMatch(r3.text, / UTC|\?[AP]M/);
   assert.match((await as(boss)(`/api/manipulatives/live/${s.id}/export.pdf?tz=Mars%2FOlympus`)).text, / UTC/);
 });
 test('the PDF\'s teacher\'s area is the board as it is now: a Rekenrek in words, the texts, and the task as Print has it', async () => {
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'rekenreks', title: '4B Math' }).session;
-  M.join(w.a1, { code: s.code });
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'rekenreks', title: '4B Math' })).session;
+  await M.join(w.a1, { code: s.code });
   const pdf = async () => { const r = await as(boss)(`/api/manipulatives/live/${s.id}/export.pdf?tz=America%2FNew_York`); assert.equal(r.status, 200); return r.text; };
   // A new room: its area was never saved, and the page draws the tool's start (a rekenrek): so does the log.
   const fresh = await pdf();
@@ -493,7 +493,7 @@ test('the PDF\'s teacher\'s area is the board as it is now: a Rekenrek in words,
   assert.ok(text.indexOf('(Task) Tj') < text.indexOf('(Teacher\'s area) Tj'));
   assert.ok(text.indexOf('(Teacher\'s area) Tj') < text.indexOf('Ada Apple'));
   // The same words the room's Print takes its task from: steps when there are some (then they are the task).
-  assert.deepEqual(M.printTaskOf(M.asDrawn('rekenreks', M.getSession(s.id).room)), ['Show 7 on the rekenrek.']);
+  assert.deepEqual(M.printTaskOf(M.asDrawn('rekenreks', (await M.getSession(s.id)).room)), ['Show 7 on the rekenrek.']);
   assert.ok((await as(boss)(`/api/manipulatives/live/${s.id}/area/t`, { method: 'POST', body: { state: { v: 2, objects: [rek], __steps: [{ id: 'a', text: 'Show 7.' }, { id: 'b', text: 'Cover it.' }], __ann: { notes: [], strokes: [], texts: [{ id: 'x1', x: 0.05, y: 0.05, text: 'Show 7 on the rekenrek.' }] } } } })).status === 200);
   const stepped = await pdf();
   assert.match(stepped, /\(Steps\) Tj\nT\* \(  1\. Show 7\.\) Tj\nT\* \(  2\. Cover it\.\) Tj/); assert.doesNotMatch(stepped, /\(Task\) Tj/);
@@ -508,48 +508,48 @@ test('the PDF\'s teacher\'s area is the board as it is now: a Rekenrek in words,
 });
 
 test('the class page tells the class\'s students about a running session, and nobody else', async () => {
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'clock', title: 'Clock time' }).session;
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'clock', title: 'Clock time' })).session;
   const mine = await as(w.a1)(`/class/${w.A.id}`);
   assert.match(mine.text, new RegExp(`/manipulatives#join/${s.id}`));
   assert.doesNotMatch((await as(w.b1)(`/class/${w.B.id}`)).text, /manipulatives/);
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
   assert.doesNotMatch((await as(w.a1)(`/class/${w.A.id}`)).text, /manipulatives#join/);
 });
 
 test('cleanup: account deletion, leaving a class, deleting a class; sessions end on their own', async () => {
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'clock' }).session;
-  M.join(w.a1, { code: s.code }); M.join(w.a2, { code: s.code });
-  S.removeFromClass(boss, w.A.id, w.a2.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM manip_work WHERE user_id=?', w.a2.id).n, 0, 'leaving the class takes their work');
-  assert.equal(M.studentView(w.a2, s.id), null);
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'clock' })).session;
+  await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
+  await S.removeFromClass(boss, w.A.id, w.a2.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_work WHERE user_id=?', w.a2.id)).n, 0, 'leaving the class takes their work');
+  assert.equal(await M.studentView(w.a2, s.id), null);
   // A teacher's account deleted by the admin: their boards and sessions go.
-  const t2 = createUser({ username: 'ManipTeach2', password: 'secret123-long-pass' }); S.addMember(boss, w.oak.id, t2.id, 'teacher');
-  const C = S.createClass(boss, w.oak.id, { name: 'Empty', teacherId: t2.id }).class;
+  const t2 = await createUser({ username: 'ManipTeach2', password: 'secret123-long-pass' }); await S.addMember(boss, w.oak.id, t2.id, 'teacher');
+  const C = (await S.createClass(boss, w.oak.id, { name: 'Empty', teacherId: t2.id })).class;
   config.manipulativesUsers = [t2.username.toLowerCase()];
   try {
-    M.saveBoard(t2, { tool: 'money', state: { pieces: [] } });
-    const s2 = M.createSession(t2, { classId: C.id, tool: 'money' }).session;
+    await M.saveBoard(t2, { tool: 'money', state: { pieces: [] } });
+    const s2 = (await M.createSession(t2, { classId: C.id, tool: 'money' })).session;
     assert.ok(s2);
     await deleteAccount(t2.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
-    assert.equal(q.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', t2.id).n, 0);
-    assert.equal(q.get('SELECT COUNT(*) n FROM manip_sessions WHERE host_id=?', t2.id).n, 0);
+    assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', t2.id)).n, 0);
+    assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_sessions WHERE host_id=?', t2.id)).n, 0);
   } finally { config.manipulativesUsers = []; }
-  M.forgetUser(w.a1.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM manip_work WHERE user_id=?', w.a1.id).n, 0);
+  await M.forgetUser(w.a1.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_work WHERE user_id=?', w.a1.id)).n, 0);
   // A class deleted: its sessions go.
-  const E = S.createClass(boss, w.oak.id, { name: 'Gone soon' }).class;
-  M.createSession(boss, { classId: E.id, tool: 'clock' });
-  assert.equal(S.deleteClass(boss, E.id).ok, true);
-  assert.equal(q.get('SELECT COUNT(*) n FROM manip_sessions WHERE class_id=?', E.id).n, 0);
+  const E = (await S.createClass(boss, w.oak.id, { name: 'Gone soon' })).class;
+  await M.createSession(boss, { classId: E.id, tool: 'clock' });
+  assert.equal((await S.deleteClass(boss, E.id)).ok, true);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_sessions WHERE class_id=?', E.id)).n, 0);
   // Sessions end by themselves SESSION_HOURS after they were started (or last reopened), and go KEEP_DAYS after that.
-  q.run('UPDATE manip_sessions SET created_at=?, opened_at=? WHERE id=?', Date.now() - (M.SESSION_HOURS + 1) * 3600e3, Date.now() - (M.SESSION_HOURS + 1) * 3600e3, s.id);
-  M.prune();
-  assert.equal(M.getSession(s.id).status, 'ended');
-  q.run('UPDATE manip_sessions SET ended_at=? WHERE id=?', Date.now() - (M.KEEP_DAYS + 1) * 86400e3, s.id);
-  M.prune();
-  assert.equal(M.getSession(s.id), null);
+  await qa.run('UPDATE manip_sessions SET created_at=?, opened_at=? WHERE id=?', Date.now() - (M.SESSION_HOURS + 1) * 3600e3, Date.now() - (M.SESSION_HOURS + 1) * 3600e3, s.id);
+  await M.prune();
+  assert.equal((await M.getSession(s.id)).status, 'ended');
+  await qa.run('UPDATE manip_sessions SET ended_at=? WHERE id=?', Date.now() - (M.KEEP_DAYS + 1) * 86400e3, s.id);
+  await M.prune();
+  assert.equal(await M.getSession(s.id), null);
 });
 
 test('content: 18 tools, 300 tasks with their codes, Number rods, US spelling, grades K-8, no other products, no em dashes', () => {
@@ -605,31 +605,31 @@ test('the room\'s socket: only the session\'s teacher and joined students connec
   const SOCK = await import('../../server/services/manip-socket.js');
   const LIVE = await import('../../server/services/manip-live.js');
   const listener = attachUpgrades(server, [SOCK.route]);
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' }).session;
-  M.join(w.a1, { code: s.code }); M.join(w.a2, { code: s.code });
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' })).session;
+  await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
   const wsBase = base.replace('http', 'ws');
-  const open = (who, { sid = s.id, origin = base } = {}) => new Promise(resolve => {
-    const ws = new WebSocket(`${wsBase}/api/manipulatives/ws?s=${sid}`, { headers: { ...(who ? { cookie: cookieFor(who.id) } : {}), ...(origin ? { origin } : {}) } });
+  const open = (who, { sid = s.id, origin = base } = {}) => new Promise(async resolve => {
+    const ws = new WebSocket(`${wsBase}/api/manipulatives/ws?s=${sid}`, { headers: { ...(who ? { cookie: await cookieFor(who.id) } : {}), ...(origin ? { origin } : {}) } });
     const got = [];
     ws.on('message', d => got.push(JSON.parse(String(d))));
     ws.on('open', () => { opened.push(ws); resolve({ ws, got, ok: true }); });
     ws.on('unexpected-response', (req, res) => resolve({ ok: false, status: res.statusCode }));
     ws.on('error', () => resolve({ ok: false, status: 0 }));
   });
-  const dbBefore = JSON.stringify(q.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(q.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
+  const dbBefore = JSON.stringify(await qa.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await qa.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
   let auditBefore = 0; const opened = [];
   try {
     // Refused: signed out, a student of another class, a non-host teacher, a student who never joined, a foreign Origin.
     assert.equal((await open(null)).status, 404);
     assert.equal((await open(w.b1)).status, 404, 'outside the class');
     assert.equal((await open(w.T)).status, 404, 'a teacher who is not the host (and not allowed)');
-    const a3 = getUser(S.createSchoolAccount(boss, w.oak.id, { rosterName: 'Al Ash' }).user.id); S.addToClass(boss, w.A.id, a3.id);
+    const a3 = await getUser((await S.createSchoolAccount(boss, w.oak.id, { rosterName: 'Al Ash' })).user.id); await S.addToClass(boss, w.A.id, a3.id);
     assert.equal((await open(a3)).status, 404, 'in the class but not joined');
     assert.equal((await open(w.a1, { origin: 'https://evil.example' })).status, 403);
     await withFlags({ manipulatives: false }, async () => assert.equal((await open(boss)).status, 404, 'the hidden gate'));
     // Allowed: the teacher and the joined students. A cursor reaches the others within a tick or two.
-    auditBefore = q.get('SELECT COUNT(*) n FROM audit_log').n;
+    auditBefore = (await qa.get('SELECT COUNT(*) n FROM audit_log')).n;
     const T = await open(boss), A = await open(w.a1), B = await open(w.a2);
     assert.ok(T.ok && A.ok && B.ok);
     A.ws.send(JSON.stringify({ t: 'c', x: 120, y: 340 }));
@@ -645,15 +645,15 @@ test('the room\'s socket: only the session\'s teacher and joined students connec
     await new Promise(r => setTimeout(r, 50));
     assert.deepEqual(A.got.find(m => m.t === 'bring'), { t: 'bring', seq: 1, view: { x: 10, y: 20, w: 900, h: 500 } });
     // Nothing of the cursors is in the database, the audit log or the room's saved state.
-    const dbAfter = JSON.stringify(q.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(q.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
+    const dbAfter = JSON.stringify(await qa.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await qa.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
     assert.equal(dbAfter, dbBefore);
-    const newAudit = q.all('SELECT action, details FROM audit_log ORDER BY rowid DESC LIMIT ?', q.get('SELECT COUNT(*) n FROM audit_log').n - auditBefore);
+    const newAudit = await qa.all('SELECT action, details FROM audit_log ORDER BY rowid DESC LIMIT ?', (await qa.get('SELECT COUNT(*) n FROM audit_log')).n - auditBefore);
     assert.deepEqual(newAudit.filter(r => /manip|cursor|bring/.test(r.action) || /"x"|120|340/.test(r.details)), [], JSON.stringify(newAudit));
-    for (const { name } of q.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'manip%'")) assert.doesNotMatch(JSON.stringify(q.all(`SELECT * FROM ${name}`)), /"x":120,"y":340|"x":900,"y":40/);
+    for (const { name } of await qa.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'manip%'")) assert.doesNotMatch(JSON.stringify(await qa.all(`SELECT * FROM ${name}`)), /"x":120,"y":340|"x":900,"y":40/);
     // A closed socket's cursor goes at once; the end tells everyone and forgets the room.
     A.ws.close(); await new Promise(r => setTimeout(r, 100));
     assert.ok(!LIVE.cursorsOf(s.id).some(c => c.k === w.a1.id));
-    M.end(boss, s.id); await new Promise(r => setTimeout(r, 100));
+    await M.end(boss, s.id); await new Promise(r => setTimeout(r, 100));
     assert.ok(B.got.some(m => m.t === 'end')); assert.equal(LIVE._rooms.has(s.id), false);
     assert.equal((await open(w.a2)).status, 404, 'no socket to an ended session');
     T.ws.close(); B.ws.close();
@@ -662,8 +662,8 @@ test('the room\'s socket: only the session\'s teacher and joined students connec
 
 test('cursors without a socket, and idle cursors, stay in memory only and expire', async () => {
   const LIVE = await import('../../server/services/manip-live.js');
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'money' }).session; M.join(w.a1, { code: s.code });
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'money' })).session; await M.join(w.a1, { code: s.code });
   assert.equal((await as(w.b1)(`/api/manipulatives/live/${s.id}/cursor`, { method: 'POST', body: { x: 1, y: 2 } })).status, 404);
   assert.equal((await as(w.a1)(`/api/manipulatives/live/${s.id}/cursor`, { method: 'POST', body: { x: 1, y: 2 } })).status, 200);
   assert.deepEqual((await as(boss)(`/api/manipulatives/live/${s.id}/room`)).json.room.cursors, [{ k: w.a1.id, x: 1, y: 2, touch: false }]);
@@ -672,50 +672,50 @@ test('cursors without a socket, and idle cursors, stay in memory only and expire
 });
 
 test('the Instructions strip: the teacher\'s area notes reach every square for every viewer, live; students can\'t change it; work starts under it', async () => {
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' }).session;
-  M.join(w.a1, { code: s.code }); M.join(w.a2, { code: s.code });
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' })).session;
+  await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
   const sq = roomLayout('base-ten-blocks').sq;
   const teacherNotes = texts => ({ pieces: [], __ann: { notes: texts.map((text, i) => ({ id: `t${i}`, text, x: 0.1, y: i / 10 })), strokes: [] } });
   assert.equal(stripHeight(instructionNotes([]), sq), 0, 'no notes, no strip');
-  assert.equal(M.saveArea(boss, s.id, 't', teacherNotes(['Build 232 two ways.'])).ok, true);
+  assert.equal((await M.saveArea(boss, s.id, 't', teacherNotes(['Build 232 two ways.']))).ok, true);
   for (const who of [boss, w.a1, w.a2]) {
-    const room = M.roomFor(who, s.id);
+    const room = await M.roomFor(who, s.id);
     assert.deepEqual(instructionNotes(JSON.parse(room.teacher.state).__ann.notes), ['Build 232 two ways.'], who.username);
   }
   const one = stripHeight(['Build 232 two ways.'], sq);
   assert.ok(one > 0 && one < sq.h / 3);
   // The teacher edits: everyone reads the new text; a long set is capped at a third of the square (More shows the rest).
   const long = Array.from({ length: 6 }, (_, i) => `Step ${i + 1}: ${'build it again and explain what stays the same '.repeat(2)}`);
-  M.saveArea(boss, s.id, 't', teacherNotes(long));
-  assert.equal(instructionNotes(JSON.parse(M.roomFor(w.a2, s.id).teacher.state).__ann.notes).length, 6);
+  await M.saveArea(boss, s.id, 't', teacherNotes(long));
+  assert.equal(instructionNotes(JSON.parse((await M.roomFor(w.a2, s.id)).teacher.state).__ann.notes).length, 6);
   const capped = stripHeight(long, sq);
   assert.ok(capped <= sq.h / 3 && capped > sq.h / 3 - STRIP.line, 'about a third of the square');
   assert.equal((capped - STRIP.head - STRIP.pad) % STRIP.line, 0, 'whole lines only, never a line cut in half');
   // Students can't change it.
-  assert.equal(M.saveArea(w.a1, s.id, 't', teacherNotes(['mine now'])).code, 'notFound');
+  assert.equal((await M.saveArea(w.a1, s.id, 't', teacherNotes(['mine now']))).code, 'notFound');
   assert.equal((await as(w.a1)(`/api/manipulatives/live/${s.id}/area/t`, { method: 'POST', body: { state: teacherNotes(['x']) } })).status, 404);
   // A student's work space is the square under the strip: a piece dragged down is kept inside it.
-  M.saveArea(w.a1, s.id, w.a1.id, { pieces: [{ id: 'p', kind: 'rod', x: 0, y: 9999, w: 30, h: 150, label: '10', value: 10 }] });
-  const p = JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id).state).pieces[0];
+  await M.saveArea(w.a1, s.id, w.a1.id, { pieces: [{ id: 'p', kind: 'rod', x: 0, y: 9999, w: 30, h: 150, label: '10', value: 10 }] });
+  const p = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).pieces[0];
   assert.equal(p.y, sq.h - capped - 150, 'the bottom of the work space under the strip');
   // Teacher notes inside a student's own square stay in that square only; a student's own notes stay private.
-  M.saveArea(boss, s.id, w.a1.id, { pieces: [], __ann: { notes: [{ id: 'only', text: 'Just for Ada', x: 0.2, y: 0.2 }], strokes: [] } });
-  assert.doesNotMatch(M.roomFor(w.a2, s.id).teacher.state, /Just for Ada/);
+  await M.saveArea(boss, s.id, w.a1.id, { pieces: [], __ann: { notes: [{ id: 'only', text: 'Just for Ada', x: 0.2, y: 0.2 }], strokes: [] } });
+  assert.doesNotMatch((await M.roomFor(w.a2, s.id)).teacher.state, /Just for Ada/);
 });
 
 test('raised hands: the teacher\'s to see; a student raises only their own; the teacher lowers any or all; classmates can\'t; rate limited; memory only', async () => {
   const LIVE = await import('../../server/services/manip-live.js');
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'money' }).session;
-  M.join(w.a1, { code: s.code }); M.join(w.a2, { code: s.code });
-  const before = JSON.stringify(q.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(q.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'money' })).session;
+  await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
+  const before = JSON.stringify(await qa.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await qa.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
   const hand = (who, body) => as(who)(`/api/manipulatives/live/${s.id}/hand`, { method: 'POST', body });
   assert.equal((await hand(w.a1, { up: true })).status, 200);
   assert.equal((await hand(w.a2, { up: true })).status, 200);
   assert.deepEqual(LIVE.handsOf(s.id).map(h => h.k), [w.a1.id, w.a2.id], 'in the order raised');
-  assert.deepEqual(M.roomFor(w.a2, s.id).hands.map(h => h.k), [w.a2.id], 'a student knows only their own hand');
-  assert.deepEqual(M.roomFor(boss, s.id).hands.map(h => h.k), [w.a1.id, w.a2.id], 'the teacher sees every hand');
+  assert.deepEqual((await M.roomFor(w.a2, s.id)).hands.map(h => h.k), [w.a2.id], 'a student knows only their own hand');
+  assert.deepEqual((await M.roomFor(boss, s.id)).hands.map(h => h.k), [w.a1.id, w.a2.id], 'the teacher sees every hand');
   assert.equal((await hand(w.a2, { up: false, key: w.a1.id })).status, 404, 'a classmate can\'t lower another\'s hand');
   assert.equal((await hand(w.b1, { up: true })).status, 404, 'outside the class');
   assert.equal((await hand(boss, { up: true })).status, 404, 'the teacher has no hand to raise');
@@ -732,9 +732,9 @@ test('raised hands: the teacher\'s to see; a student raises only their own; the 
   LIVE.connected(s.id, w.a1.id, -1);
   assert.ok(!LIVE.handsOf(s.id).some(h => h.k === w.a1.id), 'gone when they leave');
   LIVE.setHand(s.id, w.a2.id, true);
-  const after = JSON.stringify(q.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(q.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
+  const after = JSON.stringify(await qa.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await qa.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
   assert.equal(after, before, 'nothing written to the database');
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
   assert.deepEqual(LIVE.handsOf(s.id), [], 'gone when the session ends');
 });
 
@@ -743,16 +743,16 @@ test('hidden work: by default a student gets nothing of a classmate\'s square bu
   const { attachUpgrades } = await import('../../server/services/upgrade.js');
   const SOCK = await import('../../server/services/manip-socket.js');
   const listener = attachUpgrades(server, [SOCK.route]);
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' }).session;
-  M.join(w.a1, { code: s.code }); M.join(w.a2, { code: s.code });
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' })).session;
+  await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
   const raw = [];
-  const ws = new WebSocket(`${base.replace('http', 'ws')}/api/manipulatives/ws?s=${s.id}`, { headers: { cookie: cookieFor(w.a2.id), origin: base } });
+  const ws = new WebSocket(`${base.replace('http', 'ws')}/api/manipulatives/ws?s=${s.id}`, { headers: { cookie: await cookieFor(w.a2.id), origin: base } });
   ws.on('message', d => raw.push(String(d)));
   await new Promise(r => ws.on('open', r));
   try {
     const ada = { decimal: false, pieces: [{ id: 'p1', kind: 'rod', x: 10, y: 10, w: 30, h: 150, label: '10', value: 10 }], __ann: { notes: [{ id: 'n', text: 'Ada answer 32', x: 0.5, y: 0.5 }], strokes: [{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.4, y: 0.4 }] }] } };
-    assert.equal(M.saveArea(w.a1, s.id, w.a1.id, ada).ok, true);
+    assert.equal((await M.saveArea(w.a1, s.id, w.a1.id, ada)).ok, true);
     await new Promise(r => setTimeout(r, 150));
     // The HTTP read (also the socket-less fallback): Ada's square is a frame, a name and nothing else.
     const r1 = await as(w.a2)(`/api/manipulatives/live/${s.id}/room`);
@@ -767,7 +767,7 @@ test('hidden work: by default a student gets nothing of a classmate\'s square bu
     assert.match(tr.text, /kind\W{0,6}rod/); assert.match(tr.text, /Ada answer 32/);
     // Only the teacher toggles.
     assert.equal((await as(w.a2)(`/api/manipulatives/live/${s.id}/show`, { method: 'POST', body: { show: true } })).status, 404);
-    assert.equal(M.showWork(w.a1, s.id, true).code, 'notFound');
+    assert.equal((await M.showWork(w.a1, s.id, true)).code, 'notFound');
     // Shown: the pieces arrive (live: the socket says to read again); note text stays private.
     const n0 = raw.length;
     assert.equal((await as(boss)(`/api/manipulatives/live/${s.id}/show`, { method: 'POST', body: { show: true } })).status, 200);
@@ -776,7 +776,7 @@ test('hidden work: by default a student gets nothing of a classmate\'s square bu
     const r2 = await as(w.a2)(`/api/manipulatives/live/${s.id}/room`);
     assert.match(r2.text, /kind\W{0,6}rod/); assert.doesNotMatch(r2.text, /Ada answer/);
     // Hidden again: gone from the next read.
-    M.showWork(boss, s.id, false);
+    await M.showWork(boss, s.id, false);
     assert.doesNotMatch((await as(w.a2)(`/api/manipulatives/live/${s.id}/room`)).text, /kind\W{0,6}rod|pts/);
   } finally { ws.terminate(); server.off('upgrade', listener); }
 });
@@ -786,17 +786,17 @@ test('the deck of steps: saved with the board, through share codes, push and ses
   const { attachUpgrades } = await import('../../server/services/upgrade.js');
   const SOCK = await import('../../server/services/manip-socket.js');
   const listener = attachUpgrades(server, [SOCK.route]);
-  const w = world();
+  const w = await world();
   const deck = { pieces: [], __steps: [{ id: 'a', text: 'First: build 23' }, { id: 'b', text: 'Second: trade a ten' }, { id: 'c', text: 'Third secret: build 1,000' }] };
   // Saved with the board; a share code opens it with its steps.
-  const b = M.saveBoard(boss, { tool: 'base-ten-blocks', title: 'Three steps', state: deck }).board;
-  assert.deepEqual(JSON.parse(M.openCode(boss, b.code).board.state).__steps.map(x => x.text), deck.__steps.map(x => x.text));
-  assert.equal(M.saveBoard(boss, { tool: 'clock', state: { __steps: [{ id: 'x', text: 'shit' }] } }).code, 'words', 'steps go through the word rules');
+  const b = (await M.saveBoard(boss, { tool: 'base-ten-blocks', title: 'Three steps', state: deck })).board;
+  assert.deepEqual(JSON.parse((await M.openCode(boss, b.code)).board.state).__steps.map(x => x.text), deck.__steps.map(x => x.text));
+  assert.equal((await M.saveBoard(boss, { tool: 'clock', state: { __steps: [{ id: 'x', text: 'shit' }] } })).code, 'words', 'steps go through the word rules');
   // A session started from it: the deck is the teacher's.
-  const s = M.createSession(boss, { classId: w.A.id, boardId: b.id }).session;
-  M.join(w.a1, { code: s.code }); M.join(w.a2, { code: s.code });
+  const s = (await M.createSession(boss, { classId: w.A.id, boardId: b.id })).session;
+  await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
   const raw = [];
-  const ws = new WebSocket(`${base.replace('http', 'ws')}/api/manipulatives/ws?s=${s.id}`, { headers: { cookie: cookieFor(w.a1.id), origin: base } });
+  const ws = new WebSocket(`${base.replace('http', 'ws')}/api/manipulatives/ws?s=${s.id}`, { headers: { cookie: await cookieFor(w.a1.id), origin: base } });
   ws.on('message', d => raw.push(String(d)));
   await new Promise(r => ws.on('open', r));
   const room = who => as(who)(`/api/manipulatives/live/${s.id}/room`);
@@ -831,8 +831,8 @@ test('the deck of steps: saved with the board, through share codes, push and ses
     assert.ok(raw.some(m => JSON.parse(m).t === 'step'));
     assert.ok(raw.every(m => !/First|Second|Third/.test(m)), raw.join('\n'));
     // Push carries a board's steps into the deck (from its first step); students get the board without them.
-    const b2 = M.saveBoard(boss, { tool: 'base-ten-blocks', state: { pieces: [], __steps: [{ id: 'p', text: 'Pushed one' }, { id: 'q', text: 'Pushed two' }] } }).board;
-    assert.equal(M.push(boss, s.id, b2.id).ok, true);
+    const b2 = (await M.saveBoard(boss, { tool: 'base-ten-blocks', state: { pieces: [], __steps: [{ id: 'p', text: 'Pushed one' }, { id: 'q', text: 'Pushed two' }] } })).board;
+    assert.equal((await M.push(boss, s.id, b2.id)).ok, true);
     sr = (await room(w.a1)).json.room;
     assert.deepEqual([sr.deck.total, sr.deck.cur, sr.deck.list.map(x => x.text)], [2, 0, ['Pushed one']]);
     assert.doesNotMatch(sr.pushed, /Pushed two|__steps/);
@@ -841,28 +841,28 @@ test('the deck of steps: saved with the board, through share codes, push and ses
 
 test('the deck\'s step is kept with the session: a reopened room (and one after a restart) is back on the same step, pace and students\' own steps too', async () => {
   const LIVE = await import('../../server/services/manip-live.js');
-  const w = world();
-  const b = M.saveBoard(boss, { tool: 'base-ten-blocks', title: 'Keep my step', state: { pieces: [], __steps: [{ id: 'a', text: 'One' }, { id: 'b', text: 'Two' }, { id: 'c', text: 'Three' }] } }).board;
-  const s = M.createSession(boss, { classId: w.A.id, boardId: b.id }).session;
-  M.join(w.a1, { code: s.code }); M.join(w.a2, { code: s.code });
+  const w = await world();
+  const b = (await M.saveBoard(boss, { tool: 'base-ten-blocks', title: 'Keep my step', state: { pieces: [], __steps: [{ id: 'a', text: 'One' }, { id: 'b', text: 'Two' }, { id: 'c', text: 'Three' }] } })).board;
+  const s = (await M.createSession(boss, { classId: w.A.id, boardId: b.id })).session;
+  await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
   const room = who => as(who)(`/api/manipulatives/live/${s.id}/room`);
   const step = (who, body) => as(who)(`/api/manipulatives/live/${s.id}/step`, { method: 'POST', body });
   assert.equal((await step(boss, { to: 1 })).status, 200);
   assert.equal((await room(boss)).json.room.deck.cur, 1);
   // Stored with the session (the teacher's area), never sent to a page, never taken from one.
-  const stored = () => JSON.parse(M.getSession(s.id).room)[M.DECK_AT];
-  assert.equal(stored().cur, 1);
+  const stored = async () => JSON.parse((await M.getSession(s.id)).room)[M.DECK_AT];
+  assert.equal((await stored()).cur, 1);
   for (const who of [boss, w.a1]) assert.doesNotMatch((await room(who)).text, /__deckAt/);
   const t = JSON.parse((await room(boss)).json.room.teacher.state);
-  assert.equal(M.saveArea(boss, s.id, 't', { ...t, v: 2, [M.DECK_AT]: { cur: 0, pace: false, mine: {} } }).ok, true);
-  assert.equal(stored().cur, 1, 'a save of the teacher\'s area keeps the stored step as it was');
-  assert.equal(M.saveArea(w.a1, s.id, w.a1.id, { v: 2, pieces: [], [M.DECK_AT]: { cur: 2 } }).ok, true);
-  assert.equal(JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id).state)[M.DECK_AT], undefined, 'never in a square');
+  assert.equal((await M.saveArea(boss, s.id, 't', { ...t, v: 2, [M.DECK_AT]: { cur: 0, pace: false, mine: {} } })).ok, true);
+  assert.equal((await stored()).cur, 1, 'a save of the teacher\'s area keeps the stored step as it was');
+  assert.equal((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, pieces: [], [M.DECK_AT]: { cur: 2 } })).ok, true);
+  assert.equal(JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state)[M.DECK_AT], undefined, 'never in a square');
   // End, reopen: the teacher and the students are back on step 2 of 3 (the bar's "Step 2 of 3"), not step 1.
-  assert.equal(M.end(boss, s.id).ok, true);
+  assert.equal((await M.end(boss, s.id)).ok, true);
   assert.equal(LIVE._rooms.has(s.id), false, 'the running room is forgotten when it ends');
   assert.equal((await room(boss)).json.room.deck.cur, 1, 'an ended room shows the step it ended on');
-  assert.equal(M.reopen(boss, s.id).ok, true);
+  assert.equal((await M.reopen(boss, s.id)).ok, true);
   assert.equal((await room(boss)).json.room.deck.cur, 1);
   assert.equal((await room(w.a1)).json.room.deck.cur, 1);
   assert.deepEqual((await room(w.a1)).json.room.deck.list.map(x => x.text), ['One', 'Two'], 'a student still gets no later step');
@@ -874,13 +874,13 @@ test('the deck\'s step is kept with the session: a reopened room (and one after 
   assert.deepEqual([tr.deck.cur, tr.deck.pace, tr.deck.mine[w.a1.id], tr.deck.mine[w.a2.id]], [1, true, 2, 1]);
   assert.equal((await room(w.a1)).json.room.deck.cur, 2);
   // A pushed board starts its own deck at its first step, and that is kept too.
-  const b2 = M.saveBoard(boss, { tool: 'base-ten-blocks', state: { pieces: [], __steps: [{ id: 'p', text: 'Pushed one' }, { id: 'q', text: 'Pushed two' }] } }).board;
-  assert.equal(M.push(boss, s.id, b2.id).ok, true);
-  assert.equal(stored().cur, 0);
-  M.end(boss, s.id); M.reopen(boss, s.id);
+  const b2 = (await M.saveBoard(boss, { tool: 'base-ten-blocks', state: { pieces: [], __steps: [{ id: 'p', text: 'Pushed one' }, { id: 'q', text: 'Pushed two' }] } })).board;
+  assert.equal((await M.push(boss, s.id, b2.id)).ok, true);
+  assert.equal((await stored()).cur, 0);
+  await M.end(boss, s.id); await M.reopen(boss, s.id);
   tr = (await room(boss)).json.room;
   assert.deepEqual([tr.deck.total, tr.deck.cur], [2, 0]);
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });
 
 test('"Check my answers" says so when everything is right; otherwise how many and "Try again on the others" (every language the room speaks)', async () => {
@@ -933,10 +933,10 @@ test('raised hands never reach classmates\' sockets: a student\'s socket carries
   const { attachUpgrades } = await import('../../server/services/upgrade.js');
   const SOCK = await import('../../server/services/manip-socket.js');
   const listener = attachUpgrades(server, [SOCK.route]);
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'money' }).session;
-  M.join(w.a1, { code: s.code }); M.join(w.a2, { code: s.code });
-  const open = who => new Promise(r => { const ws = new WebSocket(`${base.replace('http', 'ws')}/api/manipulatives/ws?s=${s.id}`, { headers: { cookie: cookieFor(who.id), origin: base } }); const got = []; ws.on('message', d => got.push(String(d))); ws.on('open', () => r({ ws, got })); });
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'money' })).session;
+  await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
+  const open = who => new Promise(async r => { const ws = new WebSocket(`${base.replace('http', 'ws')}/api/manipulatives/ws?s=${s.id}`, { headers: { cookie: await cookieFor(who.id), origin: base } }); const got = []; ws.on('message', d => got.push(String(d))); ws.on('open', () => r({ ws, got })); });
   const T = await open(boss), B = await open(w.a2);
   try {
     assert.equal((await as(w.a1)(`/api/manipulatives/live/${s.id}/hand`, { method: 'POST', body: { up: true } })).status, 200);
@@ -956,7 +956,7 @@ test('text on the board (T): cleaned and checked, saved with the board; a studen
   const { attachUpgrades } = await import('../../server/services/upgrade.js');
   const SOCK = await import('../../server/services/manip-socket.js');
   const listener = attachUpgrades(server, [SOCK.route]);
-  const w = world();
+  const w = await world();
   const withText = (texts, extra = {}) => ({ pieces: [], ...extra, __ann: { notes: [], strokes: [], texts } });
   // Cleaned: at most 30, 200 characters, places inside the board, empty ones dropped; the word rules apply.
   const c = JSON.parse(M.cleanState(withText([{ id: 'a', text: 'Tens', x: 4, y: -1 }, { id: 'b', text: '   ' }, ...Array.from({ length: 40 }, (_, i) => ({ id: `k${i}`, text: 'x'.repeat(300), x: 0.5, y: 0.5 }))])).state).__ann.texts;
@@ -964,38 +964,38 @@ test('text on the board (T): cleaned and checked, saved with the board; a studen
   assert.equal(M.cleanState(withText([{ id: 'a', text: 'you shit', x: 0, y: 0 }])).code, 'words');
   assert.equal(M.cleanState(withText([{ id: 'a', text: 'text me 555 123 4567', x: 0, y: 0 }])).code, 'personal');
   // Saved with the board: share code and push carry it; the PDF summary lists it.
-  const b = M.saveBoard(boss, { tool: 'base-ten-blocks', state: withText([{ id: 'l', text: 'Hundreds go here', x: 0.1, y: 0.1 }]) }).board;
-  assert.match(M.openCode(boss, b.code).board.state, /Hundreds go here/);
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' }).session;
-  M.join(w.a1, { code: s.code }); M.join(w.a2, { code: s.code });
-  assert.equal(M.push(boss, s.id, b.id).ok, true);
-  assert.match(M.roomFor(w.a1, s.id).pushed, /Hundreds go here/);
+  const b = (await M.saveBoard(boss, { tool: 'base-ten-blocks', state: withText([{ id: 'l', text: 'Hundreds go here', x: 0.1, y: 0.1 }]) })).board;
+  assert.match((await M.openCode(boss, b.code)).board.state, /Hundreds go here/);
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' })).session;
+  await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
+  assert.equal((await M.push(boss, s.id, b.id)).ok, true);
+  assert.match((await M.roomFor(w.a1, s.id)).pushed, /Hundreds go here/);
   // A student's text: their own square only (another square is the same 404), and nobody else gets it, not even its place.
   assert.equal((await as(w.a1)(`/api/manipulatives/live/${s.id}/area/${w.a2.id}`, { method: 'POST', body: { state: withText([{ id: 'z', text: 'in your square', x: 0.5, y: 0.5 }]) } })).status, 404);
-  assert.equal(M.saveArea(w.a1, s.id, w.a1.id, withText([{ id: 'm', text: 'Ada answer is 32', x: 0.3, y: 0.3 }])).ok, true);
-  assert.match(M.roomFor(w.a1, s.id).areas.find(a => a.key === w.a1.id).state, /Ada answer is 32/);
-  assert.match(M.roomFor(boss, s.id).areas.find(a => a.key === w.a1.id).state, /Ada answer is 32/);
+  assert.equal((await M.saveArea(w.a1, s.id, w.a1.id, withText([{ id: 'm', text: 'Ada answer is 32', x: 0.3, y: 0.3 }]))).ok, true);
+  assert.match((await M.roomFor(w.a1, s.id)).areas.find(a => a.key === w.a1.id).state, /Ada answer is 32/);
+  assert.match((await M.roomFor(boss, s.id)).areas.find(a => a.key === w.a1.id).state, /Ada answer is 32/);
   const raw = [];
-  const ws = new WebSocket(`${base.replace('http', 'ws')}/api/manipulatives/ws?s=${s.id}`, { headers: { cookie: cookieFor(w.a2.id), origin: base } });
+  const ws = new WebSocket(`${base.replace('http', 'ws')}/api/manipulatives/ws?s=${s.id}`, { headers: { cookie: await cookieFor(w.a2.id), origin: base } });
   ws.on('message', d => raw.push(String(d)));
   await new Promise(r => ws.on('open', r));
   try {
     for (const show of [false, true]) {
-      M.showWork(boss, s.id, show);
+      await M.showWork(boss, s.id, show);
       const r = await as(w.a2)(`/api/manipulatives/live/${s.id}/room`);
       assert.doesNotMatch(r.text, /Ada answer/, `work ${show ? 'shown' : 'hidden'}: no text`);
       const st = JSON.parse(r.json.room.areas.find(a => a.key === w.a1.id).state);
       assert.deepEqual((st.__ann || {}).texts || [], [], 'not even its place');
     }
     // The teacher's text, in a square or in their area: everyone reads it; it is not a step.
-    M.saveArea(boss, s.id, w.a1.id, withText([{ id: 'm', text: 'Ada answer is 32', x: 0.3, y: 0.3 }, { id: 'tt', text: 'Nice regrouping', x: 0.6, y: 0.1 }]));
-    M.saveArea(boss, s.id, 't', withText([{ id: 'big', text: 'Ones on the right', x: 0.1, y: 0.1 }]));
+    await M.saveArea(boss, s.id, w.a1.id, withText([{ id: 'm', text: 'Ada answer is 32', x: 0.3, y: 0.3 }, { id: 'tt', text: 'Nice regrouping', x: 0.6, y: 0.1 }]));
+    await M.saveArea(boss, s.id, 't', withText([{ id: 'big', text: 'Ones on the right', x: 0.1, y: 0.1 }]));
     const r2 = await as(w.a2)(`/api/manipulatives/live/${s.id}/room`);
     assert.match(r2.text, /Nice regrouping/); assert.match(r2.text, /Ones on the right/); assert.doesNotMatch(r2.text, /Ada answer/);
     assert.equal(r2.json.room.deck.total, 0, 'board text never becomes a step');
     // Ada can't change or remove the teacher's text in her square.
-    M.saveArea(w.a1, s.id, w.a1.id, withText([{ id: 'tt', text: 'changed', x: 0, y: 0, by: 't' }]));
-    assert.match(M.roomFor(w.a2, s.id).areas.find(a => a.key === w.a1.id).state, /Nice regrouping/);
+    await M.saveArea(w.a1, s.id, w.a1.id, withText([{ id: 'tt', text: 'changed', x: 0, y: 0, by: 't' }]));
+    assert.match((await M.roomFor(w.a2, s.id)).areas.find(a => a.key === w.a1.id).state, /Nice regrouping/);
     assert.ok(raw.every(m => !/Ada answer|Nice regrouping|Ones on the right/.test(m)), 'the socket never carries text');
     assert.match(M.summarize(JSON.stringify(withText([{ id: 'q', text: 'Label me', x: 0, y: 0 }]))).join('\n'), /Text: Label me/, 'the PDF summary lists it');
   } finally { ws.terminate(); server.off('upgrade', listener); }
@@ -1007,25 +1007,25 @@ test('"Check my answers": only when the teacher allows it; answers in, right / n
   const SOCK = await import('../../server/services/manip-socket.js');
   const { buildPractice } = await import('../../public/js/manip-practice.js');
   const listener = attachUpgrades(server, [SOCK.route]);
-  const w = world();
+  const w = await world();
   const times = ['3:00', '7:30', '9:15', '11:45', '12:10', '6:05', '1:55', '4:40'];
   const r = buildPractice('clock', { title: 'Clocks', steps: ['Write the time under each clock.'], items: times.map(time => ({ time, box: 'answer' })) });
-  const saved = M.saveBoard(boss, { tool: 'clock', title: 'Clocks', state: r.board });
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'clock' }).session;
-  M.join(w.a1, { id: s.id }); M.join(w.a2, { id: s.id });
-  assert.ok(M.push(boss, s.id, saved.board.id).ok);
+  const saved = await M.saveBoard(boss, { tool: 'clock', title: 'Clocks', state: r.board });
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'clock' })).session;
+  await M.join(w.a1, { id: s.id }); await M.join(w.a2, { id: s.id });
+  assert.ok((await M.push(boss, s.id, saved.board.id)).ok);
   const boxes = r.board.objects.filter(o => o.k === 'answer');
   // Ada: 6 right in other forms, one wrong, one blank.
   const typed = ['3 o\'clock', 'half past 7', '9.15', 'quarter to 12', '12:10', '6:05', '2:00', ''];
   const answers = Object.fromEntries(boxes.map((o, i) => [o.id, typed[i]]));
   const check = (who, body = { answers }) => as(who)(`/api/manipulatives/live/${s.id}/check`, { method: 'POST', body });
-  const open = who => new Promise(res => { const ws = new WebSocket(`${base.replace('http', 'ws')}/api/manipulatives/ws?s=${s.id}`, { headers: { cookie: cookieFor(who.id), origin: base } }); const got = []; ws.on('message', d => got.push(String(d))); ws.on('open', () => res({ ws, got })); });
+  const open = who => new Promise(async res => { const ws = new WebSocket(`${base.replace('http', 'ws')}/api/manipulatives/ws?s=${s.id}`, { headers: { cookie: await cookieFor(who.id), origin: base } }); const got = []; ws.on('message', d => got.push(String(d))); ws.on('open', () => res({ ws, got })); });
   const A = await open(w.a1), B = await open(w.a2), T = await open(boss);
   try {
     assert.equal((await check(w.a1)).status, 404, 'off by default (the teacher\'s switch)');
-    const room = JSON.parse(q.get('SELECT room FROM manip_sessions WHERE id=?', s.id).room);
+    const room = JSON.parse((await qa.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room);
     assert.equal((await as(boss)(`/api/manipulatives/live/${s.id}/area/t`, { method: 'POST', body: { state: { ...room, checks: true } } })).status, 200);
-    assert.equal(JSON.parse(q.get('SELECT room FROM manip_sessions WHERE id=?', s.id).room).checks, true);
+    assert.equal(JSON.parse((await qa.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room).checks, true);
     const res = await check(w.a1);
     assert.equal(res.status, 200);
     assert.equal(res.json.right, 6); assert.equal(res.json.total, 8);
@@ -1045,7 +1045,7 @@ test('"Check my answers": only when the teacher allows it; answers in, right / n
     const slow = await check(w.a1); assert.equal(slow.status, 429); assert.equal(slow.json.code, 'checkSlow');
     // Only students check; the teacher (or a stranger) gets the normal 404. Results are memory only.
     assert.equal((await check(boss)).status, 404); assert.equal((await check(w.b1)).status, 404);
-    assert.doesNotMatch(JSON.stringify(q.all('SELECT * FROM manip_work WHERE session_id=?', s.id)), /"right"|checks/);
+    assert.doesNotMatch(JSON.stringify(await qa.all('SELECT * FROM manip_work WHERE session_id=?', s.id)), /"right"|checks/);
   } finally { A.ws.terminate(); B.ws.terminate(); T.ws.terminate(); server.off('upgrade', listener); }
 });
 
@@ -1061,39 +1061,39 @@ test('locks: an object\'s lock is stored like its other state; in the room the t
   const opened = JSON.parse((await as(boss)(`/api/manipulatives/code/${saved.json.board.code}`)).json.board.state);
   assert.equal(opened.objects[0].locked, true, 'through a share code');
   // The live room.
-  const w = world();
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'two-color-counters' }).session;
-  M.join(w.a1, { code: s.code });
-  const area = () => JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id).state);
+  const w = await world();
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'two-color-counters' })).session;
+  await M.join(w.a1, { code: s.code });
+  const area = async () => JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state);
   const frameAt = (x, extra = {}) => ({ id: 'TF', k: 'ten-frame', x, y: 10, s: 1, st: { n: 10 }, ...extra });
   const ctr = (id, x, extra = {}) => ({ id, kind: 'pos', x, y: 200, w: 48, h: 48, label: '+1', value: 1, ...extra });
   // The teacher locks a frame and a counter in Ada's square (the page sends no author: the server decides).
-  assert.ok(M.saveArea(boss, s.id, w.a1.id, { v: 2, objects: [frameAt(10, { locked: true })], pieces: [ctr('tc', 10, { locked: true }), ctr('mine', 100)] }).ok);
-  assert.deepEqual([area().objects[0].lockBy, area().pieces[0].lockBy], ['t', 't']);
+  assert.ok((await M.saveArea(boss, s.id, w.a1.id, { v: 2, objects: [frameAt(10, { locked: true })], pieces: [ctr('tc', 10, { locked: true }), ctr('mine', 100)] })).ok);
+  assert.deepEqual([(await area()).objects[0].lockBy, (await area()).pieces[0].lockBy], ['t', 't']);
   // Ada tries to unlock, move, flip and delete them, and to forge a teacher's lock on her own counter: none of it sticks,
   // but the frame's own state is hers (counters still go in a locked frame).
-  assert.ok(M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [frameAt(200, { st: { n: 10, mark: 1 } })], pieces: [ctr('mine', 100, { locked: true, lockBy: 't' })] }).ok);
-  const a = area();
+  assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [frameAt(200, { st: { n: 10, mark: 1 } })], pieces: [ctr('mine', 100, { locked: true, lockBy: 't' })] })).ok);
+  const a = await area();
   assert.deepEqual([a.objects[0].x, a.objects[0].locked, a.objects[0].lockBy, a.objects[0].st.mark], [10, true, 't', 1]);
   const tc = a.pieces.find(p => p.id === 'tc'); assert.deepEqual([tc.x, tc.locked, tc.lockBy, tc.kind], [10, true, 't', 'pos'], 'the teacher\'s counter is back as it was');
   const mine = a.pieces.find(p => p.id === 'mine'); assert.deepEqual([mine.locked, mine.lockBy], [true, undefined], 'her own lock, no author');
   // Her own lock she may undo; the teacher may unlock anything.
-  assert.ok(M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: area().objects, pieces: area().pieces.map(p => (p.id === 'mine' ? { ...p, locked: false } : p)) }).ok);
-  assert.equal(area().pieces.find(p => p.id === 'mine').locked, undefined);
-  assert.ok(M.saveArea(boss, s.id, w.a1.id, { v: 2, objects: [frameAt(10)], pieces: area().pieces.map(p => ({ ...p, locked: false })) }).ok);
-  assert.ok(area().pieces.every(p => !p.locked && !p.lockBy) && !area().objects[0].locked);
+  assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: (await area()).objects, pieces: (await area()).pieces.map(p => (p.id === 'mine' ? { ...p, locked: false } : p)) })).ok);
+  assert.equal((await area()).pieces.find(p => p.id === 'mine').locked, undefined);
+  assert.ok((await M.saveArea(boss, s.id, w.a1.id, { v: 2, objects: [frameAt(10)], pieces: (await area()).pieces.map(p => ({ ...p, locked: false })) })).ok);
+  assert.ok((await area()).pieces.every(p => !p.locked && !p.lockBy) && !(await area()).objects[0].locked);
   // A student's own lock stays hers when the teacher saves her square (the teacher's save keeps it unauthored).
-  assert.ok(M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [frameAt(10, { locked: true })], pieces: [] }).ok);
-  assert.ok(M.saveArea(boss, s.id, w.a1.id, { v: 2, objects: area().objects, pieces: [] }).ok);
-  assert.deepEqual([area().objects[0].locked, area().objects[0].lockBy], [true, undefined]);
+  assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [frameAt(10, { locked: true })], pieces: [] })).ok);
+  assert.ok((await M.saveArea(boss, s.id, w.a1.id, { v: 2, objects: (await area()).objects, pieces: [] })).ok);
+  assert.deepEqual([(await area()).objects[0].locked, (await area()).objects[0].lockBy], [true, undefined]);
   // Classmates (while work is shown) see the lock: it travels with the square's state.
-  M.showWork(boss, s.id, true);
-  assert.match(M.roomFor(w.a1, s.id).areas.find(x => x.key === w.a1.id).state, /"locked":true/);
-  M.end(boss, s.id);
+  await M.showWork(boss, s.id, true);
+  assert.match((await M.roomFor(w.a1, s.id)).areas.find(x => x.key === w.a1.id).state, /"locked":true/);
+  await M.end(boss, s.id);
 });
 
 test('answer boxes, text boxes and grids are stored within their limits; a resized box or bigger text reaches the room, a student\'s text never a classmate', async () => {
-  const w = world();
+  const w = await world();
   const clean = (tool, state) => JSON.parse(M.cleanState({ v: 2, ...state }, null, tool).state);
   // An answer box: its typed answer (one line, at most 100 characters) and its own size, bounded; no scale games.
   const long = 'I added 23 and 19 to get 42, then I checked it by counting back. '.repeat(3);
@@ -1112,14 +1112,14 @@ test('answer boxes, text boxes and grids are stored within their limits; a resiz
   const odd = clean('xy-coordinate-board', { objects: [{ id: 'G', k: 'xy-coordinate-board', x: 10, y: 10, s: 1, st: { pts: [{ x: 99.6, y: -40.2, color: 'javascript:' }] } }] }).objects[0].st.pts[0];
   assert.deepEqual(odd, { x: 12, y: -10, color: '#E53935' });
   // The live room: a student's resized answer box and big text are saved; a classmate sees the box, never the text.
-  const s = M.createSession(boss, { classId: w.A.id, tool: 'clock' }).session;
-  M.join(w.a1, { id: s.id }); M.join(w.a2, { id: s.id });
-  assert.ok(M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [{ id: 'A', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '42', size: 'M', w: 400, h: 120 } }], __ann: { notes: [], strokes: [], texts: [{ id: 'x1', text: 'My plan', x: 0.3, y: 0.5, fs: 'L', w: 260, h: 80 }] } }).ok);
-  const mine = JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id).state);
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'clock' })).session;
+  await M.join(w.a1, { id: s.id }); await M.join(w.a2, { id: s.id });
+  assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [{ id: 'A', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '42', size: 'M', w: 400, h: 120 } }], __ann: { notes: [], strokes: [], texts: [{ id: 'x1', text: 'My plan', x: 0.3, y: 0.5, fs: 'L', w: 260, h: 80 }] } })).ok);
+  const mine = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state);
   assert.deepEqual([mine.objects[0].st.w, mine.objects[0].st.h], [400, 120]);
   assert.deepEqual([mine.__ann.texts[0].fs, mine.__ann.texts[0].w, mine.__ann.texts[0].h], ['L', 260, 80]);
   const seen = JSON.parse(M.forClassmates(JSON.stringify(mine)));
   assert.equal(seen.__ann.texts.length, 0, 'a classmate never gets a student\'s text');
   assert.equal(seen.objects[0].st.w, 400, 'the box keeps its size');
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });

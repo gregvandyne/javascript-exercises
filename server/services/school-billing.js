@@ -21,7 +21,7 @@
 //         builder_turns (charged_to 'school:<id>'), so a refunded build gives its messages back.
 //   Lapse: when the plan ends (or an invoice is SCHOOL_INVOICE_GRACE_DAYS past due) everyone is back on the free
 //         allowance. Nothing is removed or locked.
-import { q, now, audit, uid, today } from '../db.js';
+import { now, audit, uid, today, qa } from '../db.js';
 import { config } from '../config.js';
 import { log } from './log.js';
 import * as S from './stripe.js';
@@ -58,9 +58,9 @@ export function capSetting(school) {
 export const effectiveCap = school => Math.max(Math.max(0, config.builderDailyTurns | 0), capSetting(school) ?? config.schoolDailyCapDefault);
 
 /** Messages charged to a school's pool since a time (refunded builds given back). */
-export function poolUsedSince(schoolId, from) {
-  return q.get(`SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE charged_to=? AND refunded=0 AND charged_day >= ?
-    AND COALESCE(started_at, created_at) >= ?`, `school:${schoolId}`, today(from), from).n;
+export async function poolUsedSince(schoolId, from) {
+  return (await qa.get(`SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE charged_to=? AND refunded=0 AND charged_day >= ?
+    AND COALESCE(started_at, created_at) >= ?`, `school:${schoolId}`, today(from), from)).n;
 }
 /**
  * A school's pool right now, or null when the school has no plan. A subscription's pool is its paid seats
@@ -68,8 +68,8 @@ export function poolUsedSince(schoolId, from) {
  * date or its latest anniversary.
  * -> { seats, size, used, left, from, until, via }
  */
-export function poolOf(schoolId, t = now()) {
-  const plan = B.ownerPlan('school', schoolId, t);
+export async function poolOf(schoolId, t = now()) {
+  const plan = await B.ownerPlan('school', schoolId, t);
   // Only the legacy per-student plan has a school pool: teacher seats give each seated teacher's classes their own.
   if (!plan.entitled || plan.plan !== 'school') return null;
   let seats, from, until;
@@ -81,7 +81,7 @@ export function poolOf(schoolId, t = now()) {
     seats = g.seats || 0; from = g.created_at + Math.max(0, Math.floor((t - g.created_at) / YEAR)) * YEAR; until = Math.min(g.until, from + YEAR);
   }
   const size = seats * config.schoolTurnsPerSeat;
-  const used = poolUsedSince(schoolId, from || 0);
+  const used = await poolUsedSince(schoolId, from || 0);
   return { seats, size, used, left: Math.max(0, size - used), from, until, via: plan.via };
 }
 
@@ -92,17 +92,17 @@ export function poolOf(schoolId, t = now()) {
  *      student: true when they are a student of any live school (a class context: counters show no totals) }
  * Billing off (no Stripe keys): always none, so school students keep today's counter and limit message (spec §1, §10).
  */
-export function schoolSide(userId) {
+export async function schoolSide(userId) {
   const none = { school: null, entitled: false, student: false };
   if (!userId || !S.billingOn()) return none;
-  const rows = q.all(`SELECT m.role, s.id, s.settings FROM school_members m JOIN schools s ON s.id=m.school_id
+  const rows = await qa.all(`SELECT m.role, s.id, s.settings FROM school_members m JOIN schools s ON s.id=m.school_id
     WHERE m.user_id=? AND m.status='active' AND s.archived_at IS NULL`, userId);
   if (!rows.length) return none;
   const student = rows.some(r => r.role === 'student');
   let best = null, entitled = false;
   for (const r of rows) {
-    if (B.ownerPlan('school', r.id).entitled) entitled = true;
-    const pool = poolOf(r.id);
+    if ((await B.ownerPlan('school', r.id)).entitled) entitled = true;
+    const pool = await poolOf(r.id);
     if (!pool) continue;
     if (pool.left > 0 && (!best || pool.left > best.pool.left)) best = { id: r.id, cap: effectiveCap(r), pool };
   }
@@ -111,43 +111,43 @@ export function schoolSide(userId) {
 
 // The paid AI pool's ceiling (services/ai-budget.js): each school with a plan adds its paid seats x SCHOOL_SEAT_AI_USD a
 // year, a twelfth each month.
-export function schoolsPaidMonthlyUsd(t = now()) {
+export async function schoolsPaidMonthlyUsd(t = now()) {
   if (!S.billingOn()) return 0;
-  const ids = new Set(q.all("SELECT DISTINCT owner_id FROM billing_subscriptions WHERE owner_kind='school' AND livemode=?", S.currentLivemode()).map(r => r.owner_id));
-  for (const g of q.all("SELECT DISTINCT owner_id FROM billing_grants WHERE owner_kind='school' AND revoked_at IS NULL AND until > ?", t)) ids.add(g.owner_id);
+  const ids = new Set((await qa.all("SELECT DISTINCT owner_id FROM billing_subscriptions WHERE owner_kind='school' AND livemode=?", S.currentLivemode())).map(r => r.owner_id));
+  for (const g of await qa.all("SELECT DISTINCT owner_id FROM billing_grants WHERE owner_kind='school' AND revoked_at IS NULL AND until > ?", t)) ids.add(g.owner_id);
   let seats = 0;
-  for (const id of ids) seats += poolOf(id, t)?.seats || 0;
+  for (const id of ids) seats += (await poolOf(id, t))?.seats || 0;
   return seats * config.schoolSeatAiUsd / 12;
 }
-registerPaidBudget('school', () => schoolsPaidMonthlyUsd());
+registerPaidBudget('school', async () => await schoolsPaidMonthlyUsd());
 
 // ---------------------------------------------------------------- what the Billing tab shows
 /** Active students of a school (the seats it needs). */
-export const studentCount = schoolId => q.get("SELECT COUNT(*) n FROM school_members WHERE school_id=? AND role='student' AND status='active'", schoolId).n;
+export const studentCount = async schoolId => (await qa.get("SELECT COUNT(*) n FROM school_members WHERE school_id=? AND role='student' AND status='active'", schoolId)).n;
 /** The school's open invoice request in the current Stripe mode, or null (a test-mode leftover never blocks a live one). */
-export const openRequestOf = schoolId => q.get("SELECT * FROM billing_requests WHERE school_id=? AND status='open' AND livemode=? ORDER BY created_at DESC", schoolId, S.currentLivemode()) || null;
+export const openRequestOf = async schoolId => (await qa.get("SELECT * FROM billing_requests WHERE school_id=? AND status='open' AND livemode=? ORDER BY created_at DESC", schoolId, S.currentLivemode())) || null;
 const parseJson = (s, d) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
 /** The unpaid invoices of a school's subscription row: [{ id, amount_due, due_date, number, url }]. */
 export const openInvoicesOf = row => parseJson(row && row.open_invoices, []);
 
 /** Active teachers and school admins of a school (the teacher seats it needs). */
-export const staffCount = schoolId => q.get("SELECT COUNT(*) n FROM school_members WHERE school_id=? AND role IN ('teacher','admin') AND status='active'", schoolId).n;
+export const staffCount = async schoolId => (await qa.get("SELECT COUNT(*) n FROM school_members WHERE school_id=? AND role IN ('teacher','admin') AND status='active'", schoolId)).n;
 /** Is this school's plan the grandfathered per-student one? */
 export const isLegacy = plan => !!plan && plan.entitled && plan.plan === 'school';
 /** Everything the Billing tab needs about one school. */
 export async function schoolBilling(school, t = now()) {
-  const plan = B.ownerPlan('school', school.id, t);
+  const plan = await B.ownerPlan('school', school.id, t);
   const sub = plan.subscription;
-  const pool = plan.entitled ? poolOf(school.id, t) : null;
-  const students = studentCount(school.id);
+  const pool = plan.entitled ? await poolOf(school.id, t) : null;
+  const students = await studentCount(school.id);
   const renewing = plan.via === 'subscription' && sub && !sub.cancel_at_period_end && sub.current_period_end && sub.current_period_end - t <= RENEWAL_NOTICE_DAYS * DAY && sub.current_period_end > t;
   return {
     plan, sub, pool, students, renewing, cap: effectiveCap(school), capSetting: capSetting(school),
-    request: openRequestOf(school.id), invoices: sub ? openInvoicesOf(sub) : [],
-    unsettled: await C.unsettledPlanOf('school', school.id), customer: B.customerOf('school', school.id),
+    request: await openRequestOf(school.id), invoices: sub ? openInvoicesOf(sub) : [],
+    unsettled: await C.unsettledPlanOf('school', school.id), customer: await B.customerOf('school', school.id),
     lessons: pool && pool.seats ? Math.floor(pool.left / (pool.seats * LESSON_MESSAGES)) : 0,
-    legacy: isLegacy(plan), teachers: staffCount(school.id), seats: TP.seatState(school.id, t),
-    trialUsed: TP.trialUsed({ schoolId: school.id }),
+    legacy: isLegacy(plan), teachers: await staffCount(school.id), seats: await TP.seatState(school.id, t),
+    trialUsed: await TP.trialUsed({ schoolId: school.id }),
   };
 }
 
@@ -187,10 +187,10 @@ export function startSchoolCheckout({ school, user, seats, base, trial = false }
   const sid = school.id;
   return B.serialize(`checkout-start:school:${sid}`, async () => {
     if (!seatsOk(seats)) return fail('minSeats', 'seats');
-    const plan = B.ownerPlan('school', sid);
+    const plan = await B.ownerPlan('school', sid);
     if (plan.entitled && plan.via === 'subscription') return fail('entitled');
     if (await C.unsettledPlanOf('school', sid)) return fail('fixPayment');
-    if (trial && TP.trialUsed({ schoolId: sid })) return fail('trialUsed');
+    if (trial && (await TP.trialUsed({ schoolId: sid }))) return fail('trialUsed');
     const price = await schoolPrice();
     if (!price) return fail('noPrice');
     if ((await C.endOpenSession(sid, 'school')) === 'paid') return fail('paying');
@@ -224,7 +224,7 @@ export function startSchoolCheckout({ school, user, seats, base, trial = false }
     }
     const session = await S.createCheckoutSession(params, `checkout-school-${sid}-${uid(12)}`);
     await C.rememberSession('school', sid, session.id);
-    audit(user.id, 'billing.checkout.start', `school:${sid}`, { session: session.id, seats, trial: !!trial });
+    await audit(user.id, 'billing.checkout.start', `school:${sid}`, { session: session.id, seats, trial: !!trial });
     return { ok: true, url: session.url, trial: !!trial };
   });
 }
@@ -240,7 +240,7 @@ export function startSchoolCheckout({ school, user, seats, base, trial = false }
 export function changeSeats({ school, user, seats, when = 'now' }) {
   const sid = school.id;
   return B.serialize(`seats:school:${sid}`, async () => {
-    const plan = B.ownerPlan('school', sid);
+    const plan = await B.ownerPlan('school', sid);
     if (!plan.entitled || plan.via !== 'subscription') return fail('noPlan');
     const row = plan.subscription;
     if (!seatsOk(seats, row.plan)) return fail('minSeats', 'seats');
@@ -248,21 +248,21 @@ export function changeSeats({ school, user, seats, when = 'now' }) {
     if (when === 'renewal' || seats < row.quantity) {
       const next = seats === row.quantity ? null : seats;
       if (next === row.next_quantity) return fail('sameSeats', 'seats');
-      q.run('UPDATE billing_subscriptions SET next_quantity=?, updated_at=? WHERE stripe_subscription_id=?', next, now(), row.stripe_subscription_id);
-      audit(user.id, 'billing.seats', target, { subscription: row.stripe_subscription_id, from: row.quantity, next });
+      await qa.run('UPDATE billing_subscriptions SET next_quantity=?, updated_at=? WHERE stripe_subscription_id=?', next, now(), row.stripe_subscription_id);
+      await audit(user.id, 'billing.seats', target, { subscription: row.stripe_subscription_id, from: row.quantity, next });
       return { ok: true, did: next == null ? 'cleared' : 'scheduled', seats };
     }
     if (seats === row.quantity) {
       if (row.next_quantity == null) return fail('sameSeats', 'seats');
-      q.run('UPDATE billing_subscriptions SET next_quantity=NULL, updated_at=? WHERE stripe_subscription_id=?', now(), row.stripe_subscription_id);
-      audit(user.id, 'billing.seats', target, { subscription: row.stripe_subscription_id, from: row.quantity, next: null });
+      await qa.run('UPDATE billing_subscriptions SET next_quantity=NULL, updated_at=? WHERE stripe_subscription_id=?', now(), row.stripe_subscription_id);
+      await audit(user.id, 'billing.seats', target, { subscription: row.stripe_subscription_id, from: row.quantity, next: null });
       return { ok: true, did: 'cleared', seats };
     }
     const sub = await S.getSubscription(row.stripe_subscription_id);
     const updated = await S.updateSeats(sub, seats, { when: 'now', key: uid(8) });
     // A new decision about this year: next year's seats start again from this.
-    q.run('UPDATE billing_subscriptions SET next_quantity=NULL WHERE stripe_subscription_id=?', row.stripe_subscription_id);
-    audit(user.id, 'billing.seats', target, { subscription: row.stripe_subscription_id, from: row.quantity, to: seats, pending: !!updated.pending_update });
+    await qa.run('UPDATE billing_subscriptions SET next_quantity=NULL WHERE stripe_subscription_id=?', row.stripe_subscription_id);
+    await audit(user.id, 'billing.seats', target, { subscription: row.stripe_subscription_id, from: row.quantity, to: seats, pending: !!updated.pending_update });
     await B.syncSubscription(row.stripe_subscription_id);
     return { ok: true, did: updated.pending_update ? 'pending' : 'raised', seats };
   });
@@ -272,10 +272,10 @@ export function changeSeats({ school, user, seats, when = 'now' }) {
  *  Also deletes invoice requests' contact details, address, note and PO number KEEP_REQUESTS after they were closed
  *  (the PO number stays on the Stripe invoice). */
 export async function renewalJob(t = now()) {
-  q.run(`UPDATE billing_requests SET contact_name=NULL, contact_email=NULL, address_json=NULL, note='', po='' WHERE closed_at IS NOT NULL AND closed_at < ?
+  await qa.run(`UPDATE billing_requests SET contact_name=NULL, contact_email=NULL, address_json=NULL, note='', po='' WHERE closed_at IS NOT NULL AND closed_at < ?
     AND (contact_name IS NOT NULL OR contact_email IS NOT NULL OR address_json IS NOT NULL OR COALESCE(note, '') != '' OR COALESCE(po, '') != '')`, t - KEEP_REQUESTS);
   if (!S.billingOn()) return { skipped: true };
-  const rows = q.all(`SELECT * FROM billing_subscriptions WHERE owner_kind='school' AND plan IN ('school','teacher') AND livemode=? AND next_quantity IS NOT NULL
+  const rows = await qa.all(`SELECT * FROM billing_subscriptions WHERE owner_kind='school' AND plan IN ('school','teacher') AND livemode=? AND next_quantity IS NOT NULL
     AND status IN ('active','trialing','past_due') AND cancel_at_period_end=0 AND current_period_end IS NOT NULL AND current_period_end - ? <= ? AND current_period_end > ?`,
   S.currentLivemode(), t, RENEWAL_APPLY_MS, t);
   const out = { applied: 0, errors: 0 };
@@ -285,8 +285,8 @@ export async function renewalJob(t = now()) {
         const next = Math.max(minSeats(r.plan), r.next_quantity);
         const sub = await S.getSubscription(r.stripe_subscription_id);
         if ((sub.items?.data?.[0]?.quantity ?? 0) !== next) await S.updateSeats(sub, next, { when: 'renewal', key: String(r.current_period_end) });
-        q.run('UPDATE billing_subscriptions SET next_quantity=NULL WHERE stripe_subscription_id=?', r.stripe_subscription_id);
-        audit(null, 'billing.seats.renewal', `school:${r.owner_id}`, { subscription: r.stripe_subscription_id, from: r.quantity, to: next });
+        await qa.run('UPDATE billing_subscriptions SET next_quantity=NULL WHERE stripe_subscription_id=?', r.stripe_subscription_id);
+        await audit(null, 'billing.seats.renewal', `school:${r.owner_id}`, { subscription: r.stripe_subscription_id, from: r.quantity, to: next });
         await B.syncSubscription(r.stripe_subscription_id);
       });
       out.applied++;
@@ -307,7 +307,7 @@ const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[a-z]{2,}$/i;
  * postalCode, country, taxExempt, note }. One open request per school.
  * -> { ok: true, request } | { ok: false, code, field? }
  */
-export function requestInvoice(user, school, input = {}) {
+export async function requestInvoice(user, school, input = {}) {
   const seats = seatsFrom(input.seats);
   if (!seatsOk(seats)) return fail('minSeats', 'seats');
   const contactName = clip(input.contactName, 80);
@@ -318,33 +318,33 @@ export function requestInvoice(user, school, input = {}) {
   const address = { line1: clip(input.line1, 100), line2: clip(input.line2, 100), city: clip(input.city, 60), state: clip(input.state, 60), postal_code: clip(input.postalCode, 20), country };
   for (const [k, field] of [['line1', 'line1'], ['city', 'city'], ['postal_code', 'postalCode']]) if (!address[k]) return fail('address', field);
   if (!/^[A-Z]{2}$/.test(country)) return fail('country', 'country');
-  if (openRequestOf(school.id)) return fail('requestOpen');
+  if (await openRequestOf(school.id)) return fail('requestOpen');
   const id = uid(12);
   const tax = input.taxExempt === true || input.taxExempt === '1' || input.taxExempt === 'on' ? 1 : 0;
-  q.run(`INSERT INTO billing_requests(id, school_id, requested_by, seats, po, contact_name, contact_email, address_json, tax_exempt_claimed, note, livemode, created_at, unit)
+  await qa.run(`INSERT INTO billing_requests(id, school_id, requested_by, seats, po, contact_name, contact_email, address_json, tax_exempt_claimed, note, livemode, created_at, unit)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'teacher')`, id, school.id, user.id, seats, clip(input.po, 60), contactName, contactEmail, JSON.stringify(address), tax, clip(input.note, 500), S.currentLivemode(), now());
   // Ids and numbers only: never the contact's name, email or the address.
-  audit(user.id, 'billing.school.request', `school:${school.id}`, { request: id, seats, taxExemptClaimed: !!tax });
-  adminAlert('billing', { ref: id, summary: `A school asked to pay by invoice (${seats} seat${seats === 1 ? '' : 's'})` });
-  return { ok: true, request: q.get('SELECT * FROM billing_requests WHERE id=?', id) };
+  await audit(user.id, 'billing.school.request', `school:${school.id}`, { request: id, seats, taxExemptClaimed: !!tax });
+  await adminAlert('billing', { ref: id, summary: `A school asked to pay by invoice (${seats} seat${seats === 1 ? '' : 's'})` });
+  return { ok: true, request: await qa.get('SELECT * FROM billing_requests WHERE id=?', id) };
 }
 /** The school admin withdraws their open request. */
-export function cancelRequest(user, school) {
-  const r = openRequestOf(school.id);
+export async function cancelRequest(user, school) {
+  const r = await openRequestOf(school.id);
   if (!r) return fail('noRequest');
-  q.run("UPDATE billing_requests SET status='cancelled', closed_at=?, closed_by=? WHERE id=?", now(), user.id, r.id);
-  audit(user.id, 'billing.school.request.cancel', `school:${school.id}`, { request: r.id });
+  await qa.run("UPDATE billing_requests SET status='cancelled', closed_at=?, closed_by=? WHERE id=?", now(), user.id, r.id);
+  await audit(user.id, 'billing.school.request.cancel', `school:${school.id}`, { request: r.id });
   return { ok: true };
 }
 /** Open requests in the current Stripe mode for /admin/billing, newest first. */
-export const openRequests = () => q.all("SELECT r.*, s.name school_name, s.slug school_slug FROM billing_requests r JOIN schools s ON s.id=r.school_id WHERE r.status='open' AND r.livemode=? ORDER BY r.created_at DESC LIMIT 200", S.currentLivemode())
+export const openRequests = async () => (await qa.all("SELECT r.*, s.name school_name, s.slug school_slug FROM billing_requests r JOIN schools s ON s.id=r.school_id WHERE r.status='open' AND r.livemode=? ORDER BY r.created_at DESC LIMIT 200", S.currentLivemode()))
   .map(r => ({ ...r, address: parseJson(r.address_json, {}) }));
 /** The owner closes a request without an invoice (handled another way). */
-export function closeRequest(admin, id) {
-  const r = q.get("SELECT * FROM billing_requests WHERE id=? AND status='open'", String(id || ''));
+export async function closeRequest(admin, id) {
+  const r = await qa.get("SELECT * FROM billing_requests WHERE id=? AND status='open'", String(id || ''));
   if (!r) return fail('noRequest');
-  q.run("UPDATE billing_requests SET status='closed', closed_at=?, closed_by=? WHERE id=?", now(), admin.id, r.id);
-  audit(admin.id, 'admin.billing.request_close', `school:${r.school_id}`, { request: r.id });
+  await qa.run("UPDATE billing_requests SET status='closed', closed_at=?, closed_by=? WHERE id=?", now(), admin.id, r.id);
+  await audit(admin.id, 'admin.billing.request_close', `school:${r.school_id}`, { request: r.id });
   return { ok: true };
 }
 
@@ -360,14 +360,14 @@ export function closeRequest(admin, id) {
  */
 export function createInvoiceSubscription(admin, requestId, { seats = null, exempt = false } = {}) {
   return B.serialize(`invoice-sub:${requestId}`, async () => {
-    const r = q.get("SELECT * FROM billing_requests WHERE id=? AND status='open'", String(requestId || ''));
+    const r = await qa.get("SELECT * FROM billing_requests WHERE id=? AND status='open'", String(requestId || ''));
     if (!r) return fail('noRequest');
-    const school = q.get('SELECT * FROM schools WHERE id=?', r.school_id);
+    const school = await qa.get('SELECT * FROM schools WHERE id=?', r.school_id);
     if (!school) return fail('noSchool');
     if (r.unit === 'student' && seats == null) return fail('seatsNeeded', 'seats');
     const n = seats ?? r.seats;
     if (!seatsOk(n)) return fail('minSeats', 'seats');
-    const plan = B.ownerPlan('school', school.id);
+    const plan = await B.ownerPlan('school', school.id);
     if ((plan.entitled && plan.via === 'subscription') || (await C.unsettledPlanOf('school', school.id))) return fail('entitled');
     const price = await schoolPrice();
     if (!price) return fail('noPrice');
@@ -382,13 +382,13 @@ export function createInvoiceSubscription(admin, requestId, { seats = null, exem
     // The keys carry what the owner can change between attempts (the exemption box, the number of students), so a
     // retry with other values is a new request at Stripe rather than an idempotency_error; a plain retry still dedupes.
     const custKey = verb => `customer-invoice-${verb}-${r.id}-${exempt ? 1 : 0}`;
-    let customer = B.customerOf('school', school.id);
+    let customer = await B.customerOf('school', school.id);
     if (customer) await S.updateCustomer(customer, customerParams, custKey('update'));
     else {
       const { invoice_settings: is, ...create } = customerParams;
       const c = await S.createCustomer({ ...create, ...(r.po ? { invoice_settings: is } : {}) }, custKey('create'));
-      B.linkCustomer(c.id, 'school', school.id, mode);
-      customer = B.customerOf('school', school.id) || c.id;
+      await B.linkCustomer(c.id, 'school', school.id, mode);
+      customer = (await B.customerOf('school', school.id)) || c.id;
     }
     const params = {
       customer,
@@ -400,8 +400,8 @@ export function createInvoiceSubscription(admin, requestId, { seats = null, exem
     };
     if (config.stripeTax) params.automatic_tax = { enabled: true };
     const sub = await S.createSubscription(params, `invoice-sub-${r.id}-${n}`);
-    q.run("UPDATE billing_requests SET status='done', stripe_subscription_id=?, closed_at=?, closed_by=? WHERE id=?", sub.id, now(), admin.id, r.id);
-    audit(admin.id, 'admin.billing.invoice_create', `school:${school.id}`, { request: r.id, subscription: sub.id, seats: n, exempt: !!exempt });
+    await qa.run("UPDATE billing_requests SET status='done', stripe_subscription_id=?, closed_at=?, closed_by=? WHERE id=?", sub.id, now(), admin.id, r.id);
+    await audit(admin.id, 'admin.billing.invoice_create', `school:${school.id}`, { request: r.id, subscription: sub.id, seats: n, exempt: !!exempt });
     await B.syncSubscription(sub.id);
     return { ok: true, subscription: sub.id };
   });
@@ -412,11 +412,11 @@ export function createInvoiceSubscription(admin, requestId, { seats = null, exem
 export async function markPaidByCheck(admin, invoiceId) {
   const id = String(invoiceId || '');
   if (!/^in_[A-Za-z0-9]{6,200}$/.test(id)) return fail('noInvoice');
-  const row = q.all("SELECT * FROM billing_subscriptions WHERE owner_kind='school' AND livemode=? AND collection_method='send_invoice'", S.currentLivemode())
+  const row = (await qa.all("SELECT * FROM billing_subscriptions WHERE owner_kind='school' AND livemode=? AND collection_method='send_invoice'", S.currentLivemode()))
     .find(r => openInvoicesOf(r).some(i => i.id === id));
   if (!row) return fail('noInvoice');
   await S.payInvoiceOutOfBand(id);
-  audit(admin.id, 'admin.billing.paid_out_of_band', `school:${row.owner_id}`, { invoice: id, subscription: row.stripe_subscription_id });
+  await audit(admin.id, 'admin.billing.paid_out_of_band', `school:${row.owner_id}`, { invoice: id, subscription: row.stripe_subscription_id });
   await B.syncSubscription(row.stripe_subscription_id);
   return { ok: true };
 }

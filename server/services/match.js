@@ -10,6 +10,7 @@ import * as family from './family.js';
 import { isBlocked } from './chat.js';
 import { characterOf } from './character.js';
 import { pickNick, randomAvatar, nickKey } from './classlive-names.js';
+import { background } from '../db/background.js';
 
 /** Official games that can be played online (their code uses BRB.match). Slugs. */
 export const GAMES = new Set(['castle-clash']);
@@ -33,34 +34,34 @@ function newCode() {
 }
 
 /** The family around an account: a grown-up's linked children; a child's grown-up and brothers and sisters. */
-export function familyIds(u) {
+export async function familyIds(u) {
   if (!u || u.is_guest) return [];
-  const linked = fid => family.childrenOf(fid).filter(c => c.status === 'linked').map(c => c.child_id);
-  if (isGrownup(u)) { const f = family.familyOfOwner(u.id); return f ? linked(f.id) : []; }
-  const l = family.linkOf(u.id); const f = l && family.familyById(l.family_id);
-  return f ? [f.owner_id, ...linked(f.id).filter(id => id !== u.id)] : [];
+  const linked = async fid => (await family.childrenOf(fid)).filter(c => c.status === 'linked').map(c => c.child_id);
+  if (isGrownup(u)) { const f = await family.familyOfOwner(u.id); return f ? await linked(f.id) : []; }
+  const l = await family.linkOf(u.id); const f = l && (await family.familyById(l.family_id));
+  return f ? [f.owner_id, ...(await linked(f.id)).filter(id => id !== u.id)] : [];
 }
-const inFamily = (a, b) => familyIds(a).includes(b.id);
+const inFamily = async (a, b) => (await familyIds(a)).includes(b.id);
 /** Know each other: friends (connections for grown-ups) or family. They see each other's names; anyone else a nickname. */
-export const knows = (a, b) => friends.status(a.id, b.id) === 'friends' || inFamily(a, b);
+export const knows = async (a, b) => (await friends.status(a.id, b.id)) === 'friends' || (await inFamily(a, b));
 /** May these two play each other? Two kids or two grown-ups (as for friends), or family; never when either blocked the other. */
-export function mayPair(a, b) {
+export async function mayPair(a, b) {
   if (!a || !b || a.id === b.id || a.banned || b.banned) return false;
-  if (isBlocked(a.id, b.id) || isBlocked(b.id, a.id)) return false;
-  return friends.samePair(a, b) || inFamily(a, b);
+  if ((await isBlocked(a.id, b.id)) || (await isBlocked(b.id, a.id))) return false;
+  return (await friends.samePair(a, b)) || (await inFamily(a, b));
 }
 
 /** Friends and family the player can invite, with who is playing this game right now. */
-export function people(u, playingIds = new Set()) {
+export async function people(u, playingIds = new Set()) {
   if (!u || u.is_guest) return [];
   const seen = new Set(), out = [];
-  const add = (p, kind) => {
+  const add = async (p, kind) => {
     if (!p || seen.has(p.id) || p.banned || p.is_guest) return; seen.add(p.id);
-    if (!mayPair(u, p)) return;
+    if (!(await mayPair(u, p))) return;
     out.push({ id: p.id, name: p.display_name, avatar: p.avatar || '🙂', kind, playing: playingIds.has(p.id) });
   };
-  for (const id of familyIds(u)) add(getUser(id), 'family');
-  for (const f of friends.list(u.id)) add(getUser(f.id), 'friend');
+  for (const id of await familyIds(u)) await add(await getUser(id), 'family');
+  for (const f of await friends.list(u.id)) await add(await getUser(f.id), 'friend');
   return out.sort((a, b) => (b.playing - a.playing) || a.name.localeCompare(b.name));
 }
 
@@ -69,7 +70,7 @@ function seatOf(m, u) { return !u ? -1 : m.seats[0] === u.id ? 0 : m.seats[1] ==
 const openCount = uid => [...matches.values()].filter(m => m.state !== 'ended' && m.seats.includes(uid)).length;
 
 /** Starts a match: an invite to one person (inviteId) or a code anyone may use. */
-export function create(u, game, inviteId = null) {
+export async function create(u, game, inviteId = null) {
   if (!u) return { error: 'signIn' };
   if (!game || !GAMES.has(game.slug)) return { error: 'notOnline' };
   // A player waits for one match at a time: a new one replaces the one still waiting.
@@ -77,8 +78,8 @@ export function create(u, game, inviteId = null) {
   if (openCount(u.id) >= LIMITS.open) return { error: 'tooMany' };
   let invited = null;
   if (inviteId) {
-    invited = getUser(String(inviteId));
-    if (!invited || u.is_guest || !people(u).some(p => p.id === invited.id)) return { error: 'notFound' };
+    invited = await getUser(String(inviteId));
+    if (!invited || u.is_guest || !(await people(u)).some(p => p.id === invited.id)) return { error: 'notFound' };
   }
   const id = crypto.randomBytes(9).toString('base64url');
   const code = invited ? null : newCode();
@@ -98,23 +99,23 @@ function begin(m, u) {
   wake(m);
 }
 /** Joins with a code. A code that is wrong, used, old, your own or for someone you may not play is "not found". */
-export function joinByCode(u, typed) {
+export async function joinByCode(u, typed) {
   const c = normCode(typed);
   if (c.length !== 6) return { error: 'codeLength' };
   const m = matches.get(codes.get(c));
   if (!m || m.state !== 'waiting' || Date.now() - m.created > LIMITS.codeMs) return { error: 'notFound', wrong: true };
   if (m.seats[0] === u.id) return { error: 'ownCode' };
-  const host = getUser(m.seats[0]);
-  if (!mayPair(host, u)) return { error: 'notFound', wrong: true };
+  const host = await getUser(m.seats[0]);
+  if (!(await mayPair(host, u))) return { error: 'notFound', wrong: true };
   if (openCount(u.id) >= LIMITS.open) return { error: 'tooMany' };
   begin(m, u);
   return { match: m };
 }
 /** Answers an invite. */
-export function accept(u, id) {
+export async function accept(u, id) {
   const m = matches.get(String(id));
   if (!m || m.state !== 'waiting' || m.invited !== u.id || Date.now() - m.created > LIMITS.codeMs) return { error: 'gone' };
-  if (!mayPair(getUser(m.seats[0]), u)) return { error: 'gone' };
+  if (!(await mayPair(await getUser(m.seats[0]), u))) return { error: 'gone' };
   begin(m, u);
   return { match: m };
 }
@@ -124,12 +125,12 @@ export function decline(u, id) {
   end(m, 'declined'); return true;
 }
 /** Invites waiting for this player. */
-export function inbox(u) {
+export async function inbox(u) {
   if (!u || u.is_guest) return [];
   const t = Date.now(), out = [];
   for (const m of matches.values()) {
     if (m.state !== 'waiting' || m.invited !== u.id || t - m.created > LIMITS.codeMs) continue;
-    const from = getUser(m.seats[0]); if (!from || !mayPair(from, u)) continue;
+    const from = await getUser(m.seats[0]); if (!from || !(await mayPair(from, u))) continue;
     out.push({ id: m.id, from: { name: from.display_name, avatar: from.avatar || '🙂' }, game: { slug: m.slug, title: m.title, icon: m.icon } });
   }
   return out;
@@ -174,10 +175,10 @@ export function send(u, id, k, d) {
 }
 
 /** What a seat sees: names and looks (real ones only between friends or family), the state and the events after `after`. */
-export function view(m, s, after = 0, tr = null) {
+export async function view(m, s, after = 0, tr = null) {
   const other = 1 - s, t = Date.now();
-  const me = getUser(m.seats[s]), opp = m.seats[other] ? getUser(m.seats[other]) : null;
-  const known = !!(me && opp && knows(me, opp));
+  const me = await getUser(m.seats[s]), opp = m.seats[other] ? await getUser(m.seats[other]) : null;
+  const known = !!(me && opp && (await knows(me, opp)));
   const nick = i => (tr ? tr(nickKey(m.nicks[i])) : nickKey(m.nicks[i]));
   const oppOn = !!opp && m.state === 'playing' && ([...m.waiters].some(w => w.seat === other) || t - m.seen[other] < LIMITS.onlineMs);
   return {
@@ -186,20 +187,20 @@ export function view(m, s, after = 0, tr = null) {
     me: { name: me && !me.is_guest ? me.display_name : nick(s) },
     opp: opp ? { name: known ? opp.display_name : nick(other), character: known ? characterOf(opp) : m.looks[other], on: oppOn } : null,
     left: m.state === 'ended' && m.leftBy === other,
-    ...(m.state === 'waiting' ? { code: s === 0 ? showCode(m.code) : '', waitingFor: m.invited ? (getUser(m.invited) || {}).display_name || '' : '' } : {}),
+    ...(m.state === 'waiting' ? { code: s === 0 ? showCode(m.code) : '', waitingFor: m.invited ? ((await getUser(m.invited)) || {}).display_name || '' : '' } : {}),
   };
 }
 
 /** Long poll: answers at once when there is news after `after` (or the state changed), else within LIMITS.waitMs. */
-export function wait(u, id, after, known, cb, tr = null) {
+export async function wait(u, id, after, known, cb, tr = null) {
   const m = matches.get(String(id)); const s = m ? seatOf(m, u) : -1;
   if (s < 0) { cb(null); return () => {}; }
   m.seen[s] = Date.now();
   const stamp = () => `${m.state}:${m.events.length}:${m.seats[1] ? 1 : 0}`;
-  if (m.events.length > after || stamp() !== known || m.state === 'ended') { cb(view(m, s, after, tr)); return () => {}; }
+  if (m.events.length > after || stamp() !== known || m.state === 'ended') { cb(await view(m, s, after, tr)); return () => {}; }
   const w = { seat: s, fire: null };
   const done = () => { clearTimeout(w.timer); m.waiters.delete(w); m.seen[s] = Date.now(); };
-  w.fire = () => { done(); cb(view(m, s, after, tr)); };
+  w.fire = () => { done(); background('match wait', async () => cb(await view(m, s, after, tr))); };   // timers and moves fire it: they never wait
   w.timer = setTimeout(w.fire, LIMITS.waitMs);
   m.waiters.add(w);
   return done;

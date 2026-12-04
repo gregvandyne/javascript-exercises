@@ -728,13 +728,13 @@ const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
 const { chromium } = await import('@playwright/test');
 await seed({ quiet: true });
-const kid = auth.createUser({ username: `nqgf${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid', role: 'admin' });
+const kid = await auth.createUser({ username: `nqgf${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid', role: 'admin' });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const sessionCookie = (user) => {
+const sessionCookie = async user => {
   let cookie = '';
-  auth.startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, user.id);
+  await auth.startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, user.id);
   const [name, value] = cookie.split(/=(.*)/).filter(Boolean);
   return { name, value };
 };
@@ -742,7 +742,7 @@ const EXE = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium', '/opt/pw-bro
 const launch = () => chromium.launch(fs.existsSync(EXE) ? { executablePath: EXE } : {});
 async function openDeck(browser, w, key) {
   const page = await browser.newPage({ viewport: { width: w, height: 1000 } });
-  await page.context().addCookies([{ ...sessionCookie(kid), url: base }]);
+  await page.context().addCookies([{ ...(await sessionCookie(kid)), url: base }]);
   await page.goto(`${base}/courses/number-quest/${key}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForTimeout(600);
   await page.addStyleTag({ content: '*{animation:none!important;transition:none!important}' });
@@ -873,7 +873,7 @@ test('no tour badge sits within 5 px of a number on any Number Quest diagram (39
   try {
     for (const reduced of [false, true]) {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
-      await ctx.addCookies([{ ...sessionCookie(kid), url: base }]);
+      await ctx.addCookies([{ ...(await sessionCookie(kid)), url: base }]);
       const page = await ctx.newPage();
       for (const { n, deck: d } of allDecks()) {
         if (!d.slides.some(s => s.visual && s.focus)) continue;

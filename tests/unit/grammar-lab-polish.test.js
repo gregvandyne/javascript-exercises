@@ -24,16 +24,16 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; config.grammarLab = true; config.grammarLabUsers = ['*']; });
 test.after(() => { server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (p, u, lang = '') => (await fetch(base + p, { headers: { ...H, cookie: [u ? cookieFor(u.id) : '', lang ? `lang=${lang}` : ''].filter(Boolean).join('; ') }, redirect: 'manual' })).text();
+const get = async (p, u, lang = '') => (await fetch(base + p, { headers: { ...H, cookie: [u ? await cookieFor(u.id) : '', lang ? `lang=${lang}` : ''].filter(Boolean).join('; ') }, redirect: 'manual' })).text();
 const post = async (p, u, body) => {
-  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
+  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: await cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, json };
 };
 let n = 0;
-const newKid = (displayName = 'Kid') => auth.createUser({ username: `glpol${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName });
+const newKid = async (displayName = 'Kid') => await auth.createUser({ username: `glpol${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName });
 
 // ------------------------------------------------------------------------------------------------- translations
 const flat = (o, p = '', r = {}) => { for (const [k, v] of Object.entries(o)) { if (k.startsWith('_')) continue; if (v && typeof v === 'object') flat(v, `${p}${k}.`, r); else r[`${p}${k}`] = v; } return r; };
@@ -94,7 +94,7 @@ test('no hard-coded English in Grammar Lab templates and scripts', () => {
 });
 
 test('course text in a translated page is English, marked lang="en"; the page around it is translated', async () => {
-  const kid = newKid();
+  const kid = await newKid();
   const unit = '/courses/grammar-lab/k-2/commas';
   for (const lang of ['de', 'ar']) {
     const page = await get(unit, kid, lang);
@@ -120,17 +120,17 @@ test('course text in a translated page is English, marked lang="en"; the page ar
 // ------------------------------------------------------------------------------------------------- voices
 const K2 = { unit: 'commas', band: 'k-2', topic: 'commas-in-a-series' };
 const API = t => `/api/courses/grammar-lab/topic/${t}`;
-function voices(on) {
+async function voices(on) {
   config.ttsEnabled = true; config.ttsProvider = 'mock'; config.ttsApiKey = ''; config.ttsLocales = [...TTS_ALL_LOCALES];
-  V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: on.includes(l) }])) });
+  await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: on.includes(l) }])) });
 }
-const voicesOff = () => { V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: false }])) }); config.ttsEnabled = false; config.ttsProvider = 'openai'; };
+const voicesOff = async () => { await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: false }])) }); config.ttsEnabled = false; config.ttsProvider = 'openai'; };
 
 test('voices off: no speaker button, no voice script, and the speak path stays silent', async () => {
-  const kid = newKid();
+  const kid = await newKid();
   for (const sw of [null, ['de', 'fr', 'ar']]) {
     // TTS off altogether, then on with every switch but English: the course text is English, so it stays silent
-    if (sw) voices(sw);
+    if (sw) await voices(sw);
     try {
       const card = await get(`/courses/grammar-lab/k-2/${K2.unit}/${K2.topic}/card`, kid, 'de');
       assert.doesNotMatch(card, /id="gl-listen"|grammar-lab-card\.js/);
@@ -139,7 +139,7 @@ test('voices off: no speaker button, no voice script, and the speak path stays s
       const r = await post(`${API(K2.topic)}/start`, kid, { unit: K2.unit, band: K2.band });
       assert.equal((await post('/api/tts', kid, { ctx: 'grammar', topic: K2.topic, check: true })).status, 404);
       assert.equal((await post('/api/tts', kid, { ctx: 'grammar', topic: K2.topic, unit: K2.unit, band: K2.band, part: 'question', id: r.json.question.id, check: true })).status, 404);
-    } finally { voicesOff(); }
+    } finally { await voicesOff(); }
   }
 });
 
@@ -148,9 +148,9 @@ test('voices on (English switch): K-2 cards, questions and hints go through the 
   const keepDir = config.dataDir; config.dataDir = dir;
   const heard = [], mock = TTS.PROVIDERS.mock;
   TTS.PROVIDERS.mock = async x => { heard.push(x.text); return mock(x); };
-  voices(['en']);
+  await voices(['en']);
   try {
-    const kid = newKid('Zelda Quintana');
+    const kid = await newKid('Zelda Quintana');
     const card = await get(`/courses/grammar-lab/k-2/${K2.unit}/${K2.topic}/card`, kid, 'de');
     assert.match(card, /id="gl-listen"/);
     assert.match(card, /grammar-lab-card\.js/);
@@ -186,15 +186,15 @@ test('voices on (English switch): K-2 cards, questions and hints go through the 
     const h = await post('/api/tts', kid, { ...body, part: 'hint' });
     assert.equal(h.status, 200);
     assert.ok(heard.at(-1).startsWith(it.hint), 'the hint first, then the small card under it');
-    assert.equal(heard.at(-1), GL.hintSpoken(GL.topic(K2.topic), GL.currentRun(kid, K2.topic)));
+    assert.equal(heard.at(-1), GL.hintSpoken(GL.topic(K2.topic), await GL.currentRun(kid, K2.topic)));
     // another unit's band, another student's run, no account: nothing
     assert.equal((await post('/api/tts', kid, { ...body, band: '3-5', unit: 'fixing-sentences', part: 'question', check: true })).status, 404);
-    assert.equal((await post('/api/tts', newKid(), { ...body, part: 'question', check: true })).status, 404);
+    assert.equal((await post('/api/tts', await newKid(), { ...body, part: 'question', check: true })).status, 404);
     assert.equal((await post('/api/tts', null, { ...body, part: 'question', check: true })).status, 404);
     // the kill switch: English off silences it again
-    V.save(null, { locales: { en: { on: false } } });
+    await V.save(null, { locales: { en: { on: false } } });
     assert.equal((await post('/api/tts', kid, { ...body, part: 'hint', check: true })).status, 404);
-  } finally { TTS.PROVIDERS.mock = mock; voicesOff(); config.dataDir = keepDir; fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { TTS.PROVIDERS.mock = mock; await voicesOff(); config.dataDir = keepDir; fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('what a K-2 question says: the ask, the sentence with its blank, the choices; whole-sentence choices once', () => {

@@ -11,20 +11,20 @@ const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { AGES, PARENT_GUIDES, HUBS, HOME_TIPS } = await import('../../server/learn.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const { withoutKeys } = await import('../support/i18n-gaps.js');
 const { deicon } = await import('../support/deicon.js');  // icons read back as the emoji they stand for
 
 await seed({ quiet: true });
-const kid = auth.createUser({ username: 'ParentPageKid', password: 'a-long-password-1', displayName: 'Mia Kidname' });
-const kg = games.createGame(kid.id, { title: 'Mia Secret Game', slug: 'mia-secret-game', description: 'A game a child made.', category: 'learning' });
-const v = games.addVersion(kg.id, '<p>hi</p>', { createdBy: kid.id });
-q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, published_at=? WHERE id=?", v.id, now(), kg.id);
-const sum = games.getGameBySlug('sum-racer');
-q.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', 'p-par-1', sum.id, kid.id, now());
-games.submitScore(sum.id, kid.id, 777, '');
+const kid = await auth.createUser({ username: 'ParentPageKid', password: 'a-long-password-1', displayName: 'Mia Kidname' });
+const kg = await games.createGame(kid.id, { title: 'Mia Secret Game', slug: 'mia-secret-game', description: 'A game a child made.', category: 'learning' });
+const v = await games.addVersion(kg.id, '<p>hi</p>', { createdBy: kid.id });
+await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, published_at=? WHERE id=?", v.id, now(), kg.id);
+const sum = await games.getGameBySlug('sum-racer');
+await qa.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', 'p-par-1', sum.id, kid.id, now());
+await games.submitScore(sum.id, kid.id, 777, '');
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
@@ -181,7 +181,7 @@ test('calls to action and links: sign up, try a game, teachers; menu, footer, ho
   assert.match(home, /<footer[\s\S]*<a href="\/parents">For parents<\/a>/);
   assert.match(home, /<section class="home-intro"[\s\S]*class="door door-parent" href="\/parents" data-count="\/go\/parent"[\s\S]*<\/section>/, 'the home page\'s parent door (a crawlable link, counted by a beacon)');
   assert.match((await get('/es')).text, /class="door door-parent" href="\/es\/parents" data-count="\/go\/parent"/, 'a translated home page links its own language\'s parent page');
-  let c = ''; auth.startSession({ append: (k, val) => { c = val.split(';')[0]; } }, kid.id);
+  let c = ''; await auth.startSession({ append: (k, val) => { c = val.split(';')[0]; } }, kid.id);
   assert.doesNotMatch((await get('/', { cookie: c })).text, /class="navlink" href="\/parents"/);
   // Subject pages: an "At home" paragraph, the parent page and the age pages.
   for (const h of HUBS) {
@@ -208,18 +208,18 @@ test('calls to action and links: sign up, try a game, teachers; menu, footer, ho
 });
 
 test('hidden games drop out of the parent pages', async () => {
-  const wh = games.getGameBySlug('word-hunt');
-  q.run("UPDATE games SET hidden_reason='reports' WHERE id=?", wh.id);
+  const wh = await games.getGameBySlug('word-hunt');
+  await qa.run("UPDATE games SET hidden_reason='reports' WHERE id=?", wh.id);
   try {
     for (const p of ['/parents', '/learn/games-for-8-and-9-year-olds']) assert.ok(!(await get(p)).text.includes('href="/g/word-hunt"'), p);
-  } finally { q.run("UPDATE games SET hidden_reason='' WHERE id=?", wh.id); }
+  } finally { await qa.run("UPDATE games SET hidden_reason='' WHERE id=?", wh.id); }
 });
 
 test('a grown-up account can open every page /parents and the guides link to', async () => {
   paid(true, true);
   const F = await import('../../server/services/family.js');
-  const g = auth.createUser({ username: 'RevParent1', password: 'a-long-password-1', accountType: 'grownup' }); F.ensureFamily(g);
-  let c = ''; auth.startSession({ append: (k, val) => { c = val.split(';')[0]; } }, g.id);
+  const g = await auth.createUser({ username: 'RevParent1', password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(g);
+  let c = ''; await auth.startSession({ append: (k, val) => { c = val.split(';')[0]; } }, g.id);
   const seen = new Set();
   for (const p of ['/parents', ...GUIDES, ...AGE_PAGES, '/learn/make-a-game']) {
     const r = await get(p, { cookie: c });
@@ -339,8 +339,8 @@ test('one parent page: promise and buttons, safety, How it works, Plans, Family 
   assert.deepEqual(faq.mainEntity.map(x => x.name), shown);
   assert.ok(faq.mainEntity[0].acceptedAnswer.text.includes('Families can choose an optional plan'), 'the paid wording in the data too');
   // A signed-in grown-up gets their family page instead of the sign-up.
-  const g = auth.createUser({ username: 'MergedPageMum', password: 'a-long-password-12', accountType: 'grownup' });
-  let c = ''; auth.startSession({ append: (k, val) => { c = val.split(';')[0]; } }, g.id);
+  const g = await auth.createUser({ username: 'MergedPageMum', password: 'a-long-password-12', accountType: 'grownup' });
+  let c = ''; await auth.startSession({ append: (k, val) => { c = val.split(';')[0]; } }, g.id);
   assert.match(/<section class="panel" id="families"[\s\S]*?<\/section>/.exec((await get('/parents', { cookie: c })).text)[0], /<a class="btn btn-primary" href="\/family">Go to your family page<\/a>/);
 });
 

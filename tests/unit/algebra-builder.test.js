@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reset, call, publish, official, kid, teacher, auth, q } from './_live.js';
+import { reset, call, publish, official, kid, teacher, auth, q, qa } from './_live.js';
 import * as gameSets from '../../server/services/game-sets.js';
 import { deleteAccount } from '../../server/services/account-delete.js';
 import { createGuest } from '../../server/auth.js';
@@ -78,7 +78,7 @@ test('a problem link is in Oomba lesson parameters, which keep it whole', async 
 
 test('the frame tells a game its own Oomba address (BRB.gameUrl)', async () => {
   reset();
-  const g = publish(official, '<!doctype html><title>t</title><p>hi</p>', { source: 'seed', slug: 'game-url-test', title: 'Game Url' });
+  const g = await publish(official, '<!doctype html><title>t</title><p>hi</p>', { source: 'seed', slug: 'game-url-test', title: 'Game Url' });
   const page = await call(`/play/${g.slug}`);
   assert.equal(page.status, 200);
   const frame = await call(/data-src="(\/frame\/[^"?]+)/.exec(page.text)[1]);
@@ -98,7 +98,7 @@ test('the play page copies for a game only its own link or a small PNG, after a 
 });
 
 // ---------------------------------------------------------------- question sets
-const SET_GAME = publish(official, '<!doctype html><title>t</title><p>sets</p>', { source: 'seed', slug: 'algebra-builder', title: 'Algebra Builder' });
+const SET_GAME = await publish(official, '<!doctype html><title>t</title><p>sets</p>', { source: 'seed', slug: 'algebra-builder', title: 'Algebra Builder' });
 const ITEMS = [{ a: 'solve', p: '2x+3=7', s: 'all', l: true }, { a: 'factor', p: 'x^2+3x+2', s: 'none', l: true }, { a: 'multiply', p: '(x+2)(x+1)', s: 'all', l: false }];
 const frameInit = async (query, user = null) => {
   const page = await call(`/play/algebra-builder${query}`, { user });
@@ -119,7 +119,7 @@ test('question sets: a teacher saves a set, its link opens it in the frame, and 
   reset();
   const none = await call(`/api/games/${SET_GAME.id}/sets`, { method: 'POST', body: { items: ITEMS } });
   assert.equal(none.status, 401, 'signed out');
-  const guest = createGuest();
+  const guest = await createGuest();
   const g = await call(`/api/games/${SET_GAME.id}/sets`, { method: 'POST', body: { items: ITEMS }, user: guest });
   assert.equal(g.status, 403); assert.equal(g.json.code, 'guest');
   const bad = await call(`/api/games/${SET_GAME.id}/sets`, { method: 'POST', body: { items: [{ a: 'solve', p: 'hello' }] }, user: teacher });
@@ -136,7 +136,7 @@ test('question sets: a teacher saves a set, its link opens it in the frame, and 
   assert.deepEqual((await frameInit(`?chapter=${id}&lock=1`, kid)).set, { id, items: ITEMS, mine: false });
   assert.deepEqual((await frameInit('?chapter=s-0000000000&lock=1', kid)).set, { id: 's-0000000000', missing: true });
   assert.equal((await frameInit('?mode=solve&chapter=2xp3q7&lock=1', kid)).set, undefined, 'a one-problem link has no set');
-  const other = publish(official, '<!doctype html><title>t</title><p>x</p>', { source: 'seed', slug: 'not-a-set-game', title: 'X' });
+  const other = await publish(official, '<!doctype html><title>t</title><p>x</p>', { source: 'seed', slug: 'not-a-set-game', title: 'X' });
   const page = await call(`/play/${other.slug}?chapter=${id}`, { user: teacher });
   const frame = await call(/data-src="(\/frame\/[^"]+?)"/.exec(page.text)[1].replace(/&amp;/g, '&'), { user: teacher });
   assert.doesNotMatch(frame.text, /"set":/, 'another game never gets a set');
@@ -147,16 +147,16 @@ test('question sets: a teacher saves a set, its link opens it in the frame, and 
   assert.equal((await call(`/api/games/${SET_GAME.id}/sets`, { method: 'POST', body: { items: two, id }, user: kid })).status, 404);
   const u = await call(`/api/games/${SET_GAME.id}/sets`, { method: 'POST', body: { items: two, id }, user: teacher });
   assert.equal(u.status, 200); assert.equal(u.json.id, id);
-  assert.deepEqual(gameSets.get(SET_GAME.id, id).items, two);
+  assert.deepEqual((await gameSets.get(SET_GAME.id, id)).items, two);
 
   // a set goes with its owner's account
-  const owner = auth.createUser({ username: 'SetOwner', password: 'secret123' });
-  const mine = gameSets.save(SET_GAME.id, owner.id, ITEMS).id;
-  assert.ok(gameSets.get(SET_GAME.id, mine));
+  const owner = await auth.createUser({ username: 'SetOwner', password: 'secret123' });
+  const mine = (await gameSets.save(SET_GAME.id, owner.id, ITEMS)).id;
+  assert.ok(await gameSets.get(SET_GAME.id, mine));
   assert.equal((await deleteAccount(owner.id, null, { by: 'self', parentMade: false })).ok, true);
-  assert.equal(gameSets.get(SET_GAME.id, mine), null);
-  assert.equal(q.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id=?', owner.id).n, 0);
-  assert.ok(gameSets.get(SET_GAME.id, id), "another teacher's set stays");
+  assert.equal(await gameSets.get(SET_GAME.id, mine), null);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id=?', owner.id)).n, 0);
+  assert.ok(await gameSets.get(SET_GAME.id, id), "another teacher's set stays");
 });
 
 test('question sets: the SDK hands the game its set and saves through the page', () => {
@@ -198,7 +198,7 @@ test('class codes: a student types a set code (any case, spaces or dashes) and g
   assert.equal((await call(`/api/games/${SET_GAME.id}/sets/ZZZZZ99999`, { user: kid })).status, 404);
   assert.equal((await call(`/api/games/${SET_GAME.id}/sets/short`, { user: kid })).status, 404);
   assert.equal((await call(`/api/games/${SET_GAME.id}/sets/${code}`)).status, 200, 'signed out too (a code is what a teacher hands out)');
-  const other = publish(official, '<!doctype html><title>t</title><p>x</p>', { source: 'seed', slug: 'not-a-code-game', title: 'X' });
+  const other = await publish(official, '<!doctype html><title>t</title><p>x</p>', { source: 'seed', slug: 'not-a-code-game', title: 'X' });
   assert.equal((await call(`/api/games/${other.id}/sets/${code}`, { user: kid })).status, 404, 'only set games');
   const play = fs.readFileSync(path.join(ROOT, 'public/js/play.js'), 'utf8');
   assert.match(play, /case 'brb:set-find': findSetForGame\(m\)/);

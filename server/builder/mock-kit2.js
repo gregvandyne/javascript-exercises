@@ -73,36 +73,36 @@ export async function buildKit2(ctx, m, pick, say, o = {}) {
   if (pick.wantsCreature) await say(ctx, `${NO_CREATURE}So ${who.name} is your hero${outfit && !col ? ', in a green cape' : ''}. `);
   else if (pick.missing && characterById(pick.missing)) await say(ctx, `${w.name} has no ${characterById(pick.missing).name}, so ${who.name} is your hero. `);
   await say(ctx, `Here's my plan for ${title} ${icon}: a 3D game in the ${w.name} world with ${who.name} as the hero${friend ? ` and a ${friend.name} who follows you` : ''}. ${starterFor(w.id) && starterFor(w.id).swim ? 'Swim along the reef, grab the coins, swim to the right answer and find the treasure.' : 'Hop along the path, grab the coins, jump to the right answer and reach the goal.'}${learnBit} Building it now…\n\n`);
-  tools.exec('set_game', { title, icon: pick.wantsCreature && theme ? theme.emoji : icon, description: w.description.slice(0, 300), category: a.learn && a.learn !== 'none' ? 'learning' : 'adventure', tags: ['3d', w.id, hero, ...(friend ? [friend.id] : [])], players: 1, cover, orientation: 'any' });
-  const r = tools.exec('write_game', { html, notes: `${o.replaces ? 'A new 3D game' : 'First version'}: ${title === w.name ? `the ${w.name} world` : `${title} in the ${w.name} world`}` });
+  await tools.exec('set_game', { title, icon: pick.wantsCreature && theme ? theme.emoji : icon, description: w.description.slice(0, 300), category: a.learn && a.learn !== 'none' ? 'learning' : 'adventure', tags: ['3d', w.id, hero, ...(friend ? [friend.id] : [])], players: 1, cover, orientation: 'any' });
+  const r = await tools.exec('write_game', { html, notes: `${o.replaces ? 'A new 3D game' : 'First version'}: ${title === w.name ? `the ${w.name} world` : `${title} in the ${w.name} world`}` });
   m.built = true; m.answers = { ...a, kind: 'oomba3d' };
   if (!r.ok) { await say(ctx, 'Hmm, the safety check found a problem. Ask me to fix it and I will!'); return; }
   if (ctx.state) ctx.state.kit2 = { world: w.id, hero, ...(friend ? { companion: friend.id } : {}) };
   await say(ctx, 'Your 3D game is ready! 🎉 Press Play in the preview and give it a go.');
-  tools.exec('test_notes', { checklist: CHECK });
-  tools.exec('ask_user', { question: 'What should we change next?', options: nextChips(html) });
+  await tools.exec('test_notes', { checklist: CHECK });
+  await tools.exec('ask_user', { question: 'What should we change next?', options: nextChips(html) });
 }
 
 /** A change to a Kit 2 game. pick: wantsKit2() for this message. */
 export async function followUpKit2(ctx, m, cur, pick, say) {
-  const { tools, text } = ctx, t = String(text).toLowerCase(), g = tools.game();
+  const { tools, text } = ctx, t = String(text).toLowerCase(), g = await tools.game();
   const k = kit2Of(cur.html) || {}, w = worldById(k.world);
   if (/\b(fix|repair)\b/.test(t) && cur.safety_status === 'fail') {
     await say(ctx, 'On it! 🛠️ I rebuilt the game without the part the safety check did not like.');
     const html = kit2Starter({ world: w ? w.id : pick.world, hero: k.hero, title: g.title });
-    const r = tools.exec('write_game', { html, notes: 'Fixed the safety check' });
-    if (r.ok) tools.exec('ask_user', { question: 'All fixed! What next?', options: nextChips(html) });
+    const r = await tools.exec('write_game', { html, notes: 'Fixed the safety check' });
+    if (r.ok) await tools.exec('ask_user', { question: 'All fixed! What next?', options: nextChips(html) });
     return;
   }
   if (asksForLive(text)) {
     await say(ctx, 'The 3D worlds can’t be played live with a class yet. Your game works great for one player! What should we change next?');
-    tools.exec('ask_user', { question: 'What next?', options: nextChips(cur.html) });
+    await tools.exec('ask_user', { question: 'What next?', options: nextChips(cur.html) });
     return;
   }
   if (/\b(ready|polish|finished|all done|it'?s done|publish|perfect|looks good)\b/.test(t)) {
     await say(ctx, 'Polish time! ✨ Here is a checklist of things to try in your game. Press Publish when you are happy with it!');
-    tools.exec('test_notes', { checklist: POLISH });
-    tools.exec('ask_user', { question: 'Anything else before you publish?', options: ['🚀 It is ready!', ...nextChips(cur.html).slice(0, 2)] });
+    await tools.exec('test_notes', { checklist: POLISH });
+    await tools.exec('ask_user', { question: 'Anything else before you publish?', options: ['🚀 It is ready!', ...nextChips(cur.html).slice(0, 2)] });
     return;
   }
   const changes = {}, said = [];
@@ -111,7 +111,7 @@ export async function followUpKit2(ctx, m, cur, pick, say) {
   if (pick.world && w && pick.world !== w.id) {
     const to = worldById(pick.world), hero = heroFor(to.id, pick.hero || k.hero);
     const next = k2Move(cur.html, to.id, hero);
-    if (next) { html = next; moved = true; said.push(`moved it to the ${to.name} world ${lookOf(to.id)[0]}`); tools.exec('set_game', { icon: lookOf(to.id)[0], tags: ['3d', to.id, hero] }); }
+    if (next) { html = next; moved = true; said.push(`moved it to the ${to.name} world ${lookOf(to.id)[0]}`); await tools.exec('set_game', { icon: lookOf(to.id)[0], tags: ['3d', to.id, hero] }); }
   }
   const world = moved ? pick.world : (w ? w.id : pick.world);
   const hero = heroFor(world, pick.hero || k.hero);
@@ -141,12 +141,12 @@ export async function followUpKit2(ctx, m, cur, pick, say) {
   const rename = String(text).match(/\b(?:call it|name it|rename it(?: to)?|title it)\s+["“']?([^"”'\n]{2,40})/i);
   if (rename) {
     const c = cleanText(rename[1].trim(), 40);
-    if (c.ok && c.value) { tools.exec('set_game', { title: c.value }); changes.title = c.value; said.push(`renamed it “${c.value}”`); }
+    if (c.ok && c.value) { await tools.exec('set_game', { title: c.value }); changes.title = c.value; said.push(`renamed it “${c.value}”`); }
   }
   if (!Object.keys(changes).length && !moved) {
-    if (said.length) { await say(ctx, `I ${said.join(' and ')}. What else should we change?`); tools.exec('ask_user', { question: 'What should we change?', options: nextChips(cur.html) }); return; }
+    if (said.length) { await say(ctx, `I ${said.join(' and ')}. What else should we change?`); await tools.exec('ask_user', { question: 'What should we change?', options: nextChips(cur.html) }); return; }
     await say(ctx, 'I can change the hero, the world, the sky, the weather and how long the way is. Try one of these, or tell me in your own words.');
-    tools.exec('ask_user', { question: 'What should we change?', options: [...nextChips(cur.html), 'Make it snow', 'Make it harder', '✨ Polish it'] });
+    await tools.exec('ask_user', { question: 'What should we change?', options: [...nextChips(cur.html), 'Make it snow', 'Make it harder', '✨ Polish it'] });
     return;
   }
   const notes = said.join(', ').replace(/\s*\p{Extended_Pictographic}️?/gu, '').replace(/^./, c => c.toUpperCase()).slice(0, 120);
@@ -155,16 +155,16 @@ export async function followUpKit2(ctx, m, cur, pick, say) {
   if (edits && edits.length) {
     // The page title follows a new game title (one more exact edit).
     if (changes.title) { const tt = /<title>[^<]*<\/title>/.exec(cur.html); if (tt && cur.html.split(tt[0]).length === 2) edits.push({ find: tt[0], replace: `<title>${String(changes.title).replace(/[<>&]/g, '')}</title>` }); }
-    r = tools.exec('edit_game', { edits, notes });
+    r = await tools.exec('edit_game', { edits, notes });
   } else {
     let out = apply(html, changes);
     if (changes.title) out = out.replace(/<title>[^<]*<\/title>/, () => `<title>${String(changes.title).replace(/[<>&]/g, '')}</title>`);
-    r = tools.exec('write_game', { html: out, notes });
+    r = await tools.exec('write_game', { html: out, notes });
   }
   if (!r.ok) { await say(ctx, 'Hmm, that change did not work. Try asking in a different way!'); return; }
   if (ctx.state) ctx.state.kit2 = { world, hero, ...(friend ? { companion: friend } : {}) };
   await say(ctx, `Done! I ${said.join(' and ')}. Press Play to try version ${r.version.number}.`);
-  tools.exec('test_notes', { checklist: ['Play a round and see the change', 'Check it is still fair and fun', 'Press Play again at the end'] });
-  tools.exec('ask_user', { question: 'What next?', options: nextChips(r.version.html || cur.html) });
+  await tools.exec('test_notes', { checklist: ['Play a round and see the change', 'Check it is still fair and fun', 'Press Play again at the end'] });
+  await tools.exec('ask_user', { question: 'What next?', options: nextChips(r.version.html || cur.html) });
 }
 export { isKit2Game };

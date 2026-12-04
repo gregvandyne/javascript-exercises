@@ -8,6 +8,8 @@ import * as S from './schools.js';
 import * as L from './lessons.js';
 import { canUseClass } from './homeroom.js';
 
+import { filterAsync } from '../db/each.js';
+
 /** What /live may preselect, carried to the Hub's layer as they were. */
 export const KEEP = Object.freeze(['game', 'mode', 'cl', 'step', 'starter', 'set']);
 /** /live's preselect as the Hub's ?live= value: its own query ("mode=board"), or '1' for none. */
@@ -29,11 +31,11 @@ export const hubLive = (classId, query = {}) => `/class/${encodeURIComponent(cla
  *          they are not on HOMEROOM_USERS; every teacher has it otherwise, plan or not: docs/decisions.md "The Hub is
  *          free for every teacher"; or a grown-up's family)
  */
-export function startFor(u, query = {}, { family = false } = {}) {
-  const teaching = S.classesOf(u.id, 'teacher');
-  const hubs = teaching.filter(c => canUseClass(u, c));
+export async function startFor(u, query = {}, { family = false } = {}) {
+  const teaching = await S.classesOf(u.id, 'teacher');
+  const hubs = await filterAsync(teaching, async c => await canUseClass(u, c));
   let want = typeof query.class === 'string' ? query.class : '';
-  if (!want && typeof query.cl === 'string') { const cl = L.getClassLesson(query.cl); if (cl) want = cl.class_id; }
+  if (!want && typeof query.cl === 'string') { const cl = await L.getClassLesson(query.cl); if (cl) want = cl.class_id; }
   const named = want ? hubs.find(c => c.id === want) : null;
   if (named) return { go: hubLive(named.id, query) };
   // (a class of theirs without a Hub, asked for by name: its setup page)

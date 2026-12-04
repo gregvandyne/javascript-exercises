@@ -68,7 +68,7 @@ const noKit = (text, where) => {
   for (const n of KIT_NAMES) assert.ok(!text.includes(n), `${where}: never names ${n}`);
 };
 const enumOf = tools => tools.find(t => t.name === 'start_from_template').input_schema.properties.template.enum;
-const user = name => auth.createUser({ username: name, password: 'secret1' });
+const user = async name => await auth.createUser({ username: name, password: 'secret1' });
 const streamCalls = () => requests.filter(x => x.body.stream);
 
 test('arcade off is the default, and the classroom prompt and tools name nothing of the kit', () => {
@@ -143,7 +143,7 @@ test('arcade on: planEngine and the setup steps as before (kit types, Kit 2, the
   } finally { config.arcade = false; }
 });
 
-test('live: unavailable for every new classroom game, with the reason in every language; an older kit game keeps it', () => {
+test('live: unavailable for every new classroom game, with the reason in every language; an older kit game keeps it', async () => {
   for (const id of plan.TYPE_IDS) {
     const p = plan.normalisePlan({ type: { from: 'pack', id } });
     const why = plan.liveNot(p); assert.ok(why, `${id} is not live`);
@@ -153,11 +153,11 @@ test('live: unavailable for every new classroom game, with the reason in every l
   assert.equal(plan.liveNotFor('quiz'), 'plain'); assert.equal(plan.liveNotFor('survey'), 'survey');
   for (const code of ['en', 'fr', 'he', 'ja', 'zh-Hant', 'en-GB']) assert.ok(tFor(code)('buildSetup.play.why.plain').length > 20, code);
   // the Studio's live line for a plain starter: off, with the reason; for an older kit game: "Make it live" still works
-  const u = user('FocusLive'), g = games.createGame(u.id, {}), t = tFor('en');
+  const u = await user('FocusLive'), g = await games.createGame(u.id, {}), t = tFor('en');
   const plain = { id: 1, html: loadTemplate('classquiz') };
-  const L = liveClassState(u, g, plain, t, {}); assert.equal(L.line, 'off'); assert.equal(L.why, tEn('buildSetup.play.why.plain'));
+  const L = await liveClassState(u, g, plain, t, {}); assert.equal(L.line, 'off'); assert.equal(L.why, tEn('buildSetup.play.why.plain'));
   config.arcade = true; const kitQuiz = { id: 2, html: loadTemplate('quiz') }; config.arcade = false;
-  const K = liveClassState(u, g, kitQuiz, t, {}); assert.equal(K.line, 'off'); assert.equal(K.why, '', 'an older kit game may still be made live');
+  const K = await liveClassState(u, g, kitQuiz, t, {}); assert.equal(K.line, 'off'); assert.equal(K.why, '', 'an older kit game may still be made live');
   // a lesson's line has no "Make it an arcade game"
   const lesson = { id: 3, html: loadTemplate('canvas') };
   const C = canvasLineState(lesson, t, {}); assert.equal(C.kind, 'activity'); assert.equal(C.button, ''); assert.equal(C.ask, '');
@@ -203,12 +203,12 @@ test('classroom look 2 (the Crossword look): every starter carries it, the marke
   const moved = T.withClassroomStyle(oldGame.replace('<title>Old</title>', '<title>Old</title>\n<!--CLASSROOM_STYLE-->'));
   assert.equal(T.classroomLook(moved), 2); assert.ok(!moved.includes('#F4F1E6')); assert.equal(moved.split('id="oomba-classroom-style"').length - 1, 1);
   assert.equal(T.withClassroomStyle(moved), moved, 'saving again changes nothing');
-  const u = user('FocusLook'), g = games.createGame(u.id, {});
+  const u = await user('FocusLook'), g = await games.createGame(u.id, {});
   const { toolbox } = await import('../../server/builder/tools.js');
-  const tb = toolbox({ user: u, gameId: g.id, emit() {}, state: {} });
+  const tb = await toolbox({ user: u, gameId: g.id, emit() {}, state: {} });
   const r = await tb.exec('write_game', { notes: 'A new quiz', html: '<title>Fractions</title>\n<!--CLASSROOM_STYLE-->\n<style>.b{gap:8px}</style>\n<main class="app"><header class="bar"><h1>Fractions</h1></header></main>\n<script>window.__brbTest = { state: () => ({}), start() {} };</script>' });
   assert.equal(r.ok, true, r.forModel);
-  const saved = games.getVersion(games.getGame(g.id).current_version_id).html;
+  const saved = (await games.getVersion((await games.getGame(g.id)).current_version_id)).html;
   assert.ok(saved.includes(block), 'write_game: the marker became the block'); assert.ok(!saved.includes('<!--CLASSROOM_STYLE-->'));
   // the prompt: the look, the screens, old games, never the kit or a font service
   const sys = P.SYSTEM_PROMPT_FOCUS;
@@ -219,7 +219,7 @@ test('classroom look 2 (the Crossword look): every starter carries it, the marke
 });
 
 test('a typed build with the arcade side off: the classroom prompt every round, no kit rules, a kit template is refused, a starter works', async () => {
-  const u = user('FocusMaker'), g = games.createGame(u.id, {});
+  const u = await user('FocusMaker'), g = await games.createGame(u.id, {});
   script.push(
     [{ type: 'text', text: 'Let us go! ' }, { type: 'tool_use', name: 'start_from_template', input: { template: 'runner', notes: 'x' } }],
     [{ type: 'tool_use', name: 'start_from_template', input: { template: 'classquiz', notes: 'Started a class quiz' } }],
@@ -238,27 +238,27 @@ test('a typed build with the arcade side off: the classroom prompt every round, 
   }
   const refused = JSON.stringify(calls[1].body.messages.at(-1));
   assert.match(refused, /Not available: the Builder makes classroom games now/);
-  const v = games.getVersion(games.getGame(g.id).current_version_id);
+  const v = await games.getVersion((await games.getGame(g.id)).current_version_id);
   assert.match(v.html, /<title>Class Quiz<\/title>/); assert.ok(!/oomba-kit/.test(v.html));
 });
 
 test('a game made on the kit before still opens and keeps its engine: its rules come with its own turns', async () => {
-  const u = user('FocusOldKit'), g = games.createGame(u.id, {});
+  const u = await user('FocusOldKit'), g = await games.createGame(u.id, {});
   config.arcade = true; const kitQuiz = loadTemplate('quiz'); config.arcade = false;
-  games.addVersion(g.id, kitQuiz, { notes: 'old', createdBy: u.id, safetyStatus: 'pass', safetyReport: {} });
+  await games.addVersion(g.id, kitQuiz, { notes: 'old', createdBy: u.id, safetyStatus: 'pass', safetyReport: {} });
   script.push([{ type: 'tool_use', name: 'edit_game', input: { edits: [{ find: "<title>", replace: '<title>' }], notes: 'same' } }], [{ type: 'text', text: 'Done.' }]);
   const before = streamCalls().length;
   await runTurn({ user: u, gameId: g.id, text: 'make the questions about space', emit: () => {} });
   const c = streamCalls()[before];
   assert.equal(c.body.system[0].text, P.SYSTEM_PROMPT_FOCUS, 'the classroom prefix');
   assert.ok(c.body.system.some(b => b.text === P.KIT_RULES), 'and the KIT RULES as a block of its own, for this game');
-  assert.match(games.getVersion(games.getGame(g.id).current_version_id).html, /oomba-kit/, 'still on the kit');
+  assert.match((await games.getVersion((await games.getGame(g.id)).current_version_id)).html, /oomba-kit/, 'still on the kit');
 });
 
 test('arcade on: a typed 3D request still gets the 3D rules and the arcade prompt', async () => {
   config.arcade = true;
   try {
-    const u = user('ArcadeMaker'), g = games.createGame(u.id, {});
+    const u = await user('ArcadeMaker'), g = await games.createGame(u.id, {});
     script.push([{ type: 'text', text: 'What kind of 3D world?' }]);
     const before = streamCalls().length;
     await runTurn({ user: u, gameId: g.id, text: 'a 3D world to explore with a castle', emit: () => {} });
@@ -272,10 +272,10 @@ test('the mock Builder (no API key) starts a classroom starter with the arcade s
   const key = config.anthropicKey; config.anthropicKey = '';
   try {
     for (const [text, title] of [['a quiz about planets', 'Class Quiz'], ['a memory game with science words', 'Memory Match'], ['a spelling game', 'Word Lab'], ['a running game with a fox', 'Class Quiz']]) {
-      const u = user(`Mock${title.replace(/\W/g, '')}${Math.random().toString(36).slice(2, 6)}`), g = games.createGame(u.id, {});
+      const u = await user(`Mock${title.replace(/\W/g, '')}${Math.random().toString(36).slice(2, 6)}`), g = await games.createGame(u.id, {});
       const r = await runTurn({ user: u, gameId: g.id, text, emit: () => {} });
       assert.equal(r.ok, true);
-      const v = games.getVersion(games.getGame(g.id).current_version_id);
+      const v = await games.getVersion((await games.getGame(g.id)).current_version_id);
       assert.ok(v, text); assert.ok(!/oomba-kit|oomba3d/.test(v.html), `${text}: no kit`); assert.match(v.html, /oomba-classroom-style/, text);
     }
   } finally { config.anthropicKey = key; }

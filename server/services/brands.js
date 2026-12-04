@@ -164,16 +164,16 @@ export async function copySchoolBrand(user, { classId = null } = {}) {
 
 // ---------------------------------------------------------------- a school's brand
 /** May this person set the school's brand? Whoever manages the school's other settings (its school admins). */
-export const canSetSchoolBrand = (user, school) => !!user && !!school && canManageSchool(user, school.id);
+export const canSetSchoolBrand = async (user, school) => !!user && !!school && (await canManageSchool(user, school.id));
 /** Save (input) or remove (input null) the school's brand, through updateSchool. -> the saved brand or null. */
 export async function saveSchoolBrand(user, schoolId, input) {
-  const school = getSchool(schoolId);
+  const school = await getSchool(schoolId);
   if (!school) throw new BrandError('notFound', 404);
-  if (!canSetSchoolBrand(user, school)) throw new BrandError('notAllowed', 403);
+  if (!(await canSetSchoolBrand(user, school))) throw new BrandError('notAllowed', 403);
   const current = schoolBrandOf(school);
   let brand = null, oldLogo = current ? current.logo : '';
   if (input) ({ brand, oldLogo } = await brandFromForm('s', school.id, input, current));
-  const r = updateSchool(user, school.id, { settings: { brand } });
+  const r = await updateSchool(user, school.id, { settings: { brand } });
   if (!r.ok) throw new BrandError(r.code);
   dropLogo('s', school.id, oldLogo);
   return brand;

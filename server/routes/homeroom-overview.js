@@ -22,8 +22,8 @@ const KIND_ICON = { lesson: '📄', game: '🎮', mine: '🛠️', reading: '�
 /** The Google Classroom status line (school staff while Classroom is on): linked course, roster last synced, grades last
  *  sent, and the class's Google Classroom page. '' when Classroom is off for this teacher. */
 async function gcLine(req, c) {
-  if (!GC.enabled() || !GC.mayConnect(req.user)) return '';
-  const t = req.t, f = req.fmt, lk = GC.linkOf(c.id), href = `/class/${c.id}/google-classroom`;
+  if (!GC.enabled() || !(await GC.mayConnect(req.user))) return '';
+  const t = req.t, f = req.fmt, lk = await GC.linkOf(c.id), href = `/class/${c.id}/google-classroom`;
   if (!lk) return html`<p class="hv-gc off" id="hv-gc"><b>${ico('🎓', { size: 18 })} ${t('gclassroom.title')}</b> <span>${t('homeroom.overview.gcNotLinked')}</span> <a href="${href}">${t('homeroom.overview.gcLink')}</a></p>`;
   const sent = ((await qa.get("SELECT MAX(grades_at) at FROM gc_posts WHERE class_id=? AND course_id=? AND kind='assignment'", c.id, lk.course_id)) || {}).at || null;
   const bits = [t('homeroom.overview.gcLinked', { course: lk.course_name || '' }),
@@ -56,7 +56,7 @@ const TREND = { up: ['↗', 'improving'], steady: ['→', 'steady'], support: ['
 
 /** The overview panel for the Progress page, or '' for anyone Homeroom does not let into this class. */
 export async function classroomOverview(req, c) {
-  if (!H.canUseClass(req.user, c)) return '';
+  if (!(await H.canUseClass(req.user, c))) return '';
   const t = req.t, ov = await OV.overview(c, { locale: req.locale });
   const s = ov.summary;
   const gradeLabel = g => t(g === 'none' ? 'homeroom.overview.notGraded' : `homeroom.overview.gradedBy.${g}`);

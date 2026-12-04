@@ -29,25 +29,25 @@ test('paste typed questions: blocks, a * marks the right answer, numbering dropp
   ]);
 });
 
-test('sets take any subject at any level: long questions, 100 items, every time from 5 s to 2 min', () => {
-  const t = createUser({ username: 'QuizTeacher1', password: 'a-long-password-1', accountType: 'grownup' });
+test('sets take any subject at any level: long questions, 100 items, every time from 5 s to 2 min', async () => {
+  const t = await createUser({ username: 'QuizTeacher1', password: 'a-long-password-1', accountType: 'grownup' });
   const long = 'In the passage, the author argues that industrialisation changed family life. '.repeat(3).slice(0, 300);
   const items = Array.from({ length: 100 }, (_, i) => ({ q: `${long.slice(0, 280)} ${i}`, choices: ['A much longer answer that a high-school class might need to read carefully', 'B', 'C', 'D'], answer: i % 4, secs: SECS[i % SECS.length] }));
-  const r = SETS.createSet(t, { title: 'Year 11 history', items });
+  const r = await SETS.createSet(t, { title: 'Year 11 history', items });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(SETS.itemsOf(r.set).length, 100);
-  assert.equal(SETS.createSet(t, { title: 'Too many', items: [...items, items[0]] }).code, 'items');
-  assert.equal(SETS.createSet(t, { title: 'Odd time', items: [{ q: 'x?', choices: ['a', 'b'], answer: 0, secs: 7 }] }).ok, true, 'an odd time becomes 20 s');
+  assert.equal((await SETS.createSet(t, { title: 'Too many', items: [...items, items[0]] })).code, 'items');
+  assert.equal((await SETS.createSet(t, { title: 'Odd time', items: [{ q: 'x?', choices: ['a', 'b'], answer: 0, secs: 7 }] })).ok, true, 'an odd time becomes 20 s');
 });
 
-test('a copy of a set is the copier\'s own, not shared', () => {
-  const a = createUser({ username: 'QuizTeacher2', password: 'a-long-password-1', accountType: 'grownup' });
-  const b = createUser({ username: 'QuizTeacher3', password: 'a-long-password-1', accountType: 'grownup' });
-  const set = SETS.createSet(a, { title: 'Mine', items: [{ q: 'Q?', choices: ['a', 'b'], answer: 1, secs: 10 }] }).set;
-  const c = SETS.copySet(a, set.id);
+test('a copy of a set is the copier\'s own, not shared', async () => {
+  const a = await createUser({ username: 'QuizTeacher2', password: 'a-long-password-1', accountType: 'grownup' });
+  const b = await createUser({ username: 'QuizTeacher3', password: 'a-long-password-1', accountType: 'grownup' });
+  const set = (await SETS.createSet(a, { title: 'Mine', items: [{ q: 'Q?', choices: ['a', 'b'], answer: 1, secs: 10 }] })).set;
+  const c = await SETS.copySet(a, set.id);
   assert.equal(c.ok, true); assert.notEqual(c.set.id, set.id); assert.equal(c.set.owner_id, a.id); assert.equal(c.set.shared, 0);
   assert.deepEqual(SETS.itemsOf(c.set), SETS.itemsOf(set));
-  assert.equal(SETS.copySet(b, set.id).code, 'notFound', 'not a set they may use');
+  assert.equal((await SETS.copySet(b, set.id)).code, 'notFound', 'not a set they may use');
 });
 
 test('AI drafts: questions at the asked level, the right answer placed and kept, true/false in order, sizes clipped', async () => {

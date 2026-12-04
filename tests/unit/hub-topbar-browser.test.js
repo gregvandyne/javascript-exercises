@@ -13,7 +13,7 @@ import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.liveClassroom = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -32,34 +32,36 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HUB_SHOTS || '';
 
-const boss = createUser({ username: 'HtbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Top Bar Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HtbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Top Bar Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9 Sunflowers', teacherId: teacher.id }).class;
-S.createClass(boss, oak.id, { name: 'Room 10', teacherId: teacher.id });
-const kids = ['Ada', 'Ben', 'Cleo', 'Dev'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9 Sunflowers', teacherId: teacher.id })).class;
+await S.createClass(boss, oak.id, { name: 'Room 10', teacherId: teacher.id });
+const kids = await Promise.all(
+  ['Ada', 'Ben', 'Cleo', 'Dev'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 {
-  const g = games.createGame(official.id, { title: 'Would You Rather Live' });
-  const v = games.addVersion(g.id, fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
+  const g = await games.createGame(official.id, { title: 'Would You Rather Live' });
+  const v = await games.addVersion(g.id, fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
 }
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 /** Today's plan, started (the plan pill: Now, the part, its clock, Next); a live game for the class, hosted by the
  *  teacher, with the class on their desks (the pill: "Live: Would You Rather Live 0 joined of 4 in the Hub"). */
-function setUp() {
-  const plan = HP.startingPlan(teacher, cls, { topic: 'Fractions and decimals on the number line' }).plan;
-  assert.ok(HP.usePlan(teacher, cls, plan).ok, 'plan used');
-  assert.ok(HP.runAction(teacher, cls, 'start').ok, 'plan started');
-  const r = LS.createSession(teacher, { mode: 'wyr', audience: 'class', classId: cls.id });
+async function setUp() {
+  const plan = (await HP.startingPlan(teacher, cls, { topic: 'Fractions and decimals on the number line' })).plan;
+  assert.ok((await HP.usePlan(teacher, cls, plan)).ok, 'plan used');
+  assert.ok((await HP.runAction(teacher, cls, 'start')).ok, 'plan started');
+  const r = await LS.createSession(teacher, { mode: 'wyr', audience: 'class', classId: cls.id });
   assert.ok(r.ok !== false, `live game: ${r.code}`);
 }
 // the class on their desks (the desk's poll says so; it counts for 25 s)
-const onDesks = () => { for (const k of kids) LG.deskView(cls, k); };
+const onDesks = async () => { for (const k of kids) await LG.deskView(cls, k); };
 
 let server, BASE;
 test.before(async () => {
@@ -67,15 +69,15 @@ test.before(async () => {
   try { browser = await launch(); } catch { skip = 'needs Chromium'; return; }
   server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
-  setUp();
+  await setUp();
 });
-test.after(async () => { for (const s of LS.openSessions()) LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
+test.after(async () => { for (const s of LS.openSessions()) await LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
 async function hub(viewport, { chat = true, up = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
-  onDesks();
+  await onDesks();
   await page.goto(`${BASE}/class/${cls.id}/hub`);
   await page.waitForSelector(up ? '#hr-plan .hr-pp-run.up' : '#hr-plan .hr-pp-run');
   await page.waitForSelector('#hr-lgpill', { timeout: 15000 });
@@ -142,10 +144,10 @@ for (const [w, h] of [[1440, 716], [1280, 720], [1024, 768]]) {
 test('Time\'s up (the plan pill in yellow, no clock), the chat open, 1280 and 1024: one row, no button over another', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   // the running part started 12 minutes ago (as if class had gone on): written where the server keeps it
-  const r = q.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', cls.id), p = JSON.parse(r.day_plan);
+  const r = await qa.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', cls.id), p = JSON.parse(r.day_plan);
   const keep = r.day_plan, shift = 12 * 60e3 - (Date.now() - p.run.partAt);
   p.run.partAt -= shift; p.run.startedAt -= shift; p.usedAt -= shift;
-  q.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', JSON.stringify(p), cls.id);
+  await qa.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', JSON.stringify(p), cls.id);
   try {
     for (const [w, h] of [[1280, 720], [1024, 768]]) {
       const { ctx, page, errors } = await hub({ width: w, height: h }, { up: true });
@@ -155,7 +157,7 @@ test('Time\'s up (the plan pill in yellow, no clock), the chat open, 1280 and 10
       assert.deepEqual(errors, []);
       await ctx.close();
     }
-  } finally { q.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', keep, cls.id); }
+  } finally { await qa.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', keep, cls.id); }
 });
 
 test('without the chat, 1024 to 1920: one row', { timeout: 200000 }, async t => {

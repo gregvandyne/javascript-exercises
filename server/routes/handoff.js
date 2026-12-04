@@ -72,7 +72,7 @@ router.get('/auth/handoff', async (req, res, next) => {
   D.setNonceCookie(res, entry.k, '', 0);
   if (entry.sessionId) {
     // Ended, signed out everywhere or banned since step 3: refused. The full rules (idle, at most) run on the next request.
-    const s = await qa.get('SELECT * FROM sessions WHERE id=?', entry.sessionId); const u = s && getUser(s.user_id);
+    const s = await qa.get('SELECT * FROM sessions WHERE id=?', entry.sessionId); const u = s && (await getUser(s.user_id));
     if (!s || s.user_id !== entry.userId || s.expires_at <= now() || !u || u.banned) return refuse('session ended');
     if (!req.user || req.user.is_guest) {   // someone signed in here meanwhile keeps their sign-in
       if (req.sessionId !== s.id) attachSession(res, s.id, s.expires_at);

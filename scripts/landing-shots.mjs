@@ -48,7 +48,7 @@ async function main() {
   const R = ROOT + '/';
   const { config } = await import(R + 'server/config.js');
   config.anthropicKey = '';
-  const { q } = await import(R + 'server/db.js');
+  const { q, qa } = await import(R + 'server/db.js');
   const { createUser, getUser, startSession } = await import(R + 'server/auth.js');
   const S = await import(R + 'server/services/schools.js');
   const G = await import(R + 'server/services/games.js');
@@ -63,56 +63,56 @@ async function main() {
 
   const { importGame } = await import(R + 'scripts/import-game.js');
   const { seedOfficial } = await import(R + 'scripts/seed.js');
-  const official = seedOfficial();
+  const official = await seedOfficial();
   const SLUGS = ['brain-board', 'crossword', 'typing-zoo', 'atlas-quest', 'atlas-quest-live', 'mistake-hunt', 'word-hunt', 'doodle-hoot', 'sudoku', 'arithmetic-lab', 'algebra-builder', 'would-you-rather-live', 'popcorn-hush', 'castle-clash', 'word-peek', 'flashcards'];
-  for (const s of SLUGS) if (!G.getGameBySlug(s) && fs.existsSync(`${R}seed-games/${s}.html`)) importGame(`${R}seed-games/${s}.html`, `${R}seed-games/${s}.json`, official.id);
-  const gid = s => G.getGameBySlug(s).id;
+  for (const s of SLUGS) if (!(await G.getGameBySlug(s)) && fs.existsSync(`${R}seed-games/${s}.html`)) await importGame(`${R}seed-games/${s}.html`, `${R}seed-games/${s}.json`, official.id);
+  const gid = async s => (await G.getGameBySlug(s)).id;
 
   // Made-up people only.
-  const boss = createUser({ username: 'DemoAdmin', password: 'demo-secret-123', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Willow Creek Demo School' }).school;
-  const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Lark', role: 'teacher' }).user.id);
-  q.run("UPDATE users SET display_name='Ms. Lark', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
-  TOOLS.givePlan(T.id);
+  const boss = await createUser({ username: 'DemoAdmin', password: 'demo-secret-123', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Willow Creek Demo School' })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Lark', role: 'teacher' })).user.id);
+  await qa.run("UPDATE users SET display_name='Ms. Lark', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
+  await TOOLS.givePlan(T.id);
   config.homeroomUsers = [T.username.toLowerCase()];
   config.manipulativesUsers.push(T.username.toLowerCase());
-  const cls = S.createClass(boss, school.id, { name: 'Room 12 · Grade 3', grade: '3', teacherId: T.id }).class;
+  const cls = (await S.createClass(boss, school.id, { name: 'Room 12 · Grade 3', grade: '3', teacherId: T.id })).class;
   const NAMES = ['Ada M.', 'Ben T.', 'Cleo R.', 'Dev P.', 'Eli S.', 'Fay W.', 'Gus L.', 'Hana K.', 'Ivo N.', 'Juno B.', 'Kai F.', 'Lena O.', 'Milo D.', 'Nia G.', 'Omar V.', 'Pia H.'];
-  const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, school.id, { rosterName: n, grade: '3' }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
+  const kids = await Promise.all(NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: n, grade: '3' })).user.id); await S.addToClass(boss, cls.id, u.id); return getUser(u.id); }));
 
   // ---- the class's board: tables of four, groups, notes in the teacher's area, live class, two handouts, a day plan,
   // students at work and two hands up.
-  H.saveSeats(T, cls, { preset: 'pods', seats: {} });
-  const groups = H.roomOf(cls.id).groups;
+  await H.saveSeats(T, cls, { preset: 'pods', seats: {} });
+  const groups = (await H.roomOf(cls.id)).groups;
   const members = {}; kids.forEach((k, i) => { members[k.id] = groups[i % groups.length].id || `g${(i % 3) + 1}`; });
-  H.saveGroups(T, cls, { groups, members });
-  H.saveArea(T, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up: what is 3/4 of 12?', x: 0.04, y: 0.12, by: 't' }, { id: 'n2', text: 'Today: fractions on a number line', x: 0.3, y: 0.12, by: 't' }], texts: [], strokes: [] }, shapes: [] });
-  H.setLive(T, cls, 'start');
-  const ho1 = HO.handOut(T, cls, { gameId: gid('arithmetic-lab'), to: { kind: 'all' }, instructions: 'Work the first three problems, then check with a partner.' });
-  HO.handOut(T, cls, { gameId: gid('crossword'), to: { kind: 'all' } });
+  await H.saveGroups(T, cls, { groups, members });
+  await H.saveArea(T, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up: what is 3/4 of 12?', x: 0.04, y: 0.12, by: 't' }, { id: 'n2', text: 'Today: fractions on a number line', x: 0.3, y: 0.12, by: 't' }], texts: [], strokes: [] }, shapes: [] });
+  await H.setLive(T, cls, 'start');
+  const ho1 = await HO.handOut(T, cls, { gameId: (await gid('arithmetic-lab')), to: { kind: 'all' }, instructions: 'Work the first three problems, then check with a partner.' });
+  await HO.handOut(T, cls, { gameId: (await gid('crossword')), to: { kind: 'all' } });
   const raw = { name: 'Fractions day', topic: 'fractions', parts: [
     { kind: 'slides', minutes: 8, title: 'Fractions on a number line' },
-    { kind: 'work', minutes: 20, title: 'Practice', pick: { gameId: gid('arithmetic-lab') } },
+    { kind: 'work', minutes: 20, title: 'Practice', pick: { gameId: (await gid('arithmetic-lab')) } },
     { kind: 'break', minutes: 3, title: 'Stretch and wiggle' },
     { kind: 'exit', minutes: 5, title: 'Exit check' }] };
   try {
-    const cp = HP.cleanPlan(T, cls, raw);
-    HP.usePlan(T, cls, cp.plan || cp);
-    HP.runAction(T, cls, 'start');
+    const cp = await HP.cleanPlan(T, cls, raw);
+    await HP.usePlan(T, cls, cp.plan || cp);
+    await HP.runAction(T, cls, 'start');
   } catch (e) { console.log('  (the day plan was not set up:', e.message, ')'); }
-  kids.forEach((k, i) => {
-    if (i === 3 || i === 9) return;   // two students not here yet
-    try { HV.pulse(k, cls, { where: i % 4 === 0 ? 'desk' : 'game', on: ho1.classLesson && ho1.classLesson.id, idle: (i * 7) % 40 }); } catch { /* a pulse the service refuses is just not shown */ }
-  });
-  try { HV.raiseHand(kids[2], cls, 'question'); HV.raiseHand(kids[6], cls, 'help'); } catch { /* no hands */ }
+  for (const [i, k] of kids.entries()) {
+    if (i === 3 || i === 9) continue;   // two students not here yet
+    try { await HV.pulse(k, cls, { where: i % 4 === 0 ? 'desk' : 'game', on: ho1.classLesson && ho1.classLesson.id, idle: (i * 7) % 40 }); } catch { /* a pulse the service refuses is just not shown */ }
+  }
+  try { await HV.raiseHand(kids[2], cls, 'question'); await HV.raiseHand(kids[6], cls, 'help'); } catch { /* no hands */ }
 
   // A second class for the chat (its own board, so the first one's live state stays as it is).
-  const cls2 = S.createClass(boss, school.id, { name: 'Room 14 · Grade 4', grade: '4', teacherId: T.id }).class;
+  const cls2 = (await S.createClass(boss, school.id, { name: 'Room 14 · Grade 4', grade: '4', teacherId: T.id })).class;
   kids.forEach(k => S.addToClass(boss, cls2.id, k.id));
-  H.saveSeats(T, cls2, { preset: 'pods', seats: {} });
-  H.saveGroups(T, cls2, { groups, members });
+  await H.saveSeats(T, cls2, { preset: 'pods', seats: {} });
+  await H.saveGroups(T, cls2, { groups, members });
 
-  const ws = F.createWorksheet(T, { title: 'Area and angles', grade: '4', items: [
+  const ws = await F.createWorksheet(T, { title: 'Area and angles', grade: '4', items: [
     { kind: 'rectangle', gen: 'rectangle', seed: 41 }, { kind: 'compositeShape', gen: 'compositeShape', seed: 7 },
     { kind: 'protractor', gen: 'protractor', seed: 12 }, { kind: 'barGraph', gen: 'barGraph', seed: 5 }] });
 
@@ -137,8 +137,8 @@ async function main() {
   const server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r));
   attachUpgrades(server, [classLive.route, manipSocket.route]);
   const BASE = `http://127.0.0.1:${server.address().port}`;
-  const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-  const [cn, cv] = cookieOf(T.id).split('=');
+  const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+  const [cn, cv] = (await cookieOf(T.id)).split('=');
 
   const { chromium } = await import('playwright');
   const { launchOptions } = await import(R + 'scripts/chromium.js');

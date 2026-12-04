@@ -32,14 +32,14 @@ import { limitsText, onSale, planName } from './family.js';
 import { ico } from '../views/icon.js';
 
 export const router = Router();
-const on = (req, res, next) => (F.familiesOn(req) ? next() : notFound(req, res));
+const on = async (req, res, next) => (F.familiesOn(req) ? next() : await notFound(req, res));
 
 /** Who is looking: 'out' (signed out) | 'grownup' | 'staff' (school staff, the platform admin) | 'kid' (own account,
  *  guest, school account). */
-export function viewerOf(u) {
+export async function viewerOf(u) {
   if (!u) return 'out';
   if (auth.isGrownup(u)) return 'grownup';
-  if (!u.is_guest && (SC.isSchoolStaff(u) || SC.isPlatformAdmin(u))) return 'staff';
+  if (!u.is_guest && ((await SC.isSchoolStaff(u)) || SC.isPlatformAdmin(u))) return 'staff';
   return 'kid';
 }
 /** The schools this account is the school admin of (active, not archived), oldest first. */
@@ -50,20 +50,20 @@ const adminSchools = async u => (u && !u.is_guest ? await qa.all(`SELECT s.* FRO
 async function schoolTarget(req) {
   const u = req.user;
   const mine = (await adminSchools(u))[0];
-  if (mine && SC.canManageSchool(u, mine.id)) return { href: `/school/${encodeURIComponent(mine.slug)}?tab=billing`, school: mine };
+  if (mine && (await SC.canManageSchool(u, mine.id))) return { href: `/school/${encodeURIComponent(mine.slug)}?tab=billing`, school: mine };
   if (u && SC.isPlatformAdmin(u)) return { href: '/admin/billing', school: null };
   return { href: '/plans/schools', school: null };
 }
 /** The plan this viewer has now (for the "Your plan" mark): 'free' | 'basic' | 'family' | 'school' | null (nothing is
  *  marked: signed out, and children in a class, who are never shown plans side by side). */
-function currentPlan(req, who) {
+async function currentPlan(req, who) {
   const u = req.user;
   if (who === 'out') return null;
-  if (who === 'grownup') { const fam = F.familyOfOwner(u.id); const p = fam ? F.familyPlan(fam.id) : null; return p && p.entitled ? p.plan : 'free'; }
+  if (who === 'grownup') { const fam = await F.familyOfOwner(u.id); const p = fam ? await F.familyPlan(fam.id) : null; return p && p.entitled ? p.plan : 'free'; }
   if (who === 'staff') return null;
-  if (u.is_guest || SC.inAnySchool(u)) return null;
-  const fid = familyOf(u.id);
-  return fid ? F.familyPlan(fid).plan || 'free' : 'free';
+  if (u.is_guest || (await SC.inAnySchool(u))) return null;
+  const fid = await familyOf(u.id);
+  return fid ? (await F.familyPlan(fid)).plan || 'free' : 'free';
 }
 
 /** An amount in cents for words(): formatted in the sentence's own language (see words). */
@@ -81,18 +81,18 @@ function words(t, f) {
 
 router.get('/plans', on, async (req, res) => {
   const t = req.t, f = req.fmt, u = req.user, { T, TH } = words(t, f);
-  const who = viewerOf(u);
+  const who = await viewerOf(u);
   const interval = req.query.interval === 'year' ? 'year' : 'month';
   const all = await C.planPrices();
   // Basic and Family are on sale nowhere without the "Family" payment method configuration (C.familyPrices's rule):
   // their cards then say "Price coming soon", like a missing price.
   const prices = all && (config.stripePmcFamily ? all : { ...all, basic: null, family: null });
-  const mine = currentPlan(req, who);
+  const mine = await currentPlan(req, who);
   // Can this viewer buy Basic / Family here and now? (Kids and staff never buy; their buttons only explain.)
   const buyer = who === 'out' || who === 'grownup';
   const notOnSale = buyer && (!onSale(u) || !config.stripePmcFamily);
   // A plan the platform admin gave (no Stripe customer): it is changed by writing to us, not in Manage billing.
-  const granted = who === 'grownup' && (mine === 'basic' || mine === 'family') && F.familyPlan(F.familyOfOwner(u.id).id).via === 'grant';
+  const granted = who === 'grownup' && (mine === 'basic' || mine === 'family') && (await F.familyPlan((await F.familyOfOwner(u.id)).id)).via === 'grant';
   const email = config.contactEmail || 'greg@oomba.ai';
   const school = await schoolTarget(req);
   const schoolPlan = school.school ? (await SB.schoolBilling(school.school)).plan : null;
@@ -126,7 +126,7 @@ router.get('/plans', on, async (req, res) => {
   const lim = { basic: B.planLimits('basic'), family: B.planLimits('family') };
   const tv = { days: config.teacherTrialDays, daily: f.int(config.teacherDailyMessages) };
   const teacherPrice = all && all.teacher ? all.teacher.year.unitAmount : null;
-  const teacherOn = who === 'staff' && !!u && TP.teacherPlan(u.id).entitled;
+  const teacherOn = who === 'staff' && !!u && (await TP.teacherPlan(u.id)).entitled;
   const teacherBtn = teacherOn ? html`<a class="btn btn-block" href="/me/settings#teacher-plan">${T('plans.teacher.manage')}</a>`
     : html`<a class="btn btn-block ${who === 'out' || who === 'staff' ? 'btn-primary' : ''}" href="/trial">${T('plans.teacher.start')}</a>`;
   const items = list => html`<ul class="plan-list">${list.map(s => html`<li><span class="tick" aria-hidden="true">✓</span><span>${s}</span></li>`)}</ul>`;
@@ -179,7 +179,7 @@ router.get('/plans', on, async (req, res) => {
       <p class="small">${T('plans.fine.tax')}</p>
       <p class="small" style="margin-bottom:0">${TH('plans.fine.legal')}</p></section>
   </div>`;
-  page(req, res, { title: t('plans.title'), active: 'plans', description: t('plans.description'), body, seo: { index: config.billingPublic, path: '/plans', image: '/og/plans.jpg', imageAlt: t('plans.title') } });
+  await page(req, res, { title: t('plans.title'), active: 'plans', description: t('plans.description'), body, seo: { index: config.billingPublic, path: '/plans', image: '/og/plans.jpg', imageAlt: t('plans.title') } });
 });
 
 /** The seat calculator's numbers: teachers as asked (1 to SEAT_CALC_MAX; null when none or not a number), the seats a
@@ -230,7 +230,7 @@ router.get('/plans/schools', on, async (req, res) => {
       ${target.school ? html`<p style="margin-bottom:0"><a class="btn btn-primary" href="${target.href}">${T('plans.schools.toBilling')}</a></p>` : ''}</section>
     <section class="panel" id="contact"><h2>${T('plans.schools.contact.h')}</h2><p style="margin-bottom:0">${TH('plans.schools.contact.p1', { email: mail })}</p></section>
     <p class="small">${tHtml(t, 'school.billing.legal')}</p></div>`;
-  page(req, res, { title: t('plans.schools.title'), back: '/plans', backLabel: t('plans.title'), active: 'plans', description: t('plans.schools.description'), body, seo: { index: config.billingPublic, path: '/plans/schools', image: '/og/plans.jpg', imageAlt: t('plans.schools.title') } });
+  await page(req, res, { title: t('plans.schools.title'), back: '/plans', backLabel: t('plans.title'), active: 'plans', description: t('plans.schools.description'), body, seo: { index: config.billingPublic, path: '/plans/schools', image: '/og/plans.jpg', imageAlt: t('plans.schools.title') } });
 });
 
 /** "Send this to my admin": one printable page (the print stylesheet hides the menus) with the seat price, the total
@@ -262,5 +262,5 @@ router.get('/plans/schools/print', on, async (req, res) => {
       <ol class="steps"><li>${TH('plans.schools.print.li1', { url: html`<bdi dir="ltr"><b>${host}/teachers</b></bdi>` })}</li><li>${T('plans.schools.how.li2day')}</li><li>${T('plans.schools.how.li3')}</li></ol>
       <p style="margin-bottom:0">${TH('plans.schools.print.contact', { email: html`<bdi dir="ltr">${email}</bdi>` })}</p></section>
   </div>`;
-  page(req, res, { title: t('plans.schools.print.title'), back: '/plans/schools', backLabel: t('plans.schools.title'), active: 'plans', description: t('plans.schools.description'), body, bodyClass: 'printpage', scripts: ['/js/print.js'], seo: { index: false, path: '/plans/schools/print' } });
+  await page(req, res, { title: t('plans.schools.print.title'), back: '/plans/schools', backLabel: t('plans.schools.title'), active: 'plans', description: t('plans.schools.description'), body, bodyClass: 'printpage', scripts: ['/js/print.js'], seo: { index: false, path: '/plans/schools/print' } });
 });

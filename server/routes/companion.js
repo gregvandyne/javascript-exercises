@@ -50,18 +50,18 @@ const fail = (req, res, r) => res.status(STATUS[r.code] || 400).json({ error: re
 /** Only for Teacher plan staff: anyone else gets a 404 before anything is read. */
 /** The conversation as the page shows it: a point's card with the student's and the class's names and the reason's
  *  word filled in here, for the teacher's own page only (services/companion.js dress). */
-const shown = (req, chat) => CO.dress(req.user, chat, req.t);
-const may = (req, res, next) => (req.user && CO.companionFor(req.user) ? next() : res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' }));
+const shown = async (req, chat) => await CO.dress(req.user, chat, req.t);
+const may = async (req, res, next) => (req.user && (await CO.companionFor(req.user)) ? next() : res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' }));
 
-router.get('/api/companion/chat', may, (req, res) => { const r = CO.current(req.user, { peek: req.query.peek === '1' }); return r.ok ? res.json({ ...r, chat: shown(req, r.chat), mic: sttEnabled(), live: liveEnabled(), ...(liveEnabled() ? { rate: RATE[config.sttProvider], maxMs: config.sttMaxSeconds * 1000 } : {}) }) : fail(req, res, r); });
-router.post('/api/companion/chat', may, rateLimit('companion-ai', 120, 3600e3), (req, res) => {
+router.get('/api/companion/chat', may, async (req, res) => { const r = await CO.current(req.user, { peek: req.query.peek === '1' }); return r.ok ? res.json({ ...r, chat: await shown(req, r.chat), mic: sttEnabled(), live: liveEnabled(), ...(liveEnabled() ? { rate: RATE[config.sttProvider], maxMs: config.sttMaxSeconds * 1000 } : {}) }) : fail(req, res, r); });
+router.post('/api/companion/chat', may, rateLimit('companion-ai', 120, 3600e3), async (req, res) => {
   const b = body(req);
-  const r = CO.send(req.user, { text: b.text, page: b.page, board: b.board && typeof b.board === 'object' ? b.board : null, quote: typeof b.quote === 'string' ? b.quote : null, file: typeof b.file === 'string' ? b.file : null, lang: req.locale || 'en', retry: typeof b.retry === 'string' ? b.retry : null, book: typeof b.book === 'string' ? b.book.slice(0, 64) : null, answers: typeof b.answers === 'string' ? b.answers.slice(0, 40) : null });
-  return r.ok ? res.json({ ok: true, chat: shown(req, r.chat) }) : fail(req, res, r);
+  const r = await CO.send(req.user, { text: b.text, page: b.page, board: b.board && typeof b.board === 'object' ? b.board : null, quote: typeof b.quote === 'string' ? b.quote : null, file: typeof b.file === 'string' ? b.file : null, lang: req.locale || 'en', retry: typeof b.retry === 'string' ? b.retry : null, book: typeof b.book === 'string' ? b.book.slice(0, 64) : null, answers: typeof b.answers === 'string' ? b.answers.slice(0, 40) : null });
+  return r.ok ? res.json({ ok: true, chat: await shown(req, r.chat) }) : fail(req, res, r);
 });
-router.post('/api/companion/chat/undo', may, rateLimit('companion-act', 300, 3600e3), (req, res) => {
-  const r = CO.undo(req.user, body(req).turnId);
-  return r.ok ? res.json({ ok: true, chat: shown(req, r.chat), kept: r.kept }) : fail(req, res, r);
+router.post('/api/companion/chat/undo', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => {
+  const r = await CO.undo(req.user, body(req).turnId);
+  return r.ok ? res.json({ ok: true, chat: await shown(req, r.chat), kept: r.kept }) : fail(req, res, r);
 });
 router.post('/api/companion/chat/act', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => {
   const b = body(req);
@@ -69,45 +69,45 @@ router.post('/api/companion/chat/act', may, rateLimit('companion-act', 300, 3600
   // (a follow-up's note to the class is the teacher's own words: up to its 300 characters; an action card's typed
   // words, the new students' names of Add students, up to 2000: never sent to the AI)
   const r = await CO.act(req.user, b.turnId, String(b.act || ''), v.slice(0, b.act === 'followNote' ? 300 : b.act === 'actionDo' || b.act === 'assign' ? 12000 : 64), req.locale || 'en');
-  return r.ok ? res.json({ ok: true, ...(r.chat ? { chat: shown(req, r.chat) } : {}), ...(r.handoff ? { handoff: r.handoff } : {}), ...(r.href ? { href: r.href } : {}), ...(r.text ? { text: r.text } : {}), ...(r.answers ? { answers: r.answers } : {}), ...('plan' in r ? { plan: r.plan, classId: r.classId } : {}), ...(r.toast ? { toast: r.toast } : {}), ...(r.preview ? { preview: r.preview } : {}) }) : fail(req, res, r);
+  return r.ok ? res.json({ ok: true, ...(r.chat ? { chat: await shown(req, r.chat) } : {}), ...(r.handoff ? { handoff: r.handoff } : {}), ...(r.href ? { href: r.href } : {}), ...(r.text ? { text: r.text } : {}), ...(r.answers ? { answers: r.answers } : {}), ...('plan' in r ? { plan: r.plan, classId: r.classId } : {}), ...(r.toast ? { toast: r.toast } : {}), ...(r.preview ? { preview: r.preview } : {}) }) : fail(req, res, r);
 });
 // The Assign card's roster (services/companion-assign.js targetsOf): one class's groups (id, name, color, count, member
 // ids) and students (id, the name the teacher sees), for the teacher's own page only, never the AI. Staff who manage
 // the class only (anyone else: 404), with the class APIs' own limit.
-router.get('/api/companion/assign-targets/:classId', may, rateLimit('homeroom-state', 3000, 3600e3), (req, res) => {
-  const r = CA.targetsOf(req.user, req.params.classId, req.t);
+router.get('/api/companion/assign-targets/:classId', may, rateLimit('homeroom-state', 3000, 3600e3), async (req, res) => {
+  const r = await CA.targetsOf(req.user, req.params.classId, req.t);
   if (!r.ok) return res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });
   res.set('Cache-Control', 'no-store');
   return res.json({ ok: true, classId: r.classId, className: r.className, gc: r.gc, groups: r.groups, students: r.students });
 });
 // Open in Hub's class menu on a page with no class of its own: the classes whose Hub this teacher runs ({ id, name }).
-router.get('/api/companion/hub-classes', may, rateLimit('homeroom-state', 3000, 3600e3), (req, res) => {
+router.get('/api/companion/hub-classes', may, rateLimit('homeroom-state', 3000, 3600e3), async (req, res) => {
   res.set('Cache-Control', 'no-store');
   // (area: Hub windows, so Keep it for later waits in the Teacher Area: public/js/companion-assign.js)
-  res.json({ ok: true, classes: CA.hubClasses(req.user).map(c => ({ id: c.id, name: c.name })), area: hubWindowsFor(req.user) });
+  res.json({ ok: true, classes: (await CA.hubClasses(req.user)).map(c => ({ id: c.id, name: c.name })), area: hubWindowsFor(req.user) });
 });
 // The page loaded: a request Oomba carried here (Go there) continues, once, on this exact page.
-router.post('/api/companion/resume', may, rateLimit('companion-act', 300, 3600e3), (req, res) => {
+router.post('/api/companion/resume', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => {
   const b = body(req);
-  const r = CO.resume(req.user, { page: b.page, board: b.board && typeof b.board === 'object' ? b.board : null, lang: req.locale || 'en' });
-  return r.ok ? res.json({ ok: true, resumed: !!r.resumed, ...(r.chat ? { chat: shown(req, r.chat) } : {}) }) : fail(req, res, r);
+  const r = await CO.resume(req.user, { page: b.page, board: b.board && typeof b.board === 'object' ? b.board : null, lang: req.locale || 'en' });
+  return r.ok ? res.json({ ok: true, resumed: !!r.resumed, ...(r.chat ? { chat: await shown(req, r.chat) } : {}) }) : fail(req, res, r);
 });
 // Make a book (the library's button): the book maker's first card in this chat (services/companion.js newBook).
 router.post('/api/companion/book/new', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => {
   const b = body(req);
   const r = await CO.newBook(req.user, { lang: req.locale || 'en', ...(b.page && typeof b.page === 'object' ? { page: b.page } : {}) });
-  return r.ok ? res.json({ ok: true, chat: shown(req, r.chat) }) : fail(req, res, r);
+  return r.ok ? res.json({ ok: true, chat: await shown(req, r.chat) }) : fail(req, res, r);
 });
-router.post('/api/companion/chat/new', may, (req, res) => { const r = CO.reset(req.user); if (!r.ok) return fail(req, res, r); const c = CO.current(req.user); return res.json({ ok: true, ...c, ...(c.chat ? { chat: shown(req, c.chat) } : {}) }); });
+router.post('/api/companion/chat/new', may, async (req, res) => { const r = await CO.reset(req.user); if (!r.ok) return fail(req, res, r); const c = await CO.current(req.user); return res.json({ ok: true, ...c, ...(c.chat ? { chat: await shown(req, c.chat) } : {}) }); });
 // Chat history (services/companion.js history): the past chats; open one again (the open one goes to the history); delete one.
-router.get('/api/companion/chats', may, (req, res) => { const r = CO.history(req.user); return r.ok ? res.json(r) : fail(req, res, r); });
-router.post('/api/companion/chats/:id/open', may, rateLimit('companion-act', 300, 3600e3), (req, res) => {
-  const r = CO.openPast(req.user, req.params.id); if (!r.ok) return fail(req, res, r);
-  const c = CO.current(req.user); return res.json({ ok: true, ...c, ...(c.chat ? { chat: shown(req, c.chat) } : {}) });
+router.get('/api/companion/chats', may, async (req, res) => { const r = await CO.history(req.user); return r.ok ? res.json(r) : fail(req, res, r); });
+router.post('/api/companion/chats/:id/open', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => {
+  const r = await CO.openPast(req.user, req.params.id); if (!r.ok) return fail(req, res, r);
+  const c = await CO.current(req.user); return res.json({ ok: true, ...c, ...(c.chat ? { chat: await shown(req, c.chat) } : {}) });
 });
-router.post('/api/companion/chats/:id/delete', may, rateLimit('companion-act', 300, 3600e3), (req, res) => { const r = CO.deletePast(req.user, req.params.id); return r.ok ? res.json({ ok: true }) : fail(req, res, r); });
-router.post('/api/companion/web', may, (req, res) => res.json(CO.setWeb(req.user, !!body(req).on)));
-router.post('/api/companion/prefs', may, rateLimit('companion-act', 300, 3600e3), (req, res) => { const r = CO.setPrefs(req.user, { hideNames: body(req).hideNames }); return r.ok ? res.json(r) : fail(req, res, r); });
+router.post('/api/companion/chats/:id/delete', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => { const r = await CO.deletePast(req.user, req.params.id); return r.ok ? res.json({ ok: true }) : fail(req, res, r); });
+router.post('/api/companion/web', may, async (req, res) => res.json(await CO.setWeb(req.user, !!body(req).on)));
+router.post('/api/companion/prefs', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => { const r = await CO.setPrefs(req.user, { hideNames: body(req).hideNames }); return r.ok ? res.json(r) : fail(req, res, r); });
 
 // A lesson plan or worksheet: the Builder's "Your lesson" reader and rules (builder/lesson.js), the same limits (5 MB, a
 // PDF of at most 10 pages, no scans, 20 files a day shared with the Builder). The file is read in memory and let go;
@@ -115,7 +115,7 @@ router.post('/api/companion/prefs', may, rateLimit('companion-act', 300, 3600e3)
 // conversation (and goes with it).
 const fileFail = (req, res, status, code) => res.status(status).json({ error: req.t(`js.companion.file.${code}`), code });
 router.post('/api/companion/file', may, rateLimit('companion-file', 20, 60e3),
-  express.raw({ type: () => true, limit: FILE_LIMITS.bytes + 1024, inflate: false }), (req, res) => {
+  express.raw({ type: () => true, limit: FILE_LIMITS.bytes + 1024, inflate: false }), async (req, res) => {
     const name = String(req.query.name || '').normalize('NFC').replace(/[\u0000-\u001f\u007f/\\]+/g, ' ').trim().slice(0, 120) || 'lesson';
     const kind = kindOf(name), buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     req.body = null;
@@ -126,10 +126,10 @@ router.post('/api/companion/file', may, rateLimit('companion-file', 20, 60e3),
     const r = readLessonFile({ kind, buf });
     if (!r.ok) return fileFail(req, res, 400, r.code);
     allow(day, FILE_LIMITS.perDay, 864e5);
-    const names = studentNames(req.user), text = scrub(r.text, names), shown = scrub(name, names).text;
+    const names = await studentNames(req.user), text = scrub(r.text, names), shown = scrub(name, names).text;
     if (screenLesson(text.text)) return fileFail(req, res, 400, 'blocked');
     const removed = Object.values(text.removed).reduce((a, n) => a + n, 0);
-    const f = CO.addDoc(req.user, { name: shown, kind, pages: r.pages, words: r.words, cut: r.cut, text: text.text });
+    const f = await CO.addDoc(req.user, { name: shown, kind, pages: r.pages, words: r.words, cut: r.cut, text: text.text });
     res.json({ ok: true, file: f, removed });
   });
 
@@ -153,12 +153,12 @@ router.post('/api/companion/image', may, rateLimit('companion-file', 20, 60e3),
     allow(day, IMAGE_LIMITS.perDay, 864e5);
     const verdict = await CO.screenImage(clean);
     if (verdict !== 'allow') {
-      if (verdict !== 'resting') audit(req.user.id, 'companion.image.refused', '', { verdict });
+      if (verdict !== 'resting') await audit(req.user.id, 'companion.image.refused', '', { verdict });
       return fileFail(req, res, verdict === 'resting' ? 503 : 422, verdict === 'person' ? 'imgPerson' : verdict === 'personal_info' ? 'imgPersonal' : verdict === 'resting' ? 'imgResting' : 'imgUnsafe');
     }
     const size = jpegSize(clean) || {};
-    const scrubbed = scrub(name, studentNames(req.user)).text;
-    res.json({ ok: true, file: CO.addImage(req.user, { name: scrubbed, bytes: clean, width: size.width || 0, height: size.height || 0 }) });
+    const scrubbed = scrub(name, await studentNames(req.user)).text;
+    res.json({ ok: true, file: await CO.addImage(req.user, { name: scrubbed, bytes: clean, width: size.width || 0, height: size.height || 0 }) });
   });
 
 // Speech to text for the companion (services/stt.js; docs/decisions.md "Oomba teaching companion": the teacher
@@ -170,16 +170,16 @@ const sttBody = (req, res, next) => express.raw({ type: () => true, limit: confi
   if (!err) return next();
   res.status(err.status === 413 ? 413 : 400).json({ error: req.t('js.companion.mic.failed'), code: err.status === 413 ? 'too_big' : 'bad' });
 });
-router.post('/api/companion/transcribe', may, (req, res, next) => {
+router.post('/api/companion/transcribe', may, async (req, res, next) => {
   if (!sttEnabled()) return res.status(404).json({ error: req.t('errors.api.notFound'), code: 'off' });
   if (!MIMES.includes(baseMime(req.get('content-type')))) return res.status(415).json({ error: req.t('js.companion.mic.failed'), code: 'type' });
   const ms = Number(req.get('x-clip-ms'));
   if (!req.get('x-clip-ms') || !Number.isFinite(ms) || ms < 0) return res.status(400).json({ error: req.t('js.companion.mic.failed'), code: 'bad' });
   if (ms > config.sttMaxSeconds * 1000 + 2000) return res.status(413).json({ error: req.t('js.companion.mic.tooLong'), code: 'too_long' });
   // X-Live-Id: the clip of a live session that failed (services/stt-live.js), uploaded once instead: already counted.
-  req.sttFromLive = !!req.get('x-live-id') && consumeFallback(req.get('x-live-id'), req.user.id, COMPANION_KEY);
+  req.sttFromLive = !!req.get('x-live-id') && (await consumeFallback(req.get('x-live-id'), req.user.id, COMPANION_KEY));
   if (!req.sttFromLive && !allow(`stt:${req.user.id}`, config.sttPerMinute, 60e3)) return res.status(429).json({ error: req.t('js.companion.mic.tooFast'), code: 'fast' });
-  const why = req.sttFromLive ? sttUsage.siteBlocked('free') : sttUsage.blocked(req.user.id, 'free');
+  const why = req.sttFromLive ? await sttUsage.siteBlocked('free') : await sttUsage.blocked(req.user.id, 'free');
   if (why === 'daily') return res.status(429).json({ error: req.t('js.companion.mic.daily'), code: 'daily' });
   if (why) return res.status(503).json({ error: req.t('js.companion.mic.busy'), code: 'site' });
   next();
@@ -190,12 +190,12 @@ router.post('/api/companion/transcribe', may, (req, res, next) => {
   const size = bytes.length, real = clipSeconds(bytes);
   if (real != null && real > config.sttMaxSeconds + 2) { bytes = null; return res.status(413).json({ error: req.t('js.companion.mic.tooLong'), code: 'too_long' }); }
   const seconds = countedSeconds(bytes, +req.get('x-clip-ms'));
-  if (req.sttFromLive) sttUsage.addSeconds(req.user.id, seconds, config.sttProvider, 'free'); else sttUsage.record(req.user.id, seconds, config.sttProvider, 'free');
+  if (req.sttFromLive) await sttUsage.addSeconds(req.user.id, seconds, config.sttProvider, 'free'); else await sttUsage.record(req.user.id, seconds, config.sttProvider, 'free');
   try {
     const r = await transcribe({ bytes, locale: req.locale || 'en' });
     bytes = null;
     log('info', 'companion speech to text', { bytes: size, seconds: Math.round(seconds), ms: r.ms, provider: r.provider });
-    res.json({ text: r.text ? CO.cleanText(req.user, r.text) : '' });
+    res.json({ text: r.text ? await CO.cleanText(req.user, r.text) : '' });
   } catch (e) {
     bytes = null;
     const code = e instanceof SttError ? e.code : 'provider';
@@ -204,9 +204,9 @@ router.post('/api/companion/transcribe', may, (req, res, next) => {
 });
 
 // A school admin's settings (the School page's Settings tab: views/companion-settings.js).
-router.post('/api/schools/:id/companion', rateLimit('school-settings', 120, 3600e3), (req, res) => {
+router.post('/api/schools/:id/companion', rateLimit('school-settings', 120, 3600e3), async (req, res) => {
   if (!req.user) return res.status(404).json({ error: req.t('errors.api.notFound') });
-  const r = CS.save(req.user, req.params.id, body(req));
+  const r = await CS.save(req.user, req.params.id, body(req));
   if (r.ok) return res.json({ ok: true, settings: r.settings });
   if (r.code === 'notFound') return res.status(404).json({ error: req.t('errors.api.notFound') });
   return res.status(400).json({ error: req.t(`companion.settings.err.${r.code}`, { min: r.min, max: r.max }), field: r.field, code: r.code });

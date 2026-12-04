@@ -20,7 +20,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
@@ -36,26 +36,26 @@ export async function boot() {
 }
 export const get = (p, cookie = '') => fetch(base + p, { redirect: 'manual', headers: cookie ? { cookie } : {} });
 export const post = (p, body, cookie = '') => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body || {}) });
-export const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+export const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 let n = 0;
 export const uname = p => `${p}${++n}x${Date.now() % 1000}`.slice(0, 16);
 
-export function world() {
-  const admin = createUser({ username: uname('AcAdm'), password: 'admin-pass-12345' });
-  const s = S.createSchool({ id: admin.id }, { name: `Chat Actions ${++n}` }).school;
-  S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
-  const teacher = createUser({ username: uname('AcT'), password: 'teach-pass-12345' });
-  S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
+export async function world() {
+  const admin = await createUser({ username: uname('AcAdm'), password: 'admin-pass-12345' });
+  const s = (await S.createSchool({ id: admin.id }, { name: `Chat Actions ${++n}` })).school;
+  await S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
+  const teacher = await createUser({ username: uname('AcT'), password: 'teach-pass-12345' });
+  await S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
   // Oomba is for the Teacher plan's testers in tests (services/teacher-tools.js toolAccess).
-  config.manipulativesUsers = [...(config.manipulativesUsers || []), getUser(teacher.id).username.toLowerCase()];
-  const A = S.createClass({ id: teacher.id }, s.id, { name: 'Room 12 Owls', grade: '3' }).class;
-  const B = S.createClass({ id: teacher.id }, s.id, { name: 'Room 14 Foxes', grade: '4' }).class;
-  const other = createUser({ username: uname('AcO'), password: 'teach-pass-12345' });
-  S.addMember({ id: admin.id }, s.id, other.id, 'teacher', { rosterName: 'Ms Other' });
-  const O = S.createClass({ id: other.id }, s.id, { name: 'Room 20 Bears', grade: '5' }).class;
-  const kid = (name, c) => { const u = S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: name, grade: '3' }).user; S.addToClass({ id: admin.id }, c.id, u.id, 'student'); return getUser(u.id); };
-  const maya = kid('Maya Brook', A), leo = kid('Leo Stone', A);
-  return { s, admin, teacher: getUser(teacher.id), other: getUser(other.id), A: S.getClass(A.id), B: S.getClass(B.id), O: S.getClass(O.id), maya, leo, tc: cookieFor(teacher.id) };
+  config.manipulativesUsers = [...(config.manipulativesUsers || []), (await getUser(teacher.id)).username.toLowerCase()];
+  const A = (await S.createClass({ id: teacher.id }, s.id, { name: 'Room 12 Owls', grade: '3' })).class;
+  const B = (await S.createClass({ id: teacher.id }, s.id, { name: 'Room 14 Foxes', grade: '4' })).class;
+  const other = await createUser({ username: uname('AcO'), password: 'teach-pass-12345' });
+  await S.addMember({ id: admin.id }, s.id, other.id, 'teacher', { rosterName: 'Ms Other' });
+  const O = (await S.createClass({ id: other.id }, s.id, { name: 'Room 20 Bears', grade: '5' })).class;
+  const kid = async (name, c) => { const u = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: name, grade: '3' })).user; await S.addToClass({ id: admin.id }, c.id, u.id, 'student'); return await getUser(u.id); };
+  const maya = await kid('Maya Brook', A), leo = await kid('Leo Stone', A);
+  return { s, admin, teacher: await getUser(teacher.id), other: await getUser(other.id), A: await S.getClass(A.id), B: await S.getClass(B.id), O: await S.getClass(O.id), maya, leo, tc: await cookieFor(teacher.id) };
 }
 /** The stand-in AI: script(params, i) -> a reply's text or a response. -> the list of what it was sent */
 export function standIn(script) {
@@ -76,11 +76,11 @@ export const act = (x, turnId, a, value) => post('/api/companion/chat/act', { tu
 export const undo = async (x, turnId) => { const r = await post('/api/companion/chat/undo', { turnId }, x.tc); assert.equal(r.status, 200, await r.clone().text()); return r.json(); };
 /** The tool result the AI got for its first call. */
 export const resultOf = (calls, i = 1) => JSON.parse(calls[i].messages.at(-1).content[0].content);
-export const storedTurns = x => (q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", x.teacher.id) || {}).turns || '';
+export const storedTurns = async x => ((await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", x.teacher.id)) || {}).turns || '';
 export const sentToAi = calls => JSON.stringify(calls);
 /** The stored turns as they can reach the AI: each teacher message as its AI copy (chat audit 7b, "Keep your words": the
  *  teacher's own words are kept as typed, so a name they typed is in storedTurns; assert the AI side here). */
-export const storedForAi = x => JSON.stringify((JSON.parse(storedTurns(x) || '[]') || []).map(t => (t.role === 'me' && typeof t.ai === 'string' ? { ...t, text: t.ai, ai: undefined } : t)));
+export const storedForAi = async x => JSON.stringify((JSON.parse((await storedTurns(x)) || '[]') || []).map(t => (t.role === 'me' && typeof t.ai === 'string' ? { ...t, text: t.ai, ai: undefined } : t)));
 
 export async function ask(x, action, params, page = { type: 'dashboard', classId: x.A.id }, words = 'Please do it') {
   const calls = standIn((p, i) => (i === 0 ? toolUse('doAction', { action, params }) : 'Tap Do it on the card.'));

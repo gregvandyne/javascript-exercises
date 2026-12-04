@@ -54,15 +54,15 @@ import { signupAllowed } from '../services/signup-guard.js';
 
 /** "Messages from the Oomba team" on the Family page, once the team ever wrote (also copies of what the team and a linked
  *  child said to each other). */
-function teamLink(req) {
-  const t = req.t, row = team.inboxRow(req.user, t, presentMessage);
+async function teamLink(req) {
+  const t = req.t, row = await team.inboxRow(req.user, t, presentMessage);
   if (!row) return '';
   return html`<p class="notice teamlink"><a href="/chat/${auth.OFFICIAL}">${ico('📬', { size: 18 })} ${row.unread ? t('team.link.new', { count: row.unread }) : t('team.link.open')}</a></p>`;
 }
 
 export const router = Router();
 const isApi = req => req.originalUrl.startsWith('/api/');
-const nope = (req, res) => (isApi(req) ? res.status(404).json({ error: req.t('errors.api.notFound') }) : notFound(req, res));
+const nope = async (req, res) => (isApi(req) ? res.status(404).json({ error: req.t('errors.api.notFound') }) : await notFound(req, res));
 
 // ---------------------------------------------------------------- the fence
 // What a grown-up may open: game pages and play, search, the grown-up and info pages, signing in and out, their own
@@ -129,7 +129,7 @@ export function grownupMay(method, path) {
 /** Does the fence let this account use this method and path? Always for anyone but a grown-up. The game frame asks it
  *  (routes/games.js) so a game shows a grown-up only what the fence lets through: one rule for the page and the server. */
 export const fenceLets = (u, method, path) => !auth.isGrownup(u) || grownupMay(method, path);
-export function grownupGuard(req, res, next) {
+export async function grownupGuard(req, res, next) {
   if (!auth.isGrownup(req.user)) return next();
   if ((req.method === 'GET' || req.method === 'HEAD') && req.path === '/me') {
     // Back from connecting Google (services/google.js lands on /me?google=…): the family account page has that panel.
@@ -137,7 +137,7 @@ export function grownupGuard(req, res, next) {
     return res.redirect(302, req.query.google || req.query.gerr ? `/family/account${req.originalUrl.slice(i)}` : '/family');
   }
   if (grownupMay(req.method, req.path)) return next();
-  nope(req, res);
+  await nope(req, res);
 }
 /** Where a sign-in may go back to (?next=): a grown-up only to a page they may open (not just '/'), a child never to a
  *  family page. -> the path, or null for "their own home". */
@@ -161,36 +161,36 @@ router.use((req, res, next) => {
 });
 
 // ---------------------------------------------------------------- gates
-const on = (req, res, next) => (F.familiesOn(req) ? next() : nope(req, res));
+const on = async (req, res, next) => (F.familiesOn(req) ? next() : await nope(req, res));
 /** The grown-up's pages: signed out -> the grown-up sign-in; anyone else -> 404. While families are off, only a
  *  grown-up's own /family and /family/account pages are there (to sign out and change the language or password);
  *  /family/link and the APIs are 404. */
 const OPEN_WHEN_OFF = new Set(['/family', '/family/account', '/family/connections']);
-function grownupOnly(req, res, next) {
-  if (!F.familiesOn(req) && !(auth.isGrownup(req.user) && req.method === 'GET' && OPEN_WHEN_OFF.has(req.path))) return nope(req, res);
+async function grownupOnly(req, res, next) {
+  if (!F.familiesOn(req) && !(auth.isGrownup(req.user) && req.method === 'GET' && OPEN_WHEN_OFF.has(req.path))) return await nope(req, res);
   if (auth.isGrownup(req.user)) return next();
   if (!isApi(req) && (!req.user || req.user.is_guest)) return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}${req.sessionEnded ? '&signedout=1' : ''}`);
-  nope(req, res);
+  await nope(req, res);
 }
 /** The child's side: only own kid accounts (never guests, school accounts, staff or grown-ups). */
-const childOnly = (req, res, next) => (F.familiesOn(req) && F.isChildAccount(req.user) ? next() : nope(req, res));
+const childOnly = async (req, res, next) => (F.familiesOn(req) && (await F.isChildAccount(req.user)) ? next() : await nope(req, res));
 /** Parent-made child accounts (F.madeOn: families on and PARENT_MADE_CHILDREN=1), then the grown-up fence: off, every
  *  one of their pages and APIs is a 404 like an unknown address. */
-const madeOnly = (req, res, next) => (F.madeOn(req) ? grownupOnly(req, res, next) : nope(req, res));
+const madeOnly = async (req, res, next) => (F.madeOn(req) ? await grownupOnly(req, res, next) : await nope(req, res));
 /** A child this grown-up's family made and is still linked to (:token, F.requestToken): req.made = { row, child,
  *  family }; a code-linked child, another family's child or an unknown token is a 404. */
-function madeKid(req, res, next) {
-  const m = F.madeChild(req.user, req.params.token);
-  if (!m) return nope(req, res);
+async function madeKid(req, res, next) {
+  const m = await F.madeChild(req.user, req.params.token);
+  if (!m) return await nope(req, res);
   req.made = m;
   next();
 }
 
 // ---------------------------------------------------------------- the child's "For grown-ups" panel on /me
 /** Neutral and always there for own accounts: no plans, messages or money. Empty for everyone else. */
-export function meFamilyPanel(req) {
+export async function meFamilyPanel(req) {
   const t = req.t, u = req.user;
-  if (!F.familiesOn(req) || !F.isChildAccount(u)) return '';
+  if (!F.familiesOn(req) || !(await F.isChildAccount(u))) return '';
   // Safety words a child must be able to read: until a language has them, the English is marked as English (lang, and
   // left to right so its full stops land on the right side on a right-to-left page).
   const say = (key, s) => (t.own(key) ? s : html`<span lang="en" dir="ltr">${s}</span>`);
@@ -198,9 +198,9 @@ export function meFamilyPanel(req) {
   const kh = (key, vars) => say(key, tHtml(t, key, vars));
   const head = html`<h2 id="fam-h">${ico('🧑‍🧒', { size: 28 })} ${k('me.family.heading')}</h2>`;
   const form = (action, label, { cls = 'btn', confirm = '', extra = '' } = {}) => html`<form data-api="/api/me/family/${action}" data-reload data-confirm="${confirm}">${extra}<button class="${cls}" type="submit">${label}</button></form>`;
-  const r = F.liveRowOf(u.id);
+  const r = await F.liveRowOf(u.id);
   let inner;
-  if (r && r.status === 'linked' && F.madeLinkOf(u)) {
+  if (r && r.status === 'linked' && (await F.madeLinkOf(u))) {
     // An account the linked grown-up made: what they can see (the same list as the first-sign-in card and /family), and
     // Unlink and Report, each asking for a new password (the grown-up knows the old one).
     const leave = (action, id, label, confirm) => html`<details class="famleave" id="${id}" data-hash-open><summary class="btn">${label}</summary>
@@ -223,7 +223,7 @@ export function meFamilyPanel(req) {
     inner = html`<div class="notice warn" role="status" style="margin-bottom:.8em"><p style="margin-top:0">${kh('me.family.pending')}</p><p style="margin-bottom:0">${k('me.family.pendingCheck')}</p></div>
       <div class="row">${form('answer', html`✅ ${k('me.family.yes')}`, { cls: 'btn btn-primary', extra: ans('yes') })}${form('answer', k('me.family.no'), { extra: ans('no') })}${form('answer', html`🚩 ${k('me.family.report')}`, { extra: ans('report'), confirm: t('me.family.reportConfirm') })}</div>`;
   } else {
-    const open = F.openCode(u.id);
+    const open = await F.openCode(u.id);
     const where = `${siteHost(req)}/family/link`;
     inner = html`<p class="muted">${k('me.family.text')}</p>
       ${open ? html`<p class="small" id="famcode-open">${k('me.family.codeOpen')}</p>` : ''}
@@ -236,24 +236,24 @@ export function meFamilyPanel(req) {
   return html`<section class="panel" id="grownups" aria-labelledby="fam-h">${head}${inner}</section>`;
 }
 const childErr = (req, res, code, status = 400) => res.status(status).json({ error: req.t(`me.family.errors.${code}`) });
-router.post('/api/me/family/code', childOnly, rateLimit('family-code', 10, 3600e3), (req, res) => {
-  const r = F.createCode(req.user);
+router.post('/api/me/family/code', childOnly, rateLimit('family-code', 10, 3600e3), async (req, res) => {
+  const r = await F.createCode(req.user);
   if (!r.ok) return childErr(req, res, r.code === 'notChild' ? 'nothing' : r.code, 409);
   res.json({ ok: true, code: r.code, expiresAt: r.expiresAt });
 });
-router.post('/api/me/family/answer', childOnly, rateLimit('family-answer', 30, 60e3), (req, res) => {
+router.post('/api/me/family/answer', childOnly, rateLimit('family-answer', 30, 60e3), async (req, res) => {
   const what = String((req.body || {}).answer || '');
-  const r = F.answer(req.user, what);
+  const r = await F.answer(req.user, what);
   if (!r.ok) return childErr(req, res, 'nothing', 409);
   res.json({ ok: true, toast: req.t(`me.family.done.${what}`) });
 });
 /** Unlink or Report. On an account the linked grown-up made (F.madeLinkOf) both need a new password (kid rules, typed
  *  twice, not the old one): the password changes, every sign-in ends and this device gets a fresh one, and the link ends,
  *  all at once. A code-linked child keeps the one-tap Unlink and Report (that adult never knew the password). */
-function childLeaves(req, res, reportIt) {
+async function childLeaves(req, res, reportIt) {
   const t = req.t, u = req.user;
   let newPassword = null;
-  if (F.madeLinkOf(u)) {
+  if (await F.madeLinkOf(u)) {
     const { newPassword: pw, newConfirm } = req.body || {};
     const rule = auth.checkPassword(pw, u.username, t);
     if (rule) return res.status(400).json({ error: rule, field: 'newPassword' });
@@ -261,21 +261,21 @@ function childLeaves(req, res, reportIt) {
     if (auth.verifyPassword(u, pw)) return res.status(400).json({ error: t('me.password.same'), field: 'newPassword' });
     newPassword = String(pw);
   }
-  const r = F.childLeaves(u, { reportIt, newPassword });
+  const r = await F.childLeaves(u, { reportIt, newPassword });
   if (!r.ok) return childErr(req, res, 'nothing', 409);
   // A fresh sign-in on this device; one a Switch started stays marked as one (req.sessionVia).
-  if (r.made) auth.startSession(res, u.id, req.headers['user-agent'], { via: req.sessionVia });
+  if (r.made) await auth.startSession(res, u.id, req.headers['user-agent'], { via: req.sessionVia });
   res.json({ ok: true, toast: t(reportIt ? 'me.family.done.reportLinked' : 'me.family.done.unlink') });
 }
-router.post('/api/me/family/unlink', childOnly, rateLimit('family-answer', 30, 60e3), (req, res) => childLeaves(req, res, false));
-router.post('/api/me/family/report', childOnly, rateLimit('family-answer', 30, 60e3), (req, res) => childLeaves(req, res, true));
+router.post('/api/me/family/unlink', childOnly, rateLimit('family-answer', 30, 60e3), async (req, res) => await childLeaves(req, res, false));
+router.post('/api/me/family/report', childOnly, rateLimit('family-answer', 30, 60e3), async (req, res) => await childLeaves(req, res, true));
 // The first-sign-in card's OK (madeCard). Answered for good only in a sign-in the child made themselves: in one a
 // grown-up's Switch started (often the grown-up still holding the device), OK hides the card for that sign-in only, so
 // the child still sees it the first time they sign in on their own.
-router.post('/api/me/family/made-seen', childOnly, rateLimit('family-answer', 30, 60e3), (req, res) => {
-  if (!F.madeOn(req) || !req.user.made_by) return nope(req, res);
-  if (req.sessionVia === 'switch') F.madeCardOkThisSession(req.sessionId);
-  else F.madeNoteSeen(req.user.id);
+router.post('/api/me/family/made-seen', childOnly, rateLimit('family-answer', 30, 60e3), async (req, res) => {
+  if (!F.madeOn(req) || !req.user.made_by) return await nope(req, res);
+  if (req.sessionVia === 'switch') await F.madeCardOkThisSession(req.sessionId);
+  else await F.madeNoteSeen(req.user.id);
   res.json({ ok: true });
 });
 
@@ -346,7 +346,7 @@ router.post('/api/grown-ups/signup', on, async (req, res) => {
   // "Sign up with Google" (the sign-up's parent step): the box first, then on to Google, which makes the account
   // (routes/google.js) and comes back to the same next step as below.
   if ((req.body || {}).via === 'google') {
-    if (!googleEnabled()) return nope(req, res);
+    if (!googleEnabled()) return await nope(req, res);
     if (!(adult === true || adult === '1' || adult === 'on')) return res.status(400).json({ error: t('family.signup.needAdult'), field: 'adult' });
     const chosenG = chosenPlan(req.body || {});
     const after = chosenG ? `/family${choiceQuery(chosenG)}` : wantedNext((req.body || {}).next);
@@ -358,18 +358,18 @@ router.post('/api/grown-ups/signup', on, async (req, res) => {
   if (pe) return res.status(400).json({ error: pe, field: 'password' });
   if (String(confirm ?? '') !== pw) return res.status(400).json({ error: t('me.password.mismatch'), field: 'confirm' });
   if (!(adult === true || adult === '1' || adult === 'on')) return res.status(400).json({ error: t('family.signup.needAdult'), field: 'adult' });
-  if (auth.getUserByName(n.value) || auth.isRetiredName(n.value)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
+  if ((await auth.getUserByName(n.value)) || (await auth.isRetiredName(n.value))) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
   let u, fam;
-  try { await txa(async () => { u = auth.createUser({ username: n.value, password: pw, accountType: 'grownup' }); fam = F.ensureFamily(u); }); }
+  try { await txa(async () => { u = await auth.createUser({ username: n.value, password: pw, accountType: 'grownup' }); fam = await F.ensureFamily(u); }); }
   catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
-  if (req.user) auth.endSession(req, res);   // a guest playing on this device: their sign-in ends, their account stays
+  if (req.user) await auth.endSession(req, res);   // a guest playing on this device: their sign-in ends, their account stays
   // On a teacher's way ("I'm a teacher" or "Set up my school" on this browser, or "Host a game" on /teachers/live):
   // the team's welcome for teachers instead of the parents' one (services/team.js).
   const teacherWay = auth.cameTeacherWay(req) || TEACHER_NEXT.test(wantedNext((req.body || {}).next) || '');
   auth.clearTeacherWay(req, res);
-  auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay });
-  audit(u.id, 'user.signup', u.id, { grownup: true });
-  funnel.bump('parent.signup');
+  await auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay });
+  await audit(u.id, 'user.signup', u.id, { grownup: true });
+  await funnel.bump('parent.signup');
   allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   if (req.localeSource === 'cookie') await saveUserLang(u, req.locale);
   if (req.themeSource === 'cookie') await saveUserTheme(u, req.theme);
@@ -387,23 +387,23 @@ router.get('/family', grownupOnly, async (req, res) => {
   // Families off (billing off): no children, links or plans, but the grown-up can still change their language and
   // password and sign out.
   if (!F.familiesOn(req)) {
-    const body = html`<div class="pagehead"><h1>${ico('👪', { size: 36 })} ${t('family.page.heading')}</h1>${notYou(req, { plain: true })}</div>${teamLink(req)}
+    const body = html`<div class="pagehead"><h1>${ico('👪', { size: 36 })} ${t('family.page.heading')}</h1>${notYou(req, { plain: true })}</div>${await teamLink(req)}
     <section class="panel"><p class="muted"${en('family.page.offAccount')}>${t('family.page.offAccount')}</p>
       <p style="margin-bottom:0"><a class="btn" href="/family/account">${ico('⚙️', { size: 18 })} ${t(navLabel(t, 'account'))}</a></p></section>`;
-    return page(req, res, { title: t('family.page.title'), active: 'family', body, scripts: ['/js/family.js'] });
+    return await page(req, res, { title: t('family.page.title'), active: 'family', body, scripts: ['/js/family.js'] });
   }
-  const fam = F.ensureFamily(u);
-  const plan = F.familyPlan(fam.id);
+  const fam = await F.ensureFamily(u);
+  const plan = await F.familyPlan(fam.id);
   // Just paid (back from Checkout, the plan on): the next step is adding a child, on "Add your kids".
   if (plan.entitled && (req.query.welcome === '1' || typeof req.query.checkout === 'string')) return res.redirect(302, ADD_AFTER.checkout);
-  const kids = F.childrenOf(fam.id);
+  const kids = await F.childrenOf(fam.id);
   const chosen = chosenPlan(req.query);
   // The children the plan pays extra messages for (Basic: the first linked child only).
-  const covered = new Set(plan.entitled ? coveredChildren(fam.id, plan.plan) : []);
-  const max = F.maxChildrenFor(fam.id);
+  const covered = new Set(plan.entitled ? await coveredChildren(fam.id, plan.plan) : []);
+  const max = await F.maxChildrenFor(fam.id);
   const planBox = await planPanel(req, fam, plan, kids, chosen);
   const sparksBox = await sparksPanel(req, fam, plan);
-  const asksBox = asksPanel(req, fam);
+  const asksBox = await asksPanel(req, fam);
   const removeForm = (k, label, confirm) => html`<form data-api="/api/family/children/${F.requestToken(fam.id, k.child_id)}/remove" data-reload data-confirm="${confirm}"><button class="btn" type="submit">${label}</button></form>`;
   const made = F.madeOn(req);
   const rows = await Promise.all(kids.map(async k => {
@@ -412,7 +412,7 @@ router.get('/family', grownupOnly, async (req, res) => {
         <div class="famkid-main"><b>${t('family.page.pending')}</b><div class="small muted">${t('family.page.pendingSent', { when: f.ago(k.requested_at) })}</div></div>
         ${removeForm(k, t('family.page.cancel'), t('family.page.cancelConfirm'))}</li>`;
     }
-    const use = F.childUsage(fam.id, k.child_id);
+    const use = await F.childUsage(fam.id, k.child_id);
     const source = !covered.has(k.child_id) ? 'family.page.sourceFree' : plan.plan === 'basic' ? 'family.page.sourceBasic' : 'family.page.sourceFamily';
     // A child this family made, still on the link made with the account (made_link): never a Remove, whatever
     // PARENT_MADE_CHILDREN says (the grown-up knows the password, so unlinking would leave an account an adult can sign
@@ -423,7 +423,7 @@ router.get('/family', grownupOnly, async (req, res) => {
       <div class="famkid-main"><b><bdi>${k.display_name}</bdi></b> <span class="muted small"><bdi>@${k.username}</bdi></span>
         <div class="small">${t('family.page.yesterday', { n: use.yesterday })} · ${t('family.page.month', { n: use.month })}</div>
         <div class="small muted">${t(source)}</div>${mine ? html`<div class="small muted"${en('family.made.madeByYou')}>${t('family.made.madeByYou')}</div>` : ''}
-        ${PV.anyFor(k.child_id) ? html`<a class="btn btn-sm famkid-class" href="/family/class/${F.requestToken(fam.id, k.child_id)}"${en('homeroom.parents.open')}>${ico('🏫', { size: 18 })} ${t('homeroom.parents.open')}</a>` : ''}</div>
+        ${(await PV.anyFor(k.child_id)) ? html`<a class="btn btn-sm famkid-class" href="/family/class/${F.requestToken(fam.id, k.child_id)}"${en('homeroom.parents.open')}>${ico('🏫', { size: 18 })} ${t('homeroom.parents.open')}</a>` : ''}</div>
       ${mine ? await madeTools(req, fam, k) : madeLink ? '' : removeForm(k, t('family.page.remove'), t('family.page.removeConfirm', { name: k.display_name }))}</li>`;
   }));
   const linked = kids.filter(k => k.status === 'linked');
@@ -442,12 +442,14 @@ router.get('/family', grownupOnly, async (req, res) => {
   // The grown-up's own games (docs/decisions.md "Grown-ups can build"): a few of them with their status, Build, their
   // connections (and requests waiting) and their own Builder use (never today). This private page is the only place a
   // grown-up's games and their children are ever shown together.
-  const mineAll = games.myGames(u.id, 6), mine = mineAll.slice(0, 5);
-  const waiting = friends.incoming(u.id).length;
-  const own = F.ownerUsage(fam.id, u.id);
+  const mineAll = await games.myGames(u.id, 6), mine = mineAll.slice(0, 5);
+  const waiting = (await friends.incoming(u.id)).length;
+  const own = await F.ownerUsage(fam.id, u.id);
   const yourGames = html`<section class="panel famgames" aria-labelledby="famgames-h" id="your-games"><h2 id="famgames-h"${en('familyGames.heading')}>${ico('🛠️', { size: 28 })} ${t('familyGames.heading')}</h2>
-    ${mine.length ? html`<ul class="famgames-list">${mine.map(g => html`<li class="famgame"><a class="famgame-cover" href="/studio/${g.id}" tabindex="-1" aria-hidden="true">${coverArt(g, '', { draft: true })}</a>
-      <div class="famgame-main"><a href="/studio/${g.id}"><b>${g.title}</b></a><div class="small muted">${statusLabel(g, t)}</div></div></li>`)}</ul>`
+    ${mine.length ? html`<ul class="famgames-list">${await Promise.all(
+    mine.map(async g => html`<li class="famgame"><a class="famgame-cover" href="/studio/${g.id}" tabindex="-1" aria-hidden="true">${await coverArt(g, '', { draft: true })}</a>
+        <div class="famgame-main"><a href="/studio/${g.id}"><b>${g.title}</b></a><div class="small muted">${statusLabel(g, t)}</div></div></li>`)
+  )}</ul>`
     : html`<p class="muted"${en('familyGames.empty')}>${t('familyGames.empty')}</p>`}
     <div class="row"><a class="btn btn-primary" href="/build"${en('familyGames.build')}>${ico('✨', { size: 18 })} ${t('familyGames.build')}</a>${mineAll.length > 5 ? html`<a class="btn" href="/build"${en('familyGames.seeAll')}>${t('familyGames.seeAll')}</a>` : ''}
       <a class="btn" href="/family/connections"${en('familyGames.connections')}>${ico('🤝', { size: 18 })} ${t('familyGames.connections', { count: waiting })}</a></div>
@@ -456,7 +458,7 @@ router.get('/family', grownupOnly, async (req, res) => {
   // A plan picked on /plans (and not paid yet) comes first: that is what the grown-up came here to do.
   const planFirst = (chosen && !plan.entitled) || (typeof req.query.checkout === 'string' && !plan.entitled);
   const body = html`
-  <div class="pagehead"><h1>${ico('👪', { size: 36 })} ${t('family.page.heading')}</h1>${notYou(req, { plain: true })}</div>${teamLink(req)}
+  <div class="pagehead"><h1>${ico('👪', { size: 36 })} ${t('family.page.heading')}</h1>${notYou(req, { plain: true })}</div>${await teamLink(req)}
   ${familyChecklist(req, { fam, kids, plan, max, sale: await familyOnSale(u) })}
   ${asksBox}
   ${planFirst ? html`${planBox}${kidsBox}` : html`${kidsBox}${planBox}`}
@@ -466,7 +468,7 @@ router.get('/family', grownupOnly, async (req, res) => {
     <p class="muted">${t('live.entry.familyText')}</p><div class="row"><a class="btn btn-primary" href="/live">${ico('📡', { size: 18 })} ${t('live.entry.host')}</a></div></section>` : ''}
   ${config.contactEmail ? html`<section class="panel" aria-labelledby="help-h"><h2 id="help-h">${t('family.page.helpHeading')}</h2>
     <p>${tHtml(t, 'family.page.help', { email: html`<a href="mailto:${config.contactEmail}" dir="ltr">${config.contactEmail}</a>` })}</p></section>` : ''}`;
-  page(req, res, { title: t('family.page.title'), active: 'family', body, scripts: ['/js/family.js'] });
+  await page(req, res, { title: t('family.page.title'), active: 'family', body, scripts: ['/js/family.js'] });
 });
 
 // /family/account: the grown-up's own settings (Language, Appearance, Plans, Password, Sign out and Sign out everywhere),
@@ -474,12 +476,12 @@ router.get('/family', grownupOnly, async (req, res) => {
 // Settings too (docs/decisions.md "A quieter top bar"). Open while families are off too (grownupOnly), so a
 // grown-up can always sign out. /family#password, #language and #signout (old bookmarks and links) come here
 // (public/js/family.js).
-router.get('/family/account', grownupOnly, (req, res) => {
+router.get('/family/account', grownupOnly, async (req, res) => {
   const t = req.t;
   const en = key => (t.own(key) ? '' : raw(' lang="en" dir="ltr"'));
   const body = html`<div class="pagehead"><h1${en('family.account.heading')}>${ico('⚙️', { size: 36 })} ${t('family.account.heading')}</h1>${notYou(req, { plain: true })}</div>
-  <div class="mesettings">${namePanel(req)}${languagePanel(req)}${appearancePanel(req)}${plansPanel(req)}${noPasswordText(req) ? '' : passwordPanel(req)}${meGooglePanel(req)}${signOutPanel(req)}</div>`;
-  page(req, res, { title: t(navLabel(t, 'account')), active: 'account', body, back: '/family', backLabel: t('family.page.title') });
+  <div class="mesettings">${await namePanel(req)}${languagePanel(req)}${appearancePanel(req)}${await plansPanel(req)}${(await noPasswordText(req)) ? '' : await passwordPanel(req)}${await meGooglePanel(req)}${signOutPanel(req)}</div>`;
+  await page(req, res, { title: t(navLabel(t, 'account')), active: 'account', body, back: '/family', backLabel: t('family.page.title') });
 });
 
 /**
@@ -556,7 +558,7 @@ const nextMonthUtc = (t0 = Date.now()) => { const d = new Date(t0); return Date.
 async function planPanel(req, fam, plan, kids, chosen) {
   const t = req.t, f = req.fmt, u = req.user;
   const sub = plan.subscription;
-  const customer = C.mayBill(u) ? customerOf('family', fam.id) : null;
+  const customer = C.mayBill(u) ? await customerOf('family', fam.id) : null;
   const portal = customer ? html`<form data-api="/api/billing/portal" class="planform">${await passwordField(req, 'pw-portal')}<p class="err form-err" aria-live="polite"></p>
       <button class="btn" type="submit">${t('family.billing.manage')}</button></form>` : '';
   const checkoutId = typeof req.query.checkout === 'string' ? req.query.checkout.slice(0, 200) : '';
@@ -572,7 +574,7 @@ async function planPanel(req, fam, plan, kids, chosen) {
   const parts = [html`<p class="planname"><span class="planchip${plan.entitled ? ' paid' : ''}">${planName(t, plan.entitled ? plan.plan : null)}</span></p>`];
   if (plan.entitled) {
     const lim = B.planLimits(plan.plan);
-    const month = familyMonth(fam.id, today(), { beforeDay: true });
+    const month = await familyMonth(fam.id, today(), { beforeDay: true });
     const left = Math.max(0, lim.extra - month.used);
     let state;
     if (plan.via === 'grant') state = t('family.billing.grant', { date: f.date(plan.grant.until) });
@@ -610,7 +612,7 @@ async function checkoutForm(req, chosen, fam, kids = []) {
   // first linked, as coveredChildren counts) and that the others keep the free messages, with the Family plan one tap away.
   let many = '';
   if (chosen.plan === 'basic' && kids.length > 1) {
-    const firstId = coveredChildren(fam.id, 'basic')[0];
+    const firstId = (await coveredChildren(fam.id, 'basic'))[0];
     const first = firstId && kids.find(k => k.child_id === firstId);
     const toFamily = html`<a href="/family?plan=family&interval=${chosen.interval}#checkout">${t('family.checkout.basicManyLink')}</a>`;
     many = html`<div class="notice warn" id="basic-many"><p style="margin-top:0">${first
@@ -663,7 +665,7 @@ export async function sparkPrices() {
  */
 async function sparksPanel(req, fam, plan) {
   const t = req.t, f = req.fmt, u = req.user;
-  const left = sparks.balance(fam.id), list = sparks.packsOf(fam.id);
+  const left = await sparks.balance(fam.id), list = await sparks.packsOf(fam.id);
   const sid = typeof req.query.sparks_checkout === 'string' ? req.query.sparks_checkout.slice(0, 200) : '';
   if (!plan.entitled && !left && !list.length && !sid && !req.query.sparks) return '';
   const head = html`<h2 id="sparks-h">${ico('⚡', { size: 28 })} ${t('family.sparks.heading')}</h2>`;
@@ -675,7 +677,7 @@ async function sparksPanel(req, fam, plan) {
           <p class="small" style="margin:.5em 0 0"><a href="/family#sparks">${t('family.billing.back')}</a></p></div></div></section>`;
   }
   const parts = [html`<p>${t('family.sparks.intro')}</p>`];
-  const next = sparks.nextExpiry(fam.id);
+  const next = await sparks.nextExpiry(fam.id);
   parts.push(html`<p class="planextras" id="sparks-left"><b>${left ? t('family.sparks.left', { n: left }) : t('family.sparks.none')}</b>${next ? html`<br><span class="small muted">${t('family.sparks.expires', { date: f.date(next) })}</span>` : ''}</p>`);
   if (!plan.entitled) parts.push(html`<p class="small">${t('family.sparks.needPlan')} <a href="/plans">${t('family.page.seePlans')}</a></p>`);
   else {
@@ -707,11 +709,11 @@ async function sparksPanel(req, fam, plan) {
 }
 /** A child's "Ask my grown-up" from the Builder's daily-limit card: who asked, when, and one tap to the plans or a Spark
  *  Pack, or Dismiss. Seeing them here clears the Family badge. */
-function asksPanel(req, fam) {
+async function asksPanel(req, fam) {
   const t = req.t, f = req.fmt;
-  const asks = sparks.asksFor(fam.id);
+  const asks = await sparks.asksFor(fam.id);
   if (!asks.length) return '';
-  sparks.markSeen(fam.id);
+  await sparks.markSeen(fam.id);
   return html`<section class="panel famasks" aria-labelledby="asks-h" id="asks"><h2 id="asks-h">${ico('🙋', { size: 28 })} ${t('family.asks.heading')}</h2>
     <ul class="famasks-list">${asks.map(a => html`<li class="famask" data-ask="${a.id}"><p>${tHtml(t, a.kind === 'spark' ? 'family.asks.spark' : 'family.asks.plan', { name: html`<b><bdi>${a.name}</bdi></b>` })} <span class="small muted">${f.ago(a.created_at)}</span></p>
       <div class="row">${a.kind === 'spark' ? html`<a class="btn btn-primary btn-sm" href="/family?sparks=1#sparks">${ico('⚡', { size: 18 })} ${t('family.asks.getSpark')}</a>` : html`<a class="btn btn-primary btn-sm" href="/plans">${t('family.page.seePlans')}</a>`}
@@ -721,7 +723,7 @@ function asksPanel(req, fam) {
 // ---------------------------------------------------------------- paying (chunk 4)
 /** Billing APIs: families on for this request (BILLING_PUBLIC or the preview cookie) and a grown-up account; anyone
  *  else gets a 404, as if the address weren't there. */
-const billingGate = (req, res, next) => (F.familiesOn(req) && auth.isGrownup(req.user) && !req.user.banned ? next() : nope(req, res));
+const billingGate = async (req, res, next) => (F.familiesOn(req) && auth.isGrownup(req.user) && !req.user.banned ? next() : await nope(req, res));
 /** With a test key only billing testers may pay or open the Portal (D14). */
 const testerGate = (req, res, next) => (C.mayBill(req.user) ? next() : res.status(403).json({ error: req.t('family.billing.errors.notOpen') }));
 /** The password typed again within the last 10 minutes (sessions.reauth_at), or in this very request. Wrong
@@ -750,7 +752,7 @@ router.post('/api/billing/family/checkout', billingGate, rateLimit('billing-chec
   const t = req.t, { interval, plan = 'family' } = req.body || {};
   if ((interval !== 'month' && interval !== 'year') || !C.FAMILY_PLANS.includes(plan)) return res.status(400).json({ error: t('errors.api.badRequest') });
   // Pay first, add children after: no child needs to be linked before paying.
-  const fam = F.ensureFamily(req.user);
+  const fam = await F.ensureFamily(req.user);
   try {
     const r = await C.startFamilyCheckout({ family: fam, user: req.user, plan, interval, base: C.baseUrl(req) });
     if (!r.ok) return res.status(409).json({ error: t(`family.billing.errors.${r.code}`) });
@@ -758,7 +760,7 @@ router.post('/api/billing/family/checkout', billingGate, rateLimit('billing-chec
   } catch (e) { stripeTrouble(req, res, e); }
 });
 router.post('/api/billing/portal', billingGate, rateLimit('billing-portal', 20, 600e3), testerGate, stepUp, async (req, res) => {
-  const fam = F.ensureFamily(req.user);
+  const fam = await F.ensureFamily(req.user);
   try {
     const r = await C.startPortal({ family: fam, user: req.user, base: C.baseUrl(req) });
     if (!r.ok) return res.status(409).json({ error: req.t(`family.billing.errors.${r.code}`) });
@@ -770,7 +772,7 @@ router.post('/api/billing/portal', billingGate, rateLimit('billing-portal', 20, 
 router.post('/api/billing/family/sparks', billingGate, rateLimit('billing-sparks', 10, 600e3), testerGate, stepUp, async (req, res) => {
   const t = req.t, size = String((req.body || {}).pack || '');
   if (!sparks.SIZE_KEYS.includes(size)) return res.status(400).json({ error: t('errors.api.badRequest') });
-  const fam = F.ensureFamily(req.user);
+  const fam = await F.ensureFamily(req.user);
   try {
     const r = await sparks.startCheckout({ family: fam, user: req.user, size, base: C.baseUrl(req) });
     if (!r.ok) return res.status(r.code === 'badPack' ? 400 : 409).json({ error: t(r.code === 'badPack' ? 'errors.api.badRequest' : r.code === 'noPlan' ? 'family.sparks.errors.noPlan' : 'family.sparks.errors.noPrice') });
@@ -779,21 +781,21 @@ router.post('/api/billing/family/sparks', billingGate, rateLimit('billing-sparks
 });
 /** The Spark Pack return page's poll: { state: 'active' | 'processing' | 'failed' | 'not_yours' }. */
 router.get('/api/billing/sparks/status', billingGate, rateLimit('billing-status', 60, 60e3), async (req, res) => {
-  const fam = F.ensureFamily(req.user);
+  const fam = await F.ensureFamily(req.user);
   const id = typeof req.query.checkout === 'string' ? req.query.checkout : '';
   res.set('Cache-Control', 'no-store').json({ state: await sparks.checkoutReturn(fam.id, id) });
 });
-router.post('/api/family/asks/:id/dismiss', grownupOnly, rateLimit('family-asks', 30, 60e3), (req, res) => {
-  const fam = F.familyOfOwner(req.user.id);
-  if (!fam || !sparks.dismissAsk(req.user, fam.id, req.params.id)) return res.status(404).json({ error: req.t('errors.api.notFound') });
+router.post('/api/family/asks/:id/dismiss', grownupOnly, rateLimit('family-asks', 30, 60e3), async (req, res) => {
+  const fam = await F.familyOfOwner(req.user.id);
+  if (!fam || !(await sparks.dismissAsk(req.user, fam.id, req.params.id))) return res.status(404).json({ error: req.t('errors.api.notFound') });
   res.json({ ok: true });
 });
 /** The return page's poll: { state: 'active' | 'processing' | 'not_yours' | 'none' }. With ?checkout=<session id> it
  *  also runs the shared sync's fallback, which only trusts the session's own owner. */
 router.get('/api/billing/status', billingGate, rateLimit('billing-status', 60, 60e3), async (req, res) => {
-  const fam = F.ensureFamily(req.user);
+  const fam = await F.ensureFamily(req.user);
   const id = typeof req.query.checkout === 'string' ? req.query.checkout : '';
-  const state = id ? await C.checkoutReturn(fam, id) : F.familyPlan(fam.id).entitled ? 'active' : 'none';
+  const state = id ? await C.checkoutReturn(fam, id) : (await F.familyPlan(fam.id)).entitled ? 'active' : 'none';
   res.set('Cache-Control', 'no-store').json({ state });
 });
 
@@ -801,20 +803,20 @@ router.get('/api/billing/status', billingGate, rateLimit('billing-status', 60, 6
 // A grown-up's connections: other grown-ups only, added by friend code (services/friends.js refuses a kid's code with
 // the same "not found" as a wrong code). They see each other's "My grown-up connections" games. Nothing else: no chat,
 // no profiles, no pictures but the plain grown-up one, and nothing about anyone's children.
-router.get('/family/connections', grownupOnly, (req, res) => {
+router.get('/family/connections', grownupOnly, async (req, res) => {
   const t = req.t, u = req.user;
   const en = key => (t.own(key) ? '' : raw(' lang="en" dir="ltr"'));
   const who = p => html`<span class="avatar" style="--s:40px;--c:${auth.GROWNUP_COLOR}" aria-hidden="true">${auth.GROWNUP_AVATAR}</span>
     <div class="famkid-main"><b><bdi>${p.display_name}</bdi></b> <span class="muted small"><bdi>@${p.username}</bdi></span></div>`;
   const act = (p, action, label, cls = 'btn') => html`<form data-api="/api/friends/${p.id}/${action}" data-reload><button class="${cls}" type="submit"${en(`connections.${action}`)}>${label}</button></form>`;
-  const inc = friends.incoming(u.id), out = friends.outgoing(u.id), list = friends.list(u.id);
+  const inc = await friends.incoming(u.id), out = await friends.outgoing(u.id), list = await friends.list(u.id);
   const section = (id, key, rows) => (rows.length ? html`<section class="panel" aria-labelledby="${id}"><h2 id="${id}"${en(key)}>${t(key)}</h2><ul class="famkids">${rows}</ul></section>` : '');
   const body = html`<div class="pagehead"><h1${en('connections.heading')}>${ico('🤝', { size: 36 })} ${t('connections.heading')}</h1>${notYou(req, { plain: true })}</div>
   <section class="panel" aria-labelledby="conn-code-h">
     <p${en('connections.intro')}>${t('connections.intro')}</p>
     <p class="notice"${en('connections.adultsOnly')}>${ico('🛡️', { size: 18 })} ${t('connections.adultsOnly')}</p>
     <h2 id="conn-code-h"${en('connections.yourCode')}>${t('connections.yourCode')}</h2>
-    <p><span class="bigcode" id="mycode" dir="ltr">${friends.codeOf(u) || ''}</span></p>
+    <p><span class="bigcode" id="mycode" dir="ltr">${(await friends.codeOf(u)) || ''}</span></p>
     <p class="small muted"${en('connections.codeHelp')}>${t('connections.codeHelp')}</p>
     <form data-api="/api/friends/add" data-reload novalidate class="conn-add">
       <div class="field"><label for="code"${en('connections.addLabel')}>${t('connections.addLabel')}</label>
@@ -828,7 +830,7 @@ router.get('/family/connections', grownupOnly, (req, res) => {
   <section class="panel" aria-labelledby="conn-list-h"><h2 id="conn-list-h"${en('connections.list')}>${t('connections.list')}</h2>
     ${list.length ? html`<ul class="famkids">${list.map(p => html`<li class="famkid">${who(p)}${act(p, 'remove', t('connections.remove'))}</li>`)}</ul>` : html`<p class="muted"${en('connections.empty')}>${t('connections.empty')}</p>`}
   </section>`;
-  page(req, res, { title: t('connections.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}">`) });
+  await page(req, res, { title: t('connections.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}">`) });
 });
 
 
@@ -845,12 +847,12 @@ function linkForm(req, { then = false } = {}) {
       <button class="btn btn-primary btn-block" type="submit">${t('family.link.submit')}</button>
     </form>`;
 }
-router.get('/family/link', grownupOnly, (req, res) => {
+router.get('/family/link', grownupOnly, async (req, res) => {
   const t = req.t;
   const body = html`<div class="authbox"><div class="panel">
     <h1>${t('family.link.heading')}</h1>
     ${linkForm(req)}</div></div>`;
-  page(req, res, { title: t('family.link.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}">`) });
+  await page(req, res, { title: t('family.link.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}">`) });
 });
 
 /**
@@ -869,8 +871,8 @@ router.get('/family/add', grownupOnly, async (req, res) => {
   const t = req.t, u = req.user;
   const en = key => enAttr(t, key);
   const el = (tag, key, attrs = '', vars) => raw(`<${tag}${attrs}${en(key)}>${html`${t(key, vars)}`}</${tag}>`);
-  const fam = F.ensureFamily(u);
-  const kids = F.childrenOf(fam.id), plan = F.familyPlan(fam.id), max = F.maxChildrenFor(fam.id);
+  const fam = await F.ensureFamily(u);
+  const kids = await F.childrenOf(fam.id), plan = await F.familyPlan(fam.id), max = await F.maxChildrenFor(fam.id);
   const made = F.madeOn(req);
   const from = req.query.from === 'signup' || req.query.from === 'checkout' ? req.query.from : '';
   const how = req.query.how === 'make' && made ? 'make' : req.query.how === 'link' || !made ? 'link' : '';
@@ -918,36 +920,36 @@ router.get('/family/add', grownupOnly, async (req, res) => {
     ${adding}
     <div class="row addkids-leave">${leave}${kids.length ? '' : el('span', 'family.add.laterNote', ' class="small muted"')}</div>
   </div></div>`;
-  page(req, res, { title: t('family.add.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: html`${raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}">`)}${from === 'signup' ? SIGNUP_CSS : ''}` });
+  await page(req, res, { title: t('family.add.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: html`${raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}">`)}${from === 'signup' ? SIGNUP_CSS : ''}` });
 });
 
 // Typing a child's code: 10 wrong codes per 15 minutes per grown-up (and 60 per address), counted like sign-in
 // failures. With ~2.7e10 possible codes that live 1 hour, guessing one is hopeless.
 export const LINK_TRIES = { userFails: 10, ipFails: 60, window: 900e3 };
-router.post('/api/family/link', grownupOnly, (req, res) => {
+router.post('/api/family/link', grownupOnly, async (req, res) => {
   const t = req.t, u = req.user, ip = ipOf(req);
   const uKey = `family-link-fail:${u.id}`, ipKey = `family-link-ip:${ip}`;
   if (count(uKey) >= LINK_TRIES.userFails || count(ipKey) >= LINK_TRIES.ipFails) return res.status(429).json({ error: t('family.errors.tooMany') });
   const code = String((req.body || {}).code || '').trim();
   if (!code) return res.status(400).json({ error: t('family.errors.typeCode'), field: 'code' });
-  const r = F.redeem(u, code);
+  const r = await F.redeem(u, code);
   if (!r.ok) {
     if (r.code === 'badCode') { allow(uKey, LINK_TRIES.userFails, LINK_TRIES.window); allow(ipKey, LINK_TRIES.ipFails, LINK_TRIES.window); }
     const status = r.code === 'notGrownup' ? 404 : r.code === 'badCode' ? 400 : 409;
-    return res.status(status).json({ error: t(`family.errors.${r.code === 'notGrownup' || r.code === 'badCode' ? 'badCodeDay' : r.code}`, { max: r.code === 'full' ? F.maxChildrenFor(F.familyOfOwner(u.id)?.id) : config.familyMaxChildren }), field: 'code' });
+    return res.status(status).json({ error: t(`family.errors.${r.code === 'notGrownup' || r.code === 'badCode' ? 'badCodeDay' : r.code}`, { max: r.code === 'full' ? await F.maxChildrenFor((await F.familyOfOwner(u.id))?.id) : config.familyMaxChildren }), field: 'code' });
   }
   res.json({ ok: true, redirect: (req.body || {}).then === 'add' ? '/family/add' : '/family', toast: t('family.link.sent') });
 });
 // "Free is fine": hides the checklist's plan step for good (the plan card below still has See plans).
-router.post('/api/family/checklist/hide', grownupOnly, rateLimit('family-checklist', 20, 60e3), (req, res) => {
-  F.hideChecklist(F.ensureFamily(req.user).id);
+router.post('/api/family/checklist/hide', grownupOnly, rateLimit('family-checklist', 20, 60e3), async (req, res) => {
+  await F.hideChecklist((await F.ensureFamily(req.user)).id);
   res.json({ ok: true });
 });
-router.post('/api/family/children/:id/remove', grownupOnly, rateLimit('family-remove', 30, 60e3), (req, res) => {
+router.post('/api/family/children/:id/remove', grownupOnly, rateLimit('family-remove', 30, 60e3), async (req, res) => {
   // A child this family made (on the link made with the account) has no Remove, also while PARENT_MADE_CHILDREN is off:
   // the grown-up knows the password, so unlinking would leave an account an adult can still sign in to (decisions.md).
-  if (F.madeChild(req.user, req.params.id)) return res.status(404).json({ error: req.t('family.errors.notFound') });
-  const r = F.removeChild(req.user, req.params.id);
+  if (await F.madeChild(req.user, req.params.id)) return res.status(404).json({ error: req.t('family.errors.notFound') });
+  const r = await F.removeChild(req.user, req.params.id);
   if (!r.ok) return res.status(404).json({ error: req.t('family.errors.notFound') });
   res.json({ ok: true, toast: req.t('family.page.removed') });
 });
@@ -999,9 +1001,9 @@ async function madeFormBox(req, fam, { then = false } = {}) {
   const t = req.t;
   const en = key => enAttr(t, key);
   const el = (tag, key, attrs = '', vars) => raw(`<${tag}${attrs}${en(key)}>${html`${t(key, vars)}`}</${tag}>`);
-  const cap = F.madeLimit(fam);
+  const cap = await F.madeLimit(fam);
   const capText = cap && (cap === 'yearCap' ? t('family.made.errors.yearCap', { max: F.MADE.perYear }) : cap === 'dayCap' ? t('family.made.errors.dayCap', { max: F.MADE.perDay })
-    : cap === 'fullBasic' ? t('family.errors.fullBasic') : t('family.errors.full', { max: F.maxChildrenFor(fam.id) }));
+    : cap === 'fullBasic' ? t('family.errors.fullBasic') : t('family.errors.full', { max: await F.maxChildrenFor(fam.id) }));
   const notice = html`<section class="made-notice" aria-labelledby="made-notice-h">
     ${el('h2', 'family.made.notice.h', ' id="made-notice-h"')}
     <ul class="small">${['keep', 'ai', 'who', 'howLong', 'rights'].map(k => el('li', `family.made.notice.${k}`))}</ul>
@@ -1027,14 +1029,14 @@ async function madeFormBox(req, fam, { then = false } = {}) {
   return cap ? html`<p class="notice warn" role="status">${capText}</p>` : form;
 }
 router.get('/family/children/new', madeOnly, async (req, res) => {
-  const t = req.t, fam = F.ensureFamily(req.user);
+  const t = req.t, fam = await F.ensureFamily(req.user);
   const el = (tag, key, attrs = '') => raw(`<${tag}${attrs}${enAttr(t, key)}>${html`${t(key)}`}</${tag}>`);
   const body = html`<div class="authbox"><div class="panel">
     ${el('h1', 'family.made.heading')}
     ${el('p', 'family.made.intro', ' class="muted"')}
     ${await madeFormBox(req, fam)}
   </div></div>`;
-  page(req, res, { title: t('family.made.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body });
+  await page(req, res, { title: t('family.made.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body });
 });
 
 /** Refusal codes of F.createChildAccount -> [status, i18n key]. */
@@ -1048,7 +1050,7 @@ const MADE_ERRORS = {
  *  grown-up's password when the step-up isn't fresh: one answer lists everything to fix, so nobody goes round the form
  *  once per field. createChildAccount checks every rule again (and the ones that cost more, after the address limits). */
 async function madeFieldsFirst(req, res, next) {
-  const t = req.t, b = req.body || {}, errors = F.childFieldErrors(req.user, { username: b.username, password: b.newPassword, confirm: b.newConfirm, ack: b.ack, guardian: b.guardian }, t);
+  const t = req.t, b = req.body || {}, errors = await F.childFieldErrors(req.user, { username: b.username, password: b.newPassword, confirm: b.newConfirm, ack: b.ack, guardian: b.guardian }, t);
   const fields = Object.keys(errors);
   if (!fields.length) return next();
   const out = Object.fromEntries(fields.map(f => [f, errors[f].error || t(MADE_ERRORS[errors[f].code][1])]));
@@ -1057,15 +1059,15 @@ async function madeFieldsFirst(req, res, next) {
   const field = fields[0];
   res.status(400).json({ error: out[field], field, errors: out, ...(needPw ? { needPassword: true } : {}) });
 }
-router.post('/api/family/children/new', madeOnly, rateLimit('family-child-new', 10, 3600e3), madeFieldsFirst, stepUp, (req, res) => {
+router.post('/api/family/children/new', madeOnly, rateLimit('family-child-new', 10, 3600e3), madeFieldsFirst, stepUp, async (req, res) => {
   const t = req.t, b = req.body || {};
-  const r = F.createChildAccount(req.user, { username: b.username, password: b.newPassword, confirm: b.newConfirm, ack: b.ack, guardian: b.guardian },
+  const r = await F.createChildAccount(req.user, { username: b.username, password: b.newPassword, confirm: b.newConfirm, ack: b.ack, guardian: b.guardian },
     { ip: ipOf(req), t, noticeVersion: LEGAL_UPDATED });
   if (!r.ok) {
     const [status, key] = MADE_ERRORS[r.code] || [400, 'errors.api.badRequest'];
-    const fam = F.familyOfOwner(req.user.id);
+    const fam = await F.familyOfOwner(req.user.id);
     const error = r.error || (r.code === 'reported' && config.contactEmail ? t('family.made.errors.reportedContact', { email: config.contactEmail })
-      : t(key, { max: r.code === 'dayCap' ? F.MADE.perDay : r.code === 'full' && fam ? F.maxChildrenFor(fam.id) : F.MADE.perYear }));
+      : t(key, { max: r.code === 'dayCap' ? F.MADE.perDay : r.code === 'full' && fam ? await F.maxChildrenFor(fam.id) : F.MADE.perYear }));
     return res.status(status).json({ error, ...(r.field ? { field: r.field } : {}) });
   }
   res.json({ ok: true, redirect: `${b.then === 'add' ? '/family/add' : '/family'}?made=${encodeURIComponent(r.token)}`, toast: t('family.made.done', { name: r.child.display_name }) });
@@ -1078,9 +1080,9 @@ router.post('/api/family/children/new', madeOnly, rateLimit('family-child-new', 
  *  child session starts (a new id, the child's own SESSION_RULES, no reauth_at), brb_ended is cleared, and the audit
  *  says who switched to whom. The only way back is a real grown-up sign-in. */
 export const SWITCH_TRIES = { fails: 5, window: 900e3 };
-router.post('/api/family/children/:token/switch', madeOnly, rateLimit('family-switch', 20, 900e3), madeKid, stepUp, (req, res) => {
+router.post('/api/family/children/:token/switch', madeOnly, rateLimit('family-switch', 20, 900e3), madeKid, stepUp, async (req, res) => {
   const t = req.t, g = req.user, { child } = req.made;
-  if (child.banned || child.managed_school || auth.accountKind(child) !== 'standard') return nope(req, res);
+  if (child.banned || child.managed_school || (await auth.accountKind(child)) !== 'standard') return await nope(req, res);
   const name = child.display_name, lockKey = loginLockKey(child.username), failKey = `switch-fail:${g.id}`;
   if (count(lockKey) >= LOGIN.userFails || count(failKey) >= SWITCH_TRIES.fails) return res.status(429).json({ error: t('family.errors.tooMany') });
   const pw = String((req.body || {}).childPassword ?? '');
@@ -1089,23 +1091,23 @@ router.post('/api/family/children/:token/switch', madeOnly, rateLimit('family-sw
     allow(lockKey, LOGIN.userFails, LOGIN.window); allow(failKey, SWITCH_TRIES.fails, SWITCH_TRIES.window);
     return res.status(400).json({ error: t('family.switch.errors.wrong', { name }), field: 'childPassword' });
   }
-  audit(g.id, 'family.switch', child.id, { from: g.id, to: child.id });
-  auth.endSession(req, res);
+  await audit(g.id, 'family.switch', child.id, { from: g.id, to: child.id });
+  await auth.endSession(req, res);
   // Marked as a Switch sign-in: the child's first-sign-in card and new-password note wait for a sign-in of their own.
-  auth.startSession(res, child.id, req.headers['user-agent'], { via: 'switch' });
+  await auth.startSession(res, child.id, req.headers['user-agent'], { via: 'switch' });
   auth.clearEnded(req, res);
   res.json({ ok: true, redirect: '/' });
 });
 
 /** The grown-up sets a new password for a child they made: kid rules, typed twice, not the grown-up's own. Every sign-in
  *  of the child ends, their sign-in lock is cleared (as a teacher's reset does), and the child is told once. */
-router.post('/api/family/children/:token/password', madeOnly, rateLimit('family-child-pw', 10, 3600e3), madeKid, stepUp, (req, res) => {
+router.post('/api/family/children/:token/password', madeOnly, rateLimit('family-child-pw', 10, 3600e3), madeKid, stepUp, async (req, res) => {
   const t = req.t, { child } = req.made, { newPassword: pw, newConfirm } = req.body || {};
   const rule = auth.checkPassword(pw, child.username, t);
   if (rule) return res.status(400).json({ error: rule, field: 'newPassword' });
   if (String(newConfirm ?? '') !== String(pw)) return res.status(400).json({ error: t('me.password.mismatch'), field: 'newConfirm' });
   if (auth.verifyPassword(req.user, pw)) return res.status(400).json({ error: t('family.made.errors.sameAsYours'), field: 'newPassword' });
-  F.resetChildPassword(req.user, child, String(pw));
+  await F.resetChildPassword(req.user, child, String(pw));
   clearLimit(loginLockKey(child.username));
   res.json({ ok: true, toast: t('family.childPw.done', { name: child.display_name }) });
 });
@@ -1127,7 +1129,7 @@ router.get('/family/children/:token/data', madeOnly, madeKid, async (req, res) =
       <form data-api="/api/family/reauth" data-reload novalidate>${await passwordField(req, 'pw-kept')}<p class="err form-err" aria-live="polite"></p>
         <button class="btn btn-primary" type="submit"${en('family.kept.reauthSubmit')}>${t('family.kept.reauthSubmit')}</button></form>`;
   } else {
-    const c = F.keptCounts(child.id);
+    const c = await F.keptCounts(child.id);
     const row = (key, vars) => el('li', `family.kept.rows.${key}`, vars);
     const items = F.GROWNUP_SEES.filter(k => k !== 'extras').map(k => {
       if (k === 'games') return row('games', { n: c.games.n, pub: c.games.public });
@@ -1152,13 +1154,13 @@ router.get('/family/children/:token/data', madeOnly, madeKid, async (req, res) =
         </form>`}</section>`;
   }
   const body = html`<div class="wrap narrow" style="padding:0"><section class="panel">${head}${inner}</section></div>`;
-  page(req, res, { title: t('family.kept.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body });
+  await page(req, res, { title: t('family.kept.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body });
 });
 router.post('/api/family/children/:token/delete', madeOnly, rateLimit('family-child-delete', 10, 3600e3), madeKid, stepUp, async (req, res) => {
   const t = req.t, { child } = req.made, name = child.display_name;
   if (String((req.body || {}).confirmName ?? '').trim().toLowerCase() !== child.username.toLowerCase()) return res.status(400).json({ error: t('family.kept.errors.confirmName'), field: 'confirmName' });
   const r = await deleteAccount(child.id, req.user, { by: 'grownup' });
-  if (!r.ok) return r.code === 'inSchool' ? res.status(409).json({ error: t('family.kept.errors.inSchool', { name }) }) : nope(req, res);
+  if (!r.ok) return r.code === 'inSchool' ? res.status(409).json({ error: t('family.kept.errors.inSchool', { name }) }) : await nope(req, res);
   for (const g of r.games) cancelBuild(g, 'deleted');   // a build in one of the child's games stops at once
   res.json({ ok: true, redirect: '/family', toast: t('family.kept.deleted', { name }) });
 });

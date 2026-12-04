@@ -253,7 +253,7 @@ whole unit suite green on SQLite and production unchanged:
 | 2a | Files: every remaining disk-only path (`*Sync`, `localPath`) moved to the blobstore's async API: dash pictures and PDFs, Hub files and an image's type, Builder uploads read for a turn, the AI voice cache check and clean-up, stories built in a temporary folder and put, served and deleted through it. Tests run each path on the disk and on R2 over a fake S3 (tests/unit/blob-paths.test.js) | Built |
 | 2b | The async API beside the old one: `server/db/sqlite.js` adapter, `await q.get/all/run`, `await tx(async () => ...)` with AsyncLocalStorage (any `q` inside a transaction uses its connection), and `scripts/check-awaits.js` (an unawaited `q`/`tx` promise fails CI). Nothing moved yet. Built as `qa`/`txa` (`server/db/async.js`), renamed `q`/`tx` when 2d removes the sync ones; tests/unit/db-async.test.js, tests/unit/check-awaits.test.js | Built |
 | 2c | The codemod (jscodeshift) and the first batches: leaf services (no callers in other services) and their tests, module by module, the suite green after each batch; each batch's read-modify-write sites listed for 2e. Built: `scripts/db-async-codemod.js` (tests/unit/db-async-codemod.test.js) and 13 services in two batches (below) | Built |
-| 2d | The remaining services, routes, scripts and the boot path (`migrate()` at import, `recover()`s, jobs), then the 25 raw driver calls and the 15 `.pluck/.iterate/.raw`; the sync `q` is removed | In progress: batches 3 and 4 built (below) |
+| 2d | The remaining services, routes, scripts and the boot path (`migrate()` at import, `recover()`s, jobs), then the 25 raw driver calls and the 15 `.pluck/.iterate/.raw`; the sync `q` is removed | In progress: every service, route and script on `qa`/`txa` (below); left: the sync `q`/`tx` removed and `qa`/`txa` renamed, the last raw driver calls |
 | 2e | The race audit: every one of the 231 `tx` blocks and each listed read-modify-write gets an atomic update, an upsert or a `tx` that reads inside it; race tests (100 parallel calls: AI spend, Builder turns, chat usage, login lockout, seat claims) | |
 
 ### PR 2c: what moved (4 Dec 2026)
@@ -306,6 +306,126 @@ following its own helpers; one across modules added by hand):
 - Landed on main with main's newer code reconciled: every call of a function these batches made async in code main
   gained since (the Hub Teacher Area, windows, slides, Fraction Lab, sign-up checks, brands) was checked; the conflicts
   were the teacher brand panel, the Hub's slides flag, the chat's diagrams and the brand logos on delete.
+- **The final batch**: every remaining service, route and script (the promo and video scripts too) and the boot path's
+  recoveries and jobs on `qa`/`txa`, and the tests' own sync `q` calls converted. The callers the codemod could not
+  follow were found by a cross-module scan for unawaited calls and by a scan for a promise used as a value (a
+  condition, `!`, an operand, a property, a template, an argument), and fixed by hand: the Oomba chat's Teacher-plan
+  route gate (`req.user && CO.companionFor(...)` was a truthy promise that let everyone through), `/api/companion/prefs`,
+  stories.js `companionFor`, family.js `customerOf`, staff invites' `.catch`, companion-tools' filter, seed.js
+  `seedOfficial`, the Builder mock's `tools.exec`. A write a caller can't wait for (an event listener, a stream's send)
+  goes through `server/db/background.js` (runs now, logs a failure, never throws). The Builder runner delivers its
+  lookup events (version, done, turn) through a queue per viewer and, at a checkpoint and a build's end, waits
+  (`caughtUp`) for what it sent to reach every viewer and for follow-ups past screening to be stored; `shutdown.js`
+  awaits an async stop within the grace. Calls tests leave pending on purpose stay unawaited (admin-alerts `runDue`,
+  the Builder follow-up tests' `send`).
+- **Main's newer code** (Hub windows, slides, brands, Fraction Lab, usernames, the class page's Google card, signup
+  checks) reconciled: its calls of functions now async awaited (and `fractionGame`, `unreadHref`, the account menu's
+  news list made async), its tests' sync `q` converted.
+- **Left for 2d**: the sync `q`/`tx` removed (nothing in server/ or scripts/ calls them; five files and some tests
+  still import them unused, and tests/unit/db-async.test.js tests them beside the async API) and `qa`/`txa` renamed;
+  the raw driver calls that remain: `migrate()` at import (server/db.js), `verify-change.js` sync `dryRun` (unused),
+  `newFriendCode(db)` in auth, `data-size.js` (pragmas and dbstat), scripts/export-session-secret.js and
+  scripts/audit-builder-timers.js.
+
+**Read-modify-write for 2e** (from the codemod's run over every moved file, 500 functions in 95 files: each reads, then
+writes, outside one transaction, within its file, following its own helpers). Besides these: dash `ensureLayouts`
+(`BEGIN IMMEDIATE` only on SQLite), the Builder chat's `appendChat` order (it relies on the order `txa` calls start),
+and the `Promise.all` maps that write (each item's writes run concurrently on Postgres).
+- `server/services/classlive-sets.js`: createSet, updateSet, copySet, archiveSet
+- `server/services/game-sets.js`: save, insert, dropFlashPics, remove, rename, duplicate
+- `server/services/shots.js`: takeShot
+- `server/services/digest.js`: claim, runDue
+- `server/services/companion.js`: ensureChat, setWeb, addDoc, addImage, setOpen, (a callback), applyAll, prune, trimHistory, reset, openPast, deletePast, act, askPick, assignPick, resume, dismissSheet, bookAct, moveCard
+- `server/services/homeroom-look.js`: listFor
+- `server/services/story-jobs.js`: create, recover, requestRemake, finishRemake, decide
+- `server/services/school-billing.js`: requestInvoice, cancelRequest, closeRequest, (a callback)
+- `server/services/homeroom-tools.js`: storedOf, handOutTool, removeTool, keepOpen, takeAllOff, roomOf
+- `server/services/smoke-seed.js`: smokeSeed
+- `server/services/proof-ai.js`: draftPassages, scanPassage, whyLines
+- `server/services/staff-email-invites.js`: createInvite, renewInvite, cancelInvite, answer
+- `server/services/plan-asks.js`: ask
+- `server/services/billing.js`: applySubscription, (a callback), processEvent
+- `server/services/classlive-teams.js`: saveClassPlan, saveClassTeams
+- `server/services/google.js`: unlink, upsertInvite, createClassInvites, createStaffInvite, applyInvites, applyClassroomPending, decide
+- `server/services/number-quest-placement.js`: savePlacement, startRun, answerRun, finishEarly, confirmRetake, overrideStartNode, setPlacementDisabled, recordStartCheck
+- `server/services/homeroom-live.js`: moveLine, raiseHand, lowerHand, teacherHands
+- `server/services/friends.js`: codeOf, addByCode, accept
+- `server/services/homeroom-plan.js`: savePlan, usePlan, runAction
+- `server/services/playthrough.js`: ensure
+- `server/services/number-quest-progress.js`: award, completeLap
+- `server/services/flash-pics.js`: upload, paint, pruneUnused, (a callback)
+- `server/services/brands.js`: saveOwnBrand, clearOwnBrand, copySchoolBrand
+- `server/services/grammar-lab.js`: (a callback), readRun, startRun, answerRun, roomOpen, roomSave, markRoomPassed
+- `server/services/oomba-chat.js`: current, dismiss, send, addTurn, removeTurn, undo, setStep, end, (a callback), recover
+- `server/services/admin-alerts.js`: deliver, runDue, sendTest
+- `server/services/notebook.js`: addTabRow, ensure, mine, tabs, savePage, handoutPage, (a callback)
+- `server/services/schools.js`: updateSchool, addMember, inviteStaff, cancelInvite, answerInvite, updateMember, removeMember, notStaff, createSchoolAccount, createClass, updateClass, archiveClass, deleteClass, newCode, addToClass, moveStudent, requestJoin, approveRequest, declineRequest, mergeSchoolAccount
+- `server/services/homeroom-reading.js`: handOutReading, choose, progress, quiz, answer, saveNotes, saveK2Notes
+- `server/services/family.js`: ensureFamily, createCode, answer, childLeaves, redeem, removeChild, createChildAccount, adminUnlink, unlinkAll
+- `server/services/storybook-draw.js`: queueBook, retryHeld, redraw, repaint, drawJob, (a callback)
+- `server/services/flash-share.js`: setShare, hide
+- `server/services/classlive-results.js`: retention, forgetUser
+- `server/services/homeroom-present.js`: setPresent
+- `server/services/companion-settings.js`: setPrefs
+- `server/services/account-delete.js`: deleteAccount, adminDeleteAccount
+- `server/services/email.js`: send
+- `server/services/companion-build.js`: act
+- `server/services/gclassroom.js`: updateScopes, disconnect, accessToken, withToken, link, unlink, setAuto, setTopicName, topicFor, importRoster, settleLeaver, publish, sendGrades, announce, announcePoint, unannouncePoint, autoGrades, autoRoster, forgetUser
+- `server/services/manip-tasks.js`: practiceCheck
+- `server/services/school-requests.js`: createRequest, createForSchool, close, reopen
+- `server/services/manipulatives.js`: prune, saveBoard, openBoard, deleteBoard, renameBoard, duplicateBoard, addRecent, autosave, createSession, loadBoard, join, teacherView, push, end, reopen, renameSession, deleteSession, keepStep, step, pace, saveArea, showWork
+- `server/services/game-folders.js`: createFolder, renameFolder, deleteFolder, moveFolder, orderFolders, orderGames, shareFolder, copyFolder, addGame, removeGame, addItem, removeItem
+- `server/services/lesson-templates.js`: materialise, resetLesson
+- `server/services/figures-steps.js`: saveToLesson, draftedStep
+- `server/services/tts.js`: cached, synthesize, cleanup
+- `server/services/homeroom-staged.js`: stage, unstage
+- `server/services/oomba-jobs.js`: setCard, pump, start, idle
+- `server/services/figures.js`: createWorksheet, updateWorksheet, deleteWorksheet, addItem, updateItem, deleteItem, moveItem, regenItem, swapItem, savePreset, draftWorksheet, draftTest
+- `server/services/nudges.js`: (a callback), runDue
+- `server/services/homeroom-week.js`: dayAction
+- `server/services/checkout.js`: endOpenSession, (a callback)
+- `server/services/hub-files.js`: keep, remove, setBoard
+- `server/services/lessons.js`: createFolder, renameFolder, deleteFolder, moveFolder, createLesson, updateLesson, deleteLesson, moveLesson, shift, reorderLesson, reorderFolder, copyLesson, addStep, addQuizStep, addFiguresStep, addProofStep, addManipStep, addGrammarStep, updateStep, deleteStep, reorderStep, setStudents, renameUnit, deleteUnit, reorderUnit, assign, updateAssignment, unassign, assignAgain, reorderAssignment
+- `server/services/homeroom-attendance.js`: mark, ask, answerAsk
+- `server/services/moderation.js`: hideMessage, dismissChatReport, banSender, banUser, unbanUser
+- `server/services/proof-insights.js`: ask
+- `server/services/progress.js`: upsert, markDone, answer, quizAnswer, figuresAnswer, proofAnswer, proofHint, storyStep, gameStarted, gameTime, gameScore, gameProgress, backfillOutof, review, courseStep, manipAnswer
+- `server/services/dash.js`: ensureLayouts, createLayout, updateLayout, useLayout, deleteLayout, publishPins, saveStudent, addLink, removeLink, push, endPush, buildCheck, hidePush, liveState, dropTimers, retimeTimers, timerAction, pickerAction, helpAsk, helpTeacher, createCheck, endCheck, saveCheck, answerCheck, savePicture, removePicture, savePdf, stage5Live, passStudent, passTeacher, pointsAction, goalAction, postPoint, setMood, forgetUser
+- `server/services/sparks.js`: take, giveBack, packForSession, handleEvent, endPack, refundPack, grant, revoke
+- `server/services/homeroom-aides.js`: invite, addStaff, renew, accept
+- `server/services/homeroom-handouts.js`: setFeedback, setGrade, handOut, handOutTask, handOutGrammar
+- `server/services/homeroom-supports.js`: setSimple
+- `server/services/companion-tools.js`: startFromPage, saveBoard, saveSheet, ensureBase, addVersion
+- `server/services/homeroom.js`: save, saveSeats, saveTeams, setLive, saveDoodle, (a callback)
+- `server/services/classlive-settings.js`: saveQuickPref, saveBankPref, savePrefs
+- `server/services/teacher-plan.js`: assignSeat, saveTrialEmail, (a callback)
+- `server/services/homeroom-marks.js`: saveMine
+- `server/services/storybook.js`: sendMessage, saveBook, deleteBook, renameBook, duplicateBook, pruneEmpty, retryDraft, setShared, addPic, removePic, progress, applyBook, undoChange, forgetUser
+- `server/services/proof-chat.js`: chatFor, send, applied, (a callback)
+- `server/services/homeroom-sub.js`: createLink, revoke, markSeen
+- `server/services/games.js`: toggleLike, endPlay, submitScore, updateMeta, restoreVersion
+- `server/services/chat.js`: recordBlocked, send, report
+- `server/services/standards-ccss.js`: addTag
+- `server/services/team.js`: sendDirect, reply, sendAnnouncement, unsendDirect, unsendAnnouncement, sendWelcome, welcomeTeacher, (a callback)
+- `server/services/school-delete.js`: deleteSchool
+- `server/services/homeroom-lessons.js`: saveLesson, duplicateLesson, deleteLesson
+- `server/services/companion-book.js`: start
+- `server/services/move.js`: complete
+- `server/services/dash-calendar.js`: connectFeed, dropFeed, forgetFeedsOf
+- `server/services/homeroom-signin.js`: openSignin, (a callback), checkPictures, markDevice, setMode, unlock
+- `server/services/figures-chat.js`: applyPlan, undoPlan
+- `server/services/manip-drafts.js`: start, seen, setStep, (a callback), recover
+- `server/services/reading-fluency.js`: copyStarter, addPassage, addOombaPassage, updatePassage, removePassage, estimatePassageLevel, saveReading, correctReading, removeReading, refreshLevels
+- `server/services/courses.js`: applyPendingWins
+- `server/services/rubrics.js`: createRubric, updateRubric, copyRubric, deleteRubric, saveScore
+- `server/services/library.js`: freshForAssignment, upsertRead, progress, answer, assignStory
+- `server/builder/uploads.js`: saveUpload
+- `server/builder/usage.js`: takeTurn
+- `server/builder/chat.js`: saveChat
+- `server/auth.js`: createGuest, changeUsername, notePasswordLength, startSession, sessionMiddleware
+- `server/routes/admin.js`: (a callback)
+- `server/routes/games.js`: (a callback)
+- `scripts/seed.js`: replaceMemberGames, seedAdmin, seed, seedOfficial, seedDemoTeacher, swapHiddenDemoSteps
 
 Before `BLOB_BACKEND=r2` is switched on (independent of 2b to 2e): the Cloudflare DPA signed and recorded (section 9),
 then on staging `scripts/files-to-r2.js --copy`, the switch, and a smoke of pictures, Hub files, uploads, AI voices and

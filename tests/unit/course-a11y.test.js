@@ -16,23 +16,23 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const getAs = async (who, path) => { const r = await fetch(base + path, { headers: { ...H, cookie: cookieFor(who.id) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
+const getAs = async (who, path) => { const r = await fetch(base + path, { headers: { ...H, cookie: await cookieFor(who.id) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 const C = await import('../../server/services/courses.js');
 
 let n = 0;
-const newKid = () => auth.createUser({ username: `a11ykid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const newKid = async () => await auth.createUser({ username: `a11ykid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
 
 test('step page: the deck is a labelled region and every check fieldset describes its feedback', async () => {
-  const kid = newKid();
-  C.setBand(kid, C.getCourse('cs-quest'), '1b');
+  const kid = await newKid();
+  await C.setBand(kid, C.getCourse('cs-quest'), '1b');
   // The intro step: the first page every learner sees, with a deck and a check (1.1 itself is locked behind it).
   const page = await getAs(kid, '/courses/cs-quest/1b-0.1');
   assert.equal(page.status, 200);
@@ -43,11 +43,11 @@ test('step page: the deck is a labelled region and every check fieldset describe
 });
 
 test('play page: header landmark, h1 title, labelled orient dialog', async () => {
-  const owner = auth.createUser({ username: `a11yplay${Date.now() % 1e6}x${++n}`, password: 'secret123' });
-  const g = games.createGame(owner.id, { title: 'A11y Play' });
-  const v = games.addVersion(g.id, '<div>hi</div>', { createdBy: owner.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET visibility='public', status='published', published_version_id=? WHERE id=?", v.id, g.id);
-  const r = await fetch(`${base}/play/${games.getGame(g.id).slug}`);
+  const owner = await auth.createUser({ username: `a11yplay${Date.now() % 1e6}x${++n}`, password: 'secret123' });
+  const g = await games.createGame(owner.id, { title: 'A11y Play' });
+  const v = await games.addVersion(g.id, '<div>hi</div>', { createdBy: owner.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET visibility='public', status='published', published_version_id=? WHERE id=?", v.id, g.id);
+  const r = await fetch(`${base}/play/${(await games.getGame(g.id)).slug}`);
   const body = await r.text();
   assert.equal(r.status, 200);
   assert.match(body, /<header class="playbar">/, 'the play bar is a header landmark');
@@ -65,9 +65,9 @@ test('play.js: the game frame is inserted after the fullscreen back link (first 
 
 test('teacher program page: status emoji are hidden from assistive tech, their words remain', async () => {
   const S = await import('../../server/services/schools.js');
-  const boss = auth.createUser({ username: `a11yboss${Date.now() % 1e6}x${++n}`, password: 'secret123', role: 'admin' });
-  const oak = S.createSchool(boss, { name: 'A11y Pages' }).school;
-  const ana = S.createSchoolAccount(boss, oak.id, { rosterName: 'Ana Teacher', role: 'teacher' }).user;
+  const boss = await auth.createUser({ username: `a11yboss${Date.now() % 1e6}x${++n}`, password: 'secret123', role: 'admin' });
+  const oak = (await S.createSchool(boss, { name: 'A11y Pages' })).school;
+  const ana = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ana Teacher', role: 'teacher' })).user;
   const p = await getAs(ana, '/teach/cs-quest?band=1B');
   assert.equal(p.status, 200);
   assert.match(p.text, /<span aria-hidden="true">(✅|⚠️|ℹ️|🟢|🟡)<\/span>/, 'checklist/builder status icons are aria-hidden');

@@ -18,7 +18,7 @@
 //     Algebra Builder has no printer, so its sheet is made here on the same paper (the cwp page frame).
 // Who: only a teacher Homeroom lets in (services/homeroom.js canUse) has lessons, and only their own: anyone else's
 // lesson reads exactly as one that isn't there. Nothing here knows a student: a set is numbers and the teacher's words.
-import { q, now, uid, audit } from '../db.js';
+import { now, uid, audit, qa } from '../db.js';
 import { getUserByName, OFFICIAL } from '../auth.js';
 import * as games from './games.js';
 import * as gameSets from './game-sets.js';
@@ -32,6 +32,8 @@ import { cleanText } from './textfilter.js';
 import { GROUPS_MAX, GROUP_NAME_MAX } from '../../public/js/homeroom-seats.js';
 import { LESSON_SLUGS, fill, countOf, crossLayout, algebraText, groupIdent } from '../../public/js/homeroom-lesson-make.js';
 
+import { filterAsync } from '../db/each.js';
+
 export { LESSON_SLUGS };
 const ok = (x = {}) => ({ ok: true, ...x });
 const fail = (code, x = {}) => ({ ok: false, code, ...x });
@@ -42,14 +44,17 @@ export const TITLE_MAX = 60;
 
 // ---------------------------------------------------------------- the games
 /** The official game a lesson of this slug is for (it keeps question sets), or null. */
-export function lessonGame(slug) {
+export async function lessonGame(slug) {
   if (!LESSON_SLUGS.includes(slug)) return null;
-  const g = games.getGameBySlug(slug), off = getUserByName(OFFICIAL);
+  const g = await games.getGameBySlug(slug), off = await getUserByName(OFFICIAL);
   return g && g.source === 'seed' && off && g.owner_id === off.id && g.status !== 'deleted' && gameSets.SET_GAMES.has(slug) ? g : null;
 }
 /** The games this teacher can build a lesson for: [{ slug, id, title, icon }] in the builder's order. */
-export function lessonGames(u, locale = 'en') {
-  return LESSON_SLUGS.map(slug => lessonGame(slug)).filter(g => g && HO.listable(u, g)).map(g => { const x = games.localizeGame(g, locale); return { slug: g.slug, id: g.id, title: x.title, icon: g.icon || '🎮' }; });
+export async function lessonGames(u, locale = 'en') {
+  return (await filterAsync(
+    await Promise.all(LESSON_SLUGS.map(async slug => await lessonGame(slug))),
+    async g => g && (await HO.listable(u, g))
+  )).map(g => { const x = games.localizeGame(g, locale); return { slug: g.slug, id: g.id, title: x.title, icon: g.icon || '🎮' }; });
 }
 
 // ---------------------------------------------------------------- checking what the builder sends
@@ -110,97 +115,99 @@ function cleanVersions(slug, list, title) {
 }
 
 // ---------------------------------------------------------------- reading
-const rowOf = id => q.get('SELECT * FROM homeroom_lessons WHERE id=?', String(id || '')) || null;
+const rowOf = async id => (await qa.get('SELECT * FROM homeroom_lessons WHERE id=?', String(id || ''))) || null;
 /** The teacher's own lesson as stored ({ ...row, base: { s, set }, versions: [{ key, label, s, set }] }), or null. */
-export function getMine(u, id) {
-  const r = rowOf(id);
+export async function getMine(u, id) {
+  const r = await rowOf(id);
   if (!r || !u || r.owner_id !== u.id) return null;
   return { ...r, base: json(r.base, {}), versions: json(r.versions, []) };
 }
 /** One lesson as My lessons and the builder show it. */
-function view(l, locale) {
-  const g = games.getGame(l.game_id), x = g ? games.localizeGame(g, locale) : null;
+async function view(l, locale) {
+  const g = await games.getGame(l.game_id), x = g ? games.localizeGame(g, locale) : null;
   return { id: l.id, slug: l.slug, title: l.title, instructions: l.instructions, icon: (g && g.icon) || '📄', game: x ? x.title : '', gameId: l.game_id,
     n: countOf(l.slug, l.base.s || {}), base: l.base.s || {}, code: l.base.set ? gameSets.codeOf(l.base.set) : '',
     versions: l.versions.map(v => ({ key: v.key, label: v.label, s: v.s, n: countOf(l.slug, v.s || {}) })), updated: l.updated_at };
 }
 /** The teacher's lessons, newest first. */
-export function listMine(u, locale = 'en') {
-  return q.all('SELECT * FROM homeroom_lessons WHERE owner_id=? ORDER BY updated_at DESC, id LIMIT ?', u.id, LESSONS_MAX)
-    .map(r => view({ ...r, base: json(r.base, {}), versions: json(r.versions, []) }, locale));
+export async function listMine(u, locale = 'en') {
+  return await Promise.all(
+    (await qa.all('SELECT * FROM homeroom_lessons WHERE owner_id=? ORDER BY updated_at DESC, id LIMIT ?', u.id, LESSONS_MAX))
+      .map(async r => await view({ ...r, base: json(r.base, {}), versions: json(r.versions, []) }, locale))
+  );
 }
 
 // ---------------------------------------------------------------- saving
 /** Is this set still opened by an assignment (a step's options name it)? Then it stays when its lesson changes. */
-const setInUse = (gameId, set) => !!q.get("SELECT 1 FROM lesson_steps WHERE game_id=? AND kind='game' AND options LIKE ?", gameId, `%chapter=${set}%`);
-function dropSet(u, gameId, set) { if (set && !setInUse(gameId, set)) gameSets.remove(gameId, u.id, set); }
+const setInUse = async (gameId, set) => !!(await qa.get("SELECT 1 FROM lesson_steps WHERE game_id=? AND kind='game' AND options LIKE ?", gameId, `%chapter=${set}%`));
+async function dropSet(u, gameId, set) { if (set && !(await setInUse(gameId, set))) await gameSets.remove(gameId, u.id, set); }
 /** Save a set for a version (the one it had, changed; a new one when it had none or it is gone). -> { id } | { error } */
-function saveSet(u, g, items, was, title) {
-  const keep = was && gameSets.get(g.id, was) && gameSets.get(g.id, was).ownerId === u.id && !setInUse(g.id, was);
-  return gameSets.save(g.id, u.id, items, keep ? was : null, g.slug, { title });
+async function saveSet(u, g, items, was, title) {
+  const keep = was && (await gameSets.get(g.id, was)) && (await gameSets.get(g.id, was)).ownerId === u.id && !(await setInUse(g.id, was));
+  return await gameSets.save(g.id, u.id, items, keep ? was : null, g.slug, { title });
 }
 /**
  * Save a lesson: a new one, or (id) the teacher's own one changed. { id?, slug, title, instructions, base: settings,
  * versions: [{ key, label, s }] }. A version's set that an assignment already opens is never changed under it: the lesson
  * gets a new set and the old one stays for that assignment. -> { ok, lesson } | { ok: false, code }
  */
-export function saveLesson(u, { id = null, slug, title, instructions = '', base, versions } = {}) {
-  if (!H.canUse(u)) return fail('notFound');
-  const was = id ? getMine(u, id) : null;
+export async function saveLesson(u, { id = null, slug, title, instructions = '', base, versions } = {}) {
+  if (!(await H.canUse(u))) return fail('notFound');
+  const was = id ? await getMine(u, id) : null;
   if (id && !was) return fail('noLesson');
   if (was && was.slug !== slug) return fail('badGame');
-  const g = lessonGame(String(slug || ''));
-  if (!g || !HO.handable(u, g)) return fail('badGame');
+  const g = await lessonGame(String(slug || ''));
+  if (!g || !(await HO.handable(u, g))) return fail('badGame');
   const tt = cleanTitle(title); if (!tt.ok) return tt;
   const ins = cleanInstr(instructions); if (!ins.ok) return ins;
   const b = cleanSettings(g.slug, base, tt.value); if (!b.ok) return b;
   const vs = cleanVersions(g.slug, versions, tt.value); if (!vs.ok) return vs;
-  if (!was && q.get('SELECT COUNT(*) n FROM homeroom_lessons WHERE owner_id=?', u.id).n >= LESSONS_MAX) return fail('tooManyLessons');
+  if (!was && (await qa.get('SELECT COUNT(*) n FROM homeroom_lessons WHERE owner_id=?', u.id)).n >= LESSONS_MAX) return fail('tooManyLessons');
   // the sets: the base, then each version (its own set kept when it had one, matched by its group)
   const made = [];
-  const undo = () => { for (const s of made) gameSets.remove(g.id, u.id, s); };
-  const put = (items, old, name) => {
-    const r = saveSet(u, g, items, old, name);
+  const undo = async () => { for (const s of made) await gameSets.remove(g.id, u.id, s); };
+  const put = async (items, old, name) => {
+    const r = await saveSet(u, g, items, old, name);
     if (r.error) return r;
     if (r.id !== old) made.push(r.id);
     return r;
   };
-  const rb = put(b.items, was && was.base.set, tt.value);
-  if (rb.error) { undo(); return fail(rb.error === 'full' ? 'setsFull' : 'settings'); }
+  const rb = await put(b.items, was && was.base.set, tt.value);
+  if (rb.error) { await undo(); return fail(rb.error === 'full' ? 'setsFull' : 'settings'); }
   const outVersions = [];
   for (const v of vs.list) {
     const old = was && (was.versions.find(x => x.key === v.key) || {}).set;
-    const r = put(v.items, old, `${tt.value} · ${v.label}`.slice(0, gameSets.TITLE_MAX));
-    if (r.error) { undo(); return fail(r.error === 'full' ? 'setsFull' : 'settings'); }
+    const r = await put(v.items, old, `${tt.value} · ${v.label}`.slice(0, gameSets.TITLE_MAX));
+    if (r.error) { await undo(); return fail(r.error === 'full' ? 'setsFull' : 'settings'); }
     outVersions.push({ key: v.key, label: v.label, s: v.s, set: r.id });
   }
   // sets the lesson no longer uses (a version taken away, or replaced by a new set) go, unless an assignment opens them
   if (was) {
     const now2 = new Set([rb.id, ...outVersions.map(v => v.set)]);
-    for (const s of [was.base.set, ...was.versions.map(v => v.set)]) if (s && !now2.has(s)) dropSet(u, g.id, s);
+    for (const s of [was.base.set, ...was.versions.map(v => v.set)]) if (s && !now2.has(s)) await dropSet(u, g.id, s);
   }
   const t = now(), lid = was ? was.id : uid(12);
   const row = [g.id, g.slug, tt.value, ins.value, JSON.stringify({ s: b.s, set: rb.id }), JSON.stringify(outVersions)];
-  if (was) q.run('UPDATE homeroom_lessons SET game_id=?, slug=?, title=?, instructions=?, base=?, versions=?, updated_at=? WHERE id=?', ...row, t, lid);
-  else q.run('INSERT INTO homeroom_lessons(id, owner_id, game_id, slug, title, instructions, base, versions, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)', lid, u.id, ...row, t, t);
-  audit(u.id, was ? 'homeroom.lessonEdit' : 'homeroom.lessonNew', lid, { game: g.slug, versions: outVersions.length });
-  return ok({ lesson: getMine(u, lid) });
+  if (was) await qa.run('UPDATE homeroom_lessons SET game_id=?, slug=?, title=?, instructions=?, base=?, versions=?, updated_at=? WHERE id=?', ...row, t, lid);
+  else await qa.run('INSERT INTO homeroom_lessons(id, owner_id, game_id, slug, title, instructions, base, versions, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)', lid, u.id, ...row, t, t);
+  await audit(u.id, was ? 'homeroom.lessonEdit' : 'homeroom.lessonNew', lid, { game: g.slug, versions: outVersions.length });
+  return ok({ lesson: await getMine(u, lid) });
 }
 /** A copy of the teacher's lesson, with new sets, named title ("Copy of ..."). -> { ok, lesson } */
-export function duplicateLesson(u, id, title) {
-  const l = getMine(u, id); if (!l) return fail('noLesson');
-  return saveLesson(u, { slug: l.slug, title: String(title || l.title).slice(0, TITLE_MAX), instructions: l.instructions, base: l.base.s, versions: l.versions.map(v => ({ key: v.key, label: v.label, s: v.s })) });
+export async function duplicateLesson(u, id, title) {
+  const l = await getMine(u, id); if (!l) return fail('noLesson');
+  return await saveLesson(u, { slug: l.slug, title: String(title || l.title).slice(0, TITLE_MAX), instructions: l.instructions, base: l.base.s, versions: l.versions.map(v => ({ key: v.key, label: v.label, s: v.s })) });
 }
 /** Delete the teacher's lesson and its sets (a set an assignment still opens stays, so desks keep working). */
-export function deleteLesson(u, id) {
-  const l = getMine(u, id); if (!l) return fail('noLesson');
-  for (const s of [l.base.set, ...l.versions.map(v => v.set)]) dropSet(u, l.game_id, s);
-  q.run('DELETE FROM homeroom_lessons WHERE id=? AND owner_id=?', l.id, u.id);
-  audit(u.id, 'homeroom.lessonDelete', l.id, { game: l.slug });
+export async function deleteLesson(u, id) {
+  const l = await getMine(u, id); if (!l) return fail('noLesson');
+  for (const s of [l.base.set, ...l.versions.map(v => v.set)]) await dropSet(u, l.game_id, s);
+  await qa.run('DELETE FROM homeroom_lessons WHERE id=? AND owner_id=?', l.id, u.id);
+  await audit(u.id, 'homeroom.lessonDelete', l.id, { game: l.slug });
   return ok();
 }
 /** An account's lessons go with it (their sets go with services/game-sets.js forgetUser). */
-export function forgetUser(userId) { q.run('DELETE FROM homeroom_lessons WHERE owner_id=?', userId); }
+export async function forgetUser(userId) { await qa.run('DELETE FROM homeroom_lessons WHERE owner_id=?', userId); }
 
 // ---------------------------------------------------------------- the worksheet (preview and Print)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -232,16 +239,16 @@ export function sheetHtml(slug, settings, { title = '', note = '', set = '', key
   return ok({ html: printer.html(r.doc, { ...ctx, heading: title }), n: countOf(slug, s), s });
 }
 /** The builder's live preview: the draft's sheet, and its settings as they will be saved. */
-export function preview(u, { slug, title, instructions, settings }, ctx) {
-  if (!H.canUse(u)) return fail('notFound');
-  if (!lessonGame(String(slug || ''))) return fail('badGame');
+export async function preview(u, { slug, title, instructions, settings }, ctx) {
+  if (!(await H.canUse(u))) return fail('notFound');
+  if (!(await lessonGame(String(slug || '')))) return fail('badGame');
   const name = typeof title === 'string' && title.trim() ? title.replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX) : ctx.t('homeroom.lessons.untitled');
   const ins = cleanInstr(instructions);
   return sheetHtml(slug, settings, { title: cleanText(name, TITLE_MAX).ok ? name : '', note: ins.ok ? ins.value : '' }, ctx);
 }
 /** Print one version of the teacher's lesson (key '' is the base: everyone without a version). */
-export function printLesson(u, id, versionKey, { key = false } = {}, ctx) {
-  const l = getMine(u, id); if (!l) return fail('noLesson');
+export async function printLesson(u, id, versionKey, { key = false } = {}, ctx) {
+  const l = await getMine(u, id); if (!l) return fail('noLesson');
   const v = versionKey ? l.versions.find(x => x.key === versionKey) : l.base;
   if (!v) return fail('noLesson');
   return sheetHtml(l.slug, v.s, { title: l.title, note: l.instructions, set: v.set, key }, ctx);
@@ -255,22 +262,26 @@ export function printLesson(u, id, versionKey, { key = false } = {}, ctx) {
  * version's set in the game step's options. Whole class with one version for everyone stays the whole class ([]).
  * Refused while any of its students already has this lesson on their desk. -> { ok, students, versions, lesson }
  */
-export function handOutLesson(u, c, { lessonId, to, order = 'in', grade = 'score', dueAt = null, dueTime = null, tz = '' } = {}) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
+export async function handOutLesson(
+  u,
+  c,
+  { lessonId, to, order = 'in', grade = 'score', dueAt = null, dueTime = null, tz = '' } = {}
+) {
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
   const due = HO.dueOf({ dueAt, dueTime, tz }); if (!due.ok) return due;
   if (!['in', 'any'].includes(order)) return fail('badOrder');
   if (!HO.GRADES.includes(grade)) return fail('badGrade');
-  const l = getMine(u, lessonId); if (!l) return fail('noLesson');
-  const g = games.getGame(l.game_id);
-  if (!HO.handable(u, g)) return fail('pickGame');
-  const who = HO.studentsFor(c, to); if (!who.ok) return who;
-  if (HO.openCount(c.id) >= HO.HANDOUTS_MAX) return fail('tooManyHandouts');
-  const open = q.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
-    WHERE h.class_id=? AND h.hr_lesson=?`, c.id, l.id), picks = L.picksIn(c.id);
+  const l = await getMine(u, lessonId); if (!l) return fail('noLesson');
+  const g = await games.getGame(l.game_id);
+  if (!(await HO.handable(u, g))) return fail('pickGame');
+  const who = await HO.studentsFor(c, to); if (!who.ok) return who;
+  if ((await HO.openCount(c.id)) >= HO.HANDOUTS_MAX) return fail('tooManyHandouts');
+  const open = await qa.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
+    WHERE h.class_id=? AND h.hr_lesson=?`, c.id, l.id), picks = await L.picksIn(c.id);
   const have = who.all.filter(id => open.some(r => !picks.has(r.id) || picks.get(r.id).has(id)));
   if (have.length) return fail('lessonOnDesk', { count: have.length });
   // each student's version: their group's (matched by the group's name, or an unnamed default group's key), else the base
-  const room = H.roomOf(c.id), buckets = new Map();
+  const room = await H.roomOf(c.id), buckets = new Map();
   for (const sid of who.all) {
     const grp = room.groups.find(x => x.id === room.members[sid]), k = groupIdent(grp);
     const v = (k && l.versions.find(x => x.key === k)) || null, set = v ? v.set : l.base.set;
@@ -279,17 +290,17 @@ export function handOutLesson(u, c, { lessonId, to, order = 'in', grade = 'score
   }
   // Whole class with no students yet: one assignment of the lesson as built, for whoever joins later.
   if (!buckets.size) buckets.set(l.base.set, { v: null, s: l.base.s, ids: [] });
-  for (const set of buckets.keys()) if (!gameSets.get(g.id, set)) return fail('lessonGone');
+  for (const set of buckets.keys()) if (!(await gameSets.get(g.id, set))) return fail('lessonGone');
   const batch = uid(10), made = [];
   for (const [set, b] of buckets) {
     const students = who.target === 'all' && buckets.size === 1 ? [] : b.ids;
     // (a version of this lesson taken back before comes back with its students' work: services/lessons.js assignAgain)
-    const r = F.assignGame(u, c.id, g.id, { dueAt: dueAt || null, students, body: l.instructions, again: true, options: `chapter=${set}&lock=1`, title: l.title, restore: id => HO.hrLessonOf(id) === l.id });
-    if (!r.ok) { for (const id of made) L.unassign(u, id); return r; }
+    const r = await F.assignGame(u, c.id, g.id, { dueAt: dueAt || null, students, body: l.instructions, again: true, options: `chapter=${set}&lock=1`, title: l.title, restore: async id => (await HO.hrLessonOf(id)) === l.id });
+    if (!r.ok) { for (const id of made) await L.unassign(u, id); return r; }
     made.push(r.classLesson.id);
-    HO.putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id, hr_lesson: l.id, version: b.v ? b.v.label : '', problems: countOf(l.slug, b.s || {}), batch });
+    await HO.putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id, hr_lesson: l.id, version: b.v ? b.v.label : '', problems: countOf(l.slug, b.s || {}), batch });
   }
-  HO.setDue(made, due);
-  audit(u.id, 'homeroom.lessonHandout', c.id, { lesson: l.id, game: g.slug, target: who.target, students: who.all.length, versions: buckets.size, order, grade });
-  return ok({ students: who.all.length, versions: buckets.size, lesson: l, classLessons: made.map(id => L.getClassLesson(id)).filter(Boolean) });
+  await HO.setDue(made, due);
+  await audit(u.id, 'homeroom.lessonHandout', c.id, { lesson: l.id, game: g.slug, target: who.target, students: who.all.length, versions: buckets.size, order, grade });
+  return ok({ students: who.all.length, versions: buckets.size, lesson: l, classLessons: (await Promise.all(made.map(async id => await L.getClassLesson(id)))).filter(Boolean) });
 }

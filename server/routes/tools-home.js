@@ -33,7 +33,7 @@ import { fluencyFor } from '../services/reading-fluency.js';
 export const router = Router();
 
 /** Who has Teaching tools: school staff (everyone else keeps Build). */
-export const toolsHomeFor = u => !!u && !u.is_guest && !u.banned && S.isSchoolStaff(u);
+export const toolsHomeFor = async u => !!u && !u.is_guest && !u.banned && (await S.isSchoolStaff(u));
 /** The tab an address opens: Make, My library (its list and its collections) or Find Oomba lessons. */
 export function tabOf(query = {}) {
   const v = String(query.view || '');
@@ -70,16 +70,18 @@ const svg = (k, size = 26) => raw(`<svg width="${size}" height="${size}" viewBox
  *                  the tool lets in (services/reading-fluency.js fluencyFor).
  * A tool is left out where its switch is off (FIGURES=0, MANIPULATIVES=0) or the game is hidden (services/game-focus.js).
  */
-function toolCards(req) {
+async function toolCards(req) {
   const t = req.t, u = req.user;
-  const game = slug => { const g = games.getGameBySlug(slug); return g && !slugHidden(slug) ? games.localizeGame(g, req.locale).title : null; };
+  const game = async slug => { const g = await games.getGameBySlug(slug); return g && !slugHidden(slug) ? games.localizeGame(g, req.locale).title : null; };
   const list = [
-    freeToolAccess(u, config.figures) && { key: 'figures', name: t('figures.tools.figures'), href: '/figures/worksheets/new', tile: 'mint' },
-    M.canHost(u) && { key: 'manip', name: t('figures.tools.manipulatives'), href: '/manipulatives', tile: 'spark' },
-    ...[['crossword', 'crossword', 'soft'], ['mistakeHunt', 'mistake-hunt', 'bad'], ['typing', 'typing-zoo', 'sparksoft'], ['flashcards', 'flashcards', 'soft'], ['fractionLab', 'fraction-lab', 'mint']]
-      .map(([key, slug, tile]) => { const name = game(slug); return name && { key, name, href: `/play/${slug}`, tile }; }),
-    fluencyFor(u) && { key: 'readingFluency', name: t('toolsHome.cards.readingFluency.name'), href: '/teach/reading-fluency', tile: 'mint' },
-    liveOn() && liveCanHost(u) && { key: 'liveQuestions', name: t('toolsHome.cards.liveQuestions.name'), href: '/live/sets', tile: 'spark', more: { href: '/teach/make', label: t('live.make.title') } },
+    (await freeToolAccess(u, config.figures)) && { key: 'figures', name: t('figures.tools.figures'), href: '/figures/worksheets/new', tile: 'mint' },
+    (await M.canHost(u)) && { key: 'manip', name: t('figures.tools.manipulatives'), href: '/manipulatives', tile: 'spark' },
+    ...(await Promise.all(
+      [['crossword', 'crossword', 'soft'], ['mistakeHunt', 'mistake-hunt', 'bad'], ['typing', 'typing-zoo', 'sparksoft'], ['flashcards', 'flashcards', 'soft'], ['fractionLab', 'fraction-lab', 'mint']]
+        .map(async ([key, slug, tile]) => { const name = await game(slug); return name && { key, name, href: `/play/${slug}`, tile }; })
+    )),
+    (await fluencyFor(u)) && { key: 'readingFluency', name: t('toolsHome.cards.readingFluency.name'), href: '/teach/reading-fluency', tile: 'mint' },
+    liveOn() && (await liveCanHost(u)) && { key: 'liveQuestions', name: t('toolsHome.cards.liveQuestions.name'), href: '/live/sets', tile: 'spark', more: { href: '/teach/make', label: t('live.make.title') } },
   ].filter(Boolean);
   return list.map(c => html`<article class="tls-tool" data-tool="${c.key}">
       <span class="tls-ico tls-ico-${c.tile}">${svg(c.key)}</span>
@@ -90,15 +92,14 @@ function toolCards(req) {
 
 /** My library's preview on Make: its search and type chips (both open the My library tab), the newest few things with
  *  Open and Assign (its own Assign page, or the thing's page, which has its Assign), and See all. */
-function libraryPreview(req) {
+async function libraryPreview(req) {
   const t = req.t, u = req.user;
-  const r = ML.libraryOf(u, { type: 'all', limit: 5, t, locale: req.locale });
+  const r = await ML.libraryOf(u, { type: 'all', limit: 5, t, locale: req.locale });
   const libHref = type => (type && type !== 'all' ? `/tools?view=library&type=${encodeURIComponent(type)}` : '/tools?view=library');
-  const cover = it => (it.kind === 'game' ? coverArt(it.row, 'ml-thumb', { draft: !it.readOnly && !it.row.published_version_id })
-    : it.kind === 'activity' ? coverArt({ source: 'seed', slug: it.row.slug, icon: it.row.icon, cover: it.row.cover }, 'ml-thumb')
+  const cover = async it => (it.kind === 'game' ? await coverArt(it.row, 'ml-thumb', { draft: !it.readOnly && !it.row.published_version_id }) : it.kind === 'activity' ? await coverArt({ source: 'seed', slug: it.row.slug, icon: it.row.icon, cover: it.row.cover }, 'ml-thumb')
       : html`<span class="ml-ico ml-k-${it.kind}">${ico(it.icon, { size: 30 })}</span>`);
-  const row = it => html`<li class="tls-row" data-kind="${it.kind}">
-      <a class="ml-cover" href="${it.openHref}" tabindex="-1" aria-hidden="true">${cover(it)}</a>
+  const row = async it => html`<li class="tls-row" data-kind="${it.kind}">
+      <a class="ml-cover" href="${it.openHref}" tabindex="-1" aria-hidden="true">${await cover(it)}</a>
       <span class="tls-row-t"><a class="tls-row-name" href="${it.openHref}" dir="auto">${it.title}</a><span class="tls-row-sub" dir="auto">${[it.subtitle, t('myLibrary.changed', { when: req.fmt.ago(it.updatedAt) })].filter(Boolean).join(' · ')}</span></span>
       <span class="tls-row-acts"><a class="btn" href="${it.openHref}">${t('toolsHome.recent.open')}<span class="sr-only">: ${it.title}</span></a>${it.assignable ? html`<a class="btn btn-primary" href="${it.assignHref || it.openHref}">${t('folders.assign')}<span class="sr-only">: ${it.title}</span></a>` : ''}</span></li>`;
   return html`<section class="panel tls-lib" aria-labelledby="tls-lib-h">
@@ -108,15 +109,15 @@ function libraryPreview(req) {
         <input class="input" id="tls-q" type="search" name="q" placeholder="${t('myLibrary.search')}" autocomplete="off" enterkeyhint="search"></form>
       <a class="tls-seeall" href="/tools?view=library">${t('toolsHome.recent.seeAll')}</a></div>
     <div class="chips tls-chips" role="group" aria-label="${t('myLibrary.filters')}">${r.filters.map(f => html`<a class="chip${f.key === 'all' ? ' on' : ''}" href="${libHref(f.key)}">${t(`myLibrary.types.${f.key}`)}</a>`)}</div>
-    ${r.items.length ? html`<ul class="tls-rows">${r.items.map(row)}</ul>` : html`<p class="muted tls-none">${t('toolsHome.recent.empty')}</p>`}
+    ${r.items.length ? html`<ul class="tls-rows">${await Promise.all(r.items.map(row))}</ul>` : html`<p class="muted tls-none">${t('toolsHome.recent.empty')}</p>`}
   </section>`;
 }
 
 router.get('/tools', requireUser, async (req, res) => {
   const t = req.t, u = req.user;
-  if (!toolsHomeFor(u)) {
+  if (!(await toolsHomeFor(u))) {
     // A teacher account with no school yet: the sign-up's school step, as the tools themselves (routes/figures.js).
-    if (toSchoolStep(req, res)) return;
+    if (await toSchoolStep(req, res)) return;
     const qs = new URLSearchParams(Object.entries(req.query).filter(([, v]) => typeof v === 'string')).toString();
     return res.redirect(302, qs ? `/build?${qs}` : '/build');
   }
@@ -130,12 +131,12 @@ router.get('/tools', requireUser, async (req, res) => {
     const body = html`${head}
       <section class="tls-make" aria-label="${t('toolsHome.tabs.make')}"><div class="tls-grid">
         <a class="tls-build" href="/build/new"><span class="tls-build-plus">${svg('plus', 32)}</span><span class="tls-build-t"><span class="tls-name">${t('toolsHome.build.title')}</span><span class="tls-build-d">${t('toolsHome.build.text')}</span></span></a>
-        ${toolCards(req)}</div></section>
-      ${libraryPreview(req)}`;
-    return page(req, res, { ...opts, body });
+        ${await toolCards(req)}</div></section>
+      ${await libraryPreview(req)}`;
+    return await page(req, res, { ...opts, body });
   }
   // My library and Find Oomba lessons: Build's shelf, at this address (its links and forms stay on /tools).
-  const ctx = { ...buildShelfCtx(req, '/tools'), tabs: true };
+  const ctx = { ...(await buildShelfCtx(req, '/tools')), tabs: true };
   if (shelfRedirect(req, res, ctx) || (await shelfReply(req, res, ctx))) return;
-  page(req, res, { ...opts, body: html`${head}${await shelf(req, ctx)}`, scripts: ['/js/build.js', '/js/shelf.js'] });
+  await page(req, res, { ...opts, body: html`${head}${await shelf(req, ctx)}`, scripts: ['/js/build.js', '/js/shelf.js'] });
 });

@@ -25,9 +25,9 @@ const noAddressText = (req, where) => (googleEnabled() ? req.t(`digest.${where}.
  *  link's ?lang= is not), so the preview and the real email match. */
 const noteLang = async req => { if (!req.user.lang && sameOrigin(req)) await D.rememberLang(req.user.id, req.locale); };
 const CSS = raw(`<link rel="stylesheet" href="/css/schools.css?v=${VERSION}"><link rel="stylesheet" href="/css/digest.css?v=${VERSION}">`);
-const staffOnly = (req, res, next) => {
-  if (S.isSchoolStaff(req.user)) return next();
-  return req.path.startsWith('/api/') ? res.status(404).json({ error: req.t('school.errors.notFound') }) : notFound(req, res, req.t('school.errors.notTeacher'));
+const staffOnly = async (req, res, next) => {
+  if (await S.isSchoolStaff(req.user)) return next();
+  return req.path.startsWith('/api/') ? res.status(404).json({ error: req.t('school.errors.notFound') }) : await notFound(req, res, req.t('school.errors.notTeacher'));
 };
 
 /** Weekday names and hours in the reader's language. */
@@ -41,13 +41,13 @@ export function whenText(req, p) {
 }
 
 /** The Me page's panel (school staff only): the switch and the schedule. */
-export function digestPanel(req) {
+export async function digestPanel(req) {
   const t = req.t, u = req.user;
-  if (!u || u.is_guest || !S.isSchoolStaff(u)) return '';
-  const p = D.prefsOf(u.id), intl = req.fmt.intl;
-  const school = D.schoolZone(u.id);
+  if (!u || u.is_guest || !(await S.isSchoolStaff(u))) return '';
+  const p = await D.prefsOf(u.id), intl = req.fmt.intl;
+  const school = await D.schoolZone(u.id);
   const sel = on => (on ? raw('selected') : '');
-  const address = E.addressOf(u.id);
+  const address = await E.addressOf(u.id);
   return html`<section class="panel" id="digest" aria-labelledby="digest-h"><h2 id="digest-h">${ico('📬', { size: 28 })} ${t('digest.me.heading')}</h2>
     <p class="muted">${t('digest.me.text')}</p>
     ${address ? '' : html`<p class="notice warn small" id="digest-noaddr">${noAddressText(req, 'me')}</p>`}
@@ -74,7 +74,7 @@ router.post('/api/me/digest', requireUser, staffOnly, rateLimit('me-digest', 30,
   const on = b.on === undefined ? undefined : [].concat(b.on).map(String).includes('1') || b.on === true;
   const r = await D.savePrefs(req.user.id, { on, day: b.day, hour: b.hour, tz: b.tz, lang: req.user.lang ? undefined : req.locale });
   if (!r.ok) return res.status(400).json({ error: req.t(`digest.errors.${r.code}`) });
-  res.json({ ok: true, prefs: D.prefsOf(req.user.id) });
+  res.json({ ok: true, prefs: await D.prefsOf(req.user.id) });
 });
 
 function stat(req, key, value, href = '') {
@@ -107,7 +107,7 @@ router.get('/teach/summary', requireUser, staffOnly, async (req, res) => {
   await noteLang(req);
   const sum = await D.summaryFor(u, Date.now(), { names: true });
   const p = sum.prefs;
-  const address = E.addressOf(u.id);
+  const address = await E.addressOf(u.id);
   const sending = p.on && address;
   const body = html`
   <div class="pagehead"><div><h1>${ico('📬', { size: 36 })} ${t('digest.page.title')}</h1><p class="muted">${t('digest.page.sub')}</p></div></div>
@@ -122,14 +122,14 @@ router.get('/teach/summary', requireUser, staffOnly, async (req, res) => {
   ${sum.active.length && sum.quiet.length ? html`<section class="panel dg-quiet" aria-labelledby="dg-quiet-h"><h2 id="dg-quiet-h">${ico('🌤️', { size: 28 })} ${t('digest.page.quietHeading')}</h2>
     <p class="small muted">${t('digest.page.quietText')}</p>
     <ul class="plain dg-list">${sum.quiet.map(c => html`<li><a href="/class/${c.id}"><b>${c.name}</b></a> <span class="small muted">${c.school}</span></li>`)}</ul></section>` : ''}`;
-  page(req, res, { title: t('digest.page.title'), active: 'classes', body, head: CSS, back: '/teach', backLabel: t('nav.classroom') });
+  await page(req, res, { title: t('digest.page.title'), active: 'classes', body, head: CSS, back: '/teach', backLabel: t('nav.classroom') });
 });
 
 router.get('/teach/summary/email', requireUser, staffOnly, async (req, res) => {
   const u = req.user;
   await noteLang(req);
   const sum = await D.summaryFor(u, Date.now());
-  const m = renderDigest(u, sum, D.slotFor(sum.prefs), { locale: D.mailLocale(u) });
+  const m = await renderDigest(u, sum, D.slotFor(sum.prefs), { locale: await D.mailLocale(u) });
   res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
   if (req.query.format === 'text') return res.type('text/plain; charset=utf-8').send(`Subject: ${m.subject}\n\n${m.text}`);
   res.type('html').send(m.html);

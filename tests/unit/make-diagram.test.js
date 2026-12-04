@@ -72,12 +72,12 @@ test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.ke
 test.after(async () => { CO.hooks.create = null; server.close(); });
 test.beforeEach(() => { RL._reset(); });
 
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const boss = createUser({ username: 'DiaBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Diagram Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Dee Drawer', role: 'teacher' }).user.id);
-S.createClass(boss, oak.id, { name: '4D', grade: '4', teacherId: teacher.id });
-const tc = cookieFor(teacher.id);
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'DiaBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Diagram Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Dee Drawer', role: 'teacher' })).user.id);
+await S.createClass(boss, oak.id, { name: '4D', grade: '4', teacherId: teacher.id });
+const tc = await cookieFor(teacher.id);
 config.manipulativesUsers = [...(config.manipulativesUsers || []), teacher.username.toLowerCase()];   // the chat (a tester)
 
 /** The chat's AI: calls makeDiagram with each input in turn (one per model turn), then says reply. */
@@ -98,15 +98,15 @@ const lastBot = async () => (await (await fetch(`${base}/api/companion/chat`, { 
 const results = calls => calls.flatMap(c => { const m = c.messages.at(-1); return Array.isArray(m.content) ? m.content.filter(x => x.type === 'tool_result').map(x => JSON.parse(x.content)) : []; });
 
 test('offered to a teacher with the chat; named in the system prompt, explainOomba and a how-to', async () => {
-  assert.ok(CO.toolsFor({ type: 'teach' }, teacher).some(x => x.name === 'makeDiagram'));
-  assert.ok(!CO.toolsFor({ type: 'teach' }, null).some(x => x.name === 'makeDiagram'), 'nobody signed in: not offered');
+  assert.ok((await CO.toolsFor({ type: 'teach' }, teacher)).some(x => x.name === 'makeDiagram'));
+  assert.ok(!(await CO.toolsFor({ type: 'teach' }, null)).some(x => x.name === 'makeDiagram'), 'nobody signed in: not offered');
   const calls = chatAi([]);
   await say('hello');
   const sys = JSON.stringify(calls[0].system);
   assert.ok(sys.includes('call makeDiagram'), 'the system prompt names it');
-  assert.ok(CO.explainFor(teacher).includes(CO.DIAGRAM_LINE));
-  assert.ok(H.tasksFor(teacher).includes('diagrams'));
-  assert.ok(H.tasksFor(teacher).includes('slides-brand'));
+  assert.ok((await CO.explainFor(teacher)).includes(CO.DIAGRAM_LINE));
+  assert.ok((await H.tasksFor(teacher)).includes('diagrams'));
+  assert.ok((await H.tasksFor(teacher)).includes('slides-brand'));
 });
 
 test('a diagram: one card with the drawing, its alt, its downloads\' data, in the teacher\'s brand; never offered to assign', async () => {

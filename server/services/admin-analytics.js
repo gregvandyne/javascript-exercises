@@ -207,10 +207,10 @@ export async function courseSummary(u) {
     const r = await qa.get('SELECT COUNT(*) n, MAX(MAX(COALESCE(read_at, 0), COALESCE(checked_at, 0), COALESCE(completed_at, 0), COALESCE(played_at, 0))) last FROM course_progress WHERE user_id=? AND course=?', u.id, c.slug);
     if (!r.n) continue;
     let band = null;
-    try { band = getBand(u, c); } catch { band = null; }
+    try { band = await getBand(u, c); } catch { band = null; }
     if (!band) band = ((await qa.get('SELECT band, COUNT(*) n FROM course_progress WHERE user_id=? AND course=? GROUP BY band ORDER BY n DESC LIMIT 1', u.id, c.slug)) || {}).band || null;
     let done = null, total = null;
-    try { const ov = overview(u, c, band); done = ov.done; total = ov.total; } catch { /* decks missing */ }
+    try { const ov = await overview(u, c, band); done = ov.done; total = ov.total; } catch { /* decks missing */ }
     if (done === null) done = (await qa.get(`SELECT COUNT(*) n FROM course_progress c WHERE c.user_id=? AND c.course=? AND ${STEP_DONE}`, u.id, c.slug, gameSteps())).n;
     out.push({ slug: c.slug, emoji: c.emoji, name: COURSE_NAME[c.slug] || c.slug, band, done, total, touched: r.n, last: r.last || 0 });
   }

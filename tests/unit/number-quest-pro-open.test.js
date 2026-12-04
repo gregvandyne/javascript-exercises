@@ -22,7 +22,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
@@ -39,15 +39,15 @@ const UNITS = read('seed-lessons/number-quest/units.json');
 const REG = read('seed-lessons/number-quest/standards.json');
 const course = C.getCourse('number-quest');
 let n = 0;
-const newKid = () => auth.createUser({ username: `nqpo${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const parent = auth.createUser({ username: `nqpopar${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Parent', accountType: 'grownup' });
-const admin = auth.createUser({ username: `nqpoadm${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Admin', role: 'admin' });
+const newKid = async () => await auth.createUser({ username: `nqpo${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const parent = await auth.createUser({ username: `nqpopar${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Parent', accountType: 'grownup' });
+const admin = await auth.createUser({ username: `nqpoadm${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Admin', role: 'admin' });
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.afterEach(() => { T.setTierStatus('pro', null); });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
 const get = async (path, cookie) => { const r = await fetch(base + path, { headers: { ...H, ...(cookie ? { cookie } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
 const post = async (path, cookie, body, type = 'application/json') => {
@@ -63,12 +63,12 @@ const PRO_GAMES = ['lantern-mix', 'sub-zero', 'machine-line', 'scale-scout', 'sk
 const PRO_TITLES = ['Lantern Mix', 'Sub Zero', 'Machine Line', 'Scale Scout', 'Sky Lines', 'Keep Builder', 'Launch Lab'];
 
 // ------------------------------------------------------------------------------------------------- the data
-test('the data: Pro is open, nothing in it is planned, three streets are open to everyone', () => {
+test('the data: Pro is open, nothing in it is planned, three streets are open to everyone', async () => {
   assert.equal(UNITS.tiers.pro.status, 'open');
   assert.deepEqual(UNITS.units.filter(u => u.tier === 'pro' && (u.planned || u.reserved || u.steps.some(s => s.planned || s.reserved))), []);
   assert.deepEqual(T.openTiers(), ['launchpad', 'explorer', 'pro']);
-  for (const who of [null, newKid(), parent, admin]) { assert.deepEqual(T.visibleTiers(who), ['launchpad', 'explorer', 'pro']); assert.deepEqual(C.bandsFor(course, who), ['launchpad', 'explorer', 'pro']); }
-  assert.equal(C.defaultBand(course, newKid()), 'explorer', 'a viewer with no band and no placement is still shown the Explorer street');
+  for (const who of [null, await newKid(), parent, admin]) { assert.deepEqual(T.visibleTiers(who), ['launchpad', 'explorer', 'pro']); assert.deepEqual(C.bandsFor(course, who), ['launchpad', 'explorer', 'pro']); }
+  assert.equal(C.defaultBand(course, await newKid()), 'explorer', 'a viewer with no band and no placement is still shown the Explorer street');
   assert.match(UNITS.program.standards, /grades K-8: Launchpad \(K-2\), Explorer \(3-5\) and Pro \(6-8, the major work of the grades\)/);
   assert.doesNotMatch(UNITS.program.standards, /Explorer tier grades 3-5/);
   assert.match(UNITS.about, /PRO OPEN \(2026-11-15\)/);
@@ -78,14 +78,14 @@ test('the data: Pro is open, nothing in it is planned, three streets are open to
 
 // ------------------------------------------------------------------------------------------------- the learner street
 test('the learner street: three street cards, a learner picks Pro and walks it from the welcome; a visitor sees it too; no price', async () => {
-  const kid = newKid(), cookie = cookieFor(kid.id);
+  const kid = await newKid(), cookie = await cookieFor(kid.id);
   const home = await get('/courses/number-quest', cookie);
   assert.equal(home.status, 200);
   for (const k of ['launchpad', 'explorer', 'pro']) { assert.match(home.text, new RegExp(`id="band-${k}"`)); assert.match(home.text, new RegExp(`id="street-${k}"`)); }
   assert.match(home.text, /Grades K–2/); assert.match(home.text, /Grades 3–5/); assert.match(home.text, /Grades 6–8/);
   assert.doesNotMatch(home.text, /being built<\/span>|· being built/, 'no street is marked as being built');
   const pick = await post('/courses/number-quest/band', cookie, { band: 'pro' }, 'application/x-www-form-urlencoded');
-  assert.equal(pick.status, 303); assert.equal(C.getBand(kid, course), 'pro');
+  assert.equal(pick.status, 303); assert.equal(await C.getBand(kid, course), 'pro');
   const street = await get('/courses/number-quest', cookie);
   assert.match(street.text, /aria-label="The Numberworks street, Pro"/);
   assert.match(street.text, /href="\/courses\/number-quest\/pro-0\.1" id="cmap-go"/, 'the way forward is the Pro welcome');
@@ -101,12 +101,12 @@ test('the learner street: three street cards, a learner picks Pro and walks it f
   // Kids are never sold to: nothing on a learner page is priced.
   for (const text of [home.text, street.text, welcome.text, vis.text, (await get('/number-quest/sorting-game', cookie)).text]) assert.doesNotMatch(noScripts(text), PRICE);
   // A parent reads the Pro street by link, with no doors and no band to move.
-  const grown = await get('/courses/number-quest?street=pro', cookieFor(parent.id));
+  const grown = await get('/courses/number-quest?street=pro', await cookieFor(parent.id));
   assert.match(grown.text, /aria-label="The Numberworks street, Pro"/); assert.doesNotMatch(grown.text, /href="\/courses\/number-quest\/pro-0\.1"/);
 });
 
 test('test-out is offered for every built Pro unit, from the rebuilt rung 6.0-8.0 bank; never for the welcome', async () => {
-  const kid = newKid(), cookie = cookieFor(kid.id);
+  const kid = await newKid(), cookie = await cookieFor(kid.id);
   for (const unit of [1, 2, 3, 4, 5, 6, 7]) {
     const r = await post('/api/number-quest/testout/start', cookie, { unit, tier: 'pro' });
     assert.equal(r.status, 200, `Pro Unit ${unit}`); assert.ok(r.json.runId && r.json.current, `Pro Unit ${unit} deals a first item`);
@@ -132,8 +132,8 @@ test('no Pro game\'s title, description or tags names the tier; read-aloud stays
 });
 
 // ------------------------------------------------------------------------------------------------- catalogue and teacher page
-test('the catalogue: three streets for everyone, every count from the data, the seven Pro games on the game list', () => {
-  for (const who of [null, newKid(), parent]) {
+test('the catalogue: three streets for everyone, every count from the data, the seven Pro games on the game list', async () => {
+  for (const who of [null, await newKid(), parent]) {
     const cat = C.numberQuestCatalogue(who);
     assert.deepEqual(cat.tiers.map(x => [x.key, x.status]), [['launchpad', 'open'], ['explorer', 'open'], ['pro', 'open']]);
     assert.equal(cat.units.length, 24); assert.deepEqual(cat.planned, []);
@@ -212,7 +212,7 @@ test('the Learn tab and the teachers\' course list: Number Quest is grades K-8',
 });
 
 // ------------------------------------------------------------------------------------------------- the crossing rule
-test('the crossing rule, every set of rungs: the open street changes exactly the sets with every strand at rung 5.5 or over', () => {
+test('the crossing rule, every set of rungs: the open street changes exactly the sets with every strand at rung 5.5 or over', async () => {
   const R = Array.from({ length: 17 }, (_, i) => i / 2);
   const sets = [];
   for (const a of R) for (const b of R) for (const c of R) for (const d of R) sets.push(rungs(a, b, c, d));
@@ -239,7 +239,7 @@ test('the crossing rule, every set of rungs: the open street changes exactly the
   assert.deepEqual(P.crosswalk(all(8)), { node: 'pro-7.4', tier: 'pro', launchpadGap: false, finaleDoor: true }, 'every Pro profile met: the Great Clock door');
   // Just Play.
   assert.deepEqual(['K', 1, 2, 3, 4, 5, 6, 7, 8].map(g => P.beginningNode(g)), ['launchpad-0.1', 'launchpad-0.1', 'launchpad-0.1', 'explorer-1.1', 'explorer-1.1', 'explorer-1.1', 'pro-0.1', 'pro-0.1', 'pro-0.1']);
-  for (const g of [6, 7, 8]) assert.equal(P.placeAtBeginning(newKid(), g).startNode, 'pro-0.1', `Just Play, grade ${g}`);
+  for (const g of [6, 7, 8]) assert.equal((await P.placeAtBeginning(await newKid(), g)).startNode, 'pro-0.1', `Just Play, grade ${g}`);
 });
 
 test('the crossing rule, whole games: every named grade and ability ends where it did while Pro was building, unless every strand reaches 5.5', () => {
@@ -276,24 +276,24 @@ test('the crossing rule, whole games: every named grade and ability ends where i
 
 // ------------------------------------------------------------------------------------------------- nobody is moved
 test('nobody is moved: a learner placed at the Vault before the opening stays there, and the note says where the same answers would start today', async () => {
-  const kid = newKid(), cookie = cookieFor(kid.id);
-  q.run('INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)',
+  const kid = await newKid(), cookie = await cookieFor(kid.id);
+  await qa.run('INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)',
     kid.id, 'number-quest', 7, now(), JSON.stringify(all(7)), 'explorer-7.4', 'sorting-game', now());
-  C.setBand(kid, course, 'explorer');
-  const before = JSON.stringify([q.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id), q.all('SELECT * FROM course_bands WHERE user_id=?', kid.id), q.all('SELECT * FROM course_progress WHERE user_id=?', kid.id)]);
+  await C.setBand(kid, course, 'explorer');
+  const before = JSON.stringify([await qa.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id), await qa.all('SELECT * FROM course_bands WHERE user_id=?', kid.id), await qa.all('SELECT * FROM course_progress WHERE user_id=?', kid.id)]);
   assert.equal(P.crosswalk(all(7)).node, 'pro-5.1', 'the same answers would start a new run at Pro Unit 5');
   const home = await get('/courses/number-quest', cookie);
   assert.match(home.text, /aria-label="The Numberworks street, Explorer"/); assert.match(home.text, /Tally placed your start at <b lang="en" dir="ltr">The Vault of Measures<\/b>/);
-  const note = await get(`/number-quest/starting-point?child=${kid.id}`, cookieFor(admin.id));
+  const note = await get(`/number-quest/starting-point?child=${kid.id}`, await cookieFor(admin.id));
   assert.equal(note.status, 200);
   assert.match(note.text, /Placed start:<\/b> Past Unit 7: every strand pointed beyond the Explorer street/, 'the stored start still reads as the finale door it is');
   assert.match(note.text, /<p id="nq-pro-line">Every strand is at or over the Pro starting line \(rung 5\.5\)\. This start point was set before the Pro street \(grades 6 to 8\) opened; on the same answers the Sorting Game would now start this learner at Pro · Unit 5: The Sky Wires\. Nothing has been moved/);
   assert.match(note.text, /<option value="pro-5\.1"/, 'the override offers the Pro doors');
-  assert.equal(JSON.stringify([q.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id), q.all('SELECT * FROM course_bands WHERE user_id=?', kid.id), q.all('SELECT * FROM course_progress WHERE user_id=?', kid.id)]), before, 'reading every page moved nothing');
+  assert.equal(JSON.stringify([await qa.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id), await qa.all('SELECT * FROM course_bands WHERE user_id=?', kid.id), await qa.all('SELECT * FROM course_progress WHERE user_id=?', kid.id)]), before, 'reading every page moved nothing');
   // A grown-up's override is absolute, and then the note has nothing more to say.
-  const moved = await post('/api/number-quest/placement/override', cookieFor(admin.id), { child: kid.id, node: 'pro-5.1' });
+  const moved = await post('/api/number-quest/placement/override', await cookieFor(admin.id), { child: kid.id, node: 'pro-5.1' });
   assert.equal(moved.status, 200); assert.equal(moved.json.placement.startNode, 'pro-5.1');
-  const after = await get(`/number-quest/starting-point?child=${kid.id}`, cookieFor(admin.id));
+  const after = await get(`/number-quest/starting-point?child=${kid.id}`, await cookieFor(admin.id));
   assert.match(after.text, /Placed start:<\/b> Pro · Unit 5: The Sky Wires/); assert.doesNotMatch(after.text, /This start point was set before/);
   // A fresh run on the same answers lands on the Pro street and its note needs no extra line.
   const st = P.createRunState({ grade: 7, seed: 'fresh' });

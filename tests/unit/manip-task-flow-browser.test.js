@@ -44,15 +44,17 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'MtfBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Task Flow Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'MtfBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Task Flow Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 4', teacherId: teacher.id }).class;
-const kids = ['Ivy', 'Jon', 'Kai'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 4', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  ['Ivy', 'Jon', 'Kai'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -64,7 +66,7 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 async function open(who, p, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   if (Object.keys(FORCE).length) {
     await ctx.addInitScript(force => {
       const r = Math.random, used = new Set();
@@ -145,7 +147,7 @@ for (const slug of tools) {
       if (SHOTS && i === 0) await shot(s.page, `${slug}-another-1366`);
       // one wrong: Not yet, and the first hint
       await solve(ui, helper, v, { wrong: true });
-      assert.ok(await s.page.locator('.mp-probhints li').count() >= 1, `${id}: a hint after a wrong check`);
+      assert.ok((await s.page.locator('.mp-probhints li').count()) >= 1, `${id}: a hint after a wrong check`);
       if (SHOTS && i === 0) await shot(s.page, `${slug}-notyet-1366`);
       // and right after all: Correct
       await again(ui, helper, v);
@@ -161,11 +163,11 @@ for (const slug of tools) {
       for (const [w, vp] of [['820', TABLET], ['390', PHONE]]) {
         await s.page.setViewportSize(vp);
         await s.page.goto(`${BASE}/manipulatives#practice/${slug}`); await s.page.waitForSelector('.mp-tlist');
-        assert.ok(await noSideways(s.page) <= 0, `no sideways scroll at ${w}`);
+        assert.ok((await noSideways(s.page)) <= 0, `no sideways scroll at ${w}`);
         await shot(s.page, `${slug}-list-${w}`);
         await s.page.click('.mp-tlrow a:has-text("Practice")');
         const v = await current(s.page);
-        assert.ok(await noSideways(s.page) <= 0);
+        assert.ok((await noSideways(s.page)) <= 0);
         await shot(s.page, `${slug}-problem-${w}`);
         await solve(ui, helper, v, { wrong: true });
         await shot(s.page, `${slug}-notyet-${w}`);
@@ -182,16 +184,16 @@ for (const slug of tools) {
   test(`${slug}: an assigned set of 5 in Homeroom's desk player; the teacher sees the board, the problem and the score`, { timeout: 280000 }, async t => {
     if (skip) return t.skip(skip);
     const kid = kids[1], picks = list.slice(0, 5).map(x => idOf(slug, x));
-    H.setLive(teacher, cls, 'start');
+    await H.setLive(teacher, cls, 'start');
     // in the room (marked Here): look shows only the screen of a student in the room or who said Allow
     // (services/homeroom-watch.js seeOf; docs/decisions.md "Hub privacy: aides, notebooks, watching")
-    assert.ok(AT.mark(teacher, cls, kid.id, 'present').ok);
-    const r = HO.handOutTask(teacher, cls, { tasks: picks, count: 1, to: { kind: 'desk', id: kid.id }, grade: 'score' });
+    assert.ok((await AT.mark(teacher, cls, kid.id, 'present')).ok);
+    const r = await HO.handOutTask(teacher, cls, { tasks: picks, count: 1, to: { kind: 'desk', id: kid.id }, grade: 'score' });
     assert.ok(r.ok, r.code);
     // pass or fail, the set goes and the room ends: a set left unfinished would lock the next tool's ("Finish the ones
     // before it first") and fail every test after this one
     const opened = [];
-    t.after(async () => { H.setLive(teacher, cls, 'end'); HO.removeHandout(teacher, cls, r.classLesson.id); for (const x of opened) await x.ctx.close().catch(() => {}); });
+    t.after(async () => { await H.setLive(teacher, cls, 'end'); await HO.removeHandout(teacher, cls, r.classLesson.id); for (const x of opened) await x.ctx.close().catch(() => {}); });
     assert.equal(r.n, 5);
     const T = await open(teacher, `/class/${cls.id}/hub`, LAPTOP); opened.push(T);
     await T.page.waitForSelector('.hr-desk[data-sid]');
@@ -204,7 +206,7 @@ for (const slug of tools) {
     // question 1: wrong first (a hint), then right: it counts as not right first time
     let v = await current(f);
     await solve(ui, helper, v, { wrong: true });
-    assert.ok(await f.locator('.mp-probhints li').count() >= 1);
+    assert.ok((await f.locator('.mp-probhints li').count()) >= 1);
     if (SHOTS) await shot(D.page, `${slug}-hr-desk-notyet-820`);
     await again(ui, helper, v);
     // the teacher's board: the student's board and the problem, live in look
@@ -227,7 +229,7 @@ for (const slug of tools) {
     assert.match(await f.locator('.mp-probdone').textContent(), /4 of 5 right the first time/);
     if (SHOTS) await shot(D.page, `${slug}-hr-desk-done-820`);
     // the score went the handouts' way: the board's card, the gradebook's marks
-    const b = HO.boardView(cls).desks[kid.id].find(x => x.id === r.classLesson.id);
+    const b = (await HO.boardView(cls)).desks[kid.id].find(x => x.id === r.classLesson.id);
     assert.equal(b.done, true); assert.equal(b.score, 80);
     // the desk: Back to my desk closes the player; the card is done
     await f.locator('[data-pp="desk"]').click();
@@ -264,12 +266,12 @@ test('teachers: the task list with notes, Preview and Assign (the dialog), and a
   await T.page.waitForSelector('.mp-assign');
   await T.page.fill('.mp-assign [name="count"]', '3');
   assert.match(await T.page.textContent('#mp-asum'), /6 questions for each student/);
-  for (const [w, vp] of [['1366', LAPTOP], ['820', TABLET], ['390', PHONE]]) { await T.page.setViewportSize(vp); await wait({ page: T.page }, 300); assert.ok(await noSideways(T.page) <= 0); await shot(T.page, `assign-dialog-${w}`); }
+  for (const [w, vp] of [['1366', LAPTOP], ['820', TABLET], ['390', PHONE]]) { await T.page.setViewportSize(vp); await wait({ page: T.page }, 300); assert.ok((await noSideways(T.page)) <= 0); await shot(T.page, `assign-dialog-${w}`); }
   await T.page.setViewportSize(LAPTOP);
   await T.page.click('.mp-assign [type="submit"]');
   await T.page.waitForSelector('.toast, [role="status"]:has-text("assigned")', { timeout: 10000 }).catch(() => {});
-  const { q } = await import('../../server/db.js');
-  const row = q.get("SELECT cl.id, s.items FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='manip' JOIN lesson_steps s ON s.lesson_id=l.id WHERE cl.class_id=? AND cl.removed_at IS NULL ORDER BY cl.assigned_at DESC LIMIT 1", cls.id);
+  const { qa } = await import('../../server/db.js');
+  const row = await qa.get("SELECT cl.id, s.items FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='manip' JOIN lesson_steps s ON s.lesson_id=l.id WHERE cl.class_id=? AND cl.removed_at IS NULL ORDER BY cl.assigned_at DESC LIMIT 1", cls.id);
   assert.ok(row, 'a class lesson was made');
   assert.equal(JSON.parse(row.items).n, 3); assert.equal(JSON.parse(row.items).tasks.length, 2);
   // the student's lesson page has Start; it opens the set on the Manipulatives page
@@ -294,10 +296,10 @@ test('teachers: the task list with notes, Preview and Assign (the dialog), and a
   await shot(B.page, 'homeroom-give-task-1366');
   await B.page.click('.hr-giveok');
   await B.page.waitForFunction(() => !document.querySelector('.hr-giveform'));
-  const h = HO.boardView(cls).handouts.find(x => x.manip);
+  const h = (await HO.boardView(cls)).handouts.find(x => x.manip);
   assert.ok(h && h.manip.n === 5 && h.grade === 'score');
   for (const x of [T, B]) assert.deepEqual(x.errors, []);
-  HO.removeHandout(teacher, cls, h.id);
+  await HO.removeHandout(teacher, cls, h.id);
   for (const x of [T, B]) await x.ctx.close();
 });
 test.after(() => { if (results.length) console.log(`run-through: ${results.length} flows\n${results.join('\n')}`); });

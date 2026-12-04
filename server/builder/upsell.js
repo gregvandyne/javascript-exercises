@@ -35,44 +35,44 @@ const sparksOnSale = () => !!config.stripePmcFamily;
 
 /** -> null | { kind: 'resting' | 'class' } | { kind: 'plan' | 'spark', who: 'grownup' | 'staff', href }
  *     | { kind, who: 'kid', grownup: true, asked } | { kind: 'plan', who: 'kid', grownup: false, address, qr } */
-export function upsellFor(user, req) {
+export async function upsellFor(user, req) {
   if (!req || !user || user.is_guest || user.banned || !familiesOn(req)) return null;
   // The site's AI is resting for everyone (the free pool, or the site-wide ceiling), or the paid pool is at the owner's
   // own cap (AI_PAID_MONTHLY_BUDGET_USD): buying anything wouldn't help today. (A paid pool that is only at its computed
   // ceiling grows with what is bought, so it is no reason to stop.)
-  const paid = aiBudget.status(undefined, 'paid');
-  if (!aiBudget.ok('free') || (!paid.ok && (paid.reason === 'hard' || (config.aiPaidMonthlyBudgetUsd != null && paid.month >= config.aiPaidMonthlyBudgetUsd)))) return { kind: 'resting' };
-  const side = schoolSide(user.id), ts = teacherSide(user.id);
-  const staff = !isGrownup(user) && (isSchoolStaff(user) || isPlatformAdmin(user));
+  const paid = await aiBudget.status(undefined, 'paid');
+  if (!(await aiBudget.ok('free')) || (!paid.ok && (paid.reason === 'hard' || (config.aiPaidMonthlyBudgetUsd != null && paid.month >= config.aiPaidMonthlyBudgetUsd)))) return { kind: 'resting' };
+  const side = await schoolSide(user.id), ts = await teacherSide(user.id);
+  const staff = !isGrownup(user) && ((await isSchoolStaff(user)) || isPlatformAdmin(user));
   // A teacher with the Teacher plan: their classes' shared messages are used up for today. Nothing to buy.
-  if (staff && teacherPlan(user.id).entitled) return { kind: 'teacher' };
+  if (staff && (await teacherPlan(user.id)).entitled) return { kind: 'teacher' };
   if (!staff && (side.student || side.school || ts.teacher || ts.entitled)) return { kind: 'class' };
-  const a = allowanceFor(user);
+  const a = await allowanceFor(user);
   // Spark Pack messages are left, only today's cap is reached: tomorrow brings them back, nothing to buy.
-  if (a.sparkFamilyId && sparks.balance(a.sparkFamilyId) > 0) return null;
+  if (a.sparkFamilyId && (await sparks.balance(a.sparkFamilyId)) > 0) return null;
   if (staff) return { kind: 'plan', who: 'staff', href: '/trial' };
   if (side.entitled) return { kind: 'class' };   // a school with a plan whose pool is empty: family money is never used in class
   if (isGrownup(user)) {
-    const fam = familyOfOwner(user.id);
-    if (fam && familyPlan(fam.id).entitled) return sparksOnSale() ? { kind: 'spark', who: 'grownup', href: SPARK_HREF } : null;
+    const fam = await familyOfOwner(user.id);
+    if (fam && (await familyPlan(fam.id)).entitled) return sparksOnSale() ? { kind: 'spark', who: 'grownup', href: SPARK_HREF } : null;
     return { kind: 'plan', who: 'grownup', href: '/plans' };
   }
-  if (!isChildAccount(user)) return null;
-  const link = linkOf(user.id);
+  if (!(await isChildAccount(user))) return null;
+  const link = await linkOf(user.id);
   if (!link) {
     // The grown-ups' page: family accounts (how to link this child), then the plans.
     const address = `${siteHost(req)}/parents`;
     return { kind: 'plan', who: 'kid', grownup: false, address, qr: qrSvg(`${config.publicUrl || `${req.protocol}://${req.get('host')}`}/parents#families`, { title: address }) };
   }
-  const kind = familyPlan(link.family_id).entitled ? 'spark' : 'plan';
+  const kind = (await familyPlan(link.family_id)).entitled ? 'spark' : 'plan';
   if (kind === 'spark' && !sparksOnSale()) return null;
-  const open = sparks.openAsk(user.id);
+  const open = await sparks.openAsk(user.id);
   return { kind, who: 'kid', grownup: true, asked: !!(open && open.kind === kind) };
 }
 /** What a child's "Ask my grown-up" asks for, now: { fid, kind } or null when there is nothing to ask (no linked
  *  grown-up, messages left, class, resting). */
-export function askTarget(user, req) {
-  const u = upsellFor(user, req);
-  if (!u || u.who !== 'kid' || !u.grownup || allowanceFor(user).left > 0) return null;
-  return { fid: linkOf(user.id).family_id, kind: u.kind };
+export async function askTarget(user, req) {
+  const u = await upsellFor(user, req);
+  if (!u || u.who !== 'kid' || !u.grownup || (await allowanceFor(user)).left > 0) return null;
+  return { fid: (await linkOf(user.id)).family_id, kind: u.kind };
 }

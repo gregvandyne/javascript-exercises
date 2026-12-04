@@ -28,32 +28,32 @@ function png(w, h, rgb = [31, 157, 99]) {
 }
 const dataUrl = buf => `data:image/png;base64,${buf.toString('base64')}`;
 
-const boss = auth.createUser({ username: 'BrandBoss', password: 'a-long-password-1', role: 'admin' });
+const boss = await auth.createUser({ username: 'BrandBoss', password: 'a-long-password-1', role: 'admin' });
 const mk = name => auth.createUser({ username: name, password: 'a-long-password-1', displayName: name });
-const zeta = S.createSchool(boss, { name: 'Zeta School' }).school;     // joined first (by date), last by name
-const alpha = S.createSchool(boss, { name: 'Alpha School' }).school;
-const teacher = mk('BrandTeach');
-const solo = mk('BrandSolo');           // no school
-const other = mk('BrandOther');         // another teacher of Zeta
-const headZ = mk('BrandHeadZ');         // Zeta's school admin
-const student = mk('BrandKid');
-S.addMember(boss, zeta.id, teacher.id, 'teacher');
-S.addMember(boss, alpha.id, teacher.id, 'teacher');
-S.addMember(boss, zeta.id, other.id, 'teacher');
-S.addMember(boss, zeta.id, headZ.id, 'admin');
-S.addMember(boss, zeta.id, student.id, 'student');
+const zeta = (await S.createSchool(boss, { name: 'Zeta School' })).school;     // joined first (by date), last by name
+const alpha = (await S.createSchool(boss, { name: 'Alpha School' })).school;
+const teacher = await mk('BrandTeach');
+const solo = await mk('BrandSolo');           // no school
+const other = await mk('BrandOther');         // another teacher of Zeta
+const headZ = await mk('BrandHeadZ');         // Zeta's school admin
+const student = await mk('BrandKid');
+await S.addMember(boss, zeta.id, teacher.id, 'teacher');
+await S.addMember(boss, alpha.id, teacher.id, 'teacher');
+await S.addMember(boss, zeta.id, other.id, 'teacher');
+await S.addMember(boss, zeta.id, headZ.id, 'admin');
+await S.addMember(boss, zeta.id, student.id, 'student');
 // Join dates: Zeta first, then Alpha (the first school is by join date, not by name).
 await qa.run('UPDATE school_members SET joined_at=? WHERE user_id=? AND school_id=?', 1000, teacher.id, zeta.id);
 await qa.run('UPDATE school_members SET joined_at=? WHERE user_id=? AND school_id=?', 2000, teacher.id, alpha.id);
-const alphaClass = S.createClass(boss, alpha.id, { name: 'Alpha 4', teacherId: teacher.id }).class;
-const strangerSchool = S.createSchool(boss, { name: 'Stranger School' }).school;
-const strangerClass = S.createClass(boss, strangerSchool.id, { name: 'Not theirs', teacherId: 'none' }).class;
+const alphaClass = (await S.createClass(boss, alpha.id, { name: 'Alpha 4', teacherId: teacher.id })).class;
+const strangerSchool = (await S.createSchool(boss, { name: 'Stranger School' })).school;
+const strangerClass = (await S.createClass(boss, strangerSchool.id, { name: 'Not theirs', teacherId: 'none' })).class;
 
 const fresh = u => auth.getUser(u.id);
 const setSchoolBrand = (s, brand) => S.updateSchool(boss, s.id, { settings: { brand } });
 const reset = async () => {
   await qa.run('DELETE FROM teacher_brands');
-  for (const s of [zeta, alpha, strangerSchool]) setSchoolBrand(s, null);
+  for (const s of [zeta, alpha, strangerSchool]) await setSchoolBrand(s, null);
 };
 test.beforeEach(reset);
 
@@ -71,7 +71,7 @@ test('a teacher with no school and their own brand: their own', async () => {
 });
 
 test('no brand of their own: their school\'s brand, if the school set one', async () => {
-  setSchoolBrand(zeta, { preset: 'playful', colors: ['#123456'] });
+  await setSchoolBrand(zeta, { preset: 'playful', colors: ['#123456'] });
   const b = await B.brandFor(teacher);
   assert.equal(b.source, 'school'); assert.equal(b.school.id, zeta.id); assert.deepEqual(b.brand.colors, ['#123456']);
 });
@@ -82,7 +82,7 @@ test('a school with no brand: the Oomba preset', async () => {
 });
 
 test('a teacher\'s own brand wins, in every school', async () => {
-  setSchoolBrand(zeta, { preset: 'playful' }); setSchoolBrand(alpha, { preset: 'futuristic' });
+  await setSchoolBrand(zeta, { preset: 'playful' }); await setSchoolBrand(alpha, { preset: 'futuristic' });
   await B.saveOwnBrand(teacher, { preset: 'minimal' });
   for (const opts of [{}, { classId: alphaClass.id }]) {
     const b = await B.brandFor(teacher, opts);
@@ -91,19 +91,19 @@ test('a teacher\'s own brand wins, in every school', async () => {
 });
 
 test('a teacher in two schools: the class\'s school for a class, else the first school they joined (not by name)', async () => {
-  setSchoolBrand(zeta, { preset: 'playful' }); setSchoolBrand(alpha, { preset: 'futuristic' });
+  await setSchoolBrand(zeta, { preset: 'playful' }); await setSchoolBrand(alpha, { preset: 'futuristic' });
   assert.equal((await B.brandFor(teacher)).brand.preset, 'playful', 'Zeta: joined first, though Alpha comes first by name');
   const forClass = await B.brandFor(teacher, { classId: alphaClass.id });
   assert.equal(forClass.school.id, alpha.id); assert.equal(forClass.brand.preset, 'futuristic');
   // A class in a school they are not part of never lends its school's brand.
-  setSchoolBrand(strangerSchool, { preset: 'chalkboard' });
+  await setSchoolBrand(strangerSchool, { preset: 'chalkboard' });
   assert.equal((await B.brandFor(teacher, { classId: strangerClass.id })).brand.preset, 'playful');
 });
 
 test('the whole brand, never field by field: a teacher\'s brand with no logo never takes the school\'s logo', async () => {
   const { bytes, w, h } = B.checkLogo(dataUrl(png(40, 20)));
   await blob.put('brands/s-' + zeta.id + '/logo1.png', bytes);
-  setSchoolBrand(zeta, { preset: 'playful', colors: ['#AA0000'], font: 'Georgia', logo: `brands/s-${zeta.id}/logo1.png`, logoW: w, logoH: h });
+  await setSchoolBrand(zeta, { preset: 'playful', colors: ['#AA0000'], font: 'Georgia', logo: `brands/s-${zeta.id}/logo1.png`, logoW: w, logoH: h });
   assert.ok((await B.themeForUser(teacher)).theme.logo, 'the school\'s brand brings its logo');
   await B.saveOwnBrand(teacher, { preset: 'minimal' });
   const { theme, source } = await B.themeForUser(teacher);
@@ -116,12 +116,12 @@ test('the whole brand, never field by field: a teacher\'s brand with no logo nev
 test('"Start from my school\'s brand" copies it, logo too; the school changing later leaves the copy alone', async () => {
   const { bytes, w, h } = B.checkLogo(dataUrl(png(30, 30)));
   await blob.put(`brands/s-${zeta.id}/logo2.png`, bytes);
-  setSchoolBrand(zeta, { preset: 'chalkboard', colors: ['#F0C000', '#88CCEE'], logo: `brands/s-${zeta.id}/logo2.png`, logoW: w, logoH: h });
+  await setSchoolBrand(zeta, { preset: 'chalkboard', colors: ['#F0C000', '#88CCEE'], logo: `brands/s-${zeta.id}/logo2.png`, logoW: w, logoH: h });
   const copy = await B.copySchoolBrand(teacher);
   assert.equal(copy.preset, 'chalkboard'); assert.deepEqual(copy.colors, ['#F0C000', '#88CCEE']);
   assert.match(copy.logo, new RegExp(`^brands/u-${teacher.id}/`), 'the logo is the teacher\'s own file');
   assert.ok(await blob.exists(copy.logo));
-  setSchoolBrand(zeta, { preset: 'playful' });
+  await setSchoolBrand(zeta, { preset: 'playful' });
   await blob.remove(`brands/s-${zeta.id}/logo2.png`);
   const b = await B.brandFor(teacher);
   assert.equal(b.source, 'own'); assert.equal(b.brand.preset, 'chalkboard');
@@ -130,7 +130,7 @@ test('"Start from my school\'s brand" copies it, logo too; the school changing l
 });
 
 test('"Use my school\'s brand" clears their own (and its logo)', async () => {
-  setSchoolBrand(zeta, { preset: 'playful' });
+  await setSchoolBrand(zeta, { preset: 'playful' });
   await B.saveOwnBrand(teacher, { preset: 'minimal', logoPng: dataUrl(png(10, 10)) });
   const logo = (await B.ownBrandOf(teacher)).logo;
   assert.ok(await blob.exists(logo));
@@ -141,9 +141,9 @@ test('"Use my school\'s brand" clears their own (and its logo)', async () => {
 });
 
 test('resolved when the deck is made, never stored in it: a school\'s change shows at once', async () => {
-  setSchoolBrand(zeta, { preset: 'playful', colors: ['#112233'] });
+  await setSchoolBrand(zeta, { preset: 'playful', colors: ['#112233'] });
   assert.equal((await B.themeForUser(teacher)).theme.accent, '112233');
-  setSchoolBrand(zeta, { preset: 'playful', colors: ['#445566'] });
+  await setSchoolBrand(zeta, { preset: 'playful', colors: ['#445566'] });
   assert.equal((await B.themeForUser(teacher)).theme.accent, '445566');
 });
 
@@ -181,12 +181,12 @@ test('a replaced logo is deleted; a teacher can never delete another\'s file by 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-function cookieOf(u) { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; }
-const get = (path, u) => { resetLimits(); return fetch(base + path, { headers: u ? { cookie: cookieOf(u) } : {}, redirect: 'manual' }); };
-const post = (path, body, u) => { resetLimits(); return fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base, ...(u ? { cookie: cookieOf(u) } : {}) }, body: JSON.stringify(body), redirect: 'manual' }); };
+async function cookieOf(u) { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; }
+const get = async (path, u) => { resetLimits(); return fetch(base + path, { headers: u ? { cookie: await cookieOf(u) } : {}, redirect: 'manual' }); };
+const post = async (path, body, u) => { resetLimits(); return fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base, ...(u ? { cookie: await cookieOf(u) } : {}) }, body: JSON.stringify(body), redirect: 'manual' }); };
 
 test('settings: a teacher sees which brand applies, makes their own, starts from the school\'s, goes back to it', async () => {
-  setSchoolBrand(zeta, { preset: 'playful' });
+  await setSchoolBrand(zeta, { preset: 'playful' });
   let page = await (await get('/me/settings', teacher)).text();
   assert.match(page, /Using your school&#39;s brand \(Zeta School\)|Using your school's brand \(Zeta School\)/);
   assert.match(page, /Start from my school/);
@@ -215,7 +215,7 @@ test('settings: only the school\'s admins set its brand; its staff see its logo'
   assert.equal((await post(`/api/schools/${zeta.id}/brand`, { preset: 'chalkboard' }, other)).status, 403);
   const r = await post(`/api/schools/${zeta.id}/brand`, { preset: 'chalkboard', logoPng: dataUrl(png(64, 32)) }, headZ);
   assert.equal(r.status, 200, await r.text());
-  const sb = B.schoolBrandOf(S.getSchool(zeta.id));
+  const sb = B.schoolBrandOf(await S.getSchool(zeta.id));
   assert.equal(sb.preset, 'chalkboard');
   assert.equal((await get(`/${sb.logo}`, other)).status, 200, 'the school\'s staff');
   assert.equal((await get(`/${sb.logo}`, student)).status, 404, 'not its students');
@@ -223,7 +223,7 @@ test('settings: only the school\'s admins set its brand; its staff see its logo'
   const page = await (await get(`/school/${zeta.slug}?tab=settings`, headZ)).text();
   assert.match(page, /Your school has a brand/); assert.match(page, /Remove the school/);
   assert.equal((await post(`/api/schools/${zeta.id}/brand/remove`, {}, headZ)).status, 200);
-  assert.equal(B.schoolBrandOf(S.getSchool(zeta.id)), null);
+  assert.equal(B.schoolBrandOf(await S.getSchool(zeta.id)), null);
   await blob._settle();
   assert.equal(await blob.exists(sb.logo), false, 'its logo goes with it');
 });

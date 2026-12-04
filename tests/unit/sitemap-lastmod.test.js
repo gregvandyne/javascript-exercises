@@ -14,7 +14,7 @@ const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { importGame } = await import('../../scripts/import-game.js');
 const games = await import('../../server/services/games.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { CONTENT_UPDATED } = await import('../../server/learn.js');
 const { LEGAL_UPDATED } = await import('../../server/routes/info.js');
 const { TRUST_UPDATED } = await import('../../server/routes/trust.js');
@@ -25,10 +25,10 @@ const DAY = 86400e3;
 const at = s => Date.parse(`${s}T12:00:00Z`);
 const entry = async p => (await sitemapEntries()).find(e => e.path === p);
 /** Put an official activity's dates in the past, as on a server that has run for a while. */
-function age(slug, { version, content = null, updated = Date.now() }) {
-  const g = games.getGameBySlug(slug);
-  q.run('UPDATE game_versions SET created_at=? WHERE id=?', at(version), g.published_version_id);
-  q.run('UPDATE games SET content_at=?, updated_at=?, published_at=? WHERE id=?', content && at(content), updated, at('2026-01-05'), g.id);
+async function age(slug, { version, content = null, updated = Date.now() }) {
+  const g = await games.getGameBySlug(slug);
+  await qa.run('UPDATE game_versions SET created_at=? WHERE id=?', at(version), g.published_version_id);
+  await qa.run('UPDATE games SET content_at=?, updated_at=?, published_at=? WHERE id=?', content && at(content), updated, at('2026-01-05'), g.id);
   return g;
 }
 
@@ -37,9 +37,9 @@ test.before(async () => { server = createApp().listen(0); server.keepAliveTimeou
 test.after(() => server.close());
 
 test('an activity page\'s lastmod is when its HTML or its words last changed, not updated_at', async () => {
-  age('sum-racer', { version: '2026-10-02' });
+  await age('sum-racer', { version: '2026-10-02' });
   assert.equal((await entry('/g/sum-racer')).lastmod, '2026-10-02', 'the published version\'s date, though updated_at is today');
-  age('word-hunt', { version: '2026-09-01', content: '2026-11-14' });
+  await age('word-hunt', { version: '2026-09-01', content: '2026-11-14' });
   assert.equal((await entry('/g/word-hunt')).lastmod, '2026-11-14', 'its words changed later than its HTML');
   // Nothing known at all: the stable content date, never today.
   assert.equal(gameLastmod({}), CONTENT_UPDATED);
@@ -47,9 +47,9 @@ test('an activity page\'s lastmod is when its HTML or its words last changed, no
 });
 
 test('a boot re-runs the seed: an unchanged activity keeps its dates; a changed one moves', async () => {
-  const g = age('castle-clash', { version: '2026-08-08', updated: at('2026-08-08') });
+  const g = await age('castle-clash', { version: '2026-08-08', updated: at('2026-08-08') });
   await seed({ quiet: true });
-  const after = games.getGame(g.id);
+  const after = await games.getGame(g.id);
   assert.equal(after.updated_at, at('2026-08-08'), 'updated_at is left alone when nothing changed');
   assert.equal(after.content_at, null);
   assert.equal((await entry('/g/castle-clash')).lastmod, '2026-08-08');
@@ -58,10 +58,10 @@ test('a boot re-runs the seed: an unchanged activity keeps its dates; a changed 
   const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-games/castle-clash.json'), 'utf8'));
   fs.writeFileSync(path.join(dir, 'castle-clash.json'), JSON.stringify({ ...meta, description: `${meta.description} Now with puzzles.` }));
   await importGame(path.join(ROOT, 'seed-games/castle-clash.html'), path.join(dir, 'castle-clash.json'), official.id);
-  const changed = games.getGame(g.id);
+  const changed = await games.getGame(g.id);
   assert.ok(Date.now() - changed.content_at < DAY && Date.now() - changed.updated_at < DAY);
   assert.equal((await entry('/g/castle-clash')).lastmod, new Date().toISOString().slice(0, 10));
-  assert.equal(games.getGame(g.id).published_version_id, g.published_version_id, 'the same HTML: no new version');
+  assert.equal((await games.getGame(g.id)).published_version_id, g.published_version_id, 'the same HTML: no new version');
 });
 
 test('every sitemap entry has a stable lastmod; the legal and trust pages keep their own dates', async () => {

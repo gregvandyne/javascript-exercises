@@ -420,12 +420,12 @@ export function linesFor(games, locales) {
 export async function estimate(games, locales) {
   const lines = linesFor(games, locales);
   let chars = 0, missing = 0;
-  for (const x of lines) { const p = tts.plan(x); if (!(await tts.cached(p.hash))) { chars += p.text.length; missing++; } }
+  for (const x of lines) { const p = await tts.plan(x); if (!(await tts.cached(p.hash))) { chars += p.text.length; missing++; } }
   return { lines: lines.length, missing, chars, usd: usage.usdFor(chars), list: lines };
 }
 
 /** Start one background run. -> { ok, status } or { ok: false, error }. */
-export function start({ games = [], locales = [], by = null, concurrency = 2 } = {}) {
+export async function start({ games = [], locales = [], by = null, concurrency = 2 } = {}) {
   if (state.running) return { ok: false, error: 'A warm-up is already running.' };
   if (!tts.ttsEnabled()) return { ok: false, error: 'AI voices are off (TTS_ENABLED and a key).' };
   const gs = games.filter(g => GAMES[g]);
@@ -434,7 +434,7 @@ export function start({ games = [], locales = [], by = null, concurrency = 2 } =
   if (!gs.length || !ls.length) return { ok: false, error: 'Pick a game and at least one language.' };
   const list = linesFor(gs, ls);
   state = { ...blank(), running: true, games: gs, locales: ls, total: list.length, startedAt: Date.now() };
-  audit(by, 'admin.tts.warm', gs.join(','), { locales: ls, lines: list.length });
+  await audit(by, 'admin.tts.warm', gs.join(','), { locales: ls, lines: list.length });
   const queue = list.slice();
   const worker = async () => {
     while (queue.length && !state.stopped) {

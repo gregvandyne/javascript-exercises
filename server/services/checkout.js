@@ -77,12 +77,12 @@ const openSession = async (kind, id) => (await qa.get('SELECT * FROM billing_che
 
 /** An owner's Stripe Customer, made the first time (metadata only: no name or email from us) and reused after. */
 export async function ownerCustomer(kind, id) {
-  const known = B.customerOf(kind, id);
+  const known = await B.customerOf(kind, id);
   if (known) return known;
   const mode = S.currentLivemode();
   const c = await S.createCustomer({ metadata: { owner_kind: kind, owner_id: id, [`${kind}_id`]: id } }, `customer-${kind}-${id}-${mode}`);
-  B.linkCustomer(c.id, kind, id, mode);
-  return B.customerOf(kind, id) || c.id;
+  await B.linkCustomer(c.id, kind, id, mode);
+  return (await B.customerOf(kind, id)) || c.id;
 }
 const familyCustomer = fid => ownerCustomer('family', fid);
 
@@ -115,7 +115,7 @@ export async function endOpenSession(fid, kind = 'family') {
 export function startFamilyCheckout({ family, user, interval, base, plan = 'family' }) {
   const fid = family.id;
   return B.serialize(`checkout-start:family:${fid}`, async () => {
-    if (B.ownerPlan('family', fid).entitled) return { ok: false, code: 'entitled' };
+    if ((await B.ownerPlan('family', fid)).entitled) return { ok: false, code: 'entitled' };
     if (await unsettledPlan(fid)) return { ok: false, code: 'fixPayment' };
     if (!config.stripePmcFamily) return { ok: false, code: 'noPrice' };
     const prices = await familyPrices(plan);
@@ -156,8 +156,8 @@ export function startFamilyCheckout({ family, user, interval, base, plan = 'fami
     }
     const session = await S.createCheckoutSession(params, `checkout-family-${fid}-${uid(12)}`);
     await rememberSession('family', fid, session.id);
-    audit(user.id, 'billing.checkout.start', ownerKey(fid), { session: session.id, plan, interval });
-    if (newTry) funnel.bump('parent.checkout');
+    await audit(user.id, 'billing.checkout.start', ownerKey(fid), { session: session.id, plan, interval });
+    if (newTry) await funnel.bump('parent.checkout');
     return { ok: true, url: session.url };
   });
 }
@@ -170,10 +170,10 @@ export async function rememberSession(kind, id, sessionId) {
 
 /** A Customer Portal session for an owner's Customer. -> { ok: true, url } | { ok: false, code: 'noCustomer' } */
 export async function startPortalFor({ kind, id, user, returnUrl }) {
-  const customer = B.customerOf(kind, id);
+  const customer = await B.customerOf(kind, id);
   if (!customer) return { ok: false, code: 'noCustomer' };
   const p = await S.createPortalSession({ customer, return_url: returnUrl }, `portal-${kind}-${id}-${uid(12)}`);
-  audit(user.id, 'billing.portal.open', `${kind}:${id}`, {});
+  await audit(user.id, 'billing.portal.open', `${kind}:${id}`, {});
   return { ok: true, url: p.url };
 }
 /** A Customer Portal session for the family's Customer. -> { ok: true, url } | { ok: false, code: 'noCustomer' } */
@@ -186,7 +186,7 @@ export const checkoutReturn = (family, sessionId) => checkoutReturnFor('family',
 /** The same for any owner (a school's Billing tab). */
 export async function checkoutReturnFor(kind, ownerId, sessionId) {
   const family = { id: ownerId };
-  if (B.ownerPlan(kind, family.id).entitled) return 'active';
+  if ((await B.ownerPlan(kind, family.id)).entitled) return 'active';
   if (!SESSION_ID.test(String(sessionId || ''))) return 'not_yours';
   try {
     const r = await B.syncCheckoutReturn(String(sessionId), { kind, id: family.id });
@@ -195,5 +195,5 @@ export async function checkoutReturnFor(kind, ownerId, sessionId) {
     if (e instanceof S.StripeCallError && e.missing) return 'not_yours';
     log('warn', 'billing: checkout return not synced', e instanceof S.StripeCallError ? e.fields : { error: e.message });
   }
-  return B.ownerPlan(kind, family.id).entitled ? 'active' : 'processing';
+  return (await B.ownerPlan(kind, family.id)).entitled ? 'active' : 'processing';
 }

@@ -4,7 +4,7 @@
 // conversations are kept and how much Oomba may do, always within BOUNDS (a value outside them is refused, never
 // clamped silently). Teachers in no school (the platform admin, testers) get DEFAULTS. A teacher in several schools gets
 // the strictest of them: off anywhere is off, and each number is the smallest.
-import { q, audit, now } from '../db.js';
+import { audit, now, qa } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import { toolAccess } from './teacher-tools.js';
@@ -36,10 +36,10 @@ export function read(school) {
 }
 
 /** The schools whose rules apply to this person: every school where they are active staff. */
-const staffSchools = u => (u ? q.all("SELECT s.* FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role!='student' AND s.archived_at IS NULL", u.id) : []);
+const staffSchools = async u => (u ? await qa.all("SELECT s.* FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role!='student' AND s.archived_at IS NULL", u.id) : []);
 /** The settings for this teacher: their school's, the strictest of several, DEFAULTS with none. */
-export function settingsFor(u) {
-  const list = staffSchools(u).map(read);
+export async function settingsFor(u) {
+  const list = (await staffSchools(u)).map(read);
   if (!list.length) return { ...DEFAULTS, school: false };
   const out = { on: list.every(x => x.on), web: list.every(x => x.web), school: true };
   for (const k of NUMBERS) out[k] = Math.min(...list.map(x => x[k]));
@@ -48,20 +48,20 @@ export function settingsFor(u) {
 
 /** May this account use Oomba, the teaching companion? The Teacher plan rule (services/teacher-tools.js toolAccess:
  *  'yes' only, never the plan page), the COMPANION switch, and their school's own switch. */
-export const companionFor = u => !!config.companion && !!u && toolAccess(u) === 'yes' && settingsFor(u).on;
+export const companionFor = async u => !!config.companion && !!u && (await toolAccess(u)) === 'yes' && (await settingsFor(u)).on;
 /** School staff who would have Oomba with the Teacher plan but do not have it (toolAccess 'plan': staff without the
  *  plan, not on the tester list, while paid plans are on for everyone, the same rule that keeps the chat from them),
  *  with the COMPANION switch and their school's switch on. The Hub's rail then shows a quiet "comes with the Teacher plan"
  *  item where Oomba would be (public/js/homeroom-hub.js). Never while plans are off or not public: nothing, as before. */
-export const companionPlanNote = u => !!config.companion && !!u && toolAccess(u) === 'plan' && settingsFor(u).on;
+export const companionPlanNote = async u => !!config.companion && !!u && (await toolAccess(u)) === 'plan' && (await settingsFor(u)).on;
 
 /**
  * A school admin saves the section. input: { on, web, retentionDays, keep, send, steps, perHour } (strings or numbers;
  * a missing key keeps its value). -> { ok: true, settings } | { ok: false, code: 'bounds', field, min, max } | notFound.
  */
-export function save(by, schoolId, input = {}) {
-  const s = S.getSchool(schoolId);
-  if (!s || !S.canManageSchool(by, s.id)) return { ok: false, code: 'notFound' };
+export async function save(by, schoolId, input = {}) {
+  const s = await S.getSchool(schoolId);
+  if (!s || !(await S.canManageSchool(by, s.id))) return { ok: false, code: 'notFound' };
   const cur = read(s), next = { ...cur };
   const bool = v => v === true || v === '1' || v === 'true' || v === 'on';
   for (const k of ['on', 'web']) if (input[k] !== undefined) next[k] = bool(input[k]);
@@ -75,8 +75,8 @@ export function save(by, schoolId, input = {}) {
   if (next.send > next.keep) return { ok: false, code: 'sendKeep', field: 'send', min: BOUNDS.send[0], max: next.keep };
   const all = parse(s.settings);
   all.companion = next;
-  q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(all), s.id);
-  audit(by.id, 'companion.settings', s.id, next);
+  await qa.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(all), s.id);
+  await audit(by.id, 'companion.settings', s.id, next);
   return { ok: true, settings: next };
 }
 
@@ -87,18 +87,18 @@ export function save(by, schoolId, input = {}) {
 // answers (services/companion.js answerText). It is only about the answers: what the teacher types always has their
 // students' names taken out before the AI gets it, whatever this says (a privacy rule, never a setting).
 export const PREFS_DEFAULTS = Object.freeze({ hideNames: true });
-export function prefsOf(u) {
-  const r = u && !u.is_guest ? q.get('SELECT prefs FROM oomba_prefs WHERE user_id=?', u.id) : null;
+export async function prefsOf(u) {
+  const r = u && !u.is_guest ? await qa.get('SELECT prefs FROM oomba_prefs WHERE user_id=?', u.id) : null;
   const p = parse(r && r.prefs);
   return { hideNames: typeof p.hideNames === 'boolean' ? p.hideNames : PREFS_DEFAULTS.hideNames };
 }
 /** input: { hideNames } (true/false, '1'/'0'). -> { ok: true, prefs } | notFound */
-export function setPrefs(u, input = {}) {
+export async function setPrefs(u, input = {}) {
   if (!u || u.is_guest) return { ok: false, code: 'notFound' };
-  const next = prefsOf(u);
+  const next = await prefsOf(u);
   const v = input.hideNames;
   if (v !== undefined) next.hideNames = !(v === false || v === 0 || v === '0' || v === 'false' || v === 'off');
-  q.run('INSERT INTO oomba_prefs(user_id, prefs, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET prefs=excluded.prefs, updated_at=excluded.updated_at', u.id, JSON.stringify(next), now());
-  audit(u.id, 'companion.prefs', u.id, next);
+  await qa.run('INSERT INTO oomba_prefs(user_id, prefs, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET prefs=excluded.prefs, updated_at=excluded.updated_at', u.id, JSON.stringify(next), now());
+  await audit(u.id, 'companion.prefs', u.id, next);
   return { ok: true, prefs: next };
 }

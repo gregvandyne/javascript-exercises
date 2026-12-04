@@ -32,13 +32,13 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.ARITH_SHOTS || '';
 
-const boss = createUser({ username: 'AudFiveBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Audit Five School' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-const kid = S.createSchoolAccount(boss, school.id, { rosterName: 'Kim Pupil' }).user;
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+const boss = await createUser({ username: 'AudFiveBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Audit Five School' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+const kid = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Kim Pupil' })).user;
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 const LAB = await importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -51,7 +51,7 @@ test.after(async () => { await closeBrowser(); if (browser) await browser.close(
 
 async function open(who, viewport = { width: 1280, height: 800 }, o = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, ...(viewport.width < 600 ? { isMobile: true, hasTouch: true } : {}), ...o });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   return { ctx, page, errors };
@@ -134,11 +134,11 @@ async function startSet(page) {
   await page.waitForFunction(() => window.oombaGuarded && window.oombaGuarded());
   return f;
 }
-const setUrl = () => { const id = gameSets.save(LAB.id, teacher.id, [{ k: 'divide', p: [[84, 4], [96, 3]], l: 'guided' }], null, 'arithmetic-lab', { title: 'Two problems' }).id; return `/play/arithmetic-lab?chapter=${id}`; };
+const setUrl = async () => { const id = (await gameSets.save(LAB.id, teacher.id, [{ k: 'divide', p: [[84, 4], [96, 3]], l: 'guided' }], null, 'arithmetic-lab', { title: 'Two problems' })).id; return `/play/arithmetic-lab?chapter=${id}`; };
 
 test('the play page: "Back to Arithmetic Lab" mid-set asks first (the audit\'s path); Keep going stays, Leave the set goes', { skip, timeout: 120e3 }, async () => {
   const { ctx, page, errors } = await open(kid);
-  const url = setUrl();
+  const url = await setUrl();
   // before the set starts: Back goes at once
   await page.goto(BASE + url);
   await page.frameLocator('#gameframe').getByRole('button', { name: 'Start', exact: true }).waitFor();
@@ -166,7 +166,7 @@ test('the play page: "Back to Arithmetic Lab" mid-set asks first (the audit\'s p
 
 test('the play page: the full screen Back asks too', { skip, timeout: 120e3 }, async () => {
   const { ctx, page, errors } = await open(kid, { width: 390, height: 844 });
-  const url = setUrl();
+  const url = await setUrl();
   await page.goto(BASE + url);
   const f = await startSet(page);
   await page.evaluate(() => document.getElementById('stage').classList.add('css-full'));   // full screen, as the page's fallback draws it
@@ -186,7 +186,7 @@ test('the play page: the full screen Back asks too', { skip, timeout: 120e3 }, a
 
 test('the play page: the browser\'s Back asks; Keep going stays, Leave the set goes back for real; done, it goes at once', { skip, timeout: 120e3 }, async () => {
   const { ctx, page, errors } = await open(kid);
-  const url = setUrl();
+  const url = await setUrl();
   await page.goto(`${BASE}/g/arithmetic-lab`);
   await page.goto(BASE + url);
   const f = await startSet(page);
@@ -222,7 +222,7 @@ test('the play page: the browser\'s Back asks; Keep going stays, Leave the set g
 
 test('the play page: closing the tab mid-set gets the browser\'s own question', { skip, timeout: 60e3 }, async () => {
   const { ctx, page } = await open(kid);
-  await page.goto(BASE + setUrl());
+  await page.goto(BASE + (await setUrl()));
   await startSet(page);
   const asked = new Promise(r => page.once('dialog', async d => { r(d.type()); await d.dismiss(); }));
   await page.close({ runBeforeUnload: true });
@@ -232,7 +232,7 @@ test('the play page: closing the tab mid-set gets the browser\'s own question', 
 
 test('Homeroom\'s layer: its bar, Escape (on the layer and on the game\'s page) and Back ask first', { skip, timeout: 150e3 }, async () => {
   const { ctx, page, errors } = await open(kid);
-  const url = setUrl();
+  const url = await setUrl();
   // a page of this site with Homeroom's game layer on it (public/js/homeroom-player.js), as the desk uses it
   await page.route(`${BASE}/hr-layer-test`, r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: `<!doctype html><meta charset=utf-8><body><main id="host"></main><p id="closed">0</p>
 <script type="module">import { gamePlayer } from '/js/homeroom-player.js';
@@ -301,12 +301,12 @@ window.openIt = () => p.open('lab');</script>` }));
 // ---- 8.12: the class Progress page's sample row ----
 
 test('8.12: class Progress with nothing assigned, or no students, shows a faded, labelled sample row, never counted or exported', { skip, timeout: 180e3 }, async () => {
-  const empty = S.createClass(boss, school.id, { name: 'Empty 5a', teacherId: teacher.id }).class;
-  const noKids = S.createClass(boss, school.id, { name: 'Quiet 5b', teacherId: teacher.id }).class;
-  const lesson = L.createLesson(teacher, school.id, { title: 'Regrouping' }).lesson;
-  L.addStep(teacher, lesson.id, { kind: 'game', gameId: LAB.id, body: 'Play it' });
-  L.addStep(teacher, lesson.id, { kind: 'question', body: 'Why?' });
-  L.assign(teacher, noKids.id, lesson.id, {});
+  const empty = (await S.createClass(boss, school.id, { name: 'Empty 5a', teacherId: teacher.id })).class;
+  const noKids = (await S.createClass(boss, school.id, { name: 'Quiet 5b', teacherId: teacher.id })).class;
+  const lesson = (await L.createLesson(teacher, school.id, { title: 'Regrouping' })).lesson;
+  await L.addStep(teacher, lesson.id, { kind: 'game', gameId: LAB.id, body: 'Play it' });
+  await L.addStep(teacher, lesson.id, { kind: 'question', body: 'Why?' });
+  await L.assign(teacher, noKids.id, lesson.id, {});
   for (const [cls, cols, title] of [[empty, ['Sample lesson plan', 'Sample game'], 'No lessons assigned yet'], [noKids, ['Regrouping'], 'No students yet']]) {
     for (const scheme of ['light', 'dark']) {
       for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
@@ -334,7 +334,7 @@ test('8.12: class Progress with nothing assigned, or no students, shows a faded,
     }
   }
   // the CSV has no sample in it
-  const r = await fetch(`${BASE}/class/${noKids.id}/progress.csv`, { headers: { cookie: cookieOf(teacher.id) } });
+  const r = await fetch(`${BASE}/class/${noKids.id}/progress.csv`, { headers: { cookie: await cookieOf(teacher.id) } });
   const csv = await r.text();
   assert.doesNotMatch(csv, /Sample student/);
 });

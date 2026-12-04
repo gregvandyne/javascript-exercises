@@ -14,8 +14,8 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 let chromium = null; try { ({ chromium } = await import('playwright-core')); } catch { /* not installed */ }
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 
-const boss = createUser({ username: 'DiskBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'DiskBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -28,7 +28,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 test('disk palette buttons are circles with the value beside them; a placed disk keeps its value', { skip }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
-  const [name, value] = cookieOf(boss.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(boss.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives#place-value-disks`);
   await page.waitForSelector('.mp-pal.piece .mp-swv');

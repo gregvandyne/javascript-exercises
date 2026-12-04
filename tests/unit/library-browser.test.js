@@ -21,7 +21,7 @@ const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'nee
 const SHOTS = process.env.LIBRARY_SHOTS || '';
 
 await seed({ quiet: true });
-const s = librarySeed({ book: null });
+const s = await librarySeed({ book: null });
 const [ava, leo] = s.kids;
 
 let server, BASE, browser;
@@ -35,7 +35,7 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 async function open(who, path, ctxOpts = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 }) {
   const ctx = await browser.newContext(ctxOpts);
-  if (who) { const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
+  if (who) { const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -80,7 +80,7 @@ test('reading a book to the end, Read to me lighting each word, then the questio
       } };
     Object.defineProperty(window, 'speechSynthesis', { value: ss, configurable: true });
   });
-  const [name, value] = cookieOf(leo.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(leo.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/library/sw-0001/read`);
   const bk = LIB.getBook('sw-0001'), n = bk.pages.length;
@@ -108,7 +108,7 @@ test('reading a book to the end, Read to me lighting each word, then the questio
   await page.waitForSelector('#rd-end:not([hidden])');
   assert.equal(await page.isHidden('#rd-stage'), true);
   await page.waitForTimeout(300);
-  const rd = LIB.readOf(leo.id, 'sw-0001');
+  const rd = await LIB.readOf(leo.id, 'sw-0001');
   assert.equal(rd.page, n); assert.ok(rd.finished_at); assert.equal(rd.aloud, 1);
   // Question 2: a wrong answer, then look at the page it points to, back, and the right answer.
   const q2 = bk.questions[1], wrong = (q2.answer + 1) % 3;
@@ -126,7 +126,7 @@ test('reading a book to the end, Read to me lighting each word, then the questio
   for (const i of [0, 2]) { await page.click(`.rd-q[data-i="${i}"] .rd-opt[data-c="${bk.questions[i].answer}"]`); await page.waitForSelector(`.rd-q[data-i="${i}"].is-solved`); }
   await page.waitForSelector('#rd-done:not([hidden])');
   assert.match(await page.textContent('.rd-done-msg'), /2 of 3 right on the first try/);
-  assert.equal(LIB.readOf(leo.id, 'sw-0001').marks, '101');
+  assert.equal((await LIB.readOf(leo.id, 'sw-0001')).marks, '101');
   await shot(page, 'quiz-done');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -140,7 +140,7 @@ test('a teacher assigns a book from the library to a class; a student reads it; 
   assert.equal(await t.page.inputValue('#as-c'), s.cls.id);
   await shot(t.page, 'assign-form');
   await Promise.all([t.page.waitForURL(new RegExp(`/class/${s.cls.id}`)), t.page.click('#as-go')]);
-  const cl = LIB.assignmentOf(s.cls.id, 'sw-0069'); assert.ok(cl);
+  const cl = await LIB.assignmentOf(s.cls.id, 'sw-0069'); assert.ok(cl);
   assert.match(await t.page.textContent('body'), /The Red Raincoat/);
   // The student opens it from the class and reads it to the end.
   const k = await open(ava, `/class/${s.cls.id}/lessons/${cl.id}`);
@@ -152,8 +152,8 @@ test('a teacher assigns a book from the library to a class; a student reads it; 
   for (const i of [0, 1, 2]) { await k.page.click(`.rd-q[data-i="${i}"] .rd-opt[data-c="${bk.questions[i].answer}"]`); await k.page.waitForSelector(`.rd-q[data-i="${i}"].is-solved`); }
   await k.page.waitForSelector('#rd-done:not([hidden])');
   assert.match(await k.page.textContent('#rd-done'), /Back to 2nd grade/);
-  const stepId = LIB.storyOfLesson(cl.lesson_id).stepId;
-  assert.equal(P.get(cl.id, stepId, ava.id).status, 'done');
+  const stepId = (await LIB.storyOfLesson(cl.lesson_id)).stepId;
+  assert.equal((await P.get(cl.id, stepId, ava.id)).status, 'done');
   await k.ctx.close();
   await t.page.goto(`${BASE}/class/${s.cls.id}/progress/${cl.id}`);
   assert.match(await t.page.textContent(`#s-${ava.id}`), /on their own/);
@@ -196,7 +196,7 @@ test('the questions are read with the AI voice when it is on (not the device voi
   const { config, TTS_ALL_LOCALES } = await import('../../server/config.js');
   const V = await import('../../server/services/tts-voices.js');
   config.ttsEnabled = true; config.ttsProvider = 'mock'; config.ttsApiKey = ''; config.ttsLocales = [...TTS_ALL_LOCALES]; config.ttsMaxChars = 600;
-  V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: l === 'en' }])) });
+  await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: l === 'en' }])) });
   try {
     const n = LIB.getBook('sw-0001').pages.length;
     const { ctx, page, errors } = await open(null, `/library/sw-0001/read?p=${n + 1}`);

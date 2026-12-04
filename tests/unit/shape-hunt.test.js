@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { forEachAsync } from '../../server/db/each.js';
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
@@ -261,7 +262,7 @@ test('words: every instruction, hint and answer line is a registered spoken line
   for (const s of FLAT.filter(x => SIDES[x])) assert.match(T['has.' + s], new RegExp(`\\b${s === 'rectangle' ? '2 long sides and 2 short' : SIDES[s]}\\b`), `${s}: its sides are counted`);
 });
 
-test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', () => {
+test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', async () => {
   assert.ok(SEED_GAMES.includes('shape-hunt'));
   assert.equal(META.slug, 'shape-hunt'); assert.equal(META.title, 'Shape Hunt'); assert.equal(META.category, 'learning'); assert.equal(META.shelf, 'learn'); assert.equal(META.players_max, 1); assert.equal(META.featured, true);
   assert.doesNotMatch(META.description + META.tags, /\b(price|buy|sell|shop|money)\b/i);
@@ -276,7 +277,7 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
   assert.equal(UNIT.title, 'The Shape Shed'); assert.equal(UNIT.stamp, 'Shape Seed'); assert.equal(UNIT.tool, 'shape-hunt');
   assert.ok(UNITS.tiers.launchpad.stones.includes('Shape Seed')); assert.equal(UNITS.tiers.launchpad.status, 'open');
   assert.deepEqual(STEPS.map(s => s.n), ['6.1', '6.2', '6.3']);
-  STEPS.forEach((s, i) => {
+  await forEachAsync(STEPS, async (s, i) => {
     const g = s.game.launchpad, st = s.standards.launchpad, id = CHAPTERS[i];
     assert.equal(g.slug, 'shape-hunt'); assert.equal(g.params, `chapter=${id}&lock=1`); assert.equal(g.chapterTitle, T[`ch.${id}`], `${s.n}: the chapter is named as the game names it`);
     // the step's lesson parameters reach the game as they were written
@@ -285,12 +286,12 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
     assert.deepEqual(PP.unpackParams(PP.packParams(PP.parseParams(g.params))), { chapter: id, lock: 1 });
     assert.deepEqual(SH.params(PP.parseParams(g.params)), { chapter: id, lock: true });
     // and the step is credited with exactly the chapter's codes, whatever grade the lesson names
-    for (const grade of ['K', '1', '2', '']) assert.deepEqual(TAGS.stepGameCodes('shape-hunt', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
+    for (const grade of ['K', '1', '2', '']) assert.deepEqual(await TAGS.stepGameCodes('shape-hunt', 'ccss-math', grade, g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
   });
-  assert.deepEqual(TAGS.stepGameCodes('shape-hunt', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
-  assert.deepEqual(TAGS.stepGameCodes('shape-hunt', 'ccss-math', 'K', ''), ['K.G.A.2', 'K.G.B.6'], 'an unlocked kindergarten step claims the game’s kindergarten codes');
-  assert.deepEqual(TAGS.stepGameCodes('shape-hunt', 'ccss-math', '1', ''), ['1.G.A.1', '1.G.A.2', '1.G.A.3'], 'an unlocked grade 1 step its grade 1 codes');
-  assert.deepEqual(TAGS.stepGameCodes('shape-hunt', 'ccss-math', '2', ''), ['2.G.A.3'], 'and a grade 2 step its grade 2 code');
+  assert.deepEqual(await TAGS.stepGameCodes('shape-hunt', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
+  assert.deepEqual(await TAGS.stepGameCodes('shape-hunt', 'ccss-math', 'K', ''), ['K.G.A.2', 'K.G.B.6'], 'an unlocked kindergarten step claims the game’s kindergarten codes');
+  assert.deepEqual(await TAGS.stepGameCodes('shape-hunt', 'ccss-math', '1', ''), ['1.G.A.1', '1.G.A.2', '1.G.A.3'], 'an unlocked grade 1 step its grade 1 codes');
+  assert.deepEqual(await TAGS.stepGameCodes('shape-hunt', 'ccss-math', '2', ''), ['2.G.A.3'], 'and a grade 2 step its grade 2 code');
 });
 
 // ---------------------------------------------------------------------------------------------- the game, played

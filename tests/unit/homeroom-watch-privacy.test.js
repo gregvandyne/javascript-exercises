@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { startSession, getUser } = await import('../../server/auth.js');
 const { createUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -32,11 +32,11 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 /** A session for this account: { cookie, sid }; device: the class whose sign-in opened it; at: when it was opened. */
-function session(u, { device = null, at = null } = {}) {
+async function session(u, { device = null, at = null } = {}) {
   let cookie = '';
-  const sid = startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, u.id);
-  if (device) q.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
-  if (at) q.run('UPDATE sessions SET created_at=? WHERE id=?', at, sid);
+  const sid = await startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, u.id);
+  if (device) await qa.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
+  if (at) await qa.run('UPDATE sessions SET created_at=? WHERE id=?', at, sid);
   return { cookie, sid };
 }
 async function call(p, { body, cookie = '' } = {}) {
@@ -47,40 +47,40 @@ async function call(p, { body, cookie = '' } = {}) {
   return { status: r.status, text, json };
 }
 
-const boss = createUser({ username: 'HpBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Privacy Oak' }).school;
-const staff = name => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
-const rivera = staff('Ms Rivera'), kim = staff('Mr Kim');
-TOOLS.givePlan(rivera.id);
-const cls = S.createClass(boss, oak.id, { name: 'Room 7', teacherId: rivera.id }).class;
-const kidIn = n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); };
-const [ava, ben, cleo, dev] = ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Dev Rao'].map(kidIn);
+const boss = await createUser({ username: 'HpBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Privacy Oak' })).school;
+const staff = async name => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' })).user.id);
+const rivera = await staff('Ms Rivera'), kim = await staff('Mr Kim');
+await TOOLS.givePlan(rivera.id);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 7', teacherId: rivera.id })).class;
+const kidIn = async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); };
+const [ava, ben, cleo, dev] = await Promise.all(['Ava Stone', 'Ben Hill', 'Cleo Park', 'Dev Rao'].map(kidIn));
 Object.assign(config, { homeroom: true, homeroomUsers: [rivera.username.toLowerCase()] });
-assert.ok(HA.addStaff(rivera, cls, kim.id).ok);
-const teacher = session(rivera).cookie, aide = session(kim).cookie;
+assert.ok((await HA.addStaff(rivera, cls, kim.id)).ok);
+const teacher = (await session(rivera)).cookie, aide = (await session(kim)).cookie;
 const C = `/api/homeroom/${cls.id}`, DK = `/api/desk/${cls.id}`;
 const deskState = s => call(`${DK}/state`, { cookie: s.cookie });
 const board = (ids, extra = '') => call(`${C}/pulse?hv=&w=${ids.map(u => u.id).join(',')}${extra}`, { cookie: teacher });
-const pad = u => q.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, u.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
+const pad = async u => await qa.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, u.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
 const PIC = 'data:image/webp;base64,' + 'A'.repeat(2000);
 const snap = s => call(`${DK}/snap`, { cookie: s.cookie, body: { img: PIC, w: 240, h: 150, cur: [0.5, 0.5], on: '' } });
-for (const u of [ava, ben, cleo, dev]) pad(u);
+for (const u of [ava, ben, cleo, dev]) await pad(u);
 
 test('in the room: the class sign-in today, or marked Here; everyone else shows nothing on the board', async () => {
-  H.setLive(rivera, cls, 'start');
-  const avaRoom = session(ava, { device: cls.id });        // the class code or QR, then her picture password
-  const benHome = session(ben);                             // signed in at home on his own device
-  const cleoOld = session(cleo, { device: cls.id, at: now() - 86400e3 });   // a class sign-in from another day
-  const devHome = session(dev);
+  await H.setLive(rivera, cls, 'start');
+  const avaRoom = await session(ava, { device: cls.id });        // the class code or QR, then her picture password
+  const benHome = await session(ben);                             // signed in at home on his own device
+  const cleoOld = await session(cleo, { device: cls.id, at: now() - 86400e3 });   // a class sign-in from another day
+  const devHome = await session(dev);
   for (const s of [avaRoom, benHome, devHome]) assert.equal((await deskState(s)).status, 200);
   // (a student's sign-in lasts 10 hours at most, so the site itself ends that one; the watch check refuses it anyway)
-  q.run('UPDATE sessions SET expires_at=? WHERE id=?', now() + 3600e3, cleoOld.sid);
-  assert.equal(HW.noteDesk(cls, cleo.id, cleoOld.sid), false);
-  assert.ok(AT.mark(rivera, cls, dev.id, 'present').ok, 'the teacher marks Dev Here in the room');
-  assert.equal(HW.seeOf(cls, ava.id), 'room');
-  assert.equal(HW.seeOf(cls, ben.id), 'none');
-  assert.equal(HW.seeOf(cls, cleo.id), 'none', 'a sign-in from another day is not today\'s class');
-  assert.equal(HW.seeOf(cls, dev.id), 'room');
+  await qa.run('UPDATE sessions SET expires_at=? WHERE id=?', now() + 3600e3, cleoOld.sid);
+  assert.equal(await HW.noteDesk(cls, cleo.id, cleoOld.sid), false);
+  assert.ok((await AT.mark(rivera, cls, dev.id, 'present')).ok, 'the teacher marks Dev Here in the room');
+  assert.equal(await HW.seeOf(cls, ava.id), 'room');
+  assert.equal(await HW.seeOf(cls, ben.id), 'none');
+  assert.equal(await HW.seeOf(cls, cleo.id), 'none', 'a sign-in from another day is not today\'s class');
+  assert.equal(await HW.seeOf(cls, dev.id), 'room');
   for (const [u, s] of [[ava, avaRoom], [ben, benHome], [dev, devHome]]) await call(`${DK}/pulse`, { cookie: s.cookie, body: { where: 'desk', idle: 1, cur: [[0, 0.2, 0.3], [200, 0.4, 0.5]] } });
   const b = await board([ava, ben, cleo, dev]);
   assert.equal(b.status, 200);
@@ -99,45 +99,45 @@ test('in the room: the class sign-in today, or marked Here; everyone else shows 
   assert.equal((await snap(benHome)).json.code, 'notWatched');
   assert.deepEqual(Object.keys((await board([ava, ben])).json.screens), [ava.id]);
   // a second device that is not the class sign-in: not in the room any more (both sessions must be the room's)
-  const avaPhone = session(ava);
+  const avaPhone = await session(ava);
   await deskState(avaPhone);
-  assert.equal(HW.seeOf(cls, ava.id), 'none');
+  assert.equal(await HW.seeOf(cls, ava.id), 'none');
   assert.equal((await snap(avaRoom)).json.code, 'notWatched');
   assert.ok(!((await board([ava])).json.pads || {})[ava.id]);
-  q.run('DELETE FROM sessions WHERE id=?', avaPhone.sid);
-  H.setLive(rivera, cls, 'end');
+  await qa.run('DELETE FROM sessions WHERE id=?', avaPhone.sid);
+  await H.setLive(rivera, cls, 'end');
 });
 
 test('the indicator: a watched desk always hears it, in the room too; the desk page carries the words', async () => {
-  H.setLive(rivera, cls, 'start');
-  const s = session(ava, { device: cls.id });
+  await H.setLive(rivera, cls, 'start');
+  const s = await session(ava, { device: cls.id });
   assert.deepEqual((await deskState(s)).json.screen, {}, 'nobody looks yet');
   await board([ava]);
   assert.deepEqual((await deskState(s)).json.screen, { on: true, room: true });
   // Pause screens: no game picture is taken, and while the board still shows the desk the desk still says so
-  H.setLive(rivera, cls, 'pause');
+  await H.setLive(rivera, cls, 'pause');
   await board([ava]);
   assert.equal((await snap(s)).json.code, 'notWatched');
   assert.deepEqual((await deskState(s)).json.screen, { on: true, room: true });
-  H.setLive(rivera, cls, 'resume');
+  await H.setLive(rivera, cls, 'resume');
   // the board stops looking (another view, closed): after a few seconds the desk stops saying so
-  assert.deepEqual(HW.deskView(cls, ava.id, now() + HW.WATCH_MS + 1000), {});
+  assert.deepEqual(await HW.deskView(cls, ava.id, now() + HW.WATCH_MS + 1000), {});
   const page = await call(`/class/${cls.id}/desk`, { cookie: s.cookie });
   assert.equal(page.status, 200);
   assert.match(page.text, /Your teacher can see your screen/); assert.match(page.text, /Your teacher wants to see your screen/);
-  H.setLive(rivera, cls, 'end');
+  await H.setLive(rivera, cls, 'end');
   assert.equal((await deskState(s)).json.screen, undefined, 'no live class: nothing');
 });
 
 test('opt-in: the teacher asks, the desk says Allow or Not now; watching starts after Allow, for this live class only', async () => {
-  H.setLive(rivera, cls, 'start');
-  const s = session(ben);
+  await H.setLive(rivera, cls, 'start');
+  const s = await session(ben);
   await deskState(s);
-  assert.equal(HW.seeOf(cls, ben.id), 'none');
+  assert.equal(await HW.seeOf(cls, ben.id), 'none');
   // an aide cannot ask (the gate), nor anyone else; a student can't answer what was never asked
   assert.equal((await call(`${C}/see`, { cookie: aide, body: { studentId: ben.id } })).status, 403);
   assert.equal((await call(`${DK}/see`, { cookie: s.cookie, body: { allow: true } })).json.code, 'noAsk');
-  assert.equal(HW.seeOf(cls, ben.id), 'none');
+  assert.equal(await HW.seeOf(cls, ben.id), 'none');
   // the teacher asks: the desk shows the request, the board still shows nothing
   const a = await call(`${C}/see`, { cookie: teacher, body: { studentId: ben.id } });
   assert.equal(a.status, 200); assert.equal(a.json.see, 'asked'); assert.match(a.json.toast, /Asked to see their screen/);
@@ -145,52 +145,52 @@ test('opt-in: the teacher asks, the desk says Allow or Not now; watching starts 
   assert.ok(!((await board([ben])).json.pads || {})[ben.id]);
   // Not now: still private
   const no = await call(`${DK}/see`, { cookie: s.cookie, body: { allow: false } });
-  assert.equal(no.status, 200); assert.equal(HW.seeOf(cls, ben.id), 'declined');
+  assert.equal(no.status, 200); assert.equal(await HW.seeOf(cls, ben.id), 'declined');
   assert.ok(!((await board([ben])).json.pads || {})[ben.id]);
   assert.deepEqual((await deskState(s)).json.screen, {});
   // asked again, Allow: watched, and the desk says so with Stop sharing
   assert.equal((await call(`${C}/see`, { cookie: teacher, body: { studentId: ben.id } })).json.see, 'asked');
   const yes = await call(`${DK}/see`, { cookie: s.cookie, body: { allow: true } });
-  assert.equal(yes.status, 200); assert.equal(HW.seeOf(cls, ben.id), 'allowed');
+  assert.equal(yes.status, 200); assert.equal(await HW.seeOf(cls, ben.id), 'allowed');
   assert.ok((await board([ben])).json.pads[ben.id], 'his pad now');
   assert.deepEqual((await deskState(s)).json.screen, { on: true, allowed: true });
   assert.equal((await call(`${C}/look/${ben.id}`, { cookie: teacher })).json.strokes.length, 1);
   // Stop sharing: private again at once
   assert.equal((await call(`${DK}/see`, { cookie: s.cookie, body: { allow: false } })).status, 200);
-  assert.equal(HW.seeOf(cls, ben.id), 'declined');
+  assert.equal(await HW.seeOf(cls, ben.id), 'declined');
   assert.deepEqual((await call(`${C}/look/${ben.id}`, { cookie: teacher })).json.strokes, []);
   // allowed again, then End class and a new live class: forgotten
-  HW.askToSee(rivera, cls, ben.id); assert.ok(HW.answerSee(ben, cls, true).ok);
-  assert.equal(HW.seeOf(cls, ben.id), 'allowed');
-  H.setLive(rivera, cls, 'end'); H.setLive(rivera, cls, 'start');
+  await HW.askToSee(rivera, cls, ben.id); assert.ok((await HW.answerSee(ben, cls, true)).ok);
+  assert.equal(await HW.seeOf(cls, ben.id), 'allowed');
+  await H.setLive(rivera, cls, 'end'); await H.setLive(rivera, cls, 'start');
   await deskState(s);
-  assert.equal(HW.seeOf(cls, ben.id), 'none', 'only for that live class');
+  assert.equal(await HW.seeOf(cls, ben.id), 'none', 'only for that live class');
   // not live: nobody is asked
-  H.setLive(rivera, cls, 'end');
-  assert.equal(HW.askToSee(rivera, cls, ben.id).code, 'notLive');
+  await H.setLive(rivera, cls, 'end');
+  assert.equal((await HW.askToSee(rivera, cls, ben.id)).code, 'notLive');
 });
 
 test('Absent and At home: never watched and never asked, whatever the sign-in', async () => {
-  H.setLive(rivera, cls, 'start');
-  const s = session(cleo, { device: cls.id });
+  await H.setLive(rivera, cls, 'start');
+  const s = await session(cleo, { device: cls.id });
   await deskState(s);
-  assert.equal(HW.seeOf(cls, cleo.id), 'room');
+  assert.equal(await HW.seeOf(cls, cleo.id), 'room');
   for (const st of ['home', 'absent']) {
-    assert.ok(AT.mark(rivera, cls, cleo.id, st).ok);
-    assert.equal(HW.seeOf(cls, cleo.id), 'never');
-    assert.equal(HW.mayWatch(cls, cleo.id), false);
+    assert.ok((await AT.mark(rivera, cls, cleo.id, st)).ok);
+    assert.equal(await HW.seeOf(cls, cleo.id), 'never');
+    assert.equal(await HW.mayWatch(cls, cleo.id), false);
     const r = await call(`${C}/see`, { cookie: teacher, body: { studentId: cleo.id } });
     assert.equal(r.status, 400); assert.equal(r.json.code, 'watchAway');
     assert.ok(!((await board([cleo])).json.pads || {})[cleo.id]);
     assert.deepEqual((await deskState(s)).json.screen, {});
   }
   // Here again (the teacher's mark): in the room
-  assert.ok(AT.mark(rivera, cls, cleo.id, 'present').ok);
-  assert.equal(HW.seeOf(cls, cleo.id), 'room');
-  assert.equal(AT.statusOf(cls.id, cleo.id), '', 'Here is not an absence');
-  assert.deepEqual(AT.marksToday(cls.id)[cleo.id], undefined);
-  assert.equal(AT.presentToday(cls.id)[cleo.id], true);
+  assert.ok((await AT.mark(rivera, cls, cleo.id, 'present')).ok);
+  assert.equal(await HW.seeOf(cls, cleo.id), 'room');
+  assert.equal(await AT.statusOf(cls.id, cleo.id), '', 'Here is not an absence');
+  assert.deepEqual((await AT.marksToday(cls.id))[cleo.id], undefined);
+  assert.equal((await AT.presentToday(cls.id))[cleo.id], true);
   // only the class's teachers mark Here (an aide never marks; a sub marks Absent and At home only)
-  assert.equal(AT.mark(kim, cls, cleo.id, 'present').code, 'forbidden');
-  H.setLive(rivera, cls, 'end');
+  assert.equal((await AT.mark(kim, cls, cleo.id, 'present')).code, 'forbidden');
+  await H.setLive(rivera, cls, 'end');
 });

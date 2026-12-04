@@ -28,15 +28,15 @@ test('a class or school named exactly as a student is not kept', () => {
 });
 
 test('studentNames keeps the teacher\'s class and school names, and the chat sends them whole', async () => {
-  const x = H.world();
+  const x = await H.world();
   const admin = { id: x.admin.id };
   for (const rosterName of ['Rory Owls', 'Chat Brown']) {
-    const kid = S.createSchoolAccount(admin, x.s.id, { rosterName, grade: '3' }).user;
-    S.addToClass(admin, x.A.id, kid.id, 'student');
+    const kid = (await S.createSchoolAccount(admin, x.s.id, { rosterName, grade: '3' })).user;
+    await S.addToClass(admin, x.A.id, kid.id, 'student');
   }
-  const keep = studentNames(x.teacher).keep;
+  const keep = (await studentNames(x.teacher)).keep;
   assert.ok(keep.includes('Room 12 Owls') && keep.includes(x.s.name), 'the class and the school');
-  assert.equal(CO.cleanText(x.teacher, `Room 12 Owls at ${x.s.name}: Rory Owls and Chat`), `Room 12 Owls at ${x.s.name}: [student] and [student]`);
+  assert.equal(await CO.cleanText(x.teacher, `Room 12 Owls at ${x.s.name}: Rory Owls and Chat`), `Room 12 Owls at ${x.s.name}: [student] and [student]`);
   const calls = H.standIn(() => 'OK.');
   await H.say(x, 'How is Room 12 Owls doing? Rory needs help.', { type: 'teach' });
   const sent = H.sentToAi(calls);

@@ -22,7 +22,7 @@ const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'nee
 const SHOTS = process.env.LIBRARY_SHOTS || '';
 
 await seed({ quiet: true });
-const s = librarySeed({ book: null });
+const s = await librarySeed({ book: null });
 const [ava] = s.kids;
 const PICKS = ['sw-0026', 'sw-0001', 'sw-0069'];
 const asked = [];
@@ -44,7 +44,7 @@ test.before(async () => {
 test.after(async () => { SUG.hooks.create = null; if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 async function open(who, path, ctxOpts = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 }) {
   const ctx = await browser.newContext(ctxOpts);
-  if (who) { const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
+  if (who) { const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };

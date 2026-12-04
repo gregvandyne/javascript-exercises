@@ -55,7 +55,7 @@ const statusText = (t, s) => t(STATUS_KEYS[s.status] || 'stories.status.queued')
 const when = (req, ms) => new Date(ms).toLocaleDateString(req.locale || 'en', { month: 'short', day: 'numeric' });
 const quality = () => process.env.STORY_QUALITY || 'full';
 /** May ▶ play a sample of the narrator voices here (the AI voice is on for this page's language)? */
-const samplesOn = req => { const l = V.ttsLocale(req.locale || 'en'); return !!l && tts.localeOn(l); };
+const samplesOn = async req => { const l = V.ttsLocale(req.locale || 'en'); return !!l && (await tts.localeOn(l)); };
 
 function card(req, s) {
   const t = req.t;
@@ -93,10 +93,10 @@ function optionPills(t, s) {
     ${s.characters ? html`<li><span aria-hidden="true">🐾</span> ${s.characters}</li>` : ''}${s.lesson ? html`<li>${ico('💡', { size: 18 })} ${s.lesson}</li>` : ''}</ul>`;
 }
 
-router.get('/stories', requireBuilder, (req, res) => {
+router.get('/stories', requireBuilder, async (req, res) => {
   const t = req.t, u = req.user;
-  const mine = J.listMine(u), waiting = J.pendingFor(u);
-  const left = Math.max(0, J.dailyLimit(u) - J.usedToday(u));
+  const mine = await J.listMine(u), waiting = await J.pendingFor(u);
+  const left = Math.max(0, (await J.dailyLimit(u)) - (await J.usedToday(u)));
   const body = html`
   <div class="sb-hero"><h1>${t('stories.h')}</h1><p class="lead">${t('stories.sub')}</p>
     <p class="row">${left ? html`<a class="btn btn-primary btn-big" href="/stories/new">${ico('✨', { size: 18 })} ${t('stories.new')}</a>` : html`<span class="notice">${t('stories.form.none')}</span>`}</p></div>
@@ -106,7 +106,7 @@ router.get('/stories', requireBuilder, (req, res) => {
     ${mine.length ? html`<div class="sb-grid">${mine.map(s => card(req, s))}</div>`
     : html`<div class="empty"><span class="emo">${ico('🌙', { size: 20 })}</span><h3>${t('stories.empty')}</h3></div>`}
   </section>`;
-  page(req, res, { active: 'stories', title: t('stories.title'), body, head: CSS, description: t('stories.sub') });
+  await page(req, res, { active: 'stories', title: t('stories.title'), body, head: CSS, description: t('stories.sub') });
 });
 
 /** What to make (docs/story-builder.md "Picture books"): the video, or a hand-off to the book maker. Only shown to someone
@@ -121,11 +121,11 @@ function makeChoice(t) {
     </span>`)}</div></fieldset>`;
 }
 
-router.get('/stories/new', requireBuilder, (req, res) => {
+router.get('/stories/new', requireBuilder, async (req, res) => {
   const t = req.t, u = req.user;
-  const left = Math.max(0, J.dailyLimit(u) - J.usedToday(u));
-  const samples = samplesOn(req);
-  const books = SB.pictureBooksFor(u);
+  const left = Math.max(0, (await J.dailyLimit(u)) - (await J.usedToday(u)));
+  const samples = await samplesOn(req);
+  const books = await SB.pictureBooksFor(u);
   const body = html`
   <div class="sb-wrap">
     <h1>${t('stories.new')}</h1>
@@ -167,13 +167,13 @@ router.get('/stories/new', requireBuilder, (req, res) => {
     </form>
     ${jsonData('page-data', { musicFor: Object.fromEntries(Object.keys(STYLES).map(k => [k, musicFor(k)])), books })}
   </div>`;
-  page(req, res, { active: 'stories', title: t('stories.new'), body, head: CSS, scripts: ['/js/stories.js'], back: '/stories', backLabel: t('stories.mine') });
+  await page(req, res, { active: 'stories', title: t('stories.new'), body, head: CSS, scripts: ['/js/stories.js'], back: '/stories', backLabel: t('stories.mine') });
 });
 
 /** The story, if this person may see it here (the owner, an approver, the admin, anyone once shared). */
-function viewable(req, res) {
-  const s = J.get(req.params.id);
-  if (!s || !J.canView(req.user, s)) { notFound(req, res); return null; }
+async function viewable(req, res) {
+  const s = await J.get(req.params.id);
+  if (!s || !(await J.canView(req.user, s))) { await notFound(req, res); return null; }
   return s;
 }
 
@@ -191,11 +191,11 @@ function remakeBox(t, s) {
   return '';
 }
 
-router.get('/stories/:id', (req, res) => {
-  const s = viewable(req, res); if (!s) return;
+router.get('/stories/:id', async (req, res) => {
+  const s = await viewable(req, res); if (!s) return;
   const t = req.t, u = req.user;
   const owner = !!u && u.id === s.owner_id;
-  const approver = !owner && s.share === 'pending' && J.isApprover(u, s);
+  const approver = !owner && s.share === 'pending' && (await J.isApprover(u, s));
   const script = J.scriptOf(s);
   const title = s.title || t('stories.title');
   let main;
@@ -224,11 +224,11 @@ router.get('/stories/:id', (req, res) => {
   const canEdit = owner && s.status === 'done' && !J.remaking(s) && !!script;
   const shareBox = s.status !== 'done' ? '' : owner ? html`<section class="panel sb-share"><p id="sb-share-state">${t(`stories.share.${s.share}`)}</p>
       <p class="row">${canEdit ? html`<a class="btn btn-primary" href="/stories/${s.id}/edit">${ico('✏️', { size: 18 })} ${t('stories.edit.btn')}</a>` : ''}
-      ${s.share === 'private' ? html`<button class="btn ${canEdit ? 'btn-ghost' : 'btn-primary'}" type="button" data-act="share">${J.adultOwner(u) ? t('stories.share.btnAdult') : t('stories.share.btnKid')}</button>` : ''}
+      ${s.share === 'private' ? html`<button class="btn ${canEdit ? 'btn-ghost' : 'btn-primary'}" type="button" data-act="share">${(await J.adultOwner(u)) ? t('stories.share.btnAdult') : t('stories.share.btnKid')}</button>` : ''}
       ${s.share !== 'private' ? html`<button class="btn btn-ghost" type="button" data-act="unshare">${t('stories.share.stop')}</button>` : ''}
       ${s.share === 'shared' ? html`<button class="btn btn-ghost" type="button" data-act="copy">${t('stories.share.copy')}</button>` : ''}
       <button class="btn btn-ghost btn-danger" type="button" data-act="delete">${t('stories.delete')}</button></p>
-      ${s.share === 'private' && !J.adultOwner(u) ? html`<p class="small muted">${t('stories.share.askNote')}</p>` : ''}</section>`
+      ${s.share === 'private' && !(await J.adultOwner(u)) ? html`<p class="small muted">${t('stories.share.askNote')}</p>` : ''}</section>`
     : approver ? html`<section class="panel sb-share"><p>${t('stories.share.decideP')}</p><p class="small muted">${t('stories.by', { idea: s.idea })}</p>
       <p class="row"><button class="btn btn-primary" type="button" data-act="approve">${t('stories.share.approve')}</button>
       <button class="btn btn-ghost" type="button" data-act="decline">${t('stories.share.decline')}</button></p></section>` : '';
@@ -240,23 +240,23 @@ router.get('/stories/:id', (req, res) => {
     ${shareBox}
     ${jsonData('page-data', { id: s.id, status: s.status, remake: owner ? s.remake_status : '', labels: Object.fromEntries(Object.entries(STATUS_KEYS).map(([k, key]) => [k, t(key)])) })}
   </div>`;
-  page(req, res, { active: 'stories', title, body, head: CSS, scripts: ['/js/stories.js'], back: u ? '/stories' : null, backLabel: u ? t('stories.mine') : null });
+  await page(req, res, { active: 'stories', title, body, head: CSS, scripts: ['/js/stories.js'], back: u ? '/stories' : null, backLabel: u ? t('stories.mine') : null });
 });
 
 /** The owner's finished story, for the edit page and its APIs (404 for anyone else). */
-function ownDone(req) {
-  const s = J.get(req.params.id);
+async function ownDone(req) {
+  const s = await J.get(req.params.id);
   return s && req.user && s.owner_id === req.user.id && s.status === 'done' && J.scriptOf(s) ? s : null;
 }
 
-router.get('/stories/:id/edit', requireBuilder, (req, res) => {
-  const s = ownDone(req);
-  if (!s) return notFound(req, res);
+router.get('/stories/:id/edit', requireBuilder, async (req, res) => {
+  const s = await ownDone(req);
+  if (!s) return await notFound(req, res);
   const t = req.t, u = req.user, script = J.scriptOf(s), o = optionsOf(s);
-  const remakesLeft = Math.max(0, J.remakeLimit(u) - J.remakesToday(u));
-  const left = Math.max(0, J.dailyLimit(u) - J.usedToday(u));
+  const remakesLeft = Math.max(0, (await J.remakeLimit(u)) - (await J.remakesToday(u)));
+  const left = Math.max(0, (await J.dailyLimit(u)) - (await J.usedToday(u)));
   const busy = J.remaking(s);
-  const asksAgain = s.share !== 'private' && !J.adultOwner(u);
+  const asksAgain = s.share !== 'private' && !(await J.adultOwner(u));
   let n = 0;
   const body = html`<div class="sb-wrap">
     <h1>${t('stories.edit.h')}</h1>
@@ -273,7 +273,7 @@ router.get('/stories/:id/edit', requireBuilder, (req, res) => {
         ${sc.lines.map((l, k) => { n++; return html`<div class="field"><label for="sb-line-${i}-${k}" class="sr-only">${t('stories.edit.line', { n })}</label>
           <textarea class="input sb-line" id="sb-line-${i}-${k}" data-scene="${i}" data-line="${k}" rows="2" maxlength="${LIMITS.line}">${l.say}</textarea></div>`; })}
       </section>`)}
-      ${choices(t, { name: 'voice', legend: t('stories.form.voiceH'), list: NARRATORS, current: o.voice, keyOf: voiceKey, samples: samplesOn(req), form: 'edit' })}
+      ${choices(t, { name: 'voice', legend: t('stories.form.voiceH'), list: NARRATORS, current: o.voice, keyOf: voiceKey, samples: await samplesOn(req), form: 'edit' })}
       ${choices(t, { name: 'music', legend: t('stories.form.musicH'), list: MUSIC, current: o.music, keyOf: musicKey, form: 'edit' })}
       <p class="small muted">${t('stories.edit.remakeP')}</p>
       <p class="small muted">${remakesLeft ? t('stories.edit.remakesLeft', { count: remakesLeft }) : t('stories.edit.remakeNone')}</p>
@@ -294,14 +294,14 @@ router.get('/stories/:id/edit', requireBuilder, (req, res) => {
     </form>
     ${jsonData('page-data', { id: s.id, edit: true, current: { style: o.style, tone: o.tone } })}
   </div>`;
-  page(req, res, { active: 'stories', title: t('stories.edit.h'), body, head: CSS, scripts: ['/js/stories.js'], back: `/stories/${s.id}`, backLabel: t('stories.edit.back') });
+  await page(req, res, { active: 'stories', title: t('stories.edit.h'), body, head: CSS, scripts: ['/js/stories.js'], back: `/stories/${s.id}`, backLabel: t('stories.edit.back') });
 });
 
 const FILES = { 'video.mp4': ['story.mp4', 'video/mp4'], 'poster.jpg': ['poster.jpg', 'image/jpeg'], 'captions.vtt': ['captions.vtt', 'text/vtt; charset=utf-8'] };
 router.get('/stories/:id/:file', async (req, res, next) => {
   const f = FILES[req.params.file]; if (!f) return next();
-  const s = J.get(req.params.id);
-  if (!s || s.status !== 'done' || !J.canView(req.user, s)) return res.status(404).end();
+  const s = await J.get(req.params.id);
+  if (!s || s.status !== 'done' || !(await J.canView(req.user, s))) return res.status(404).end();
   // The access check first, then the file through the blobstore (stories/files.js; services/blobstore.js).
   const key = SF.fileKey(s.id, f[0]);
   if (!(await blob.exists(key))) return res.status(404).end();
@@ -309,9 +309,9 @@ router.get('/stories/:id/:file', async (req, res, next) => {
   if (!(await blob.send(res, key, { acceptRanges: true, headers: { 'Content-Type': f[1] } }))) res.status(404).end();
 });
 
-router.get('/api/stories/:id', (req, res) => {
-  const s = J.get(req.params.id);
-  if (!s || !J.canView(req.user, s)) return res.status(404).json({ error: req.t('errors.api.notFound') });
+router.get('/api/stories/:id', async (req, res) => {
+  const s = await J.get(req.params.id);
+  if (!s || !(await J.canView(req.user, s))) return res.status(404).json({ error: req.t('errors.api.notFound') });
   const owner = !!req.user && req.user.id === s.owner_id;
   res.json({ status: s.status, progress: Math.round(s.progress * 1000) / 1000, error: s.error ? req.t(errorKey(s.error)) : '',
     ...(owner ? { remake: { status: s.remake_status, progress: Math.round(s.remake_progress * 1000) / 1000 } } : {}) });
@@ -331,13 +331,13 @@ router.post('/api/stories', requireBuilder, rateLimit('stories', 12, 3600e3), as
   const b = req.body || {};
   const f = requestFields(b), c = choiceFields(b), x = extraFields(b);
   if (f.idea.length < 3) return res.status(422).json({ code: 'empty', error: t('stories.form.needIdea') });
-  if (J.usedToday(u) >= J.dailyLimit(u)) return res.status(429).json({ code: 'limit', error: t('stories.form.none') });
+  if ((await J.usedToday(u)) >= (await J.dailyLimit(u))) return res.status(429).json({ code: 'limit', error: t('stories.form.none') });
   // The idea and the extras are screened first (the word rules always run; the model classifier too when the AI is available)...
   const refused = await screenAll(t, [f.idea, x.characters, x.lesson]);
   if (refused) return res.status(422).json({ code: 'refused', error: refused });
   // ...and a story is only queued while Claude can write it.
-  if (!config.anthropicKey || !aiBudget.ok()) return res.status(503).json({ code: 'aiOff', error: t('stories.error.aiOff') });
-  const r = J.create(u, { ...f, ...c, ...x, locale: req.locale || 'en' });
+  if (!config.anthropicKey || !(await aiBudget.ok())) return res.status(503).json({ code: 'aiOff', error: t('stories.error.aiOff') });
+  const r = await J.create(u, { ...f, ...c, ...x, locale: req.locale || 'en' });
   if (!r.ok) return res.status(r.code === 'limit' ? 429 : 503).json({ code: r.code, error: t(r.code === 'limit' ? 'stories.form.none' : 'stories.busy') });
   log('info', 'story queued', { id: r.story.id, seconds: f.seconds, age: f.ageBand, style: c.style, tone: c.tone, voice: c.voice, music: c.music });
   res.json({ id: r.story.id });
@@ -351,14 +351,15 @@ router.post('/api/stories', requireBuilder, rateLimit('stories', 12, 3600e3), as
 // whatever STORY_PICTURE_BOOKS says (storybook.js canMake never lets them in).
 router.post('/api/stories/book', requireBuilder, rateLimit('stories-book', 30, 3600e3), async (req, res) => {
   const t = req.t, u = req.user, b = req.body || {};
-  if (!SB.pictureBooksFor(u)) return res.status(404).json({ code: 'notFound', error: t('errors.api.notFound') });
+  if (!(await SB.pictureBooksFor(u))) return res.status(404).json({ code: 'notFound', error: t('errors.api.notFound') });
   const kind = { book: 'linear', cyoa: 'cyoa' }[b.make];
   if (!kind) return res.status(400).json({ code: 'make', error: t('js.stories.failed') });
   const f = requestFields(b), c = choiceFields(b), x = extraFields(b);
   if (f.idea.length < 3) return res.status(422).json({ code: 'empty', error: t('stories.form.needIdea') });
   const input = BK.fromStory({ kind, ...f, length: b.length, style: c.style, tone: c.tone, ...x }, t);
-  log('info', 'story to book', { kind, age: f.ageBand, length: input.length, chat: !!CO.companionFor(u) });
-  if (CO.companionFor(u)) {
+  const chat = await CO.companionFor(u);
+  log('info', 'story to book', { kind, age: f.ageBand, length: input.length, chat: !!chat });
+  if (chat) {
     const r = await CO.storyBook(u, { lang: req.locale || 'en', input });
     if (!r.ok) return res.status(r.code === 'chatBusy' ? 409 : 404).json({ code: r.code, error: t(r.code === 'chatBusy' ? 'js.companion.err.chatBusy' : 'errors.api.notFound') });
     return res.json({ href: '/read?make=1' });
@@ -373,7 +374,7 @@ router.post('/api/stories/voice-sample', requireBuilder, async (req, res) => {
   const b = req.body || {};
   if (!Object.hasOwn(NARRATORS, b.voice)) return res.status(400).json({ code: 'voice', error: req.t('js.stories.failed') });
   const locale = V.ttsLocale(req.locale || 'en');
-  if (!samplesOn(req)) return res.status(404).json({ code: 'off', error: req.t('js.stories.sampleOff') });
+  if (!(await samplesOn(req))) return res.status(404).json({ code: 'off', error: req.t('js.stories.sampleOff') });
   if (!allow(`story-sample:${req.user.id}`, 30, 600e3)) return res.status(429).json({ code: 'fast', error: req.t('errors.api.slowDown') });
   try {
     const r = await tts.synthesize({ text: req.t('stories.voiceSample'), locale, role: 'narrator', rate: 'slow', voice: providerVoice(b.voice), ctx: 'story-sample', pin: true });
@@ -399,10 +400,10 @@ export function withNewWords(script, { title, lines }) {
 }
 
 router.post('/api/stories/:id/remake', requireBuilder, rateLimit('stories-edit', 20, 3600e3), async (req, res) => {
-  const t = req.t, u = req.user, s = ownDone(req);
+  const t = req.t, u = req.user, s = await ownDone(req);
   if (!s) return refuse(req, res, 'notYours');
   if (J.remaking(s)) return refuse(req, res, 'busyEdit');
-  if (J.remakesToday(u) >= J.remakeLimit(u)) return refuse(req, res, 'remakeLimit');
+  if ((await J.remakesToday(u)) >= (await J.remakeLimit(u))) return refuse(req, res, 'remakeLimit');
   const b = req.body || {};
   const before = { script: J.scriptOf(s), options: optionsOf(s) };
   const options = choiceFields({ voice: b.voice, music: b.music }, before.options);
@@ -418,17 +419,17 @@ router.post('/api/stories/:id/remake', requireBuilder, rateLimit('stories-edit',
   const q = QUALITY[(J.metaOf(s).render || {}).quality || quality()] || QUALITY.full;   // the size the kept clips were made at
   const plan = planRemake({ kind: 'remake', before, after: { script, options, scenes: sceneVisuals(script, { id: s.id }) }, cached: await SF.keptClipKeys(s.id), keyOf: sc => sceneKey(sc, q) });
   if (plan.nothing) return res.status(422).json({ code: 'nothing', error: t('stories.edit.nothing') });
-  const r = J.requestRemake(u, s, { kind: 'remake', script: words ? script : null, options: { voice: options.voice, music: options.music } });
+  const r = await J.requestRemake(u, s, { kind: 'remake', script: words ? script : null, options: { voice: options.voice, music: options.music } });
   if (!r.ok) return refuse(req, res, r.code);
   log('info', 'story change queued', { id: s.id, kind: 'remake', words, voice: options.voice, music: options.music, render: plan.render.length, reuse: plan.reuse.length });
   res.json({ ok: true, plan: { render: plan.render.length, reuse: plan.reuse.length } });
 });
 
 router.post('/api/stories/:id/rewrite', requireBuilder, rateLimit('stories-edit', 20, 3600e3), async (req, res) => {
-  const t = req.t, u = req.user, s = ownDone(req);
+  const t = req.t, u = req.user, s = await ownDone(req);
   if (!s) return refuse(req, res, 'notYours');
   if (J.remaking(s)) return refuse(req, res, 'busyEdit');
-  if (J.usedToday(u) >= J.dailyLimit(u)) return refuse(req, res, 'limit');
+  if ((await J.usedToday(u)) >= (await J.dailyLimit(u))) return refuse(req, res, 'limit');
   const b = req.body || {};
   const now = optionsOf(s);
   const o = choiceFields({ style: b.style, tone: b.tone }, now);
@@ -436,28 +437,28 @@ router.post('/api/stories/:id/rewrite', requireBuilder, rateLimit('stories-edit'
   if (!note && o.style === now.style && o.tone === now.tone) return res.status(422).json({ code: 'needNote', error: t('stories.edit.needNote') });
   const refused = await screenAll(t, [note]);
   if (refused) return res.status(422).json({ code: 'refused', error: refused });
-  if (!config.anthropicKey || !aiBudget.ok()) return res.status(503).json({ code: 'aiOff', error: t('stories.error.aiOff') });
-  const r = J.requestRemake(u, s, { kind: 'rewrite', note, options: { style: o.style, tone: o.tone } });
+  if (!config.anthropicKey || !(await aiBudget.ok())) return res.status(503).json({ code: 'aiOff', error: t('stories.error.aiOff') });
+  const r = await J.requestRemake(u, s, { kind: 'rewrite', note, options: { style: o.style, tone: o.tone } });
   if (!r.ok) return refuse(req, res, r.code);
   log('info', 'story change queued', { id: s.id, kind: 'rewrite', style: o.style, tone: o.tone, note: !!note });
   res.json({ ok: true });
 });
 
-router.post('/api/stories/:id/:act', requireBuilder, rateLimit('stories-act', 60, 600e3), (req, res, next) => {
-  const u = req.user, s = J.get(req.params.id);
-  if (!s || !J.canView(u, s)) return res.status(404).json({ error: req.t('errors.api.notFound') });
+router.post('/api/stories/:id/:act', requireBuilder, rateLimit('stories-act', 60, 600e3), async (req, res, next) => {
+  const u = req.user, s = await J.get(req.params.id);
+  if (!s || !(await J.canView(u, s))) return res.status(404).json({ error: req.t('errors.api.notFound') });
   let ok;
   switch (req.params.act) {
-    case 'share': ok = !!J.share(u, s); break;
-    case 'unshare': ok = J.unshare(u, s); break;
-    case 'approve': ok = J.decide(u, s, true); break;
-    case 'decline': ok = J.decide(u, s, false); break;
-    case 'retry': ok = J.retry(u, s); break;
-    case 'delete': ok = J.remove(u, s); break;
-    case 'remake-retry': ok = J.retryRemake(u, s); break;
-    case 'remake-dismiss': ok = J.dismissRemake(u, s); break;
+    case 'share': ok = !!(await J.share(u, s)); break;
+    case 'unshare': ok = await J.unshare(u, s); break;
+    case 'approve': ok = await J.decide(u, s, true); break;
+    case 'decline': ok = await J.decide(u, s, false); break;
+    case 'retry': ok = await J.retry(u, s); break;
+    case 'delete': ok = await J.remove(u, s); break;
+    case 'remake-retry': ok = await J.retryRemake(u, s); break;
+    case 'remake-dismiss': ok = await J.dismissRemake(u, s); break;
     default: return next();
   }
   if (!ok) return res.status(409).json({ error: req.t('stories.error.other') });
-  res.json({ ok: true, story: (({ status, share }) => ({ status, share }))(J.get(s.id) || { status: 'deleted', share: 'private' }) });
+  res.json({ ok: true, story: (({ status, share }) => ({ status, share }))((await J.get(s.id)) || { status: 'deleted', share: 'private' }) });
 });

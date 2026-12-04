@@ -30,16 +30,16 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.ARITH_SHOTS || '';
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
-const boss = createUser({ username: 'AlpBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Testy University' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-const cls = S.createClass(boss, school.id, { name: '4b math', teacherId: teacher.id }).class;
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+const boss = await createUser({ username: 'AlpBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Testy University' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+const cls = (await S.createClass(boss, school.id, { name: '4b math', teacherId: teacher.id })).class;
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 // the real game, imported as the seed does (and imported again, as an update does: its About text stays whole)
 await importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
 const LAB = await importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
 const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-games/arithmetic-lab.json'), 'utf8'));
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -52,14 +52,14 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(viewport = { width: 1280, height: 800 }, o = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, ...(viewport.width < 600 ? { isMobile: true, hasTouch: true } : {}), ...o });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   return { ctx, page, errors };
 }
 
-test('the game page’s About text is whole, in every language (the seed import no longer cuts it at 600 characters)', () => {
-  const g = games.getGame(LAB.id);
+test('the game page’s About text is whole, in every language (the seed import no longer cuts it at 600 characters)', async () => {
+  const g = await games.getGame(LAB.id);
   assert.equal(g.description, META.description, 'the English, every word');
   assert.match(g.description, /and decimal numbers for all four\.$/);
   for (const [loc, x] of Object.entries(META.l10n)) assert.equal(games.localizeGame(g, loc).description, x.description, loc);
@@ -142,13 +142,13 @@ test('Assign goes straight into making an activity; its own name is the lesson�
 test('a student who answers every problem and leaves before See the score is done, with the score (audit 4, Job 4)', { skip, timeout: 180e3 }, async () => {
   // a 2 problem Guided set, assigned as a lesson step
   const item = { k: 'divide', p: [[84, 4], [96, 3]], l: 'guided' };
-  const set = gameSets.save(LAB.id, teacher.id, [item], null, 'arithmetic-lab', { title: 'Two problems' }).id;
-  const lesson = L.createLesson(teacher, school.id, { title: 'Two problems' }).lesson;
-  const step = L.addStep(teacher, lesson.id, { kind: 'game', gameId: LAB.id, options: `chapter=${set}&lock=1`, body: 'Play it' }).step;
-  const cl = L.assign(teacher, cls.id, lesson.id, {}).classLesson;
-  const kid = S.createSchoolAccount(teacher, school.id, { rosterName: 'Kim Pupil' }).user; S.addToClass(teacher, cls.id, kid.id);
+  const set = (await gameSets.save(LAB.id, teacher.id, [item], null, 'arithmetic-lab', { title: 'Two problems' })).id;
+  const lesson = (await L.createLesson(teacher, school.id, { title: 'Two problems' })).lesson;
+  const step = (await L.addStep(teacher, lesson.id, { kind: 'game', gameId: LAB.id, options: `chapter=${set}&lock=1`, body: 'Play it' })).step;
+  const cl = (await L.assign(teacher, cls.id, lesson.id, {})).classLesson;
+  const kid = (await S.createSchoolAccount(teacher, school.id, { rosterName: 'Kim Pupil' })).user; await S.addToClass(teacher, cls.id, kid.id);
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const [name, value] = cookieOf(kid.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(kid.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${BASE}/play/arithmetic-lab?chapter=${set}&lock=1&lesson=${cl.id}&step=${step.id}`);
@@ -169,16 +169,16 @@ test('a student who answers every problem and leaves before See the score is don
     }
     // started (with the score so far) from the first problem on
     if (p === item.p[0]) {
-      for (let i = 0; i < 40 && !(P.get(cl.id, step.id, kid.id) || {}).label; i++) await page.waitForTimeout(100);
-      const r = P.get(cl.id, step.id, kid.id);
+      for (let i = 0; i < 40 && !((await P.get(cl.id, step.id, kid.id)) || {}).label; i++) await page.waitForTimeout(100);
+      const r = await P.get(cl.id, step.id, kid.id);
       assert.deepEqual([r.status, r.score, r.label], ['started', 1, 'part:1/2']);
       await f.locator('.feedback .btn-primary').click();
     }
   }
   // the last problem is checked; the student leaves without See the score
-  for (let i = 0; i < 40 && (P.get(cl.id, step.id, kid.id) || {}).status !== 'done'; i++) await page.waitForTimeout(100);
+  for (let i = 0; i < 40 && ((await P.get(cl.id, step.id, kid.id)) || {}).status !== 'done'; i++) await page.waitForTimeout(100);
   await page.goto(`${BASE}/`);
-  const r = P.get(cl.id, step.id, kid.id);
+  const r = await P.get(cl.id, step.id, kid.id);
   assert.deepEqual([r.status, r.score, r.label], ['done', 2, ''], 'done, with the score');
   assert.deepEqual(errors, []);
   await ctx.close();

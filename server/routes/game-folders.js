@@ -29,6 +29,8 @@ import { zoneNote, assignToField, studentsFrom } from './lessons.js';
 import { unlisted } from '../services/game-focus.js';
 import * as CB from '../services/companion-build.js';
 
+import { filterAsync } from '../db/each.js';
+
 export const router = Router();
 const CSS = raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}"><link rel="stylesheet" href="/css/schools.css?v=${VERSION}">`);
 const b = req => req.body || {};
@@ -36,35 +38,35 @@ const ERR = { folderName: 'folders.errors.name', tooManyFolders: 'folders.errors
 const errText = (req, code, vars) => req.t(ERR[code] || `lessons.errors.${code}`, vars);
 const fail = (req, res, r) => res.status(r.code === 'notFound' ? 404 : 400).json({ error: errText(req, r.code, { class: r.className || '' }) });
 /** A game by id, or an Oomba game by its slug (?game=fraction-factory). */
-const gameOf = (id, slug) => (id ? games.getGame(String(id)) : slug ? games.getGameBySlug(String(slug)) : null);
+const gameOf = async (id, slug) => (id ? await games.getGame(String(id)) : slug ? await games.getGameBySlug(String(slug)) : null);
 /** Where a game card's Play goes: its page (Oomba's and published ones), else the Studio (a draft of one's own). */
 const playHref = (u, g) => (g.published_version_id || g.source === 'seed' ? `/g/${g.slug}` : `/studio/${g.id}`);
 
 /** Where a folder action goes back to: the class page it was made from (its classId, when this person manages that
  *  class), else Build; with the folder picked in the sidebar when there is one. */
-function backTo(req, folderId = '') {
-  const c = b(req).classId ? S.getClass(String(b(req).classId)) : null;
-  if (c && S.canManageClass(req.user, c)) return folderId ? `/class/${c.id}?folder=${encodeURIComponent(folderId)}` : `/class/${c.id}`;
-  return libraryHref(req.user, folderId ? `folder=${encodeURIComponent(folderId)}` : '');
+async function backTo(req, folderId = '') {
+  const c = b(req).classId ? await S.getClass(String(b(req).classId)) : null;
+  if (c && (await S.canManageClass(req.user, c))) return folderId ? `/class/${c.id}?folder=${encodeURIComponent(folderId)}` : `/class/${c.id}`;
+  return await libraryHref(req.user, folderId ? `folder=${encodeURIComponent(folderId)}` : '');
 }
 /** The way back to one's things: My library (Teaching tools) for school staff, Build for everyone else. */
-const homeBack = req => (S.isSchoolStaff(req.user) ? { href: '/tools?view=library', label: req.t('myLibrary.title') } : { href: '/build', label: req.t('nav.build') });
+const homeBack = async req => ((await S.isSchoolStaff(req.user)) ? { href: '/tools?view=library', label: req.t('myLibrary.title') } : { href: '/build', label: req.t('nav.build') });
 
 // The folder page is now the sidebar on Build (docs/decisions.md "Folders in a sidebar, on Build and the class page"):
 // its old address (in emails, bookmarks and links already sent) opens Build with that folder picked. A folder this
 // person can't open is still not found.
-router.get('/build/folders/:id', requireBuilder, (req, res) => {
-  const f = F.getFolder(req.params.id);
-  if (!f || !F.canSee(req.user, f)) return notFound(req, res);
-  res.redirect(302, libraryHref(req.user, `folder=${encodeURIComponent(f.id)}`));
+router.get('/build/folders/:id', requireBuilder, async (req, res) => {
+  const f = await F.getFolder(req.params.id);
+  if (!f || !(await F.canSee(req.user, f))) return await notFound(req, res);
+  res.redirect(302, await libraryHref(req.user, `folder=${encodeURIComponent(f.id)}`));
 });
 
 /** "Save to folder": the person's folders, each with Add or (already there) Remove, and a new folder made with the game in it. */
-router.get('/build/save', requireUser, (req, res) => {
-  const t = req.t, u = req.user, g = gameOf(req.query.id, req.query.game);
-  if (!g || g.status === 'deleted' || !games.canView(u, g)) return notFound(req, res);
+router.get('/build/save', requireUser, async (req, res) => {
+  const t = req.t, u = req.user, g = await gameOf(req.query.id, req.query.game);
+  if (!g || g.status === 'deleted' || !(await games.canView(u, g))) return await notFound(req, res);
   const gl = g.source === 'seed' ? games.localizeGame(g) : g;
-  const list = F.foldersOf(u.id), have = F.foldersWith(u.id, g.id);
+  const list = await F.foldersOf(u.id), have = await F.foldersWith(u.id, g.id);
   const body = html`<div class="pagehead"><h1>${ico('📁', { size: 36 })} ${t('folders.saveTitle', { game: gl.title })}</h1></div>
   <section class="panel gfo-save" aria-labelledby="gs-h"><h2 id="gs-h" class="sr-only">${t('folders.title')}</h2>
     ${list.length ? html`<ul class="plain gfo-pick">${list.map(f => html`<li class="${have.has(f.id) ? 'is-in' : ''}">
@@ -76,20 +78,20 @@ router.get('/build/save', requireUser, (req, res) => {
       <label for="gs-name">${ico('➕', { size: 18 })} ${t('folders.new')}</label>
       <div class="row"><input class="input grow" id="gs-name" name="name" maxlength="60" placeholder="${t('folders.namePlaceholder')}" required>
       <button class="btn" type="submit">${t('folders.newWithGame')}</button></div></form>
-    <p class="row"><a class="btn btn-ghost" href="${playHref(u, g)}">▶ ${t('game.play')}</a><a class="btn btn-ghost" href="${homeBack(req).href}">${ico('🛠️', { size: 18 })} ${homeBack(req).label}</a></p>
+    <p class="row"><a class="btn btn-ghost" href="${playHref(u, g)}">▶ ${t('game.play')}</a><a class="btn btn-ghost" href="${(await homeBack(req)).href}">${ico('🛠️', { size: 18 })} ${(await homeBack(req)).label}</a></p>
   </section>`;
-  page(req, res, { title: t('folders.saveTitle', { game: gl.title }), active: 'build', back: homeBack(req).href, backLabel: homeBack(req).label, body, head: CSS });
+  await page(req, res, { title: t('folders.saveTitle', { game: gl.title }), active: 'build', back: (await homeBack(req)).href, backLabel: (await homeBack(req)).label, body, head: CSS });
 });
 
 /** The "Save to folder" pop-up (public/js/folder-save.js): the game, the person's folders (which already hold it), and
  *  the pop-up's words. The page /build/save stays for a browser without script. */
-router.get('/api/game-folders/save', requireUser, (req, res) => {
-  const t = req.t, u = req.user, g = gameOf(req.query.id, req.query.game);
-  if (!g || g.status === 'deleted' || !games.canView(u, g)) return res.status(404).json({ error: t('game.api.notFound') });
-  const gl = g.source === 'seed' ? games.localizeGame(g) : g, have = F.foldersWith(u.id, g.id);
+router.get('/api/game-folders/save', requireUser, async (req, res) => {
+  const t = req.t, u = req.user, g = await gameOf(req.query.id, req.query.game);
+  if (!g || g.status === 'deleted' || !(await games.canView(u, g))) return res.status(404).json({ error: t('game.api.notFound') });
+  const gl = g.source === 'seed' ? games.localizeGame(g) : g, have = await F.foldersWith(u.id, g.id);
   res.set('Cache-Control', 'no-store').json({
     game: { id: g.id, title: gl.title },
-    folders: F.foldersOf(u.id).map(f => ({ id: f.id, name: f.name, count: t('folders.gamesN', { count: f.games }), has: have.has(f.id) })),
+    folders: (await F.foldersOf(u.id)).map(f => ({ id: f.id, name: f.name, count: t('folders.gamesN', { count: f.games }), has: have.has(f.id) })),
     words: { title: t('folders.saveTitle', { game: gl.title }), pick: t('folders.pick'), none: t('folders.none'), saved: t('folders.saved'),
       newFolder: t('folders.new'), name: t('folders.name'),
       namePlaceholder: t('folders.namePlaceholder'), save: t('folders.save'), keep: t('folders.keepBrowsing'), open: t('folders.openFolder', { folder: '{folder}' }),
@@ -100,66 +102,69 @@ router.get('/api/game-folders/save', requireUser, (req, res) => {
 // of one's own things, or one a colleague shared with one's school. { folderId, kind, id }. (Before /:id, which it would match.)
 // A row of My library dragged onto a collection comes here too (public/js/library-drop.js, docs/decisions.md "My library:
 // no All my lessons row, drag into collections (29 Nov)"): the answer names the collection for its "Added to <name>".
-router.post('/api/game-folders/items', requireUser, rateLimit('game-folder', 120, 3600e3), (req, res) => {
-  const x = b(req), r = F.addItem(req.user, String(x.folderId || ''), String(x.kind || ''), String(x.id || ''));
+router.post('/api/game-folders/items', requireUser, rateLimit('game-folder', 120, 3600e3), async (req, res) => {
+  const x = b(req), r = await F.addItem(req.user, String(x.folderId || ''), String(x.kind || ''), String(x.id || ''));
   r.ok ? res.json({ ok: true, already: !!r.already, folder: { id: r.folder.id, name: r.folder.name } }) : fail(req, res, r);
 });
-router.post('/api/game-folders/order', requireUser, rateLimit('game-folder-order', 600, 3600e3), (req, res) => { const r = F.orderFolders(req.user, b(req).ids); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
-router.post('/api/game-folders', requireUser, rateLimit('game-folder', 120, 3600e3), (req, res) => {
-  const r = F.createFolder(req.user, b(req).name);
+router.post('/api/game-folders/order', requireUser, rateLimit('game-folder-order', 600, 3600e3), async (req, res) => { const r = await F.orderFolders(req.user, b(req).ids); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
+router.post('/api/game-folders', requireUser, rateLimit('game-folder', 120, 3600e3), async (req, res) => {
+  const r = await F.createFolder(req.user, b(req).name);
   if (!r.ok) return fail(req, res, r);
-  if (b(req).gameId) { const a = F.addGame(req.user, r.folder.id, b(req).gameId); if (!a.ok) return fail(req, res, a); return res.json({ ok: true, folder: { id: r.folder.id, name: r.folder.name }, toast: req.t('folders.savedTo', { folder: r.folder.name }) }); }
+  if (b(req).gameId) { const a = await F.addGame(req.user, r.folder.id, b(req).gameId); if (!a.ok) return fail(req, res, a); return res.json({ ok: true, folder: { id: r.folder.id, name: r.folder.name }, toast: req.t('folders.savedTo', { folder: r.folder.name }) }); }
   // A My library row dropped on "+ New collection" (library-drop.js): the new collection holds it. One the person may not
   // put in a collection leaves no empty collection behind.
   if (b(req).kind && b(req).id) {
-    const a = F.addItem(req.user, r.folder.id, String(b(req).kind), String(b(req).id));
-    if (!a.ok) { F.deleteFolder(req.user, r.folder.id); return fail(req, res, a); }
+    const a = await F.addItem(req.user, r.folder.id, String(b(req).kind), String(b(req).id));
+    if (!a.ok) { await F.deleteFolder(req.user, r.folder.id); return fail(req, res, a); }
     return res.json({ ok: true, folder: { id: r.folder.id, name: r.folder.name }, toast: req.t('myLibrary.drop.added', { folder: r.folder.name }) });
   }
-  res.json({ ok: true, redirect: backTo(req, r.folder.id) });
+  res.json({ ok: true, redirect: await backTo(req, r.folder.id) });
 });
-router.post('/api/game-folders/:id', requireUser, (req, res) => { const r = F.renameFolder(req.user, req.params.id, b(req).name); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
-router.post('/api/game-folders/:id/delete', requireUser, (req, res) => { const r = F.deleteFolder(req.user, req.params.id); r.ok ? res.json({ ok: true, redirect: backTo(req) }) : fail(req, res, r); });
-router.post('/api/game-folders/:id/up', requireUser, (req, res) => { const r = F.moveFolder(req.user, req.params.id, -1); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
-router.post('/api/game-folders/:id/down', requireUser, (req, res) => { const r = F.moveFolder(req.user, req.params.id, 1); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
-router.post('/api/game-folders/:id/games', requireUser, rateLimit('game-folder', 120, 3600e3), (req, res) => {
-  const r = F.addGame(req.user, req.params.id, b(req).gameId);
+router.post('/api/game-folders/:id', requireUser, async (req, res) => { const r = await F.renameFolder(req.user, req.params.id, b(req).name); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
+router.post('/api/game-folders/:id/delete', requireUser, async (req, res) => { const r = await F.deleteFolder(req.user, req.params.id); r.ok ? res.json({ ok: true, redirect: await backTo(req) }) : fail(req, res, r); });
+router.post('/api/game-folders/:id/up', requireUser, async (req, res) => { const r = await F.moveFolder(req.user, req.params.id, -1); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
+router.post('/api/game-folders/:id/down', requireUser, async (req, res) => { const r = await F.moveFolder(req.user, req.params.id, 1); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
+router.post('/api/game-folders/:id/games', requireUser, rateLimit('game-folder', 120, 3600e3), async (req, res) => {
+  const r = await F.addGame(req.user, req.params.id, b(req).gameId);
   r.ok ? res.json({ ok: true, already: !!r.already, folder: { id: r.folder.id, name: r.folder.name }, toast: req.t(r.already ? 'folders.already' : 'folders.savedTo', { folder: r.folder.name }) }) : fail(req, res, r);
 });
-router.post('/api/game-folders/:id/order', requireUser, rateLimit('game-folder-order', 600, 3600e3), (req, res) => { const r = F.orderGames(req.user, req.params.id, b(req).ids); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
-router.post('/api/game-folders/:id/share', requireUser, (req, res) => { const r = F.shareFolder(req.user, req.params.id, b(req).schoolId); r.ok ? res.json({ ok: true, toast: req.t(r.folder.school_id ? 'folders.sharedToast' : 'folders.unsharedToast') }) : fail(req, res, r); });
-router.post('/api/game-folders/:id/copy', requireUser, rateLimit('game-folder', 120, 3600e3), (req, res) => { const r = F.copyFolder(req.user, req.params.id); r.ok ? res.json({ ok: true, toast: req.t('folders.copied'), redirect: backTo(req, r.folder.id) }) : fail(req, res, r); });
-router.post('/api/game-folders/:id/games/:gid/delete', requireUser, (req, res) => { const r = F.removeGame(req.user, req.params.id, req.params.gid); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
-router.post('/api/game-folders/:id/items/delete', requireUser, (req, res) => { const x = b(req), r = F.removeItem(req.user, req.params.id, String(x.kind || ''), String(x.id || '')); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
+router.post('/api/game-folders/:id/order', requireUser, rateLimit('game-folder-order', 600, 3600e3), async (req, res) => { const r = await F.orderGames(req.user, req.params.id, b(req).ids); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
+router.post('/api/game-folders/:id/share', requireUser, async (req, res) => { const r = await F.shareFolder(req.user, req.params.id, b(req).schoolId); r.ok ? res.json({ ok: true, toast: req.t(r.folder.school_id ? 'folders.sharedToast' : 'folders.unsharedToast') }) : fail(req, res, r); });
+router.post('/api/game-folders/:id/copy', requireUser, rateLimit('game-folder', 120, 3600e3), async (req, res) => { const r = await F.copyFolder(req.user, req.params.id); r.ok ? res.json({ ok: true, toast: req.t('folders.copied'), redirect: await backTo(req, r.folder.id) }) : fail(req, res, r); });
+router.post('/api/game-folders/:id/games/:gid/delete', requireUser, async (req, res) => { const r = await F.removeGame(req.user, req.params.id, req.params.gid); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
+router.post('/api/game-folders/:id/items/delete', requireUser, async (req, res) => { const x = b(req), r = await F.removeItem(req.user, req.params.id, String(x.kind || ''), String(x.id || '')); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
 
 // ---------------------------------------------------------------- Assign a game to a class
-router.get('/teach/assign', requireUser, (req, res) => {
+router.get('/teach/assign', requireUser, async (req, res) => {
   const t = req.t, u = req.user;
-  if (!S.isSchoolStaff(u)) return notFound(req, res);
-  const g0 = gameOf(req.query.id, req.query.game);
-  if (!g0 || g0.status === 'deleted' || !games.canView(u, g0) || g0.course_only) return notFound(req, res);
+  if (!(await S.isSchoolStaff(u))) return await notFound(req, res);
+  const g0 = await gameOf(req.query.id, req.query.game);
+  if (!g0 || g0.status === 'deleted' || !(await games.canView(u, g0)) || g0.course_only) return await notFound(req, res);
   // A hidden official game (ARCADE off, services/game-focus.js) is not assigned anew, except by a teacher whose class has
   // it (mayListHidden: the platform admin too, who may only open it).
-  if (unlisted(u, g0)) return notFound(req, res);
+  if (await unlisted(u, g0)) return await notFound(req, res);
   const g = g0.source === 'seed' ? games.localizeGame(g0) : g0;
   const lg = g0.source === 'seed' ? liveGameOf(g0) : null, liveOnly = !!(lg && !lg.play);
-  const classes = F.assignClasses(u), pre = String(req.query.class || '');
-  const gc = classes.map(c => gcAssignField(req, c)).find(Boolean) || '';
+  const classes = await F.assignClasses(u), pre = String(req.query.class || '');
+  const gc = (await Promise.all(classes.map(async c => await gcAssignField(req, c)))).find(Boolean) || '';
   const draft = g0.source !== 'seed' && !g0.published_version_id;
   // Algebra Builder: what students open (from the game's Assign button), or a note to choose it in the game first (the
   // class would otherwise land on the teacher's gallery).
-  const sa = setAssign(t, g0, req.query.opts);
+  const sa = await setAssign(t, g0, req.query.opts);
   // Arithmetic Lab with nothing made yet: straight into the game to make one (it opens at Your activities with New
   // activity open; Save and assign then comes back here with the activity), not a page that says to go and make it.
   // Time Master the same way: straight into its set maker.
   if (sa && !sa.what && (g0.slug === 'arithmetic-lab' || g0.slug === 'time-master' || g0.slug === 'fraction-lab') && g0.source === 'seed') return res.redirect(302, `/play/${g0.slug}?mode=assign`);
   // Mistake Hunt (services/proof-steps.js): the teacher's own passage set is either handed in for a grade or played as practice
   // in the game (the game step below); the teacher picks one, nothing is picked for them.
-  const proofSet = g0.slug === PS.SLUG && sa && sa.what ? PS.ownSet(u, parseParams(sa.opts).chapter) : null;
+  const proofSet = g0.slug === PS.SLUG && sa && sa.what ? await PS.ownSet(u, parseParams(sa.opts).chapter) : null;
   // The teacher's own draft with a saved version (Assign on a /build card; docs/decisions.md "Builder in the chat and
   // Studio: audit 5 fixes"): the classes it can be shared with first, then assigned (POST below: publish.js 'class' for
   // the class picked only, never public). None: the old "publish it first" note.
-  const shareFirst = draft && g0.owner_id === u.id ? classes.filter(c => CB.needsShare(u, g0.id, c.id, { anyTeacher: true })) : [];
+  const shareFirst = draft && g0.owner_id === u.id ? await filterAsync(
+    classes,
+    async c => await CB.needsShare(u, g0.id, c.id, { anyTeacher: true })
+  ) : [];
   const pick = shareFirst.length ? shareFirst : classes;
   const practiceForm = pick.length ? html`<form class="formgrid assigngrid" data-api="/api/teach/assign-game" novalidate><input type="hidden" name="gameId" value="${g0.id}">${sa && sa.opts ? html`<input type="hidden" name="opts" value="${sa.opts}">` : ''}
       <div class="field"><label for="ag-c">${t('teach.assign.pickClass')}</label><select class="input" id="ag-c" name="classId">${pick.map(c => html`<option value="${c.id}"${c.id === pre ? raw(' selected') : ''}>${c.name}</option>`)}</select></div>
@@ -169,11 +174,11 @@ router.get('/teach/assign', requireUser, (req, res) => {
         <label>${t('progress.typing.goalWpm')} <input class="input" type="number" name="passWpm" min="${TY.PASS.wpm[0]}" max="${TY.PASS.wpm[1]}" inputmode="numeric" placeholder="20"></label>
         <span class="small muted">${t('progress.typing.passHint')}</span></fieldset>` : ''}
       <div class="field"><label for="ag-d">${t('lessons.assign.due')}</label><input class="input" id="ag-d" name="dueAt" type="date"></div>
-      ${assignToField(t, pick, { idp: 'ag-w', shown: pre })}
+      ${await assignToField(t, pick, { idp: 'ag-w', shown: pre })}
       ${gc}
       <div class="field end"><button class="btn btn-primary" type="submit" id="ag-go">${ico('📌', { size: 18 })} ${t('teach.assign.submit')}</button></div>
-      <p class="small muted wide">${t('folders.assignNote')}</p>${gc ? html`<p class="small muted wide">${ico('🎓', { size: 18 })} ${t('teach.assign.gcGrades')}</p>` : ''}${classes[0] ? html`<p class="small muted wide">${zoneNote(t, classes[0].school_id, u)}</p>` : ''}<p class="form-err err wide" role="alert"></p></form>` : '';
-  const proofClasses = proofSet ? PS.classesFor(u) : [];
+      <p class="small muted wide">${t('folders.assignNote')}</p>${gc ? html`<p class="small muted wide">${ico('🎓', { size: 18 })} ${t('teach.assign.gcGrades')}</p>` : ''}${classes[0] ? html`<p class="small muted wide">${await zoneNote(t, classes[0].school_id, u)}</p>` : ''}<p class="form-err err wide" role="alert"></p></form>` : '';
+  const proofClasses = proofSet ? await PS.classesFor(u) : [];
   // The teacher chooses how students do it (docs/decisions.md "Mistake Hunt: free AI cap, hints, assign choice"): two
   // radio cards, nothing picked; only the picked option's form shows (CSS :has(), no script). The radios belong to no
   // form, so neither form can be sent before a choice. Without :has() both forms show, each under its own heading.
@@ -183,7 +188,7 @@ router.get('/teach/assign', requireUser, (req, res) => {
       <div class="field"><label for="pa-d">${t('lessons.assign.due')}</label><input class="input" id="pa-d" name="dueAt" type="date"></div>
       <div class="field wide"><label class="chk"><input type="checkbox" name="showAnswers" value="1" id="pa-show"> <b>${t('figures.step.showAnswers')}</b></label><p class="small muted">${t('proof.assign.showHint')}</p></div>
       <div class="field wide"><label class="chk"><input type="checkbox" name="allowHints" value="1" id="pa-hints"> <b>${t('proof.assign.allowHints')}</b></label><p class="small muted">${t('proof.assign.hintsHint')}</p></div>
-      <p class="small muted wide">${t('proof.assign.snapshotNote')}</p>${classes[0] ? html`<p class="small muted wide">${zoneNote(t, classes[0].school_id, u)}</p>` : ''}
+      <p class="small muted wide">${t('proof.assign.snapshotNote')}</p>${classes[0] ? html`<p class="small muted wide">${await zoneNote(t, classes[0].school_id, u)}</p>` : ''}
       <div class="field end wide"><button class="btn btn-primary" type="submit" id="pa-go">${ico('📌', { size: 18 })} ${t('proof.assign.submit')}</button></div>
       <p class="form-err err wide" role="alert"></p></form>` : html`<p class="muted">${t('teach.assign.none')}</p>`;
   const choice = (id, value, title, sub) => html`<label class="pf-opt" for="${id}"><input type="radio" name="pf-mode" value="${value}" id="${id}" aria-describedby="${id}-sub"><span class="pf-opt-t"><b>${title}</b><span class="small muted" id="${id}-sub">${sub}</span></span></label>`;
@@ -198,22 +203,22 @@ router.get('/teach/assign', requireUser, (req, res) => {
     <h2 id="ag-h" class="sr-only">${t('teach.assign.pickClass')}</h2>
     ${proofSet ? proofForm : sa && sa.what ? html`<p class="lead">${t('teach.assign.opens', { what: sa.name || sa.label })}</p>${sa.name ? html`<p class="small muted assign-sub" dir="auto">${sa.label}</p>` : ''}` : ''}
     ${proofSet ? '' : sa && !sa.what ? html`<p class="notice">${t('teach.assign.pickFirst')}</p><p><a class="btn btn-primary" href="/play/${g0.slug}">▶ ${t('teach.assign.openGame')}</a></p>`
-      : liveOnly ? html`<p class="notice">${t('teach.assign.liveOnly')}</p>${liveOn() && liveCanHost(u) ? html`<p><a class="btn btn-primary" href="/live?mode=${lg.mode}">${ico('📡', { size: 18 })} ${t('live.entry.hostLive')}</a></p>` : ''}`
+      : liveOnly ? html`<p class="notice">${t('teach.assign.liveOnly')}</p>${liveOn() && (await liveCanHost(u)) ? html`<p><a class="btn btn-primary" href="/live?mode=${lg.mode}">${ico('📡', { size: 18 })} ${t('live.entry.hostLive')}</a></p>` : ''}`
       : draft && shareFirst.length ? html`<p class="notice" id="ag-share">${ico('🔒', { size: 18 })} ${t('teach.assign.shareFirst')}</p>${practiceForm}`
       : draft ? html`<p class="notice">${t('folders.errors.publishFirst')}</p><p><a class="btn btn-primary" href="/studio/${g0.id}">${ico('✏️', { size: 18 })} ${t('game.edit')}</a></p>`
       : classes.length ? practiceForm
       : html`<p class="muted">${t('teach.assign.none')}</p><p><a class="btn" href="/teach">${t('nav.classroom')}</a></p>`}
     <p class="row"><a class="btn" href="${playHref(u, g0)}">▶ ${t('learn.tab.try')}</a><a class="btn btn-ghost" href="/build/save?id=${g0.id}">${ico('📁', { size: 18 })} ${t('folders.save')}</a></p>
   </section>`;
-  page(req, res, { title: t('teach.assign.title', { game: g.title }), active: 'teach', back: pre ? `/class/${pre}` : homeBack(req).href, backLabel: pre ? t('nav.classroom') : homeBack(req).label, body, head: CSS });
+  await page(req, res, { title: t('teach.assign.title', { game: g.title }), active: 'teach', back: pre ? `/class/${pre}` : (await homeBack(req)).href, backLabel: pre ? t('nav.classroom') : (await homeBack(req)).label, body, head: CSS });
 });
 router.post('/api/teach/assign-game', requireUser, rateLimit('lesson-new', 120, 3600e3), async (req, res) => {
   const u = req.user, { game, gameId, classId, dueAt } = b(req);
-  if (!S.isSchoolStaff(u)) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
-  const g = gameOf(gameId, game);
-  if (unlisted(u, g)) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
+  if (!(await S.isSchoolStaff(u))) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
+  const g = await gameOf(gameId, game);
+  if (await unlisted(u, g)) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
   if (g && g.source === 'seed') { const lg = liveGameOf(g); if (lg && !lg.play) return res.status(400).json({ error: req.t('teach.assign.liveOnly') }); }
-  const sa = setAssign(req.t, g, b(req).opts);
+  const sa = await setAssign(req.t, g, b(req).opts);
   if (sa && !sa.what) return res.status(400).json({ error: req.t('teach.assign.pickFirst') });
   // Typing Zoo: one lesson or test (services/typing.js assignChoices), or the whole game when none is picked.
   const typing = !!g && g.slug === TY.SLUG && g.source === 'seed';
@@ -227,11 +232,11 @@ router.post('/api/teach/assign-game', requireUser, rateLimit('lesson-new', 120, 
   // The teacher's own draft (or private game), from a /build card: shared with that class only first, with every check
   // Studio's Publish runs (services/companion-build.js shareForAssign), then assigned. Refused or waiting for a check:
   // the plain reason, nothing assigned.
-  if (g && CB.needsShare(u, g.id, classId, { anyTeacher: true })) {
+  if (g && (await CB.needsShare(u, g.id, classId, { anyTeacher: true }))) {
     const sh = await CB.shareForAssign(u, { itemId: g.id, classId: String(classId || ''), lang: req.locale || 'en' }, { anyTeacher: true });
     if (!sh.ok) return res.status(400).json({ error: sh.message, code: 'notShared' });
   }
-  const r = F.assignGame(u, classId, g && g.id, { dueAt, ...extra, students: who.students || [] });
+  const r = await F.assignGame(u, classId, g && g.id, { dueAt, ...extra, students: who.students || [] });
   if (!r.ok) return fail(req, res, r);
   const also = await gcAfterAssign(req, r.classLesson);
   const toast = req.t('lessons.assign.done', { class: r.class.name });
@@ -245,7 +250,7 @@ router.post('/api/teach/assign-game', requireUser, rateLimit('lesson-new', 120, 
  *  A lesson with one proofread step (a snapshot of the set), assigned with its dates. */
 router.post('/api/teach/assign-proofread', requireUser, rateLimit('lesson-new', 120, 3600e3), async (req, res) => {
   const u = req.user, x = b(req);
-  if (!PS.canAssign(u)) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
+  if (!(await PS.canAssign(u))) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
   const on = v => v === true || v === '1' || v === 'on';
   const r = await PS.assignSet(u, String(x.setId || ''), String(x.classId || ''), { opensAt: x.opensAt || null, dueAt: x.dueAt || null, showAnswers: on(x.showAnswers), hints: on(x.allowHints) });
   if (!r.ok) return res.status(r.code === 'notFound' ? 404 : 400).json({ error: req.t(r.code === 'notFound' ? 'lessons.errors.notFound' : ['noClass', 'badDate', 'dueBeforeOpen', 'needsDue'].includes(r.code) ? `figures.assign.errors.${r.code}` : 'errors.api.badRequest'), code: r.code });
@@ -256,14 +261,14 @@ router.post('/api/teach/assign-proofread', requireUser, rateLimit('lesson-new', 
  *  first (a draft, a live-only game, a problem set) and games the class already has are skipped and counted. */
 router.post('/api/teach/assign-folder', requireUser, rateLimit('lesson-new', 120, 3600e3), async (req, res) => {
   const u = req.user, { folderId, classId, dueAt } = b(req);
-  if (!S.isSchoolStaff(u)) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
-  const f = F.getFolder(folderId), c = S.getClass(String(classId || ''));
-  if (!f || !F.canSee(u, f) || !c || c.archived_at || !S.canManageClass(u, c)) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
+  if (!(await S.isSchoolStaff(u))) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
+  const f = await F.getFolder(folderId), c = await S.getClass(String(classId || ''));
+  if (!f || !(await F.canSee(u, f)) || !c || c.archived_at || !(await S.canManageClass(u, c))) return res.status(404).json({ error: req.t('lessons.errors.notFound') });
   let done = 0, skipped = 0; const also = [];
-  for (const g of F.gamesIn(u, f.id)) {
+  for (const g of await F.gamesIn(u, f.id)) {
     const lg = g.source === 'seed' ? liveGameOf(g) : null;
     if ((setGameOf(g) && !gameSets.OPEN_SET_GAMES.has(g.slug)) || (lg && !lg.play)) { skipped++; continue; }
-    const r = F.assignGame(u, c.id, g.id, { dueAt });
+    const r = await F.assignGame(u, c.id, g.id, { dueAt });
     if (!r.ok) { skipped++; continue; }
     done++;
     const line = await gcAfterAssign(req, r.classLesson); if (line && !also.includes(line)) also.push(line);

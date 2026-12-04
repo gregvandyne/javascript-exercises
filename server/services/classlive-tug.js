@@ -152,11 +152,11 @@ export function finish(s, io) {
 }
 
 /** Every tick (100 ms): the clock, the shared state when it changed, the end of the hold. */
-export function tick(s, io) {
+export async function tick(s, io) {
   const x = s.tug, now = io.now();
   if (x.running && now >= x.endAt) finish(s, io);
   if (x.dirty && now - x.sentAt >= TUG.SEND_MS) send(s, io, now);
-  if (x.done && now - x.doneAt >= hooks.holdMs) io.end(s, 'ended');
+  if (x.done && now - x.doneAt >= hooks.holdMs) await io.end(s, 'ended');
 }
 
 /** The team actions a host may take in this mode: no count, presets, scoring or choosing (always two teams, by

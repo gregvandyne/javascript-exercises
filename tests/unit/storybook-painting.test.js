@@ -18,7 +18,7 @@ import path from 'node:path';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -36,13 +36,13 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.PAINT_SHOTS || '';
 
-const boss = createUser({ username: 'PaintBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Oomba Academy Demo School' }).school;
-const teach = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Rosa Reading', role: 'teacher' }).user.id);
+const boss = await createUser({ username: 'PaintBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Oomba Academy Demo School' })).school;
+const teach = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Rosa Reading', role: 'teacher' })).user.id);
 config.manipulativesUsers = [...config.manipulativesUsers, teach.username.toLowerCase()];
-const cls = S.createClass(boss, oak.id, { name: '2B', grade: '2', teacherId: teach.id }).class;
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mia Pupil' }).user.id); S.addToClass(boss, cls.id, kid.id);
-const cookieOf = id => { let c = ''; startSession({ append: (kk, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: '2B', grade: '2', teacherId: teach.id })).class;
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mia Pupil' })).user.id); await S.addToClass(boss, cls.id, kid.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (kk, v) => { c = v.split(';')[0]; } }, id); return c; };
 const ART_PACK = /<svg [^>]*class="sb-art"/;   // the art-pack drawing (storybook-art.js pictureSvg); icons are <svg class="fx ...">
 
 // Google, held back: every call waits until let() is called.
@@ -61,20 +61,20 @@ test.before(async () => {
   D.hooks.screenImage = async () => 'allow'; SB.hooks.classify = async () => null;
 });
 test.after(async () => { G.hooks.generate = null; D.hooks.screenImage = null; SB.hooks.classify = null; if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
-test.beforeEach(() => { RL._reset(); q.run('DELETE FROM made_book_ai_days'); });
+test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); });
 
 const settle = async () => { await C.allSettled(); await D.settle(); await new Promise(r => setTimeout(r, 30)); await D.settle(); };
 /** A book with its first draft; its pictures are queued (and wait while Google is held back). */
 async function draft(title, setup = {}) {
   const r = await SB.createBook(teach, { source: 'ai', kind: 'linear', grade: '2', length: 'short', level: 'growing', pictures: 'ai', about: title, ...setup });
   assert.ok(r.ok, JSON.stringify(r));
-  const row = SB.ownBook(teach, r.id), w = await SB.writeBook(teach, row, { text: '' });
-  SB.applyBook(teach, r.id, SB.bookOf(row), w.book, {});
-  SB.renameBook(teach, r.id, title);
+  const row = await SB.ownBook(teach, r.id), w = await SB.writeBook(teach, row, { text: '' });
+  await SB.applyBook(teach, r.id, SB.bookOf(row), w.book, {});
+  await SB.renameBook(teach, r.id, title);
   await new Promise(r2 => setTimeout(r2, 20));
   return r.id;
 }
-const get = async (p, who = teach) => { const r = await fetch(`${BASE}${p}`, { headers: { cookie: cookieOf(who.id) } }); return { status: r.status, text: await r.text() }; };
+const get = async (p, who = teach) => { const r = await fetch(`${BASE}${p}`, { headers: { cookie: await cookieOf(who.id) } }); return { status: r.status, text: await r.text() }; };
 const cardOf = (html, id) => { const m = new RegExp(`<li class="lb-card sb-bcard[^"]*" data-book="${id}"[\\s\\S]*?</li>`).exec(html); return m ? m[0] : ''; };
 
 test('the placeholder: a soft panel with a brush and the words, decorative or named; no art pack', () => {
@@ -92,10 +92,10 @@ test('the placeholder: a soft panel with a brush and the words, decorative or na
 test('while painting: the reader (a student), the print copy and the card show the placeholder, never the art pack; a fallback shows the art pack', async () => {
   const let_ = gate();
   const id = await draft('The Painting Test');
-  SB.setShared(teach, id, [cls.id]);
-  const row = SB.ownBook(teach, id), bk = SB.bookOf(row);
-  assert.ok(SB.paintingOf(row).busy > 0, 'pictures are queued');
-  for (const p of bk.pages) assert.equal(D.painting(id, p.id), true, p.id);
+  await SB.setShared(teach, id, [cls.id]);
+  const row = await SB.ownBook(teach, id), bk = SB.bookOf(row);
+  assert.ok((await SB.paintingOf(row)).busy > 0, 'pictures are queued');
+  for (const p of bk.pages) assert.equal(await D.painting(id, p.id), true, p.id);
   // the reader a student opens, and its page data (the script draws every other page from it)
   let r = await get(`/library/made/${id}/read`, kid);
   assert.equal(r.status, 200);
@@ -118,23 +118,23 @@ test('while painting: the reader (a student), the print copy and the card show t
   assert.equal(JSON.parse(r.text).painting, true);
   assert.equal((await get(`/api/library/make/${id}/card`, kid)).status, 404, 'teachers only');
   // the editor's state: queued or drawing, no picture yet (the page script shows the placeholder for these)
-  const st = D.stateOf(teach, row);
+  const st = await D.stateOf(teach, row);
   assert.ok(st.busy > 0 && Object.values(st.pages).every(d => ['queued', 'drawing'].includes(d.state) && !d.pic));
   // a picture that fell back is a real fallback: the art pack, and the card no longer says painting once nothing waits
   const one = bk.pages[0].id;
   let_(); await settle();
-  q.run("UPDATE made_book_draws SET state='fallback', reason='busy', pic_id=NULL WHERE book_id=? AND target=?", id, `page:${one}`);
-  assert.equal(D.painting(id, one), false);
-  assert.match(SB.pictureHtml(row, bk, bk.pages[0]), ART_PACK);
+  await qa.run("UPDATE made_book_draws SET state='fallback', reason='busy', pic_id=NULL WHERE book_id=? AND target=?", id, `page:${one}`);
+  assert.equal(await D.painting(id, one), false);
+  assert.match(await SB.pictureHtml(row, bk, bk.pages[0]), ART_PACK);
   const c = cardOf((await get('/library/make')).text, id);
   assert.doesNotMatch(c, /Painting pictures|data-painting/); assert.match(c, ART_PACK, 'the cover is the fallback drawing');
   // painted pages are the painted pictures
-  assert.match(SB.pictureHtml(row, bk, bk.pages[1]), /<img class="sb-art" src="\/library\/made\//);
+  assert.match(await SB.pictureHtml(row, bk, bk.pages[1]), /<img class="sb-art" src="\/library\/made\//);
   // a book whose pictures the teacher adds (no painting at all): the art pack, as before
   const own = await draft('Own Pictures', { pictures: 'own' });
-  const orow = SB.ownBook(teach, own);
-  assert.equal(SB.paintingOf(orow).total, 0);
-  assert.match(SB.pictureHtml(orow, SB.bookOf(orow), SB.bookOf(orow).pages[0]), ART_PACK);
+  const orow = await SB.ownBook(teach, own);
+  assert.equal((await SB.paintingOf(orow)).total, 0);
+  assert.match(await SB.pictureHtml(orow, SB.bookOf(orow), SB.bookOf(orow).pages[0]), ART_PACK);
 });
 
 test('a restart leaves pictures queued: the queue is kicked again soon after start-up', async () => {
@@ -142,9 +142,9 @@ test('a restart leaves pictures queued: the queue is kicked again soon after sta
   const j = job('storybook-picture-queue'); assert.ok(j, 'registered'); assert.ok(j.firstAfterMs <= 10e3);
   const id = await draft('Left Queued');
   await settle();
-  q.run("UPDATE made_book_draws SET state='queued', pic_id=NULL WHERE book_id=?", id);
+  await qa.run("UPDATE made_book_draws SET state='queued', pic_id=NULL WHERE book_id=?", id);
   await j.fn(); await settle();
-  assert.equal(SB.paintingOf(SB.ownBook(teach, id)).busy, 0, 'drawn after the kick');
+  assert.equal((await SB.paintingOf(await SB.ownBook(teach, id))).busy, 0, 'drawn after the kick');
 });
 
 // ---------------------------------------------------------------- in a browser
@@ -152,7 +152,7 @@ const LAPTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 const PHONE = () => ({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 async function open(who, p, ctxOpts) {
   const ctx = await browser.newContext({ ...ctxOpts, colorScheme: 'light', reducedMotion: 'reduce' });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: 'light', url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: 'light', url: BASE }]);
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -165,7 +165,7 @@ const noSideScroll = async page => assert.ok(await page.evaluate(() => document.
 test('editor and cards: placeholders and the progress line while painting; each picture swaps in on the poll; "All pictures painted."', { skip }, async () => {
   const let_ = gate();
   const id = await draft('Kip and the Color King', { kind: 'cyoa', endings: 2, grade: '3' });
-  const n = SB.bookOf(SB.ownBook(teach, id)).pages.length;
+  const n = SB.bookOf(await SB.ownBook(teach, id)).pages.length;
   const ed = await open(teach, `/library/make/${id}`, LAPTOP);
   const cards = await open(teach, '/library/make', LAPTOP);
   let phone;
@@ -215,8 +215,8 @@ test('editor and cards: placeholders and the progress line while painting; each 
 test('editor: a real fallback shows the art-pack drawing with its reason and Paint pictures again right there', { skip }, async () => {
   const id = await draft('The Fallback Book');
   await settle();
-  const bk = SB.bookOf(SB.ownBook(teach, id));
-  q.run("UPDATE made_book_draws SET state='fallback', reason='busy', pic_id=NULL WHERE book_id=? AND target=?", id, `page:${bk.pages[0].id}`);
+  const bk = SB.bookOf(await SB.ownBook(teach, id));
+  await qa.run("UPDATE made_book_draws SET state='fallback', reason='busy', pic_id=NULL WHERE book_id=? AND target=?", id, `page:${bk.pages[0].id}`);
   const { ctx, page, errors } = await open(teach, `/library/make/${id}`, LAPTOP);
   try {
     await page.locator('.sb-fig svg.sb-art').waitFor();
@@ -235,7 +235,7 @@ test('editor: a real fallback shows the art-pack drawing with its reason and Pai
 test('editor: out of pictures, Redraw is greyed out and says why (hover and tap); "Upload a picture"; no "Drawn picture" section', { skip }, async () => {
   const id = await draft('The Out Of Pictures Book');
   await settle();
-  q.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET n=excluded.n', teach.id, `${new Date().toISOString().slice(0, 10)}:draw`, D.capOf(teach));
+  await qa.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET n=excluded.n', teach.id, `${new Date().toISOString().slice(0, 10)}:draw`, await D.capOf(teach));
   const { ctx, page, errors } = await open(teach, `/library/make/${id}`, LAPTOP);
   try {
     const redraw = page.locator('#sb-dst [data-act="redraw"]');
@@ -250,7 +250,7 @@ test('editor: out of pictures, Redraw is greyed out and says why (hover and tap)
     assert.equal(await page.locator('#sb-world').count(), 0);
     await shot(page, 'pp-out-of-pictures');
     // a new day: Redraw works again
-    q.run('DELETE FROM made_book_ai_days');
+    await qa.run('DELETE FROM made_book_ai_days');
     await page.reload();
     await page.locator('#sb-dst [data-act="redraw"]').waitFor();
     assert.equal(await page.locator('#sb-dst [data-act="redraw"]').getAttribute('aria-disabled'), null);

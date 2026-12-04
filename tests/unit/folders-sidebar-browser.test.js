@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/game-folders.js');
@@ -24,23 +24,23 @@ const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'nee
 const SHOTS = process.env.FOLDERS_SHOTS || '';
 
 await seed({ quiet: true });
-const boss = auth.createUser({ username: 'ShelfBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Testy University' }).school;
-const head = S.createSchoolAccount(boss, school.id, { rosterName: 'Head', role: 'admin' }).user;
-const ana = S.createSchoolAccount(head, school.id, { rosterName: 'Ana Teacher', role: 'teacher' }).user;
-const ben = S.createSchoolAccount(head, school.id, { rosterName: 'Ben Teacher', role: 'teacher' }).user;
-const cls = S.createClass(ana, school.id, { name: '4b math' }).class;
-const kid = S.createSchoolAccount(ana, school.id, { rosterName: 'Kid' }).user; S.addToClass(ana, cls.id, kid.id);
-const empty = S.createClass(ana, school.id, { name: '4c math' }).class;
-const seedGame = slug => games.getGameBySlug(slug);
-const pick = q.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug").map(r => r.slug)
+const boss = await auth.createUser({ username: 'ShelfBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Testy University' })).school;
+const head = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Head', role: 'admin' })).user;
+const ana = (await S.createSchoolAccount(head, school.id, { rosterName: 'Ana Teacher', role: 'teacher' })).user;
+const ben = (await S.createSchoolAccount(head, school.id, { rosterName: 'Ben Teacher', role: 'teacher' })).user;
+const cls = (await S.createClass(ana, school.id, { name: '4b math' })).class;
+const kid = (await S.createSchoolAccount(ana, school.id, { rosterName: 'Kid' })).user; await S.addToClass(ana, cls.id, kid.id);
+const empty = (await S.createClass(ana, school.id, { name: '4c math' })).class;
+const seedGame = async slug => await games.getGameBySlug(slug);
+const pick = (await qa.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug")).map(r => r.slug)
   .filter(s => !/-live$|algebra-builder/.test(s));
-const [g1, g2, g3, g4, g5] = pick.slice(0, 5).map(seedGame);
-const fun = F.createFolder(ana, 'Fun Games').folder; F.addGame(ana, fun.id, g1.id); F.addGame(ana, fun.id, g2.id);
-const test1 = F.createFolder(ana, 'Test').folder; F.addGame(ana, test1.id, g3.id);
-F.shareFolder(ana, fun.id, school.id);
-const g4m = F.createFolder(ben, 'Grade 4 math').folder; for (const g of [g1, g3, g4, g5]) F.addGame(ben, g4m.id, g.id); F.shareFolder(ben, g4m.id, school.id);
-assert.ok(F.assignGame(ana, cls.id, g4.id, { dueAt: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10) }).ok);
+const [g1, g2, g3, g4, g5] = await Promise.all(pick.slice(0, 5).map(seedGame));
+const fun = (await F.createFolder(ana, 'Fun Games')).folder; await F.addGame(ana, fun.id, g1.id); await F.addGame(ana, fun.id, g2.id);
+const test1 = (await F.createFolder(ana, 'Test')).folder; await F.addGame(ana, test1.id, g3.id);
+await F.shareFolder(ana, fun.id, school.id);
+const g4m = (await F.createFolder(ben, 'Grade 4 math')).folder; for (const g of [g1, g3, g4, g5]) await F.addGame(ben, g4m.id, g.id); await F.shareFolder(ben, g4m.id, school.id);
+assert.ok((await F.assignGame(ana, cls.id, g4.id, { dueAt: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10) })).ok);
 
 let server, BASE, browser;
 test.before(async () => {
@@ -51,10 +51,10 @@ test.before(async () => {
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 });
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
-const cookieOf = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function open(who, path, { lang = '', ...ctxOpts } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...ctxOpts });
-  const [name, value] = cookieOf(who.id).split('=');
+  const [name, value] = (await cookieOf(who.id)).split('=');
   await ctx.addCookies([{ name, value, url: BASE }, ...(lang ? [{ name: 'lang', value: lang, url: BASE }] : [])]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
@@ -125,7 +125,7 @@ test('class page: "Assigned to" first; a folder in place, with "Assign to <class
   await Promise.all([page.waitForURL(`**/class/${cls.id}?folder=${fun.id}`), row.locator('.shelf-pop-panel button[type=submit]').click()]);
   await page.waitForSelector('.shelf-game .shelf-done');
   assert.equal(await heading(page), 'Fun Games');
-  assert.ok(F.assignmentOf(cls.id, g1.id), 'assigned');
+  assert.ok(await F.assignmentOf(cls.id, g1.id), 'assigned');
   // Games students shared: in place too.
   await page.click('.shelf-item[data-shelf-key="students"]');
   await page.waitForFunction(() => document.querySelector('#shelf-h').textContent.trim() === 'Activities students shared');

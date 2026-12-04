@@ -23,7 +23,7 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.MH3_SHOTS || '';
 const P = proofCore();
-const MH = publish(official, fs.readFileSync(path.join(ROOT, 'seed-games/mistake-hunt.html'), 'utf8'), { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
+const MH = await publish(official, fs.readFileSync(path.join(ROOT, 'seed-games/mistake-hunt.html'), 'utf8'), { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
 PC._resetGame();
 const X1 = "A volcano is an opening in Earth's crust. Hot melted rock, called magma, rises from deep underground. When magma reaches the surface, it is called lava. Some volcanoes erupt with a loud boom, while others ooze lava slowly.";
 const X2 = 'Scientists who study volcanoes watch for small earthquakes. They look for changes in the ground, and they measure the gases. These clues help them warn people to leave their homes in time.';
@@ -36,7 +36,7 @@ A.hooks.create = async p => {
   }
   return answer({ read: 'The class found most capital letters and end marks. Commas after an opening part were missed most often.', tips: ['Try a short set with only commas after an opening part.', 'Read a passage aloud together and pause at each opening part.'] });
 };
-TOOLS.plansOn(); TOOLS.givePlan(teacher.id);
+TOOLS.plansOn(); await TOOLS.givePlan(teacher.id);
 
 let browser;
 test.before(async () => { if (skip) return; browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] }); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true }); });
@@ -44,7 +44,7 @@ test.after(async () => { if (browser) await browser.close(); A.hooks.create = nu
 test.beforeEach(() => RL._reset());
 async function open(who, url, opts) {
   const c = await browser.newContext(opts);
-  const [name, value] = cookieFor(who.id).split('='); await c.addCookies([{ name, value, url: live.base }]);
+  const [name, value] = (await cookieFor(who.id)).split('='); await c.addCookies([{ name, value, url: live.base }]);
   const page = await c.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(live.base + url);
   return { c, page, errors };
@@ -77,7 +77,7 @@ test('a laptop: Oomba\'s chat docked beside the builder; a new passage as one ch
   assert.ok(box.mright <= box.left, 'the builder ends before the panel');
   assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scroll');
   assert.match(await f.textContent('#mhc-sub'), /1 passage, Grade 4/);
-  assert.ok(await f.locator('.mhc-chips .chip').count() >= 3, 'ideas to start');
+  assert.ok((await f.locator('.mhc-chips .chip').count()) >= 3, 'ideas to start');
   assert.equal(await f.evaluate(() => document.activeElement && document.activeElement.id), 'mhc-in', 'focus in the composer');
   // ask: the answer is a job; the change goes into the builder as one change
   await f.fill('#mhc-in', 'Add a passage about the scientists who study volcanoes');
@@ -158,7 +158,7 @@ test('the progress page: "Oomba\'s read" from the numbers, Ask Oomba, then Oomba
   const s = await call(`/api/games/${MH.id}/sets`, { method: 'POST', body: { items: JSON.parse(JSON.stringify(items)), title: 'Volcanoes: find the mistakes' }, user: teacher });
   assert.equal(s.status, 200, s.text);
   const r = await call('/api/teach/assign-proofread', { method: 'POST', body: { setId: s.json.id, classId: cls.id }, user: teacher });
-  const clId = /progress\/([^/?#]+)/.exec(r.json.redirect)[1], step = L.steps(L.getClassLesson(clId).lesson_id)[0];
+  const clId = /progress\/([^/?#]+)/.exec(r.json.redirect)[1], step = (await L.steps((await L.getClassLesson(clId)).lesson_id))[0];
   const api = `/api/progress/${clId}/${step.id}/proofread`;
   const fx = (it, upto) => P.key(it.x, it.m).slice(0, upto).map(k => ({ a: k.a, b: k.b, s: k.right }));
   await call(api, { method: 'POST', body: { edits: [fx(items[0], 4), fx(items[1], 2)], handIn: true }, user: mia });

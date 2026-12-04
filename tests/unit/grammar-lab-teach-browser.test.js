@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { createApp } = await import('../../server/app.js');
 const { config } = await import('../../server/config.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -35,10 +35,10 @@ test.before(async () => {
 });
 test.after(async () => { if (browser) await browser.close(); if (server) server.close(); config.grammarLab = false; config.grammarLabUsers = []; config.homeroom = false; config.homeroomUsers = []; TOOLS.plansOn(false); });
 
-const boss = auth.createUser({ username: 'GlTbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Browser Oak' }).school;
+const boss = await auth.createUser({ username: 'GlTbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Browser Oak' })).school;
 let n = 0;
-const sessionCookie = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); const at = c.indexOf('='); return { name: c.slice(0, at), value: c.slice(at + 1), url: base }; };
+const sessionCookie = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); const at = c.indexOf('='); return { name: c.slice(0, at), value: c.slice(at + 1), url: base }; };
 async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false }); }
 async function noSideScroll(page, where) {
   const w = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth,
@@ -47,7 +47,7 @@ async function noSideScroll(page, where) {
 }
 async function pageAs(user, { width, height = 860, dark = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: dark ? 'dark' : 'light', ...(width < 500 ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
-  if (user) await ctx.addCookies([sessionCookie(user.id)]);
+  if (user) await ctx.addCookies([await sessionCookie(user.id)]);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
@@ -55,10 +55,10 @@ async function pageAs(user, { width, height = 860, dark = false } = {}) {
   return { ctx, page, errors };
 }
 /** The question on screen, from the server (the page never has the answer). */
-const onScreen = (u, topic) => { const run = GL.currentRun(u, topic); return GL.questionFor(GL.topic(topic), run); };
+const onScreen = async (u, topic) => { const run = await GL.currentRun(u, topic); return GL.questionFor(GL.topic(topic), run); };
 /** Answer the question on screen right, in the page. */
 async function answerRight(page, u, topic) {
-  const qn = onScreen(u, topic), it = GL.topic(topic).items.find(x => x.id === qn.id);
+  const qn = await onScreen(u, topic), it = GL.topic(topic).items.find(x => x.id === qn.id);
   if (qn.kind === 'choice') {
     if (qn.passage) await page.click(`#gl-sentence .gl-sent[data-k="${it.answer[0]}"]`);
     else if (qn.cycle) for (let k = 0; k <= it.answer[0]; k++) await page.click('#gl-cycle');
@@ -87,13 +87,13 @@ for (const width of [390, 1366]) {
   test(`teacher flow at ${width} px: assign a K-2 unit, a student masters a topic, the grid shows it, the band override`, async t => {
     if (skip) return t.skip(skip);
     const tag = width;
-    const teacher = auth.getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `Tia Teacher ${width}`, role: 'teacher', username: `gltb${width}t${++n}` }).user.id);
-    const c = S.createClass(boss, oak.id, { name: `Grammar ${width}`, teacherId: teacher.id }).class;
-    const kid = auth.getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Sam Student', grade: '1' }).user.id);
-    const kid2 = auth.getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ria Student' }).user.id);
-    S.addToClass(boss, c.id, kid.id); S.addToClass(boss, c.id, kid2.id);
+    const teacher = await auth.getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Tia Teacher ${width}`, role: 'teacher', username: `gltb${width}t${++n}` })).user.id);
+    const c = (await S.createClass(boss, oak.id, { name: `Grammar ${width}`, teacherId: teacher.id })).class;
+    const kid = await auth.getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Sam Student', grade: '1' })).user.id);
+    const kid2 = await auth.getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ria Student' })).user.id);
+    await S.addToClass(boss, c.id, kid.id); await S.addToClass(boss, c.id, kid2.id);
     config.grammarLab = true; config.grammarLabUsers = [teacher.username.toLowerCase()];
-    config.homeroom = true; config.homeroomUsers = ['*']; TOOLS.plansOn(); TOOLS.givePlan(teacher.id);
+    config.homeroom = true; config.homeroomUsers = ['*']; TOOLS.plansOn(); await TOOLS.givePlan(teacher.id);
     const T = await pageAs(teacher, { width });
     // Learn: the Grammar Lab card, with Assign to a class.
     await T.page.goto(`${base}/learn`);
@@ -110,7 +110,7 @@ for (const width of [390, 1366]) {
     assert.equal(await T.page.inputValue('#glt-who'), 'all');
     await shot(T.page, `${tag}-02-assign-dialog`);
     await Promise.all([T.page.waitForEvent('load'), T.page.click('#glt-ok')]);
-    const cl = q.get("SELECT cl.id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='grammar' WHERE cl.class_id=?", c.id);
+    const cl = await qa.get("SELECT cl.id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='grammar' WHERE cl.class_id=?", c.id);
     assert.ok(cl, 'assigned');
     // 2. The student sees it on the class page and on their desk, and masters Identifying Common Nouns.
     const K = await pageAs(kid, { width });
@@ -130,7 +130,7 @@ for (const width of [390, 1366]) {
     await closeTip(K.page);
     await masterInPage(K.page, kid, 'identifying-common-nouns');
     await K.page.waitForSelector('#gl-done:not([hidden])');
-    assert.ok(GL.masteredSet(kid).has('identifying-common-nouns'));
+    assert.ok((await GL.masteredSet(kid)).has('identifying-common-nouns'));
     // 3. The teacher's grid shows it mastered (and the second student not started).
     await T.page.goto(`${base}/class/${c.id}/grammar-lab`);
     const row = T.page.locator('tr', { has: T.page.locator('a', { hasText: 'Sam Student' }) });
@@ -145,7 +145,7 @@ for (const width of [390, 1366]) {
     await T.page.selectOption('#glt-band', '3-5');
     await Promise.all([T.page.waitForEvent('load'), T.page.click('#glt-band-save')]);
     assert.match(await T.page.textContent('.glt-place'), /Grades 3-5, set by a teacher/);
-    assert.equal(GL.placeOf(kid).band, '3-5');
+    assert.equal((await GL.placeOf(kid)).band, '3-5');
     await T.page.locator('.glt-place').scrollIntoViewIfNeeded();
     await shot(T.page, `${tag}-05-student-view`);
     await noSideScroll(T.page, 'student view');
@@ -164,7 +164,7 @@ for (const dark of [false, true]) {
   test(`the focus ring hugs the pill at 390 px (${dark ? 'dark' : 'light'}): none after a tap, an even ring for the keyboard`, async t => {
     if (skip) return t.skip(skip);
     config.grammarLab = true; config.grammarLabUsers = ['*'];
-    const kid = auth.createUser({ username: `gltbring${++n}`, password: 'correct-horse-12' });
+    const kid = await auth.createUser({ username: `gltbring${++n}`, password: 'correct-horse-12' });
     const P = await pageAs(kid, { width: 390, dark });
     await P.page.goto(`${base}/courses/grammar-lab/k-2/adjectives-and-adverbs/identifying-adjectives`);
     await P.page.waitForSelector('#gl-welcome:not([hidden])');
@@ -235,10 +235,10 @@ for (const width of [320, 390]) {
     if (skip) return t.skip(skip);
     config.grammarLab = true; config.grammarLabUsers = ['*'];
     for (const [fmt, unit, topic] of FORMATS) {
-      const kid = auth.createUser({ username: `gltbp${width}${++n}`, password: 'correct-horse-12' });
+      const kid = await auth.createUser({ username: `gltbp${width}${++n}`, password: 'correct-horse-12' });
       // the topics before it mastered, so it is open
       const [band, uid] = unit.split('/'), p = GL.pathway(uid, band);
-      for (const id of p.topics.slice(0, p.topics.indexOf(topic))) q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, ?, 1, 1, 0, NULL, 1)", kid.id, id, band);
+      for (const id of p.topics.slice(0, p.topics.indexOf(topic))) await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, ?, 1, 1, 0, NULL, 1)", kid.id, id, band);
       const P = await pageAs(kid, { width });
       await P.page.goto(`${base}/courses/grammar-lab/${unit}/${topic}`);
       await P.page.waitForSelector('#gl-welcome:not([hidden])');
@@ -253,8 +253,8 @@ for (const width of [320, 390]) {
         const bad = await P.page.evaluate(lineCheck);
         assert.deepEqual(bad, [], `${fmt} (${topic}) question ${k + 1} at ${width} px`);
         if (fmt === 'tap' && width === 390 && k === 0) await shot(P.page, '390-08-punctuation-sentence');
-        const run = GL.currentRun(kid, topic), it = tp.items[run.cur.item], kind = GL.kindOf(tp, it);
-        GL.answerRun(kid, tp, kind === 'marks' ? it.want : kind === 'fix' ? it.right : it.answer);
+        const run = await GL.currentRun(kid, topic), it = tp.items[run.cur.item], kind = GL.kindOf(tp, it);
+        await GL.answerRun(kid, tp, kind === 'marks' ? it.want : kind === 'fix' ? it.right : it.answer);
       }
       await noSideScroll(P.page, `${fmt} at ${width}`);
       assert.deepEqual(P.errors, [], fmt);
@@ -265,7 +265,7 @@ for (const width of [320, 390]) {
 test('the K-2 sentence "Ana wore a purple hat." keeps its period on the last word at 390 px', async t => {
   if (skip) return t.skip(skip);
   config.grammarLab = true; config.grammarLabUsers = ['*'];
-  const kid = auth.createUser({ username: `gltbana${++n}`, password: 'correct-horse-12' });
+  const kid = await auth.createUser({ username: `gltbana${++n}`, password: 'correct-horse-12' });
   const P = await pageAs(kid, { width: 390 });
   await P.page.goto(`${base}/courses/grammar-lab/k-2/adjectives-and-adverbs/identifying-adjectives`);
   await P.page.click('#gl-skip'); await P.page.click('#gl-card-go'); await P.page.waitForSelector('#gl-quiz:not([hidden])'); await closeTip(P.page);
@@ -284,15 +284,15 @@ for (const width of [320, 390]) {
     if (skip) return t.skip(skip);
     config.grammarLab = true; config.grammarLabUsers = ['*'];
     assert.equal(LONG.id, 'nonfiction-context');
-    const kid = auth.createUser({ username: `gltbdone${width}${++n}`, password: 'correct-horse-12' });
+    const kid = await auth.createUser({ username: `gltbdone${width}${++n}`, password: 'correct-horse-12' });
     // Literary Context, played on the server to one question before mastery; the page takes the last one.
     const topic = 'literary-context', tp = GL.topic(topic);
-    GL.startRun(kid, tp);
+    await GL.startRun(kid, tp);
     for (let i = 0; i < 60; i++) {
-      const run = GL.currentRun(kid, topic);
+      const run = await GL.currentRun(kid, topic);
       if (M.answer(structuredClone(run), 'right').mastered) break;
       const it = tp.items[run.cur.item], kind = GL.kindOf(tp, it);
-      GL.answerRun(kid, tp, kind === 'fix' ? it.right : it.answer);
+      await GL.answerRun(kid, tp, kind === 'fix' ? it.right : it.answer);
     }
     const P = await pageAs(kid, { width });
     await P.page.goto(`${base}/courses/grammar-lab/6-8/context-for-evidence/${topic}`);

@@ -13,7 +13,7 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 
 // Playwright as installed on the machine (chromium.launch() as is); else the Chromium the other browser tests use.
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
@@ -25,8 +25,8 @@ async function launch() {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'PvBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'PvBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -42,7 +42,7 @@ const PHONE = () => ({ ...pw.devices['iPhone 13'], deviceScaleFactor: 2 });
 const LAPTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 async function open(who, hash, ctxOpts) {
   const ctx = await browser.newContext(ctxOpts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives${hash}`);
   const cdp = ctxOpts.hasTouch ? await ctx.newCDPSession(page) : null;
@@ -50,7 +50,7 @@ async function open(who, hash, ctxOpts) {
 }
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
 async function load(page, tool, state) {
-  const code = M.saveBoard(boss, { tool, title: 'Chart test', state: { v: 2, ...state } }).board.code;
+  const code = (await M.saveBoard(boss, { tool, title: 'Chart test', state: { v: 2, ...state } })).board.code;
   await page.waitForSelector('#mp-redeem-in');
   await page.fill('#mp-redeem-in', code); await page.press('#mp-redeem-in', 'Enter');
   await page.waitForFunction(() => document.querySelectorAll('#mp-content .mp-piece').length > 0);
@@ -163,22 +163,22 @@ for (const [name, opts] of [['iPhone 13 (touch)', PHONE], ['laptop (mouse)', () 
 
 test('the live room: a student\'s trade in their square is saved for everyone, inside the column', async t => {
   if (skip) return t.skip(skip);
-  const oak = S.createSchool(boss, { name: 'Pv Oak' }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-  const A = S.createClass(boss, oak.id, { name: 'Pv 2A' }).class;
-  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Apple' }).user.id); S.addToClass(boss, A.id, kid.id);
-  const s = M.createSession(boss, { classId: A.id, tool: 'base-ten-blocks', title: 'Trade' }).session;
-  assert.ok(M.join(kid, { code: s.code }).ok);
+  const oak = (await S.createSchool(boss, { name: 'Pv Oak' })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+  const A = (await S.createClass(boss, oak.id, { name: 'Pv 2A' })).class;
+  const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Apple' })).user.id); await S.addToClass(boss, A.id, kid.id);
+  const s = (await M.createSession(boss, { classId: A.id, tool: 'base-ten-blocks', title: 'Trade' })).session;
+  assert.ok((await M.join(kid, { code: s.code })).ok);
   const chart = { ...CHART, x: 10, y: 10, s: 1 };
   const nine = Array.from({ length: 9 }, (_, i) => ROD(`h${i}`, 162 + 50 - 15, 60 + i * 2)), last = ROD('last', 40, 330);
-  assert.ok(M.saveArea(boss, s.id, kid.id, { v: 2, objects: [chart], pieces: [...nine, last] }).ok);
-  const saved = () => JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id).state);
+  assert.ok((await M.saveArea(boss, s.id, kid.id, { v: 2, objects: [chart], pieces: [...nine, last] })).ok);
+  const saved = async () => JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id)).state);
   const { ctx, page, errors, cdp } = await open(kid, `#live/${s.id}`, PHONE());
   const mine = '.rm-area.mine';
   await page.waitForSelector(`${mine} .mp-piece[data-pid="last"]`); await page.waitForTimeout(400);
   await drag(page, cdp, await centerOf(page, `${mine} .mp-piece[data-pid="last"]`), await colCenter(page, 1, mine));
   await page.waitForTimeout(1100);
-  const st = saved(), flats = st.pieces.filter(p => p.kind === 'flat');
+  const st = await saved(), flats = st.pieces.filter(p => p.kind === 'flat');
   assert.equal(flats.length, 1, 'one flat saved'); assert.equal(st.pieces.filter(p => p.kind === 'rod').length, 0);
   assert.equal(st.pieces.reduce((n, p) => n + p.value, 0), 100, 'the same total');
   const c = await columns(page, mine);
@@ -186,7 +186,7 @@ test('the live room: a student\'s trade in their square is saved for everyone, i
   await shot(page, 'pv-room-traded');
   assert.deepEqual(errors, []);
   await ctx.close();
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });
 
 test('iPhone 13 (touch), default zoom: one rod dragged into Tens, then nine taps of Rod: all ten inside Tens; a Unit tap is not forced there', async t => {

@@ -16,7 +16,10 @@ import path from 'node:path';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const {
+  q,
+  qa
+} = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
@@ -36,15 +39,15 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
-const boss = createUser({ username: 'A7bBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Audit Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'A7bBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Audit Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 config.manipulativesUsers = [teacher.username.toLowerCase()];
-const cls = S.createClass(boss, oak.id, { name: 'Room K2 Rainbow Readers and Writers', grade: 'K', teacherId: teacher.id }).class;
-for (const n of ['Ada Audit', 'Ben Audit']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
-for (const slug of ['word-hunt', 'sum-racer', 'shape-hunt']) { const g = games.getGameBySlug(slug); if (g) GF.assignGame(teacher, cls.id, g.id, {}); }
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: 'Room K2 Rainbow Readers and Writers', grade: 'K', teacherId: teacher.id })).class;
+for (const n of ['Ada Audit', 'Ben Audit']) { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }
+for (const slug of ['word-hunt', 'sum-racer', 'shape-hunt']) { const g = await games.getGameBySlug(slug); if (g) await GF.assignGame(teacher, cls.id, g.id, {}); }
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -57,7 +60,7 @@ test.after(async () => { CO.hooks.create = null; if (browser) await browser.clos
 
 async function pageFor(viewport, scheme = 'light', locale = 'en') {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: scheme, locale });
-  const c = cookieOf(teacher.id);
+  const c = await cookieOf(teacher.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }, { name: 'lang', value: locale, url: BASE }]);
   const page = await ctx.newPage();
   const errors = [];
@@ -119,7 +122,7 @@ test('6b. "Sees: <page>" is never cut at 390, with the whole name as its title a
   t.after(() => { config.companionTools = toolsWas; });
   for (const [vp, tag] of VIEWS) {
     for (const [scheme, locale] of [['light', 'en'], ['dark', 'en'], ['light', 'he']]) {
-      CO.reset(teacher);
+      await CO.reset(teacher);
       const { ctx, page, errors } = await pageFor(vp, scheme, locale);
       await page.goto(`${BASE}/class/${cls.id}?view=assigned`);
       await page.click('#oc-bubble');
@@ -140,12 +143,12 @@ test('6b. "Sees: <page>" is never cut at 390, with the whole name as its title a
       await page.click('#oc-send');
       await page.waitForSelector('.oc-makeask [data-act="makeDo"]', { timeout: 20000 });
       await shot(page, `make-ask-${tag}-${scheme}-${locale}`);
-      assert.equal(q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id).n, 0, 'nothing saved before the tap');
+      assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id)).n, 0, 'nothing saved before the tap');
       if (locale === 'he') assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, 'no sideways scroll');
       await page.click('.oc-makeask [data-act="makeNo"]');
       await page.waitForFunction(() => !document.querySelector('.oc-makeask [data-act="makeDo"]'), null, { timeout: 10000 });
-      assert.equal(q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id).n, 0, 'Not now: nothing');
+      assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id)).n, 0, 'Not now: nothing');
       CO.hooks.create = null;
       await C.allSettled();
       assert.deepEqual(errors, []);
@@ -155,10 +158,10 @@ test('6b. "Sees: <page>" is never cut at 390, with the whole name as its title a
 });
 
 test('a lesson plan waits for Make it at 1280 and 390 (light and dark): nothing saved before the tap; Make it saves it and its card opens it', { skip }, async () => {
-  const plans = () => q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", teacher.id).n;
+  const plans = async () => (await qa.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", teacher.id)).n;
   for (const [vp, tag] of [[{ width: 1280, height: 800 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
     for (const scheme of ['light', 'dark']) {
-      CO.reset(teacher);
+      await CO.reset(teacher);
       const { ctx, page, errors } = await pageFor(vp, scheme);
       await page.goto(`${BASE}/class/${cls.id}?view=assigned`);
       await page.click('#oc-bubble');
@@ -168,17 +171,17 @@ test('a lesson plan waits for Make it at 1280 and 390 (light and dark): nothing 
         if (after) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Tap Make it to save the lesson plan.' }] };
         return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_l', name: 'makeLesson', input: { topic: 'telling time', grade: 'K' } }] };
       };
-      const had = plans();
+      const had = await plans();
       await page.fill('#oc-in', 'Make a lesson plan on telling time');
       await page.click('#oc-send');
       await page.waitForSelector('.oc-makeask[data-make="lesson"] [data-act="makeDo"]', { timeout: 30000 });
       await shot(page, `make-lesson-ask-${tag}-${scheme}`);
-      assert.equal(plans(), had, 'nothing saved before the tap');
+      assert.equal(await plans(), had, 'nothing saved before the tap');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, 'no sideways scroll');
       await page.click('.oc-makeask[data-make="lesson"] [data-act="makeDo"]');
       await page.waitForSelector('[data-oc-made]', { timeout: 20000 });
       await shot(page, `make-lesson-made-${tag}-${scheme}`);
-      assert.equal(plans(), had + 1, 'saved on Make it');
+      assert.equal(await plans(), had + 1, 'saved on Make it');
       assert.match(await page.$eval('[data-oc-made]', a => a.getAttribute('href')), /^\/teach\/lessons\//);
       CO.hooks.create = null;
       await C.allSettled();

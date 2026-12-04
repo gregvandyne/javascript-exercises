@@ -5,16 +5,16 @@
 // Learn game, not only Time Master. Find on Oomba (the class's Lessons tab) lists Time Master to assign.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reset, call, publish, official, teacher, teacher2, games, cls, mia, leo, zed, q } from './_live.js';
+import { reset, call, publish, official, teacher, teacher2, games, cls, mia, leo, zed, q, qa } from './_live.js';
 import * as L from '../../server/services/lessons.js';
 import * as gameSets from '../../server/services/game-sets.js';
 import { alsoPlayed } from '../../server/services/also-played.js';
 import * as P from '../../server/services/progress.js';
 import { timeMasterLevels, progOf } from '../../server/services/time-master-levels.js';
 
-const tm = () => {
-  const g = games.getGameBySlug('time-master') || publish(official, '<!doctype html><title>t</title><p>tm</p>', { source: 'seed', slug: 'time-master', title: 'Time Master' });
-  q.run("UPDATE games SET shelf='learn' WHERE id=?", g.id);
+const tm = async () => {
+  const g = (await games.getGameBySlug('time-master')) || (await publish(official, '<!doctype html><title>t</title><p>tm</p>', { source: 'seed', slug: 'time-master', title: 'Time Master' }));
+  await qa.run("UPDATE games SET shelf='learn' WHERE id=?", g.id);
   return games.getGame(g.id);
 };
 const play = (g, user, via) => call(`/api/games/${g.id}/play`, { method: 'POST', body: via === undefined ? {} : { via }, user });
@@ -22,12 +22,12 @@ const score = (g, user, s, label) => call(`/api/games/${g.id}/score`, { method: 
 
 test('assigned: started at the first settled problem, done with its score at the last, no end screen', async () => {
   reset();
-  const g = tm();
-  const set = gameSets.save(g.id, teacher.id, [{ b: '35', p: ['l1'], n: 4, s: 0 }], null, 'time-master', { title: 'Clocks, week 3' });
+  const g = await tm();
+  const set = await gameSets.save(g.id, teacher.id, [{ b: '35', p: ['l1'], n: 4, s: 0 }], null, 'time-master', { title: 'Clocks, week 3' });
   const r = await call('/api/teach/assign-game', { method: 'POST', body: { gameId: g.id, classId: cls.id, opts: `chapter=${set.id}&lock=1` }, user: teacher });
   assert.equal(r.status, 200, r.text);
-  const cl = L.classLessons(cls.id).find(x => x.title === 'Clocks, week 3');
-  const step = L.steps(cl.lesson_id)[0];
+  const cl = (await L.classLessons(cls.id)).find(x => x.title === 'Clocks, week 3');
+  const step = (await L.steps(cl.lesson_id))[0];
   // opened from the step: a play recorded as the lesson's (public/js/play.js sends via 'lesson')
   assert.equal((await play(g, mia, 'lesson')).status, 200);
   const send = body => call(`/api/progress/${cl.id}/${step.id}/game`, { method: 'POST', body, user: mia });
@@ -43,11 +43,11 @@ test('assigned: started at the first settled problem, done with its score at the
 
 test('assigned Plan Ahead: progress after each of its 10 problems, done with its score at the last', async () => {
   reset();
-  const g = tm();
-  const set = gameSets.save(g.id, teacher.id, [{ b: '35', p: ['l6'], n: 0, s: 0 }], null, 'time-master', { title: 'Plan ahead, week 5' });
+  const g = await tm();
+  const set = await gameSets.save(g.id, teacher.id, [{ b: '35', p: ['l6'], n: 0, s: 0 }], null, 'time-master', { title: 'Plan ahead, week 5' });
   assert.equal((await call('/api/teach/assign-game', { method: 'POST', body: { gameId: g.id, classId: cls.id, opts: `chapter=${set.id}&lock=1` }, user: teacher })).status, 200);
-  const cl = L.classLessons(cls.id).find(x => x.title === 'Plan ahead, week 5');
-  const step = L.steps(cl.lesson_id)[0];
+  const cl = (await L.classLessons(cls.id)).find(x => x.title === 'Plan ahead, week 5');
+  const step = (await L.steps(cl.lesson_id))[0];
   const send = body => call(`/api/progress/${cl.id}/${step.id}/game`, { method: 'POST', body, user: mia });
   assert.equal((await send({ event: 'progress', done: 1, total: 10, score: 1 })).status, 200);
   let lp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
@@ -59,11 +59,11 @@ test('assigned Plan Ahead: progress after each of its 10 problems, done with its
 
 test('Also played: a Learn game played on the student\'s own shows on the class Progress page and the student\'s page, staff only', async () => {
   reset();
-  const g = tm();
-  const other = publish(official, '<!doctype html><title>t</title><p>x</p>', { source: 'seed', slug: 'sum-spotter', title: 'Sum Spotter' });
-  q.run("UPDATE games SET shelf='learn' WHERE id=?", other.id);
-  const arcade = publish(official, '<!doctype html><title>t</title><p>x</p>', { source: 'seed', slug: 'brick-drop', title: 'Brick Drop' });
-  q.run("UPDATE games SET shelf='play' WHERE id=?", arcade.id);
+  const g = await tm();
+  const other = await publish(official, '<!doctype html><title>t</title><p>x</p>', { source: 'seed', slug: 'sum-spotter', title: 'Sum Spotter' });
+  await qa.run("UPDATE games SET shelf='learn' WHERE id=?", other.id);
+  const arcade = await publish(official, '<!doctype html><title>t</title><p>x</p>', { source: 'seed', slug: 'brick-drop', title: 'Brick Drop' });
+  await qa.run("UPDATE games SET shelf='play' WHERE id=?", arcade.id);
   // Mia plays Time Master on her own three times and finishes a part (gameOver: her own best, with its "8/8")
   for (let i = 0; i < 3; i++) assert.equal((await play(g, mia)).status, 200);
   assert.equal((await score(g, mia, 8, '8/8')).status, 200);
@@ -72,8 +72,8 @@ test('Also played: a Learn game played on the student\'s own shows on the class 
   await play(g, leo, 'course');          // from a course step: not on his own
   await play(g, zed);                    // another class's student
   // a play from before Mia joined the class does not count
-  const joined = q.get('SELECT joined_at FROM class_members WHERE class_id=? AND user_id=?', cls.id, mia.id).joined_at;
-  q.run("INSERT INTO plays(id, game_id, user_id, started_at, via) VALUES ('old-play', ?, ?, ?, '')", g.id, mia.id, joined - 86400e3);
+  const joined = (await qa.get('SELECT joined_at FROM class_members WHERE class_id=? AND user_id=?', cls.id, mia.id)).joined_at;
+  await qa.run("INSERT INTO plays(id, game_id, user_id, started_at, via) VALUES ('old-play', ?, ?, ?, '')", g.id, mia.id, joined - 86400e3);
   const map = await alsoPlayed(cls.id);
   const mine = map.get(mia.id);
   assert.deepEqual(mine.map(x => x.slug).sort(), ['sum-spotter', 'time-master']);
@@ -109,7 +109,7 @@ test('Also played: a Learn game played on the student\'s own shows on the class 
 
 test('Find on Oomba (the class\'s Lessons tab) lists Time Master, ready to assign', async () => {
   reset();
-  tm();
+  await tm();
   const r = await call(`/class/${cls.id}?tab=lessons&view=oomba`, { user: teacher });
   assert.equal(r.status, 200);
   assert.match(r.text, /href="\/g\/time-master"/);
@@ -119,11 +119,11 @@ test('Find on Oomba (the class\'s Lessons tab) lists Time Master, ready to assig
 
 test('assigned Time Master is a lesson column with its completion and score out of the set, and counts in Work done and the Score; free play never does', async () => {
   reset();
-  const g = tm();
-  const set = gameSets.save(g.id, teacher.id, [{ b: 'k2', p: ['k1'], n: 4, s: 0 }], null, 'time-master', { title: 'O\'clock, week 1' });
+  const g = await tm();
+  const set = await gameSets.save(g.id, teacher.id, [{ b: 'k2', p: ['k1'], n: 4, s: 0 }], null, 'time-master', { title: 'O\'clock, week 1' });
   assert.equal((await call('/api/teach/assign-game', { method: 'POST', body: { gameId: g.id, classId: cls.id, opts: `chapter=${set.id}&lock=1` }, user: teacher })).status, 200);
-  const cl = L.classLessons(cls.id).find(x => x.title === 'O\'clock, week 1');
-  const step = L.steps(cl.lesson_id)[0];
+  const cl = (await L.classLessons(cls.id)).find(x => x.title === 'O\'clock, week 1');
+  const step = (await L.steps(cl.lesson_id))[0];
   const send = (who, body) => call(`/api/progress/${cl.id}/${step.id}/game`, { method: 'POST', body, user: who });
   const row = async who => (await P.classProgress(cls.id)).students.find(p => p.id === who.id);
   const cell = async who => (await row(who)).cells[(await P.classProgress(cls.id)).lessons.findIndex(x => x.id === cl.id)];
@@ -150,7 +150,7 @@ test('assigned Time Master is a lesson column with its completion and score out 
 
 test('the student\'s page: under Time Master\'s "Also played", the levels the student reached with their stars, by band, from the game\'s own save; staff of the class only', async () => {
   reset();
-  const g = tm();
+  const g = await tm();
   await play(g, mia);
   const save = { band: 'k2', prog: {
     'k2.k1': { best: 24, max: 24, right: 8 }, 'k2.k2': { best: 18, max: 24, right: 7 }, '35.l6': { best: 30, max: 30, right: 10 },
@@ -158,7 +158,7 @@ test('the student\'s page: under Time Master\'s "Also played", the levels the st
     'k2.k3': { best: 99, max: 24 },         // more than it could hold: not shown
     'k2.zz': { best: 3, max: 3 }, 'xx.k1': { best: 3, max: 3 }, 'k2.k4': '<b>', // unknown or broken: not shown
   } };
-  q.run('INSERT OR REPLACE INTO saves(game_id, user_id, data, updated_at) VALUES (?,?,?,?)', g.id, mia.id, JSON.stringify({ 'time-master-v1': JSON.stringify(save) }), Date.now());
+  await qa.run('INSERT OR REPLACE INTO saves(game_id, user_id, data, updated_at) VALUES (?,?,?,?)', g.id, mia.id, JSON.stringify({ 'time-master-v1': JSON.stringify(save) }), Date.now());
   const lv = await timeMasterLevels(g.id, mia.id, 'en');
   assert.deepEqual(lv.map(b => [b.band, b.name, b.levels.map(l => [l.id, l.name, l.stars, `${l.best}/${l.max}`])]), [
     ['k2', 'Grades K to 2', [['k1', "O'clock", 3, '24/24'], ['k2', 'Half past', 2, '18/24']]],

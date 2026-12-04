@@ -33,16 +33,16 @@ if (secretSource !== 'env' && config.env === 'production') {
 const app = createApp();
 // Builds the last process left unfinished (a deploy hands them off; a crash leaves them running) are carried on or
 // stopped before any request arrives (runner.js: single instance only).
-try { recover(); } catch (e) { log('error', 'builder recovery failed', { error: e.message }); }
+try { await recover(); } catch (e) { log('error', 'builder recovery failed', { error: e.message }); }
 // The manipulatives' AI drafts the same way (services/manip-drafts.js: run again once if recent, else ended).
 try { await manipDrafts.recover(); } catch (e) { log('error', 'manipulatives draft recovery failed', { error: e.message }); }
 // Oomba's chat turns the same way (services/oomba-chat.js; its surfaces, like services/figures-chat.js, are loaded above).
-try { oombaChat.recover(); } catch (e) { log('error', 'oomba chat recovery failed', { error: e.message }); }
+try { await oombaChat.recover(); } catch (e) { log('error', 'oomba chat recovery failed', { error: e.message }); }
 // Oomba's background jobs (services/oomba-jobs.js): a running job goes back to the queue once, then the queue starts.
-try { oombaJobs.recover(); } catch (e) { log('error', 'oomba jobs recovery failed', { error: e.message }); }
+try { await oombaJobs.recover(); } catch (e) { log('error', 'oomba jobs recovery failed', { error: e.message }); }
 // Hub aides stay at the class's school (services/homeroom-aides.js): one who is not staff of it is suspended (kept for
 // the teacher to see and remove, never deleted), every startup; the count is logged.
-try { const n = (await import('./services/homeroom-aides.js')).suspendCrossSchool(); log('info', `hub.aides.crossSchoolSuspended n=${n}`, { n }); }
+try { const n = await (await import('./services/homeroom-aides.js')).suspendCrossSchool(); log('info', `hub.aides.crossSchoolSuspended n=${n}`, { n }); }
 catch (e) { log('error', 'hub aides check failed', { error: e.message }); }
 const server = app.listen(config.port, () => {
   log('info', 'listening', {
@@ -95,7 +95,7 @@ const shutdown = makeShutdown({
   server, graceMs: config.shutdownGraceMs, busy: () => busyCount() + manipDrafts.busy() + oombaChat.busy() + oombaJobs.busy(), drain, handOff: async () => (await handOff()) + (await manipDrafts.handOff()) + (await oombaChat.handOff()), log,
   // Open live mic sockets are closed first (their pages upload the clip instead), so they never hold server.close().
   // Live sessions are saved, and their devices told to come back (bye restart), before their sockets close.
-  stop: () => { drainLive(); classLive.drainLive(); if (storyLoop) storyLoop.stop(); stopJobs(); stopSweeper(); stopHostCheck(); },
+  stop: async () => { drainLive(); const live = classLive.drainLive(); if (storyLoop) storyLoop.stop(); stopJobs(); stopSweeper(); stopHostCheck(); await live; },
   close: () => { closeBrowser(); db.close(); },
 });
 process.on('SIGTERM', () => shutdown('SIGTERM'));

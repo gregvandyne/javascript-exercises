@@ -44,7 +44,7 @@ export async function studentReport(classId, userId, t = now()) {
   // Standards: how many this student meets, is developing or has practiced, per framework with any evidence.
   const standards = [];
   const count = (fw, levels) => { const n = { fw, meets: 0, developing: 0, practiced: 0 }; for (const l of levels) if (l in n) n[l]++; if (n.meets + n.developing + n.practiced) standards.push(n); };
-  count('csta', STD.classStandards(classId).rows.map(r => { const x = r.by.get(userId); return !x ? 'none' : x.meets ? 'meets' : x.checked || x.applied ? 'developing' : x.practiced ? 'practiced' : 'none'; }));
+  count('csta', (await STD.classStandards(classId)).rows.map(r => { const x = r.by.get(userId); return !x ? 'none' : x.meets ? 'meets' : x.checked || x.applied ? 'developing' : x.practiced ? 'practiced' : 'none'; }));
   for (const fw of FW.IDS.filter(FW.isCcss)) count(fw, (await CC.classView(classId, fw)).rows.map(r => (r.by.get(userId) || { level: 'none' }).level));
   return {
     student: p, lessons: gb.lessons.map((cl, i) => ({ cl, cell: p.cells[i] })),

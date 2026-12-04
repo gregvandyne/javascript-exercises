@@ -26,18 +26,18 @@ test.before(async () => { server = createApp().listen(0); server.keepAliveTimeou
 test.after(async () => { server.close(); await fake.close(); });
 test.beforeEach(() => { config.stripeApiKey = 'rk_test_fake'; resetLimits(); });
 
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function get(u, path) {
-  const r = await fetch(base + path, { headers: u ? { cookie: cookieFor(u.id) } : {}, redirect: 'manual' });
+  const r = await fetch(base + path, { headers: u ? { cookie: await cookieFor(u.id) } : {}, redirect: 'manual' });
   return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') };
 }
 let n = 0;
-const grownup = () => { const u = auth.createUser({ username: `AcctMum${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); F.ensureFamily(u); return auth.getUser(u.id); };
+const grownup = async () => { const u = await auth.createUser({ username: `AcctMum${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(u); return await auth.getUser(u.id); };
 // (Both pages also have the small "Signed in as … Not you? Sign out" line under the heading.)
 const PANELS = ['id="language"', 'id="password"', 'id="signout"', 'data-api="/api/me/password"', 'data-api="/api/auth/logout-everywhere"'];
 
 test('/family/account has Language, Password, Sign out and Sign out everywhere; /family has none of them', async () => {
-  const g = grownup();
+  const g = await grownup();
   const acct = await get(g, '/family/account');
   assert.equal(acct.status, 200);
   for (const p of PANELS) assert.ok(acct.text.includes(p), `account page: ${p}`);
@@ -53,15 +53,15 @@ test('/family/account has Language, Password, Sign out and Sign out everywhere; 
 });
 
 test('the fence: kids, students, teachers, school admins and the platform admin get a 404; signed out (or a guest) -> the grown-up sign-in', async () => {
-  const boss = auth.createUser({ username: 'AcctBoss', password: 'boss-password-1', role: 'admin' });
-  const s = SC.createSchool(boss, { name: 'Acct School' }).school;
-  const head = SC.createSchoolAccount(boss, s.id, { rosterName: 'Head', role: 'admin' }).user;
-  const teach = SC.createSchoolAccount(head, s.id, { rosterName: 'Teach', role: 'teacher' }).user;
-  const pupil = SC.createSchoolAccount(head, s.id, { rosterName: 'Pupil' }).user;
-  const kid = auth.createUser({ username: 'AcctKid', password: 'rainbow-77' });
+  const boss = await auth.createUser({ username: 'AcctBoss', password: 'boss-password-1', role: 'admin' });
+  const s = (await SC.createSchool(boss, { name: 'Acct School' })).school;
+  const head = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Head', role: 'admin' })).user;
+  const teach = (await SC.createSchoolAccount(head, s.id, { rosterName: 'Teach', role: 'teacher' })).user;
+  const pupil = (await SC.createSchoolAccount(head, s.id, { rosterName: 'Pupil' })).user;
+  const kid = await auth.createUser({ username: 'AcctKid', password: 'rainbow-77' });
   for (const u of [kid, pupil, teach, head, boss]) assert.equal((await get(u, '/family/account')).status, 404, u.username);
   // Like /family: a guest counts as signed out (one tap on Play makes a guest), so both go to the grown-up sign-in.
-  for (const u of [null, auth.createGuest()]) {
+  for (const u of [null, await auth.createGuest()]) {
     const out = await get(u, '/family/account');
     assert.equal(out.status, 302);
     assert.equal(out.location, '/login?next=%2Ffamily%2Faccount');
@@ -72,7 +72,7 @@ test('the fence: kids, students, teachers, school admins and the platform admin 
 });
 
 test('families off: /family/account stays (Language, Password, Sign out); /family is the small "off" page linking to it', async () => {
-  const g = grownup();
+  const g = await grownup();
   config.stripeApiKey = '';
   const acct = await get(g, '/family/account');
   assert.equal(acct.status, 200);
@@ -84,7 +84,7 @@ test('families off: /family/account stays (Language, Password, Sign out); /famil
   for (const p of PANELS) assert.ok(!fam.text.includes(p), `off page: no copy of ${p}`);
   assert.match(fam.text, /\/js\/family\.js/);
   // Still a 404 for everyone else, and the other family pages stay off.
-  assert.equal((await get(auth.createUser({ username: 'AcctKid2', password: 'rainbow-77' }), '/family/account')).status, 404);
+  assert.equal((await get(await auth.createUser({ username: 'AcctKid2', password: 'rainbow-77' }), '/family/account')).status, 404);
   assert.equal((await get(g, '/family/link')).status, 404);
 });
 

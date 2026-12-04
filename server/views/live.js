@@ -55,7 +55,7 @@ const messageBox = (t, idp) => html`<form class="lv-msg" id="${idp}" novalidate>
   </form>`;
 const sayText = t => ({ sent: rawT(t)('live.say.sent'), blocked: rawT(t)('live.say.blocked'), wait: rawT(t)('live.say.wait') });
 /** AI voices (server/routes/tts.js): the locales on now, for the pages that read questions aloud; {} when off. */
-const ttsPart = () => { const langs = ttsOnLocales(); return langs.length ? { tts: { langs } } : {}; };
+const ttsPart = async () => { const langs = await ttsOnLocales(); return langs.length ? { tts: { langs } } : {}; };
 const TTS_COMPANY = 'OpenAI';   // a company name, never translated
 const bonusList = t => BONUS_REASONS.map(id => t(`live.bonus.reason.${id}`));
 /** Labels for every game setting and its values (the settings dialog and the landing). */
@@ -181,7 +181,7 @@ export function joinBody(req, { googleOn = false, bad = false, nicks = [] } = {}
 }
 
 /** /live/play/:sid: the player's page. The seat token is in sessionStorage['lv:'+sid] (from /join). */
-export function playBody(req, { sid, title, nicks, open = true } = {}) {
+export async function playBody(req, { sid, title, nicks, open = true } = {}) {
   const t = req.t;
   return html`<div class="lv lv-play" data-lv-page="play" data-sid="${sid}">
   <header class="lv-bar">
@@ -223,7 +223,7 @@ export function playBody(req, { sid, title, nicks, open = true } = {}) {
     </form>
   </dialog>
   ${shapesSprite()}
-  ${jsonData('lv-play-data', { ...ttsPart(), sid, title, open, nicks, msgs: msgs(t, 'live.play', PLAY_CODES), phases: phaseText(t), emotes: EMOTES, thanks: rawT(t)('live.play.reportThanks'), mine: rawT(t)('live.play.mine'), myScore: rawT(t)('live.play.myScore'), late: rawT(t)('live.play.late'), watchHint: rawT(t)('live.play.watchHint'), kit: KIT(),
+  ${jsonData('lv-play-data', { ...(await ttsPart()), sid, title, open, nicks, msgs: msgs(t, 'live.play', PLAY_CODES), phases: phaseText(t), emotes: EMOTES, thanks: rawT(t)('live.play.reportThanks'), mine: rawT(t)('live.play.mine'), myScore: rawT(t)('live.play.myScore'), late: rawT(t)('live.play.late'), watchHint: rawT(t)('live.play.watchHint'), kit: KIT(),
     presets: presetsFor(t), bonus: bonusList(t),
     text: { team: rawT(t)('live.play.team'), you: rawT(t)('live.team.you'), moved: rawT(t)('live.play.moved'), rank: rawT(t)('live.team.rank'), full: rawT(t)('live.team.full'), locked: rawT(t)('live.team.locked'), size: rawT(t)('live.team.size'), toastSeat: rawT(t)('live.bonus.toastSeat'), toastTeam: rawT(t)('live.bonus.toastTeam'), read: rawT(t)('live.play.read'), readAgain: rawT(t)('live.play.readAgain'), eyes: rawT(t)('live.play.eyes'), again: rawT(t)('live.play.again'), perPlayer: rawT(t)('live.team.perPlayer') } })}
 </div>`;
@@ -231,7 +231,10 @@ export function playBody(req, { sid, title, nicks, open = true } = {}) {
 const phaseText = t => ({ lobby: t('live.play.waiting'), loading: t('live.play.loading'), countdown: t('live.play.countdown'), playing: '', paused: t('live.play.paused'), between: t('live.play.between'), ended: t('live.play.ended') });
 
 /** /live/host/:sid: the projector page. Code, QR, address, roster, controls, the game's host view. */
-export function hostBody(req, { s, origin, token, nicks, classSignIn, teamsOn = false, hasLast = false, ctl = null, gcAnnounce = '', inHr = false, hrCode = false, hrLayer = false }) {
+export async function hostBody(
+  req,
+  { s, origin, token, nicks, classSignIn, teamsOn = false, hasLast = false, ctl = null, gcAnnounce = '', inHr = false, hrCode = false, hrLayer = false }
+) {
   const t = req.t;
   // part 4: the controller on this page ({ role, tier, cohosts: the feature is on for this room })
   const me = ctl || { role: 'host', tier: 'full', cohosts: false };
@@ -359,7 +362,7 @@ export function hostBody(req, { s, origin, token, nicks, classSignIn, teamsOn = 
   <p class="notice warn" id="lv-reports" hidden role="status">${t('live.host.reports')}</p>
   ${shapesSprite()}
   ${jsonData('lv-host-data', {
-    ...ttsPart(), sid: s.id, tok: token, code: s.code, joinUrl, audience: s.audience, nameMode: s.nameMode, mode: s.mode, title: s.title, max: s.settings.maxPlayers, nicks,
+    ...(await ttsPart()), sid: s.id, tok: token, code: s.code, joinUrl, audience: s.audience, nameMode: s.nameMode, mode: s.mode, title: s.title, max: s.settings.maxPlayers, nicks,
     actions: HOST_ACTIONS, results: `/live/results/${s.id}`, kit: KIT(),
     quiz: !!s.quiz, teamsOn, hasLast, presets, say: sayText(t), bonus: bonusList(t), settings: st, quizOnly: QUIZ_ONLY, dashUrl, podiumHoldMs: 6000,
     ctl: { role: me.role, tier: me.tier, cohosts: !!me.cohosts }, ...(me.cohosts || me.role === 'cohost' ? { cohost: cohostText(t) } : {}),

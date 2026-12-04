@@ -94,18 +94,18 @@ export const GAME_TOKEN_SEC = 2 * 3600;
  *  and not hidden? Every official game is on the list (a coverage test fails otherwise); one missing from it gets no
  *  token until it is registered. Also a game the admin switched on (services/tts-games.js: made by a teacher, staff
  *  or the admin, published, not hidden; never a draft or a preview). */
-export const listedGame = g => !!g && lines.TTS_GAMES.has(g.slug) && isOfficial(g) && g.status === 'published' && !!g.published_version_id && !g.hidden_reason;
+export const listedGame = async g => !!g && lines.TTS_GAMES.has(g.slug) && (await isOfficial(g)) && g.status === 'published' && !!g.published_version_id && !g.hidden_reason;
 /** A game made in the Builder whose fixed lines may be read (services/tts-built.js): published, not hidden, its
  *  published version passed by the safety scanner. Never an official game, a draft or a preview. */
-export const builtGame = async g => !listedGame(g) && (await BG.allowed(g));
-export const gameAllowed = async g => listedGame(g) || (await TG.allowed(g)) || (await builtGame(g));
+export const builtGame = async g => !(await listedGame(g)) && (await BG.allowed(g));
+export const gameAllowed = async g => (await listedGame(g)) || (await TG.allowed(g)) || (await builtGame(g));
 /**
  * The play page's tts data for a game, or null (TTS off, no locale on, a game that may not use AI voices, nobody signed
  * in, a guest included). -> { tok, langs } where tok is bound to the user and the game for 2 hours.
  */
 export async function playData(user, game) {
   if (!user || !tts.ttsEnabled() || !(await gameAllowed(game))) return null;
-  const langs = tts.onLocales();
+  const langs = await tts.onLocales();
   if (!langs.length) return null;
   return { tok: signToken({ k: 'tts', g: game.id, u: user.id }, GAME_TOKEN_SEC), langs };
 }
@@ -113,7 +113,7 @@ export async function playData(user, game) {
  *  shows; a Builder game's frame gets it only for the published version (the one its lines come from). */
 export const frameData = async (user, game, versionId = null) => {
   const d = await playData(user, game);
-  if (!d || (versionId && !listedGame(game) && versionId !== game.published_version_id)) return null;
+  if (!d || (versionId && !(await listedGame(game)) && versionId !== game.published_version_id)) return null;
   return { langs: d.langs };
 };
 
@@ -135,18 +135,18 @@ async function resolve(req, b) {
   if (b.ctx === 'game') {
     const tok = readToken(typeof b.tok === 'string' ? b.tok : '');
     if (!tok || tok.k !== 'tts' || !tok.u || !req.user || req.user.id !== tok.u) return { error: [403, 'token'] };
-    const g = games.getGame(tok.g);
-    if (!(await gameAllowed(g)) || !games.canView(req.user, g)) return { error: [404, 'off'] };
+    const g = await games.getGame(tok.g);
+    if (!(await gameAllowed(g)) || !(await games.canView(req.user, g))) return { error: [404, 'off'] };
     if (typeof b.text !== 'string') return { error: [422, 'long'] };
     const locale = V.ttsLocale(b.lang);
-    if (!locale || !tts.localeOn(locale)) return { error: [404, 'off'] };
+    if (!locale || !(await tts.localeOn(locale))) return { error: [404, 'off'] };
     // Only the game's own words (never what a player typed), with the line's own role.
-    if (listedGame(g)) {
+    if (await listedGame(g)) {
       // Flashcards: a card named by reference (services/tts-flashcards.js): the server reads that card's words, only from
       // a ready-made set or a grown-up's saved set, with its phonics notes left out; the page's words must be the same
       // (a set changed since, or a draft, is refused). Never the page's text.
       if (b.card !== undefined && g.slug === FC.SLUG) {
-        const text = FC.cardText(g, b.card);
+        const text = await FC.cardText(g, b.card);
         if (!text || !FC.same(b.text, text)) return { error: [422, 'filtered'] };
         // A ready-made set's words are English (ours), read with the English voice whatever the page's language.
         return { text, locale: b.card.lib !== undefined ? 'en' : locale, role: 'narrator', rate: V.rateBucket(b.rate) };
@@ -157,7 +157,7 @@ async function resolve(req, b) {
     }
     // A game the admin switched on: words from its published version's own source only.
     if (await TG.allowed(g)) {
-      const text = TG.allowedText(g, b.text) || lines.kitLine(locale, b.text);
+      const text = (await TG.allowedText(g, b.text)) || lines.kitLine(locale, b.text);
       if (!text) return { error: [422, 'filtered'] };
       return { text, locale, role: V.ROLES.includes(b.role) ? b.role : 'narrator', rate: V.rateBucket(b.rate) };
     }
@@ -172,7 +172,7 @@ async function resolve(req, b) {
     const tok = readToken(typeof b.tok === 'string' ? b.tok : '');
     if (!s || !tok || tok.s !== s.id || s.phase === 'ended') return { error: [404, 'off'] };
     if (tok.u && (!req.user || req.user.id !== tok.u)) return { error: [403, 'token'] };
-    const ok = tok.r === 'p' ? !!LS.seatFor(s, tok) : LS.controllerFor(s, tok, req.user).ok;
+    const ok = tok.r === 'p' ? !!LS.seatFor(s, tok) : (await LS.controllerFor(s, tok, req.user)).ok;
     if (!ok) return { error: [403, 'token'] };
     if (s.settings && s.settings.voices === 'device') return { error: [404, 'off'] };
     const cur = s.qz && s.qz.cur;
@@ -186,21 +186,21 @@ async function resolve(req, b) {
     const c = COURSES.getCourse(String(b.course || ''));
     const step = c && COURSES.stepFor(req.user, c, String(b.step || ''));
     if (!step) return { error: [404, 'off'] };
-    const st = COURSES.stateOf(req.user, c, step.key);
-    const preview = req.user.role === 'admin' || isStaff(req.user);
+    const st = await COURSES.stateOf(req.user, c, step.key);
+    const preview = req.user.role === 'admin' || (await isStaff(req.user));
     if (!preview && !(st && st.open)) return { error: [404, 'off'] };
-    const slide = Number.isInteger(b.i) ? (COURSES.slidesFor(req.user, c, step) || [])[b.i] : null;
+    const slide = Number.isInteger(b.i) ? ((await COURSES.slidesFor(req.user, c, step)) || [])[b.i] : null;
     if (!slide) return { error: [404, 'off'] };
     const g = step.game && lines.GAMES[step.game.slug];
     // Lesson slides are English (the course content is English first): read with the English voice.
     return { text: sayOf(slide, step.band), locale: 'en', role: (g && g.role) || 'narrator', rate: 'normal' };
   }
   if (b.ctx === 'grammar') {
-    if (!mayOpenGrammarLab(req.user)) return { error: [404, 'off'] };
+    if (!(await mayOpenGrammarLab(req.user))) return { error: [404, 'off'] };
     const tp = typeof b.topic === 'string' ? GLAB.topic(b.topic) : null;
     if (!tp || !GLAB.readsAloud(tp)) return { error: [404, 'off'] };
     // a student who reaches only assigned work hears only those units' cards
-    const reach = reachOf(req.user);
+    const reach = await reachOf(req.user);
     if (!reach.all && !GLAB.unitsWith(tp.id).some(p => unitInReach(reach, p.id))) return { error: [404, 'off'] };
     // The question on screen, or its hint once it shows: this player's own run, in a unit of a band that reads aloud.
     // id: the question the page shows (a question that moved on reads nothing). The server reads it: never the page's
@@ -208,7 +208,7 @@ async function resolve(req, b) {
     if (b.part === 'question' || b.part === 'hint') {
       const p = typeof b.unit === 'string' ? GLAB.unitFor(b.unit, b.band) : null;
       if (!req.user || !p || !p.topics.includes(tp.id) || !GLAB.readsAloud(tp, p) || !unitInReach(reach, p.id)) return { error: [404, 'off'] };
-      const run = GLAB.currentRun(req.user, tp.id), on = run && GLAB.questionFor(tp, run);
+      const run = await GLAB.currentRun(req.user, tp.id), on = run && GLAB.questionFor(tp, run);
       if (!on || on.id !== b.id) return { error: [404, 'notNow'] };
       const text = b.part === 'hint' ? GLAB.hintSpoken(tp, run) : GLAB.questionSpoken(tp, run);
       if (!text) return { error: [404, 'notNow'] };
@@ -221,7 +221,7 @@ async function resolve(req, b) {
     // Only the item this student's own active run is serving now: the server regenerates it from the
     // run's template and seed (services/number-quest-placement.js currentSpoken); any text the page
     // sent is ignored, exactly as in ctx 'course'.
-    const text = NQP.currentSpoken(req.user, String(b.runId || ''));
+    const text = await NQP.currentSpoken(req.user, String(b.runId || ''));
     if (!text) return { error: [404, 'off'] };
     const g = lines.GAMES['fraction-factory'];
     // Placement is English (the course content is English first): read with the English voice, in
@@ -230,7 +230,7 @@ async function resolve(req, b) {
   }
   if (b.ctx === 'lesson') {
     if (!req.user || !config.liveHomework) return { error: [404, 'off'] };
-    const r = PROG.quizFor(req.user, String(b.clId || ''), String(b.stepId || ''));
+    const r = await PROG.quizFor(req.user, String(b.clId || ''), String(b.stepId || ''));
     if (!r.ok) return { error: [404, 'off'] };
     const it = Number.isInteger(b.i) ? r.items[b.i] : null;
     if (!it) return { error: [404, 'off'] };
@@ -272,7 +272,7 @@ router.post('/api/tts', async (req, res) => {
   if (!allow(`tts:${whoFor(req, b)}`, LIMITS.perMinute, 60e3)) return fail(res, 429, 'fast');
   const r = await resolve(req, b);
   if (r.error) return fail(res, r.error[0], r.error[1]);
-  if (!tts.localeOn(r.locale)) return fail(res, 404, 'off');
+  if (!(await tts.localeOn(r.locale))) return fail(res, 404, 'off');
   const why = tts.speakable(r.text, { user: req.user, ctx: b.ctx });
   if (why) return fail(res, 422, why);
   // check: true (BRB.aiVoiceCheck, through the play page): every check above passed, so this line would be read by the
@@ -312,14 +312,14 @@ const usd = n => '$' + (+n || 0).toFixed(2);
 const mb = b => (b / 1048576).toFixed(1) + ' MB';
 const ttsLocaleList = () => LOCALES.map(l => l.code);
 router.get('/admin/voices', async (req, res) => {
-  const on = tts.ttsEnabled(), s = V.load(), st = await tts.cacheStats(), use = await usage.todayUse(), b = aiBudget.status();
+  const on = tts.ttsEnabled(), s = await V.load(), st = await tts.cacheStats(), use = await usage.todayUse(), b = await aiBudget.status();
   const allowed = new Set(config.ttsLocales);
   const onNow = config.ttsLocales.filter(l => s.locales[l].on);
   // The game to warm: picked on the page (?warm=slug), Hero of Sunvale by default.
   const warmGame = lines.GAMES[req.query.warm] ? String(req.query.warm) : 'hero-of-sunvale', warmTitle = lines.GAMES[warmGame].title;
   let est = null; try { est = await lines.estimate([warmGame], onNow.length ? onNow : config.ttsLocales); delete est.list; } catch { est = null; }
   const locales = LOCALES.filter(l => ttsLocaleList().includes(l.code));
-  const games_ = await TG.list(), silent = TG.silentWhy();
+  const games_ = await TG.list(), silent = await TG.silentWhy();
   const body = html`
   <div class="pagehead"><h1>${ico('🔊', { size: 36 })} AI voices</h1></div>
   ${on ? '' : html`<section class="panel" role="status"><b>AI voices are off.</b> They need TTS_ENABLED=1 and a key (TTS_API_KEY, or STT_API_KEY when both providers are openai). Until then nothing here can play, and every page uses the device's own voice.</section>`}
@@ -371,7 +371,7 @@ router.get('/admin/voices', async (req, res) => {
     <p class="small" id="tv-warm-status" role="status"></p>
   </section>
   ${jsonData('page-data', { on, warmGame, warm: lines.status(), onLocales: onNow, allowed: config.ttsLocales })}`;
-  page(req, res, { title: 'AI voices', active: 'me', body, bodyClass: ADMIN_BODY, head: html`${raw(`${COMMUNITY_CSS}<link rel="stylesheet" href="/css/stats.css">`)}${ADMIN_CSS}`, scripts: ['/js/admin-voices.js', '/js/admin-ui.js'], back: '/admin', backLabel: 'Admin' });
+  await page(req, res, { title: 'AI voices', active: 'me', body, bodyClass: ADMIN_BODY, head: html`${raw(`${COMMUNITY_CSS}<link rel="stylesheet" href="/css/stats.css">`)}${ADMIN_CSS}`, scripts: ['/js/admin-voices.js', '/js/admin-ui.js'], back: '/admin', backLabel: 'Admin' });
 });
 
 router.post('/api/admin/tts/sample', async (req, res) => {
@@ -388,17 +388,17 @@ router.post('/api/admin/tts/sample', async (req, res) => {
     res.status(STATUS[e.code] || 503).json({ code: e.code, error: e.code === 'site' ? 'The daily characters or the AI budget are used up.' : e.code === 'busy' ? 'The voice service is busy. Try again.' : 'The voice service did not answer.' });
   }
 });
-router.post('/api/admin/tts/settings', (req, res) => {
-  const r = V.save(req.user.id, req.body || {});
+router.post('/api/admin/tts/settings', async (req, res) => {
+  const r = await V.save(req.user.id, req.body || {});
   if (!r.ok) return res.status(400).json({ error: r.error });
   res.json({ ok: true, settings: r.settings });
 });
 router.get('/api/admin/tts/warm', (req, res) => { res.set('Cache-Control', 'no-store'); res.json(lines.status()); });
-router.post('/api/admin/tts/warm', (req, res) => {
+router.post('/api/admin/tts/warm', async (req, res) => {
   const b = req.body || {};
   const gs = Array.isArray(b.games) && b.games.length ? b.games.map(String) : ['hero-of-sunvale'];
-  const ls = Array.isArray(b.locales) && b.locales.length ? b.locales.map(String) : V.onLocales();
-  const r = lines.start({ games: gs, locales: ls, by: req.user.id });
+  const ls = Array.isArray(b.locales) && b.locales.length ? b.locales.map(String) : await V.onLocales();
+  const r = await lines.start({ games: gs, locales: ls, by: req.user.id });
   if (!r.ok) return res.status(409).json({ error: r.error });
   res.json(r.status);
 });
@@ -407,12 +407,12 @@ router.post('/api/admin/tts/warm/stop', (req, res) => res.json(lines.stop()));
 router.get('/api/admin/tts/games', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (req.query.game == null) return res.json({ games: await TG.list() });
-  const g = TG.findGame(req.query.game);
+  const g = await TG.findGame(req.query.game);
   return g ? res.json({ game: await TG.info(g) }) : res.status(404).json({ error: 'No game with that name or link.' });
 });
 router.post('/api/admin/tts/games', async (req, res) => {
   const b = req.body || {};
   if (typeof b.on !== 'boolean') return res.status(400).json({ error: 'Say on or off.' });
-  const r = await TG.set(req.user, TG.findGame(b.game), b.on);
+  const r = await TG.set(req.user, await TG.findGame(b.game), b.on);
   return r.ok ? res.json(r) : res.status(r.status).json({ error: r.error });
 });

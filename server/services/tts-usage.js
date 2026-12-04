@@ -25,7 +25,7 @@ export function dailyCap(cfg = config) {
 /** Why no new audio may be made now: 'site' (the daily characters, or the free AI pool past POOL_STOP) or null. */
 export async function blocked(extraChars = 0) {
   if ((await charsToday()) + Math.max(0, +extraChars || 0) > dailyCap()) return 'site';
-  const b = aiBudget.status(undefined, 'free');
+  const b = await aiBudget.status(undefined, 'free');
   if (!b.ok || b.today >= b.daily * POOL_STOP || b.month >= b.monthly * POOL_STOP) return 'site';
   return null;
 }
@@ -52,7 +52,7 @@ export const usdFor = chars => (Math.max(0, +chars || 0) / 1000) * config.ttsUsd
 export async function record(chars, provider, day = today()) {
   const c = Math.max(0, Math.floor(+chars || 0));
   await qa.run('INSERT INTO tts_usage(day, calls, chars) VALUES (?,1,?) ON CONFLICT(day) DO UPDATE SET calls=calls+1, chars=chars+excluded.chars', day, c);
-  return aiBudget.recordSpend(`tts:${provider || 'unknown'}`, usdFor(c), 'free', day);
+  return await aiBudget.recordSpend(`tts:${provider || 'unknown'}`, usdFor(c), 'free', day);
 }
 export const hit = async (day = today()) => { await qa.run('INSERT INTO tts_usage(day, hits) VALUES (?,1) ON CONFLICT(day) DO UPDATE SET hits=hits+1', day); };
 export const fail = async (day = today()) => { await qa.run('INSERT INTO tts_usage(day, fails) VALUES (?,1) ON CONFLICT(day) DO UPDATE SET fails=fails+1', day); };

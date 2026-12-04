@@ -11,7 +11,7 @@
 import './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { call, publish, official, teacher, teacher2, kid, mum, mia, q, RL, config } from './_live.js';
+import { call, publish, official, teacher, teacher2, kid, mum, mia, q, RL, config, qa } from './_live.js';
 import * as A from '../../server/services/proof-ai.js';
 import { hooks as callHooks } from '../../server/services/ai-call.js';
 import { proofCore } from '../../server/services/proof-core.js';
@@ -19,7 +19,7 @@ import * as G from '../../server/services/game-sets.js';
 import * as TOOLS from './_tools-plan.js';
 
 const P = proofCore();
-const MH = q.get("SELECT id FROM games WHERE slug='mistake-hunt'") || publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
+const MH = (await qa.get("SELECT id FROM games WHERE slug='mistake-hunt'")) || (await publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' }));
 const X1 = "A volcano is an opening in Earth's crust. Hot melted rock, called magma, rises from deep underground. When magma reaches the surface, it is called lava. Some volcanoes erupt with a loud boom, while others ooze lava slowly.";
 const X2 = "Scientists who study volcanoes watch for small earthquakes. They look for changes in the ground, and they measure the gases. These clues help them warn people to leave their homes in time.";
 const answer = obj => ({ content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj) }], usage: { input_tokens: 10, output_tokens: 10 }, model: 'test' });
@@ -28,7 +28,7 @@ const fake = fn => { calls = []; A.hooks.create = async (params, opts) => { call
 const draft = (user, body) => call(`/api/games/${MH.id}/proof/draft`, { method: 'POST', body, user });
 const scan = (user, body) => call(`/api/games/${MH.id}/proof/scan`, { method: 'POST', body, user });
 const why = (user, body) => call(`/api/games/${MH.id}/proof/why`, { method: 'POST', body, user });
-test.beforeEach(() => { RL._reset(); q.run('DELETE FROM proof_ai_days'); q.run('DELETE FROM proof_ai_drafts'); logs = []; callHooks.log = (msg, line) => logs.push({ msg, line }); config.proofAiFreePerDay = 50; });
+test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM proof_ai_days'); await qa.run('DELETE FROM proof_ai_drafts'); logs = []; callHooks.log = (msg, line) => logs.push({ msg, line }); config.proofAiFreePerDay = 50; });
 test.after(() => { A.hooks.create = null; callHooks.log = null; TOOLS.plansOn(false); });
 
 test('passages: plain JSON, kept exactly, mistakes planted by proof-core, the text filter drops the rest', async () => {
@@ -80,7 +80,7 @@ test('passages: a failure, a timeout or bad JSON falls back calmly with its reas
   r = await draft(teacher, { topic: 'Owls', grade: 3 });
   assert.equal(r.json.ai, false); assert.equal(r.json.reason, 'filtered');
   // no model at all (no key, the budget resting): 'resting', and the day's count is not spent
-  A.hooks.create = null; config.proofAiFreePerDay = 1; q.run('DELETE FROM proof_ai_days'); const key = config.anthropicKey; config.anthropicKey = '';
+  A.hooks.create = null; config.proofAiFreePerDay = 1; await qa.run('DELETE FROM proof_ai_days'); const key = config.anthropicKey; config.anthropicKey = '';
   r = await draft(teacher, { topic: 'Owls', grade: 3 });
   assert.equal(r.json.ai, false); assert.equal(r.json.reason, 'resting'); assert.equal(r.json.left, 1);
   config.anthropicKey = key;
@@ -134,7 +134,7 @@ test('why lines: one call for every mistake, kept through the filter, stored wit
   const items = [{ t: 'Volcano', x: X1, g: 4, m: m.map((x, i) => ({ ...x, ...(i === 0 ? { y: r.json.lines[0], ai: 1 } : i === 1 ? { y: 'My own line.' } : { y: 'Line 3, edited by me.', ai: 1 }) })) }];
   const saved = await call(`/api/games/${MH.id}/sets`, { method: 'POST', body: { items }, user: teacher });
   assert.equal(saved.status, 200, saved.text);
-  const got = G.get(MH.id, saved.json.id).items[0].m;
+  const got = (await G.get(MH.id, saved.json.id)).items[0].m;
   assert.deepEqual(got.map(x => [x.y, x.ai || 0]), [['Line 1: a kind reason.', 1], ['My own line.', 0], ['Line 3, edited by me.', 1]]);
   assert.equal(G.cleanProofItems([{ ...items[0], m: [{ ...items[0].m[0], ai: true }] }]), null, 'ai is 1 or absent');
   // the AI failing: no lines, the page keeps the fixed line a kind
@@ -145,7 +145,7 @@ test('why lines: one call for every mistake, kept through the filter, stored wit
 });
 
 test('the daily cap: free teachers get a few AI requests a day, Teacher plan holders none; the cap says so calmly', async () => {
-  TOOLS.plansOn(); TOOLS.givePlan(teacher2.id);
+  TOOLS.plansOn(); await TOOLS.givePlan(teacher2.id);
   config.proofAiFreePerDay = 3;
   fake(() => answer({ passages: [{ title: 'Owls', text: X1 }] }));
   const left = [];
@@ -157,7 +157,7 @@ test('the daily cap: free teachers get a few AI requests a day, Teacher plan hol
   assert.equal(calls.length, 3, 'the capped requests never reached the AI');
   // a refused topic does not spend one; a Teacher plan holder has no cap
   for (let i = 0; i < 6; i++) { const r = await draft(teacher2, { topic: 'Owls' }); assert.equal(r.status, 200); assert.equal(r.json.left, null); }
-  assert.equal(A.aiAccess(teacher2), 'plan'); assert.equal(A.aiAccess(teacher), 'free');
+  assert.equal(await A.aiAccess(teacher2), 'plan'); assert.equal(await A.aiAccess(teacher), 'free');
   // why lines for a passage Oomba drafted for this teacher (X1 above): free, even at the cap
   const m = P.plant(X1, { types: ['pc-end'], n: 1, seed: 1 });
   fake(() => answer({ lines: ['A line.'] }));
@@ -181,9 +181,9 @@ test('students, kids, family grown-ups and guests never: 403, and the frame offe
   }
   assert.equal((await draft(null, { topic: 'Owls' })).status, 401);
   assert.equal(calls.length, 0);
-  assert.equal(A.aiAccess({ id: 'g', is_guest: 1 }), null);
+  assert.equal(await A.aiAccess({ id: 'g', is_guest: 1 }), null);
   // only Mistake Hunt has these routes
-  const other = publish(official, '<!doctype html><title>t</title>', { source: 'seed', slug: 'crossword-x', title: 'X' });
+  const other = await publish(official, '<!doctype html><title>t</title>', { source: 'seed', slug: 'crossword-x', title: 'X' });
   assert.equal((await call(`/api/games/${other.id}/proof/draft`, { method: 'POST', body: { topic: 'Owls' }, user: teacher })).status, 404);
 });
 
@@ -203,16 +203,16 @@ test('the free cap lives in the database: a restart (the in-memory limiter reset
   RL._reset();   // what a deploy or restart used to do to the count
   assert.equal(await A.left(teacher), 1, 'still 1 left after the reset');
   assert.equal((await frameInit(teacher)).proofAi.left, 1, 'the page\'s number is the same count');
-  assert.equal(q.get('SELECT n FROM proof_ai_days WHERE user_id=?', teacher.id).n, 2);
+  assert.equal((await qa.get('SELECT n FROM proof_ai_days WHERE user_id=?', teacher.id)).n, 2);
   assert.equal((await draft(teacher, { topic: 'Owls' })).json.left, 0);
   RL._reset();
   const capped = await draft(teacher, { topic: 'Owls' });
   assert.equal(capped.status, 429); assert.equal(capped.json.code, 'cap');
   // the day is a UTC calendar day: yesterday's row does not count today, and old rows are pruned
-  q.run('UPDATE proof_ai_days SET day=? WHERE user_id=?', '2000-01-01', teacher.id);
+  await qa.run('UPDATE proof_ai_days SET day=? WHERE user_id=?', '2000-01-01', teacher.id);
   assert.equal(await A.left(teacher), 3);
   A._resetPrune(); assert.equal(await A.take(teacher, 'free'), true);
-  assert.equal(q.get("SELECT COUNT(*) n FROM proof_ai_days WHERE day='2000-01-01'").n, 0, 'pruned');
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM proof_ai_days WHERE day='2000-01-01'")).n, 0, 'pruned');
 });
 
 test('two requests at once with one left: only one reaches the AI', async () => {
@@ -226,7 +226,7 @@ test('two requests at once with one left: only one reaches the AI', async () => 
   assert.deepEqual([b.code, c.code], ['cap', 'cap']);
   assert.equal(calls.length, 1, 'one AI call');
   // the same over HTTP: two at once, one through
-  q.run('DELETE FROM proof_ai_days');
+  await qa.run('DELETE FROM proof_ai_days');
   fake(() => answer({ passages: [{ title: 'Owls', text: X1 }] }));
   const r = await Promise.all([draft(teacher, { topic: 'Owls' }), draft(teacher, { topic: 'Owls' })]);
   assert.deepEqual(r.map(x => x.status).sort(), [200, 429]);
@@ -238,8 +238,8 @@ test('why lines: free for passages Oomba drafted for this teacher; any other pas
   fake(() => answer({ passages: [{ title: 'Inside a volcano', text: X1 }] }));
   assert.equal((await draft(teacher, { topic: 'Volcanoes' })).json.left, 1);
   assert.ok(await A.drafted(teacher, X1)); assert.ok(!(await A.drafted(teacher, X2))); assert.ok(!(await A.drafted(teacher2, X1)), 'per teacher');
-  assert.equal(q.get('SELECT COUNT(*) n FROM proof_ai_drafts WHERE user_id=?', teacher.id).n, 1);
-  assert.equal(JSON.stringify(q.all('SELECT * FROM proof_ai_drafts')).includes('volcano'), false, 'a hash, never the text');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM proof_ai_drafts WHERE user_id=?', teacher.id)).n, 1);
+  assert.equal(JSON.stringify(await qa.all('SELECT * FROM proof_ai_drafts')).includes('volcano'), false, 'a hash, never the text');
   const m1 = P.plant(X1, { types: ['pc-end'], n: 1, seed: 1 }), m2 = P.plant(X2, { types: ['pc-end'], n: 1, seed: 1 });
   fake(p => answer({ lines: Array.from({ length: (p.messages[0].content.match(/Students see:/g) || []).length }, () => 'A line.') }));
   // Oomba's own passage: free, as often as saving needs
@@ -256,10 +256,10 @@ test('why lines: free for passages Oomba drafted for this teacher; any other pas
   const edited = X1.replace('slowly', 'very slowly'), me = P.plant(edited, { types: ['pc-end'], n: 1, seed: 1 });
   assert.equal((await why(teacher, { grade: 4, items: [{ x: edited, ...me[0] }] })).json.code, 'cap');
   // older than a week: no longer free
-  q.run('UPDATE proof_ai_drafts SET created_at=? WHERE user_id=?', Date.now() - 8 * 864e5, teacher.id);
+  await qa.run('UPDATE proof_ai_drafts SET created_at=? WHERE user_id=?', Date.now() - 8 * 864e5, teacher.id);
   assert.equal((await why(teacher, { grade: 4, items: [{ x: X1, ...m1[0] }] })).json.code, 'cap');
   // a Teacher plan holder: no cap, any passage
-  TOOLS.plansOn(); TOOLS.givePlan(teacher2.id);
+  TOOLS.plansOn(); await TOOLS.givePlan(teacher2.id);
   for (let i = 0; i < 4; i++) { const r = await why(teacher2, { grade: 4, items: [{ x: X2, ...m2[0] }] }); assert.equal(r.status, 200); assert.equal(r.json.left, null); }
   TOOLS.plansOn(false);
 });

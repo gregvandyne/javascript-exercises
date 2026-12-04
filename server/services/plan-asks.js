@@ -16,17 +16,17 @@ export const KEEP_CLOSED = 90 * DAY;
 const fail = code => ({ ok: false, code });
 
 /** Does the school have a School plan that is on now? */
-export const planOn = schoolId => !!B.ownerPlan('school', schoolId).entitled;
+export const planOn = async schoolId => !!(await B.ownerPlan('school', schoolId)).entitled;
 /** Does the school have at least one admin (by membership)? */
 export const hasAdmin = async schoolId => !!(await qa.get("SELECT 1 FROM school_members WHERE school_id=? AND role='admin' AND status='active'", schoolId));
 /** Staff of this school who are not its admin (a teacher there). The platform admin's all-access doesn't count. */
-export function teacherHere(u, schoolId) {
-  const m = u && SC.membership(schoolId, u.id);
-  return !!m && m.role === 'teacher' && !SC.canManageSchool(u, schoolId);
+export async function teacherHere(u, schoolId) {
+  const m = u && (await SC.membership(schoolId, u.id));
+  return !!m && m.role === 'teacher' && !(await SC.canManageSchool(u, schoolId));
 }
 /** Closes the school's open asks once its plan is on ('plan'). Called whenever asks are read. -> rows closed */
 export async function closeIfPlanOn(schoolId, t = now()) {
-  if (!planOn(schoolId)) return 0;
+  if (!(await planOn(schoolId))) return 0;
   return (await qa.run("UPDATE school_plan_asks SET closed_at=?, close_reason='plan' WHERE school_id=? AND closed_at IS NULL", t, schoolId)).changes;
 }
 /** This teacher's open ask at this school, or null. */
@@ -34,16 +34,16 @@ export const myOpenAsk = async (u, schoolId) => (u ? (await qa.get('SELECT * FRO
 
 /** A teacher asks. -> { ok: true, ask, already } | { ok: false, code: 'notFound' | 'planOn' | 'noAdmin' } */
 export async function ask(u, schoolId) {
-  const s = SC.getSchool(schoolId);
-  if (!s || s.archived_at || !teacherHere(u, s.id)) return fail('notFound');
-  if ((await closeIfPlanOn(s.id)) || planOn(s.id)) return fail('planOn');
+  const s = await SC.getSchool(schoolId);
+  if (!s || s.archived_at || !(await teacherHere(u, s.id))) return fail('notFound');
+  if ((await closeIfPlanOn(s.id)) || (await planOn(s.id))) return fail('planOn');
   if (!(await hasAdmin(s.id))) return fail('noAdmin');
   const open = await myOpenAsk(u, s.id);
   if (open) return { ok: true, ask: open, already: true };
   const row = { id: uid(), school_id: s.id, teacher_id: u.id, created_at: now() };
   try { await qa.run('INSERT INTO school_plan_asks(id, school_id, teacher_id, created_at) VALUES (?,?,?,?)', row.id, row.school_id, row.teacher_id, row.created_at); }
   catch (e) { if (/UNIQUE/.test(e.message)) return { ok: true, ask: await myOpenAsk(u, s.id), already: true }; throw e; }
-  audit(u.id, 'school.plan.ask', s.id, { ask: row.id });
+  await audit(u.id, 'school.plan.ask', s.id, { ask: row.id });
   return { ok: true, ask: row, already: false };
 }
 
@@ -58,10 +58,10 @@ export async function openAsks(schoolId) {
 
 /** A school admin dismisses one ask. -> { ok } | { ok: false, code: 'notFound' } */
 export async function dismiss(by, schoolId, askId) {
-  if (!SC.canManageSchool(by, schoolId)) return fail('notFound');
+  if (!(await SC.canManageSchool(by, schoolId))) return fail('notFound');
   const r = await qa.run("UPDATE school_plan_asks SET closed_at=?, closed_by=?, close_reason='dismissed' WHERE id=? AND school_id=? AND closed_at IS NULL", now(), by.id, String(askId || ''), schoolId);
   if (!r.changes) return fail('notFound');
-  audit(by.id, 'school.plan.ask.dismiss', schoolId, { ask: String(askId) });
+  await audit(by.id, 'school.plan.ask.dismiss', schoolId, { ask: String(askId) });
   return { ok: true };
 }
 

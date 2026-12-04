@@ -25,27 +25,27 @@ let haveBrowser = false;
 if (chromium) { try { const b = await chromium.launch(exe ? { executablePath: exe } : {}); await b.close(); haveBrowser = true; } catch { haveBrowser = false; } }
 const skip = haveBrowser ? false : 'no Chromium installed';
 
-const boss = createUser({ username: 'P0BrowserBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'P0 Browser School' }).school;
-const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' }).user.id);
-const C = S.createClass(T, school.id, { name: 'Grade 4' }).class;
-D.ensureLayouts(T, C, tFor('en'));
-const first = D.layoutsOf(C.id, T.id)[0];
-D.useLayout(T, C, first.id);
-const stickersOf = () => D.getLayout(first.id).widgets.filter(x => x.type === 'stickers');
-const setWidgets = widgets => D.updateLayout(T, C, first.id, { widgets });
+const boss = await createUser({ username: 'P0BrowserBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'P0 Browser School' })).school;
+const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' })).user.id);
+const C = (await S.createClass(T, school.id, { name: 'Grade 4' })).class;
+await D.ensureLayouts(T, C, tFor('en'));
+const first = (await D.layoutsOf(C.id, T.id))[0];
+await D.useLayout(T, C, first.id);
+const stickersOf = async () => (await D.getLayout(first.id)).widgets.filter(x => x.type === 'stickers');
+const setWidgets = async widgets => await D.updateLayout(T, C, first.id, { widgets });
 
 let env = null;
 async function setup() {
   if (env) return env;
   const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+  const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   // desk: a laptop with a mouse; phone: a phone with touch (390 x 844).
   const open = async (kind = 'desk') => {
     const ctx = await browser.newContext({ ...(kind === 'phone' ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 800 } }), reducedMotion: 'reduce' });
-    const [cn, cv] = cookieFor(T.id).split('=');
+    const [cn, cv] = (await cookieFor(T.id)).split('=');
     await ctx.addCookies([{ name: cn, value: cv, url: base }, { name: 'lang', value: 'en', url: base }]);
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -71,7 +71,7 @@ async function samplePdf(browser) {
 test('PDF widget: an uploaded PDF pages through on the board, fitted to the widget', { skip, timeout: 120e3 }, async () => {
   const E = await setup();
   const { id } = await D.savePdf(T, C, await samplePdf(E.browser));
-  setWidgets([{ id: 'pdf1', type: 'pdf', x: 0, y: 0, w: 6, h: 6, s: { doc: id, title: 'Lesson plan' } }]);
+  await setWidgets([{ id: 'pdf1', type: 'pdf', x: 0, y: 0, w: 6, h: 6, s: { doc: id, title: 'Lesson plan' } }]);
   const { page, ctx, errors } = await E.open('desk');
   const w = page.locator('[data-id="pdf1"]');
   await w.locator('.dw-pdfcanvas[data-page="1"]').waitFor({ timeout: 20e3 });
@@ -95,7 +95,7 @@ test('PDF widget: an uploaded PDF pages through on the board, fitted to the widg
 
 test('link tile: opens its address in a new tab, with noopener noreferrer', { skip, timeout: 60e3 }, async () => {
   const E = await setup();
-  setWidgets([{ id: 'lk1', type: 'link', x: 0, y: 0, w: 3, h: 2, s: { title: 'Class library', url: `${E.base}/robots.txt` } }]);
+  await setWidgets([{ id: 'lk1', type: 'link', x: 0, y: 0, w: 3, h: 2, s: { title: 'Class library', url: `${E.base}/robots.txt` } }]);
   const { page, ctx, errors } = await E.open('desk');
   const a = page.locator('[data-id="lk1"] .dw-linktile');
   assert.equal(await a.getAttribute('target'), '_blank'); assert.equal(await a.getAttribute('rel'), 'noopener noreferrer');
@@ -110,7 +110,7 @@ test('link tile: opens its address in a new tab, with noopener noreferrer', { sk
 
 test('sticker panel: "Search stickers", live counts for the owner\'s six queries, filters, the empty state, recents and favorites', { skip, timeout: 120e3 }, async () => {
   const E = await setup();
-  setWidgets([{ id: 'cl', type: 'clock', x: 0, y: 0, w: 3, h: 2, s: {} }]);
+  await setWidgets([{ id: 'cl', type: 'clock', x: 0, y: 0, w: 3, h: 2, s: {} }]);
   const { page, ctx, errors } = await E.open('desk');
   await page.evaluate(() => localStorage.clear());
   await page.click('#dash-stickers-btn');
@@ -159,7 +159,7 @@ const boxOf = (page, sid) => page.evaluate(id => { const n = document.querySelec
 
 test('sticker panel: spans the dashboard\'s own height, never over the site\'s bar or the Stickers, Projector and Edit screen buttons, also when scrolled', { skip, timeout: 120e3 }, async () => {
   const E = await setup();
-  setWidgets([{ id: 'cl', type: 'clock', x: 0, y: 0, w: 3, h: 2, s: {} }, { id: 'nz', type: 'noise', x: 0, y: 2, w: 3, h: 3, s: {} }, { id: 'tm', type: 'timer', x: 3, y: 0, w: 3, h: 5, s: {} }]);
+  await setWidgets([{ id: 'cl', type: 'clock', x: 0, y: 0, w: 3, h: 2, s: {} }, { id: 'nz', type: 'noise', x: 0, y: 2, w: 3, h: 3, s: {} }, { id: 'tm', type: 'timer', x: 3, y: 0, w: 3, h: 5, s: {} }]);
   const { page, ctx, errors } = await E.open('desk');
   await page.click('#dash-stickers-btn');
   await page.locator('.dash-stkpanel').waitFor();
@@ -189,7 +189,7 @@ test('sticker panel: spans the dashboard\'s own height, never over the site\'s b
 
 test('the owner\'s save test, with a mouse: place three different stickers, resize one, move one, reload: all three are back in place at the right sizes', { skip, timeout: 120e3 }, async () => {
   const E = await setup();
-  setWidgets([{ id: 'cl', type: 'clock', x: 0, y: 0, w: 3, h: 2, s: {} }, { id: 'tx', type: 'text', x: 3, y: 0, w: 6, h: 4, s: { title: 'Today' } }]);
+  await setWidgets([{ id: 'cl', type: 'clock', x: 0, y: 0, w: 3, h: 2, s: {} }, { id: 'tx', type: 'text', x: 3, y: 0, w: 6, h: 4, s: { title: 'Today' } }]);
   const { page, ctx, errors } = await E.open('desk');
   await page.click('#dash-stickers-btn');
   const q = page.locator('#dash-stkq');
@@ -205,17 +205,17 @@ test('the owner\'s save test, with a mouse: place three different stickers, resi
   await place('trophy');
   await dragOut('rocket', grid.x + 140, grid.y + 420);
   await dragOut('buongiorno', grid.x + grid.width - 160, grid.y + 120);
-  await until(() => stickersOf().length === 3);
-  const ids = stickersOf().map(x => x.id), keys = stickersOf().map(x => x.s.k);
+  await until(async () => (await stickersOf()).length === 3);
+  const ids = (await stickersOf()).map(x => x.id), keys = (await stickersOf()).map(x => x.s.k);
   assert.equal(new Set(keys).size, 3, 'three different stickers');
   // Placing the same sticker twice makes two copies (then one is deleted again with its own Delete).
   await place('rocket');
-  await until(() => stickersOf().length === 4);
-  const extra = stickersOf()[3].id;
-  assert.equal(stickersOf()[3].s.k, keys[1]);
+  await until(async () => (await stickersOf()).length === 4);
+  const extra = (await stickersOf())[3].id;
+  assert.equal((await stickersOf())[3].s.k, keys[1]);
   await page.locator(`.dash-stk[data-sid="${extra}"]`).click();
   await page.locator('.dash-stkbar .dash-stk-del').click();
-  await until(() => stickersOf().length === 3);
+  await until(async () => (await stickersOf()).length === 3);
   await page.click('.dash-stkclose');
   // Resize the first by its corner (mouse), proportions kept.
   await page.locator(`.dash-stk[data-sid="${ids[0]}"]`).click();
@@ -223,31 +223,31 @@ test('the owner\'s save test, with a mouse: place three different stickers, resi
   const h = await page.locator(`.dash-stk[data-sid="${ids[0]}"] .dash-stkresize`).boundingBox();
   await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await page.mouse.down();
   await page.mouse.move(h.x + 60, h.y + 60, { steps: 8 }); await page.mouse.up();
-  const byId = id => stickersOf().find(x => x.id === id);
-  await until(() => byId(ids[0]).s.size > 200);
+  const byId = async id => (await stickersOf()).find(x => x.id === id);
+  await until(async () => (await byId(ids[0])).s.size > 200);
   const grown = await boxOf(page, ids[0]);
   assert.ok(grown.w > before.w + 40, JSON.stringify({ before, grown }));
   assert.ok(Math.abs(grown.w / grown.h - before.w / before.h) < 0.02, 'proportions kept');
   // Move the second by dragging it (mouse).
-  const was2 = { ...byId(ids[1]).s };
+  const was2 = { ...(await byId(ids[1])).s };
   const s2 = await page.locator(`.dash-stk[data-sid="${ids[1]}"]`).boundingBox();
   await page.mouse.move(s2.x + s2.width / 2, s2.y + s2.height / 2); await page.mouse.down();
   await page.mouse.move(s2.x + s2.width / 2 + 220, s2.y + s2.height / 2 + 90, { steps: 10 }); await page.mouse.up();
-  await until(() => byId(ids[1]).s.x !== was2.x && byId(ids[1]).s.y !== was2.y);
-  assert.equal(byId(ids[1]).s.size, was2.size, 'moving never resizes');
+  await until(async () => (await byId(ids[1])).s.x !== was2.x && (await byId(ids[1])).s.y !== was2.y);
+  assert.equal((await byId(ids[1])).s.size, was2.size, 'moving never resizes');
   await page.waitForTimeout(900);   // the layout saves 0.7 s after a change
-  const saved = stickersOf();
+  const saved = await stickersOf();
   const shown = await Promise.all(ids.map(id => boxOf(page, id)));
   assert.ok(saved.find(x => x.id === ids[0]).s.size > 200, 'the resized one saved its size');
   // The toolbar has only Duplicate and Delete (owner, 21 Nov 2026). Turn the third 15 degrees from the keyboard.
   await page.locator(`.dash-stk[data-sid="${ids[2]}"]`).click();
   assert.deepEqual(await page.$$eval('.dash-stkbar button', bs => bs.map(b => b.className.match(/dash-stk-(\w+)/)[1])), ['dup', 'del']);
   await page.keyboard.press('r');
-  await until(() => { const x = stickersOf().find(y => y.id === ids[2]); return x && x.s.r === 15; });
+  await until(async () => { const x = (await stickersOf()).find(y => y.id === ids[2]); return x && x.s.r === 15; });
   // The one last moved sits on top of the others.
-  assert.equal(stickersOf().at(-1).id, ids[1], "the sticker moved last is on top");
+  assert.equal((await stickersOf()).at(-1).id, ids[1], "the sticker moved last is on top");
   await page.waitForTimeout(900);
-  const final = stickersOf();
+  const final = await stickersOf();
   // Reload: all three are back, each where and as big as it was.
   await page.reload(); await page.waitForSelector('.dash-stk');
   await until(async () => (await page.locator('.dash-stk').count()) === 3);
@@ -277,16 +277,16 @@ const mid = b => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 
 test('stickers on a phone, by touch: tap to place, drag to move, the corner to resize, a toolbar of only Duplicate and Delete; kept after a reload', { skip, timeout: 120e3 }, async () => {
   const E = await setup();
-  setWidgets([{ id: 'cl', type: 'clock', x: 0, y: 0, w: 3, h: 2, s: {} }, { id: 'tx', type: 'text', x: 3, y: 0, w: 6, h: 4, s: { title: 'Today' } }]);
+  await setWidgets([{ id: 'cl', type: 'clock', x: 0, y: 0, w: 3, h: 2, s: {} }, { id: 'tx', type: 'text', x: 3, y: 0, w: 6, h: 4, s: { title: 'Today' } }]);
   const { page, ctx, errors } = await E.open('phone');
   await page.locator('#dash-stickers-btn').tap();
   await page.locator('#dash-stkq').fill('rocket'); await page.waitForTimeout(200);
   await page.locator('.dash-stkresults .dash-stkitem').first().tap();
-  await until(() => stickersOf().length === 1);
+  await until(async () => (await stickersOf()).length === 1);
   // On a phone the sheet steps aside after a tap, so the new sticker shows.
   await page.locator('.dash-stkpanel').waitFor({ state: 'hidden' });
   await page.waitForTimeout(200);   // the board takes back the room the sheet had, and the stickers are drawn again
-  const id = stickersOf()[0].id, sel = `.dash-stk[data-sid="${id}"]`;
+  const id = (await stickersOf())[0].id, sel = `.dash-stk[data-sid="${id}"]`;
   await page.locator(sel).scrollIntoViewIfNeeded();
   const start = await boxOf(page, id);
   // Drag it by touch.
@@ -304,20 +304,20 @@ test('stickers on a phone, by touch: tap to place, drag to move, the corner to r
   assert.equal(await page.locator('.dash-stkbar button').count(), 2, 'Duplicate and Delete only');
   if (process.env.DASH_SHOTS) await page.screenshot({ path: `${process.env.DASH_SHOTS}/phone-sticker-toolbar.png` });
   await page.waitForTimeout(900);   // the layout saves 0.7 s after a change
-  const firstSize = stickersOf()[0].s.size;
+  const firstSize = (await stickersOf())[0].s.size;
   await page.locator('.dash-stkbar .dash-stk-dup').tap();
-  await until(() => stickersOf().length === 2);
-  const copy = stickersOf()[1].id, csel = `.dash-stk[data-sid="${copy}"]`;
+  await until(async () => (await stickersOf()).length === 2);
+  const copy = (await stickersOf())[1].id, csel = `.dash-stk[data-sid="${copy}"]`;
   const ch = await page.locator(`${csel} .dash-stkresize`).boundingBox();
   await touchDrag(page, mid(ch), { x: mid(ch).x - 30, y: mid(ch).y - 30 });
-  await until(() => stickersOf().find(x => x.id === copy).s.size < firstSize);
-  assert.equal(stickersOf().find(x => x.id !== copy).s.size, firstSize);
+  await until(async () => (await stickersOf()).find(x => x.id === copy).s.size < firstSize);
+  assert.equal((await stickersOf()).find(x => x.id !== copy).s.size, firstSize);
   await page.locator(csel).tap();
   // Delete the copy from its own toolbar; the rest of the board stays.
   await page.locator('.dash-stkbar .dash-stk-del').tap();
-  await until(() => stickersOf().length === 1);
-  assert.ok(!stickersOf().some(x => x.id === copy));
-  assert.equal(D.getLayout(first.id).widgets.filter(x => x.type !== 'stickers').length, 2);
+  await until(async () => (await stickersOf()).length === 1);
+  assert.ok(!(await stickersOf()).some(x => x.id === copy));
+  assert.equal((await D.getLayout(first.id)).widgets.filter(x => x.type !== 'stickers').length, 2);
   await page.waitForTimeout(900);
   const was = await boxOf(page, id);
   await page.reload(); await page.waitForSelector(sel);

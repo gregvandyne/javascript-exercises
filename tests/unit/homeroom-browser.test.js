@@ -23,15 +23,17 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'HrbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Homeroom Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HrbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Homeroom Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id }).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id })).class;
 const NAMES = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana', 'Ivo', 'Jade', 'Kai', 'Lia', 'Max', 'Nia'];
-const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return u; });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const kids = await Promise.all(
+  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return u; })
+);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -44,7 +46,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/class/${cls.id}/hub`); await page.waitForSelector('.hr-desk'); await page.waitForTimeout(300);
   return { ctx, page, errors };
@@ -78,12 +80,12 @@ test('Arrange seats: a preset and a dragged desk are saved; a sticky note in the
   const { ctx, page, errors } = await open({ width: 1366, height: 768 });
   await page.click('[data-hrrail="seats"]');
   await page.click('[data-hrpreset="pods"]'); await page.waitForTimeout(500);
-  assert.equal(H.roomOf(cls.id).preset, 'pods');
-  const before = H.roomOf(cls.id).seats[kids[0].id];
+  assert.equal((await H.roomOf(cls.id)).preset, 'pods');
+  const before = (await H.roomOf(cls.id)).seats[kids[0].id];
   const desk = page.locator(`.hr-desk[data-sid="${kids[0].id}"]`), b = await desk.boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2 + 60, b.y + b.height / 2 + 80, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(700);
-  const after = H.roomOf(cls.id).seats[kids[0].id];
+  const after = (await H.roomOf(cls.id)).seats[kids[0].id];
   assert.ok(after.x > before.x && after.y > before.y, 'the desk moved where it was dropped');
   await page.click('[data-hr="seatsdone"]');
   // A sticky note: the tool, a tap in the teacher's area, words typed straight into it, Done.
@@ -92,7 +94,7 @@ test('Arrange seats: a preset and a dragged desk are saved; a sticky note in the
   await page.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.4);
   await page.keyboard.type('Fractions warm-up');
   await page.click('#hr-seltools [data-hrsel="done"]'); await page.waitForTimeout(800);
-  assert.deepEqual(H.roomOf(cls.id).area.__ann.notes.map(n => n.text), ['Fractions warm-up']);
+  assert.deepEqual((await H.roomOf(cls.id)).area.__ann.notes.map(n => n.text), ['Fractions warm-up']);
   // Reloaded: the same seats and the note.
   await page.reload(); await page.waitForSelector('.hr-desk');
   assert.equal(await page.locator('.hr-area .mp-sticky', { hasText: 'Fractions warm-up' }).count(), 1);

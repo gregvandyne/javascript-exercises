@@ -50,18 +50,25 @@ import * as GF from './game-folders.js';
 import { publish } from './publish.js';
 import { log } from './log.js';
 
+import { findAsync, someAsync } from '../db/each.js';
+
 const SURFACE = 'companion', KEY = 'main';
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 const clip = (s, n) => C.clip(s, n);
 /** A title of the teacher's own game for the AI (and Oomba's words, which go back to it): filtered like a message
  *  (companion-actions/shared.js aiTitle, audit 7b follow-up). A card shows the title as written. */
-const titleOf = (u, s, names = studentNames(u)) => aiTitle(names, s);
+const titleOf = async (u, s, names) => {
+  if (names === undefined)
+    names = await studentNames(u);
+
+  return aiTitle(names, s);
+};
 const fold = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s]+/gu, ' ').replace(/\s+/g, ' ').trim();
 /** Test hooks: provider forces the Builder's provider (a test's held build), like runner.submit's own. */
 export const hooks = { provider: null };
 
 /** May this teacher build in the chat? The companion (Teacher plan staff), their Builder on, and COMPANION_BUILD on. */
-export const on = u => !!u && config.companionBuild !== false && !!u.builder_enabled && !u.banned && companionFor(u);
+export const on = async u => !!u && config.companionBuild !== false && !!u.builder_enabled && !u.banned && (await companionFor(u));
 const chatRow = async u => (await qa.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key=?', u.id, SURFACE, KEY)) || null;
 
 // ---------------------------------------------------------------- the choices
@@ -107,8 +114,8 @@ const fromAi = (v, list) => (typeof v === 'string' && list.includes(v) ? v : nul
  * plan card at once. Nothing is built. i: the tool's input (title, grade, topic, what, where, help).
  * -> a runTool result; sets ctx.out.build (the card) and ctx.out.buildReply (the app's own words).
  */
-export function startTool(i, ctx) {
-  const u = ctx.user, t = tFor(ctx.lang), names = ctx.names || studentNames(u);
+export async function startTool(i, ctx) {
+  const u = ctx.user, t = tFor(ctx.lang), names = ctx.names || (await studentNames(u));
   // A worksheet and a board are made in the chat by their own tools (companion-make.js), never by the Builder.
   if (i.tool === 'figures') return { result: { error: 'Make the worksheet yourself with makeWorksheet (figuresKinds first): it is made now, checked and opened from the card.' }, step: { k: 'briefNo' } };
   if (i.tool === 'manipulatives') return { result: { error: 'Make the board yourself with makeBoard: it is made now, checked and opened from the card.' }, step: { k: 'briefNo' } };
@@ -132,7 +139,7 @@ export function startTool(i, ctx) {
   };
   if (!card.asked.length) {
     if (pick.kind === 'lesson') return { result: { error: 'The teacher asked for a lesson plan: make it with makeLesson. Nothing was built.' }, step: { k: 'briefNo' } };
-    Object.assign(card, planOf(u, card));
+    Object.assign(card, await planOf(u, card));
     ctx.out.build = card;
     ctx.out.buildReply = t('js.companion-build.reply.plan');
     return { result: { planShown: true, built: false, note: 'Nothing is built yet: the plan card is shown and the teacher taps Build it. The app says so in its own words.' }, step: { k: 'brief', q: 'builder' } };
@@ -159,7 +166,7 @@ export function sendsOf(card) {
 }
 /** The plan card's own fields: a title, what students do (from the choices only), what goes to the Builder with the
  *  words (sendsOf) and the builds left today. */
-function planOf(u, card) {
+async function planOf(u, card) {
   const t = tFor(card.lang), p = card.pick;
   const does = [
     t(`js.companion-build.does.${p.use}`),
@@ -168,7 +175,7 @@ function planOf(u, card) {
     t(p.use === 'board' ? 'js.companion-build.does.boardRun' : 'js.companion-build.does.feedback'),
     t('js.companion-build.does.fresh'),
   ].slice(0, 5);
-  return { state: 'plan', title: card.title || (card.topic ? clip(card.topic.charAt(0).toUpperCase() + card.topic.slice(1), 80) : t('studio.newGameTitle')), does, sends: sendsOf(card), left: turnsLeft(u.id) };
+  return { state: 'plan', title: card.title || (card.topic ? clip(card.topic.charAt(0).toUpperCase() + card.topic.slice(1), 80) : t('studio.newGameTitle')), does, sends: sendsOf(card), left: await turnsLeft(u.id) };
 }
 /** The Builder's plan for a card (builder/plan.js), with the teacher's words as the first message (told, sent as they
  *  are) and chat: true (the starter is not a saved version, so the first build is Version 1: tools.js draft).
@@ -203,7 +210,7 @@ async function markNote(u, row, turnId, note) {
     const x = list.find(y => y.id === turnId); if (x) x.note = note;
     await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(list), row.id);
   });
-  return C.current(u, SURFACE, KEY);
+  return await C.current(u, SURFACE, KEY);
 }
 const busyChat = async row => !!(await qa.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id));
 /** A pick on an open ask card (value "use:devices"), kept on the card's own turn so it survives a reload; no new turn. */
@@ -211,7 +218,7 @@ async function pickSave(u, row, turn, card, value) {
   const [k, o] = String(value || '').split(':');
   if (!card.asked || !card.asked.includes(k) || !OPTIONS[k].includes(o)) return { ok: false, code: 'notFound' };
   // a pick that lands after Show me the plan (a quick tap, then the plan) changes nothing: the plan already has it
-  if (card.state !== 'ask') return C.current(u, SURFACE, KEY);
+  if (card.state !== 'ask') return await C.current(u, SURFACE, KEY);
   return await markNote(u, row, turn.id, { ...turn.note, build: { ...card, pick: { ...card.pick, [k]: o } } });
 }
 /**
@@ -220,20 +227,20 @@ async function pickSave(u, row, turn, card, value) {
  * card: the choices again). -> the conversation | fail.
  */
 export async function act(u, turnId, a, value = '', lang = '') {
-  if (!companionFor(u)) return { ok: false, code: 'notFound' };
+  if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
   const got = await turnOf(u, turnId); if (!got) return { ok: false, code: 'notFound' };
   const { row, turn } = got, card = turn.note.build;
   if ((a === 'buildAssign' || a === 'buildAgain') && !card) {
     if (await busyChat(row)) return { ok: false, code: 'chatBusy' };
-    return a === 'buildAssign' ? assignStart(u, row, turn, String(value || ''), lang) : againAct(u, row, turn, String(value || ''));
+    return a === 'buildAssign' ? await assignStart(u, row, turn, String(value || ''), lang) : await againAct(u, row, turn, String(value || ''));
   }
   if (!card) return { ok: false, code: 'notFound' };
   // a pick only changes its own card (in one transaction, like every write to the turns), so it may land while Oomba answers
   if (a === 'buildPick') return await pickSave(u, row, turn, card, value);
   if (await busyChat(row)) return { ok: false, code: 'chatBusy' };
   const t = tFor(card.lang || 'en');
-  if (a === 'buildClass') return classPicked(u, turn, card, String(value || ''));
-  if (a === 'buildGame') return gamePicked(u, row, turn, card, String(value || ''));
+  if (a === 'buildClass') return await classPicked(u, turn, card, String(value || ''));
+  if (a === 'buildGame') return await gamePicked(u, row, turn, card, String(value || ''));
   if (a === 'buildSend' || a === 'buildSkip') return await changeSend(u, row, turn, card, a === 'buildSend');
   if (a === 'buildPlan') {
     if (card.state !== 'ask') return { ok: false, code: 'notFound' };
@@ -246,52 +253,52 @@ export async function act(u, turnId, a, value = '', lang = '') {
       pick[k] = v[k];
     }
     const mark = { id: turn.id, fields: { note: { ...turn.note, build: { ...card, state: 'answered', pick } } } };
-    if (pick.kind === 'lesson') return lessonTurn(u, row, card, mark, t);
-    if (!on(u)) return { ok: false, code: 'buildOff' };
-    const next = { ...card, id: uid(10), pick, asked: [], ...planOf(u, { ...card, pick }) };
-    return C.addTurn(u, SURFACE, KEY, { mark, text: t('js.companion-build.reply.plan'), apply: () => ({ note: { build: next } }) });
+    if (pick.kind === 'lesson') return await lessonTurn(u, row, card, mark, t);
+    if (!(await on(u))) return { ok: false, code: 'buildOff' };
+    const next = { ...card, id: uid(10), pick, asked: [], ...(await planOf(u, { ...card, pick })) };
+    return await C.addTurn(u, SURFACE, KEY, { mark, text: t('js.companion-build.reply.plan'), apply: () => ({ note: { build: next } }) });
   }
   if (a === 'buildRedo') {
     if (card.state !== 'plan') return { ok: false, code: 'notFound' };
     const again = { ...card, id: uid(10), state: 'ask', asked: [...QUESTIONS] };
     delete again.sends;
-    return C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, build: { ...card, state: 'redone' } } } }, text: t('js.companion-build.reply.ask', { n: shownCount(again) }), apply: () => ({ note: { build: again } }) });
+    return await C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, build: { ...card, state: 'redone' } } } }, text: t('js.companion-build.reply.ask', { n: shownCount(again) }), apply: () => ({ note: { build: again } }) });
   }
   if (a === 'buildGo') return await buildGo(u, row, turn, card, String(value || ''), t);
   return { ok: false, code: 'notFound' };
 }
 /** A lesson plan picked on the ask card: the companion's own lesson job (makeLesson's draft and save). */
-function lessonTurn(u, row, card, mark, t) {
-  const schools = S.schoolsOf(u.id).filter(x => x.role === 'admin' || x.role === 'teacher');
-  if (!schools.length) return C.addTurn(u, SURFACE, KEY, { mark, text: t('js.companion-build.reply.noSchool'), apply: () => ({}) });
+async function lessonTurn(u, row, card, mark, t) {
+  const schools = (await S.schoolsOf(u.id)).filter(x => x.role === 'admin' || x.role === 'teacher');
+  if (!schools.length) return await C.addTurn(u, SURFACE, KEY, { mark, text: t('js.companion-build.reply.noSchool'), apply: () => ({}) });
   const topic = (card.topic && CM.topicInWords(card.topic, card.words) ? card.topic : clip(card.words, 120)).trim();
   const args = { topic, grade: card.grade || '', subject: '', minutes: 40 };
   const job = { ...J.cardOf(uid(14), 'lesson', topic), input: { schoolId: schools[0].id, args, lang: card.lang || 'en' } };
-  return C.addTurn(u, SURFACE, KEY, {
+  return await C.addTurn(u, SURFACE, KEY, {
     mark, text: t('js.companion-build.reply.lesson'),
-    apply: () => { J.enqueue(u.id, row.id, null, [job]); audit(u.id, 'companion.build.lesson', '', {}); return { note: { jobs: [{ ...J.cardOf(job.id, 'lesson', topic) }] } }; },
+    apply: async () => { await J.enqueue(u.id, row.id, null, [job]); await audit(u.id, 'companion.build.lesson', '', {}); return { note: { jobs: [{ ...J.cardOf(job.id, 'lesson', topic) }] } }; },
   });
 }
 /** Build it: one tap, one build. The game is made as POST /api/studio/new makes it; the first Builder message (the
  *  plan, with the teacher's words as they are) runs in a 'game' job, so the chat stays free. */
 async function buildGo(u, row, turn, card, told, t) {
   if (card.state !== 'plan') return { ok: false, code: 'notFound' };
-  if (!on(u)) return { ok: false, code: 'buildOff' };
-  if (turnsLeft(u.id) <= 0) return { ok: false, code: 'noBuilds' };
-  if (J.liveCount(u.id) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
-  const names = studentNames(u);
+  if (!(await on(u))) return { ok: false, code: 'buildOff' };
+  if ((await turnsLeft(u.id)) <= 0) return { ok: false, code: 'noBuilds' };
+  if ((await J.liveCount(u.id)) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
+  const names = await studentNames(u);
   const words = clip(scrub(String(told || card.words).replace(/\r\n/g, '\n'), names).text, 2000).trim() || card.words;
   let out = { ok: false, code: 'error' };
   try {
     await txa(async () => {
-    const g = games.createGame(u.id, { title: card.title || t('studio.newGameTitle'), icon: '🎮', cover: games.COVERS[Math.floor(Math.random() * games.COVERS.length)] });
-    audit(u.id, 'game.create', g.id, { from: 'companion' });
+    const g = await games.createGame(u.id, { title: card.title || t('studio.newGameTitle'), icon: '🎮', cover: games.COVERS[Math.floor(Math.random() * games.COVERS.length)] });
+    await audit(u.id, 'game.create', g.id, { from: 'companion' });
     const id = uid(14);
     const spec = { ...J.cardOf(id, 'game', g.title), input: { gameId: g.id, text: words, plan: builderPlan(card, words), lang: card.lang || 'en', mode: 'new', base: 0, cid: uid(16) } };
     const shown = { ...J.cardOf(id, 'game', g.title), gameId: g.id, mode: 'new', base: 0 };
-    out = C.addTurn(u, SURFACE, KEY, {
+    out = await C.addTurn(u, SURFACE, KEY, {
       mark: { id: turn.id, fields: { note: { ...turn.note, build: { ...card, state: 'built', gameId: g.id, told: words } } } }, text: t('js.companion-build.reply.building'),
-      apply: () => { J.enqueue(u.id, row.id, null, [spec]); return { note: { jobs: [shown] } }; },
+      apply: async () => { await J.enqueue(u.id, row.id, null, [spec]); return { note: { jobs: [shown] } }; },
     });
     if (!out.ok) throw Object.assign(new Error('rollback'), { rollback: true });
     });
@@ -305,54 +312,58 @@ async function buildGo(u, row, turn, card, told, t) {
 // 'class' for that one class, through publish.js's publish (the same checks as Studio's Publish: the safety scan, the
 // playthrough, a person's look for a flagged version), never public. Several classes: which one first (a choice card).
 /** The done card's job in this turn (a game the teacher owns, still there). */
-function doneJob(u, turn, jobId) {
+async function doneJob(u, turn, jobId) {
   const j = ((turn.note && turn.note.jobs) || []).find(x => x.id === jobId && x.kind === 'game' && x.state === 'done' && x.game);
   if (!j) return null;
-  const g = games.getGame(j.gameId);
+  const g = await games.getGame(j.gameId);
   return g && g.owner_id === u.id && g.status !== 'deleted' ? { j, g } : null;
 }
 /** Would assigning this game to this class share it with the class first? A draft (or a private game) of the teacher's
  *  own, built while they may build in the chat. A game already shared at any other level is never changed here.
  *  anyTeacher: the /build page's Assign (routes/game-shelf.js, /teach/assign; docs/decisions.md "Builder in the chat and
  *  Studio: audit 5 fixes"): any school staff member's own game with a saved version, chat or not. */
-export const mayShare = (u, { anyTeacher = false } = {}) => (anyTeacher ? !!u && !u.banned && S.isSchoolStaff(u) : on(u));
-export function needsShare(u, gameId, classId, { anyTeacher = false } = {}) {
-  if (!mayShare(u, { anyTeacher })) return false;
-  const g = games.getGame(String(gameId || '')), c = S.getClass(String(classId || ''));
+export const mayShare = async (u, { anyTeacher = false } = {}) => (anyTeacher ? !!u && !u.banned && (await S.isSchoolStaff(u)) : await on(u));
+export async function needsShare(u, gameId, classId, { anyTeacher = false } = {}) {
+  if (!(await mayShare(u, { anyTeacher }))) return false;
+  const g = await games.getGame(String(gameId || '')), c = await S.getClass(String(classId || ''));
   if (!g || !c || g.owner_id !== u.id || g.status === 'deleted' || g.source === 'seed' || !g.current_version_id) return false;
   if (g.status === 'published' && g.visibility !== 'private') return false;
-  return S.shareableClasses(u.id).some(x => x.id === c.id) && GF.assignable(u, g, c).code === 'publishFirst';
+  return (await S.shareableClasses(u.id)).some(x => x.id === c.id) && (await GF.assignable(u, g, c)).code === 'publishFirst';
 }
 /** The classes a done card's game may be assigned to (shared with first when it needs it). */
-function classesFor(u, g) {
-  const all = GF.assignClasses(u);
+async function classesFor(u, g) {
+  const all = await GF.assignClasses(u);
   if (g.status === 'published' && g.visibility !== 'private') return all;
-  const mine = new Set(S.shareableClasses(u.id).map(c => c.id));
+  const mine = new Set((await S.shareableClasses(u.id)).map(c => c.id));
   return all.filter(c => mine.has(c.id));
 }
-function assignCard(u, g, c, lang, list = []) {
+async function assignCard(u, g, c, lang, list = []) {
   // (the card shows the game's and the class's names as written: audit 7b follow-up; several classes: its class menu)
-  const classes = list.length > 1 ? list.slice(0, 12).map(x => ({ id: x.id, name: clip(x.name, 80), ...(needsShare(u, g.id, x.id) ? { share: true } : {}) })) : [];
-  return { id: uid(10), kind: 'game', itemId: g.id, title: clip(g.title, 120), classId: c.id, className: clip(c.name, 80), students: [], due: '', state: 'open', lang, ...(needsShare(u, g.id, c.id) ? { share: true } : {}), ...(classes.length ? { classes } : {}) };
+  const classes = list.length > 1 ? await Promise.all(list.slice(0, 12).map(async x => ({
+    id: x.id,
+    name: clip(x.name, 80),
+    ...((await needsShare(u, g.id, x.id)) ? { share: true } : {})
+  }))) : [];
+  return { id: uid(10), kind: 'game', itemId: g.id, title: clip(g.title, 120), classId: c.id, className: clip(c.name, 80), students: [], due: '', state: 'open', lang, ...((await needsShare(u, g.id, c.id)) ? { share: true } : {}), ...(classes.length ? { classes } : {}) };
 }
-function assignStart(u, row, turn, jobId, pageLang = '') {
-  const got = doneJob(u, turn, jobId); if (!got || !got.j.game.ok) return { ok: false, code: 'notFound' };
+async function assignStart(u, row, turn, jobId, pageLang = '') {
+  const got = await doneJob(u, turn, jobId); if (!got || !got.j.game.ok) return { ok: false, code: 'notFound' };
   const lang = pageLang || u.lang || 'en', t = tFor(lang);
-  const list = classesFor(u, got.g);
-  if (!list.length) return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-build.asg.noClass'), apply: () => ({}) });
-  return assignTurn(u, got.g, list[0], lang, null, list);
+  const list = await classesFor(u, got.g);
+  if (!list.length) return await C.addTurn(u, SURFACE, KEY, { text: t('js.companion-build.asg.noClass'), apply: () => ({}) });
+  return await assignTurn(u, got.g, list[0], lang, null, list);
 }
 /** The Assign card (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"), with no message of its own:
  *  a game that isn't shared with the class yet says so on the card itself (share). */
-function assignTurn(u, g, c, lang, mark = null, list = []) {
-  const p = assignCard(u, g, c, lang, list);
-  return C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { assign: p } }) });
+async function assignTurn(u, g, c, lang, mark = null, list = []) {
+  const p = await assignCard(u, g, c, lang, list);
+  return await C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { assign: p } }) });
 }
-function classPicked(u, turn, card, classId) {
+async function classPicked(u, turn, card, classId) {
   if (card.state !== 'classPick' || !(card.classes || []).some(c => c.id === classId)) return { ok: false, code: 'notFound' };
-  const g = games.getGame(card.gameId), c = GF.assignClasses(u).find(x => x.id === classId);
+  const g = await games.getGame(card.gameId), c = (await GF.assignClasses(u)).find(x => x.id === classId);
   if (!g || g.owner_id !== u.id || g.status === 'deleted' || !c) return { ok: false, code: 'notFound' };
-  return assignTurn(u, g, c, card.lang || 'en', { id: turn.id, fields: { note: { ...turn.note, build: { ...card, state: 'classPicked', picked: classId } } } });
+  return await assignTurn(u, g, c, card.lang || 'en', { id: turn.id, fields: { note: { ...turn.note, build: { ...card, state: 'classPicked', picked: classId } } } });
 }
 /**
  * The assign card's Assign, for a game that needs sharing first (companion.js assignAct): the game published at 'class'
@@ -361,12 +372,12 @@ function classPicked(u, turn, card, classId) {
  */
 export async function shareForAssign(u, p, { anyTeacher = false } = {}) {
   const t = tFor(p.lang || u.lang || 'en');
-  if (!needsShare(u, p.itemId, p.classId, { anyTeacher })) return { ok: true };
+  if (!(await needsShare(u, p.itemId, p.classId, { anyTeacher }))) return { ok: true };
   let r;
   try { r = await publish(u, p.itemId, 'class', { t, classIds: [p.classId] }); } catch (e) { log('error', 'companion share failed', { game: p.itemId, error: e.message }); r = { ok: false, message: t('js.companion-build.err.other') }; }
-  const g = games.getGame(p.itemId);
-  if (r.ok && r.state === 'live' && g && g.visibility === 'class' && games.gameLiveInClass(g.id, p.classId)) {
-    audit(u.id, 'companion.build.share', g.id, { classes: 1 });
+  const g = await games.getGame(p.itemId);
+  if (r.ok && r.state === 'live' && g && g.visibility === 'class' && (await games.gameLiveInClass(g.id, p.classId))) {
+    await audit(u.id, 'companion.build.share', g.id, { classes: 1 });
     return { ok: true };
   }
   const why = String(r.message || '').trim();
@@ -374,21 +385,21 @@ export async function shareForAssign(u, p, { anyTeacher = false } = {}) {
 }
 
 // ---------------------------------------------------------------- Try again (a change the Builder saved nothing for)
-function againAct(u, row, turn, jobId) {
-  const got = doneJob(u, turn, jobId);
+async function againAct(u, row, turn, jobId) {
+  const got = await doneJob(u, turn, jobId);
   if (!got || got.j.game.versionId || got.j.game.why !== 'nothing' || got.j.again) return { ok: false, code: 'notFound' };
-  const g = pageGame(u, got.g.id); if (!g) return { ok: false, code: 'notFound' };
-  if (J.liveCount(u.id) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
-  const r0 = J.get(jobId), input = parse(r0 && r0.input, {});
+  const g = await pageGame(u, got.g.id); if (!g) return { ok: false, code: 'notFound' };
+  if ((await J.liveCount(u.id)) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
+  const r0 = await J.get(jobId), input = parse(r0 && r0.input, {});
   const words = clip(String(input.text || ''), 2000).trim(); if (!words) return { ok: false, code: 'notFound' };
   const lang = input.lang || 'en', t = tFor(lang);
-  const job = changeJob(g, words, lang);
+  const job = await changeJob(g, words, lang);
   const { input: _in, ...shown } = job;
   const jobs = turn.note.jobs.map(x => (x.id === jobId ? { ...x, again: true } : x));
-  return C.addTurn(u, SURFACE, KEY, {
+  return await C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, jobs } } },
     text: t('js.companion-build.reply.change', { n: job.base + 1, prev: job.base || 1 }),
-    apply: () => { J.enqueue(u.id, row.id, null, [job]); audit(u.id, 'companion.build.again', g.gameId, {}); return { note: { jobs: [shown] } }; },
+    apply: async () => { await J.enqueue(u.id, row.id, null, [job]); await audit(u.id, 'companion.build.again', g.gameId, {}); return { note: { jobs: [shown] } }; },
   });
 }
 
@@ -401,8 +412,8 @@ export async function chatGames(u, row) {
     for (const j of (x.note && x.note.jobs) || []) {
       if (j.kind !== 'game' || !j.gameId || seen.has(j.gameId)) continue;
       seen.add(j.gameId);
-      const g = games.getGame(j.gameId);
-      if (g && g.owner_id === u.id && g.status !== 'deleted') out.push({ gameId: g.id, title: g.title, version: turns.newestVersion(g.id) || 0 });
+      const g = await games.getGame(j.gameId);
+      if (g && g.owner_id === u.id && g.status !== 'deleted') out.push({ gameId: g.id, title: g.title, version: (await turns.newestVersion(g.id)) || 0 });
     }
   }
   return out.slice(0, 8);
@@ -411,20 +422,20 @@ export async function chatGames(u, row) {
 /** The game a teacher has open in Studio, when the chat docks there (docs/decisions.md "Builder in the chat (phase 3):
  *  Oomba in Studio"): only their own, not deleted, and only while they may build in the chat. -> { gameId, title,
  *  version, versions, currentId } | null. Used by the page check (companion.js pageOf), the Studio route and changeGame. */
-export function pageGame(u, gameId) {
-  if (!on(u)) return null;
-  const g = games.getGame(String(gameId || ''));
+export async function pageGame(u, gameId) {
+  if (!(await on(u))) return null;
+  const g = await games.getGame(String(gameId || ''));
   if (!g || g.owner_id !== u.id || g.status === 'deleted') return null;
-  const cur = g.current_version_id ? games.getVersion(g.current_version_id) : null;
-  return { gameId: g.id, title: g.title, version: (cur && cur.number) || 0, versions: turns.newestVersion(g.id) || 0, currentId: g.current_version_id || null };
+  const cur = g.current_version_id ? await games.getVersion(g.current_version_id) : null;
+  return { gameId: g.id, title: g.title, version: (cur && cur.number) || 0, versions: (await turns.newestVersion(g.id)) || 0, currentId: g.current_version_id || null };
 }
 /** Does Studio show the docked Oomba chat instead of its own Builder column, for this viewer and game? */
-export const docksIn = (u, g) => !!(u && g && g.owner_id === u.id && pageGame(u, g.id));
+export const docksIn = async (u, g) => !!(u && g && g.owner_id === u.id && (await pageGame(u, g.id)));
 /** A change job for one game: the teacher's words as they are (the Builder screens them). */
-function changeJob(g, words, lang) {
+async function changeJob(g, words, lang) {
   const card = J.cardOf(uid(14), 'game', g.title);
-  const cur = games.getGame(g.gameId);
-  const base = turns.newestVersion(g.gameId) || 0;
+  const cur = await games.getGame(g.gameId);
+  const base = (await turns.newestVersion(g.gameId)) || 0;
   return { ...card, gameId: g.gameId, mode: 'change', base, baseId: cur.current_version_id || null, input: { gameId: g.gameId, text: words, lang: lang || 'en', mode: 'change', base, cid: uid(16) } };
 }
 // ---------------------------------------------------------------- live play (docs/decisions.md "Builder in the chat and Studio: audit 6")
@@ -434,13 +445,13 @@ function changeJob(g, words, lang) {
 // app answers in its own words and points to Oomba Live (Brain Board) for whole-class play.
 /** Is live play hidden for this game? Yes unless its page can be live (it loads the live pack, or plan.js liveNotOfPage
  *  finds no reason it cannot: a game on the Oomba Kit with the arcade side on), and live games are on at all. */
-export function liveHidden(gameId) {
+export async function liveHidden(gameId) {
   if (!liveOn()) return true;
-  const g = games.getGame(String(gameId || '')); if (!g) return true;
-  const cur = g.current_version_id ? games.getVersion(g.current_version_id) : null;
+  const g = await games.getGame(String(gameId || '')); if (!g) return true;
+  const cur = g.current_version_id ? await games.getVersion(g.current_version_id) : null;
   if (!cur) return !config.arcade;
   if (/\/packs\/live\.js/.test(cur.html)) return false;
-  return !!liveNotOfPage(cur.html, loadChat(g.id).state);
+  return !!liveNotOfPage(cur.html, (await loadChat(g.id)).state);
 }
 // "Make it a live game", "turn this into a live class game", "host it live", "multiplayer", Oomba Live; and the app's
 // own live words in every language (Studio's button and its fixed message). Never "where penguins live" or "3 lives".
@@ -451,16 +462,16 @@ const fixedLive = () => liveWords || (liveWords = new Set(CODES.flatMap(c => ['j
 export const asksLive = (words, flagged = false) => flagged === true || asksForLive(words) || LIVE_ASK.test(String(words || '')) || fixedLive().has(fold(words));
 /** The app's answer to a live request for such a game: nothing goes to the Builder, the game stays as it is, and Oomba
  *  Live's Brain Board is suggested for whole-class play when this teacher can host it. */
-function noLiveText(u, title, t) {
-  const board = liveOn() && liveCanHost(u) && quickModes().includes('board');
+async function noLiveText(u, title, t) {
+  const board = liveOn() && (await liveCanHost(u)) && quickModes().includes('board');
   return t(board ? 'js.companion-build.reply.noLiveBoard' : 'js.companion-build.reply.noLive', { title });
 }
 /** The teacher's own games built in the Builder that the words name (made in this chat or not), newest first. */
-function ownGames(u, words) {
+async function ownGames(u, words) {
   const w = fold(words); if (!w) return [];
-  const all = games.myGames(u.id, 200, { started: true }).filter(g => g.source !== 'seed' && g.status !== 'deleted');
+  const all = (await games.myGames(u.id, 200, { started: true })).filter(g => g.source !== 'seed' && g.status !== 'deleted');
   // (each title as written or as the AI saw it: shared.js sameTitle)
-  const cx = { names: studentNames(u) };
+  const cx = { names: await studentNames(u) };
   let hit = all.filter(g => sameTitle(cx, g.title, words));
   if (!hit.length) hit = all.filter(g => w.length >= 3 && titleHas(cx, g.title, words, 3));
   if (!hit.length) hit = all.filter(g => titleFits(cx, g.title, words));
@@ -475,88 +486,105 @@ function ownGames(u, words) {
  *  first (Send to the Builder / Not now), or a pick card when several fit. The tap sends the same change job. */
 export async function changeTool(i, ctx) {
   const u = ctx.user, t = tFor(ctx.lang);
-  if (!on(u)) return { result: { error: 'Building in the chat is off for this account. Nothing was sent.' }, step: { k: 'briefNo' } };
-  const names = ctx.names || studentNames(u);
+  if (!(await on(u))) return { result: { error: 'Building in the chat is off for this account. Nothing was sent.' }, step: { k: 'briefNo' } };
+  const names = ctx.names || (await studentNames(u));
   const list = await chatGames(u);
-  const here = ctx.page && ctx.page.type === 'game' && ctx.page.gameId ? pageGame(u, ctx.page.gameId) : null;
+  const here = ctx.page && ctx.page.type === 'game' && ctx.page.gameId ? await pageGame(u, ctx.page.gameId) : null;
   const want = fold(i.game), asked = !!want && want !== 'last';
   const fits = x => sameTitle({ names }, x.title, String(i.game || '')) || titleFits({ names }, x.title, String(i.game || ''));
   const named = asked ? list.find(x => sameTitle({ names }, x.title, String(i.game || ''))) : null;
   let g = null;
   if (here) g = !asked || fits(here) ? here : named || null;
   else if (!asked) g = list[0] || null;
-  else g = named || list.find(x => titleHas({ names }, x.title, String(i.game || '')) || want.includes(fold(x.title)) || want.includes(fold(titleOf(u, x.title, names)))) || null;
+  else g = named || (await findAsync(
+    list,
+    async x => titleHas({ names }, x.title, String(i.game || '')) || want.includes(fold(x.title)) || want.includes(fold(await titleOf(u, x.title, names)))
+  )) || null;
   const words = clip(String(ctx.text || ''), 2000).trim();
   if (!words) return { result: { error: 'Nothing to send.' }, step: { k: 'briefNo' } };
   if (!g) {
-    const hits = asked ? ownGames(u, i.game) : [];
+    const hits = asked ? await ownGames(u, i.game) : [];
     const inChat = hits.length === 1 ? list.find(x => x.gameId === hits[0].id) || (here && here.gameId === hits[0].id ? here : null) : null;
     if (inChat) g = inChat;
-    else if (hits.length) return anywhere(u, ctx, hits, words, i, t, names);
+    else if (hits.length) return await anywhere(u, ctx, hits, words, i, t, names);
     else if (here) g = here;
     else {
-      const mine = games.myGames(u.id, 8, { started: true }).filter(x => x.source !== 'seed');
-      const theirs = mine.length ? ` Their activities: ${mine.map(x => `"${titleOf(u, x.title, names)}"`).join(', ')}.` : ' They have no activities built in the Builder yet: offer to make one with startBuild.';
+      const mine = (await games.myGames(u.id, 8, { started: true })).filter(x => x.source !== 'seed');
+      const theirs = mine.length ? ` Their activities: ${(await Promise.all(mine.map(async x => `"${await titleOf(u, x.title, names)}"`))).join(', ')}.` : ' They have no activities built in the Builder yet: offer to make one with startBuild.';
       return { result: { error: `${asked ? 'None of the teacher\'s own activities built in the Builder has that name.' : 'Say which activity.'}${theirs} A saved set in an activity like Arithmetic Lab is changed with doAction editActivity, a lesson plan with doAction editLessonPlan. Nothing was sent.` }, step: { k: 'briefNo' } };
     }
   }
-  if (asksLive(words, i.live) && liveHidden(g.gameId)) {
-    ctx.out.buildReply = noLiveText(u, titleOf(u, g.title, names), t);
-    return { result: { sent: false, liveUnavailable: true, game: titleOf(u, g.title, names), note: 'Live play is not available yet for activities made in the Builder, so nothing was sent to its Builder and the activity is unchanged. The app says so in its own words and suggests Oomba Live (Brain Board) for whole-class play. Never say it is being made live.' }, step: { k: 'briefNo' } };
+  if (asksLive(words, i.live) && (await liveHidden(g.gameId))) {
+    ctx.out.buildReply = await noLiveText(u, await titleOf(u, g.title, names), t);
+    return { result: { sent: false, liveUnavailable: true, game: await titleOf(u, g.title, names), note: 'Live play is not available yet for activities made in the Builder, so nothing was sent to its Builder and the activity is unchanged. The app says so in its own words and suggests Oomba Live (Brain Board) for whole-class play. Never say it is being made live.' }, step: { k: 'briefNo' } };
   }
   const jobs = (ctx.out.jobs ||= []);
   if (jobs.some(j => j.kind === 'game' && j.gameId === g.gameId)) return { result: { error: 'This message already went to that activity.' }, step: { k: 'briefNo' } };
-  if (jobs.length >= J.LIMITS.PER_ANSWER || J.liveCount(u.id) + jobs.length >= J.LIMITS.QUEUE_MAX) return { result: { error: 'The teacher already has many things being made: ask them to send this again once some cards are done. Nothing was sent.' }, step: { k: 'briefNo' } };
-  const job = changeJob(g, words, ctx.lang);
+  if (jobs.length >= J.LIMITS.PER_ANSWER || (await J.liveCount(u.id)) + jobs.length >= J.LIMITS.QUEUE_MAX) return { result: { error: 'The teacher already has many things being made: ask them to send this again once some cards are done. Nothing was sent.' }, step: { k: 'briefNo' } };
+  const job = await changeJob(g, words, ctx.lang);
   jobs.push(job);
   ctx.out.buildReply = t('js.companion-build.reply.change', { n: job.base + 1, prev: job.base || 1 });
-  return { result: { sent: true, game: titleOf(u, g.title, names), note: 'The teacher\'s words went to that activity\'s Builder exactly as written. A new version is being built; the card shows it. Say it in one short sentence, never that it is done.' }, step: { k: 'job', q: clip(titleOf(u, g.title, names), 40) } };
+  return { result: { sent: true, game: await titleOf(u, g.title, names), note: 'The teacher\'s words went to that activity\'s Builder exactly as written. A new version is being built; the card shows it. Say it in one short sentence, never that it is done.' }, step: { k: 'job', q: clip(await titleOf(u, g.title, names), 40) } };
 }
 /** A game found from another page: the confirm card (one) or the pick card (several). Nothing is sent yet. */
-function anywhere(u, ctx, hits, words, i, t, names) {
+async function anywhere(u, ctx, hits, words, i, t, names) {
   if (ctx.out.build) return { result: { error: 'One activity card per answer. Nothing was sent.' }, step: { k: 'briefNo' } };
   const lang = ctx.lang || 'en';
   if (hits.length > 1) {
-    ctx.out.build = { id: uid(10), state: 'gamePick', lang, words, live: i.live === true, games: hits.map(g => ({ id: g.id, title: clip(g.title, 120), version: turns.newestVersion(g.id) || 0 })) };
+    ctx.out.build = { id: uid(10), state: 'gamePick', lang, words, live: i.live === true, games: await Promise.all(hits.map(async g => ({
+      id: g.id,
+      title: clip(g.title, 120),
+      version: (await turns.newestVersion(g.id)) || 0
+    }))) };
     ctx.out.buildReply = t('js.companion-build.reply.pickGame');
-    return { result: { sent: false, askedWhich: true, games: ctx.out.build.games.map(x => clip(titleOf(u, x.title, names), 120)), note: 'Several of the teacher\'s activities fit: the card asks which one, then shows the change before anything is sent. The app says so in its own words.' }, step: { k: 'which' } };
+    return { result: { sent: false, askedWhich: true, games: await Promise.all(
+      ctx.out.build.games.map(async x => clip(await titleOf(u, x.title, names), 120))
+    ), note: 'Several of the teacher\'s activities fit: the card asks which one, then shows the change before anything is sent. The app says so in its own words.' }, step: { k: 'which' } };
   }
   const g = hits[0];
-  if (asksLive(words, i.live) && liveHidden(g.id)) {
-    ctx.out.buildReply = noLiveText(u, titleOf(u, g.title, names), t);
-    return { result: { sent: false, liveUnavailable: true, game: titleOf(u, g.title, names), note: 'Live play is not available yet for activities made in the Builder, so nothing was sent and the activity is unchanged. Never say it is being made live.' }, step: { k: 'briefNo' } };
+  if (asksLive(words, i.live) && (await liveHidden(g.id))) {
+    ctx.out.buildReply = await noLiveText(u, await titleOf(u, g.title, names), t);
+    return { result: { sent: false, liveUnavailable: true, game: await titleOf(u, g.title, names), note: 'Live play is not available yet for activities made in the Builder, so nothing was sent and the activity is unchanged. Never say it is being made live.' }, step: { k: 'briefNo' } };
   }
-  ctx.out.build = confirmCard(u, g, words, lang);
+  ctx.out.build = await confirmCard(u, g, words, lang);
   // (Oomba's words go back to the AI with the history: the title filtered there; the card has it as written)
-  const aiName = clip(titleOf(u, g.title, names), 120);
+  const aiName = clip(await titleOf(u, g.title, names), 120);
   ctx.out.buildReply = t('js.companion-build.reply.confirm', { title: aiName });
   return { result: { sent: false, confirm: true, game: aiName, version: ctx.out.build.version, note: 'Nothing is sent yet: the card shows the activity and the teacher\'s words, and their tap on Send to the Builder sends them, as written, for a new version. The app says so in its own words; never say it is changed.' }, step: { k: 'brief', q: 'builder' } };
 }
-const confirmCard = (u, g, words, lang) => ({ id: uid(10), state: 'change', lang, gameId: g.id, title: clip(g.title, 120), words, version: turns.newestVersion(g.id) || 0 });
+const confirmCard = async (u, g, words, lang) => ({
+  id: uid(10),
+  state: 'change',
+  lang,
+  gameId: g.id,
+  title: clip(g.title, 120),
+  words,
+  version: (await turns.newestVersion(g.id)) || 0
+});
 /** A game picked on the pick card: its confirm card (nothing is sent yet). */
-function gamePicked(u, row, turn, card, gameId) {
+async function gamePicked(u, row, turn, card, gameId) {
   if (card.state !== 'gamePick' || !(card.games || []).some(x => x.id === gameId)) return { ok: false, code: 'notFound' };
-  const g = games.getGame(gameId);
+  const g = await games.getGame(gameId);
   if (!g || g.owner_id !== u.id || g.status === 'deleted') return { ok: false, code: 'notFound' };
   const t = tFor(card.lang || 'en'), mark = { id: turn.id, fields: { note: { ...turn.note, build: { ...card, state: 'gamePicked', picked: gameId } } } };
-  if (asksLive(card.words, card.live) && liveHidden(g.id)) return C.addTurn(u, SURFACE, KEY, { mark, text: noLiveText(u, titleOf(u, g.title), t), apply: () => ({}) });
-  const next = confirmCard(u, g, card.words, card.lang || 'en');
-  return C.addTurn(u, SURFACE, KEY, { mark, text: t('js.companion-build.reply.confirm', { title: clip(titleOf(u, g.title), 120) }), apply: () => ({ note: { build: next } }) });
+  if (asksLive(card.words, card.live) && (await liveHidden(g.id))) return await C.addTurn(u, SURFACE, KEY, { mark, text: await noLiveText(u, await titleOf(u, g.title), t), apply: () => ({}) });
+  const next = await confirmCard(u, g, card.words, card.lang || 'en');
+  return await C.addTurn(u, SURFACE, KEY, { mark, text: t('js.companion-build.reply.confirm', { title: clip(await titleOf(u, g.title), 120) }), apply: () => ({ note: { build: next } }) });
 }
 /** Send to the Builder (or Not now) on the confirm card: the same change job as a change by message (changeJob), its
  *  card the same building card, which resumes after a reload. */
 async function changeSend(u, row, turn, card, yes) {
   if (card.state !== 'change') return { ok: false, code: 'notFound' };
   if (!yes) return await markNote(u, row, turn.id, { ...turn.note, build: { ...card, state: 'changeNo' } });
-  const g = pageGame(u, card.gameId); if (!g) return { ok: false, code: 'notFound' };
-  if (J.liveCount(u.id) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
+  const g = await pageGame(u, card.gameId); if (!g) return { ok: false, code: 'notFound' };
+  if ((await J.liveCount(u.id)) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
   const t = tFor(card.lang || 'en');
-  const job = changeJob(g, card.words, card.lang || 'en');
+  const job = await changeJob(g, card.words, card.lang || 'en');
   const { input, ...shown } = job;
-  return C.addTurn(u, SURFACE, KEY, {
+  return await C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, build: { ...card, state: 'changeSent' } } } },
     text: t('js.companion-build.reply.change', { n: job.base + 1, prev: job.base || 1 }),
-    apply: () => { J.enqueue(u.id, row.id, null, [job]); audit(u.id, 'companion.build.anywhere', g.gameId, {}); return { note: { jobs: [shown] } }; },
+    apply: async () => { await J.enqueue(u.id, row.id, null, [job]); await audit(u.id, 'companion.build.anywhere', g.gameId, {}); return { note: { jobs: [shown] } }; },
   });
 }
 /**
@@ -566,24 +594,24 @@ async function changeSend(u, row, turn, card, yes) {
  * -> the conversation | fail.
  */
 export async function studioSend(u, gameId, text, lang = 'en') {
-  const g = pageGame(u, gameId); if (!g) return { ok: false, code: 'notFound' };
+  const g = await pageGame(u, gameId); if (!g) return { ok: false, code: 'notFound' };
   const row = await chatRow(u);   // made by the route first (companion.js ensureChat)
   if (!row) return { ok: false, code: 'notFound' };
   if (await busyChat(row)) return { ok: false, code: 'chatBusy' };
-  if (J.liveCount(u.id) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
-  const words = clip(scrub(String(text || '').replace(/\r\n/g, '\n'), studentNames(u)).text, 2000).trim();
+  if ((await J.liveCount(u.id)) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
+  const words = clip(scrub(String(text || '').replace(/\r\n/g, '\n'), await studentNames(u)).text, 2000).trim();
   if (!words) return { ok: false, code: 'notFound' };
   const t = tFor(lang);
   // Studio offers no live button for such a game (routes/studio.js liveClassState offer); a page loaded before says so too.
-  if (asksLive(words) && liveHidden(g.gameId)) {
-    return C.addTurn(u, SURFACE, KEY, { me: { text: words, meta: { page: { type: 'game', gameId: g.gameId, version: g.version }, lang } }, text: noLiveText(u, scrub(g.title, studentNames(u)).text, t), apply: () => ({}) });
+  if (asksLive(words) && (await liveHidden(g.gameId))) {
+    return await C.addTurn(u, SURFACE, KEY, { me: { text: words, meta: { page: { type: 'game', gameId: g.gameId, version: g.version }, lang } }, text: await noLiveText(u, scrub(g.title, await studentNames(u)).text, t), apply: () => ({}) });
   }
-  const job = changeJob(g, words, lang);
+  const job = await changeJob(g, words, lang);
   const { input, ...shown } = job;
-  return C.addTurn(u, SURFACE, KEY, {
+  return await C.addTurn(u, SURFACE, KEY, {
     me: { text: words, meta: { page: { type: 'game', gameId: g.gameId, version: g.version }, lang } },
     text: t('js.companion-build.reply.change', { n: job.base + 1, prev: job.base || 1 }),
-    apply: () => { J.enqueue(u.id, row.id, null, [job]); audit(u.id, 'companion.build.studio', g.gameId, {}); return { note: { jobs: [shown] } }; },
+    apply: async () => { await J.enqueue(u.id, row.id, null, [job]); await audit(u.id, 'companion.build.studio', g.gameId, {}); return { note: { jobs: [shown] } }; },
   });
 }
 
@@ -598,27 +626,27 @@ export async function studioSend(u, gameId, text, lang = 'en') {
  * buildJob: the runner's job (its row's request text). -> the conversation | fail (Studio keeps its own progress then).
  */
 export async function followBuild(u, gameId, buildJob, lang = 'en') {
-  const g = pageGame(u, gameId); if (!g || !buildJob) return { ok: false, code: 'notFound' };
+  const g = await pageGame(u, gameId); if (!g || !buildJob) return { ok: false, code: 'notFound' };
   const row = await chatRow(u); if (!row) return { ok: false, code: 'notFound' };
   if (await busyChat(row)) return { ok: false, code: 'chatBusy' };
-  if (J.liveCount(u.id) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
-  const words = clip(scrub(String((buildJob.request && buildJob.request.text) || '').replace(/\r\n/g, '\n'), studentNames(u)).text, 2000).trim();
+  if ((await J.liveCount(u.id)) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
+  const words = clip(scrub(String((buildJob.request && buildJob.request.text) || '').replace(/\r\n/g, '\n'), await studentNames(u)).text, 2000).trim();
   const t = tFor(lang), id = uid(14);
   const spec = { ...J.cardOf(id, 'game', g.title), input: { gameId: g.gameId, text: words, lang, mode: 'new', base: 0, follow: true } };
   const shown = { ...J.cardOf(id, 'game', g.title), gameId: g.gameId, mode: 'new', base: 0 };
-  return C.addTurn(u, SURFACE, KEY, {
+  return await C.addTurn(u, SURFACE, KEY, {
     ...(words ? { me: { text: words, meta: { page: { type: 'game', gameId: g.gameId, version: 0 }, lang } } } : {}),
     text: t('js.companion-build.reply.building'),
-    apply: () => { J.enqueue(u.id, row.id, null, [spec]); audit(u.id, 'companion.build.studioStart', g.gameId, {}); return { note: { jobs: [shown] } }; },
+    apply: async () => { await J.enqueue(u.id, row.id, null, [spec]); await audit(u.id, 'companion.build.studioStart', g.gameId, {}); return { note: { jobs: [shown] } }; },
   });
 }
 
 // ---------------------------------------------------------------- the 'game' job
 const DEVICE = k => (/^phone/.test(k) ? 'phone' : /^tablet/.test(k) ? 'tablet' : k === 'desktop' ? 'laptop' : null);
 /** The devices the automatic playtest of this version checked (its 'playtest' event in the Builder's transcript). */
-function checkedOn(gameId, number) {
+async function checkedOn(gameId, number) {
   let ev = null;
-  for (const m of loadChat(gameId).messages) for (const e of (m && m.events) || []) if (Array.isArray(e) && e[0] === 'playtest' && e[1] && e[1].auto && e[1].version === number) ev = e[1];
+  for (const m of (await loadChat(gameId)).messages) for (const e of (m && m.events) || []) if (Array.isArray(e) && e[0] === 'playtest' && e[1] && e[1].auto && e[1].version === number) ev = e[1];
   if (!ev) return { views: [], probs: null };
   const views = [...new Set((ev.views || []).map(DEVICE).filter(Boolean))];
   return { views: ['phone', 'tablet', 'laptop'].filter(d => views.includes(d)), probs: typeof ev.problems === 'number' ? ev.problems : null };
@@ -638,9 +666,9 @@ export function sayOf(c, lang = 'en') {
   return `${list.length ? t('js.companion-build.say.devices', { devices: joined }) : t('js.companion-build.say.played')} ${t(c.live ? 'js.companion-build.say.students' : 'js.companion-build.say.studentsAssign')}`;
 }
 /** What the Builder said in one build (its reply and any question it asked), for the card: plain text, short. */
-export function builderSaid(gameId, turnId) {
+export async function builderSaid(gameId, turnId) {
   const parts = [];
-  for (const m of loadChat(gameId).messages) {
+  for (const m of (await loadChat(gameId)).messages) {
     if (!m || m.role !== 'assistant' || m.turn !== turnId) continue;
     if (m.text) parts.push(String(m.text));
     for (const e of m.events || []) if (Array.isArray(e) && e[0] === 'ask' && e[1] && e[1].question) parts.push(String(e[1].question));
@@ -650,18 +678,18 @@ export function builderSaid(gameId, turnId) {
 }
 /** What the job knows once the build is over: the version it made and every check, read back. */
 export async function resultFor(user, input, base) {
-  const g = games.getGame(input.gameId);
+  const g = await games.getGame(input.gameId);
   if (!g || g.status === 'deleted') return { failed: 'gone' };
-  const v = g.current_version_id ? games.getVersion(g.current_version_id) : null;
+  const v = g.current_version_id ? await games.getVersion(g.current_version_id) : null;
   if (!v || v.number <= base) {
-    const last = turns.lastEnded(g.id);
+    const last = await turns.lastEnded(g.id);
     if (last && last.end_reason === 'refused') {
-      const said = [...loadChat(g.id).messages].reverse().find(m => m.role === 'assistant' && m.refused);
+      const said = [...(await loadChat(g.id)).messages].reverse().find(m => m.role === 'assistant' && m.refused);
       return { card: { ok: false, why: 'refused', message: clip((said && said.text) || '', 400) } };
     }
     if (last && last.end_reason === 'limit') return { failed: 'limit' };
     // Nothing saved (it asked a question, or said it could not make that change): the card says what the Builder said.
-    return { card: { ok: false, why: 'nothing', message: last ? builderSaid(g.id, last.id) : '' } };
+    return { card: { ok: false, why: 'nothing', message: last ? await builderSaid(g.id, last.id) : '' } };
   }
   let played = PT.resultOf(v).status;
   let report = PT.resultOf(v).report || null;
@@ -671,15 +699,15 @@ export async function resultFor(user, input, base) {
     report = e;
   }
   const scan = v.safety_status === 'pass' ? 'pass' : v.safety_status || 'pass';
-  const { views, probs } = checkedOn(g.id, v.number);
+  const { views, probs } = await checkedOn(g.id, v.number);
   const reason = played === 'fail' && report ? PT.reasonText(report, tFor(input.lang || 'en')) : '';
   const ok = scan === 'pass' && played === 'pass';
-  return { card: { ok, versionId: v.id, number: v.number, title: g.title, scan, played, views, probs, reason: clip(reason, 160), changed: input.mode === 'change' ? notesOf(v) : [], live: !liveHidden(g.id) } };
+  return { card: { ok, versionId: v.id, number: v.number, title: g.title, scan, played, views, probs, reason: clip(reason, 160), changed: input.mode === 'change' ? notesOf(v) : [], live: !(await liveHidden(g.id)) } };
 }
 J.defineKind('game', {
   async run(user, input, row) {
-    if (!on(user)) return { failed: 'notAllowed' };
-    const g = games.getGame(input.gameId);
+    if (!(await on(user))) return { failed: 'notAllowed' };
+    const g = await games.getGame(input.gameId);
     if (!g || g.owner_id !== user.id || g.status === 'deleted') return { failed: 'gone' };
     const lang = input.lang || 'en', t = tFor(lang);
     // Carried on after a restart (oomba-jobs recover): the message was sent then, and the Builder carries its own build on
@@ -690,7 +718,7 @@ J.defineKind('game', {
       const again = await resultFor(user, input, Number(input.base) || 0);
       return again.failed ? again : { apply: () => done(again.card, lang) };
     }
-    const base = turns.newestVersion(g.id) || 0;
+    const base = (await turns.newestVersion(g.id)) || 0;
     let r;
     try {
       // one: every save of this build is one version (builder/tools.js buildVersion): a first build is Version 1, each
@@ -781,31 +809,31 @@ export function etaOf(start) {
   return { show: start.show, ...(start.show !== 'under' ? { lo: start.lo || start.hi || 1, hi: start.hi || 1 } : {}), guess: start.src !== 'data' };
 }
 /** GET /api/companion/build/:gameId: the live rows, the preview (this viewer's own frame address) and builds left. */
-export function view(u, gameId, { versionId = '', lang = 'en' } = {}) {
-  if (!companionFor(u)) return { ok: false, code: 'notFound' };
-  const g = games.getGame(String(gameId || ''));
+export async function view(u, gameId, { versionId = '', lang = 'en' } = {}) {
+  if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
+  const g = await games.getGame(String(gameId || ''));
   if (!g || g.owner_id !== u.id || g.status === 'deleted') return { ok: false, code: 'notFound' };
   const ls = liveSteps(g.id);
-  const v = versionId ? games.getVersion(String(versionId)) : g.current_version_id ? games.getVersion(g.current_version_id) : null;
+  const v = versionId ? await games.getVersion(String(versionId)) : g.current_version_id ? await games.getVersion(g.current_version_id) : null;
   const ver = v && v.game_id === g.id ? v : null;
   return {
-    ok: true, busy: runner.isBusy(g.id), title: g.title,
+    ok: true, busy: await runner.isBusy(g.id), title: g.title,
     // the furthest each row has shown in this build (the runner's job): a row shown done never shows as not done again
     rows: ls ? steadyRows(rowsOf(ls.steps, { phase: ls.phase, ended: ls.ended }), ls.job.cardSeen || (ls.job.cardSeen = {})) : null,
     eta: ls ? ls.eta : null,
     preview: ver ? { url: previewUrl(ver, g, u.id, lang), number: ver.number, sandbox: SANDBOX, safety: ver.safety_status || '' } : null,
     // the done card's Versions (newest first): every version of the game, the earlier ones too
-    versions: games.listVersions(g.id).map(x => ({ id: x.id, number: x.number })).sort((a, b) => b.number - a.number).slice(0, 60),
-    left: turnsLeft(u.id),
+    versions: (await games.listVersions(g.id)).map(x => ({ id: x.id, number: x.number })).sort((a, b) => b.number - a.number).slice(0, 60),
+    left: await turnsLeft(u.id),
   };
 }
 /** The layout's "Your game is ready" notice (builder/turns.js notices), for a build that ended while the teacher was on
  *  a page (the chat's own card saw it end): told once (markNotified, as the layout does). not: the game open in Studio
  *  right now (its own page shows it). -> [{ kind, gameId, title }] */
-export function news(u, { not = '' } = {}) {
-  if (!companionFor(u)) return [];
-  const list = turns.notices(u.id).filter(n => n.gameId !== not);
-  if (list.length) turns.markNotified(list.map(n => n.id));
+export async function news(u, { not = '' } = {}) {
+  if (!(await companionFor(u))) return [];
+  const list = (await turns.notices(u.id)).filter(n => n.gameId !== not);
+  if (list.length) await turns.markNotified(list.map(n => n.id));
   return list.map(n => ({ kind: n.kind, gameId: n.gameId, title: n.title }));
 }
 
@@ -850,14 +878,14 @@ export const CHANGE_TOOL = Object.freeze({
   input_schema: { type: 'object', required: ['game'], properties: { game: str('The activity\'s title as the teacher wrote it (or as listed under "Activities made in this chat"), or "last" for the newest made in this chat.'), live: { type: 'boolean', description: 'true only when the message asks to make the activity a live activity, played by the whole class at once, or to host it live (in any language). Leave out otherwise.' } } },
 });
 /** The tools for this teacher: the chat's startBuild and changeGame instead of the hand-off. */
-export const toolsFor = (u, list) => (on(u) ? [...list.map(x => (x.name === 'startBuild' ? START_TOOL : x)), CHANGE_TOOL] : list);
+export const toolsFor = async (u, list) => ((await on(u)) ? [...list.map(x => (x.name === 'startBuild' ? START_TOOL : x)), CHANGE_TOOL] : list);
 /** Lines for Oomba's system prompt (after the companion's own): the build rule and the games made in this chat. */
 export async function systemExtra(u, page = null) {
-  if (!on(u)) return '';
+  if (!(await on(u))) return '';
   const row = await chatRow(u), list = await chatGames(u, row);
-  const here = page && page.type === 'game' && page.gameId ? pageGame(u, page.gameId) : null;
+  const here = page && page.type === 'game' && page.gameId ? await pageGame(u, page.gameId) : null;
   const running = buildingNow(row);
-  const hidden = [...(here ? [here.gameId] : []), ...list.map(x => x.gameId)].some(liveHidden);
+  const hidden = await someAsync([...(here ? [here.gameId] : []), ...list.map(x => x.gameId)], liveHidden);
   return [
     '',
     'Building in the chat (this overrides the hand-off rule above): an activity or classroom activity is built right here. For a new one call startBuild: the card asks only what the teacher\'s words did not say (one quick tap per question; their picks stay on the card), then shows a plan with what it will tell the Builder (their words, the topic, the grade, where they play and the help), and nothing is built until the teacher taps Build it. Never say "Open the Builder". Call a teacher\'s playable thing an activity here, a lesson with steps a lesson plan, and a printable one a worksheet.',
@@ -866,10 +894,12 @@ export async function systemExtra(u, page = null) {
     'The build card: while it builds, its steps (Checked your message for safety, Planned the activity, Writing the activity, Playtesting on a phone, a tablet and a laptop, Safety scan) only move forward; when the playtest finds something the Builder fixes it and tests again under Playtesting, which is normal and says nothing about safety. The finished card shows the activity as a still picture: a tap on it, or its Play full screen button, plays it full screen; Open in Studio (on a narrow chat its button reads just Studio) opens it in Studio (Phone, Tablet, Sideways and Laptop views). Never tell the teacher to tap to play inside the card or to "open it big".',
     // (docs/decisions.md "Studio builds in the Oomba chat; one version for a first build (3 Dec 2026)")
     'A build the teacher starts in the Builder\'s own steps (Make an activity, then Open the Builder) starts a new conversation here, with their first message and its build card, like a build started in this chat. A first build is Version 1 however many times the Builder saves while it works; each later change adds one version.',
-    here ? `Studio: the teacher has their activity "${titleOf(u, here.title)}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this activity (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this activity's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id (the Assign card asks who and when). Its done card has Open in Hub (hand it out in a class\'s Hub, or host it live where it can be live).` : '',
-    list.length ? `Activities made in this chat (newest first): ${list.map(x => `"${titleOf(u, x.title)}" (id ${x.gameId}, version ${x.version})`).join('; ')}. A message that asks to change one of them goes to changeGame; to assign one, call assign with kind "game" and its id.` : '',
+    here ? `Studio: the teacher has their activity "${await titleOf(u, here.title)}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this activity (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this activity's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id (the Assign card asks who and when). Its done card has Open in Hub (hand it out in a class\'s Hub, or host it live where it can be live).` : '',
+    list.length ? `Activities made in this chat (newest first): ${(await Promise.all(
+      list.map(async x => `"${await titleOf(u, x.title)}" (id ${x.gameId}, version ${x.version})`)
+    )).join('; ')}. A message that asks to change one of them goes to changeGame; to assign one, call assign with kind "game" and its id.` : '',
     'Any other activity the teacher built in the Builder can be changed from this page too: call changeGame with its title words; the app finds it and the teacher confirms on a card.',
-    list.length || here ? (running.length ? `Building right now: ${running.map(x => `version ${x.n} of "${titleOf(u, x.title)}"`).join('; ')}. Nothing else is building.` : 'Building right now: nothing. Every build in this chat is over (a build the safety check stopped made nothing); never say one is still building.') : '',
+    list.length || here ? (running.length ? `Building right now: ${(await Promise.all(running.map(async x => `version ${x.n} of "${await titleOf(u, x.title)}"`))).join('; ')}. Nothing else is building.` : 'Building right now: nothing. Every build in this chat is over (a build the safety check stopped made nothing); never say one is still building.') : '',
     hidden ? 'Live play: activities made in the Builder cannot be played live yet. Never offer to make one live or to host it live, and never say one is being made live. When the teacher asks for it, call changeGame with live: true (the app answers that it is not available yet and sends nothing to the Builder); for the whole class playing together, suggest Oomba Live: Brain Board with questions on the same topic (doAction hostLive when they ask for it).' : '',
   ].filter(x => x !== null).join('\n');
 }

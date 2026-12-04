@@ -39,7 +39,7 @@ test('name ideas: made-up, at most 16 characters, passing every rule, free and d
     assert.ok(v.length <= 16 && /^[A-Za-z]+\d\d$/.test(v), v);
     assert.equal(cleanName(v).ok, true, v);
   }
-  const taken = auth.createUser({ username: 'TakenIdea', password: 'a-long-password-1' });
+  const taken = await auth.createUser({ username: 'TakenIdea', password: 'a-long-password-1' });
   const ideas = await nameIdeas(3);
   assert.equal(ideas.length, 3);
   assert.equal(new Set(ideas.map(x => x.toLowerCase())).size, 3);

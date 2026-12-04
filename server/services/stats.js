@@ -21,7 +21,7 @@ export async function kpis(now = Date.now()) {
   const d = today(now), t0 = startOf(d), w0 = now - 7 * DAY, m = d.slice(0, 7);
   const traffic = async (from, area = null) => await one(`SELECT COALESCE(SUM(views),0) FROM traffic WHERE day>=? AND ${area ? 'area=?' : "area!='_visitors'"}`, from, ...(area ? [area] : []));
   const week = lastDays(7, d)[0];
-  const ai = aiBudget.status(d);
+  const ai = await aiBudget.status(d);
   const tok = async from => await qa.get('SELECT COALESCE(SUM(input+cache_read+cache_write),0) input, COALESCE(SUM(output),0) output FROM ai_usage WHERE day>=?', from);
   return {
     users: {

@@ -40,22 +40,22 @@ const on = (req, res, next) => (LS.liveOn() ? next() : next('router'));
 const HEAD = `<link rel="stylesheet" href="/css/quick-live.css?v=${VERSION}">`;
 const el = (t, tag, key, vars = {}, attrs = '') => raw(`<${tag}${attrs}${t.own(key) ? '' : ' lang="en" dir="ltr"'}>${tHtml(t, key, vars)}</${tag}>`);
 const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const classFor = (u, id) => { const c = id ? S.getClass(String(id)) : null; return c && !c.archived_at && S.teaches(u, c.id) ? c : null; };
+const classFor = async (u, id) => { const c = id ? await S.getClass(String(id)) : null; return c && !c.archived_at && (await S.teaches(u, c.id)) ? c : null; };
 
 // ---------------------------------------------------------------- /teachers/host: the way in
-router.get(HOST_URL, on, (req, res) => {
+router.get(HOST_URL, on, async (req, res) => {
   const t = req.t, u = req.user;
   res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
-  if (A.canHost(u)) return res.redirect(302, QUICK_URL);
-  const show = body => page(req, res, { title: t('quickLive.host.title'), description: t('quickLive.host.lead'), head: HEAD, body: html`<div class="ql">${body}</div>`, seo: { index: false, path: HOST_URL, image: '/og/teachers-host.jpg', imageAlt: t('quickLive.host.title') } });
+  if (await A.canHost(u)) return res.redirect(302, QUICK_URL);
+  const show = async body => await page(req, res, { title: t('quickLive.host.title'), description: t('quickLive.host.lead'), head: HEAD, body: html`<div class="ql">${body}</div>`, seo: { index: false, path: HOST_URL, image: '/og/teachers-host.jpg', imageAlt: t('quickLive.host.title') } });
   // A child's account (or a school student): kids never host. They join with the code.
   if (!signedOut(u)) {
-    return show(html`<section class="panel" role="status"><h1>${ico('📡', { size: 36 })} ${el(t, 'span', 'quickLive.kid.h')}</h1>${el(t, 'p', 'quickLive.kid.p')}
+    return await show(html`<section class="panel" role="status"><h1>${ico('📡', { size: 36 })} ${el(t, 'span', 'quickLive.kid.h')}</h1>${el(t, 'p', 'quickLive.kid.p')}
       <p class="ql-last"><a class="btn btn-primary btn-big" href="/join">${t('quickLive.join')}</a></p></section>`);
   }
-  if (req.method === 'GET') funnel.bump('quick.view');
+  if (req.method === 'GET') await funnel.bump('quick.view');
   const errs = id => raw(`<span class="err" id="${id}-err" aria-live="polite"></span>`);
-  show(html`<h1>${ico('📡', { size: 36 })} ${el(t, 'span', 'quickLive.host.h')}</h1>${el(t, 'p', 'quickLive.host.lead', {}, ' class="lead"')}
+  await show(html`<h1>${ico('📡', { size: 36 })} ${el(t, 'span', 'quickLive.host.h')}</h1>${el(t, 'p', 'quickLive.host.lead', {}, ' class="lead"')}
   <ol class="ql-steps">${[1, 2, 3].map(n => el(t, 'li', `quickLive.host.step${n}`))}</ol>
   <section class="panel" aria-labelledby="ql-su-h"><h2 id="ql-su-h">${el(t, 'span', 'quickLive.signup.h')}</h2>
     <form data-api="/api/teachers/host-signup" id="ql-signup" novalidate>${guardFields()}
@@ -78,7 +78,7 @@ router.get(HOST_URL, on, (req, res) => {
 /** The short teacher sign-up: { name, username, password, adult, tz? }. The account is an ordinary account that is the
  *  admin (and only member) of a school of its own, exactly what /trial makes, so it is staff: it can host, make classes
  *  and login cards, and it has no friends and no chat (services/schools.js noFriendsAccount). */
-router.post('/api/teachers/host-signup', on, rateLimit('host-signup', 30, 3600e3), (req, res) => {
+router.post('/api/teachers/host-signup', on, rateLimit('host-signup', 30, 3600e3), async (req, res) => {
   const t = req.t, b = req.body || {}, ip = ipOf(req);
   if (!signedOut(req.user)) return res.status(409).json({ error: t('plans.trial.errors.signedIn'), redirect: HOST_URL });
   if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
@@ -90,7 +90,7 @@ router.post('/api/teachers/host-signup', on, rateLimit('host-signup', 30, 3600e3
   if (name.length < 2 || !cleanText(name, 60, t).ok) errors.name = t('plans.trial.errors.name');
   const n = auth.cleanName(b.username, t);
   if (!n.ok) errors.username = n.error;
-  else if (auth.getUserByName(n.value) || auth.isRetiredName(n.value)) errors.username = t('auth.api.nameTaken');
+  else if ((await auth.getUserByName(n.value)) || (await auth.isRetiredName(n.value))) errors.username = t('auth.api.nameTaken');
   const pw = String(b.password ?? '');
   const pe = auth.checkStaffPassword(pw, n.ok ? n.value : '', t, t('plans.trial.errors.password', { min: auth.STAFF_PASSWORD_MIN }));
   if (pe) errors.password = pe;
@@ -98,23 +98,23 @@ router.post('/api/teachers/host-signup', on, rateLimit('host-signup', 30, 3600e3
   const fields = ['name', 'username', 'password', 'adult'].filter(k => errors[k]);
   if (fields.length) return res.status(400).json({ error: errors[fields[0]], field: fields[0], errors });
   let u;
-  try { u = auth.createUser({ username: n.value, password: pw, displayName: name }); }
+  try { u = await auth.createUser({ username: n.value, password: pw, displayName: name }); }
   catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
-  const s = S.createSchool(u, { name: clip(t('quickLive.signup.schoolName', { name }), 80) });
+  const s = await S.createSchool(u, { name: clip(t('quickLive.signup.schoolName', { name }), 80) });
   if (!s.ok) return res.status(400).json({ error: t('plans.trial.errors.name'), field: 'name' });
-  S.addMember(u, s.school.id, u.id, 'admin', { rosterName: name });
+  await S.addMember(u, s.school.id, u.id, 'admin', { rosterName: name });
   const tz = typeof b.tz === 'string' ? b.tz.trim().slice(0, 64) : '';
-  if (S.isZone(tz)) S.updateSchool(u, s.school.id, { settings: { timeZone: tz } });
-  audit(u.id, 'user.signup', u.id, { via: 'quick-live' });
-  funnel.bump('quick.signup');
-  auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay: true });
+  if (S.isZone(tz)) await S.updateSchool(u, s.school.id, { settings: { timeZone: tz } });
+  await audit(u.id, 'user.signup', u.id, { via: 'quick-live' });
+  await funnel.bump('quick.signup');
+  await auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay: true });
   allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   res.json({ ok: true, redirect: QUICK_URL });
 });
 
 // ---------------------------------------------------------------- /live/quick: the chooser
-const hostOnly = (req, res, next) => {
-  if (A.canHost(req.user)) return next();
+const hostOnly = async (req, res, next) => {
+  if (await A.canHost(req.user)) return next();
   if (req.originalUrl.startsWith('/api/')) return res.status(404).json({ error: req.t('errors.api.notFound') });
   // Signed out: the short sign-up; a child's account: the join page (as /live does).
   return res.redirect(302, signedOut(req.user) ? HOST_URL : '/join');
@@ -122,23 +122,23 @@ const hostOnly = (req, res, next) => {
 // No "Quick game" any more (docs/decisions.md "Live games start in the Hub"): every live game starts in a class's Hub.
 // /live/quick (and /teachers/host for a host, the sign-up after it) goes on to /live, which takes the teacher to their
 // class's Hub with the live layer open, asks "Which class?", or says "Make a class" first. The class is kept.
-router.get(QUICK_URL, on, hostOnly, (req, res) => {
-  const c = classFor(req.user, req.query.class);
+router.get(QUICK_URL, on, hostOnly, async (req, res) => {
+  const c = await classFor(req.user, req.query.class);
   res.set('Cache-Control', 'no-store');
   res.redirect(302, c ? `/live?class=${encodeURIComponent(c.id)}` : '/live');
 });
 
-router.post('/api/live/quick', on, hostOnly, rateLimit('lv-new', 30, 3600e3), (req, res) => {
+router.post('/api/live/quick', on, hostOnly, rateLimit('lv-new', 30, 3600e3), async (req, res) => {
   const t = req.t, u = req.user, b = req.body || {};
-  const c = classFor(u, b.classId);
+  const c = await classFor(u, b.classId);
   if (b.classId && !c) return res.status(404).json({ error: t('errors.api.notFound') });
-  const r = openQuick(u, c, quickPlan(u, c, b), req.locale);
+  const r = await openQuick(u, c, await quickPlan(u, c, b), req.locale);
   if (!r.ok) {
     // A room is open already: back to it (a room with players in it is never ended by a tap somewhere else).
     if (r.code === 'hasOpen') { const old = LS.get(r.sid); return res.json({ ok: true, sid: r.sid, redirect: `/live/host/${r.sid}`, toast: t('quickLive.quick.hasOpen', { title: old ? old.title : '' }), already: true }); }
     const status = { off: 404, notHost: 404, notFound: 404, busy: 503 }[r.code] || 400;
     return res.status(status).json({ error: t(`live.api.${r.code}`), code: r.code });
   }
-  funnel.bump('quick.room');
+  await funnel.bump('quick.room');
   res.json({ ok: true, sid: r.session.id, redirect: `/live/host/${r.session.id}` });
 });

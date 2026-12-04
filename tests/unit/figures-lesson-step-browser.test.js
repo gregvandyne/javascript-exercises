@@ -19,7 +19,7 @@ const F = await import('../../server/services/figures.js');
 // Oomba on a worksheet is the site's one companion chat: its AI stand-in (tests/unit/_companion-standin.js).
 const SI = await import('./_companion-standin.js');
 const FS = await import('../../server/services/figures-steps.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -27,13 +27,13 @@ let chromium = null; try { ({ chromium } = await import('playwright-core')); } c
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.FIG_SHOTS || '';
 
-const boss = createUser({ username: 'FigP3B', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Phase Three Browser Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-const A = S.createClass(boss, oak.id, { name: 'Grade 8 Science' }).class;
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Robin Kid' }).user.id);
-S.addToClass(boss, A.id, kid.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'FigP3B', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Phase Three Browser Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+const A = (await S.createClass(boss, oak.id, { name: 'Grade 8 Science' })).class;
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Robin Kid' })).user.id);
+await S.addToClass(boss, A.id, kid.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -46,7 +46,7 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 async function open(who, path, opts = { viewport: { width: 1280, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 }) {
   const ctx = await browser.newContext(opts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${path}`);
   return { ctx, page, errors };
@@ -56,7 +56,7 @@ const isoDay = ms => new Date(ms).toISOString().slice(0, 10);
 const DAY = 24 * 3600e3;
 
 test('a Figure step built by hand in the lesson editor, saved to the lesson, printed', { skip }, async () => {
-  const l = L.createLesson(boss, oak.id, { title: 'Areas and forces', kind: 'lesson', grade: '8' }).lesson;
+  const l = (await L.createLesson(boss, oak.id, { title: 'Areas and forces', kind: 'lesson', grade: '8' })).lesson;
   const t = await open(boss, `/teach/lessons/${l.id}`);
   await t.page.selectOption('#ns-k', 'figures');
   await t.page.fill('#ns-t', 'Area check');
@@ -87,7 +87,7 @@ test('a Figure step built by hand in the lesson editor, saved to the lesson, pri
   assert.match(await t.page.textContent('.steplist'), /2 figure questions/);
   await t.page.locator('.steplist').scrollIntoViewIfNeeded();
   await shot(t.page, 'lesson-editor-figure-step');
-  const step = L.steps(l.id)[0];
+  const step = (await L.steps(l.id))[0];
   assert.equal(step.kind, 'figures');
   assert.equal(FS.itemsOf(step)[0].question, 'What is the area of this rectangle?');
   // Print: black on white, with the answer key on request.
@@ -106,7 +106,7 @@ test('Build a test with AI on and off, edit it, assign with dates, the student d
     { op: 'add', item: { gen: 'freeBody' } }, { op: 'add', item: { gen: 'inclinedPlane' } }, { op: 'add', item: { gen: 'pulley' } }, { op: 'add', item: { gen: 'vectors' } },
   ] });
   try {
-    F.setAiPref(boss, true);
+    await F.setAiPref(boss, true);
     const t = await open(boss, '/figures');
     assert.ok(await t.page.isVisible('a[href="/figures/tests/new"]'), 'a blank test by hand is one link away');
     await t.page.check('input[name="purpose"][value="test"]');
@@ -114,12 +114,12 @@ test('Build a test with AI on and off, edit it, assign with dates, the student d
     await t.page.selectOption('#fgd-grade', '9');
     // The menu puts the request in the Oomba chat with its draft card (a test, grade 9); nothing is made until Make it
     // (docs/decisions.md "Manipulatives and Figures AI in the chat (29 Nov)"; tests/unit/companion-tools*.test.js).
-    const n0 = F.listWorksheets(boss).length;
+    const n0 = (await F.listWorksheets(boss)).length;
     await t.page.click('#fgd-go');
     await t.page.waitForSelector('#oc:not([hidden]) .mk-ask, #oc:not([hidden]) .mk-plan');
-    assert.equal(F.listWorksheets(boss).length, n0, 'nothing made from the menu');
+    assert.equal((await F.listWorksheets(boss)).length, n0, 'nothing made from the menu');
     // On a test's own page, Oomba drafts it right there (the page workflow).
-    const made = F.createWorksheet(boss, { purpose: 'test', grade: '9' }).id;
+    const made = (await F.createWorksheet(boss, { purpose: 'test', grade: '9' })).id;
     await t.page.goto(`${BASE}/figures/worksheets/${made}?ai=1`);
     await t.page.waitForSelector('#oc:not([hidden]) #oc-in');
     await t.page.fill('#oc-in', 'Forces on ramps and pulleys');
@@ -131,18 +131,18 @@ test('Build a test with AI on and off, edit it, assign with dates, the student d
     assert.equal(await t.page.inputValue('#fg-grade'), '9');
     await shot(t.page, 'build-test-ai-on');
     const id = /\/figures\/worksheets\/([^/?#]+)/.exec(t.page.url())[1];
-    assert.equal(F.ownWorksheet(boss, id).purpose, 'test');
+    assert.equal((await F.ownWorksheet(boss, id)).purpose, 'test');
     // Re-deal the first, swap the second for a pulley (its More menu), delete the fourth.
-    const seed0 = F.itemsOf(id)[0].seed;
+    const seed0 = (await F.itemsOf(id))[0].seed;
     await Promise.all([t.page.waitForResponse(r => /\/regen$/.test(r.url())), t.page.click('.fg-item:nth-child(1) [data-act="regen"]')]);
-    assert.notEqual(F.itemsOf(id)[0].seed, seed0);
+    assert.notEqual((await F.itemsOf(id))[0].seed, seed0);
     await t.page.click('.fg-item:nth-child(2) .fg-mm-btn');
     await t.page.click('.fg-item:nth-child(2) [data-mi="swap"]');
     await t.page.selectOption('.sheet [data-swapkind]', 'rectangle');
     await shot(t.page, 'build-test-swap-menu');
     await Promise.all([t.page.waitForResponse(r => /\/swap$/.test(r.url())), t.page.click('.sheet .fg-swapform button[type="submit"]')]);
     await t.page.waitForFunction(() => /Rectangle/.test(document.querySelector('.fg-item:nth-child(2) .fg-ikind').textContent));
-    assert.equal(F.itemsOf(id)[1].kind, 'rectangle');
+    assert.equal((await F.itemsOf(id))[1].kind, 'rectangle');
     await t.page.click('.fg-item:nth-child(4) .fg-mm-btn');
     await t.page.click('.fg-item:nth-child(4) [data-mi="del"]');
     await t.page.waitForSelector('dialog.ob-dialog[open]');
@@ -151,7 +151,7 @@ test('Build a test with AI on and off, edit it, assign with dates, the student d
     // Oomba closed: the same builder by hand (remembered for next time).
     await Promise.all([t.page.waitForResponse(r => /\/prefs$/.test(r.url())), t.page.click('#fg-oomba')]);
     assert.ok(await t.page.isHidden('#oc'));
-    assert.equal(F.aiPref(boss), false);
+    assert.equal(await F.aiPref(boss), false);
     await t.page.click('[data-pick="math"]');
     await t.page.selectOption('#fg-addkind', 'triangle');
     await Promise.all([t.page.waitForResponse(r => /\/items$/.test(r.url())), t.page.click('[data-act="add"]')]);
@@ -159,7 +159,7 @@ test('Build a test with AI on and off, edit it, assign with dates, the student d
     await t.page.evaluate(() => window.scrollTo(0, 0));
     await shot(t.page, 'build-test-ai-off');
     // Nothing is assigned until Assign: then a class, open and due dates.
-    assert.equal(q.get('SELECT COUNT(*) n FROM lesson_steps WHERE set_id=?', id).n, 0);
+    assert.equal((await qa.get('SELECT COUNT(*) n FROM lesson_steps WHERE set_id=?', id)).n, 0);
     await t.page.click('#fg-assign-open');
     await t.page.fill('#fg-as-opens', isoDay(Date.now() - DAY));
     await t.page.fill('#fg-as-due', isoDay(Date.now() + 7 * DAY));
@@ -168,7 +168,7 @@ test('Build a test with AI on and off, edit it, assign with dates, the student d
     const link = await t.page.getAttribute('#fg-assign-done a', 'href');
     assert.deepEqual(t.errors, []);
     await t.ctx.close();
-    const cl = L.getClassLesson(link.split('/').pop()), step = L.steps(cl.lesson_id)[0], items = FS.itemsOf(step);
+    const cl = await L.getClassLesson(link.split('/').pop()), step = (await L.steps(cl.lesson_id))[0], items = FS.itemsOf(step);
     assert.ok(cl.opens_at && cl.due_at); assert.equal(items.length, 4);
 
     // The student: four figures and blanks; answers, hands in, is marked.

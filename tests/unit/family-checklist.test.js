@@ -14,7 +14,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { q, uid } = await import('../../server/db.js');
+const { uid, qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const { grownupMay } = await import('../../server/routes/family.js');
@@ -26,38 +26,38 @@ test.before(async () => { server = createApp().listen(0); server.keepAliveTimeou
 test.after(async () => { server.close(); await fake.close(); });
 test.beforeEach(() => { config.stripeApiKey = 'rk_test_fake'; config.stripePmcFamily = 'pmc_fakefamily'; resetLimits(); });
 
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function call(cookie, path, { method = 'GET', body } = {}) {
   const h = { ...(cookie ? { cookie } : {}) }; if (body !== undefined) h['content-type'] = 'application/json';
   const r = await fetch(base + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json, location: r.headers.get('location') };
 }
-const as = u => (path, opts) => call(cookieFor(u.id), path, opts);
+const as = u => async (path, opts) => call(await cookieFor(u.id), path, opts);
 let n = 0;
-const kid = () => auth.createUser({ username: `CheckKid${++n}`, password: 'rainbow-77' });
+const kid = async () => await auth.createUser({ username: `CheckKid${++n}`, password: 'rainbow-77' });
 /** A grown-up who can buy a plan now (a test key: a billing tester), unless { tester: false }. */
-function grownup({ tester = true } = {}) {
-  const u = auth.createUser({ username: `CheckParent${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); F.ensureFamily(u);
-  if (tester) q.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
-  return auth.getUser(u.id);
+async function grownup({ tester = true } = {}) {
+  const u = await auth.createUser({ username: `CheckParent${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(u);
+  if (tester) await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
+  return await auth.getUser(u.id);
 }
-const famOf = g => F.familyOfOwner(g.id);
+const famOf = async g => await F.familyOfOwner(g.id);
 const codeFor = async child => { const r = await as(child)('/api/me/family/code', { method: 'POST', body: {} }); assert.equal(r.status, 200, r.text); return r.json.code; };
 const ask = async (g, child) => assert.equal((await as(g)('/api/family/link', { method: 'POST', body: { code: await codeFor(child) } })).status, 200);
 const linkUp = async (g, child) => { await ask(g, child); assert.equal((await as(child)('/api/me/family/answer', { method: 'POST', body: { answer: 'yes' } })).status, 200); };
-const grant = g => q.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', famOf(g).id, 'family', Date.now() + 86400e3, Date.now());
+const grant = async g => await qa.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', (await famOf(g)).id, 'family', Date.now() + 86400e3, Date.now());
 /** The checklist's own markup (the open <section> or the folded <details>), or null. */
 function checklist(pageHtml) {
   const m = pageHtml.match(/<(section|details) class="panel famcheck[^"]*" id="famcheck"[\s\S]*?<\/\1>/);
   return m ? m[0] : null;
 }
 const stepOf = (c, i) => c.split('class="famcheck-step')[i];
-const funnelTotal = () => q.get('SELECT COALESCE(SUM(n),0) n FROM funnel_counts').n;
+const funnelTotal = async () => (await qa.get('SELECT COALESCE(SUM(n),0) n FROM funnel_counts')).n;
 
 test('a new grown-up: step 1 done, step 2 says how and links to the code form, step 3 is calm and links to /plans', async () => {
-  const g = grownup();
-  const before = funnelTotal();
+  const g = await grownup();
+  const before = await funnelTotal();
   const page = (await as(g)('/family')).text;
   const c = checklist(page);
   assert.ok(c, 'the checklist is there'); assert.match(c, /^<section/);
@@ -70,11 +70,11 @@ test('a new grown-up: step 1 done, step 2 says how and links to the code form, s
   assert.match(stepOf(c, 3), /Pick a plan \(optional\)[\s\S]*Free works; a plan adds Builder messages for your child\.[\s\S]*<a href="\/plans">See plans<\/a>/);
   assert.doesNotMatch(c, /famcheck\/hide|checklist\/hide/, 'nothing to hide before a child is linked');
   assert.doesNotMatch(c, /\$|\d+\.\d\d|month|year|Family plan|Basic plan/i, 'no amounts or plan names in the checklist');
-  assert.equal(funnelTotal(), before, 'looking at the checklist counts nothing');
+  assert.equal(await funnelTotal(), before, 'looking at the checklist counts nothing');
 });
 
 test('waiting for the child to say yes, then linked: step 2 ticks and the "Free is fine" button shows', async () => {
-  const g = grownup(), child = kid();
+  const g = await grownup(), child = await kid();
   await ask(g, child);
   let c = checklist((await as(g)('/family')).text);
   assert.match(stepOf(c, 2), /^"[\s\S]*Waiting for your child to say yes/);
@@ -87,42 +87,42 @@ test('waiting for the child to say yes, then linked: step 2 ticks and the "Free 
 });
 
 test('"Free is fine": stored on the family, the checklist folds to All set and stays so; the plan card keeps See plans', async () => {
-  const g = grownup(), child = kid();
+  const g = await grownup(), child = await kid();
   await linkUp(g, child);
-  const before = funnelTotal();
+  const before = await funnelTotal();
   const r = await as(g)('/api/family/checklist/hide', { method: 'POST', body: {} });
   assert.equal(r.status, 200, r.text);
-  assert.ok(famOf(g).checklist_hidden_at > 0);
+  assert.ok((await famOf(g)).checklist_hidden_at > 0);
   const page = (await as(g)('/family')).text, c = checklist(page);
   assert.match(c, /^<details class="panel famcheck folded" id="famcheck"><summary><span aria-hidden="true">✓<\/span> <span>All set<\/span><\/summary>/);
   assert.match(stepOf(c, 3), /Staying free for now\./); assert.doesNotMatch(c, /checklist\/hide|any time/);
   assert.match(page, /id="plan"[\s\S]*href="\/plans">See plans</, 'the plan card still offers plans');
   // Again: no change, no error.
   assert.equal((await as(g)('/api/family/checklist/hide', { method: 'POST', body: {} })).status, 200);
-  assert.equal(funnelTotal(), before, 'hiding counts nothing');
+  assert.equal(await funnelTotal(), before, 'hiding counts nothing');
 });
 
 test('a plan on: "Your plan is on"; with a child linked it folds to All set; straight back from Checkout /family goes on to "Add your kids"', async () => {
-  const g = grownup();
-  grant(g);
+  const g = await grownup();
+  await grant(g);
   let c = checklist((await as(g)('/family')).text);
   assert.match(c, /^<section/, 'no child yet: open');
   assert.match(stepOf(c, 3), /^ done"[\s\S]*Your plan is on/);
   assert.doesNotMatch(stepOf(c, 3), /href="\/plans"|Free works/);
   assert.match(stepOf(c, 2), /family\/link/);
-  await linkUp(g, kid());
+  await linkUp(g, await kid());
   c = checklist((await as(g)('/family')).text);
   assert.match(c, /^<details class="panel famcheck folded"/);
   // Straight back from Checkout (the plan on): "Add your kids" says thank you and is where a child is added.
   for (const q2 of ['?welcome=1', '?checkout=cs_test_abc']) {
-    const r = await call(cookieFor(g.id), `/family${q2}`);
+    const r = await call(await cookieFor(g.id), `/family${q2}`);
     assert.equal(r.status, 302, q2); assert.equal(r.location, '/family/add?from=checkout', q2);
   }
 });
 
 test('plans not on sale to this grown-up (a test key and not a billing tester, or no Family payment setup): no promise, no plans link', async () => {
-  for (const [why, make] of [['not a tester', () => grownup({ tester: false })], ['no PMC', () => { config.stripePmcFamily = ''; return grownup(); }]]) {
-    const g = make(), child = kid();
+  for (const [why, make] of [['not a tester', async () => await grownup({ tester: false })], ['no PMC', async () => { config.stripePmcFamily = ''; return await grownup(); }]]) { // db-async: awaited (below)
+    const g = await make(), child = await kid();
     let s3 = stepOf(checklist((await as(g)('/family')).text), 3);
     assert.match(s3, /Plans aren’t on sale yet\. Free works in the meantime\./, why);
     assert.doesNotMatch(s3, /href="\/plans"|a plan adds|any time|US families/, why);
@@ -135,29 +135,29 @@ test('plans not on sale to this grown-up (a test key and not a billing tester, o
 });
 
 test('waiting for Checkout (back from Stripe, plan not on yet): step 3 offers no plans link', async () => {
-  const g = grownup();
+  const g = await grownup();
   const c = checklist((await as(g)('/family?checkout=cs_test_wait')).text);
   assert.match(stepOf(c, 3), /^"/); assert.doesNotMatch(stepOf(c, 3), /href="\/plans"|Free works|checklist\/hide/);
 });
 
 test('grown-ups only: kids, guests and signed-out visitors never get it; nothing while families are off', async () => {
-  const child = kid();
+  const child = await kid();
   assert.equal((await as(child)('/family')).status, 404);
   assert.doesNotMatch((await as(child)('/me')).text, /famcheck/);
   assert.equal((await as(child)('/api/family/checklist/hide', { method: 'POST', body: {} })).status, 404);
   assert.equal((await call(null, '/api/family/checklist/hide', { method: 'POST', body: {} })).status, 404);
   assert.ok(grownupMay('POST', '/api/family/checklist/hide'), 'inside the grown-up fence');
-  const g = grownup();
+  const g = await grownup();
   config.stripeApiKey = '';
   const off = await as(g)('/family');
   assert.equal(off.status, 200); assert.doesNotMatch(off.text, /famcheck/);
   assert.equal((await as(g)('/api/family/checklist/hide', { method: 'POST', body: {} })).status, 404);
-  assert.equal(famOf(g).checklist_hidden_at, null);
+  assert.equal((await famOf(g)).checklist_hidden_at, null);
 });
 
 test('in German the checklist is German, nothing marked English; in a language without these words yet, they are marked as English and translated words are not', async () => {
-  const g = grownup();
-  q.run("UPDATE users SET lang='de' WHERE id=?", g.id);
+  const g = await grownup();
+  await qa.run("UPDATE users SET lang='de' WHERE id=?", g.id);
   const page = (await as(g)('/family')).text, c = checklist(page);
   assert.match(page, /<html lang="de"/);
   assert.match(c, /<h2 id="famcheck-h">Erste Schritte<\/h2>/);

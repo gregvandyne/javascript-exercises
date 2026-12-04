@@ -9,7 +9,7 @@ import * as publish from './publish.js';
 async function classesAsked(g) {
   if (g.pending_visibility !== 'class') return [];
   const ids = publish.pendingClasses(g);
-  if (!ids || !ids.length) return liveClasses(g.id).map(c => c.name);
+  if (!ids || !ids.length) return (await liveClasses(g.id)).map(c => c.name);
   return (await qa.all(`SELECT name FROM classrooms WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY name COLLATE NOCASE`, ...ids)).map(c => c.name);
 }
 
@@ -21,8 +21,8 @@ export async function reviewQueue() {
   const rows = await qa.all(`SELECT g.*, u.username AS owner_name, u.display_name AS owner_display, u.avatar AS owner_avatar, u.photo_at AS owner_photo_at, u.color AS owner_color, u.account_type AS owner_type
     FROM games g JOIN users u ON u.id=g.owner_id WHERE g.pending_version_id IS NOT NULL ORDER BY g.updated_at ASC LIMIT 100`);
   return await Promise.all(rows.map(async g => {
-    const v = getVersion(g.pending_version_id) || {};
-    const live = g.published_version_id ? getVersion(g.published_version_id) : null;
+    const v = (await getVersion(g.pending_version_id)) || {};
+    const live = g.published_version_id ? await getVersion(g.published_version_id) : null;
     return {
       game: g, version: { id: v.id, number: v.number, notes: v.notes, created_at: v.created_at, safety_status: v.safety_status, size: v.html ? Buffer.byteLength(v.html) : 0 },
       isUpdate: g.status === 'published' && !!g.published_version_id && g.published_version_id !== g.pending_version_id, liveNumber: live ? live.number : null,
@@ -56,27 +56,27 @@ export async function reportedGames() {
 const resolveReports = async (adminId, gameId, status) => (await qa.run("UPDATE reports SET status=?, resolved_by=?, resolved_at=? WHERE game_id=? AND status='open'", status, adminId, now(), gameId)).changes;
 /** Restore & dismiss: the game is shown again and its open reports are closed. */
 export async function restoreGame(admin, gameId) {
-  const g = getGame(gameId); if (!g) return null;
+  const g = await getGame(gameId); if (!g) return null;
   let n = 0;
   await txa(async () => { await qa.run("UPDATE games SET hidden_reason='', updated_at=? WHERE id=?", now(), g.id); n = await resolveReports(admin.id, g.id, 'dismissed'); });
-  audit(admin.id, 'admin.restore_game', g.id, { dismissed: n });
-  return getGame(g.id);
+  await audit(admin.id, 'admin.restore_game', g.id, { dismissed: n });
+  return await getGame(g.id);
 }
 export async function suspendGame(admin, gameId, note = '') {
-  const g = getGame(gameId); if (!g) return null;
+  const g = await getGame(gameId); if (!g) return null;
   let n = 0;
   await txa(async () => {
     await qa.run("UPDATE games SET status='suspended', review_note=?, updated_at=? WHERE id=?", String(note || 'Suspended by the safety team.').slice(0, 500), now(), g.id);
     n = await resolveReports(admin.id, g.id, 'actioned');
   });
-  audit(admin.id, 'admin.suspend_game', g.id, { note, reports: n });
-  return getGame(g.id);
+  await audit(admin.id, 'admin.suspend_game', g.id, { note, reports: n });
+  return await getGame(g.id);
 }
 export async function unsuspendGame(admin, gameId) {
-  const g = getGame(gameId); if (!g || g.status !== 'suspended') return null;
+  const g = await getGame(gameId); if (!g || g.status !== 'suspended') return null;
   await qa.run("UPDATE games SET status=?, hidden_reason='', review_note='', updated_at=? WHERE id=?", g.published_version_id ? 'published' : 'draft', now(), g.id);
-  audit(admin.id, 'admin.unsuspend_game', g.id);
-  return getGame(g.id);
+  await audit(admin.id, 'admin.unsuspend_game', g.id);
+  return await getGame(g.id);
 }
 
 const MSG_USER = 'SELECT id, username, display_name, avatar, color, photo_at, banned, role FROM users WHERE id=?';
@@ -96,13 +96,13 @@ const getReport = async id => await qa.get('SELECT * FROM chat_reports WHERE id=
 export async function hideMessage(admin, reportId) {
   const r = await getReport(reportId); if (!r) return false;
   await txa(async () => { await qa.run("UPDATE chat_messages SET status='hidden' WHERE id=?", r.message_id); await resolveChat(admin.id, r.message_id, 'actioned'); });
-  audit(admin.id, 'admin.hide_message', r.message_id, { report: r.id });
+  await audit(admin.id, 'admin.hide_message', r.message_id, { report: r.id });
   return true;
 }
 export async function dismissChatReport(admin, reportId) {
   const r = await getReport(reportId); if (!r) return false;
   await resolveChat(admin.id, r.message_id, 'dismissed');
-  audit(admin.id, 'admin.dismiss_chat_report', r.message_id, { report: r.id });
+  await audit(admin.id, 'admin.dismiss_chat_report', r.message_id, { report: r.id });
   return true;
 }
 /** Ban the sender of a reported message: hides the message, closes the report, bans the account. */
@@ -129,14 +129,14 @@ export async function banUser(admin, userId, reason = '') {
   if (!u) return { ok: false, error: 'User not found.' };
   if (u.role === 'admin') return { ok: false, error: 'Admins cannot be banned here.' };
   // Family links and requests of a banned account (as a child or a grown-up) end in the same transaction.
-  await txa(async () => { await qa.run('UPDATE users SET banned=1 WHERE id=?', u.id); await qa.run('DELETE FROM sessions WHERE user_id=?', u.id); unlinkAll(u.id, admin.id, 'ban'); });
-  audit(admin.id, 'admin.ban', u.id, { username: u.username, reason });
+  await txa(async () => { await qa.run('UPDATE users SET banned=1 WHERE id=?', u.id); await qa.run('DELETE FROM sessions WHERE user_id=?', u.id); await unlinkAll(u.id, admin.id, 'ban'); });
+  await audit(admin.id, 'admin.ban', u.id, { username: u.username, reason });
   return { ok: true };
 }
 export async function unbanUser(admin, userId) {
   const u = await qa.get('SELECT * FROM users WHERE id=?', userId); if (!u) return { ok: false, error: 'User not found.' };
   await qa.run('UPDATE users SET banned=0 WHERE id=?', u.id);
-  audit(admin.id, 'admin.unban', u.id, { username: u.username });
+  await audit(admin.id, 'admin.unban', u.id, { username: u.username });
   return { ok: true };
 }
 

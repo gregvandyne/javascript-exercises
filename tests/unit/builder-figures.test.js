@@ -23,7 +23,11 @@ const { createApp } = await import('../../server/app.js');
 const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
 const auth = await import('../../server/auth.js');
-const { q, now } = await import('../../server/db.js');
+const {
+  q,
+  now,
+  qa
+} = await import('../../server/db.js');
 const runner = await import('../../server/builder/runner.js');
 const plan = await import('../../server/builder/plan.js');
 const prompt = await import('../../server/builder/prompt.js');
@@ -51,10 +55,10 @@ function client() {
     return { status: res.status, text, json };
   };
 }
-async function signup(name) { const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text); return { c, user: auth.getUserByName(name) }; }
+async function signup(name) { const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text); return { c, user: await auth.getUserByName(name) }; }
 const teacher = await signup('FigureTeacher'), kid = await signup('FigureKid');
-const school = S.createSchool(teacher.user, { name: 'Figure School' }).school;
-q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, teacher.user.id, 'teacher', now());
+const school = (await S.createSchool(teacher.user, { name: 'Figure School' })).school;
+await qa.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, teacher.user.id, 'teacher', now());
 const pageData = h => JSON.parse(/<script type="application\/json" id="page-data">([\s\S]*?)<\/script>/.exec(h)[1]);
 
 // ---------------------------------------------------------------- the FIGURE RULES
@@ -189,7 +193,7 @@ test('an older setup (played "board", purpose "generator", from the five-step pa
   const sent = await teacher.c(`/api/studio/${g.json.id}/chat`, { method: 'POST', body: { detach: true, plan: old } });
   assert.ok([200, 202].includes(sent.status), sent.text);
   await runner.idle(g.json.id);
-  const v = games.getVersion(games.getGame(g.json.id).current_version_id), data = activityData(v.html).data;
+  const v = await games.getVersion((await games.getGame(g.json.id)).current_version_id), data = activityData(v.html).data;
   assert.deepEqual([data.config.board, data.config.purpose, !!data.gen], [true, ['generator'], true]);
   assert.deepEqual(autotest.canvasSelfTest(v.html), { ok: true, problems: [] });
 });
@@ -228,7 +232,7 @@ test('the mock Builder: a figure topic with a worksheet purpose builds a figure 
   const sent = await teacher.c(`/api/studio/${g.json.id}/chat`, { method: 'POST', body: { detach: true, plan: body } });
   assert.ok([200, 202].includes(sent.status), sent.text);
   await runner.idle(g.json.id);
-  const game = games.getGame(g.json.id), v = games.getVersion(game.current_version_id);
+  const game = await games.getGame(g.json.id), v = await games.getVersion(game.current_version_id);
   assert.equal(canvasVersion(v.html), '1.7.0', 'new activities pin the newest kit'); assert.equal(scanVersion(v.html).status, 'pass', JSON.stringify(scanVersion(v.html).issues));
   // the core's tag and exactly the packs its figures need (figTag picks them from the kinds), then the kit
   const kindsUsed = [...new Set(activityData(v.html).data.problems.map(p => p.fig.kind))], figTagUsed = figTag('oomba-figures', undefined, { kinds: kindsUsed });
@@ -245,16 +249,16 @@ test('the mock Builder: a figure topic with a worksheet purpose builds a figure 
   assert.equal((mine.json.html.match(/<li class="ocp-q"/g) || []).length, 4); assert.ok((mine.json.html.match(/<svg/g) || []).length >= 4, 'each figure, drawn in print');
   assert.doesNotMatch(mine.json.html, /FigureTeacher|<script/i, 'no names, no scripts');
   assert.equal((await teacher.c(`/api/games/${game.id}/print`, { method: 'POST', body: { doc: { ...doc, extra: '<b>' }, v: v.id } })).status, 400, 'numbers only');
-  q.run("UPDATE games SET published_version_id=?, visibility='public', status='published' WHERE id=?", v.id, game.id);
+  await qa.run("UPDATE games SET published_version_id=?, visibility='public', status='published' WHERE id=?", v.id, game.id);
   const theirs = await kid.c(`/api/games/${game.id}/print`, { method: 'POST', body: { doc } });
   assert.equal(theirs.status, 403); assert.equal(theirs.json.code, 'key');
   const sheet = await kid.c(`/api/games/${game.id}/print`, { method: 'POST', body: { doc: { ...doc, key: false } } });
   assert.equal(sheet.status, 200); assert.match(sheet.json.html, /data-answers="0"/); assert.doesNotMatch(sheet.json.html, /ocp-key/);
   assert.equal((await kid.c(`/api/games/${game.id}/print`, { method: 'POST', body: { doc, v: 'nope' } })).status, 404, 'a student cannot ask for another version');
-  const playPage = pageData((await kid.c(`/play/${games.getGame(game.id).slug}`)).text);
+  const playPage = pageData((await kid.c(`/play/${(await games.getGame(game.id)).slug}`)).text);
   assert.equal(playPage.print, true, 'the play page prints for the frame');
   const games_ = fs.readFileSync(path.join(ROOT, 'server/routes/games.js'), 'utf8');
-  assert.match(games_, /canvasPrintable\(v\.html\) \? \{ print: true, \.\.\.\(!tok\.st && canvasKeyFor\(u, g\) \? \{ printKey: true \} : \{\}\) \}/, 'INIT.printKey only for the maker and staff (and never under \"As a student\")');
+  assert.match(games_, /canvasPrintable\(v\.html\) \? \{ print: true, \.\.\.\(!tok\.st && \(await canvasKeyFor\(u, g\)\) \? \{ printKey: true \} : \{\}\) \}/, 'INIT.printKey only for the maker and staff (and never under \"As a student\")');
   const sdk = fs.readFileSync(path.join(ROOT, 'public/sdk/brb-sdk.js'), 'utf8');
   assert.match(sdk, /canPrintKey: INIT\.print === true && INIT\.printKey === true/);
 });

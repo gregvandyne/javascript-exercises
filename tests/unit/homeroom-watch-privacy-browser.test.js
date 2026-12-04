@@ -10,7 +10,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -25,17 +25,19 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'HpbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Privacy Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HpbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Privacy Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 3', teacherId: teacher.id }).class;
-const [ana, bo] = ['Ana', 'Bo'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 3', teacherId: teacher.id })).class;
+const [ana, bo] = await Promise.all(
+  ['Ana', 'Bo'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
 /** A session cookie; device: opened by the class's sign-in. */
-function cookieOf(id, device = null) {
-  let c = ''; const sid = startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id);
-  if (device) q.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
+async function cookieOf(id, device = null) {
+  let c = ''; const sid = await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id);
+  if (device) await qa.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
   return c;
 }
 
@@ -55,18 +57,18 @@ async function open(cookie, path, viewport) {
   return { ctx, page, errors };
 }
 /** The teacher's board looks at these desks (as its poll does every 2 s). */
-const boardLooks = ids => HW.watch(cls, { tiles: ids });
+const boardLooks = async ids => await HW.watch(cls, { tiles: ids });
 const VIEWS = [['phone', { width: 390, height: 844 }], ['laptop', { width: 1366, height: 768 }]];
 
 test('the desk: the teacher\'s request, Allow, the indicator with Stop sharing; Not now keeps it private', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
   for (const [name, vp] of VIEWS) {
-    H.setLive(teacher, cls, 'start');
-    const { ctx, page, errors } = await open(cookieOf(bo.id), `/class/${cls.id}/desk`, vp);
+    await H.setLive(teacher, cls, 'start');
+    const { ctx, page, errors } = await open(await cookieOf(bo.id), `/class/${cls.id}/desk`, vp);
     await page.waitForSelector('#hd');
     assert.equal(await page.locator('#hd-see .hd-see').count(), 0, `${name}: nothing before a request`);
     // the teacher asks: the desk shows the request (polls every few seconds)
-    assert.ok(HW.askToSee(teacher, cls, bo.id).ok);
+    assert.ok((await HW.askToSee(teacher, cls, bo.id)).ok);
     await page.waitForSelector('#hd-see .hd-seeask', { timeout: 15000 });
     assert.match(await page.locator('#hd-see').innerText(), /Your teacher wants to see your screen\./);
     const box = await page.locator('#hd-see .hd-see').boundingBox();
@@ -74,41 +76,41 @@ test('the desk: the teacher\'s request, Allow, the indicator with Stop sharing; 
     // Not now: gone, private
     await page.click('[data-hdsee="no"]');
     await page.waitForSelector('#hd-see .hd-seeask', { state: 'detached' });
-    assert.equal(HW.seeOf(cls, bo.id), 'declined');
+    assert.equal(await HW.seeOf(cls, bo.id), 'declined');
     // asked again, Allow: the indicator while the board shows the desk, with Stop sharing
-    assert.ok(HW.askToSee(teacher, cls, bo.id).ok);
+    assert.ok((await HW.askToSee(teacher, cls, bo.id)).ok);
     await page.waitForSelector('#hd-see .hd-seeask', { timeout: 15000 });
     await page.click('[data-hdsee="allow"]');
-    assert.equal(HW.seeOf(cls, bo.id), 'allowed');
-    boardLooks([bo.id]);
-    const look = setInterval(() => boardLooks([bo.id]), 2000);
+    assert.equal(await HW.seeOf(cls, bo.id), 'allowed');
+    await boardLooks([bo.id]);
+    const look = setInterval(async () => await boardLooks([bo.id]), 2000);
     try {
       await page.waitForSelector('#hd-see .hd-seeon', { timeout: 15000 });
       assert.match(await page.locator('#hd-see').innerText(), /Your teacher can see your screen/);
       await page.click('[data-hdsee="stop"]');
       await page.waitForSelector('#hd-see .hd-seeon', { state: 'detached' });
-      assert.equal(HW.seeOf(cls, bo.id), 'declined');
+      assert.equal(await HW.seeOf(cls, bo.id), 'declined');
     } finally { clearInterval(look); }
     assert.deepEqual(errors, []);
     await ctx.close();
-    H.setLive(teacher, cls, 'end');
+    await H.setLive(teacher, cls, 'end');
   }
 });
 
 test('in the room (the class sign-in): the indicator whenever the board shows the desk, never asked', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  H.setLive(teacher, cls, 'start');
-  const { ctx, page, errors } = await open(cookieOf(ana.id, cls.id), `/class/${cls.id}/desk`, { width: 1366, height: 768 });
+  await H.setLive(teacher, cls, 'start');
+  const { ctx, page, errors } = await open(await cookieOf(ana.id, cls.id), `/class/${cls.id}/desk`, { width: 1366, height: 768 });
   await page.waitForSelector('#hd');
-  const look = setInterval(() => boardLooks([ana.id]), 2000);
+  const look = setInterval(async () => await boardLooks([ana.id]), 2000);
   try {
-    boardLooks([ana.id]);
+    await boardLooks([ana.id]);
     await page.waitForSelector('#hd-see .hd-seeon', { timeout: 15000 });
     assert.equal(await page.locator('[data-hdsee="stop"]').count(), 0, 'in the room: no Stop sharing');
     assert.equal(await page.locator('#hd-see .hd-seeask').count(), 0);
   } finally { clearInterval(look); }
   // End class: gone
-  H.setLive(teacher, cls, 'end');
+  await H.setLive(teacher, cls, 'end');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

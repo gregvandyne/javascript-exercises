@@ -27,7 +27,7 @@ export const router = Router();
 const CSS = raw('<link rel="stylesheet" href="/css/move.css">');
 
 /** The AI voice languages the player may use: narration is English, so this is ['en'] or nothing. */
-const moveTts = () => { const langs = tts.onLocales().filter(l => l === 'en'); return langs.length ? { langs } : null; };
+const moveTts = async () => { const langs = (await tts.onLocales()).filter(l => l === 'en'); return langs.length ? { langs } : null; };
 
 /**
  * The rendered 3D pose frames (public/img/move/frames/<pose>.jpg and <pose>-seated.jpg): the
@@ -137,12 +137,12 @@ router.get('/move', async (req, res) => {
   <section class="panel"><h2 ${fb(t, 'move.teachersH')}>${t('move.teachersH')}</h2>
     <p ${fb(t, 'move.teachersP')}>${t('move.teachersP')}</p>
     <p><a class="btn btn-ghost" href="/teachers">${t('nav.teachers')}</a></p></section>`;
-  page(req, res, { title: t('move.title'), active: null, body, head: CSS, description: t('move.sub') });
+  await page(req, res, { title: t('move.title'), active: null, body, head: CSS, description: t('move.sub') });
 });
 
 router.get('/move/:episode', async (req, res) => {
   const ep = MOVE.episodeById(req.params.episode);
-  if (!ep) return notFound(req, res);
+  if (!ep) return await notFound(req, res);
   const t = req.t, u = req.user;
   const done = await MOVE.completionsFor(u);
   const mins = Math.round(MOVE.episodeSeconds(ep) / 60);
@@ -215,11 +215,11 @@ router.get('/move/:episode', async (req, res) => {
     introCard: introCardUrl(),
     clips: clipsFor(ep),
     transitions: transitionsFor(ep),
-    tts: moveTts(), signedIn: !!u && !u.is_guest, alreadyDone: !!done[ep.id],
+    tts: await moveTts(), signedIn: !!u && !u.is_guest, alreadyDone: !!done[ep.id],
     ui: { play: t('move.playBtn'), pause: t('move.pauseBtn'), yourTurn: t('move.yourTurn'),
       guestDone: t('move.guestDone'), savedDone: t('move.savedDone'), alreadyDone: t('move.alreadyDone') },
   })}`;
-  page(req, res, { title: ep.withHost, active: null, body, head: CSS, scripts: ['/js/move.js'], description: t('move.sub'), back: '/move', backLabel: t('move.title') });
+  await page(req, res, { title: ep.withHost, active: null, body, head: CSS, scripts: ['/js/move.js'], description: t('move.sub'), back: '/move', backLabel: t('move.title') });
 });
 
 router.post('/api/move/complete', rateLimit('move', 60, 60e3), async (req, res) => {

@@ -78,7 +78,7 @@ export const wantsLanding = req => landingAtRoot() && !req.user;
 export const NAMED = ['Kahoot!', 'Classroomscreen', 'Blooket', 'Brainingcamp', 'Typing.com'];
 /** Every product this page names now: the five, and NoRedInk while Grammar Lab is open to every visitor (the
  *  trademark line). The strip shows the same names (five, or six with NoRedInk). */
-export const namedNow = () => (grammarCompareOn() ? [...NAMED, GRAMMAR_RIVAL.name] : NAMED);
+export const namedNow = async () => ((await grammarCompareOn()) ? [...NAMED, GRAMMAR_RIVAL.name] : NAMED);
 /** The side-by-side cards: /compare's quotes only (routes/compare.js CELLS), by row. */
 export const VERSUS = [
   { id: 'kahoot', rows: ['games', 'devices'], adds: 'liveGames' },
@@ -88,7 +88,7 @@ export const VERSUS = [
 /** The Grammar Lab card, while Grammar Lab is open to every visitor: /compare's grammar quotes only (GRAMMAR_CELLS). */
 export const VERSUS_GRAMMAR = { id: 'noredink', rows: ['practice', 'essays', 'grades'], adds: 'grammar', us: 'grammarUs' };
 /** The cards on the page now. */
-export const versusNow = () => (grammarCompareOn() ? [...VERSUS, VERSUS_GRAMMAR] : VERSUS);
+export const versusNow = async () => ((await grammarCompareOn()) ? [...VERSUS, VERSUS_GRAMMAR] : VERSUS);
 /** The video behind the hero's play button ("Watch the 1-minute video"): the Hub in 60 seconds (scripts/hub-promo.mjs),
  *  with its English captions as the player's track. It also leads the video strip (the two-minute overview follows). */
 export const HERO_VIDEO = 'hub-promo';
@@ -100,12 +100,12 @@ export const router = Router();
 
 // LANDING HOOK, part 1: GET /play is the Play page for everyone (routes/discover.js), so "Just Play" lands there.
 // LANDING HOOK, part 2: "/" with no session is the teacher landing; everyone else gets the home page as before.
-router.get('/', (req, res, next) => (wantsLanding(req) ? renderLanding(req, res) : next()));
+router.get('/', async (req, res, next) => (wantsLanding(req) ? await renderLanding(req, res) : next()));
 
-router.post('/landing/count/:cta', rateLimit('landing', 30, 60e3, undefined, { byIp: true }), (req, res) => {
+router.post('/landing/count/:cta', rateLimit('landing', 30, 60e3, undefined, { byIp: true }), async (req, res) => {
   const step = CTAS.get(req.params.cta);
   if (!step) return res.status(404).end();
-  if (req.headers['sec-fetch-site'] === 'same-origin' && countable(req)) funnel.bump(step);
+  if (req.headers['sec-fetch-site'] === 'same-origin' && countable(req)) await funnel.bump(step);
   res.set('Cache-Control', 'no-store').status(204).end();
 });
 
@@ -141,7 +141,7 @@ const HOW_PREVIEW = 6;
 // In TUTORIALS order (the best-known tools first), so the preview leads with number lines and base ten blocks.
 const manipVideos = () => [...TUTORIALS].map(slug => MANIP_TOOLS.find(x => x.slug === slug)).filter(Boolean).map(x => ({ slug: x.slug, name: x.name, ...tutorialOf(x.slug) }));
 
-export function renderLanding(req, res) {
+export async function renderLanding(req, res) {
   const t = req.t;
   const fb = key => (t.own(key) ? '' : raw(' lang="en" dir="ltr"'));
   const T = (tag, key, attrs = '', vars) => raw(`<${tag}${attrs}${fb(key)}>${esc(t(key, vars))}</${tag}>`);
@@ -176,7 +176,7 @@ export function renderLanding(req, res) {
   const vlink = ({ src, poster, vtt, title: name }, inner, cls) => html`<a class="${cls}" href="${src}" data-video="${src}" data-poster="${poster}" data-vtt="${vtt}" data-title="${name}" aria-label="${t('landing.videos.play', { title: name })}">${inner}</a>`;
   const toolVideo = id => ({ src: `/video/oomba-${id}.mp4`, poster: `/video/oomba-${id}-poster.jpg`, vtt: `/video/oomba-${id}.en.vtt`, title: vidTitle(id) });
 
-  if (req.method === 'GET' && countable(req)) funnel.bump('landing.view');
+  if (req.method === 'GET' && countable(req)) await funnel.bump('landing.view');
 
   // ---- the top bar and the menu (views/lp-shell.js)
   const header = lpHeader(req, { home: true, videos: videos.length > 0 });
@@ -219,10 +219,10 @@ export function renderLanding(req, res) {
 
   // ---- 2. one subscription instead of five, or six with NoRedInk while Grammar Lab is open to every visitor (owner,
   // 28 Nov 2026: Grammar Lab now stands in for NoRedInk too)
-  const six = grammarCompareOn(), namesLead = six ? 'landing.names.leadSix' : 'landing.names.lead', namesLine = six ? 'landing.names.lineSix' : 'landing.names.line';
+  const six = await grammarCompareOn(), namesLead = six ? 'landing.names.leadSix' : 'landing.names.lead', namesLine = six ? 'landing.names.lineSix' : 'landing.names.line';
   const names = html`<section class="lp-names" aria-labelledby="names-h"><div class="lp-wrap lp-names-in">
     <h2 id="names-h"${fb(namesLead)}>${t(namesLead)}</h2>
-    <ul>${namedNow().map(n => html`<li lang="en" dir="ltr">${n}</li>`)}</ul>
+    <ul>${(await namedNow()).map(n => html`<li lang="en" dir="ltr">${n}</li>`)}</ul>
     ${TH('p', namesLine, ' class="lp-names-line"', { compare: lp('/compare') })}
   </div></section>`;
 
@@ -312,7 +312,7 @@ export function renderLanding(req, res) {
 
   // ---- 7. side by side: what each product says it does (its own words, as /compare quotes them) and what Oomba adds
   const checked = longDate(req, COMPARE_CHECKED);
-  const cards = versusNow();
+  const cards = await versusNow();
   const glVars = cards.includes(VERSUS_GRAMMAR) ? grammarFacts() : {};
   const versus = html`<section class="lp-sec lp-alt" id="side-by-side" aria-labelledby="vs-h"><div class="lp-wrap">
     <header class="lp-head">${T('p', 'landing.vs.kicker', ' class="lp-eyebrow"')}${T('h2', 'landing.vs.h', ' id="vs-h"')}${T('p', 'landing.vs.lead', ' class="lp-sub"')}</header>
@@ -414,7 +414,7 @@ export function renderLanding(req, res) {
     <div class="lp-ctas">${trial(t('landing.hero.cta'), { big: true })}<a class="lp-btn lp-btn-onink lp-btn-big" href="#tour" data-cta="how"${fb('landing.hero.tour')}>${t('landing.hero.tour')}</a></div>
   </section>`;
 
-  const footer = lpFooter(req, { path: '/', langs, trademarks: TH('p', 'landing.footer.trademarks', ' class="lp-tm"', { names: joinNames(req, namedNow()) }) });
+  const footer = await lpFooter(req, { path: '/', langs, trademarks: TH('p', 'landing.footer.trademarks', ' class="lp-tm"', { names: joinNames(req, await namedNow()) }) });
 
   const jsonld = seo.graph([
     seo.organizationLd(req),

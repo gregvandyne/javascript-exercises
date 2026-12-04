@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { call, publish, official, kid, teacher, teacher2, mia, mum, boss, q, RL, auth } from './_live.js';
+import { call, publish, official, kid, teacher, teacher2, mia, mum, boss, q, RL, auth, qa } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import { cleanAtlasPrintDoc, atlasPrintHtml } from '../../server/services/atlas-print.js';
 import * as AD from '../../server/services/atlas-doc.js';
@@ -21,7 +21,7 @@ import { geoDocPrompt } from '../../server/services/set-ai.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const HTML = fs.readFileSync(path.join(ROOT, 'seed-games/atlas-quest.html'), 'utf8');
-const AQ = publish(official, '<!doctype html><title>t</title><p>aq</p>', { source: 'seed', slug: 'atlas-quest', title: 'Atlas Quest' });
+const AQ = await publish(official, '<!doctype html><title>t</title><p>aq</p>', { source: 'seed', slug: 'atlas-quest', title: 'Atlas Quest' });
 const ITEM = { t: 'Western Europe', r: 'eu', q: [['map', 'FR'], ['map', 'LU'], ['cap', 'DE'], ['flag', 'IT'], ['own', 'Which river flows through Paris?', 'The Seine', 'FR']], a: [['LU', -93, 474]], h: true };
 const base = `/api/games/${AQ.id}/sets`;
 const en = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/i18n/locales/en.json'), 'utf8'));
@@ -48,12 +48,12 @@ test('cleanAtlasItems: a geography quiz of known countries, the teacher\'s words
 });
 
 test('routes: a teacher saves a quiz; only the owner lists, renames, copies and deletes it; a student opens it by code', async () => {
-  q.run('DELETE FROM game_sets'); RL.resetLimits && RL.resetLimits();
+  await qa.run('DELETE FROM game_sets'); RL.resetLimits && RL.resetLimits();
   const r = await call(base, { method: 'POST', body: { items: [ITEM] }, user: teacher });
   assert.equal(r.status, 200, r.text);
   const id = r.json.id;
   assert.equal((await call(base, { method: 'POST', body: { items: [{ ...ITEM, q: [['map', 'XX']] }] }, user: teacher })).json.code, 'bad');
-  assert.equal((await call(base, { method: 'POST', body: { items: [ITEM] }, user: auth.createGuest() })).status, 403, 'never a guest');
+  assert.equal((await call(base, { method: 'POST', body: { items: [ITEM] }, user: await auth.createGuest() })).status, 403, 'never a guest');
   const mine = (await call(base, { user: teacher })).json.sets;
   assert.equal(mine.length, 1); assert.equal(mine[0].title, 'Western Europe'); assert.equal(mine[0].n, 5);
   assert.deepEqual((await call(base, { user: teacher2 })).json.sets, [], 'nobody else\'s');
@@ -64,14 +64,14 @@ test('routes: a teacher saves a quiz; only the owner lists, renames, copies and 
   assert.equal((await call(base, { method: 'POST', body: { items: [ITEM], id }, user: teacher2 })).status, 404, 'nor change it');
   // the owner: the quiz's own title changes with the name
   const rn = await call(`${base}/${id}/rename`, { method: 'POST', body: { title: 'Europe map' }, user: teacher });
-  assert.equal(rn.status, 200); assert.equal(G.get(AQ.id, id).items[0].t, 'Europe map');
+  assert.equal(rn.status, 200); assert.equal((await G.get(AQ.id, id)).items[0].t, 'Europe map');
   const dup = await call(`${base}/${id}/duplicate`, { method: 'POST', body: {}, user: teacher });
-  assert.equal(dup.status, 200); assert.match(G.get(AQ.id, dup.json.id).items[0].t, /Europe map/);
+  assert.equal(dup.status, 200); assert.match((await G.get(AQ.id, dup.json.id)).items[0].t, /Europe map/);
   // a student with the class code gets the quiz to play
   const code = id.slice(2).toUpperCase();
   const s = await call(`${base}/${code.slice(0, 5)} ${code.slice(5)}`, { user: mia });
   assert.equal(s.status, 200); assert.deepEqual(s.json.items[0].q, ITEM.q);
-  assert.deepEqual(G.describe(AQ.id, { chapter: id }, 'atlas-quest'), { kind: 'one', label: 'Europe map: geography quiz, 5 questions' });
+  assert.deepEqual(await G.describe(AQ.id, { chapter: id }, 'atlas-quest'), { kind: 'one', label: 'Europe map: geography quiz, 5 questions' });
   assert.equal((await call(`${base}/${id}`, { method: 'DELETE', user: teacher })).status, 200);
   assert.equal((await call(`${base}/${code}`, { user: mia })).status, 404, 'its code stops working');
 });
@@ -201,7 +201,7 @@ test('print route: anyone may print the quiz; the key only school staff and the 
   const doc = { ...ITEM, key: false };
   const r = await call(`/api/games/${AQ.id}/print`, { method: 'POST', body: { doc }, user: mia });
   assert.equal(r.status, 200); assert.match(r.json.html, /atm-co/);
-  for (const u of [mia, kid, null, auth.createGuest()]) {
+  for (const u of [mia, kid, null, await auth.createGuest()]) {
     const k = await call(`/api/games/${AQ.id}/print`, { method: 'POST', body: { doc: { ...doc, key: true } }, user: u });
     assert.equal(k.status, 403, `${u ? u.username : 'a visitor'}: no key`); assert.equal(k.json.code, 'key');
   }
@@ -257,15 +257,15 @@ test('the lesson route: grown-ups who may host only, the same counter as Crosswo
     assert.equal((await post(null, { kind: 'txt', data })).status, 401);
     assert.equal((await post(teacher, { kind: 'png', data })).json.code, 'docType');
     // Crossword still takes only PDF and Word
-    const cw = publish(official, '<!doctype html><title>c</title><p>c</p>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
+    const cw = await publish(official, '<!doctype html><title>c</title><p>c</p>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
     assert.equal((await call(`/api/games/${cw.id}/words-from-doc`, { method: 'POST', body: { kind: 'txt', data }, user: teacher })).json.code, 'docType');
-    for (const l of q.all("SELECT details FROM audit_log WHERE action='game.doc_quiz'")) assert.doesNotMatch(l.details, /Nile|Mediterranean/);
+    for (const l of await qa.all("SELECT details FROM audit_log WHERE action='game.doc_quiz'")) assert.doesNotMatch(l.details, /Nile|Mediterranean/);
   } finally { AD.hooks.client = undefined; }
 });
 
 test('the frame: the lesson upload rides on the clues flag for Atlas Quest; the game file keeps its data line and pack version', () => {
   const games = fs.readFileSync(path.join(ROOT, 'server/routes/games.js'), 'utf8');
-  assert.match(games, /\(cluesGame\(g\) \|\| atlasDocGame\(g\)\) && liveCanHost\(u\) && hasModel\(\)/);
+  assert.match(games, /\(\(await cluesGame\(g\)\) \|\| \(await atlasDocGame\(g\)\)\) && \(await liveCanHost\(u\)\) && hasModel\(\)/);
   assert.ok(HTML.split('\n').some(l => l.startsWith('window.AtlasData = ')), 'scripts/atlas-live-data.js and server/live/atlas.js read this line');
   assert.match(HTML, /const PACK_VER = '1\.1\.0-9807c9b0'/);
   assert.ok(!/confirm\(|alert\(/.test(HTML.slice(HTML.indexOf('<script type="module">'))), 'no browser dialogs');

@@ -24,8 +24,8 @@ export function levelForGrade(grade) {
   return n <= 1 ? 'a6' : n <= 3 ? 'a8' : n <= 5 ? 'a10' : n <= 12 ? 'a12' : null;
 }
 /** The quick pick for this host (and class): the last one used, else Question Battle, a bit of everything, the class's level. */
-export function quickPick(u, c = null) {
-  const last = (ST.loadPrefs(u.id) || {}).quick || null;
+export async function quickPick(u, c = null) {
+  const last = ((await ST.loadPrefs(u.id)) || {}).quick || null;
   const p = last && quickModes().includes(last.mode) ? last : { ...(last || { subject: 'mixed', level: 'a8' }), mode: quickModes()[0] };
   // A class's own grade wins over the level of the last game (which may have been another class's).
   const level = (c && levelForGrade(c.grade)) || p.level;
@@ -39,8 +39,8 @@ export function pickLine(req, p) {
 }
 /** The pick for a quick game: last=1 (a class card's one tap) is the remembered pick as it is; otherwise the fields
  *  { mode, subject, level }, each checked (a mode only from quickModes(), so never a hidden game's), else the remembered. */
-export function quickPlan(u, c, b = {}) {
-  const base = quickPick(u, c);
+export async function quickPlan(u, c, b = {}) {
+  const base = await quickPick(u, c);
   if (b.last) return base;
   return {
     mode: quickModes().includes(b.mode) ? b.mode : base.mode,
@@ -50,11 +50,11 @@ export function quickPlan(u, c, b = {}) {
 }
 /** Opens a quick room for this host (for class c, else an open room) with the pick. The pick is remembered as the last
  *  one when the room opens. -> LS.createSession's result ({ ok, session } | { ok: false, code, sid? }) */
-export function openQuick(u, c, pick, lang = 'en') {
+export async function openQuick(u, c, pick, lang = 'en') {
   // Brain Board's starter is a board of categories: the chosen subject first, then others to make five.
   const starter = pick.mode === 'board' ? `bank:board:${pick.level}:${[...new Set([...(SUBJECTS.includes(pick.subject) ? [pick.subject] : []), ...SUBJECTS])].slice(0, 5).join('+')}`
     : `bank:${pick.subject}:${pick.level}:${QUICK_COUNT}`;
-  const r = LS.createSession(u, { mode: pick.mode, audience: c ? 'class' : 'open', classId: c ? c.id : null, starter, lang });
-  if (r.ok) { try { ST.saveQuickPref(u.id, pick); } catch { /* not important */ } }
+  const r = await LS.createSession(u, { mode: pick.mode, audience: c ? 'class' : 'open', classId: c ? c.id : null, starter, lang });
+  if (r.ok) { try { await ST.saveQuickPref(u.id, pick); } catch { /* not important */ } }
   return r;
 }

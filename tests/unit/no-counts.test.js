@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession } = await import('../../server/auth.js');
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const games = await import('../../server/services/games.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 
@@ -20,7 +20,7 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => resetLimits());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const get = async (p, cookie = '') => { const r = await fetch(base + p, { redirect: 'manual', headers: cookie ? { cookie } : {} }); return { status: r.status, text: await r.text() }; };
 const post = async (p, body, cookie) => { const r = await fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', origin: base, cookie }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json() }; };
 
@@ -36,19 +36,19 @@ function noCounts(h, where) {
 }
 
 test('no stars, plays or favorite counts on cards, the game page or the play page; favoriting still toggles', async () => {
-  const g = games.getGameBySlug(SLUG);
+  const g = await games.getGameBySlug(SLUG);
   assert.ok(g, 'the seeded game');
   // ratings, plays and favorites from other players
   for (let i = 0; i < 6; i++) {
-    const u = createUser({ username: `nocnt${i}x${Date.now() % 1000}`, password: 'correct-horse-12' });
-    q.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', `p-nocnt-${i}-${Date.now()}`, g.id, u.id, now());
-    const c = cookieFor(u.id);
+    const u = await createUser({ username: `nocnt${i}x${Date.now() % 1000}`, password: 'correct-horse-12' });
+    await qa.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', `p-nocnt-${i}-${Date.now()}`, g.id, u.id, now());
+    const c = await cookieFor(u.id);
     assert.equal((await post(`/api/games/${g.id}/rate`, { stars: 5 }, c)).status, 200);
     assert.equal((await post(`/api/games/${g.id}/like`, {}, c)).status, 200);
   }
-  q.run('UPDATE games SET plays=plays+1234 WHERE id=?', g.id);
-  const kid = createUser({ username: `nocntK${Date.now() % 1000}`, password: 'correct-horse-12' });
-  const kc = cookieFor(kid.id);
+  await qa.run('UPDATE games SET plays=plays+1234 WHERE id=?', g.id);
+  const kid = await createUser({ username: `nocntK${Date.now() % 1000}`, password: 'correct-horse-12' });
+  const kc = await cookieFor(kid.id);
   // favoriting: toggles, its label says so with no count, and it lands in My favorites
   let r = await post(`/api/games/${g.id}/like`, {}, kc);
   assert.equal(r.json.liked, true);

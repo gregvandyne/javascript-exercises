@@ -11,7 +11,7 @@
 //   a student                                                                 sees their own result on the lesson page
 // Nobody else sees a rubric (students, family accounts, guests, other schools' teachers: not found).
 // Scores keep a snapshot of the rubric they were given with, so editing or deleting a rubric never changes a result.
-import { q, uid, now, tx, audit } from '../db.js';
+import { uid, now, audit, qa, txa } from '../db.js';
 import * as S from './schools.js';
 import * as T from './lesson-templates.js';
 
@@ -26,12 +26,12 @@ const fail = code => ({ ok: false, code });
 const clip = (s, n) => String(s == null ? '' : s).replace(/[ \t]+/g, ' ').trim().slice(0, n);
 const clipText = (s, n) => String(s == null ? '' : s).replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
 const parse = (s, d) => { try { const x = JSON.parse(s); return x == null ? d : x; } catch { return d; } };
-const isStaffOf = (u, schoolId) => { const r = S.roleIn(u, schoolId); return r === 'admin' || r === 'teacher'; };
+const isStaffOf = async (u, schoolId) => { const r = await S.roleIn(u, schoolId); return r === 'admin' || r === 'teacher'; };
 
 // ---------------------------------------------------------------- data
 /** A rubric row with levels and criteria as data, or null. */
-export function getRubric(id) {
-  const r = id && typeof id === 'string' ? q.get('SELECT * FROM rubrics WHERE id=?', id) : null;
+export async function getRubric(id) {
+  const r = id && typeof id === 'string' ? await qa.get('SELECT * FROM rubrics WHERE id=?', id) : null;
   return r ? withData(r) : null;
 }
 const withData = r => ({ ...r, levels: Array.isArray(r.levels) ? r.levels : parse(r.levels, []), criteria: Array.isArray(r.criteria) ? r.criteria : parse(r.criteria, []) });
@@ -71,74 +71,74 @@ export function cleanRubric(fields = {}, old = {}) {
 
 // ---------------------------------------------------------------- permissions
 /** The owner while staff of the school, or the school's admins. */
-export const canEditRubric = (u, r) => !!(u && r && (S.canManageSchool(u, r.school_id) || (r.owner_id === u.id && isStaffOf(u, r.school_id))));
+export const canEditRubric = async (u, r) => !!(u && r && ((await S.canManageSchool(u, r.school_id)) || (r.owner_id === u.id && (await isStaffOf(u, r.school_id)))));
 /** Staff of the school can open a rubric shared with it; editors can open their own. */
-export const canSeeRubric = (u, r) => !!(u && r && (canEditRubric(u, r) || (r.shared && isStaffOf(u, r.school_id))));
+export const canSeeRubric = async (u, r) => !!(u && r && ((await canEditRubric(u, r)) || (r.shared && (await isStaffOf(u, r.school_id)))));
 
 // ---------------------------------------------------------------- library
 // uses: the lessons (not archived) with the rubric on the whole lesson or on any of their steps, each counted once (as usage()).
 const COLS = `r.*, (SELECT COUNT(*) FROM lessons l WHERE l.archived_at IS NULL AND (l.rubric_id=r.id OR EXISTS (SELECT 1 FROM lesson_steps s WHERE s.lesson_id=l.id AND s.rubric_id=r.id))) uses`;
 /** The teacher's own rubrics in a school, newest first. */
-export const rubricsOf = (ownerId, schoolId) => q.all(`SELECT ${COLS} FROM rubrics r WHERE r.owner_id=? AND r.school_id=? ORDER BY r.updated_at DESC`, ownerId, schoolId).map(withData);
+export const rubricsOf = async (ownerId, schoolId) => (await qa.all(`SELECT ${COLS} FROM rubrics r WHERE r.owner_id=? AND r.school_id=? ORDER BY r.updated_at DESC`, ownerId, schoolId)).map(withData);
 /** Rubrics colleagues shared with the school (not the viewer's own), with the owner's school name. */
-export const sharedRubrics = (u, schoolId) => q.all(`SELECT ${COLS}, COALESCE(NULLIF(m.roster_name,''), u.display_name) owner_name FROM rubrics r JOIN users u ON u.id=r.owner_id
-  LEFT JOIN school_members m ON m.school_id=r.school_id AND m.user_id=r.owner_id WHERE r.school_id=? AND r.shared=1 AND r.owner_id!=? ORDER BY r.updated_at DESC LIMIT 200`, schoolId, u.id).map(withData);
+export const sharedRubrics = async (u, schoolId) => (await qa.all(`SELECT ${COLS}, COALESCE(NULLIF(m.roster_name,''), u.display_name) owner_name FROM rubrics r JOIN users u ON u.id=r.owner_id
+  LEFT JOIN school_members m ON m.school_id=r.school_id AND m.user_id=r.owner_id WHERE r.school_id=? AND r.shared=1 AND r.owner_id!=? ORDER BY r.updated_at DESC LIMIT 200`, schoolId, u.id)).map(withData);
 /** Rubrics a teacher can attach to a lesson of this school: their own (and, for its admins, every rubric of the school). */
-export function attachable(u, schoolId) {
+export async function attachable(u, schoolId) {
   if (!u) return [];
-  if (S.canManageSchool(u, schoolId)) return q.all('SELECT * FROM rubrics WHERE school_id=? ORDER BY owner_id!=?, title COLLATE NOCASE', schoolId, u.id).map(withData);
-  return isStaffOf(u, schoolId) ? q.all('SELECT * FROM rubrics WHERE school_id=? AND owner_id=? ORDER BY title COLLATE NOCASE', schoolId, u.id).map(withData) : [];
+  if (await S.canManageSchool(u, schoolId)) return (await qa.all('SELECT * FROM rubrics WHERE school_id=? ORDER BY owner_id!=?, title COLLATE NOCASE', schoolId, u.id)).map(withData);
+  return (await isStaffOf(u, schoolId)) ? (await qa.all('SELECT * FROM rubrics WHERE school_id=? AND owner_id=? ORDER BY title COLLATE NOCASE', schoolId, u.id)).map(withData) : [];
 }
 
 /** Two default columns sets: 'points' Beginning 1 · Developing 2 · Secure 3 · Excellent 4. t gives the labels. */
 export const defaultLevels = t => ['beginning', 'developing', 'secure', 'excellent'].map((k, i) => ({ label: t(`rubrics.levelNames.${k}`), points: i + 1 }));
-export function createRubric(u, schoolId, fields = {}, { source = '' } = {}) {
-  if (!isStaffOf(u, schoolId)) return fail('notFound');
-  if (q.get('SELECT COUNT(*) n FROM rubrics WHERE owner_id=? AND school_id=?', u.id, schoolId).n >= LIMITS.perSchool) return fail('tooManyRubrics');
+export async function createRubric(u, schoolId, fields = {}, { source = '' } = {}) {
+  if (!(await isStaffOf(u, schoolId))) return fail('notFound');
+  if ((await qa.get('SELECT COUNT(*) n FROM rubrics WHERE owner_id=? AND school_id=?', u.id, schoolId)).n >= LIMITS.perSchool) return fail('tooManyRubrics');
   const c = cleanRubric(fields); if (!c.ok) return c;
   const id = uid(10), t = now(), v = c.v;
-  q.run('INSERT INTO rubrics(id, school_id, owner_id, title, description, levels, criteria, shared, source, version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+  await qa.run('INSERT INTO rubrics(id, school_id, owner_id, title, description, levels, criteria, shared, source, version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
     id, schoolId, u.id, v.title, v.description, JSON.stringify(v.levels), JSON.stringify(v.criteria), fields.shared ? 1 : 0, clip(source, 80), 1, t, t);
-  audit(u.id, 'rubric.create', id, { school: schoolId, ...(source ? { source: clip(source, 80) } : {}) });
-  return ok({ rubric: getRubric(id) });
+  await audit(u.id, 'rubric.create', id, { school: schoolId, ...(source ? { source: clip(source, 80) } : {}) });
+  return ok({ rubric: await getRubric(id) });
 }
 /** Edit a rubric (fields left out are kept). shared: 0/1. The version goes up when the levels or criteria change. */
-export function updateRubric(u, id, fields = {}) {
-  const r = getRubric(id); if (!canEditRubric(u, r)) return fail('notFound');
+export async function updateRubric(u, id, fields = {}) {
+  const r = await getRubric(id); if (!(await canEditRubric(u, r))) return fail('notFound');
   const c = cleanRubric(fields, r); if (!c.ok) return c;
   const v = c.v;
   const changed = JSON.stringify(v.levels) !== JSON.stringify(r.levels) || JSON.stringify(v.criteria) !== JSON.stringify(r.criteria);
   const shared = fields.shared !== undefined ? (fields.shared ? 1 : 0) : r.shared;
-  q.run('UPDATE rubrics SET title=?, description=?, levels=?, criteria=?, shared=?, version=?, updated_at=? WHERE id=?',
+  await qa.run('UPDATE rubrics SET title=?, description=?, levels=?, criteria=?, shared=?, version=?, updated_at=? WHERE id=?',
     v.title, v.description, JSON.stringify(v.levels), JSON.stringify(v.criteria), shared, r.version + (changed ? 1 : 0), now(), r.id);
-  return ok({ rubric: getRubric(r.id) });
+  return ok({ rubric: await getRubric(r.id) });
 }
 /** Copy a rubric (own, or shared by a colleague; `force` for one attached to a lesson being copied) into u's library. */
-export function copyRubric(u, id, { force = false, t = null } = {}) {
-  const r = getRubric(id);
-  if (!r || !(force ? isStaffOf(u, r.school_id) : canSeeRubric(u, r))) return fail('notFound');
+export async function copyRubric(u, id, { force = false, t = null } = {}) {
+  const r = await getRubric(id);
+  if (!r || !(force ? await isStaffOf(u, r.school_id) : await canSeeRubric(u, r))) return fail('notFound');
   const title = r.owner_id === u.id ? (t ? t('rubrics.copyTitle', { title: r.title }) : `${r.title} (2)`) : r.title;
-  return createRubric(u, r.school_id, { title: clip(title, LIMITS.title) || r.title, description: r.description, levels: r.levels, criteria: r.criteria }, { source: `copy:${r.id}` });
+  return await createRubric(u, r.school_id, { title: clip(title, LIMITS.title) || r.title, description: r.description, levels: r.levels, criteria: r.criteria }, { source: `copy:${r.id}` });
 }
 /** Where a rubric is attached: [{ lessonId, title, steps: n, whole: bool }] (lessons not archived). */
-export function usage(id) {
-  const rows = q.all(`SELECT l.id, l.title, l.rubric_id=? whole, (SELECT COUNT(*) FROM lesson_steps s WHERE s.lesson_id=l.id AND s.rubric_id=?) steps FROM lessons l
+export async function usage(id) {
+  const rows = await qa.all(`SELECT l.id, l.title, l.rubric_id=? whole, (SELECT COUNT(*) FROM lesson_steps s WHERE s.lesson_id=l.id AND s.rubric_id=?) steps FROM lessons l
     WHERE l.archived_at IS NULL AND (l.rubric_id=? OR EXISTS (SELECT 1 FROM lesson_steps s WHERE s.lesson_id=l.id AND s.rubric_id=?)) ORDER BY l.title COLLATE NOCASE`, id, id, id, id);
   return rows.map(x => ({ lessonId: x.id, title: x.title, whole: !!x.whole, steps: x.steps }));
 }
 /** Delete a rubric. While it is attached to a lesson or step it is refused ('inUse', with uses) unless detach is set:
  *  then it comes off every lesson and step first. Scores already given keep their snapshot. */
-export function deleteRubric(u, id, { detach = false } = {}) {
-  const r = getRubric(id); if (!canEditRubric(u, r)) return fail('notFound');
-  const uses = usage(r.id);
+export async function deleteRubric(u, id, { detach = false } = {}) {
+  const r = await getRubric(id); if (!(await canEditRubric(u, r))) return fail('notFound');
+  const uses = await usage(r.id);
   if (uses.length && !detach) return { ok: false, code: 'inUse', uses };
-  tx(() => {
-    q.run('UPDATE lessons SET rubric_id=NULL WHERE rubric_id=?', r.id);
-    q.run('UPDATE lesson_steps SET rubric_id=NULL WHERE rubric_id=?', r.id);
-    q.run('DELETE FROM rubrics WHERE id=?', r.id);
-    q.run("DELETE FROM game_folder_items WHERE kind='rubric' AND game_id=?", r.id);   // out of every collection (game-folders.js)
+  await txa(async () => {
+    await qa.run('UPDATE lessons SET rubric_id=NULL WHERE rubric_id=?', r.id);
+    await qa.run('UPDATE lesson_steps SET rubric_id=NULL WHERE rubric_id=?', r.id);
+    await qa.run('DELETE FROM rubrics WHERE id=?', r.id);
+    await qa.run("DELETE FROM game_folder_items WHERE kind='rubric' AND game_id=?", r.id);   // out of every collection (game-folders.js)
   });
-  audit(u.id, 'rubric.delete', r.id, { title: r.title, detached: uses.length });
+  await audit(u.id, 'rubric.delete', r.id, { title: r.title, detached: uses.length });
   return ok({ detached: uses.length });
 }
 
@@ -156,31 +156,31 @@ const starterLines = tpl => [...((tpl.exit && tpl.exit.rubric) || []), ...(tpl.s
   .filter((x, i, a) => x && x.line && a.findIndex(y => y.line === x.line) === i).slice(0, LIMITS.criteria[1]);
 /** A CS Quest lesson's rubric lines as a library rubric: levels 0-3 (Not yet · Beginning · Developing · Secure), the
  *  lines as criteria and their level descriptors (the catalogue's English text). t gives the level labels. */
-export function importStarter(u, schoolId, key, t) {
+export async function importStarter(u, schoolId, key, t) {
   const tpl = T.getTemplate(key);
   const lines = tpl ? starterLines(tpl) : [];
   if (!lines.length) return fail('notFound');
   const levels = ['notYet', 'beginning', 'developing', 'secure'].map((k, i) => ({ label: t(`rubrics.levelNames.${k}`), points: i }));
   const criteria = lines.map(l => ({ name: l.line, descs: (l.levels || []).slice(0, 4) }));
-  return createRubric(u, schoolId, { title: `${tpl.title} (${T.GRADES[tpl.band] || tpl.band})`, description: t('rubrics.starters.fromLesson', { title: tpl.title }), levels, criteria }, { source: `csq:${tpl.key}` });
+  return await createRubric(u, schoolId, { title: `${tpl.title} (${T.GRADES[tpl.band] || tpl.band})`, description: t('rubrics.starters.fromLesson', { title: tpl.title }), levels, criteria }, { source: `csq:${tpl.key}` });
 }
 
 // ---------------------------------------------------------------- attaching
 /** Can u put rubric `rubricId` on a lesson of `schoolId`? '' / null = take it off (always fine). The rubric already
  *  there (`current`) may stay even when u could not attach it now (a school admin's, say). -> rubric id | null | false */
-export function attachId(u, schoolId, rubricId, current = null) {
+export async function attachId(u, schoolId, rubricId, current = null) {
   if (rubricId === undefined) return current || null;
   if (!rubricId) return null;
   if (rubricId === current) return current;
-  const r = getRubric(String(rubricId));
-  return r && r.school_id === schoolId && canEditRubric(u, r) ? r.id : false;
+  const r = await getRubric(String(rubricId));
+  return r && r.school_id === schoolId && (await canEditRubric(u, r)) ? r.id : false;
 }
 
 // ---------------------------------------------------------------- scores
 /** The rubric scoring a step ('' = the whole lesson) of an assigned lesson, or null. */
-export function rubricFor(lesson, step) {
+export async function rubricFor(lesson, step) {
   const id = rubricIdFor(lesson, step);
-  return id ? getRubric(id) : null;
+  return id ? await getRubric(id) : null;
 }
 /** The id of the rubric on a step ('' / null step = the whole lesson), or null. */
 export const rubricIdFor = (lesson, step) => (step ? (STEP_KINDS.includes(step.kind) ? step.rubric_id || null : null) : (lesson && lesson.rubric_id) || null);
@@ -196,11 +196,11 @@ export function scoredOf(score) {
   return { n: score && Array.isArray(score.picks) ? score.picks.filter(p => p !== null && p !== undefined).length : 0, of };
 }
 const rowOut = r => (r ? { ...r, snapshot: parse(r.snapshot, null), picks: parse(r.picks, []), comments: parse(r.comments, []) } : null);
-export const getScore = (clId, stepId, userId) => rowOut(q.get('SELECT * FROM rubric_scores WHERE class_lesson_id=? AND step_id=? AND user_id=?', clId, stepId || '', userId));
+export const getScore = async (clId, stepId, userId) => rowOut(await qa.get('SELECT * FROM rubric_scores WHERE class_lesson_id=? AND step_id=? AND user_id=?', clId, stepId || '', userId));
 /** One student's scores in one assigned lesson: { stepId | '': row }. */
-export const scoresFor = (clId, userId) => Object.fromEntries(q.all('SELECT * FROM rubric_scores WHERE class_lesson_id=? AND user_id=?', clId, userId).map(r => [r.step_id, rowOut(r)]));
+export const scoresFor = async (clId, userId) => Object.fromEntries((await qa.all('SELECT * FROM rubric_scores WHERE class_lesson_id=? AND user_id=?', clId, userId)).map(r => [r.step_id, rowOut(r)]));
 /** Every score in an assigned lesson: Map 'userId:stepId' -> row. */
-export const scoresIn = clId => new Map(q.all('SELECT * FROM rubric_scores WHERE class_lesson_id=?', clId).map(r => [`${r.user_id}:${r.step_id}`, rowOut(r)]));
+export const scoresIn = async clId => new Map((await qa.all('SELECT * FROM rubric_scores WHERE class_lesson_id=?', clId)).map(r => [`${r.user_id}:${r.step_id}`, rowOut(r)]));
 
 /**
  * The picks and comments a teacher sent, checked against the rubric: picks one level index (or null) per criterion,
@@ -226,21 +226,21 @@ export function cleanScore(r, { picks, comments } = {}, old = null) {
   }
   return ok({ picks: outP, comments: outC });
 }
-const managedLesson = (u, clId) => {
-  const cl = clId ? q.get('SELECT * FROM class_lessons WHERE id=? AND removed_at IS NULL', clId) : null;
-  const c = cl && S.getClass(cl.class_id);
-  return c && S.canManageClass(u, c) ? { cl, c, lesson: q.get('SELECT * FROM lessons WHERE id=?', cl.lesson_id) } : null;
+const managedLesson = async (u, clId) => {
+  const cl = clId ? await qa.get('SELECT * FROM class_lessons WHERE id=? AND removed_at IS NULL', clId) : null;
+  const c = cl && (await S.getClass(cl.class_id));
+  return c && (await S.canManageClass(u, c)) ? { cl, c, lesson: await qa.get('SELECT * FROM lessons WHERE id=?', cl.lesson_id) } : null;
 };
 /** What a score is for: the class lesson, the rubric and the step (null for the whole lesson), for a teacher of the class
  *  and a student of it. -> { ok, cl, rubric, step } | { ok:false, code:'notFound' } */
-export function scoreContext(u, clId, stepId, userId) {
-  const m = managedLesson(u, clId); if (!m || !m.lesson) return fail('notFound');
-  const step = stepId ? q.get('SELECT * FROM lesson_steps WHERE id=?', stepId) : null;
+export async function scoreContext(u, clId, stepId, userId) {
+  const m = await managedLesson(u, clId); if (!m || !m.lesson) return fail('notFound');
+  const step = stepId ? await qa.get('SELECT * FROM lesson_steps WHERE id=?', stepId) : null;
   if (stepId && (!step || step.lesson_id !== m.lesson.id)) return fail('notFound');
-  const rubric = rubricFor(m.lesson, step); if (!rubric) return fail('notFound');
-  const cm = S.classMember(m.c.id, userId); if (!cm || cm.role !== 'student') return fail('notFound');
+  const rubric = await rubricFor(m.lesson, step); if (!rubric) return fail('notFound');
+  const cm = await S.classMember(m.c.id, userId); if (!cm || cm.role !== 'student') return fail('notFound');
   // A lesson assigned to some students: only they are scored.
-  const picked = q.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', m.cl.id).map(r => r.user_id);
+  const picked = (await qa.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', m.cl.id)).map(r => r.user_id);
   if (picked.length && !picked.includes(userId)) return fail('notFound');
   return ok({ cl: m.cl, rubric, step });
 }
@@ -250,15 +250,15 @@ export function scoreContext(u, clId, stepId, userId) {
  * replaces the old one when given. With nothing picked, no comment and no feedback the score is removed.
  * -> { ok, score: row | null } | { ok:false, code }
  */
-export function saveScore(u, clId, stepId, userId, { picks, comments, feedback } = {}) {
-  const x = scoreContext(u, clId, stepId || '', userId); if (!x.ok) return x;
-  const old = getScore(clId, stepId || '', userId);
+export async function saveScore(u, clId, stepId, userId, { picks, comments, feedback } = {}) {
+  const x = await scoreContext(u, clId, stepId || '', userId); if (!x.ok) return x;
+  const old = await getScore(clId, stepId || '', userId);
   const c = cleanScore(x.rubric, { picks, comments }, old); if (!c.ok) return c;
   const fb = stepId ? '' : feedback !== undefined ? clipText(feedback, LIMITS.feedback) : old ? old.feedback : '';
   const key = [clId, stepId || '', userId];
   if (!c.picks.some(p => p !== null) && !c.comments.some(Boolean) && !fb) {
-    q.run('DELETE FROM rubric_scores WHERE class_lesson_id=? AND step_id=? AND user_id=?', ...key);
-    audit(u.id, 'rubric.unscore', clId, { step: stepId || '', user: userId });
+    await qa.run('DELETE FROM rubric_scores WHERE class_lesson_id=? AND step_id=? AND user_id=?', ...key);
+    await audit(u.id, 'rubric.unscore', clId, { step: stepId || '', user: userId });
     return ok({ score: null });
   }
   const r = x.rubric;
@@ -269,19 +269,19 @@ export function saveScore(u, clId, stepId, userId, { picks, comments, feedback }
   const points = c.picks.reduce((n, p) => n + (p === null ? 0 : +r.levels[p].points || 0), 0);
   const maxScored = c.picks.filter(p => p !== null).length * top;
   const snapshot = JSON.stringify({ title: r.title, levels: r.levels, criteria: r.criteria });
-  q.run(`INSERT INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, version, snapshot, picks, comments, feedback, points, max_points, scored_by, scored_at)
+  await qa.run(`INSERT INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, version, snapshot, picks, comments, feedback, points, max_points, scored_by, scored_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(class_lesson_id, step_id, user_id) DO UPDATE SET rubric_id=excluded.rubric_id, version=excluded.version, snapshot=excluded.snapshot,
     picks=excluded.picks, comments=excluded.comments, feedback=excluded.feedback, points=excluded.points, max_points=excluded.max_points, scored_by=excluded.scored_by, scored_at=excluded.scored_at`,
     ...key, r.id, r.version, snapshot, JSON.stringify(c.picks), JSON.stringify(c.comments), fb, points, maxScored, u.id, now());
-  audit(u.id, 'rubric.score', clId, { step: stepId || '', user: userId, points });
-  return ok({ score: getScore(clId, stepId || '', userId) });
+  await audit(u.id, 'rubric.score', clId, { step: stepId || '', user: userId, points });
+  return ok({ score: await getScore(clId, stepId || '', userId) });
 }
 
 /** Rubric points per student and assigned lesson in a class (current assignments, steps still in the lesson, scores that
  *  still count: scoreCounts; a lesson assigned to some students counts only for them, as lessons.assignedSql says). Only scores with a level picked add up (max_points > 0).
  *  Map 'userId:classLessonId' -> { points, max, n: scores, scored: criteria with a level, of: criteria in those scores }. */
-export function classTotals(classId) {
-  const rows = q.all(`SELECT r.user_id u, r.class_lesson_id cl, r.points, r.max_points, r.picks, r.snapshot FROM rubric_scores r
+export async function classTotals(classId) {
+  const rows = await qa.all(`SELECT r.user_id u, r.class_lesson_id cl, r.points, r.max_points, r.picks, r.snapshot FROM rubric_scores r
     JOIN class_lessons c ON c.id=r.class_lesson_id AND c.removed_at IS NULL JOIN lessons l ON l.id=c.lesson_id
     LEFT JOIN lesson_steps s ON r.step_id!='' AND s.id=r.step_id AND s.lesson_id=c.lesson_id
     WHERE c.class_id=? AND r.max_points>0 AND (r.step_id='' OR s.id IS NOT NULL) AND (NOT EXISTS (SELECT 1 FROM class_lesson_students x WHERE x.class_lesson_id=c.id)
@@ -297,10 +297,10 @@ export function classTotals(classId) {
   return out;
 }
 /** Lessons (ids) with a rubric on the lesson or any of its steps. */
-export function lessonsWithRubrics(lessonIds) {
+export async function lessonsWithRubrics(lessonIds) {
   if (!lessonIds.length) return new Set();
   const ph = lessonIds.map(() => '?').join(',');
-  return new Set(q.all(`SELECT id FROM lessons WHERE id IN (${ph}) AND (rubric_id IS NOT NULL OR EXISTS (SELECT 1 FROM lesson_steps s WHERE s.lesson_id=lessons.id AND s.rubric_id IS NOT NULL AND s.kind IN ('question','build')))`, ...lessonIds).map(r => r.id));
+  return new Set((await qa.all(`SELECT id FROM lessons WHERE id IN (${ph}) AND (rubric_id IS NOT NULL OR EXISTS (SELECT 1 FROM lesson_steps s WHERE s.lesson_id=lessons.id AND s.rubric_id IS NOT NULL AND s.kind IN ('question','build')))`, ...lessonIds)).map(r => r.id));
 }
 /** Points as text: "7/10" (halves kept: "7.5/10"). */
 export const pointsText = (p, m) => `${+(+p).toFixed(1)}/${+(+m).toFixed(1)}`;
@@ -308,11 +308,11 @@ export const percent = (p, m) => (m > 0 ? Math.round((100 * p) / m) : null);
 
 // ---------------------------------------------------------------- clean-up hooks
 /** Lesson and step deletion (services/lessons.js) and class deletion take their scores with them. */
-export const forgetLesson = lessonId => q.run('DELETE FROM rubric_scores WHERE class_lesson_id IN (SELECT id FROM class_lessons WHERE lesson_id=?)', lessonId);
-export const forgetStep = stepId => q.run('DELETE FROM rubric_scores WHERE step_id=?', stepId);
-S.onClassLeave(({ classId, userId = null } = {}) => { if (classId && !userId) q.run('DELETE FROM rubric_scores WHERE class_lesson_id NOT IN (SELECT id FROM class_lessons)'); });
-S.onAccountMerge(({ from, into }) => {
-  q.run('UPDATE OR IGNORE rubric_scores SET user_id=? WHERE user_id=?', into, from);
-  q.run('DELETE FROM rubric_scores WHERE user_id=?', from);
-  q.run('UPDATE rubrics SET owner_id=? WHERE owner_id=?', into, from);
+export const forgetLesson = async lessonId => await qa.run('DELETE FROM rubric_scores WHERE class_lesson_id IN (SELECT id FROM class_lessons WHERE lesson_id=?)', lessonId);
+export const forgetStep = async stepId => await qa.run('DELETE FROM rubric_scores WHERE step_id=?', stepId);
+S.onClassLeave(async ({ classId, userId = null } = {}) => { if (classId && !userId) await qa.run('DELETE FROM rubric_scores WHERE class_lesson_id NOT IN (SELECT id FROM class_lessons)'); });
+S.onAccountMerge(async ({ from, into }) => {
+  await qa.run('UPDATE OR IGNORE rubric_scores SET user_id=? WHERE user_id=?', into, from);
+  await qa.run('DELETE FROM rubric_scores WHERE user_id=?', from);
+  await qa.run('UPDATE rubrics SET owner_id=? WHERE owner_id=?', into, from);
 });

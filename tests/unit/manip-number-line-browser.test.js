@@ -17,8 +17,8 @@ let chromium = null; try { ({ chromium } = await import('playwright-core')); } c
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'NumberLineBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'NumberLineBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 let server, BASE, browser;
 test.before(async () => {
   if (skip) return;
@@ -31,7 +31,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 test('Points and Jumps: a tap does what the switch says, a dot or jump tapped is selected for Delete, the jumps write their sentence', { skip }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: SHOTS ? 2 : 1 });
-  const [name, value] = cookieOf(boss.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(boss.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives#number-lines`);
   await page.waitForSelector('#mp-content svg.mp-nl');
@@ -108,7 +108,7 @@ test('Points and Jumps: a tap does what the switch says, a dot or jump tapped is
 // itself still selects it.
 test('a long line: a tap on the tick next to a dot puts a dot there; a tap on the dot selects it', { skip }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
-  const [name, value] = cookieOf(boss.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(boss.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives#number-lines`);
   await page.waitForSelector('#mp-content svg.mp-nl');

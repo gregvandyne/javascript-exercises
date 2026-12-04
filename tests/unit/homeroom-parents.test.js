@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
@@ -37,7 +37,7 @@ TOOLS.plansOn();
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function call(p, { body, cookie = '' } = {}) {
   const headers = cookie ? { cookie } : {};
   if (body !== undefined) headers['content-type'] = 'application/json';
@@ -45,75 +45,75 @@ async function call(p, { body, cookie = '' } = {}) {
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json, location: r.headers.get('location') || '' };
 }
-const as = who => (p, o = {}) => call(p, { ...o, cookie: who ? cookieFor(who.id) : '' });
+const as = who => async (p, o = {}) => call(p, { ...o, cookie: who ? await cookieFor(who.id) : '' });
 
-const boss = createUser({ username: 'PvBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Parents Oak' }).school;
-const staff = name => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
-const rivera = staff('Ms Rivera'), aide = staff('Mr Aide'), other = staff('Mr Other'), plain = staff('Mr Plain');
-for (const u of [rivera, other]) TOOLS.givePlan(u.id);
+const boss = await createUser({ username: 'PvBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Parents Oak' })).school;
+const staff = async name => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' })).user.id);
+const rivera = await staff('Ms Rivera'), aide = await staff('Mr Aide'), other = await staff('Mr Other'), plain = await staff('Mr Plain');
+for (const u of [rivera, other]) await TOOLS.givePlan(u.id);
 config.homeroom = true; config.homeroomUsers = [rivera, other].map(u => u.username.toLowerCase());
-const cls = S.createClass(boss, oak.id, { name: 'Room 4B', teacherId: rivera.id, grade: '4' }).class;
-const cls2 = S.createClass(boss, oak.id, { name: 'Room 5C', teacherId: rivera.id, grade: '5' }).class;
-const noHr = S.createClass(boss, oak.id, { name: 'Art Club', teacherId: plain.id, grade: '4' }).class;
-const otherCls = S.createClass(boss, oak.id, { name: 'Room 6D', teacherId: other.id, grade: '6' }).class;
-assert.ok(HA.addStaff(rivera, cls, aide.id).ok);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 4B', teacherId: rivera.id, grade: '4' })).class;
+const cls2 = (await S.createClass(boss, oak.id, { name: 'Room 5C', teacherId: rivera.id, grade: '5' })).class;
+const noHr = (await S.createClass(boss, oak.id, { name: 'Art Club', teacherId: plain.id, grade: '4' })).class;
+const otherCls = (await S.createClass(boss, oak.id, { name: 'Room 6D', teacherId: other.id, grade: '6' })).class;
+assert.ok((await HA.addStaff(rivera, cls, aide.id)).ok);
 // Mia: her own account (linkable), a student of the school in three classes
-const ownKid = (username, roster, classes) => {
-  const u = createUser({ username, password: 'kidpass123' });
-  assert.ok(S.addMember(boss, oak.id, u.id, 'student', { rosterName: roster }).ok);
-  for (const c of classes) assert.ok(S.addToClass(boss, c.id, u.id).ok);
-  return getUser(u.id);
+const ownKid = async (username, roster, classes) => {
+  const u = await createUser({ username, password: 'kidpass123' });
+  assert.ok((await S.addMember(boss, oak.id, u.id, 'student', { rosterName: roster })).ok);
+  for (const c of classes) assert.ok((await S.addToClass(boss, c.id, u.id)).ok);
+  return await getUser(u.id);
 };
-const mia = ownKid('MiaPv', 'Mia Lane', [cls, cls2, noHr]);
-const ben = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ben Hill' }).user.id); S.addToClass(boss, cls.id, ben.id);
-const zed = ownKid('ZedPv', 'Zed Ray', [noHr]);
-const lee = ownKid('LeePv', 'Lee Fox', [cls]);
-const grown = n => createUser({ username: n, password: 'grownpass12345', accountType: 'grownup' });
-const mom = grown('PvMom'), dad = grown('PvDad'), aunt = grown('PvAunt');
-const link = (g, kid, yes = true) => { const c = F.createCode(kid); assert.ok(c.ok, JSON.stringify(c)); assert.ok(F.redeem(g, c.code).ok); if (yes) assert.ok(F.answer(kid, 'yes').ok); return F.requestToken(F.familyOfOwner(g.id).id, kid.id); };
-const miaTok = link(mom, mia), zedTok = link(dad, zed), leeTok = link(aunt, lee, false);   // Lee hasn't said yes yet
+const mia = await ownKid('MiaPv', 'Mia Lane', [cls, cls2, noHr]);
+const ben = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ben Hill' })).user.id); await S.addToClass(boss, cls.id, ben.id);
+const zed = await ownKid('ZedPv', 'Zed Ray', [noHr]);
+const lee = await ownKid('LeePv', 'Lee Fox', [cls]);
+const grown = async n => await createUser({ username: n, password: 'grownpass12345', accountType: 'grownup' });
+const mom = await grown('PvMom'), dad = await grown('PvDad'), aunt = await grown('PvAunt');
+const link = async (g, kid, yes = true) => { const c = await F.createCode(kid); assert.ok(c.ok, JSON.stringify(c)); assert.ok((await F.redeem(g, c.code)).ok); if (yes) assert.ok((await F.answer(kid, 'yes')).ok); return F.requestToken((await F.familyOfOwner(g.id)).id, kid.id); };
+const miaTok = await link(mom, mia), zedTok = await link(dad, zed), leeTok = await link(aunt, lee, false);   // Lee hasn't said yes yet
 
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug) {
-  const g = games.createGame(official.id, { title });
-  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon='🍕' WHERE id=?", v.id, slug, g.id);
-  return games.getGame(g.id);
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug) {
+  const g = await games.createGame(official.id, { title });
+  const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon='🍕' WHERE id=?", v.id, slug, g.id);
+  return await games.getGame(g.id);
 }
-const pizza = made('Fraction Pizza', 'fraction-pizza-pv'), bees = made('Counting Bees', 'counting-bees-pv'), secret = made('Ben Only Puzzle', 'ben-only-pv'), late = made('Shape Hunt', 'shape-hunt-pv');
-const doneAll = (u, clId) => { for (const s of L.steps(L.getClassLesson(clId).lesson_id)) assert.ok(P.markDone(u, clId, s.id).ok); };
+const pizza = await made('Fraction Pizza', 'fraction-pizza-pv'), bees = await made('Counting Bees', 'counting-bees-pv'), secret = await made('Ben Only Puzzle', 'ben-only-pv'), late = await made('Shape Hunt', 'shape-hunt-pv');
+const doneAll = async (u, clId) => { for (const s of await L.steps((await L.getClassLesson(clId)).lesson_id)) assert.ok((await P.markDone(u, clId, s.id)).ok); };
 
 // What the class has: a finished handout with a comment and a sticker, one for Ben only, Reading graded by score with
 // the routine done, one missed while Mia was away, and a support with the teacher's simpler words.
 const due = new Date(now() + 3 * 86400e3).toISOString().slice(0, 10);
-const h1 = HO.handOut(rivera, cls, { gameId: pizza.id, to: { kind: 'all' }, instructions: 'Make three halves.', dueAt: due });
+const h1 = await HO.handOut(rivera, cls, { gameId: pizza.id, to: { kind: 'all' }, instructions: 'Make three halves.', dueAt: due });
 assert.ok(h1.ok, JSON.stringify(h1));
-doneAll(mia, h1.classLesson.id);
-assert.ok(HO.setFeedback(rivera, cls, h1.classLesson.id, mia.id, { comment: 'Lovely halves!', sticker: 'rocket' }).ok);
-const h2 = HO.handOut(rivera, cls, { gameId: secret.id, to: { kind: 'desk', id: ben.id }, instructions: 'Just for Ben.' });
+await doneAll(mia, h1.classLesson.id);
+assert.ok((await HO.setFeedback(rivera, cls, h1.classLesson.id, mia.id, { comment: 'Lovely halves!', sticker: 'rocket' })).ok);
+const h2 = await HO.handOut(rivera, cls, { gameId: secret.id, to: { kind: 'desk', id: ben.id }, instructions: 'Just for Ben.' });
 assert.ok(h2.ok);
 const book = LIB.books().find(b => b.pages.length >= 4 && b.questions && b.questions.length >= 3);
-const rd = HR.handOutReading(rivera, cls, { bookId: book.id, to: { kind: 'all' }, order: 'any', grade: 'score' });
+const rd = await HR.handOutReading(rivera, cls, { bookId: book.id, to: { kind: 'all' }, order: 'any', grade: 'score' });
 assert.ok(rd.ok, JSON.stringify(rd));
 {
   const t = now();
-  q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
+  await qa.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, rd.classLesson.id, cls.id, mia.id, book.id, book.pages.length, book.pages.length, t, 'library', '101', '111', t, t, t);
   const r = await HR.saveNotes(mia, cls, rd.classLesson.id, { happened: 'The fox ran home.', word: 'burrow', think: 'It was funny.' }, { happened: 'Something that happened', word: 'A new word', think: 'What I think' });
   assert.ok(r.ok, JSON.stringify(r));
 }
-assert.ok(AT.mark(rivera, cls, mia.id, 'absent').ok);
-const h3 = HO.handOut(rivera, cls, { gameId: bees.id, to: { kind: 'all' }, instructions: 'Count to 20.', grade: 'none' });
+assert.ok((await AT.mark(rivera, cls, mia.id, 'absent')).ok);
+const h3 = await HO.handOut(rivera, cls, { gameId: bees.id, to: { kind: 'all' }, instructions: 'Count to 20.', grade: 'none' });
 assert.ok(h3.ok);
-assert.ok(SUP.setSupport(rivera, cls, mia.id, { simple: true }).ok);
-assert.ok(SUP.setSimple(rivera, cls, h1.classLesson.id, 'Cut the pizza in two.').ok);
+assert.ok((await SUP.setSupport(rivera, cls, mia.id, { simple: true })).ok);
+assert.ok((await SUP.setSimple(rivera, cls, h1.classLesson.id, 'Cut the pizza in two.')).ok);
 // Notebooks: Mia's class tab note, her own tab, Ben's class note
-NB.mine(mia); NB.mine(ben);
-const tabOf = (u, kind, classId = null) => NB.mine(u).tabs.find(t => t.kind === kind && (!classId || t.classId === classId));
-assert.ok(NB.savePage(mia, tabOf(mia, 'class', cls.id).pages[0].id, '<p>Fractions are <mark class="hl-g">equal parts</mark>.</p>').ok);
-assert.ok(NB.savePage(mia, tabOf(mia, 'own').pages[0].id, '<p>My secret diary page</p>').ok);
-assert.ok(NB.savePage(ben, tabOf(ben, 'class', cls.id).pages[0].id, '<p>Ben class thoughts</p>').ok);
+await NB.mine(mia); await NB.mine(ben);
+const tabOf = async (u, kind, classId = null) => (await NB.mine(u)).tabs.find(t => t.kind === kind && (!classId || t.classId === classId));
+assert.ok((await NB.savePage(mia, (await tabOf(mia, 'class', cls.id)).pages[0].id, '<p>Fractions are <mark class="hl-g">equal parts</mark>.</p>')).ok);
+assert.ok((await NB.savePage(mia, (await tabOf(mia, 'own')).pages[0].id, '<p>My secret diary page</p>')).ok);
+assert.ok((await NB.savePage(ben, (await tabOf(ben, 'class', cls.id)).pages[0].id, '<p>Ben class thoughts</p>')).ok);
 const P_ = `/family/class/${miaTok}`;
 
 test('a linked grown-up sees the child\'s handouts, comments, reading, missed work and class-tab notes', async () => {
@@ -141,7 +141,7 @@ test('a linked grown-up sees the child\'s handouts, comments, reading, missed wo
   const two = await as(mom)(`${P_}?class=${cls2.id}`);
   assert.equal(two.status, 200); assert.match(two.text, /No handouts yet/);
   // audited, with ids only
-  const a = q.get("SELECT * FROM audit_log WHERE action='homeroom.parents.read' AND actor_id=? ORDER BY rowid DESC", mom.id);
+  const a = await qa.get("SELECT * FROM audit_log WHERE action='homeroom.parents.read' AND actor_id=? ORDER BY rowid DESC", mom.id);
   assert.ok(a && a.target === mia.id, 'the read is audited');
 });
 
@@ -175,7 +175,7 @@ test('the /family page links to the class work; the teacher turns the view off a
   const fam = await as(mom)('/family');
   assert.equal(fam.status, 200); assert.ok(fam.text.includes(`href="${P_}"`), 'the child\'s row links to the class work');
   // the switch: on by default, the class's teachers only
-  assert.equal(PV.parentsOn(cls), true);
+  assert.equal(await PV.parentsOn(cls), true);
   const page = await as(rivera)(`/class/${cls.id}/hub`);
   assert.match(page.text, /"parents":true/);
   assert.equal((await as(aide)(`/api/homeroom/${cls.id}/parents`, { body: { on: false } })).status, 403);
@@ -184,7 +184,7 @@ test('the /family page links to the class work; the teacher turns the view off a
   assert.equal((await as(rivera)(`/api/homeroom/${cls.id}/parents`, { body: { on: 'no' } })).status, 400);
   const off = await as(rivera)(`/api/homeroom/${cls.id}/parents`, { body: { on: false } });
   assert.equal(off.status, 200); assert.equal(off.json.parents, false);
-  assert.equal(PV.parentsOn(cls), false);
+  assert.equal(await PV.parentsOn(cls), false);
   assert.equal((await as(mom)(`${P_}?class=${cls.id}`)).status, 404, 'off: the class is hidden');
   const rest = await as(mom)(P_);
   assert.equal(rest.status, 200); assert.ok(!/Room 4B/.test(rest.text) && !/Fraction Pizza/.test(rest.text)); assert.match(rest.text, /Room 5C/);
@@ -192,15 +192,15 @@ test('the /family page links to the class work; the teacher turns the view off a
   assert.ok((await as(rivera)(`/api/homeroom/${cls2.id}/parents`, { body: { on: false } })).json.ok);
   assert.ok(!(await as(mom)('/family')).text.includes(`href="${P_}"`));
   assert.match((await as(mom)(P_)).text, /Nothing from school here yet/);
-  assert.equal(NB.mine(mia).parentsRead, undefined, 'the notebook stops saying so');
+  assert.equal((await NB.mine(mia)).parentsRead, undefined, 'the notebook stops saying so');
   for (const c of [cls, cls2]) assert.ok((await as(rivera)(`/api/homeroom/${c.id}/parents`, { body: { on: true } })).json.parents);
   assert.equal((await as(mom)(P_)).status, 200);
 });
 
 test('students are told; students and teachers are otherwise unaffected', async () => {
-  assert.equal(NB.mine(mia).parentsRead, true, 'a linked student\'s notebook says a grown-up sees the class tabs');
-  assert.equal(NB.mine(ben).parentsRead, undefined, 'a student with no grown-up linked');
-  assert.equal(NB.mine(lee).parentsRead, undefined, 'a request not answered is no link');
+  assert.equal((await NB.mine(mia)).parentsRead, true, 'a linked student\'s notebook says a grown-up sees the class tabs');
+  assert.equal((await NB.mine(ben)).parentsRead, undefined, 'a student with no grown-up linked');
+  assert.equal((await NB.mine(lee)).parentsRead, undefined, 'a request not answered is no link');
   const nb = await as(mia)('/api/notebook');
   assert.equal(nb.status, 200); assert.equal(nb.json.parentsRead, true); assert.equal(nb.json.teacherReads, true);
   // the reading notes say so too
