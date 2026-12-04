@@ -5187,7 +5187,9 @@
         "boardReady": "Got a board ready for you to check",
         "lessonReady": "Got a lesson plan ready for you to check",
         "passageMade": "{n, plural, one {Wrote a reading passage of # word} other {Wrote a reading passage of # words}}",
-        "passageNo": "Couldn't write that passage"
+        "passageNo": "Couldn't write that passage",
+        "diagramMade": "Drew a diagram",
+        "diagramNo": "Couldn't draw that diagram"
       },
       "stepsSum": "{n, plural, one {# step} other {# steps}} · {s} s",
       "prog": {
@@ -5525,11 +5527,16 @@
           "board": "The board wasn't made. Nothing was saved.",
           "sheet": "The worksheet wasn't made. Nothing was saved.",
           "lesson": "The lesson plan wasn't made. Nothing was saved.",
-          "passage": "The passage wasn't made. Nothing was saved."
+          "passage": "The passage wasn't made. Nothing was saved.",
+          "diagram": "The diagram wasn't drawn."
         },
         "passageEdit": "Edit",
         "passagePrivate": "Saved to your Reading fluency passages. Only you can see it.",
-        "passageOff": "You asked for {target} ({scale}). The text measured {level}, so it is saved at {level}."
+        "passageOff": "You asked for {target} ({scale}). The text measured {level}, so it is saved at {level}.",
+        "diagramPng": "Download PNG",
+        "diagramSvg": "Download SVG",
+        "diagramPptx": "Download as PowerPoint",
+        "diagramFailed": "That download didn't work. Please try again."
       },
       "pts": {
         "empty": "{name} has no students yet, so no points can be given.",

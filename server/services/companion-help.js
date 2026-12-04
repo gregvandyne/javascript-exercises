@@ -376,6 +376,21 @@ export const HELP = Object.freeze({
     step('To end it, tap {b:js.homeroom-live.share.stop} (in their large view, or on the bar over the board). It also ends when they stop, at End class, Pause screens, or when they are marked Absent or At home. Your aide can ask and stop too; a sub\'s link cannot. Students marked Absent or At home are never asked.'),
     step('Nothing is recorded: what shows is kept in memory only while they show.'),
   ] },
+  // Diagrams the chat draws, and the slides brand (docs/decisions.md "Chat: makeDiagram (4 Dec 2026)", "Deck themes
+  // and brands (4 Dec 2026)").
+  'diagrams': { title: 'Make a maths diagram (a number line, a bar model, fraction bars...)', steps: [
+    step('Ask Oomba, this chat, for the picture with its numbers: "a number line from 0 to 20 with hops of 2 from 8", "a bar model for 3/4 of 24", "fraction bars for 1/2, 2/4 and 4/8", "a tally chart of cats 7 and dogs 12".'),
+    step('Oomba draws it from those numbers: number lines, bar models and tape diagrams, fraction bars, place-value cards, arrays, shapes, bar charts, tables, tally charts, coordinate planes, box plots, angles, right triangles and function machines. It does not make photos or free illustrations.'),
+    step('The card under the answer shows the diagram. Tap {b:js.companion.made.diagramPng} for a picture, {b:js.companion.made.diagramSvg} for a drawing that stays sharp at any size, or {b:js.companion.made.diagramPptx} for a slide.'),
+    step('It is drawn in your slides brand: set yours on {link}.', 'settings', 'your Settings'),
+  ] },
+  'slides-brand': { title: 'Choose the look of your slides (your brand or your school\'s)', steps: [
+    step('Open {link} and find {b:brands.heading}. It says whether your slides use your own brand, your school\'s or the Oomba look.', 'settings', 'your Settings'),
+    step('Tap {b:brands.make} to pick a look to start from (Oomba, Futuristic, Chalkboard, Playful or Minimal), up to three colours, a font and your logo, then {b:brands.save}. Or tap {b:brands.startFromSchool} to copy your school\'s brand and change it.'),
+    step('{b:brands.useSchool} removes your own brand: your slides go back to your school\'s.'),
+    step('A school admin sets the school\'s brand on {link}.', 'schoolSettings', 'the school\'s Settings tab'),
+    step('On a course step, {b:courses.lesson.downloadPptx} gives you its slides as a PowerPoint file you can change, in the brand that applies.'),
+  ] },
   'find-books': { title: 'Find a book for the class', steps: [
     step('Open {link}.', 'library', 'the Story Library'),
     step('Pick a grade, then open a book: {b:js.companion.card.read} or {b:js.companion.card.assign}.'),
