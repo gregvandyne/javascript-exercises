@@ -7,12 +7,19 @@
 // (never run, whatever the file asks) and sends every web fetch to a closed port (a deck's linked pictures from other
 // sites are never fetched: no tracking, nothing reached from inside our network). The folder goes when the run ends.
 // SLIDES_TO_PDF=0 turns it off; without LibreOffice installed it is off too, and the Hub asks for a PDF as before.
+// Before a run, pictures LibreOffice cannot draw are unwrapped (office-unwrap.js), and the run's fonts follow
+// office-fonts/fonts.conf (docs/decisions.md "Hub: PowerPoint slides: missing pictures and fonts (4 Dec 2026)").
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
+import { unwrapPictures } from './office-unwrap.js';
+
+// The Office fonts a deck names, drawn with the free fonts of the same widths (office-fonts/fonts.conf).
+const FONTS = fileURLToPath(new URL('./office-fonts/fonts.conf', import.meta.url));
 
 export const TIMEOUT_MS = 90e3;
 export const QUEUE_MAX = 4;
@@ -73,8 +80,9 @@ async function run(bytes, ext) {
     await fsp.mkdir(path.join(prof, 'user'), { recursive: true });
     await fsp.mkdir(out);
     await fsp.writeFile(path.join(prof, 'user', 'registrymodifications.xcu'), PROFILE);
-    await fsp.writeFile(src, bytes);
-    const env = { PATH: process.env.PATH || '/usr/bin:/bin', HOME: dir, TMPDIR: dir, LANG: 'C.UTF-8', SAL_USE_VCLPLUGIN: 'svp', http_proxy: 'http://127.0.0.1:9', https_proxy: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9', HTTPS_PROXY: 'http://127.0.0.1:9', no_proxy: '' };
+    let deck = bytes; try { deck = unwrapPictures(bytes).bytes; } catch { deck = bytes; }
+    await fsp.writeFile(src, deck);
+    const env = { PATH: process.env.PATH || '/usr/bin:/bin', HOME: dir, TMPDIR: dir, LANG: 'C.UTF-8', SAL_USE_VCLPLUGIN: 'svp', ...(fs.existsSync(FONTS) ? { FONTCONFIG_FILE: FONTS } : {}), http_proxy: 'http://127.0.0.1:9', https_proxy: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9', HTTPS_PROXY: 'http://127.0.0.1:9', no_proxy: '' };
     const args = ['--headless', '--invisible', '--nologo', '--nodefault', '--nofirststartwizard', '--nolockcheck', '--norestore', `-env:UserInstallation=${new URL(`file://${prof}`).href}`, '--convert-to', 'pdf', '--outdir', out, src];
     const code = await new Promise(res => {
       let p;

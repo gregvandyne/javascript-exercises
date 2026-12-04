@@ -21533,3 +21533,28 @@ there). Until now a deck was refused with "save it as a PDF".
   a PDF instead. tests/unit/office-pdf.test.js converts a real three-slide deck (made by the test, no fixture) through
   the upload route and checks the stored PDF, the busy queue, junk, the off switch and the profile it writes; it is
   skipped where LibreOffice is not installed.
+
+## Hub: PowerPoint slides: missing pictures and fonts (4 Dec 2026)
+
+The owner dropped a real deck on the Hub and saw two things wrong in the PDF: a title ("Appendix") broke onto two lines,
+and parts of some slides were missing altogether. Both came from LibreOffice, not from the deck.
+- **Missing parts**: Office often stores a chart or picture pasted from Excel or another app as an EMF file that holds
+  only EMF+ records (one bitmap and one "draw it here"). LibreOffice draws nothing for those. Before a deck is converted,
+  services/office-unwrap.js unwraps each such picture: its bitmap becomes a PNG under the same name inside the deck
+  (LibreOffice reads a picture by its bytes, not its name). Only an EMF that is exactly that (a header, EMF+ comments
+  with one image object and one DrawImage, and the end) is changed; any plain EMF drawing, any other EMF+ drawing, a
+  metafile inside, or a pixel format not handled leaves the picture as it was. The deck's other files are copied
+  unchanged; a zip it cannot read (zip64, encrypted, over 5,000 files or 200 MB unpacked) is converted as it came. On
+  the owner's 12-slide deck, four charts were EMF+ pictures; all four now show.
+- **Fonts**: the run uses its own fontconfig file (services/office-fonts/fonts.conf, the system's plus aliases): Calibri
+  and Calibri Light are drawn with Carlito, Cambria with Caladea, Arial and Helvetica with Liberation Sans (Arial Narrow
+  with Liberation Sans Narrow), Times New Roman with Liberation Serif and Courier New with Liberation Mono. These are
+  metric-compatible (each letter the same width), so lines break where PowerPoint breaks them. Before, "Calibri Light"
+  had no match and fell back to a wider font, which pushed titles onto a second line.
+- **Delete on the board**: tapping a file on the board (a PDF, picture, Word file or deck) and pressing Delete or
+  Backspace takes it off the board, as its close button does (it stays in My library if it was kept there). Not while
+  typing in a field or in a window on the board. The companion's hub-files how-to says so.
+- tests/unit/office-unwrap.test.js builds an EMF+ picture in the test (no fixture from the owner's deck): it becomes a
+  PNG, other EMFs are left alone, the zip round-trips, and with LibreOffice installed a deck with such a picture has an
+  image in its PDF and a Calibri Light title is drawn with Carlito. hub-files-browser.test.js presses Delete on a picture
+  on the board.
