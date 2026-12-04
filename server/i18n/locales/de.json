@@ -7161,7 +7161,9 @@
       "label": "Deine Datei",
       "dropHere": "Loslassen, um sie hier zu öffnen",
       "dropKinds": "PDFs, Bilder und Word-Dateien. PowerPoint oder Keynote speicherst du zuerst als PDF.",
+      "dropKindsSlides": "PDFs, PowerPoint-Folien, Bilder und Word-Dateien. Keynote speicherst du zuerst als PDF.",
       "opening": "{name} wird geöffnet…",
+      "converting": "{name} wird in Seiten umgewandelt…",
       "failed": "Die Datei hat sich nicht geöffnet. Bitte versuche es noch einmal.",
       "tooBig": "Diese Datei ist zu groß. Dateien dürfen bis zu 10 MB groß sein.",
       "loading": "Wird geladen…",
@@ -18135,10 +18137,13 @@
         "tooMany": "Meine Bibliothek ist voll. Entferne eine Datei, die du nicht mehr brauchst, und versuche es dann noch einmal.",
         "keynote": "Speichere sie in Keynote als PDF (Ablage → Exportieren → PDF) und zieh sie dann hierher. Jede Folie behält ihr Aussehen.",
         "odf": "Speichere sie zuerst als PDF (in LibreOffice: Datei → Als PDF exportieren) und zieh sie dann hierher.",
+        "busy": "Gerade werden andere Folien geöffnet. Versuch es in einer Minute noch einmal.",
+        "convert": "Diese Datei lässt sich hier nicht öffnen. Speichere sie als PDF (Datei, Speichern unter, PDF) und zieh das PDF hierher.",
         "boardFull": "Auf der Tafel sind so viele Dateien, wie sie fassen kann. Nimm zuerst eine herunter."
       },
       "upload": "Von deinem Computer hochladen",
       "uploadHint": "Oder zieh eine Datei auf den Hub: PDFs, Bilder und Word-Dateien öffnen sich hier.",
+      "uploadHintSlides": "Oder zieh eine Datei auf den Hub: PDFs, PowerPoint-Folien, Bilder und Word-Dateien öffnen sich hier.",
       "kind": {
         "pdf": "PDF",
         "image": "Bild",

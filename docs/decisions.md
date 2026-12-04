@@ -21454,3 +21454,37 @@ first). tests/unit/updating-browser.test.js runs Chromium behind a tiny stand-in
 while "deploying": the bar shows on an open page and clears, the GET answers after, the POST was sent once, and a page
 load shows the updating page and comes back to the real page by itself; and the page in Hebrew, dark.
 tests/unit/companion-build-audit4-browser.test.js's failing build is now the app's own 502 (marked), as it meant.
+
+## Hub: PowerPoint slides open (4 Dec 2026)
+
+The owner asked for PowerPoint decks to open in the Hub ("drag and drop PowerPoint slides, pdfs, word docs ... into the
+hub and then open them"), and chose to convert them on our own server: "Add LibreOffice to the server: each uploaded deck
+becomes a PDF and opens in the existing viewer", accepting the bigger image (about 450 MB) and a 2 GB Render plan so a
+conversion cannot run the site out of memory (production, magic-cup, already runs on 1 CPU and 2 GB, so nothing changes
+there). Until now a deck was refused with "save it as a PDF".
+- **What converts** (services/hub-files.js saveFile, from the bytes as before): PowerPoint .pptx (and .ppsx), the older
+  binary Office files (.ppt, .pps, .doc: an OLE container), and OpenDocument (.odp). The PDF made from it is stored and
+  opened as a PDF (kind 'pdf': the PDF viewer, the board, the class screen and My library all work as for any PDF; its
+  name stays the deck's); the upload's audit row says what it came from (hub.file, from). Still refused: files with macros
+  (.pptm, .docm: macro, as before) and Keynote (keynote: save it as a PDF, as before; LibreOffice's Keynote import is
+  partial). A deck that does not open comes back as convert ("save it as a PDF"), a PDF made over 40 MB as tooBig.
+- **The converter** (services/office-pdf.js): LibreOffice headless (`soffice --convert-to pdf`), one deck at a time, at
+  most 4 waiting (then busy: "try again in a minute"), each killed after 90 seconds (its whole process group). Every run
+  gets its own empty folder under the system temp folder and its own fresh LibreOffice profile, deleted when it ends. The
+  profile turns macros off (security level very high, macro running disabled) and blocks untrusted linked documents, and
+  points every web fetch (HTTP, HTTPS, FTP) at a closed local port, as do the run's proxy variables: a deck's links to
+  pictures on other sites are never fetched (no tracking, nothing on our own network reached). Nothing leaves the server;
+  no AI sees the file.
+- **On or off**: on when LibreOffice is installed (the Docker image: libreoffice-impress and libreoffice-writer without
+  recommends, no Java, plus the Carlito, Caladea, Liberation and DejaVu fonts so Calibri, Cambria, Arial and Times decks
+  keep their layout). SLIDES_TO_PDF=0 turns it off; SOFFICE_PATH names another program. Off, or without LibreOffice,
+  the Hub says what it did before (save it as a PDF), and its words follow: the drawer's line under Upload from your
+  computer (homeroom.files.uploadHintSlides) and the drop target's (js.homeroom-files.dropKindsSlides) name PowerPoint
+  slides only when decks open; dropping a deck says "Turning {name} into pages…" (converting). New words in every
+  language: those three, err.busy and err.convert.
+- **Render**: production runs on the 2 GB plan already (set on the service, not from render.yaml). Staging is on
+  starter (512 MB): a large deck there may be killed for memory, and the teacher is asked for a PDF.
+- The companion's line about your own files and the hub-files how-to say decks open (a few seconds), and when to save as
+  a PDF instead. tests/unit/office-pdf.test.js converts a real three-slide deck (made by the test, no fixture) through
+  the upload route and checks the stored PDF, the busy queue, junk, the off switch and the profile it writes; it is
+  skipped where LibreOffice is not installed.

@@ -7160,7 +7160,9 @@
       "label": "你的檔案",
       "dropHere": "放開即可在這裡開啟",
       "dropKinds": "PDF、圖片和 Word 檔案。PowerPoint 或 Keynote 請先存成 PDF。",
+      "dropKindsSlides": "PDF、PowerPoint 投影片、圖片和 Word 檔案。Keynote 請先存成 PDF。",
       "opening": "正在開啟 {name}…",
+      "converting": "正在把 {name} 轉成頁面…",
       "failed": "檔案沒有開啟，請再試一次。",
       "tooBig": "這個檔案太大了。檔案最大可到 10 MB。",
       "loading": "載入中…",
@@ -18134,10 +18136,13 @@
         "tooMany": "我的資料庫已滿。請移除一個不再需要的檔案，然後再試一次。",
         "keynote": "請在 Keynote 中存成 PDF（檔案 → 輸出為 → PDF），再拖放到這裡。每張投影片都會保持原樣。",
         "odf": "請先存成 PDF（在 LibreOffice 中：檔案 → 匯出為 PDF），再拖放到這裡。",
+        "busy": "現在正在開啟其他投影片。請一分鐘後再試一次。",
+        "convert": "這個檔案無法在這裡開啟。請存成 PDF（檔案、另存新檔、PDF），再把 PDF 拖放到這裡。",
         "boardFull": "白板上的檔案已達上限。請先移除一個。"
       },
       "upload": "從你的電腦上傳",
       "uploadHint": "或把檔案拖放到 Hub：PDF、圖片和 Word 檔案會在這裡開啟。",
+      "uploadHintSlides": "或把檔案拖放到 Hub：PDF、PowerPoint 投影片、圖片和 Word 檔案會在這裡開啟。",
       "kind": {
         "pdf": "PDF",
         "image": "圖片",

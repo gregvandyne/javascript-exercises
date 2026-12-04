@@ -3,7 +3,8 @@
 // computer in the Activities drawer: a PDF, a picture or a Word file opens over the board (Back and Next for a PDF's
 // pages), with Show on class screen (the projector shows the same page: homeroom-present.js kind 'file'), Add to my
 // library (then it is in My library in the drawer, in every class, and opens again from there) and Close. A PowerPoint
-// file is asked for as a PDF (Save as, PDF), which keeps every slide's look. Nothing is sent anywhere but this site.
+// deck becomes a PDF on this site's own server (ctx.slides: services/office-pdf.js) and opens as one, a slide a page;
+// where that is off, it is asked for as a PDF (Save as, PDF). Nothing is sent anywhere but this site.
 import { t, esc, api, toast, ask } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 import { drawFile, fileUrl, warmPdf } from '/js/hub-file-view.js';
@@ -11,11 +12,12 @@ import { stepPage } from '/js/dash-pdf.js';
 
 const tf = (k, v) => t(`js.homeroom-files.${k}`, v);
 export const MAX_BYTES = 10 * 1024 * 1024;
-export const ACCEPT = '.pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.pptx,.ppt,.doc,application/pdf,image/png,image/jpeg,image/gif,image/webp';
+export const ACCEPT = '.pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.pptx,.ppsx,.ppt,.pps,.odp,.doc,application/pdf,image/png,image/jpeg,image/gif,image/webp';
 const ICON = { pdf: '📄', image: '🖼️', docx: '📝' };
 export const iconOf = kind => ICON[kind] || '📄';
 
-/** ctx: { stage, root (#homeroom), classId, present (the page's), drawer(k), onLibrary() } -> { pick(), open(file), on() } */
+/** ctx: { stage, root (#homeroom), classId, slides (decks open), present (the page's), drawer(k), onLibrary() } -> { pick(), open(file), on() } */
+export const isDeck = name => /\.(pptx|ppsx|ppt|pps|odp)$/i.test(String(name || ''));
 export function hubFiles(ctx) {
   const S = { el: null, f: null, page: 1, pages: 1, showing: false, busy: false };
   const base = `/api/homeroom/${encodeURIComponent(ctx.classId)}`;
@@ -26,7 +28,9 @@ export function hubFiles(ctx) {
     warmPdf();
     if (file.size > MAX_BYTES) { toast(tf('tooBig'), { bad: true }); return; }
     if (S.busy) return; S.busy = true;
-    toast(tf('opening', { name: file.name || '' }), { ms: 1800 });
+    // (a deck takes a few seconds to become pages on the server: say so)
+    if (ctx.slides && isDeck(file.name)) toast(tf('converting', { name: file.name || '' }), { ms: 6000 });
+    else toast(tf('opening', { name: file.name || '' }), { ms: 1800 });
     try {
       const res = await fetch(`${base}/files`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name || '') }, body: file });
       const data = await res.json().catch(() => ({}));
@@ -49,7 +53,7 @@ export function hubFiles(ctx) {
   const hasFiles = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
   let depth = 0, drop = null;
   const dropOn = on => {
-    if (on && !drop) { drop = document.createElement('div'); drop.className = 'hr-filedrop'; drop.setAttribute('role', 'status'); drop.innerHTML = `<div class="hr-filedropin">${iconHtml('📂', { size: 48 })}<b>${esc(tf('dropHere'))}</b><span>${esc(tf('dropKinds'))}</span></div>`; ctx.root.appendChild(drop); }
+    if (on && !drop) { drop = document.createElement('div'); drop.className = 'hr-filedrop'; drop.setAttribute('role', 'status'); drop.innerHTML = `<div class="hr-filedropin">${iconHtml('📂', { size: 48 })}<b>${esc(tf('dropHere'))}</b><span>${esc(tf(ctx.slides ? 'dropKindsSlides' : 'dropKinds'))}</span></div>`; ctx.root.appendChild(drop); }
     if (!on && drop) { drop.remove(); drop = null; depth = 0; }
   };
   ctx.root.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); depth++; dropOn(true); warmPdf(); });

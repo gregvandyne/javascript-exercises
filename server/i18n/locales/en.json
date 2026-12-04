@@ -8110,7 +8110,9 @@
       "label": "Your file",
       "dropHere": "Drop to open it here",
       "dropKinds": "PDFs, pictures and Word files. For PowerPoint or Keynote, save it as a PDF first.",
+      "dropKindsSlides": "PDFs, PowerPoint slides, pictures and Word files. For Keynote, save it as a PDF first.",
       "opening": "Opening {name}…",
+      "converting": "Turning {name} into pages…",
       "failed": "That file didn't open. Please try again.",
       "tooBig": "That file is too big. Files can be up to 10 MB.",
       "loading": "Loading…",
@@ -19749,10 +19751,13 @@
         "tooMany": "My library is full. Remove a file you no longer need, then try again.",
         "keynote": "Save it as PDF in Keynote (File → Export To → PDF), then drop it here. Every slide keeps its look.",
         "odf": "Save it as PDF first (File → Export as PDF in LibreOffice), then drop it here.",
+        "busy": "Other slides are being opened right now. Try again in a minute.",
+        "convert": "That file didn't open here. Save it as a PDF (File, Save as, PDF), then drop the PDF here.",
         "boardFull": "The board has as many files as it can hold. Take one off first."
       },
       "upload": "Upload from your computer",
       "uploadHint": "Or drop a file on the Hub: PDFs, pictures and Word files open here.",
+      "uploadHintSlides": "Or drop a file on the Hub: PDFs, PowerPoint slides, pictures and Word files open here.",
       "kind": {
         "pdf": "PDF",
         "image": "Picture",

@@ -7161,7 +7161,9 @@
       "label": "Il tuo file",
       "dropHere": "Rilascia per aprirlo qui",
       "dropKinds": "PDF, immagini e file Word. Per PowerPoint o Keynote, salvalo prima come PDF.",
+      "dropKindsSlides": "PDF, diapositive PowerPoint, immagini e file Word. Per Keynote, salvalo prima come PDF.",
       "opening": "Apertura di {name}…",
+      "converting": "Trasformazione di {name} in pagine…",
       "failed": "Il file non si è aperto. Riprova.",
       "tooBig": "Questo file è troppo grande. I file possono arrivare fino a 10 MB.",
       "loading": "Caricamento…",
@@ -18135,10 +18137,13 @@
         "tooMany": "La mia libreria è piena. Rimuovi un file che non ti serve più, poi riprova.",
         "keynote": "Salvalo come PDF in Keynote (Archivio → Esporta come → PDF), poi trascinalo qui. Ogni diapositiva mantiene il suo aspetto.",
         "odf": "Salvalo prima come PDF (in LibreOffice: File → Esporta nel formato PDF), poi trascinalo qui.",
+        "busy": "Si stanno già aprendo altre diapositive. Riprova tra un minuto.",
+        "convert": "Questo file non si apre qui. Salvalo come PDF (File, Salva con nome, PDF), poi trascina qui il PDF.",
         "boardFull": "La lavagna ha già tutti i file che può contenere. Togline uno prima."
       },
       "upload": "Carica dal tuo computer",
       "uploadHint": "Oppure trascina un file sull’Hub: PDF, immagini e file Word si aprono qui.",
+      "uploadHintSlides": "Oppure trascina un file sull’Hub: PDF, diapositive PowerPoint, immagini e file Word si aprono qui.",
       "kind": {
         "pdf": "PDF",
         "image": "Immagine",
