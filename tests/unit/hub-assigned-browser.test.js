@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -48,7 +48,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon) {
   const g = await games.createGame(official.id, { title, icon });
   const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
   return await games.getGame(g.id);
 }
 const timeMaster = await made('Time Master', 'time-master-hab', '⏰');
@@ -141,9 +141,9 @@ test('with students: sections by who, progress, Assigned in Overview with Remove
   await give(pizza, { kind: 'group', id: room.groups[0].id }, 'Share the pizza fairly: halves, then quarters.');
   await give(ladder, { kind: 'desk', id: kids[4].id });
   assert.ok((await F.assignGame(teacher, cls.id, maps.id, {})).ok);
-  const st = await qa.get("SELECT s.id FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=?", tm);
-  await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, done_at, updated_at) VALUES (?,?,?,'done',?,?,?)", tm, st.id, kids[0].id, Date.now(), Date.now(), Date.now());
-  await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, seconds, plays, started_at, updated_at) VALUES (?,?,?,'started',40,1,?,?)", tm, st.id, kids[1].id, Date.now(), Date.now());
+  const st = await q.get("SELECT s.id FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=?", tm);
+  await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, done_at, updated_at) VALUES (?,?,?,'done',?,?,?)", tm, st.id, kids[0].id, Date.now(), Date.now(), Date.now());
+  await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, seconds, plays, started_at, updated_at) VALUES (?,?,?,'started',40,1,?,?)", tm, st.id, kids[1].id, Date.now(), Date.now());
 
   const { ctx, page, errors } = await open(cls, { width: 1440, height: 900 }, { query: '?drawer=assigned' });
   await page.waitForSelector('#hr-dr-assigned:not([hidden]) .hr-asrow');

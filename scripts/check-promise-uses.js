@@ -17,7 +17,7 @@
 // map (filter, some, find, sort, forEach, reduce...) is a find too: that method never waits. A line with
 // `// promise-use: ok` is skipped (say why next to it).
 //
-// It reads with @babel/parser (installed with jscodeshift, a dev dependency, like scripts/db-async-codemod.js).
+// It reads with @babel/parser (installed with jscodeshift, a dev dependency).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -14,9 +14,8 @@ import { forEachAsync } from '../../server/db/each.js';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const {
-  q,
   uid,
-  qa
+  q
 } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -63,7 +62,7 @@ const outsider = await (async () => { const sch = (await S.createSchool(boss, { 
 const game = await (async () => {
   const g = await games.createGame(boss.id, { title: 'Quest Game' });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
   return await games.getGame(g.id);
 })();
 const QUIZ5 = [{ q: '6 x 7?', choices: ['42', '36'], answer: 0 }, { q: '8 x 4?', choices: ['32', '24'], answer: 0 }, { q: '56 / 8?', choices: ['7', '6'], answer: 0 },
@@ -89,18 +88,18 @@ const answerQuiz = async (u, clId, stepId, picks) => { await forEachAsync(
   picks,
   async (c, i) => assert.ok((await P.quizAnswer(u, clId, stepId, i, c)).ok)
 ); };
-const doneAt = async (clId, stepId, userId, t) => await qa.run('UPDATE step_progress SET done_at=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', t, clId, stepId, userId);
+const doneAt = async (clId, stepId, userId, t) => await q.run('UPDATE step_progress SET done_at=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', t, clId, stepId, userId);
 const row = async (id, classId = cls.id) => (await P.classProgress(classId)).students.find(p => p.id === id);
 /** A saved class live game: scores for [user, correct, answered, marks]. */
 async function liveRun(
   { title, classId = cls.id, clId = null, stepId = null, mode = 'battle', ended = Date.now() - DAY, scores }
 ) {
   const id = uid(12);
-  await qa.run(`INSERT INTO live_runs(id, host_id, class_id, class_lesson_id, step_id, audience, mode, title, started_at, ended_at, players, guests, items, scored_by)
+  await q.run(`INSERT INTO live_runs(id, host_id, class_id, class_lesson_id, step_id, audience, mode, title, started_at, ended_at, players, guests, items, scored_by)
     VALUES (?,?,?,?,?,'class',?,?,?,?,?,2,'[]','server')`, id, ana.id, classId, clId, stepId, mode, title, ended - 600e3, ended, scores.length + 2);
   await forEachAsync(
     scores,
-    async ([u, correct, answered, marks], i) => await qa.run('INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,0,0,?)', id, u.id, correct * 100, i + 1, correct, answered, marks)
+    async ([u, correct, answered, marks], i) => await q.run('INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,0,0,?)', id, u.id, correct * 100, i + 1, correct, answered, marks)
   );
   return id;
 }
@@ -154,11 +153,11 @@ test('b. Score = points earned / points possible over quizzes, rubrics and live 
   assert.ok((await P.answer(kim, cl.id, ask.id, 'hm')).ok);
   assert.ok((await R.saveScore(ana, cl.id, ask.id, kim.id, { picks: [null, null, null, null], feedback: 'Say more.' })).ok);
   assert.equal((await row(kim.id)).score, null, 'nothing with a maximum yet');
-  await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, score, label, marks, started_at, done_at, updated_at) VALUES (?,?,?,'done',100,'quiz','11',1,1,1)", cl3.id, laterQuiz.id, kim.id);
+  await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, score, label, marks, started_at, done_at, updated_at) VALUES (?,?,?,'done',100,'quiz','11',1,1,1)", cl3.id, laterQuiz.id, kim.id);
   const k = await row(kim.id);
   assert.equal(k.cells[2].locked, true); assert.deepEqual(k.cells[2].score, { earned: 2, possible: 2, pct: 100 });
   assert.equal(k.score, null, 'a lesson that has not opened is left out of the Score, as it is out of Work done');
-  await qa.run('DELETE FROM step_progress WHERE class_lesson_id=?', cl3.id);
+  await q.run('DELETE FROM step_progress WHERE class_lesson_id=?', cl3.id);
   // A step's own 0-3 rubric lines (CS Quest): each marked line is worth 3; a library rubric on the same step wins.
   assert.deepEqual(SC.liveResults([{ run: 'r', u: 'a', correct: 3, answered: 4, marks: '' }, { run: 'r', u: 'b', correct: 0, answered: 0, marks: '' }]).get('r:a'), { right: 3, total: 4 }, 'no marks kept: answers given');
   const votes = SC.liveResults([{ run: 'w', u: 'a', correct: 0, answered: 5, marks: '-----' }, { run: 'w', u: 'b', correct: 0, answered: 0, marks: '-----' }]);
@@ -214,7 +213,7 @@ test('d. live game results: a column per saved class game with right/asked per s
   const solo = await liveRun({ title: 'Friday warm-up', scores: [[mia, 7, 8, '11111110'], [leo, 3, 8, '1110000-']] });
   const vote = await liveRun({ title: 'Would you rather', mode: 'wyr', ended: Date.now() - DAY - 60e3, scores: [[mia, 0, 4, '----'], [kim, 0, 4, '----']] });
   // A row that should never exist (an account outside the class) is not shown even if it did.
-  await qa.run('INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,0,0,?)', solo, kid.id, 800, 1, 8, 8, '11111111');
+  await q.run('INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,0,0,?)', solo, kid.id, 800, 1, 8, 8, '11111111');
   const lv = await SC.classLive(cls.id, 8);
   assert.equal(lv.runs.length, 4); assert.deepEqual(lv.runs.map(r => [r.title, r.linked]), [['Friday warm-up', false], ['Would you rather', false], ['Class game', true], ['Class game', true]]);
   assert.deepEqual(lv.by.get(`${solo}:${mia.id}`), { right: 7, total: 8 });
@@ -231,7 +230,7 @@ test('d. live game results: a column per saved class game with right/asked per s
   assert.match(tr(mia.id), /<span class="gb-num" dir="ltr">7\/8<\/span>/); assert.match(tr(mia.id), /<span aria-hidden="true">✓<\/span><span class="sr-only">played, nothing to mark<\/span>/);
   assert.match(tr(kim.id), /<span class="sr-only">did not play<\/span>/);
   assert.doesNotMatch(table, new RegExp(`${kid.username}|8/8`), 'only the class\'s own students; a guest has no row at all');
-  assert.equal((await qa.get('SELECT guests FROM live_runs WHERE id=?', solo)).guests, 2, 'the run had guests; none of them is in the gradebook');
+  assert.equal((await q.get('SELECT guests FROM live_runs WHERE id=?', solo)).guests, 2, 'the run had guests; none of them is in the gradebook');
   assert.equal((table.match(/<tr><th scope="row"/g) || []).length, 3, 'three students, three rows');
 });
 
@@ -389,7 +388,7 @@ test('j. the gradebook for 3 classes of 28 stays under 300 ms of server time (se
     return { l, steps: [(await L.addStep(t, l.id, { kind: 'text', body: 'Read.' })).step, (await L.addQuizStep(t, l.id, { title: 'Check', items: QUIZ5 })).step,
       (await L.addStep(t, l.id, { kind: 'question', body: 'Explain.', rubricId: rubric.id })).step, (await L.addStep(t, l.id, { kind: 'game', gameId: game.id })).step, (await L.addStep(t, l.id, { kind: 'text', body: 'Recap.' })).step] };
   }));
-  const ins = (sql, ...args) => qa.run(sql, ...args);
+  const ins = (sql, ...args) => q.run(sql, ...args);
   for (let c = 0; c < 3; c++) {
     const room = (await S.createClass(t, elm.id, { name: `Speed ${c + 1}` })).class;
     const kids = await Promise.all(

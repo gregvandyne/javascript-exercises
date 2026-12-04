@@ -4,7 +4,7 @@
 // animal (the Live nicknames' words, services/classlive-names.js) and two digits, "BraveOtter42": never a real name,
 // always 16 characters or fewer, each one free and passing the username rules (services/textfilter.js cleanName).
 import crypto from 'node:crypto';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { ADJECTIVES, ANIMALS } from './classlive-names.js';
 import { cleanName } from './textfilter.js';
 import { isRetiredName } from '../auth.js';
@@ -26,7 +26,7 @@ export async function nameIdeas(count = 3) {
   for (let i = 0; i < count * 8 && out.length < count; i++) {
     const v = nameIdea();
     if (out.some(x => x.toLowerCase() === v.toLowerCase()) || (await isRetiredName(v))) continue;
-    if (await qa.get('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', v)) continue;
+    if (await q.get('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', v)) continue;
     out.push(v);
   }
   return out;

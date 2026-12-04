@@ -253,7 +253,7 @@ whole unit suite green on SQLite and production unchanged:
 | 2a | Files: every remaining disk-only path (`*Sync`, `localPath`) moved to the blobstore's async API: dash pictures and PDFs, Hub files and an image's type, Builder uploads read for a turn, the AI voice cache check and clean-up, stories built in a temporary folder and put, served and deleted through it. Tests run each path on the disk and on R2 over a fake S3 (tests/unit/blob-paths.test.js) | Built |
 | 2b | The async API beside the old one: `server/db/sqlite.js` adapter, `await q.get/all/run`, `await tx(async () => ...)` with AsyncLocalStorage (any `q` inside a transaction uses its connection), and `scripts/check-awaits.js` (an unawaited `q`/`tx` promise fails CI). Nothing moved yet. Built as `qa`/`txa` (`server/db/async.js`), renamed `q`/`tx` when 2d removes the sync ones; tests/unit/db-async.test.js, tests/unit/check-awaits.test.js | Built |
 | 2c | The codemod (jscodeshift) and the first batches: leaf services (no callers in other services) and their tests, module by module, the suite green after each batch; each batch's read-modify-write sites listed for 2e. Built: `scripts/db-async-codemod.js` (tests/unit/db-async-codemod.test.js) and 13 services in two batches (below) | Built |
-| 2d | The remaining services, routes, scripts and the boot path (`migrate()` at import, `recover()`s, jobs), then the 25 raw driver calls and the 15 `.pluck/.iterate/.raw`; the sync `q` is removed | In progress: every service, route and script on `qa`/`txa` (below); left: the sync `q`/`tx` removed and `qa`/`txa` renamed, the last raw driver calls |
+| 2d | The remaining services, routes, scripts and the boot path (`migrate()` at import, `recover()`s, jobs), then the 25 raw driver calls and the 15 `.pluck/.iterate/.raw`; the sync `q` is removed | Built: every service, route and script on the async API, the sync `q`/`tx` removed and `qa`/`txa` renamed `q`/`tx` (below) |
 | 2e | The race audit: every one of the 231 `tx` blocks and each listed read-modify-write gets an atomic update, an upsert or a `tx` that reads inside it; race tests (100 parallel calls: AI spend, Builder turns, chat usage, login lockout, seat claims) | |
 
 ### PR 2c: what moved (4 Dec 2026)
@@ -324,11 +324,16 @@ following its own helpers; one across modules added by hand):
 - **A check for the bug class**: `scripts/check-promise-uses.js` finds a promise used as a value (a condition, `!`, an
   operand, a property, a template, an argument, mixed through `&&`/`||`/`?:`) and an async function given to an array
   method that won't wait; tests/unit/check-promise-uses.test.js (skipped without jscodeshift).
-- **Left for 2d**: the sync `q`/`tx` removed (nothing in server/ or scripts/ calls them; five files and some tests
-  still import them unused, and tests/unit/db-async.test.js tests them beside the async API) and `qa`/`txa` renamed;
-  the raw driver calls that remain: `migrate()` at import (server/db.js), `verify-change.js` sync `dryRun` (unused),
-  `newFriendCode(db)` in auth, `data-size.js` (pragmas and dbstat), scripts/export-session-secret.js and
-  scripts/audit-builder-timers.js.
+- **The sync API removed, and the rename** (the last step): server/db.js exports only `q`, `tx` and `inTx` (were
+  `qa`, `txa`, `inAsyncTx`) over server/db/async.js, without `syncWrite` and its strict/warn options; verify-change's
+  `dryRun` is the async one (was `dryRunAsync`; the sync one, unused, removed); friend codes come from an async lookup
+  (auth.js `friendCode`). The rename is by scope: only the database API's names, never a local of the same name (a
+  `qa` of questions and answers in parents.js, a test's `qa`). scripts/check-awaits.js checks `q`/`tx`;
+  tests/unit/db-async.test.js tests the API on its own. The codemod and its test are removed with the calls it rewrote
+  (jscodeshift stays: check-promise-uses reads with its @babel/parser). Two tests that reached the database through a
+  helper's re-export or `(await import(...)).q` were awaited by hand. The raw handle `db` is left only for `migrate()`
+  at import (SQLite-only; scripts/migrate.js for Postgres, PR 4), the friend-code backfill inside it, `data-size.js`
+  (SQLite's own statistics), scripts/export-session-secret.js and scripts/audit-builder-timers.js.
 
 **Read-modify-write for 2e** (from the codemod's run over every moved file, 500 functions in 95 files: each reads, then
 writes, outside one transaction, within its file, following its own helpers). Besides these: dash `ensureLayouts`

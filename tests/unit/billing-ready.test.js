@@ -13,7 +13,7 @@ process.env.STRIPE_WEBHOOK_SECRET = SECRET;
 process.env.STRIPE_API_BASE = fake.url;
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { uid, qa } = await import('../../server/db.js');
+const { uid, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const B = await import('../../server/services/billing.js');
 const S = await import('../../server/services/stripe.js');
@@ -32,7 +32,7 @@ test.after(async () => { server.close(); await fake.close(); });
 const LIVE_KEY = 'rk_live_fakeready', TEST_KEY = 'rk_test_fake';
 const defaults = { stripeApiKey: TEST_KEY, stripeWebhookSecret: SECRET, stripeWebhookSecretOld: '', stripeApiBase: fake.url, stripeLiveOk: false, stripeTax: false, stripePmcFamily: '', stripePmcSchool: '',
   termsPublished: false, billingPublic: false, contactEmail: '', publicUrl: '', anthropicKey: '', proTurnWeight: 1, builderFullForAll: false };
-test.beforeEach(async () => { Object.assign(config, defaults); S._reset(); await qa.run('DELETE FROM billing_events'); });
+test.beforeEach(async () => { Object.assign(config, defaults); S._reset(); await q.run('DELETE FROM billing_events'); });
 
 async function signIn(u) { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return { cookie: c }; }
 async function get(who, path) {

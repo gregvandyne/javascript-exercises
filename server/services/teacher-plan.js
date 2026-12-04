@@ -25,7 +25,7 @@
 //   Notices: customer.subscription.trial_will_end (Stripe sends it 3 days before the end; Stripe's own reminder email
 //          is a Dashboard setting) puts a notice on the teacher's My classes and a Team inbox message with the link to
 //          add a card. A trial that ends without a card, and one that turns into a paid plan, are told the same way.
-import { now, audit, uid, today, qa } from '../db.js';
+import { now, audit, uid, today, q } from '../db.js';
 import { config } from '../config.js';
 import { log } from './log.js';
 import * as S from './stripe.js';
@@ -56,11 +56,11 @@ const site = () => config.publicUrl || 'https://oomba.ai';
  *  school. Only they can have the Teacher plan. */
 export async function isTeacher(u) {
   if (!u || u.is_guest || u.banned || u.account_type === 'grownup') return false;
-  return !!(await qa.get(`SELECT 1 FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active'
+  return !!(await q.get(`SELECT 1 FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active'
     AND m.role IN ('teacher','admin') AND s.archived_at IS NULL`, u.id));
 }
 /** The teacher's first school (the one they joined first), or null. */
-export const homeSchool = async userId => (await qa.get(`SELECT s.id, s.name, s.slug FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=?
+export const homeSchool = async userId => (await q.get(`SELECT s.id, s.name, s.slug FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=?
   AND m.status='active' AND m.role IN ('teacher','admin') AND s.archived_at IS NULL ORDER BY m.joined_at LIMIT 1`, userId)) || null;
 
 // ---------------------------------------------------------------- school seats
@@ -71,7 +71,7 @@ export async function seatState(schoolId, t = now()) {
   const plan = await B.ownerPlan('school', schoolId, t);
   const teacherSeats = plan.entitled && plan.plan === 'teacher';
   const seats = !teacherSeats ? 0 : plan.via === 'subscription' ? (plan.subscription.pool_quantity || 0) : (plan.grant.seats || 0);
-  const assigned = await qa.all(`SELECT ts.user_id, ts.assigned_at, COALESCE(NULLIF(m.roster_name,''), u.display_name) AS name FROM teacher_seats ts
+  const assigned = await q.all(`SELECT ts.user_id, ts.assigned_at, COALESCE(NULLIF(m.roster_name,''), u.display_name) AS name FROM teacher_seats ts
     JOIN school_members m ON m.school_id=ts.school_id AND m.user_id=ts.user_id AND m.status='active' AND m.role IN ('teacher','admin')
     JOIN users u ON u.id=ts.user_id WHERE ts.school_id=? ORDER BY ts.assigned_at, ts.user_id`, schoolId);
   return { plan, teacherSeats, seats, assigned };
@@ -86,14 +86,14 @@ export async function hasSeat(schoolId, userId, t = now()) {
 }
 /** The school whose seat covers this teacher now ({ id, name, slug }), or null. */
 export async function seatSchool(userId, t = now()) {
-  for (const s of await qa.all(`SELECT s.id, s.name, s.slug FROM teacher_seats ts JOIN schools s ON s.id=ts.school_id AND s.archived_at IS NULL
+  for (const s of await q.all(`SELECT s.id, s.name, s.slug FROM teacher_seats ts JOIN schools s ON s.id=ts.school_id AND s.archived_at IS NULL
     WHERE ts.user_id=? ORDER BY ts.assigned_at`, userId)) if (await hasSeat(s.id, userId, t)) return s;
   return null;
 }
 /** A school this teacher is staff of whose teacher-seat plan has a seat nobody holds ({ id, name, slug }), or null:
  *  their admin can give them one, so no personal trial starts. */
 export async function freeSeatSchool(userId, t = now()) {
-  for (const s of await qa.all(`SELECT s.id, s.name, s.slug FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active'
+  for (const s of await q.all(`SELECT s.id, s.name, s.slug FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active'
     AND m.role IN ('teacher','admin') AND s.archived_at IS NULL ORDER BY m.joined_at`, userId)) {
     const st = await seatState(s.id, t);
     if (st.teacherSeats && st.assigned.length < st.seats) return s;
@@ -108,19 +108,19 @@ export async function ownPaid(userId, t = now()) {
 /** A school admin gives a seat to a teacher or school admin of the school. A teacher who pays for their own plan gets
  *  one only with confirm (the Billing tab asks first). -> { ok } | { ok: false, code } */
 export async function assignSeat(by, schoolId, userId, { confirm = false } = {}) {
-  const m = await qa.get("SELECT role FROM school_members WHERE school_id=? AND user_id=? AND status='active'", schoolId, String(userId || ''));
+  const m = await q.get("SELECT role FROM school_members WHERE school_id=? AND user_id=? AND status='active'", schoolId, String(userId || ''));
   if (!m || m.role === 'student') return fail('notStaff');
   const st = await seatState(schoolId);
   if (!st.teacherSeats) return fail('noSeats');
   if (st.assigned.some(a => a.user_id === userId)) return { ok: true, did: 'already' };
   if (st.assigned.length >= st.seats) return fail('full');
   if (!confirm && (await ownPaid(userId))) return fail('ownPaid');
-  await qa.run('INSERT OR REPLACE INTO teacher_seats(school_id, user_id, assigned_by, assigned_at) VALUES (?,?,?,?)', schoolId, userId, by.id, now());
+  await q.run('INSERT OR REPLACE INTO teacher_seats(school_id, user_id, assigned_by, assigned_at) VALUES (?,?,?,?)', schoolId, userId, by.id, now());
   await audit(by.id, 'billing.seat.give', `school:${schoolId}`, { user: userId });
   return { ok: true, did: 'given' };
 }
 export async function unassignSeat(by, schoolId, userId) {
-  if (!(await qa.run('DELETE FROM teacher_seats WHERE school_id=? AND user_id=?', schoolId, String(userId || ''))).changes) return fail('noSeat');
+  if (!(await q.run('DELETE FROM teacher_seats WHERE school_id=? AND user_id=?', schoolId, String(userId || ''))).changes) return fail('noSeat');
   await audit(by.id, 'billing.seat.take', `school:${schoolId}`, { user: userId });
   return { ok: true, did: 'taken' };
 }
@@ -131,7 +131,7 @@ export async function staffSeats(schoolId) {
   const seated = new Set(st.assigned.slice(0, st.seats).map(a => a.user_id));
   const given = new Set(st.assigned.map(a => a.user_id));
   return await Promise.all(
-    (await qa.all(`SELECT m.user_id, m.role, COALESCE(NULLIF(m.roster_name,''), u.display_name) AS name FROM school_members m JOIN users u ON u.id=m.user_id
+    (await q.all(`SELECT m.user_id, m.role, COALESCE(NULLIF(m.roster_name,''), u.display_name) AS name FROM school_members m JOIN users u ON u.id=m.user_id
       WHERE m.school_id=? AND m.status='active' AND m.role IN ('teacher','admin') ORDER BY CASE m.role WHEN 'admin' THEN 0 ELSE 1 END, name COLLATE NOCASE`, schoolId))
       .map(async r => {
         const own = await B.ownerPlan('teacher', r.user_id);
@@ -164,7 +164,7 @@ export async function teacherPlan(userId, t = now()) {
 
 // ---------------------------------------------------------------- the class's Builder messages
 /** Messages charged to a teacher's pool on a UTC day (refunded builds given back). */
-export const poolUsed = async (teacherId, day = today()) => (await qa.get('SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE charged_to=? AND charged_day=? AND refunded=0',
+export const poolUsed = async (teacherId, day = today()) => (await q.get('SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE charged_to=? AND charged_day=? AND refunded=0',
   `teacher:${teacherId}`, day)).n;
 /** A teacher's pool today: { size, used, left }. */
 export async function poolOf(teacherId, day = today()) {
@@ -175,7 +175,7 @@ export async function poolOf(teacherId, day = today()) {
 /** The teachers whose classes this user is an active student of (not archived), in the order they joined the classes. */
 export async function teachersOfStudent(userId) {
   const seen = new Set(); const out = [];
-  for (const r of await qa.all(`SELECT t.user_id FROM class_members s JOIN classrooms c ON c.id=s.class_id AND c.archived_at IS NULL
+  for (const r of await q.all(`SELECT t.user_id FROM class_members s JOIN classrooms c ON c.id=s.class_id AND c.archived_at IS NULL
     JOIN class_members t ON t.class_id=c.id AND t.role='teacher' AND t.status='active'
     WHERE s.user_id=? AND s.role='student' AND s.status='active' ORDER BY s.joined_at, c.created_at, t.joined_at`, userId)) {
     if (!seen.has(r.user_id)) { seen.add(r.user_id); out.push(r.user_id); }
@@ -208,8 +208,8 @@ export async function teachersPaidMonthlyUsd(t = now()) {
   if (!S.billingOn()) return 0;
   let n = await B.entitledOwnerCount('teacher', t);
   const lm = S.currentLivemode();
-  for (const r of await qa.all("SELECT * FROM billing_subscriptions WHERE owner_kind='school' AND plan='teacher' AND livemode=?", lm)) if (B.entitledRow(r, t)) n += r.pool_quantity || 0;
-  for (const g of await qa.all("SELECT seats FROM billing_grants WHERE owner_kind='school' AND plan='teacher' AND revoked_at IS NULL AND until > ?", t)) n += g.seats || 0;
+  for (const r of await q.all("SELECT * FROM billing_subscriptions WHERE owner_kind='school' AND plan='teacher' AND livemode=?", lm)) if (B.entitledRow(r, t)) n += r.pool_quantity || 0;
+  for (const g of await q.all("SELECT seats FROM billing_grants WHERE owner_kind='school' AND plan='teacher' AND revoked_at IS NULL AND until > ?", t)) n += g.seats || 0;
   return n * config.teacherMonthlyAiUsd;
 }
 registerPaidBudget('teacher', async () => await teachersPaidMonthlyUsd());
@@ -223,14 +223,14 @@ export const emailHash = e => (e ? sign(`teacher-trial-email:${cleanEmail(e) || 
 /** Has this teacher, this email or this school (a school's seat trial) had a free trial already (this Stripe mode)? */
 export async function trialUsed({ userId = null, email = null, schoolId = null } = {}) {
   const h = email ? emailHash(email) : null;
-  return !!(await qa.get(`SELECT 1 FROM teacher_trials WHERE livemode=? AND ((? IS NOT NULL AND user_id=?) OR (? IS NOT NULL AND email_hash=?)
+  return !!(await q.get(`SELECT 1 FROM teacher_trials WHERE livemode=? AND ((? IS NOT NULL AND user_id=?) OR (? IS NOT NULL AND email_hash=?)
     OR (? IS NOT NULL AND owner_kind='school' AND school_id=?))`, S.currentLivemode(), userId, userId, h, h, schoolId, schoolId));
 }
 /** Free trials started, for /admin/billing: { trialing, converted, ended, replaced, total } (replaced: closed because a
  *  school seat took over; neither converted nor ended). */
 export async function trialStats() {
   const lm = S.currentLivemode();
-  const rows = await qa.all(`SELECT tt.*, bs.status FROM teacher_trials tt LEFT JOIN billing_subscriptions bs ON bs.stripe_subscription_id=tt.stripe_subscription_id WHERE tt.livemode=?`, lm);
+  const rows = await q.all(`SELECT tt.*, bs.status FROM teacher_trials tt LEFT JOIN billing_subscriptions bs ON bs.stripe_subscription_id=tt.stripe_subscription_id WHERE tt.livemode=?`, lm);
   const out = { total: rows.length, trialing: 0, converted: 0, ended: 0, replaced: 0 };
   for (const r of rows) {
     if (r.replaced_at && r.status !== 'trialing') out.replaced++;
@@ -324,7 +324,7 @@ export function startTeacherCheckout({ user, email, base, trial = true }) {
 
 // ---------------------------------------------------------------- the trial started straight through the API
 /** The schools this account is active staff of. */
-const staffSchools = async userId => await qa.all(`SELECT s.id FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active'
+const staffSchools = async userId => await q.all(`SELECT s.id FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active'
   AND m.role IN ('teacher','admin') AND s.archived_at IS NULL`, userId);
 /** The subscription parameters of a teacher's own trial made through the API (no Checkout page): the same trial and the
  *  same metadata as the Checkout path (startTeacherCheckout), so the webhooks and the trial emails treat it alike. */
@@ -436,7 +436,7 @@ export async function saveTrialEmail(user, email) {
   const plan = await teacherPlan(id);
   if (!(plan.entitled && plan.via === 'own')) return fail('noTrial');
   await rememberAddress(id, mail, 'checkout');
-  await qa.run('UPDATE teacher_trials SET email_hash=? WHERE user_id=? AND livemode=? AND email_hash IS NULL', emailHash(mail), id, S.currentLivemode());
+  await q.run('UPDATE teacher_trials SET email_hash=? WHERE user_id=? AND livemode=? AND email_hash IS NULL', emailHash(mail), id, S.currentLivemode());
   const customer = await B.customerOf('teacher', id);
   if (customer) {
     try { await S.updateCustomer(customer, { email: mail }, `customer-teacher-email-${id}-${emailHash(mail).slice(0, 16)}`); }
@@ -461,19 +461,19 @@ export async function seatTakesOver(by, schoolId, userId) {
   const own = await B.ownerPlan('teacher', userId);
   if (!own.entitled || own.via !== 'subscription') return { did: 'none' };
   const sub = own.subscription, subId = sub.stripe_subscription_id;
-  const school = await qa.get('SELECT id, name, slug FROM schools WHERE id=?', schoolId);
+  const school = await q.get('SELECT id, name, slug FROM schools WHERE id=?', schoolId);
   if (sub.status !== 'trialing' || (sub.latest_amount_paid || 0) > 0) {
     try { await notify(userId, { k: 'seatCoversPaid', school: school?.name || '', href: `${site()}${PLAN_PATH}` }); } catch { /* a notice never blocks a seat */ }
     await audit(by?.id || null, 'billing.seat.own_paid', `teacher:${userId}`, { school: schoolId, subscription: subId });
     return { did: 'paidTold' };
   }
   return B.serialize(`checkout-start:teacher:${userId}`, async () => {
-    if (!(await qa.run('UPDATE teacher_trials SET replaced_by_school=?, replaced_at=? WHERE stripe_subscription_id=?', schoolId, now(), subId)).changes) {
-      await qa.run(`INSERT OR IGNORE INTO teacher_trials(id, owner_kind, owner_id, user_id, school_id, email_hash, stripe_subscription_id, livemode, created_at, replaced_by_school, replaced_at)
+    if (!(await q.run('UPDATE teacher_trials SET replaced_by_school=?, replaced_at=? WHERE stripe_subscription_id=?', schoolId, now(), subId)).changes) {
+      await q.run(`INSERT OR IGNORE INTO teacher_trials(id, owner_kind, owner_id, user_id, school_id, email_hash, stripe_subscription_id, livemode, created_at, replaced_by_school, replaced_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?)`, uid(12), 'teacher', userId, userId, (await homeSchool(userId))?.id || null, null, subId, sub.livemode, now(), schoolId, now());
     }
     try { await S.cancelSubscriptionNow(subId, 'seat'); } catch (e) {
-      await qa.run('UPDATE teacher_trials SET replaced_by_school=NULL, replaced_at=NULL WHERE stripe_subscription_id=?', subId);
+      await q.run('UPDATE teacher_trials SET replaced_by_school=NULL, replaced_at=NULL WHERE stripe_subscription_id=?', subId);
       log('warn', 'billing: a trial replaced by a seat was not cancelled', e instanceof S.StripeCallError ? { subscription: subId, ...e.fields } : { subscription: subId, error: e.message });
       return { did: 'closeFailed' };
     }
@@ -496,7 +496,7 @@ export async function giveSeat(by, schoolId, userId, opts = {}) {
 /** Who hears about a plan: the teacher (a teacher's own plan) or the school's admins (teacher seats). */
 async function listeners(row) {
   if (row.owner_kind === 'teacher') return [row.owner_id];
-  if (row.owner_kind === 'school') return (await qa.all("SELECT user_id FROM school_members WHERE school_id=? AND role='admin' AND status='active'", row.owner_id)).map(r => r.user_id);
+  if (row.owner_kind === 'school') return (await q.all("SELECT user_id FROM school_members WHERE school_id=? AND role='admin' AND status='active'", row.owner_id)).map(r => r.user_id);
   return [];
 }
 const tell = async (row, notice) => { for (const uidTo of await listeners(row)) { try { await notify(uidTo, notice); } catch { /* a notice never blocks a sync */ } } };
@@ -510,7 +510,7 @@ B.registerSyncHook(async ({ row, prev, event, owner, sub }) => {
   if (row.trial_end && (row.status === 'trialing' || (prev && prev.status === 'trialing'))) {
     const meta = (sub && sub.metadata) || {};
     const isTeacherOwner = owner.owner_kind === 'teacher';
-    const added = (await qa.run(`INSERT OR IGNORE INTO teacher_trials(id, owner_kind, owner_id, user_id, school_id, email_hash, stripe_subscription_id, livemode, created_at)
+    const added = (await q.run(`INSERT OR IGNORE INTO teacher_trials(id, owner_kind, owner_id, user_id, school_id, email_hash, stripe_subscription_id, livemode, created_at)
       VALUES (?,?,?,?,?,?,?,?,?)`, uid(12), owner.owner_kind, owner.owner_id, isTeacherOwner ? owner.owner_id : (meta.started_by || null),
     isTeacherOwner ? (meta.school_id || (await homeSchool(owner.owner_id))?.id || null) : owner.owner_id, meta.trial_key || null, row.stripe_subscription_id, row.livemode, now())).changes;
     if (added) { await funnel.bump('teacher.trial'); await audit(null, 'billing.trial.start', target, { subscription: row.stripe_subscription_id, until: row.trial_end }); }
@@ -519,10 +519,10 @@ B.registerSyncHook(async ({ row, prev, event, owner, sub }) => {
     if (isTeacherOwner && row.status === 'trialing') await nudges.onTrialStarted({ userId: owner.owner_id, trialStart: sub?.trial_start ? sub.trial_start * 1000 : now(), trialEnd: row.trial_end, email: typeof sub?.customer === 'object' ? sub.customer?.email : '' });
   }
   const days = row.trial_end ? Math.max(0, Math.ceil((row.trial_end - now()) / DAY)) : 0;
-  const href = `${site()}${owner.owner_kind === 'school' ? `/school/${encodeURIComponent((await qa.get('SELECT slug FROM schools WHERE id=?', owner.owner_id))?.slug || '')}?tab=billing` : PLAN_PATH}`;
+  const href = `${site()}${owner.owner_kind === 'school' ? `/school/${encodeURIComponent((await q.get('SELECT slug FROM schools WHERE id=?', owner.owner_id))?.slug || '')}?tab=billing` : PLAN_PATH}`;
   // Stripe's trial_will_end (3 days before): the notice on My classes and one Team inbox message.
   if (event && event.type === 'customer.subscription.trial_will_end' && row.status === 'trialing' && !row.trial_notice_at) {
-    await qa.run('UPDATE billing_subscriptions SET trial_notice_at=? WHERE stripe_subscription_id=?', now(), row.stripe_subscription_id);
+    await q.run('UPDATE billing_subscriptions SET trial_notice_at=? WHERE stripe_subscription_id=?', now(), row.stripe_subscription_id);
     await tell(row, { k: 'trialEnding', days, href });
   }
   // A card added during the trial (it will be paid at the end): the trial emails stop and say thank you. Read from this
@@ -530,7 +530,7 @@ B.registerSyncHook(async ({ row, prev, event, owner, sub }) => {
   if (owner.owner_kind === 'teacher' && row.status === 'trialing' && hasCard(sub)) await nudges.onTrialConverted(owner.owner_id);
   if (prev && prev.status === 'trialing' && row.status === 'canceled') {
     // Closed because a school seat took over (seatTakesOver): no "your trial ended", not converted.
-    const replaced = owner.owner_kind === 'teacher' ? await qa.get(`SELECT s.name FROM teacher_trials tt LEFT JOIN schools s ON s.id=tt.replaced_by_school
+    const replaced = owner.owner_kind === 'teacher' ? await q.get(`SELECT s.name FROM teacher_trials tt LEFT JOIN schools s ON s.id=tt.replaced_by_school
       WHERE tt.stripe_subscription_id=? AND tt.replaced_at IS NOT NULL`, row.stripe_subscription_id) : null;
     if (replaced) {
       await nudges.onTrialReplaced(owner.owner_id);

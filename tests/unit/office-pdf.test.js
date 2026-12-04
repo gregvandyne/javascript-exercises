@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const HF = await import('../../server/services/hub-files.js');
 const OP = await import('../../server/services/office-pdf.js');
@@ -46,7 +46,7 @@ test('a PowerPoint deck dropped on the Hub opens as a PDF, a slide a page, under
   const pdf = Buffer.from(await f.arrayBuffer());
   assert.equal(pdf.subarray(0, 5).toString('latin1'), '%PDF-');
   assert.equal(pagesOf(pdf), 3, 'one page per slide');
-  const a = await qa.get("SELECT details FROM audit_log WHERE action='hub.file' ORDER BY rowid DESC LIMIT 1");
+  const a = await q.get("SELECT details FROM audit_log WHERE action='hub.file' ORDER BY rowid DESC LIMIT 1");
   assert.equal(JSON.parse(a.details).from, 'pptx', 'the audit row says what it came from');
   // the words follow: the drawer says decks open
   assert.match(await (await get(`/class/${A.id}/hub`)).text(), /hr-cuploadhint">Or drop a file on the Hub: PDFs, PowerPoint slides, pictures and Word files open here/);

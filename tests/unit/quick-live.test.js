@@ -2,7 +2,7 @@
 // game" chooser, the class card's one tap, a guest game's results, "Make a class to keep scores". Who may open each new
 // page and API (teachers; never another teacher's class, a student, a kid, a guest, a grown-up where it is staff-only),
 // the sign-up's limits, and that nothing on the way shows a price.
-import { reset, call, open, config, teacher, teacher2, mum, kid, mia, cls, cls2, school, boss, S, LS, RL, auth, q, qa } from './_live.js';
+import { reset, call, open, config, teacher, teacher2, mum, kid, mia, cls, cls2, school, boss, S, LS, RL, auth, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const ST = await import('../../server/services/classlive-settings.js');
@@ -67,7 +67,7 @@ test('the sign-up makes a staff account in a school of one: it can host, has no 
   const live = await call('/live', { cookie });
   assert.equal(live.status, 200); assert.match(live.text, /id="lv-make-class" href="\/teach\?new=class"/);
   assert.doesNotMatch(visible(live.text), SOLD);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='user.signup' AND actor_id=? AND details LIKE '%quick-live%'", u.id), 'the sign-up is in the audit log');
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='user.signup' AND actor_id=? AND details LIKE '%quick-live%'", u.id), 'the sign-up is in the audit log');
 });
 
 test('the sign-up refuses: no "18 or older" box, a short password, a taken or rude username, a name with a phone number, someone already signed in', async () => {
@@ -86,12 +86,12 @@ test('the sign-up refuses: no "18 or older" box, a short password, a taken or ru
   // every field to fix at once
   r = await signup({ name: '', username: '!!', password: '', adult: '' });
   assert.deepEqual(Object.keys(r.json.errors).sort(), ['adult', 'name', 'password', 'username']);
-  const before = (await qa.get('SELECT COUNT(*) n FROM users')).n;
+  const before = (await q.get('SELECT COUNT(*) n FROM users')).n;
   for (const u of [kid, mia, teacher, mum]) {
     const x = await call('/api/teachers/host-signup', { method: 'POST', user: u, body: { name: 'Ms Rivera', username: `Nope${++n}zz`, password: 'sunny-meadow-42', adult: '1' } });
     assert.equal(x.status, u === mum ? 404 : 409);
   }
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, before, 'no account was made');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users')).n, before, 'no account was made');
 });
 
 test('the sign-up shares the sign-up limit of its address: the 31st account in an hour is refused', async () => {
@@ -158,7 +158,7 @@ test('a quick game without a class is an open room: guests with generated names,
 });
 
 test('the class card has no Quick game button any more ("My classes, simpler"); the one-tap API still opens a class room', async () => {
-  S.updateClass ? await S.updateClass(teacher, cls.id, { grade: '5' }) : await qa.run('UPDATE classrooms SET grade=? WHERE id=?', '5', cls.id);
+  S.updateClass ? await S.updateClass(teacher, cls.id, { grade: '5' }) : await q.run('UPDATE classrooms SET grade=? WHERE id=?', '5', cls.id);
   const home = await call('/teach?all=1', { user: teacher });
   assert.doesNotMatch(home.text, /<form class="cc-quick"|⚡ Quick game/, 'no Quick game on the class card');
   // "A simpler teacher home": the card's buttons are its views; hosting is the Live tab (and Homeroom's ⋯ menu)
@@ -192,9 +192,9 @@ test('a guest activity\'s results: the host is told what is kept and offered "Ma
   assert.match(now.text, /id="lv-guest-note"/); assert.match(now.text, /This was a guest activity\./); assert.match(now.text, /nothing went into a gradebook/);
   assert.match(now.text, /<a class="btn btn-primary btn-wrap" id="lv-keep-scores" href="\/teach\/keep-scores">/);
   // after the 10 minutes in memory: the saved run keeps the questions and counts, and no player
-  const run = await qa.get('SELECT * FROM live_runs WHERE id=?', s.id);
+  const run = await q.get('SELECT * FROM live_runs WHERE id=?', s.id);
   assert.ok(run, 'the run is saved'); assert.equal(run.class_id, null);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_run_scores WHERE run_id=?', s.id)).n, 0, 'no score row for a guest');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM live_run_scores WHERE run_id=?', s.id)).n, 0, 'no score row for a guest');
   LS._reset();
   const later = await call(`/live/results/${s.id}`, { user: teacher });
   assert.equal(later.status, 200);
@@ -335,5 +335,5 @@ test('keep-scores says which school; staff of two schools choose, and never get 
   const far = (await S.createSchool(boss, { name: 'Far Away' })).school;
   const no = await call('/api/teach/keep-scores', { method: 'POST', user: u, body: { schoolId: far.id, name: 'Room 21', names: 'Pia' } });
   assert.equal(no.status, 404); assert.equal((await S.classesOf(u.id, 'teacher')).some(c => c.name === 'Room 21'), false);
-  assert.equal((await qa.get('SELECT COUNT(*) AS n FROM classrooms WHERE school_id=?', far.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) AS n FROM classrooms WHERE school_id=?', far.id)).n, 0);
 });

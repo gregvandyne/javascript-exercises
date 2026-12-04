@@ -18,7 +18,7 @@
 //   6. nothing fits: a few books readers like (most read), then the easiest at or near the reader's grade.
 // Nothing here writes the wish anywhere (no table, no log line); only the AI spend is recorded (ai-budget.js).
 import crypto from 'node:crypto';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { anthropic } from '../builder/anthropic.js';
 import { screenInput } from '../builder/screen.js';
 import * as aiBudget from './ai-budget.js';
@@ -155,7 +155,7 @@ let popularCache = { at: 0, ids: [] };
 /** Books readers open most (story_reads rows), refreshed every few minutes. */
 async function popular() {
   if (Date.now() - popularCache.at > 5 * 60e3) {
-    popularCache = { at: Date.now(), ids: (await qa.all('SELECT book_id, COUNT(*) n FROM story_reads GROUP BY book_id ORDER BY n DESC LIMIT 20')).map(r => r.book_id) };
+    popularCache = { at: Date.now(), ids: (await q.all('SELECT book_id, COUNT(*) n FROM story_reads GROUP BY book_id ORDER BY n DESC LIMIT 20')).map(r => r.book_id) };
   }
   return popularCache.ids;
 }

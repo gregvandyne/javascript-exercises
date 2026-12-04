@@ -2,7 +2,7 @@
 // js.companion.act.assignments.*). Each calls the same service as the page's own route: the class page
 // (routes/lessons.js), the Figures worksheet's Assign (routes/figures.js), the Manipulatives page's Assign
 // (routes/manipulatives.js) and the class's Google Classroom page (routes/gclassroom.js).
-import { qa } from '../../db.js';
+import { q } from '../../db.js';
 import * as S from '../schools.js';
 import * as L from '../lessons.js';
 import * as F from '../figures.js';
@@ -45,7 +45,7 @@ const workLink = (d, t) => ({ href: `/class/${encodeURIComponent(d.classId)}/pro
 /** The order of an assignment's list on the class page (its unit's, or the lessons outside a unit), as L.reorderAssignment sees it. */
 async function listOf(clId) {
   const cl = await clNow(clId); if (!cl) return null;
-  return (await qa.all('SELECT id FROM class_lessons WHERE class_id=? AND unit_id IS ? AND removed_at IS NULL ORDER BY position, rowid', cl.class_id, cl.unit_id || null)).map(r => r.id);
+  return (await q.all('SELECT id FROM class_lessons WHERE class_id=? AND unit_id IS ? AND removed_at IS NULL ORDER BY position, rowid', cl.class_id, cl.unit_id || null)).map(r => r.id);
 }
 /** One of the class's units by its name. -> { un } | { error } */
 async function unitIn(ctx, c, ref) {
@@ -284,7 +284,7 @@ export default [
     }),
     async undo(u, d) {
       const un = await L.getUnit(d.unitId); if (!un) return { ok: true, skipped: 1 };
-      if (await qa.get('SELECT 1 FROM class_lessons WHERE unit_id=? AND removed_at IS NULL', un.id)) return { ok: false, code: 'notEmpty' };
+      if (await q.get('SELECT 1 FROM class_lessons WHERE unit_id=? AND removed_at IS NULL', un.id)) return { ok: false, code: 'notEmpty' };
       const r = await L.deleteUnit(u, un.id);
       return r.ok ? { ok: true, skipped: 0 } : { ok: false, code: 'notFound' };
     },

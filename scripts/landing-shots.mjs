@@ -48,7 +48,7 @@ async function main() {
   const R = ROOT + '/';
   const { config } = await import(R + 'server/config.js');
   config.anthropicKey = '';
-  const { q, qa } = await import(R + 'server/db.js');
+  const { q } = await import(R + 'server/db.js');
   const { createUser, getUser, startSession } = await import(R + 'server/auth.js');
   const S = await import(R + 'server/services/schools.js');
   const G = await import(R + 'server/services/games.js');
@@ -72,7 +72,7 @@ async function main() {
   const boss = await createUser({ username: 'DemoAdmin', password: 'demo-secret-123', role: 'admin' });
   const school = (await S.createSchool(boss, { name: 'Willow Creek Demo School' })).school;
   const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Lark', role: 'teacher' })).user.id);
-  await qa.run("UPDATE users SET display_name='Ms. Lark', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
+  await q.run("UPDATE users SET display_name='Ms. Lark', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
   await TOOLS.givePlan(T.id);
   config.homeroomUsers = [T.username.toLowerCase()];
   config.manipulativesUsers.push(T.username.toLowerCase());

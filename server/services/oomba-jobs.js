@@ -16,7 +16,7 @@
 // - Restarts (single instance, like the chat engine): at boot recover() puts a running job back in the queue once; one
 //   that already ran twice ends failed ('restart'). Try again on a failed card queues the same job again, once.
 // - Kept: finished jobs JOBS_DAYS (the card keeps the result); everything goes with the account and with the chat.
-import { now, qa, txa } from '../db.js';
+import { now, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { getUser } from '../auth.js';
 import { log } from './log.js';
@@ -49,21 +49,21 @@ export function defineKind(id, def) {
 }
 export const kindIds = () => [...kinds.keys()];
 
-const row = async id => (await qa.get('SELECT * FROM oomba_jobs WHERE id=?', String(id || ''))) || null;
+const row = async id => (await q.get('SELECT * FROM oomba_jobs WHERE id=?', String(id || ''))) || null;
 export const get = row;
-export const liveCount = async ownerId => (await qa.get(`SELECT COUNT(*) n FROM oomba_jobs WHERE owner_id=? AND state IN ${LIVE}`, ownerId)).n;
+export const liveCount = async ownerId => (await q.get(`SELECT COUNT(*) n FROM oomba_jobs WHERE owner_id=? AND state IN ${LIVE}`, ownerId)).n;
 
 // ---------------------------------------------------------------- the card in the turn's note
 /** The job's card in its chat (the Oomba turn whose note.jobs holds it), merged with fields. Inside a transaction. */
 async function setCard(r, fields) {
-  const chat = await qa.get('SELECT id, turns FROM oomba_chats WHERE id=?', r.chat_id); if (!chat) return false;
+  const chat = await q.get('SELECT id, turns FROM oomba_chats WHERE id=?', r.chat_id); if (!chat) return false;
   const turns = parse(chat.turns, []);
   for (const t of turns) {
     const list = t.note && Array.isArray(t.note.jobs) ? t.note.jobs : null;
     const k = list ? list.findIndex(j => j.id === r.id) : -1;
     if (k < 0) continue;
     list[k] = { ...list[k], ...fields };
-    await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), chat.id);
+    await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), chat.id);
     return true;
   }
   return false;
@@ -80,7 +80,7 @@ export async function enqueue(ownerId, chatId, turnId, specs) {
   const t = now();
   for (const s of specs) {
     if (!kinds.has(s.kind)) throw new Error(`unknown job kind ${s.kind}`);
-    await qa.run("INSERT INTO oomba_jobs(id, owner_id, chat_id, turn_id, kind, input, state, title, created_at) VALUES (?,?,?,?,?,?,'queued',?,?)",
+    await q.run("INSERT INTO oomba_jobs(id, owner_id, chat_id, turn_id, kind, input, state, title, created_at) VALUES (?,?,?,?,?,?,'queued',?,?)",
       s.id, ownerId, chatId, turnId || null, s.kind, JSON.stringify(s.input || {}), String(s.title || '').slice(0, 120), t);
   }
   setImmediate(pump);
@@ -92,7 +92,7 @@ export const busy = () => running.size;
 /** Starts what may start now: oldest first, within the caps. */
 export async function pump() {
   if (running.size >= globalMax()) return;
-  for (const r of await qa.all("SELECT id, owner_id FROM oomba_jobs WHERE state='queued' ORDER BY created_at, rowid LIMIT 200")) {
+  for (const r of await q.all("SELECT id, owner_id FROM oomba_jobs WHERE state='queued' ORDER BY created_at, rowid LIMIT 200")) {
     if (running.size >= globalMax()) break;
     const mine = [...running.values()].filter(x => x.owner === r.owner_id).length;
     if (mine >= perTeacher()) continue;
@@ -100,9 +100,9 @@ export async function pump() {
   }
 }
 async function end(id, attempt, fields, card) {
-  return await txa(async () => {
+  return await tx(async () => {
     const r = await row(id); if (!r || r.state !== 'running' || r.attempt !== attempt) return false;
-    await qa.run('UPDATE oomba_jobs SET state=?, result=?, error=?, ended_at=? WHERE id=?', fields.state, fields.result ? JSON.stringify(fields.result) : null, fields.error || null, now(), id);
+    await q.run('UPDATE oomba_jobs SET state=?, result=?, error=?, ended_at=? WHERE id=?', fields.state, fields.result ? JSON.stringify(fields.result) : null, fields.error || null, now(), id);
     await setCard(r, card);
     return true;
   });
@@ -111,8 +111,8 @@ const failCard = code => ({ state: 'failed', error: String(code || 'error').slic
 async function start(id) {
   const r0 = await row(id); if (!r0 || r0.state !== 'queued' || running.has(id)) return;
   const attempt = r0.attempt + 1;
-  const begun = await txa(async () => {
-    if (!(await qa.run("UPDATE oomba_jobs SET state='running', attempt=?, started_at=? WHERE id=? AND state='queued'", attempt, now(), id)).changes) return false;
+  const begun = await tx(async () => {
+    if (!(await q.run("UPDATE oomba_jobs SET state='running', attempt=?, started_at=? WHERE id=? AND state='queued'", attempt, now(), id)).changes) return false;
     await setCard(r0, { state: 'running' });
     return true;
   });
@@ -127,11 +127,11 @@ async function start(id) {
     if (!out || out.failed) { await end(id, attempt, { state: 'failed', error: (out && out.failed) || 'error' }, failCard((out && out.failed) || 'error')); return; }
     let res = null;
     try {
-      res = await txa(async () => {
+      res = await tx(async () => {
         const r = await row(id); if (!r || r.state !== 'running' || r.attempt !== attempt) return { gone: true };
         const a = out.apply ? await out.apply() : null;
-        if (!a || !a.ok) { await qa.run("UPDATE oomba_jobs SET state='failed', error=?, ended_at=? WHERE id=?", (a && a.code) || 'gone', now(), id); await setCard(r, failCard((a && a.code) || 'gone')); return a || {}; }
-        await qa.run("UPDATE oomba_jobs SET state='done', result=?, error=NULL, ended_at=? WHERE id=?", JSON.stringify(a.result || {}), now(), id);
+        if (!a || !a.ok) { await q.run("UPDATE oomba_jobs SET state='failed', error=?, ended_at=? WHERE id=?", (a && a.code) || 'gone', now(), id); await setCard(r, failCard((a && a.code) || 'gone')); return a || {}; }
+        await q.run("UPDATE oomba_jobs SET state='done', result=?, error=NULL, ended_at=? WHERE id=?", JSON.stringify(a.result || {}), now(), id);
         await setCard(r, { state: 'done', ...(a.card || {}), at: now() });
         return a;
       });
@@ -150,11 +150,11 @@ async function start(id) {
 // ---------------------------------------------------------------- the teacher's Try again
 /** Try again on a failed card: the same job queued again, once. -> true | false */
 export async function retry(ownerId, jobId) {
-  return await txa(async () => {
+  return await tx(async () => {
     const r = await row(jobId);
     if (!r || r.owner_id !== ownerId || r.state !== 'failed' || r.retried >= LIMITS.RETRIES) return false;
     if (!kinds.has(r.kind)) return false;
-    await qa.run("UPDATE oomba_jobs SET state='queued', retried=retried+1, attempt=0, error=NULL, result=NULL, started_at=NULL, ended_at=NULL, created_at=? WHERE id=?", now(), r.id);
+    await q.run("UPDATE oomba_jobs SET state='queued', retried=retried+1, attempt=0, error=NULL, result=NULL, started_at=NULL, ended_at=NULL, created_at=? WHERE id=?", now(), r.id);
     await setCard(r, { state: 'queued', error: null, retried: true });
     setImmediate(pump);
     return true;
@@ -166,11 +166,11 @@ export async function retry(ownerId, jobId) {
  *  failed ('restart'). Then the queue starts. -> { requeued, stopped } */
 export async function recover() {
   const out = { requeued: 0, stopped: 0 };
-  await txa(async () => {
-    for (const r of await qa.all("SELECT * FROM oomba_jobs WHERE state='running'")) {
+  await tx(async () => {
+    for (const r of await q.all("SELECT * FROM oomba_jobs WHERE state='running'")) {
       if (running.has(r.id)) continue;
-      if (r.attempt < LIMITS.MAX_ATTEMPTS && kinds.has(r.kind)) { await qa.run("UPDATE oomba_jobs SET state='queued' WHERE id=?", r.id); await setCard(r, { state: 'queued' }); out.requeued++; }
-      else { await qa.run("UPDATE oomba_jobs SET state='failed', error='restart', ended_at=? WHERE id=?", now(), r.id); await setCard(r, failCard('restart')); out.stopped++; }
+      if (r.attempt < LIMITS.MAX_ATTEMPTS && kinds.has(r.kind)) { await q.run("UPDATE oomba_jobs SET state='queued' WHERE id=?", r.id); await setCard(r, { state: 'queued' }); out.requeued++; }
+      else { await q.run("UPDATE oomba_jobs SET state='failed', error='restart', ended_at=? WHERE id=?", now(), r.id); await setCard(r, failCard('restart')); out.stopped++; }
     }
   });
   if (out.requeued + out.stopped) log('info', 'recovered oomba jobs', out);
@@ -188,7 +188,7 @@ export async function idle() {
 /** The promises of the jobs running now (tests). */
 export const runningNow = () => [...running.keys()];
 /** Finished jobs after JOBS_DAYS (the card keeps what was made). */
-export async function prune(t = now()) { await qa.run(`DELETE FROM oomba_jobs WHERE state NOT IN ${LIVE} AND ended_at<?`, t - LIMITS.JOBS_DAYS * DAY); }
-export async function forgetUser(userId) { await qa.run('DELETE FROM oomba_jobs WHERE owner_id=?', userId); }
+export async function prune(t = now()) { await q.run(`DELETE FROM oomba_jobs WHERE state NOT IN ${LIVE} AND ended_at<?`, t - LIMITS.JOBS_DAYS * DAY); }
+export async function forgetUser(userId) { await q.run('DELETE FROM oomba_jobs WHERE owner_id=?', userId); }
 /** Tests: forget the in-memory jobs. */
 export function _reset() { running.clear(); }

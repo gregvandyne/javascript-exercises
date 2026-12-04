@@ -20,7 +20,7 @@ const { createApp } = await import('../../server/app.js');
 const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
 const auth = await import('../../server/auth.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const runner = await import('../../server/builder/runner.js');
 const plan = await import('../../server/builder/plan.js');
 const lesson = await import('../../server/builder/lesson.js');
@@ -51,7 +51,7 @@ async function signup(name) { const c = client(); const r = await c('/api/auth/s
 const kid = await signup('LessonKid');
 const teacher = await signup('LessonTeacher'), other = await signup('LessonOther');
 const school = (await S.createSchool(teacher.user, { name: 'Lesson School' })).school;
-for (const u of [teacher.user, other.user]) await qa.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now());
+for (const u of [teacher.user, other.user]) await q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now());
 const cls = (await S.createClass(teacher.user, school.id, { name: '4B', grade: '4', teacherId: teacher.user.id })).class;
 const theirs = (await S.createClass(other.user, school.id, { name: '4C', grade: '4', teacherId: other.user.id })).class;
 /** A student in a class: their roster name; display name and username as the account has them. */
@@ -61,7 +61,7 @@ async function student(c, rosterName, by = teacher.user) {
   return r.user;
 }
 const ana = await student(cls, 'Ana Lee'), will = await student(cls, 'Will Okafor');
-await qa.run('UPDATE users SET display_name=? WHERE id=?', 'Zorblax', will.id);
+await q.run('UPDATE users SET display_name=? WHERE id=?', 'Zorblax', will.id);
 const elsewhere = await student(theirs, 'Priyanka Rao', other.user);
 const urlFile = (name, buf) => teacher.c(`/api/build/lesson-file?name=${encodeURIComponent(name)}`, { method: 'POST', raw: buf });
 
@@ -172,7 +172,7 @@ test('the arcade prompt is byte for byte what it was: SYSTEM_PROMPT and TOOLS (t
 // ---------------------------------------------------------------- the file
 const dataFiles = () => { const out = []; const walk = d => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else out.push(f); } }; walk(config.dataDir); return out; };
 test('a lesson file: PDF, Word, text and Markdown are read on the server; names, emails and phones are out; nothing is kept', async () => {
-  const before = { files: dataFiles(), uploads: (await qa.get('SELECT COUNT(*) n FROM builder_uploads')).n };
+  const before = { files: dataFiles(), uploads: (await q.get('SELECT COUNT(*) n FROM builder_uploads')).n };
   const marker = `QZX${crypto.randomBytes(4).toString('hex')}`;
   const pdf = await urlFile('lesson.pdf', makePdf([['Equivalent fractions', `Ana Lee shows 1/2 = 2/4 ${marker}`], ['Page two: 3/4 = 6/8'], ['Page three']]));
   assert.equal(pdf.status, 200, pdf.text);
@@ -192,10 +192,10 @@ test('a lesson file: PDF, Word, text and Markdown are read on the server; names,
   const long = await urlFile('long.txt', Buffer.from(('line of a long lesson plan\n').repeat(1000)));
   assert.equal(long.json.cut, true); assert.ok(long.json.text.length <= plan.LESSON.doc && long.json.text.length > plan.LESSON.doc * 0.8);
   // never kept: no upload row, no file on disk, nothing anywhere in the data folder with its words
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM builder_uploads')).n, before.uploads);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM builder_uploads')).n, before.uploads);
   const after = dataFiles(); assert.deepEqual(after.filter(f => !before.files.includes(f) && !/brb\.db|\.db-(wal|shm)$/.test(f)), [], 'no new file');
   for (const f of after) assert.ok(!fs.readFileSync(f).includes(marker), `${f} does not hold the file's words`);
-  assert.ok(!JSON.stringify(await qa.all('SELECT * FROM audit_log')).includes(marker), 'nor the audit log');
+  assert.ok(!JSON.stringify(await q.all('SELECT * FROM audit_log')).includes(marker), 'nor the audit log');
 });
 test('a lesson file: the kinds, the size, the pages, scans, the day\'s cap, kids, and words the pre-filter refuses', async () => {
   const code = async (name, buf, c = teacher.c) => { const r = await c(`/api/build/lesson-file?name=${encodeURIComponent(name)}`, { method: 'POST', raw: buf }); return [r.status, r.json && r.json.code, r.json && r.json.error]; };
@@ -235,7 +235,7 @@ test('the first build scrubs again (the page sends the text back): the stored pl
   const sent = await teacher.c(`/api/studio/${g.json.id}/chat`, { method: 'POST', body: { detach: true, plan: body } });
   assert.ok([200, 202].includes(sent.status), sent.text);
   await runner.idle(g.json.id);
-  const row = await qa.get('SELECT request FROM builder_turns WHERE game_id=? ORDER BY created_at LIMIT 1', g.json.id), stored = JSON.parse(row.request);
+  const row = await q.get('SELECT request FROM builder_turns WHERE game_id=? ORDER BY created_at LIMIT 1', g.json.id), stored = JSON.parse(row.request);
   assert.deepEqual([stored.plan.topic.text, stored.plan.lesson.mistakes, stored.plan.lesson.doc.text], ['Fractions with [student]', '[student] adds the bottoms', '[student] and [email]']);
   assert.doesNotMatch(row.request, /Ana|Okafor|a\.lee@|LessonT/);
   const v = await games.getVersion((await games.getGame(g.json.id)).current_version_id);

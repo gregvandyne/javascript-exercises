@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -51,7 +51,7 @@ test('Start with my class from a saved board: the room\'s teacher\'s area holds 
   assert.ok(area.objects.some(o => o.k === 'pv-chart'), 'the board\'s chart is in the teacher\'s area');
   assert.deepEqual(area.__steps.map(s => s.text), ['Show 23 with blocks', 'Now 32'], 'its steps are the room\'s deck');
   // the teacher changes their area; then a saved board again on the room that runs: the board replaces it
-  await qa.run('UPDATE manip_sessions SET room=? WHERE id=?', JSON.stringify({ v: 2, objects: [] }), r.session.id);
+  await q.run('UPDATE manip_sessions SET room=? WHERE id=?', JSON.stringify({ v: 2, objects: [] }), r.session.id);
   const id2 = await saved(teacher, 'Tens only');
   const r2 = await HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true, fromBoard: id2 });
   assert.ok(r2.ok, JSON.stringify(r2)); assert.equal(r2.session.id, r.session.id, 'the same room');
@@ -62,7 +62,7 @@ test('Start with my class from a saved board: the room\'s teacher\'s area holds 
 
 test('a board that is not the teacher\'s own, or of another tool, is refused; nothing starts', async () => {
   const theirs = await saved(other, 'Their board');
-  const before = (await qa.get("SELECT COUNT(*) n FROM manip_sessions WHERE class_id=? AND status='active'", cls.id)).n;
+  const before = (await q.get("SELECT COUNT(*) n FROM manip_sessions WHERE class_id=? AND status='active'", cls.id)).n;
   assert.equal((await HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true, fromBoard: theirs })).code, 'noBoard');
   const mine = await saved(teacher, 'Beads', 'rekenreks');
   assert.equal((await HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true, fromBoard: mine })).code, 'noBoard');
@@ -71,7 +71,7 @@ test('a board that is not the teacher\'s own, or of another tool, is refused; no
   const r = await post(`/api/homeroom/${cls.id}/handouts`, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true, fromBoard: theirs });
   assert.equal(r.status, 400); const b = await r.json();
   assert.equal(b.code, 'noBoard'); assert.match(b.error, /saved board isn’t here any more/);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_sessions WHERE class_id=? AND status='active'", cls.id)).n, before);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM manip_sessions WHERE class_id=? AND status='active'", cls.id)).n, before);
 });
 
 test('My library as JSON and markup: saved boards and worksheets are picks like tools (B:, W:) with their Full page', async () => {

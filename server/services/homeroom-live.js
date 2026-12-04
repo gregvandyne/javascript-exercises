@@ -24,7 +24,7 @@
 //   4. Typing ('typing'): any input (a key, a tap, a pen stroke) in the last TYPING_MS (10 s).
 //   5. Working ('working'), or At desk ('here') when nothing is on their desk or no input came yet since they arrived.
 import * as OP from './homeroom-opened.js';
-import { now, audit, qa } from '../db.js';
+import { now, audit, q } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
@@ -73,10 +73,10 @@ export function cleanSamples(list, at) {
   const last = Math.max(...pts.map(p => p[0]));
   return pts.sort((a, b) => a[0] - b[0]).map(([dt, x, y]) => [at - (last - dt), x, y]);
 }
-const handoutIn = async (classId, id) => !!id && !!(await qa.get('SELECT 1 FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_lesson_id=? AND h.class_id=?', String(id), classId));
+const handoutIn = async (classId, id) => !!id && !!(await q.get('SELECT 1 FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_lesson_id=? AND h.class_id=?', String(id), classId));
 /** A class lesson of this class on this student's desk (a handout, or a class lesson assigned to them in Classroom:
  *  services/homeroom-handouts.js deskView shows both). */
-const onDeskLesson = async (classId, userId, id) => (await handoutIn(classId, id)) || (!!id && !!(await qa.get('SELECT 1 FROM class_lessons WHERE id=? AND class_id=? AND removed_at IS NULL', String(id), classId)) && (await L.assignedTo(String(id), userId)));
+const onDeskLesson = async (classId, userId, id) => (await handoutIn(classId, id)) || (!!id && !!(await q.get('SELECT 1 FROM class_lessons WHERE id=? AND class_id=? AND removed_at IS NULL', String(id), classId)) && (await L.assignedTo(String(id), userId)));
 /** What a student's desk has open now, by its last pulse in this live class: { where, on } or null (not here). The
  *  board's watching desks show a Manipulatives board only while it matches (services/homeroom-tools.js boardsOf). */
 export function beatOf(classId, userId, at = now()) {
@@ -165,20 +165,20 @@ export function stuckFrom(classId, userId) {
 const cardKey = c => (c ? `${c.id}:${c.done ? 1 : 0}:${c.score ?? ''}` : '');
 
 // ---------------------------------------------------------------- hands, the hall pass, desk settings (homeroom_live)
-const rowOf = async (classId, userId) => (await qa.get('SELECT * FROM homeroom_live WHERE class_id=? AND user_id=?', classId, userId)) || null;
+const rowOf = async (classId, userId) => (await q.get('SELECT * FROM homeroom_live WHERE class_id=? AND user_id=?', classId, userId)) || null;
 async function setRow(classId, userId, fields) {
   const t = now();
-  await qa.run('INSERT INTO homeroom_live(class_id, user_id, updated_at) VALUES (?,?,?) ON CONFLICT(class_id, user_id) DO NOTHING', classId, userId, t);
+  await q.run('INSERT INTO homeroom_live(class_id, user_id, updated_at) VALUES (?,?,?) ON CONFLICT(class_id, user_id) DO NOTHING', classId, userId, t);
   const cols = Object.keys(fields);
-  await qa.run(`UPDATE homeroom_live SET ${cols.map(k => `${k}=?`).join(', ')}, updated_at=? WHERE class_id=? AND user_id=?`, ...cols.map(k => fields[k]), t, classId, userId);
+  await q.run(`UPDATE homeroom_live SET ${cols.map(k => `${k}=?`).join(', ')}, updated_at=? WHERE class_id=? AND user_id=?`, ...cols.map(k => fields[k]), t, classId, userId);
 }
 /** How long the hall pass lasts in this class, in minutes. */
-export const passMinutes = async classId => { const r = await qa.get('SELECT pass_minutes m FROM homeroom_rooms WHERE class_id=?', classId); return r && r.m >= PASS_MIN && r.m <= PASS_MAX ? r.m : PASS_DEFAULT; };
+export const passMinutes = async classId => { const r = await q.get('SELECT pass_minutes m FROM homeroom_rooms WHERE class_id=?', classId); return r && r.m >= PASS_MIN && r.m <= PASS_MAX ? r.m : PASS_DEFAULT; };
 const isStudent = async (classId, id) => (await H.studentsOf(classId)).some(s => s.id === id);
 /** The class's rows, current students only. */
 async function rowsOf(classId) {
   const ids = new Set((await H.studentsOf(classId)).map(s => s.id));
-  return (await qa.all('SELECT * FROM homeroom_live WHERE class_id=? ORDER BY rowid', classId)).filter(r => ids.has(r.user_id));
+  return (await q.all('SELECT * FROM homeroom_live WHERE class_id=? ORDER BY rowid', classId)).filter(r => ids.has(r.user_id));
 }
 const lineOf = async classId => (await rowsOf(classId)).filter(r => r.pass === 'line').sort((a, b) => (a.pass_at || 0) - (b.pass_at || 0));
 /** Whoever is next in line gets the pass when nobody has it (one student out at a time). */
@@ -253,7 +253,7 @@ export async function teacherHands(u, c, { action, studentId = '', minutes } = {
     if (!(await H.canHelp(u, c, ['aide']))) return fail('forbidden');
     const n = Math.round(Number(minutes));
     if (!Number.isFinite(n) || n < PASS_MIN || n > PASS_MAX) return fail('badMinutes');
-    await qa.run('UPDATE homeroom_rooms SET pass_minutes=? WHERE class_id=?', n, c.id);
+    await q.run('UPDATE homeroom_rooms SET pass_minutes=? WHERE class_id=?', n, c.id);
     return ok(await handsView(c));
   }
   if (!(await H.liveOf(c.id))) return fail('notLive');
@@ -392,7 +392,7 @@ SH.onDesk(shareDeskOf);
 // ---------------------------------------------------------------- cleaning up
 /** End class (or a new live class): every hand, pass, lock and pulse of the class goes. */
 export async function clearClass(classId) {
-  await qa.run('DELETE FROM homeroom_live WHERE class_id=?', classId);
+  await q.run('DELETE FROM homeroom_live WHERE class_id=?', classId);
   rooms.delete(classId);
   MT.forgetLive(classId);
 }
@@ -400,8 +400,8 @@ H.onLive(async ({ c, action, wasLive }) => { if (action === 'end' || (action ===
 S.onClassLeave(async ({ classId, userId = null } = {}) => {
   if (!classId) return;
   if (!userId) { await clearClass(classId); return; }
-  await qa.run('DELETE FROM homeroom_live WHERE class_id=? AND user_id=?', classId, userId);
+  await q.run('DELETE FROM homeroom_live WHERE class_id=? AND user_id=?', classId, userId);
   rooms.get(classId)?.delete(userId);
   await moveLine(classId);
 });
-S.onAccountMerge(async ({ from } = {}) => { if (from) await qa.run('DELETE FROM homeroom_live WHERE user_id=?', from); });
+S.onAccountMerge(async ({ from } = {}) => { if (from) await q.run('DELETE FROM homeroom_live WHERE user_id=?', from); });

@@ -8,7 +8,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -69,7 +69,7 @@ const lee = await auth.getUser((await S.createSchoolAccount(boss, oak.id, { rost
 const ola = await auth.getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ola Kid' })).user.id);
 await S.addToClass(boss, T2.id, kim.id); await S.addToClass(boss, T2.id, lee.id); await S.addToClass(boss, U2.id, ola.id);
 const LIST = [tess.username, una.username];
-const doneRow = async (cl, u) => await qa.get("SELECT status FROM step_progress WHERE class_lesson_id=? AND user_id=? AND status='done'", cl, u.id);
+const doneRow = async (cl, u) => await q.get("SELECT status FROM step_progress WHERE class_lesson_id=? AND user_id=? AND status='done'", cl, u.id);
 
 // ------------------------------------------------------------------------------------------------- flag reach
 test('flag reach: an allowed teacher\'s assignment opens what was assigned to their students, and only that', async () => {
@@ -156,7 +156,7 @@ test('a unit, a topic and a room: assigned to a class, a student or a group, don
   assert.ok(await doneRow(roomCl.id, kim), 'the room is done once passed');
   assert.equal((await GL.masteredSet(kim)).has(id), false, 'a room never masters its topic');
   // A unit of two topics, for a group: done only when both are mastered.
-  await qa.run(`INSERT INTO homeroom_rooms(class_id, preset, seats, groups, members, area, teams, created_at, updated_at) VALUES (?, 'rows', '{}', ?, ?, '{}', '[]', 0, 0)
+  await q.run(`INSERT INTO homeroom_rooms(class_id, preset, seats, groups, members, area, teams, created_at, updated_at) VALUES (?, 'rows', '{}', ?, ?, '{}', '[]', 0, 0)
     ON CONFLICT(class_id) DO UPDATE SET groups=excluded.groups, members=excluded.members`, T2.id, JSON.stringify([{ id: 'g1', key: 'stretch', name: 'Owls', color: '#8C6BD1' }]), JSON.stringify({ [kim.id]: 'g1' }));
   r = await post('/api/grammar-lab/assign', tess, { classId: T2.id, what: 'unit', unit: 'verbs-and-time', band: 'k-2', to: 'group:g1' });
   assert.equal(r.status, 200, r.text);
@@ -164,7 +164,7 @@ test('a unit, a topic and a room: assigned to a class, a student or a group, don
   assert.deepEqual(await L.studentsOfLesson(unitCl.id), [kim.id]);
   await playTopic(kim, 'verbs-and-time', 'identifying-action-verbs');
   assert.equal(await doneRow(unitCl.id, kim), undefined, 'one topic of two: not done');
-  assert.match((await qa.get('SELECT answer FROM step_progress WHERE class_lesson_id=? AND user_id=?', unitCl.id, kim.id)).answer, /"done":1,"total":2/);
+  assert.match((await q.get('SELECT answer FROM step_progress WHERE class_lesson_id=? AND user_id=?', unitCl.id, kim.id)).answer, /"done":1,"total":2/);
   await playTopic(kim, 'verbs-and-time', 'using-simple-tenses');
   assert.ok(await doneRow(unitCl.id, kim), 'both mastered: the unit is done');
   // A topic mastered before it was assigned counts at once.
@@ -251,7 +251,7 @@ test('placement: seeded by grade (to 12), the teacher\'s band is absolute, a fir
   // Number Quest's declared grade seeds it too, and moves past 8 here (the cap-12 helper).
   const solo = await auth.createUser({ username: `glsolo${Date.now() % 1e6}`, password: 'correct-horse-12' });
   assert.equal((await GL.placeOf(solo)).band, null);
-  await qa.run("INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, updated_at) VALUES (?, 'number-quest', 8, ?, '{}', NULL, 'override', 0)", solo.id, Date.UTC(2025, 5, 1));
+  await q.run("INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, updated_at) VALUES (?, 'number-quest', 8, ?, '{}', NULL, 'override', 0)", solo.id, Date.UTC(2025, 5, 1));
   assert.equal((await GL.gradeOf(solo)).grade, GL.deriveGrade(8, Date.UTC(2025, 5, 1)));
   assert.equal((await GL.placeOf(solo)).band, GL.bandOfGrade((await GL.gradeOf(solo)).grade));
   // A grade the student declares wins over the others.
@@ -269,7 +269,7 @@ test('placement: seeded by grade (to 12), the teacher\'s band is absolute, a fir
   assert.match(gp.text, /id="gl-sec-6-8"[^>]*>.*?Your grades|id="gl-sec-6-8"/s);
   assert.doesNotMatch(gp.text, /Which grade are you in/);
   assert.equal(await GL.declareGrade(guest, 7), null, 'a guest has no stored grade');
-  assert.equal(await qa.get('SELECT 1 x FROM grammar_lab_place WHERE user_id=?', guest.id), undefined);
+  assert.equal(await q.get('SELECT 1 x FROM grammar_lab_place WHERE user_id=?', guest.id), undefined);
   // The teacher's band is absolute: over the grade, and the course page opens it.
   flag(true, [tess.username]);
   let r = await post(`/api/class/${T2.id}/grammar-lab/band`, tess, { student: kim.id, band: '6-8' });
@@ -332,7 +332,7 @@ test('a guest\'s passed room is carried over at sign-in, as their mastery is', a
   const h = await post(`${API(id)}/room`, guest, { unit, edits: [roomFixes(id, GL.room(id).need)], handIn: true });
   assert.equal(h.status, 200, h.text); assert.equal(h.json.passed, true);
   assert.ok((await GL.roomPassedSet(guest)).has(id), 'the guest sees it passed for this sitting');
-  assert.ok(await qa.get("SELECT 1 FROM course_pending_wins WHERE user_id=? AND course='grammar-lab' AND step=?", guest.id, `room:${id}`), 'a pending win');
+  assert.ok(await q.get("SELECT 1 FROM course_pending_wins WHERE user_id=? AND course='grammar-lab' AND step=?", guest.id, `room:${id}`), 'a pending win');
   assert.equal((await GL.pendingSet(guest)).has(`room:${id}`), false, 'not a topic waiting');
   // The guest signs in to their own account: the pending facts move there and are honored.
   const acct = await auth.createUser({ username: `glcarry${Date.now() % 1e6}`, password: 'correct-horse-12' });

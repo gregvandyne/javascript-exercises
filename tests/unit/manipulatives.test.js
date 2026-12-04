@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const { config } = await import('../../server/config.js');
 config.arcade = true; config.courses = true;   // the arcade games and courses this file tests (both hidden on the site by default)
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
@@ -56,16 +56,16 @@ test('migrations 0092 and 0093: there once, in order, their tables and columns e
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.indexOf('0093_manipulatives_room'), names.indexOf('0092_manipulatives') + 1);
   assert.equal(names.indexOf('0094_manipulatives_show_work'), names.indexOf('0093_manipulatives_room') + 1);
-  assert.ok((await qa.all('PRAGMA table_info(manip_sessions)')).some(c => c.name === 'room')); assert.ok((await qa.all('PRAGMA table_info(manip_work)')).some(c => c.name === 'slot'));
+  assert.ok((await q.all('PRAGMA table_info(manip_sessions)')).some(c => c.name === 'room')); assert.ok((await q.all('PRAGMA table_info(manip_work)')).some(c => c.name === 'slot'));
   assert.equal(names.filter(n => n.startsWith('0092')).length, 1);
   assert.ok(names.indexOf('0092_manipulatives') > names.indexOf('0091_story_library'));
   assert.ok(names.slice(names.indexOf('0092_manipulatives') + 1).every(n => n > '0092_manipulatives'), 'numbered in order');
-  for (const tb of ['manip_boards', 'manip_sessions', 'manip_work']) assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
+  for (const tb of ['manip_boards', 'manip_sessions', 'manip_work']) assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
   const w = await world();
   const s = (await M.createSession(boss, { classId: w.A.id, tool: 'clock', title: 'Cascade' })).session;
   assert.ok((await M.join(w.a1, { code: s.code })).ok);
-  await qa.run('DELETE FROM manip_sessions WHERE id=?', s.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id)).n, 0, 'ON DELETE CASCADE');
+  await q.run('DELETE FROM manip_sessions WHERE id=?', s.id);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id)).n, 0, 'ON DELETE CASCADE');
 });
 
 test('hidden: signed out, students of no class and grown-ups get the normal 404; every teacher and the admin get a noindex page', async () => {
@@ -214,14 +214,14 @@ test('the shared room: a student writes only inside their own square; the teache
   const w = await world();
   const s = (await M.createSession(boss, { classId: w.A.id, tool: 'base-ten-blocks' })).session;
   await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
-  const slots = (await qa.all('SELECT user_id, slot FROM manip_work WHERE session_id=? ORDER BY slot', s.id)).map(r => r.slot);
+  const slots = (await q.all('SELECT user_id, slot FROM manip_work WHERE session_id=? ORDER BY slot', s.id)).map(r => r.slot);
   assert.deepEqual(slots, [0, 1], 'one square each, in the grid');
   // Into a classmate's square, or the teacher's area: the same 404 as a wrong address.
   for (const key of [w.a2.id, 't', 'nobody']) assert.equal((await as(w.a1)(`/api/manipulatives/live/${s.id}/area/${key}`, { method: 'POST', body: { state: board() } })).status, 404, key);
   assert.equal((await M.saveArea(w.b1, s.id, w.b1.id, board())).code, 'notFound', 'not in the class');
   // A piece dragged out of the square is put back inside it (its size: services/manip-data roomLayout).
   await M.saveArea(w.a1, s.id, w.a1.id, { pieces: [{ id: 'p', kind: 'rod', x: 5000, y: -300, w: 30, h: 150, label: '10', value: 10 }] });
-  const p = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).pieces[0];
+  const p = JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).pieces[0];
   const sq = roomLayout('base-ten-blocks').sq;
   assert.deepEqual([p.x, p.y], [sq.w - 30, 0]);
   // The teacher writes in Ada's square and in their own area; their notes keep their text for everyone.
@@ -233,7 +233,7 @@ test('the shared room: a student writes only inside their own square; the teache
   assert.equal(JSON.parse(abe.teacher.state).__ann.notes[0].text, 'Build 232');
   // Ada can't change or remove the teacher's note, and can't make her own note look like the teacher's.
   await M.saveArea(w.a1, s.id, w.a1.id, { pieces: [], __ann: { notes: [{ id: 'tn', text: 'changed', x: 0, y: 0, by: 't' }, { id: 'mine', text: 'my words', x: 0.5, y: 0.5, by: 't' }], strokes: [] } });
-  const notes = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).__ann.notes;
+  const notes = JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).__ann.notes;
   assert.deepEqual(notes.map(n => [n.id, n.text, n.by]), [['tn', 'Try fewer pieces', 't'], ['mine', 'my words', undefined]]);
   assert.doesNotMatch((await M.roomFor(w.a2, s.id)).areas.find(x => x.key === w.a1.id).state, /my words/);
   // After the end: nobody writes.
@@ -347,7 +347,7 @@ test('objects in the room: a student adds them only inside their own square (kep
   const clock = (x, y, sc = 1, extra = {}) => ({ id: `c${x}${y}`, k: 'clock', x, y, s: sc, st: { h: 3, m: 0, start: null, label: '' }, ...extra });
   const many = Array.from({ length: 33 }, (_, i) => clock(i * 10, 5000, 0.35));
   assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [...many, { id: 'x', k: 'dragon', x: 0, y: 0, s: 1, st: {} }, { id: 'y', k: 'clock', x: 0, y: 0, s: 1, st: 'nope' }] })).ok);
-  const mine = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).objects;
+  const mine = JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).objects;
   assert.equal(mine.length, 30, 'at most 30 objects in a square'); assert.ok(mine.every(o => o.k === 'clock'));
   const sq = roomLayout('clock').sq;
   for (const o of mine) { assert.ok(o.x >= 0 && o.y >= 0 && o.x + 252 * o.s <= sq.w + 1 && o.y + 382 * o.s <= sq.h + 1, 'inside the square'); }
@@ -355,16 +355,16 @@ test('objects in the room: a student adds them only inside their own square (kep
   assert.equal((await M.saveArea(w.a1, s.id, 't', { v: 2, objects: [clock(0, 0)] })).ok, false);
   // A huge object is made to fit; a scale out of range is brought back.
   assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [clock(0, 0, 40)] })).ok);
-  const big = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).objects[0];
+  const big = JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).objects[0];
   assert.ok(big.s <= sq.h / 382 + 0.001);
   // The teacher's area takes up to 40; a saved board up to 40 too.
   assert.ok((await M.saveArea(boss, s.id, 't', { v: 2, objects: Array.from({ length: 45 }, (_, i) => clock(i * 30, 0, 0.35)) })).ok);
-  assert.equal(JSON.parse((await qa.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room).objects.length, 40);
+  assert.equal(JSON.parse((await q.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room).objects.length, 40);
   const c = JSON.parse(M.cleanState({ v: 2, objects: Array.from({ length: 50 }, (_, i) => clock(i * 300, 100)) }, null, 'clock').state);
   assert.equal(c.objects.length, 40); assert.ok(c.objects.every(o => o.x + 252 * o.s <= 4000 && o.y >= 0));
   // Each object keeps its own state through a save and a share code.
   const saved = await M.saveBoard(boss, { tool: 'clock', title: 'Three', state: { v: 2, objects: [clock(0, 0, 1), { ...clock(300, 0), st: { h: 7, m: 45, start: { h: 7, m: 0 }, label: '' } }, { ...clock(600, 0), st: { h: 11, m: 5, start: null, label: 'End' } }] } });
-  const code = (await qa.get('SELECT code FROM manip_boards WHERE id=?', saved.board.id)).code;
+  const code = (await q.get('SELECT code FROM manip_boards WHERE id=?', saved.board.id)).code;
   const back = JSON.parse((await M.openCode(boss, code)).board.state).objects.map(o => [o.st.h, o.st.m, o.st.label, !!o.st.start]);
   assert.deepEqual(back, [[3, 0, '', false], [7, 45, '', true], [11, 5, 'End', false]]);
   // An old saved board (the first release's format) still opens and is saved as it was until it is changed.
@@ -398,16 +398,16 @@ test('a practice set placed in the room: one scale for places and sizes, nothing
     const saved = await M.saveBoard(boss, { tool, title: 'Set', state: { ...r.board, __steps: [{ id: 's0', text: 'Solve each one.' }] } });
     const s = (await M.createSession(boss, { classId: w.A.id, tool, boardId: saved.board.id })).session;
     // The teacher's area: the board fitted (the area grows taller when it must).
-    const room = JSON.parse((await qa.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room), L = D.roomLayout(tool, D.layoutOf(room));
+    const room = JSON.parse((await q.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room), L = D.roomLayout(tool, D.layoutOf(room));
     check(tool, room, { w: L.teacher.w, h: L.teacher.h - D.TEACHER_STEP_H }, 'teacher area');
     // A push: every square grows tall enough; the student's page fits it into their square; the server keeps it as is.
     await M.join(w.a1, { id: s.id }); assert.ok((await M.push(boss, s.id, saved.board.id)).ok);
-    const room2 = JSON.parse((await qa.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room), L2 = D.roomLayout(tool, D.layoutOf(room2));
-    const pushed = JSON.parse(JSON.parse((await qa.get('SELECT pushed_state FROM manip_sessions WHERE id=?', s.id)).pushed_state).state);
+    const room2 = JSON.parse((await q.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room), L2 = D.roomLayout(tool, D.layoutOf(room2));
+    const pushed = JSON.parse(JSON.parse((await q.get('SELECT pushed_state FROM manip_sessions WHERE id=?', s.id)).pushed_state).state);
     const ws = { w: L2.sq.w, h: L2.sq.h - M.STRIP_RESERVE };
     const fitted = B.fitInto(tool, B.migrate(tool, pushed), B.WORLD, ws).board;
     assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, fitted)).ok);
-    const stored = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state);
+    const stored = JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state);
     check(tool, stored, ws, 'student square');
     // Laid out for the room as the room is (a narrower square: fewer columns).
     assert.ok(L2.sq.h >= D.areaSize(tool).h);
@@ -424,7 +424,7 @@ test('practice answers are the teacher\'s alone: never in a share code a student
     const saved = await M.saveBoard(boss, { tool: 'fraction-tiles', title: 'F', state: { ...d.board, __steps: d.steps.map((text, i) => ({ id: `s${i}`, text })) } });
     assert.ok(saved.ok);
     // The owner reopens it with the answers; a student who opens the code does not get them.
-    const code = (await qa.get('SELECT code FROM manip_boards WHERE id=?', saved.board.id)).code;
+    const code = (await q.get('SELECT code FROM manip_boards WHERE id=?', saved.board.id)).code;
     assert.match((await as(boss)(`/api/manipulatives/code/${code}`)).text, /5\/6/);
     const sOpen = await as(w.a1)(`/api/manipulatives/code/${code}`);
     if (sOpen.status === 200) assert.doesNotMatch(sOpen.text, /"key"/);
@@ -438,7 +438,7 @@ test('practice answers are the teacher\'s alone: never in a share code a student
     // A student can't plant answers, and a classmate never sees a typed answer (work shown).
     const eq = JSON.parse(JSON.stringify(eqs[0])); eq.st.ans = '5/6'; eq.st.key = 'cheat';
     assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [eq], pieces: [] })).ok);
-    assert.doesNotMatch((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state, /cheat/);
+    assert.doesNotMatch((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state, /cheat/);
     await M.showWork(boss, s.id, true);
     const mate = (await M.roomFor(w.a2, s.id)).areas.find(a => a.key === w.a1.id);
     assert.doesNotMatch(mate.state, /5\/6"|"ans":"5/); assert.match((await M.roomFor(boss, s.id)).areas.find(a => a.key === w.a1.id).state, /"ans":"5\/6"/, 'the teacher sees the answer');
@@ -522,7 +522,7 @@ test('cleanup: account deletion, leaving a class, deleting a class; sessions end
   const s = (await M.createSession(boss, { classId: w.A.id, tool: 'clock' })).session;
   await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
   await S.removeFromClass(boss, w.A.id, w.a2.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_work WHERE user_id=?', w.a2.id)).n, 0, 'leaving the class takes their work');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_work WHERE user_id=?', w.a2.id)).n, 0, 'leaving the class takes their work');
   assert.equal(await M.studentView(w.a2, s.id), null);
   // A teacher's account deleted by the admin: their boards and sessions go.
   const t2 = await createUser({ username: 'ManipTeach2', password: 'secret123-long-pass' }); await S.addMember(boss, w.oak.id, t2.id, 'teacher');
@@ -533,21 +533,21 @@ test('cleanup: account deletion, leaving a class, deleting a class; sessions end
     const s2 = (await M.createSession(t2, { classId: C.id, tool: 'money' })).session;
     assert.ok(s2);
     await deleteAccount(t2.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
-    assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', t2.id)).n, 0);
-    assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_sessions WHERE host_id=?', t2.id)).n, 0);
+    assert.equal((await q.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', t2.id)).n, 0);
+    assert.equal((await q.get('SELECT COUNT(*) n FROM manip_sessions WHERE host_id=?', t2.id)).n, 0);
   } finally { config.manipulativesUsers = []; }
   await M.forgetUser(w.a1.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_work WHERE user_id=?', w.a1.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_work WHERE user_id=?', w.a1.id)).n, 0);
   // A class deleted: its sessions go.
   const E = (await S.createClass(boss, w.oak.id, { name: 'Gone soon' })).class;
   await M.createSession(boss, { classId: E.id, tool: 'clock' });
   assert.equal((await S.deleteClass(boss, E.id)).ok, true);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_sessions WHERE class_id=?', E.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_sessions WHERE class_id=?', E.id)).n, 0);
   // Sessions end by themselves SESSION_HOURS after they were started (or last reopened), and go KEEP_DAYS after that.
-  await qa.run('UPDATE manip_sessions SET created_at=?, opened_at=? WHERE id=?', Date.now() - (M.SESSION_HOURS + 1) * 3600e3, Date.now() - (M.SESSION_HOURS + 1) * 3600e3, s.id);
+  await q.run('UPDATE manip_sessions SET created_at=?, opened_at=? WHERE id=?', Date.now() - (M.SESSION_HOURS + 1) * 3600e3, Date.now() - (M.SESSION_HOURS + 1) * 3600e3, s.id);
   await M.prune();
   assert.equal((await M.getSession(s.id)).status, 'ended');
-  await qa.run('UPDATE manip_sessions SET ended_at=? WHERE id=?', Date.now() - (M.KEEP_DAYS + 1) * 86400e3, s.id);
+  await q.run('UPDATE manip_sessions SET ended_at=? WHERE id=?', Date.now() - (M.KEEP_DAYS + 1) * 86400e3, s.id);
   await M.prune();
   assert.equal(await M.getSession(s.id), null);
 });
@@ -617,7 +617,7 @@ test('the room\'s socket: only the session\'s teacher and joined students connec
     ws.on('unexpected-response', (req, res) => resolve({ ok: false, status: res.statusCode }));
     ws.on('error', () => resolve({ ok: false, status: 0 }));
   });
-  const dbBefore = JSON.stringify(await qa.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await qa.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
+  const dbBefore = JSON.stringify(await q.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await q.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
   let auditBefore = 0; const opened = [];
   try {
     // Refused: signed out, a student of another class, a non-host teacher, a student who never joined, a foreign Origin.
@@ -629,7 +629,7 @@ test('the room\'s socket: only the session\'s teacher and joined students connec
     assert.equal((await open(w.a1, { origin: 'https://evil.example' })).status, 403);
     await withFlags({ manipulatives: false }, async () => assert.equal((await open(boss)).status, 404, 'the hidden gate'));
     // Allowed: the teacher and the joined students. A cursor reaches the others within a tick or two.
-    auditBefore = (await qa.get('SELECT COUNT(*) n FROM audit_log')).n;
+    auditBefore = (await q.get('SELECT COUNT(*) n FROM audit_log')).n;
     const T = await open(boss), A = await open(w.a1), B = await open(w.a2);
     assert.ok(T.ok && A.ok && B.ok);
     A.ws.send(JSON.stringify({ t: 'c', x: 120, y: 340 }));
@@ -645,11 +645,11 @@ test('the room\'s socket: only the session\'s teacher and joined students connec
     await new Promise(r => setTimeout(r, 50));
     assert.deepEqual(A.got.find(m => m.t === 'bring'), { t: 'bring', seq: 1, view: { x: 10, y: 20, w: 900, h: 500 } });
     // Nothing of the cursors is in the database, the audit log or the room's saved state.
-    const dbAfter = JSON.stringify(await qa.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await qa.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
+    const dbAfter = JSON.stringify(await q.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await q.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
     assert.equal(dbAfter, dbBefore);
-    const newAudit = await qa.all('SELECT action, details FROM audit_log ORDER BY rowid DESC LIMIT ?', (await qa.get('SELECT COUNT(*) n FROM audit_log')).n - auditBefore);
+    const newAudit = await q.all('SELECT action, details FROM audit_log ORDER BY rowid DESC LIMIT ?', (await q.get('SELECT COUNT(*) n FROM audit_log')).n - auditBefore);
     assert.deepEqual(newAudit.filter(r => /manip|cursor|bring/.test(r.action) || /"x"|120|340/.test(r.details)), [], JSON.stringify(newAudit));
-    for (const { name } of await qa.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'manip%'")) assert.doesNotMatch(JSON.stringify(await qa.all(`SELECT * FROM ${name}`)), /"x":120,"y":340|"x":900,"y":40/);
+    for (const { name } of await q.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'manip%'")) assert.doesNotMatch(JSON.stringify(await q.all(`SELECT * FROM ${name}`)), /"x":120,"y":340|"x":900,"y":40/);
     // A closed socket's cursor goes at once; the end tells everyone and forgets the room.
     A.ws.close(); await new Promise(r => setTimeout(r, 100));
     assert.ok(!LIVE.cursorsOf(s.id).some(c => c.k === w.a1.id));
@@ -697,7 +697,7 @@ test('the Instructions strip: the teacher\'s area notes reach every square for e
   assert.equal((await as(w.a1)(`/api/manipulatives/live/${s.id}/area/t`, { method: 'POST', body: { state: teacherNotes(['x']) } })).status, 404);
   // A student's work space is the square under the strip: a piece dragged down is kept inside it.
   await M.saveArea(w.a1, s.id, w.a1.id, { pieces: [{ id: 'p', kind: 'rod', x: 0, y: 9999, w: 30, h: 150, label: '10', value: 10 }] });
-  const p = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).pieces[0];
+  const p = JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state).pieces[0];
   assert.equal(p.y, sq.h - capped - 150, 'the bottom of the work space under the strip');
   // Teacher notes inside a student's own square stay in that square only; a student's own notes stay private.
   await M.saveArea(boss, s.id, w.a1.id, { pieces: [], __ann: { notes: [{ id: 'only', text: 'Just for Ada', x: 0.2, y: 0.2 }], strokes: [] } });
@@ -709,7 +709,7 @@ test('raised hands: the teacher\'s to see; a student raises only their own; the 
   const w = await world();
   const s = (await M.createSession(boss, { classId: w.A.id, tool: 'money' })).session;
   await M.join(w.a1, { code: s.code }); await M.join(w.a2, { code: s.code });
-  const before = JSON.stringify(await qa.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await qa.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
+  const before = JSON.stringify(await q.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await q.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
   const hand = (who, body) => as(who)(`/api/manipulatives/live/${s.id}/hand`, { method: 'POST', body });
   assert.equal((await hand(w.a1, { up: true })).status, 200);
   assert.equal((await hand(w.a2, { up: true })).status, 200);
@@ -732,7 +732,7 @@ test('raised hands: the teacher\'s to see; a student raises only their own; the 
   LIVE.connected(s.id, w.a1.id, -1);
   assert.ok(!LIVE.handsOf(s.id).some(h => h.k === w.a1.id), 'gone when they leave');
   LIVE.setHand(s.id, w.a2.id, true);
-  const after = JSON.stringify(await qa.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await qa.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
+  const after = JSON.stringify(await q.all('SELECT * FROM manip_work WHERE session_id=?', s.id)) + JSON.stringify(await q.get('SELECT * FROM manip_sessions WHERE id=?', s.id));
   assert.equal(after, before, 'nothing written to the database');
   await M.end(boss, s.id);
   assert.deepEqual(LIVE.handsOf(s.id), [], 'gone when the session ends');
@@ -857,7 +857,7 @@ test('the deck\'s step is kept with the session: a reopened room (and one after 
   assert.equal((await M.saveArea(boss, s.id, 't', { ...t, v: 2, [M.DECK_AT]: { cur: 0, pace: false, mine: {} } })).ok, true);
   assert.equal((await stored()).cur, 1, 'a save of the teacher\'s area keeps the stored step as it was');
   assert.equal((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, pieces: [], [M.DECK_AT]: { cur: 2 } })).ok, true);
-  assert.equal(JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state)[M.DECK_AT], undefined, 'never in a square');
+  assert.equal(JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state)[M.DECK_AT], undefined, 'never in a square');
   // End, reopen: the teacher and the students are back on step 2 of 3 (the bar's "Step 2 of 3"), not step 1.
   assert.equal((await M.end(boss, s.id)).ok, true);
   assert.equal(LIVE._rooms.has(s.id), false, 'the running room is forgotten when it ends');
@@ -1023,9 +1023,9 @@ test('"Check my answers": only when the teacher allows it; answers in, right / n
   const A = await open(w.a1), B = await open(w.a2), T = await open(boss);
   try {
     assert.equal((await check(w.a1)).status, 404, 'off by default (the teacher\'s switch)');
-    const room = JSON.parse((await qa.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room);
+    const room = JSON.parse((await q.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room);
     assert.equal((await as(boss)(`/api/manipulatives/live/${s.id}/area/t`, { method: 'POST', body: { state: { ...room, checks: true } } })).status, 200);
-    assert.equal(JSON.parse((await qa.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room).checks, true);
+    assert.equal(JSON.parse((await q.get('SELECT room FROM manip_sessions WHERE id=?', s.id)).room).checks, true);
     const res = await check(w.a1);
     assert.equal(res.status, 200);
     assert.equal(res.json.right, 6); assert.equal(res.json.total, 8);
@@ -1045,7 +1045,7 @@ test('"Check my answers": only when the teacher allows it; answers in, right / n
     const slow = await check(w.a1); assert.equal(slow.status, 429); assert.equal(slow.json.code, 'checkSlow');
     // Only students check; the teacher (or a stranger) gets the normal 404. Results are memory only.
     assert.equal((await check(boss)).status, 404); assert.equal((await check(w.b1)).status, 404);
-    assert.doesNotMatch(JSON.stringify(await qa.all('SELECT * FROM manip_work WHERE session_id=?', s.id)), /"right"|checks/);
+    assert.doesNotMatch(JSON.stringify(await q.all('SELECT * FROM manip_work WHERE session_id=?', s.id)), /"right"|checks/);
   } finally { A.ws.terminate(); B.ws.terminate(); T.ws.terminate(); server.off('upgrade', listener); }
 });
 
@@ -1064,7 +1064,7 @@ test('locks: an object\'s lock is stored like its other state; in the room the t
   const w = await world();
   const s = (await M.createSession(boss, { classId: w.A.id, tool: 'two-color-counters' })).session;
   await M.join(w.a1, { code: s.code });
-  const area = async () => JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state);
+  const area = async () => JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state);
   const frameAt = (x, extra = {}) => ({ id: 'TF', k: 'ten-frame', x, y: 10, s: 1, st: { n: 10 }, ...extra });
   const ctr = (id, x, extra = {}) => ({ id, kind: 'pos', x, y: 200, w: 48, h: 48, label: '+1', value: 1, ...extra });
   // The teacher locks a frame and a counter in Ada's square (the page sends no author: the server decides).
@@ -1115,7 +1115,7 @@ test('answer boxes, text boxes and grids are stored within their limits; a resiz
   const s = (await M.createSession(boss, { classId: w.A.id, tool: 'clock' })).session;
   await M.join(w.a1, { id: s.id }); await M.join(w.a2, { id: s.id });
   assert.ok((await M.saveArea(w.a1, s.id, w.a1.id, { v: 2, objects: [{ id: 'A', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '42', size: 'M', w: 400, h: 120 } }], __ann: { notes: [], strokes: [], texts: [{ id: 'x1', text: 'My plan', x: 0.3, y: 0.5, fs: 'L', w: 260, h: 80 }] } })).ok);
-  const mine = JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state);
+  const mine = JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, w.a1.id)).state);
   assert.deepEqual([mine.objects[0].st.w, mine.objects[0].st.h], [400, 120]);
   assert.deepEqual([mine.__ann.texts[0].fs, mine.__ann.texts[0].w, mine.__ann.texts[0].h], ['L', 260, 80]);
   const seen = JSON.parse(M.forClassmates(JSON.stringify(mine)));

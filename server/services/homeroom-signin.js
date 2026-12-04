@@ -25,7 +25,7 @@
 // (kept open longer: they last longer too). Normal sign-ins are never marked and never touched.
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { now, audit, qa, txa } from '../db.js';
+import { now, audit, q, tx } from '../db.js';
 import { getUser, accountKind, BCRYPT_COST, sign } from '../auth.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
@@ -81,7 +81,7 @@ export function earlyGrade(grade) {
 const earlyClass = c => earlyGrade(c && c.grade);
 
 // ---------------------------------------------------------------- the code
-const roomRow = async classId => (await qa.get('SELECT * FROM homeroom_rooms WHERE class_id=?', classId)) || null;
+const roomRow = async classId => (await q.get('SELECT * FROM homeroom_rooms WHERE class_id=?', classId)) || null;
 /** The class's sign-in: { open, code, until } (code and until only while open). */
 export async function signinOf(classId) {
   const r = await roomRow(classId);
@@ -90,7 +90,7 @@ export async function signinOf(classId) {
 async function freshCode() {
   for (let i = 0; i < 50; i++) {
     const c = Array.from({ length: CODE_LEN }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
-    if (!(await qa.get('SELECT 1 FROM homeroom_rooms WHERE signin_code=?', c))) return c;
+    if (!(await q.get('SELECT 1 FROM homeroom_rooms WHERE signin_code=?', c))) return c;
   }
   throw new Error('could not make a sign-in code');
 }
@@ -108,8 +108,8 @@ export async function openSignin(u, c) {
   await ensureRoom(u, c.id);
   const cur = await signinOf(c.id), t = now(), until = t + SIGNIN_MS;
   const code = cur.open ? cur.code : await freshCode();
-  await qa.run('UPDATE homeroom_rooms SET signin_code=?, signin_until=? WHERE class_id=?', code, until, c.id);
-  if (cur.open) await qa.run('UPDATE sessions SET expires_at=? WHERE class_device=? AND expires_at>? AND expires_at<?', until + GRACE_MS, c.id, t, until + GRACE_MS);
+  await q.run('UPDATE homeroom_rooms SET signin_code=?, signin_until=? WHERE class_id=?', code, until, c.id);
+  if (cur.open) await q.run('UPDATE sessions SET expires_at=? WHERE class_device=? AND expires_at>? AND expires_at<?', until + GRACE_MS, c.id, t, until + GRACE_MS);
   await audit(u.id, 'homeroom.signin_open', c.id, { again: cur.open });
   return ok({ signin: await signinOf(c.id) });
 }
@@ -117,15 +117,15 @@ export async function openSignin(u, c) {
  *  ends. -> { ok, signin } */
 export async function closeSignin(u, c) {
   if (!(await H.canUseClass(u, c))) return fail('notFound');
-  await qa.run('UPDATE homeroom_rooms SET signin_code=NULL, signin_until=NULL WHERE class_id=?', c.id);
+  await q.run('UPDATE homeroom_rooms SET signin_code=NULL, signin_until=NULL WHERE class_id=?', c.id);
   await audit(u.id, 'homeroom.signin_close', c.id);
   return ok({ signin: await signinOf(c.id) });
 }
 /** End class: sign-in closes and every class-device session of the class ends. -> how many ended */
 export async function endDevices(classId) {
-  await qa.run('UPDATE homeroom_rooms SET signin_code=NULL, signin_until=NULL WHERE class_id=?', classId);
+  await q.run('UPDATE homeroom_rooms SET signin_code=NULL, signin_until=NULL WHERE class_id=?', classId);
   const t = now();
-  return (await qa.run('UPDATE sessions SET expires_at=? WHERE class_device=? AND expires_at>?', t, classId, t)).changes;
+  return (await q.run('UPDATE sessions SET expires_at=? WHERE class_device=? AND expires_at>?', t, classId, t)).changes;
 }
 H.onLive(async ({ by, c, action, wasLive }) => {
   if (action === 'start' && !wasLive && !(await signinOf(c.id)).open) await openSignin(by, c);
@@ -135,13 +135,13 @@ H.onLive(async ({ by, c, action, wasLive }) => {
 /** The class a code opens right now (sign-in open, the class having Homeroom), or null. */
 export async function classForCode(code) {
   const c = normCode(code); if (!c) return null;
-  const r = await qa.get('SELECT class_id FROM homeroom_rooms WHERE signin_code=? AND signin_until>?', c, now());
+  const r = await q.get('SELECT class_id FROM homeroom_rooms WHERE signin_code=? AND signin_until>?', c, now());
   const cls = r && (await S.getClass(r.class_id));
   return cls && (await H.classHasHomeroom(cls)) ? cls : null;
 }
 
 // ---------------------------------------------------------------- students and how they sign in
-const settingRow = async (classId, userId) => (await qa.get('SELECT * FROM homeroom_signins WHERE class_id=? AND user_id=?', classId, userId)) || null;
+const settingRow = async (classId, userId) => (await q.get('SELECT * FROM homeroom_signins WHERE class_id=? AND user_id=?', classId, userId)) || null;
 const MODES = ['password', 'picture'];
 /** May this student have a picture password in this class? Only an account the class's school made. */
 const picAllowed = (c, p) => !!p && p.managed_school === c.school_id;
@@ -183,11 +183,11 @@ export async function checkPictures(c, u, pics) {
   if (h.locked) { bcrypt.compareSync('x', DUMMY); return fail('locked'); }
   if (h.wait) { bcrypt.compareSync('x', DUMMY); return fail('wait', { wait: h.wait }); }
   const good = bcrypt.compareSync(clean ? picText(clean) : 'x', (row && row.pic_hash) || DUMMY) && !!clean && h.mode === 'picture' && !!(row && row.pic_hash);
-  if (good) { if (row.fails || row.locked_until) await qa.run('UPDATE homeroom_signins SET fails=0, locked_until=NULL WHERE class_id=? AND user_id=?', c.id, u.id); return ok(); }
+  if (good) { if (row.fails || row.locked_until) await q.run('UPDATE homeroom_signins SET fails=0, locked_until=NULL WHERE class_id=? AND user_id=?', c.id, u.id); return ok(); }
   if (!row || !row.pic_hash) return fail('wrongPictures');
   const fails = row.fails + 1;
   const wait = fails >= PIC_SOFT && fails < PIC_HARD ? Math.min(PIC_WAIT_MAX_MS, PIC_WAIT_MS * 2 ** (fails - PIC_SOFT)) : 0;
-  await qa.run('UPDATE homeroom_signins SET fails=?, locked_until=? WHERE class_id=? AND user_id=?', fails, wait ? now() + wait : null, c.id, u.id);
+  await q.run('UPDATE homeroom_signins SET fails=?, locked_until=? WHERE class_id=? AND user_id=?', fails, wait ? now() + wait : null, c.id, u.id);
   if (fails >= PIC_HARD) return fail('locked');
   return wait ? fail('wait', { wait }) : fail('wrongPictures');
 }
@@ -196,11 +196,11 @@ export async function checkPictures(c, u, pics) {
  *  GRACE_MS (or sooner by the account's own rules) and with End class. */
 export async function markDevice(sessionId, c) {
   const s = await signinOf(c.id); if (!s.open || !sessionId) return false;
-  await qa.run('UPDATE sessions SET class_device=?, expires_at=MIN(expires_at, ?) WHERE id=?', c.id, s.until + GRACE_MS, sessionId);
+  await q.run('UPDATE sessions SET class_device=?, expires_at=MIN(expires_at, ?) WHERE id=?', c.id, s.until + GRACE_MS, sessionId);
   return true;
 }
 /** The class of a class-device session, or null (every normal sign-in). */
-export const deviceClass = async sessionId => (sessionId ? ((await qa.get('SELECT class_device FROM sessions WHERE id=?', sessionId)) || {}).class_device || null : null);
+export const deviceClass = async sessionId => (sessionId ? ((await q.get('SELECT class_device FROM sessions WHERE id=?', sessionId)) || {}).class_device || null : null);
 /** Google's sign-in from a class's sign-in page: the session is a class-device one only for an active student of that
  *  class while its sign-in is open. */
 export async function markGoogleDevice(sessionId, user, classId) {
@@ -225,12 +225,12 @@ export async function teacherRows(c) {
 const studentIn = async (c, userId) => (await signinStudents(c)).find(u => u.id === userId) || null;
 async function upsert(c, userId, by, fields) {
   const t = now();
-  await qa.run('INSERT OR IGNORE INTO homeroom_signins(class_id, user_id, updated_at) VALUES (?,?,?)', c.id, userId, t);
+  await q.run('INSERT OR IGNORE INTO homeroom_signins(class_id, user_id, updated_at) VALUES (?,?,?)', c.id, userId, t);
   const cols = Object.keys(fields);
-  await qa.run(`UPDATE homeroom_signins SET ${cols.map(k => `${k}=?`).join(', ')}, updated_by=?, updated_at=? WHERE class_id=? AND user_id=?`, ...cols.map(k => fields[k]), by.id, t, c.id, userId);
+  await q.run(`UPDATE homeroom_signins SET ${cols.map(k => `${k}=?`).join(', ')}, updated_by=?, updated_at=? WHERE class_id=? AND user_id=?`, ...cols.map(k => fields[k]), by.id, t, c.id, userId);
 }
 /** A class-device session of this student in this class ends (a new picture password: the old one's sign-ins go). */
-const endStudentDevices = async (classId, userId) => { const t = now(); await qa.run('UPDATE sessions SET expires_at=? WHERE user_id=? AND class_device=? AND expires_at>?', t, userId, classId, t); };
+const endStudentDevices = async (classId, userId) => { const t = now(); await q.run('UPDATE sessions SET expires_at=? WHERE user_id=? AND class_device=? AND expires_at>?', t, userId, classId, t); };
 /** Password or Picture password for a student. Picture only for school accounts. Picking Picture for a student with
  *  none yet makes one (-> pics, for their card). -> { ok, mode, pics? } */
 export async function setMode(by, c, userId, mode) {
@@ -268,7 +268,7 @@ export async function unlock(by, c, userId) {
  *  "Uses your password" for the rest. -> { ok, cards: [{ name, shows, pics? }] } */
 export async function classCards(by, c) {
   if (!(await H.canUseClass(by, c))) return fail('notFound');
-  return await txa(async () => ok({ cards: await Promise.all(
+  return await tx(async () => ok({ cards: await Promise.all(
     (await teacherRows(c)).map(async r => (r.mode === 'picture' ? { name: r.name, shows: r.shows, pics: (await newPicture(by, c, r.id)).pics } : { name: r.name, shows: r.shows, google: !r.hasPassword }))
   ) }));
 }
@@ -292,12 +292,12 @@ export function cardsFor(u, c, k) {
 S.onClassLeave(async ({ classId, userId = null } = {}) => {
   if (!classId) return;
   const t = now();
-  if (!userId) { await qa.run('DELETE FROM homeroom_signins WHERE class_id=?', classId); await qa.run('UPDATE sessions SET expires_at=? WHERE class_device=? AND expires_at>?', t, classId, t); return; }
-  await qa.run('DELETE FROM homeroom_signins WHERE class_id=? AND user_id=?', classId, userId);
+  if (!userId) { await q.run('DELETE FROM homeroom_signins WHERE class_id=?', classId); await q.run('UPDATE sessions SET expires_at=? WHERE class_device=? AND expires_at>?', t, classId, t); return; }
+  await q.run('DELETE FROM homeroom_signins WHERE class_id=? AND user_id=?', classId, userId);
   await endStudentDevices(classId, userId);
 });
 S.onAccountMerge(async ({ from, into } = {}) => {
   if (!from || !into) return;
-  await qa.run('UPDATE OR IGNORE homeroom_signins SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM homeroom_signins WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE homeroom_signins SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM homeroom_signins WHERE user_id=?', from);
 });

@@ -14,7 +14,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -43,13 +43,13 @@ const cls = (await S.createClass(boss, oak.id, { name: 'Room 7', teacherId: teac
 // (display names as the audit had them: one long word each, and one of two words)
 const NAMES = ['audkidawdcy', 'CosmicBeaver17', 'Ana Lopez Garcia', 'Bo'];
 const kids = await Promise.all(
-  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); await qa.run('UPDATE users SET display_name=? WHERE id=?', n, u.id); return await getUser(u.id); })
+  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); await q.run('UPDATE users SET display_name=? WHERE id=?', n, u.id); return await getUser(u.id); })
 );
 const [, , ana, bo] = kids;
 await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
 async function cookieOf(id, device = null) {
   let c = ''; const sid = await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id);
-  if (device) await qa.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
+  if (device) await q.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
   return c;
 }
 
@@ -146,7 +146,7 @@ test('8: the selection toolbar stays clear of "While you were out" at 1280 (and 
   if (skip) return t.skip(skip);
   // a sub used today's link: the teacher's board shows the card
   const made = await SB.createLink(teacher, cls, { day: 'today' }); assert.ok(made.ok, made.code);
-  const link = await qa.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
+  const link = await q.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
   await SB.log(link, 'live:start'); await SB.log(link, 'hand:answer');
   for (const lang of ['', 'he']) {
     // a sticky note just beside the card (the inline end of the board), so its toolbar would be under the card
@@ -179,7 +179,7 @@ test('8: the selection toolbar stays clear of "While you were out" at 1280 (and 
 test('8b: Hands opens above "While you were out" (Answered is clickable, 1440); at 390 an open drawer hides the card', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const made = await SB.createLink(teacher, cls, { day: 'today' }); assert.ok(made.ok || made.code, made.code);
-  const link = await qa.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
+  const link = await q.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
   await SB.log(link, 'live:start'); await SB.log(link, 'hand:answer');
   await H.setLive(teacher, cls, 'start');
   assert.ok((await HV.raiseHand(bo, cls, 'question')).ok);

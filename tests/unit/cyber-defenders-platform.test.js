@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const G = await import('../../server/services/games.js');
 const C = await import('../../server/services/courses.js');
@@ -35,7 +35,7 @@ const right = id => C.item(id).answer;
 const allRight = step => Object.fromEntries(step.check.map(id => [id, right(id)]));
 const ORDER = ['0.1', '1.1', '1.2', '1.3', '2.1', '2.2', '2.3', '3.1', '3.2', '3.3', '4.1', '4.2', '4.3', '5.1', '5.2', '5.3', '6.1', '6.2', '6.3', '6.4'];
 /** Mark a step fully done by hand (as courses.test.js does for CS Quest). */
-const doneByHand = async (kid, step) => await qa.run('INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cyber-defenders', step.key, step.band, now(), now(), now(), now());
+const doneByHand = async (kid, step) => await q.run('INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cyber-defenders', step.key, step.band, now(), now(), now(), now());
 
 test('20 steps per band from units.json, decks clean, games as catalogued', () => {
   for (const band of C.BANDS) {

@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -91,10 +91,10 @@ test('old stopwatch widgets become a timer in stopwatch mode (same id): sent, st
   const l = await layout(w, [{ id: 'clock1', type: 'clock' }]);
   const old = { id: 'swOld', type: 'stopwatch', x: 4, y: 0, w: 3, h: 3, s: {}, pin: true };
   const started = Date.now() - 90e3;
-  await qa.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([{ id: 'clock1', type: 'clock', x: 4, y: 3, w: 3, h: 2, s: D.cleanSettings(D.widgetType('clock'), {}) }, old]), l.id);
-  await qa.run('UPDATE dash_class SET pins=?, timers=? WHERE class_id=?', JSON.stringify([{ id: 'swOld', type: 'stopwatch', x: 4, y: 0, w: 3, h: 3, s: {} }]),
+  await q.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([{ id: 'clock1', type: 'clock', x: 4, y: 3, w: 3, h: 2, s: D.cleanSettings(D.widgetType('clock'), {}) }, old]), l.id);
+  await q.run('UPDATE dash_class SET pins=?, timers=? WHERE class_id=?', JSON.stringify([{ id: 'swOld', type: 'stopwatch', x: 4, y: 0, w: 3, h: 3, s: {} }]),
     JSON.stringify({ swOld: { mode: 'up', dur: 0, base: 4000, start: started, on: true } }), w.A.id);
-  await qa.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
+  await q.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
     JSON.stringify([{ id: 'mySw', type: 'stopwatch', x: 0, y: 4, w: 3, h: 3, s: {} }]), JSON.stringify({ swOld: { x: 6, y: 2, w: 3, h: 3 } }), JSON.stringify({ kind: 'color', id: 'sky' }), Date.now());
 
   // Read back: a timer in stopwatch mode everywhere, pinned as it was.
@@ -127,8 +127,8 @@ test('old stopwatch widgets become a timer in stopwatch mode (same id): sent, st
   // keeps the stopwatch's state (its mode did not change).
   const before = (await D.classState(w.A.id)).pins_at;
   await layout(w, (await D.layoutsOf(w.A.id, w.T.id))[0].widgets);
-  assert.doesNotMatch((await qa.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets, /"type":"stopwatch"/);
-  assert.match((await qa.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets, /"mode":"stopwatch"/);
+  assert.doesNotMatch((await q.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets, /"type":"stopwatch"/);
+  assert.match((await q.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets, /"mode":"stopwatch"/);
   assert.doesNotMatch((await D.classState(w.A.id)).pins, /"type":"stopwatch"/);
   assert.ok((await D.classState(w.A.id)).pins_at > before);
   assert.ok((await timers(w)).swOld.base >= 94e3, 'the run is kept');
@@ -169,7 +169,7 @@ test('switching mode starts again from nothing; both modes\' server actions', as
   st = (await T(`/api/dash/${w.A.id}/timers/tm`, POST({ action: 'start' }))).json.timer;
   assert.deepEqual([st.mode, st.base, st.dur], ['down', 0, 600e3]);
   // A run left from the other mode (however it got there) is never carried over by the timer address.
-  await qa.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify({ tm: { mode: 'up', dur: 0, base: 50e3, start: 0, on: false } }), w.A.id);
+  await q.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify({ tm: { mode: 'up', dur: 0, base: 50e3, start: 0, on: false } }), w.A.id);
   st = (await T(`/api/dash/${w.A.id}/timers/tm`, POST({ action: 'start' }))).json.timer;
   assert.deepEqual([st.mode, st.base, st.dur], ['down', 0, 600e3]);
   // Saving with the same mode keeps the run.

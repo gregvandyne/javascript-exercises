@@ -15,7 +15,7 @@ import path from 'node:path';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -37,7 +37,7 @@ const SHOTS = process.env.COMPANION_SHOTS || '';
 const boss = await createUser({ username: 'CompBrowserBoss', password: 'secret123', role: 'admin' });
 const school = (await S.createSchool(boss, { name: 'Oomba Academy Demo School' })).school;
 const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Demo Teacher', role: 'teacher' })).user.id);
-await qa.run("UPDATE users SET display_name='Demo Teacher' WHERE id=?", teacher.id);
+await q.run("UPDATE users SET display_name='Demo Teacher' WHERE id=?", teacher.id);
 config.manipulativesUsers = [teacher.username.toLowerCase()];
 const cls = (await S.createClass(boss, school.id, { name: 'Demo Class', grade: '4', teacherId: teacher.id })).class;
 const kids = await Promise.all(
@@ -279,7 +279,7 @@ test('laptop: a step that did not work shows a warning, never a tick; the set pi
 
 test('chat history: New chat keeps the chat; 🕘 lists it in the conversation\'s place; open it again; delete one (asked first)', { skip }, async () => {
   ai();
-  await qa.run("DELETE FROM oomba_chats WHERE owner_id=? AND surface='companion'", teacher.id);
+  await q.run("DELETE FROM oomba_chats WHERE owner_id=? AND surface='companion'", teacher.id);
   for (const [label, opts] of [['laptop', LAPTOP], ['phone', PHONE()]]) {
     const { ctx, page, errors } = await open(teacher, `/class/${cls.id}`, opts);
     try {
@@ -314,7 +314,7 @@ test('chat history: New chat keeps the chat; 🕘 lists it in the conversation\'
       await page.locator('#oc-hist [data-h="back"]').click();
       assert.equal(await page.locator('#oc-form').isVisible(), true);
       assert.deepEqual(errors, []);
-    } finally { await C.allSettled(); await CO.reset(teacher); await qa.run("DELETE FROM oomba_chats WHERE owner_id=? AND surface='companion'", teacher.id); await ctx.close(); }
+    } finally { await C.allSettled(); await CO.reset(teacher); await q.run("DELETE FROM oomba_chats WHERE owner_id=? AND surface='companion'", teacher.id); await ctx.close(); }
   }
 });
 
@@ -443,7 +443,7 @@ test('laptop: the live microphone streams words into the box as the teacher spea
     assert.equal(await page.locator('#oc-in').getAttribute('readonly'), null, 'editable again');
     assert.equal(await page.locator('#oc-listen').isVisible(), false);
     // Nothing kept: no live session left over, nothing uploaded (the final words came over the socket).
-    assert.equal((await qa.get("SELECT COUNT(*) n FROM stt_live WHERE game_id='companion' AND state='open'")).n, 0);
+    assert.equal((await q.get("SELECT COUNT(*) n FROM stt_live WHERE game_id='companion' AND state='open'")).n, 0);
     // Closing the panel while listening stops it at once (no more words go in).
     await page.click('#oc-mic');
     await page.locator('#oc-listen').waitFor();

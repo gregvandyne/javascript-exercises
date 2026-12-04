@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { uid, qa } = await import('../../server/db.js');
+const { uid, q } = await import('../../server/db.js');
 const { createUser, createGuest, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -50,7 +50,7 @@ const far = (await S.createSchoolAccount(boss, other.id, { rosterName: 'Far Teac
 const seed = async (slug, title) => {
   const g = await games.createGame(official.id, { title, slug, source: 'seed', category: 'learning' });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
   return await games.getGame(g.id);
 };
 const sumRacer = await seed('sum-racer', 'Sum Racer');
@@ -146,7 +146,7 @@ test('tagging: the owner and school admins only; checked codes and steps; a limi
   assert.ok((await CC.removeTag(ana, many.id, { framework: 'ccss-math', code: codes[0] })).removed);
   assert.equal((await CC.removeTag(ben, many.id, { framework: 'ccss-math', code: codes[1] })).code, 'notFound');
   assert.ok((await L.deleteLesson(ana, many.id)).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM lesson_standards WHERE lesson_id=?', many.id)).n, 0, 'deleted with the lesson');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM lesson_standards WHERE lesson_id=?', many.id)).n, 0, 'deleted with the lesson');
 });
 
 test('a copy keeps the tags on its own steps; deleting a step deletes its tags', async () => {
@@ -218,15 +218,15 @@ test('mastery from lesson work: practice, quiz items by their cat (or the step/l
 test('live runs: Tug of Math Live at its grade, and items with codes; Number Quest checks; other classes never count', async () => {
   const run = async (mode, settings, items, scores, classId = cls.id) => {
     const id = `run${uid(8)}`;
-    await qa.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, started_at, ended_at, items, settings) VALUES (?,?,?, 'class', ?, ?, ?, ?, ?)", id, ana.id, classId, mode, Date.now() - 5000, Date.now(), JSON.stringify(items), JSON.stringify(settings));
-    for (const [u, correct, answered, marks] of scores) await qa.run('INSERT INTO live_run_scores(run_id, user_id, score, correct, answered, marks) VALUES (?,?,?,?,?,?)', id, u.id, correct * 100, correct, answered, marks || '');
+    await q.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, started_at, ended_at, items, settings) VALUES (?,?,?, 'class', ?, ?, ?, ?, ?)", id, ana.id, classId, mode, Date.now() - 5000, Date.now(), JSON.stringify(items), JSON.stringify(settings));
+    for (const [u, correct, answered, marks] of scores) await q.run('INSERT INTO live_run_scores(run_id, user_id, score, correct, answered, marks) VALUES (?,?,?,?,?,?)', id, u.id, correct * 100, correct, answered, marks || '');
   };
   await run('tug', { tug: 'tug:6:90' }, [], [[nora, 9, 10]]);
   await run('quest-race', {}, [{ q: 'a', cat: '4.NBT.A.1' }, { q: 'b', cat: '4.NBT.A.1' }, { q: 'c', cat: 'RL.4.1' }], [[nora, 2, 3, '110']]);
   const elsewhere = (await S.createClass(ben, elm.id, { name: 'Ben 5B' })).class;
   await run('tug', { tug: 'tug:6:90' }, [], [[nora, 0, 10]], elsewhere.id);
   // Number Quest: Kim completed 3.3 (practice) with 2 of 3 on its check.
-  await qa.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?)', kim.id, 'number-quest', 'explorer-3.3', 'explorer', 1, 2, 2, 3, 4);
+  await q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?)', kim.id, 'number-quest', 'explorer-3.3', 'explorer', 1, 2, 2, 3, 4);
   const v = await CC.classView(cls.id, 'ccss-math');
   const pct = row(v, '6.RP.A.3c');
   assert.equal(pct.sources.live, 1, 'the other class\'s run is not this class\'s');
@@ -321,10 +321,10 @@ test('the lesson picker page and its APIs: the lesson\'s editors; colleagues see
   for (const who of [ben, far, mia, kid, grownup, guest]) assert.equal((await req(who, path)).status, 404, who.username || 'guest');
   assert.equal((await req(null, path)).status, 302);
   // shared with the school: a colleague sees what is tagged, without the picker
-  await qa.run('UPDATE lessons SET shared=1 WHERE id=?', lesson.id);
+  await q.run('UPDATE lessons SET shared=1 WHERE id=?', lesson.id);
   const seen = await req(ben, path);
   assert.equal(seen.status, 200); assert.ok(seen.text.includes('3.OA.B.5')); assert.ok(!seen.text.includes('data-api="/api/lessons/'));
-  await qa.run('UPDATE lessons SET shared=0 WHERE id=?', lesson.id);
+  await q.run('UPDATE lessons SET shared=0 WHERE id=?', lesson.id);
   // the APIs
   const add = await req(ana, `/api/lessons/${lesson.id}/standards`, { method: 'POST', body: { framework: 'ccss-math', code: '3.oa.a.1', stepId: '' } });
   assert.equal(add.status, 200); assert.equal(JSON.parse(add.text).code, '3.OA.A.1');
@@ -413,9 +413,9 @@ test('Number Quest: own-account students count from when they joined; one check 
   const own = (await S.createSchoolAccount(ana, elm.id, { rosterName: 'Olu Pupil' })).user; await S.addToClass(ana, c5.id, own.id);
   const sch = (await S.createSchoolAccount(ana, elm.id, { rosterName: 'Sol Pupil' })).user; await S.addToClass(ana, c5.id, sch.id);
   // Olu stands for a student who joined with their own account (no school owns it), on day 1000.
-  await qa.run("UPDATE users SET managed_school='' WHERE id=?", own.id);
-  await qa.run('UPDATE class_members SET joined_at=? WHERE class_id=? AND user_id=?', 1000, c5.id, own.id);
-  const nq = async (u, step, at, score) => await qa.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?)', u.id, 'number-quest', step, 'explorer', at, at, score, at, at);
+  await q.run("UPDATE users SET managed_school='' WHERE id=?", own.id);
+  await q.run('UPDATE class_members SET joined_at=? WHERE class_id=? AND user_id=?', 1000, c5.id, own.id);
+  const nq = async (u, step, at, score) => await q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?)', u.id, 'number-quest', step, 'explorer', at, at, score, at, at);
   await nq(own, 'explorer-2.1', 500, 3);   // home work before joining: not this class's
   await nq(own, 'explorer-3.3', 2000, 3);  // after joining: counts
   await nq(sch, 'explorer-2.1', 5, 3);     // a school account: counts whenever
@@ -432,7 +432,7 @@ test('Number Quest: own-account students count from when they joined; one check 
 });
 
 test('Learn: staff see each official game\'s codes and can filter by a code; kids and visitors never see codes', async () => {
-  await qa.run("UPDATE games SET shelf='learn' WHERE slug IN ('sum-racer', 'word-trail', 'tug-of-math')");
+  await q.run("UPDATE games SET shelf='learn' WHERE slug IN ('sum-racer', 'word-trail', 'tug-of-math')");
   const staffPage = await req(ana, '/learn');
   assert.equal(staffPage.status, 200);
   assert.ok(staffPage.text.includes('3.OA.C.7') && staffPage.text.includes('RF.K.3c'), 'codes on the cards');

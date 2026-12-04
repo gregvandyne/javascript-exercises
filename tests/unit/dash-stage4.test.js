@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.arcade = true; config.courses = true;   // the arcade games and courses this file tests (both hidden on the site by default)
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -441,11 +441,11 @@ test('a question made from a tool goes out as an ordinary quick check: the class
 
 test('"Practice it": only official games every student of the class can open; nothing when there is no clean match', async () => {
   const w = await world();
-  const official = (await qa.get('SELECT * FROM users WHERE username=?', OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'secret123', role: 'admin' }));
+  const official = (await q.get('SELECT * FROM users WHERE username=?', OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'secret123', role: 'admin' }));
   const make = async (owner, slug, title, visibility = 'public', source = 'seed') => {
     const g = await games.createGame(owner.id, { title, icon: '🎮' }); const v = await games.addVersion(g.id, '<title>G</title><canvas></canvas>');
-    await qa.run('DELETE FROM games WHERE slug=? AND id<>?', slug, g.id);
-    await qa.run("UPDATE games SET slug=?, source=?, status='published', visibility=?, published_version_id=? WHERE id=?", slug, source, visibility, v.id || v, g.id);
+    await q.run('DELETE FROM games WHERE slug=? AND id<>?', slug, g.id);
+    await q.run("UPDATE games SET slug=?, source=?, status='published', visibility=?, published_version_id=? WHERE id=?", slug, source, visibility, v.id || v, g.id);
     return await games.getGame(g.id);
   };
   assert.deepEqual(await D.practiceFor(w.A), {}, 'no games yet: no links');

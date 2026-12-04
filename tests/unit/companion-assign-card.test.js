@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { someAsync } from '../../server/db/each.js';
 
 const H = await import('./_companion-actions-harness.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -29,7 +29,7 @@ async function sheet(x, title = 'Area sheet') {
 /** Maya in the Owls (g2), Leo in no group; the Foxes (g1) empty. */
 async function groups(x) {
   const t = Date.now();
-  await qa.run('INSERT INTO homeroom_rooms(class_id, groups, members, created_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_id) DO UPDATE SET groups=excluded.groups, members=excluded.members',
+  await q.run('INSERT INTO homeroom_rooms(class_id, groups, members, created_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_id) DO UPDATE SET groups=excluded.groups, members=excluded.members',
     x.A.id, JSON.stringify([{ id: 'g1', name: 'Foxes', color: '#8C6BD1' }, { id: 'g2', name: 'Owls', color: '#1F9D63' }]), JSON.stringify({ [x.maya.id]: 'g2' }), t, t);
 }
 const tap = (to, due = '', classId = '') => JSON.stringify({ to, due, classId });

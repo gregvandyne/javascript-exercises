@@ -18,7 +18,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/game-folders.js');
@@ -41,7 +41,7 @@ await TOOLS.givePlan(ana.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [ana.username.toLowerCase()] });
 const cls = (await S.createClass(ana, school.id, { name: '4B Math' })).class;
 const kid = (await S.createSchoolAccount(ana, school.id, { rosterName: 'Kid' })).user; await S.addToClass(ana, cls.id, kid.id);
-const slugs = (await qa.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug")).map(r => r.slug)
+const slugs = (await q.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug")).map(r => r.slug)
   .filter(s => !/-live$|algebra-builder/.test(s));
 const picked = await Promise.all(slugs.slice(0, 3).map(async s => await games.getGameBySlug(s)));
 for (const g of picked) assert.ok((await F.assignGame(ana, cls.id, g.id)).ok);

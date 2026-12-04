@@ -16,7 +16,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
 config.liveClassroom = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -58,7 +58,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon, htmlText) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, htmlText, { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
   return await games.getGame(g.id);
 }
 await made('Brain Board', 'brain-board', '🌟', fs.readFileSync('seed-games/brain-board.html', 'utf8'));

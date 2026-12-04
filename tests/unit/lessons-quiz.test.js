@@ -2,7 +2,7 @@
 // progress.quizAnswer): a lesson with one quiz step (a snapshot of the set), assigned to the class; the student gets the
 // questions without answers, each answer is checked by the server once, marks are kept, and the step is done with
 // score = % right in the gradebook. Off by default: every route answers 404.
-import { reset, call, config, q, L, teacher, teacher2, cls, mia, zed, qa } from './_live.js';
+import { reset, call, config, L, teacher, teacher2, cls, mia, zed, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const SETS = await import('../../server/services/classlive-sets.js');
@@ -23,7 +23,7 @@ test('homework: off by default; on: assign a set, the student answers each quest
     assert.equal((await call(`/api/live/sets/${st.id}/homework`, { method: 'POST', body: { classId: 'nope' }, user: teacher })).json.code, 'noClass');
     const r = await call(`/api/live/sets/${st.id}/homework`, { method: 'POST', body: { classId: cls.id }, user: teacher });
     assert.equal(r.status, 200, r.text);
-    const step = await qa.get("SELECT * FROM lesson_steps WHERE lesson_id=? AND kind='quiz'", r.json.lessonId);
+    const step = await q.get("SELECT * FROM lesson_steps WHERE lesson_id=? AND kind='quiz'", r.json.lessonId);
     assert.equal(step.set_id, st.id);
     // A later edit of the set does not change the homework.
     await SETS.updateSet(teacher, st.id, { items: [{ q: 'Changed?', choices: ['a', 'b'], answer: 0, secs: 20 }] });
@@ -39,7 +39,7 @@ test('homework: off by default; on: assign a set, the student answers each quest
     assert.equal((await call(url, { method: 'POST', body: { i: 5, c: 0 }, user: mia })).status, 400);
     const a2 = await call(url, { method: 'POST', body: { i: 1, c: 0 }, user: mia });
     assert.deepEqual(a2.json, { ok: false, answer: 1, next: -1, score: 50 });
-    const row = await qa.get('SELECT status, score, label, marks FROM step_progress WHERE step_id=? AND user_id=?', step.id, mia.id);
+    const row = await q.get('SELECT status, score, label, marks FROM step_progress WHERE step_id=? AND user_id=?', step.id, mia.id);
     assert.deepEqual(row, { status: 'done', score: 50, label: 'quiz', marks: '10' });
     // The step can't be turned into a quiz by hand (only from a set), but its title can be edited.
     assert.equal((await L.addStep(teacher, r.json.lessonId, { kind: 'quiz', body: 'x' })).code, 'stepKind');

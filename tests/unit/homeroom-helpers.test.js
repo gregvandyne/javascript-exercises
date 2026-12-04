@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { db, now, aideTermEnd, MIGRATIONS, qa } = await import('../../server/db.js');
+const { db, now, aideTermEnd, MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -62,7 +62,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=? WHERE id=?", v.id, slug, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=? WHERE id=?", v.id, slug, g.id);
   return await games.getGame(g.id);
 }
 const pizza = await made('Fraction Pizza', 'fraction-pizza-help');
@@ -87,7 +87,7 @@ test('supports: the teacher sets them (checked values), all off removes them; on
   await R.saveSupport(cls.id, ben.id, { time: 100 }, rivera.id);
   assert.deepEqual(await SUP.supportOf(cls.id, ben.id), { time: 100, read: false, simple: false, big: true });
   assert.ok((await SUP.setSupport(rivera, cls, ben.id, {})).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_support WHERE class_id=? AND user_id=?', cls.id, ben.id)).n, 0, 'all off: no row');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM live_support WHERE class_id=? AND user_id=?', cls.id, ben.id)).n, 0, 'all off: no row');
 });
 
 test('supports reach only their own desk: simpler wording, the plan clock with extra time, the game frame', async () => {
@@ -119,7 +119,7 @@ test('supports reach only their own desk: simpler wording, the plan clock with e
   assert.equal(pa.mine.time, 150);
   assert.ok(Math.abs((pa.mine.endsAt - pa.endsAt) - 5 * 60e3) < 2000, 'a 10 minute part: 5 more minutes for Ava');
   // the game page: the note is the simpler wording, the page and the frame's token carry the supports
-  const step = (await qa.get("SELECT id FROM lesson_steps WHERE lesson_id=(SELECT lesson_id FROM class_lessons WHERE id=?) AND kind='game'", cl)).id;
+  const step = (await q.get("SELECT id FROM lesson_steps WHERE lesson_id=(SELECT lesson_id FROM class_lessons WHERE id=?) AND kind='game'", cl)).id;
   const fr = await L.playFrame(ava, { id: cl, class_id: cls.id }, { body: 'Determine the equivalent fractions for each pizza slice.' }, k => k);
   assert.equal(fr.note, 'Find two fractions\nthat are the same amount.');
   assert.deepEqual(fr.data.hrSupport, { time: 150, read: true, simple: true, big: true });
@@ -141,7 +141,7 @@ test('aides: an invite link keeps only its hash, works once, for staff accounts 
   assert.equal(r.status, 200);
   const token = r.json.url.split('/hr/aide/')[1];
   assert.ok(token && token.length >= 30);
-  const row = await qa.get("SELECT * FROM homeroom_aides WHERE class_id=? AND status='invited'", cls.id);
+  const row = await q.get("SELECT * FROM homeroom_aides WHERE class_id=? AND status='invited'", cls.id);
   assert.equal(row.invite_hash, sha(token), 'only the hash is kept');
   assert.ok(!JSON.stringify(row).includes(token));
   invited = token;
@@ -161,7 +161,7 @@ test('aides: an invite link keeps only its hash, works once, for staff accounts 
   assert.equal(j.status, 200); assert.equal(j.json.redirect, `/class/${cls.id}/hub`);
   assert.ok(await HA.isAide(far, cls));
   assert.equal(await H.helperRole(far, cls), 'aide');
-  const farRow = await qa.get("SELECT * FROM homeroom_aides WHERE class_id=? AND user_id=? AND status='active'", cls.id, far.id);
+  const farRow = await q.get("SELECT * FROM homeroom_aides WHERE class_id=? AND user_id=? AND status='active'", cls.id, far.id);
   assert.equal(farRow.expires_at, aideTermEnd(farRow.joined_at), 'one year after joining');
   assert.equal((await as(kim)(`/api/hr/aide/${token}`, { body: {} })).status, 410, 'once');
   assert.equal((await call(`/hr/aide/${token}`)).status, 410);
@@ -184,7 +184,7 @@ test('aides: see desks, live status, hands, a look, comments; everything else is
   assert.ok(!p.text.includes('data-cv-go'), 'no Classroom or Dashboard tabs');
   assert.ok(!p.text.includes('"helpers":'), 'no aides or sub links for an aide');
   assert.ok((await H.setLive(rivera, cls, 'start')).ok);
-  await qa.run("INSERT INTO homeroom_live(class_id, user_id, hand, hand_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_id,user_id) DO UPDATE SET hand=excluded.hand", cls.id, ben.id, 'question', now(), now());
+  await q.run("INSERT INTO homeroom_live(class_id, user_id, hand, hand_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_id,user_id) DO UPDATE SET hand=excluded.hand", cls.id, ben.id, 'question', now(), now());
   const fa = as(far);
   assert.equal((await fa(`${C(cls.id)}/pulse`)).status, 200);
   assert.equal((await fa(`${C(cls.id)}/handouts`)).status, 200);
@@ -194,7 +194,7 @@ test('aides: see desks, live status, hands, a look, comments; everything else is
   assert.equal((await fa(`${C(cls.id)}/desk-flag`, { body: { studentId: ben.id, flag: 'coming', on: true } })).status, 200, 'I\'m coming over');
   // a comment on finished work
   const cl = (await HO.boardView(cls)).handouts[0].id;
-  await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, seconds, started_at, updated_at) SELECT ?, s.id, ?, 'done', 200, ?, ? FROM lesson_steps s WHERE s.lesson_id=(SELECT lesson_id FROM class_lessons WHERE id=?) LIMIT 1", cl, cleo.id, now(), now(), cl);
+  await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, seconds, started_at, updated_at) SELECT ?, s.id, ?, 'done', 200, ?, ? FROM lesson_steps s WHERE s.lesson_id=(SELECT lesson_id FROM class_lessons WHERE id=?) LIMIT 1", cl, cleo.id, now(), now(), cl);
   const fb = await fa(`${C(cls.id)}/handouts/${cl}/feedback`, { body: { studentId: cleo.id, comment: 'Great work', sticker: 'star' } });
   assert.equal(fb.status, 200, fb.text);
   // forbidden: grades, handouts, groups, seating, the AI plan, End class, supports, aides, sub links, sign-in
@@ -237,7 +237,7 @@ test('aides: removed at once', async () => {
 test('aides: access ends a year after joining; the list shows the end; Renew gives another year', async () => {
   const pat = await staff(oak, 'Ms Pat');
   assert.ok((await HA.addStaff(rivera, cls, pat.id)).ok);
-  const row = async () => await qa.get("SELECT * FROM homeroom_aides WHERE class_id=? AND user_id=? AND status='active'", cls.id, pat.id);
+  const row = async () => await q.get("SELECT * FROM homeroom_aides WHERE class_id=? AND user_id=? AND status='active'", cls.id, pat.id);
   assert.equal((await row()).expires_at, aideTermEnd((await row()).joined_at));
   const year = new Date((await row()).joined_at); year.setUTCFullYear(year.getUTCFullYear() + 1);
   assert.equal((await row()).expires_at, year.getTime(), 'the same day next year');
@@ -245,7 +245,7 @@ test('aides: access ends a year after joining; the list shows the end; Renew giv
   assert.equal(mine.ends, (await row()).expires_at); assert.ok(!mine.ended && !mine.suspended);
   assert.equal((await as(pat)(`/class/${cls.id}/hub`)).status, 200);
   // the term is over: no access at once, everywhere aide access is asked (the gate, the services, their own list)
-  await qa.run('UPDATE homeroom_aides SET expires_at=? WHERE id=?', now() - 1000, (await row()).id);
+  await q.run('UPDATE homeroom_aides SET expires_at=? WHERE id=?', now() - 1000, (await row()).id);
   assert.equal(await HA.isAide(pat, cls), false);
   assert.equal(await H.helperRole(pat, cls), null);
   assert.equal((await as(pat)(`/class/${cls.id}/hub`)).status, 404);
@@ -260,7 +260,7 @@ test('aides: access ends a year after joining; the list shows the end; Renew giv
   assert.equal(rn.status, 200); assert.equal(rn.json.toast, 'Aide renewed for another year');
   assert.ok((await row()).expires_at >= aideTermEnd(t0) && (await row()).expires_at <= aideTermEnd(now()));
   assert.equal((await as(pat)(`/class/${cls.id}/hub`)).status, 200);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE actor_id=? AND action='homeroom.aide_renew'", rivera.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE actor_id=? AND action='homeroom.aide_renew'", rivera.id));
   // and removed at any time, as before
   assert.ok((await HA.remove(rivera, cls, mine.id)).ok);
   assert.equal(await HA.isAide(pat, cls), false);
@@ -269,11 +269,11 @@ test('aides: access ends a year after joining; the list shows the end; Renew giv
 test('aides: one not at the class\'s school is suspended at startup, kept, shown with Remove; never renewed', async () => {
   // an aide from before this change, at another school (as any staff account could join then)
   const id = 'aidexschool1';
-  await qa.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at, expires_at) VALUES (?,?,?,'active',?,?,?,?)", id, cls.id, elmT.id, rivera.id, now(), now(), aideTermEnd(now()));
+  await q.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at, expires_at) VALUES (?,?,?,'active',?,?,?,?)", id, cls.id, elmT.id, rivera.id, now(), now(), aideTermEnd(now()));
   assert.equal(await HA.isAide(elmT, cls), false, 'no access even before the startup step');
   const n = await HA.suspendCrossSchool();
   assert.ok(n >= 1);
-  const r = await qa.get('SELECT * FROM homeroom_aides WHERE id=?', id);
+  const r = await q.get('SELECT * FROM homeroom_aides WHERE id=?', id);
   assert.equal(r.suspended, 'notAtSchool'); assert.ok(r.suspended_at); assert.equal(r.status, 'active', 'kept, not deleted');
   assert.equal(await HA.suspendCrossSchool(), 0, 'once');
   assert.equal((await HA.isAide(kim, cls)) || (await HA.isAide(far, cls)), true, 'staff of the school are untouched');
@@ -285,29 +285,29 @@ test('aides: one not at the class\'s school is suspended at startup, kept, shown
   // an aide who leaves the school: out at once, and suspended when the teacher tries to renew
   const lee = await staff(oak, 'Mr Lee');
   assert.ok((await HA.addStaff(rivera, cls, lee.id)).ok); assert.ok(await HA.isAide(lee, cls));
-  await qa.run("UPDATE school_members SET status='left' WHERE school_id=? AND user_id=?", oak.id, lee.id);
+  await q.run("UPDATE school_members SET status='left' WHERE school_id=? AND user_id=?", oak.id, lee.id);
   assert.equal(await HA.isAide(lee, cls), false);
-  const leeId = (await qa.get("SELECT id FROM homeroom_aides WHERE class_id=? AND user_id=?", cls.id, lee.id)).id;
+  const leeId = (await q.get("SELECT id FROM homeroom_aides WHERE class_id=? AND user_id=?", cls.id, lee.id)).id;
   const leeRow = (await as(rivera)(`${C(cls.id)}/aides`)).json.aides.find(a => a.id === leeId);
   assert.equal(leeRow.suspended, 'notAtSchool');
   assert.equal((await HA.renew(rivera, cls, leeRow.id)).code, 'aideSuspended');
-  assert.equal((await qa.get('SELECT suspended FROM homeroom_aides WHERE id=?', leeRow.id)).suspended, 'notAtSchool');
+  assert.equal((await q.get('SELECT suspended FROM homeroom_aides WHERE id=?', leeRow.id)).suspended, 'notAtSchool');
   // the teacher removes them
   assert.ok((await as(rivera)(`${C(cls.id)}/aides`, { body: { action: 'remove', id } })).json.ok);
   assert.ok((await HA.remove(rivera, cls, leeRow.id)).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_aides WHERE id IN (?,?)', id, leeRow.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_aides WHERE id IN (?,?)', id, leeRow.id)).n, 0);
 });
 
 test('aides: migration 0151 gives every active aide one year from when it runs', async () => {
   const m = MIGRATIONS.find(x => x[0] === '0151_homeroom_aides_expiry');
   assert.ok(m && typeof m[2] === 'function');
-  await qa.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at) VALUES ('aideold00001',?,?,'active',?,?,?)", cls.id, kim.id, rivera.id, now() - 400 * 86400e3, now() - 400 * 86400e3);
-  await qa.run("INSERT INTO homeroom_aides(id, class_id, status, invite_hash, invite_until, created_at) VALUES ('aideinv00001',?,'invited','x1',?,?)", cls.id, now() + 1000, now());
+  await q.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at) VALUES ('aideold00001',?,?,'active',?,?,?)", cls.id, kim.id, rivera.id, now() - 400 * 86400e3, now() - 400 * 86400e3);
+  await q.run("INSERT INTO homeroom_aides(id, class_id, status, invite_hash, invite_until, created_at) VALUES ('aideinv00001',?,'invited','x1',?,?)", cls.id, now() + 1000, now());
   const t0 = Date.now(); m[2](db);
-  const r = await qa.get("SELECT expires_at FROM homeroom_aides WHERE id='aideold00001'");
+  const r = await q.get("SELECT expires_at FROM homeroom_aides WHERE id='aideold00001'");
   assert.ok(r.expires_at >= aideTermEnd(t0) && r.expires_at <= aideTermEnd(Date.now()), 'now + 1 year, not joined + 1 year');
-  assert.equal((await qa.get("SELECT expires_at FROM homeroom_aides WHERE id='aideinv00001'")).expires_at, null, 'an open invite gets its year when taken');
-  await qa.run("DELETE FROM homeroom_aides WHERE id IN ('aideold00001','aideinv00001')");
+  assert.equal((await q.get("SELECT expires_at FROM homeroom_aides WHERE id='aideinv00001'")).expires_at, null, 'an open invite gets its year when taken');
+  await q.run("DELETE FROM homeroom_aides WHERE id IN ('aideold00001','aideinv00001')");
 });
 
 // ---------------------------------------------------------------- sub links
@@ -320,7 +320,7 @@ const subCookie = r => (r.setCookie.match(/hr_sub=[^;]*/) || [''])[0];
 
 test('sub links: the day window, at most 24 hours; only hashes are kept', async () => {
   const at = Date.UTC(2026, 10, 25, 15, 0);   // 10:00 in New York
-  await qa.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify({ ...S.settingsOf(oak), timeZone: 'America/New_York' }), oak.id);
+  await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify({ ...S.settingsOf(oak), timeZone: 'America/New_York' }), oak.id);
   const c = await S.getClass(cls.id);
   const w = await SB.windowFor(c, { day: 'today' }, at);
   assert.equal(w.start, at); assert.equal(w.end, Date.UTC(2026, 10, 26, 5, 0), 'local midnight');
@@ -332,10 +332,10 @@ test('sub links: the day window, at most 24 hours; only hashes are kept', async 
   assert.equal((await SB.windowFor(c, { day: 'next week' }, at)).code, 'badDay');
   assert.equal((await SB.createLink(rivera, c, { pin: '12' })).code, 'badPin');
   const { token } = await linkOf({ pin: '', note: 'Lunch at 11:40. Ben may need help logging in.' });
-  const row = await qa.get('SELECT * FROM homeroom_sub_links WHERE token_hash=?', sha(token));
+  const row = await q.get('SELECT * FROM homeroom_sub_links WHERE token_hash=?', sha(token));
   assert.ok(row, 'the token\'s SHA-256');
   assert.ok(!Object.values(row).some(v => String(v).includes(token)), 'the token itself is stored nowhere');
-  await qa.run('DELETE FROM homeroom_sub_links WHERE id=?', row.id);
+  await q.run('DELETE FROM homeroom_sub_links WHERE id=?', row.id);
 });
 
 test('sub links: first names only; Start, Next, +5, hands and the pass; everything else 403; logged', async () => {
@@ -364,7 +364,7 @@ test('sub links: first names only; Start, Next, +5, hands and the pass; everythi
   assert.ok((await sub('/api/sub/plan', { body: { action: 'more' } })).json.ok);
   assert.ok((await sub('/api/sub/plan', { body: { action: 'next' } })).json.ok);
   for (const a of ['finish', 'clear']) assert.equal((await sub('/api/sub/plan', { body: { action: a } })).status, 403, a);
-  await qa.run("INSERT INTO homeroom_live(class_id, user_id, hand, hand_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_id,user_id) DO UPDATE SET hand=excluded.hand, hand_at=excluded.hand_at", cls.id, cleo.id, 'bathroom', now(), now());
+  await q.run("INSERT INTO homeroom_live(class_id, user_id, hand, hand_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_id,user_id) DO UPDATE SET hand=excluded.hand, hand_at=excluded.hand_at", cls.id, cleo.id, 'bathroom', now(), now());
   const hands = (await sub('/api/sub/state')).json.hands;
   assert.deepEqual(hands.map(h => h.name), ['Cleo']);
   assert.ok((await sub('/api/sub/hands', { body: { action: 'pass', studentId: cleo.id } })).json.ok);
@@ -406,11 +406,11 @@ test('sub links: revoke, expiry, a link for tomorrow, a forged cookie', async ()
   assert.equal((await call('/api/sub/state', { cookie: `hr_sub=${token}` })).status, 403);
   assert.equal((await call('/api/sub/state', { cookie: `hr_sub=${token}.${'A'.repeat(43)}` })).status, 403);
   // expiry
-  await qa.run('UPDATE homeroom_sub_links SET ends_at=? WHERE id=?', now() - 1000, link.id);
+  await q.run('UPDATE homeroom_sub_links SET ends_at=? WHERE id=?', now() - 1000, link.id);
   assert.equal((await call('/api/sub/state', { cookie: ck })).status, 403);
   assert.equal((await call(`${C(cls.id)}/state`, { cookie: ck })).status, 404, 'an ended link is nobody');
   assert.equal((await call(`/sub/${token}`)).status, 410);
-  await qa.run('UPDATE homeroom_sub_links SET ends_at=? WHERE id=?', now() + 3600e3, link.id);
+  await q.run('UPDATE homeroom_sub_links SET ends_at=? WHERE id=?', now() + 3600e3, link.id);
   assert.equal((await call('/api/sub/state', { cookie: ck })).status, 200);
   // revoke
   assert.equal((await SB.revoke(other, cls, link.id)).code, 'notFound');
@@ -430,7 +430,7 @@ test('sub links: revoke, expiry, a link for tomorrow, a forged cookie', async ()
 
 test('sub links: a PIN (hashed with a salt) before the class opens; wrong PINs lock the link', async () => {
   const { token, link } = await linkOf({ pin: '4821' });
-  const row = await qa.get('SELECT pin_hash FROM homeroom_sub_links WHERE id=?', link.id);
+  const row = await q.get('SELECT pin_hash FROM homeroom_sub_links WHERE id=?', link.id);
   assert.ok(row.pin_hash && !row.pin_hash.includes('4821'));
   const pg = await call(`/sub/${token}`);
   assert.equal(pg.status, 200); assert.match(pg.text, /hr-subpin/); assert.ok(!subCookie(pg), 'no cookie before the PIN');
@@ -442,7 +442,7 @@ test('sub links: a PIN (hashed with a salt) before the class opens; wrong PINs l
   assert.equal((await call('/api/sub/state', { cookie: ck })).status, 200);
   // the open link's cookie is not this one's: a PIN link's proof differs
   for (let i = 0; i < SB.PIN_TRIES; i++) await call('/api/sub/open', { body: { token, pin: '0000' } });
-  assert.equal(SB.stateOf(await qa.get('SELECT * FROM homeroom_sub_links WHERE id=?', link.id)), 'locked');
+  assert.equal(SB.stateOf(await q.get('SELECT * FROM homeroom_sub_links WHERE id=?', link.id)), 'locked');
   assert.equal((await call('/api/sub/open', { body: { token, pin: '4821' } })).status, 410, 'locked: even the right PIN');
   assert.equal((await call('/api/sub/state', { cookie: ck })).status, 403);
   await SB.revoke(rivera, cls, link.id);
@@ -452,7 +452,7 @@ test('helpers and deletion: a class gone takes its aides, links and log', async 
   const c = (await S.createClass(boss, oak.id, { name: 'Room 9Z', teacherId: rivera.id })).class;
   assert.ok((await HA.invite(rivera, c, {})).ok);
   const l = await SB.createLink(rivera, c, { day: 'today' }); assert.ok(l.ok);
-  await SB.log(await qa.get('SELECT * FROM homeroom_sub_links WHERE id=?', l.link.id), 'open');
+  await SB.log(await q.get('SELECT * FROM homeroom_sub_links WHERE id=?', l.link.id), 'open');
   assert.ok((await S.deleteClass(boss, c.id)).ok);
-  for (const tb of ['homeroom_aides', 'homeroom_sub_links', 'homeroom_sub_log']) assert.equal((await qa.get(`SELECT COUNT(*) n FROM ${tb} WHERE class_id=?`, c.id)).n, 0, tb);
+  for (const tb of ['homeroom_aides', 'homeroom_sub_links', 'homeroom_sub_log']) assert.equal((await q.get(`SELECT COUNT(*) n FROM ${tb} WHERE class_id=?`, c.id)).n, 0, tb);
 });

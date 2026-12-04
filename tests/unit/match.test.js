@@ -3,7 +3,7 @@
 process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_REQUESTS = '0';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const friends = await import('../../server/services/friends.js');
 const chat = await import('../../server/services/chat.js');
@@ -17,7 +17,7 @@ const { createApp } = await import('../../server/app.js');
 let n = 0;
 const kid = async () => await auth.createUser({ username: `MtKid${++n}`, password: 'secret123' });
 const grownup = async () => { const u = await auth.createUser({ username: `MtMum${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(u); return await auth.getUser(u.id); };
-const link = async (g, c) => await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", (await F.familyOfOwner(g.id)).id, c.id, Date.now(), Date.now());
+const link = async (g, c) => await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", (await F.familyOfOwner(g.id)).id, c.id, Date.now(), Date.now());
 const befriend = async (a, b) => { await friends.addByCode(a, b.friend_code); await friends.accept(b, a.id); };
 async function cookieFor(userId) { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, userId); return c; }
 

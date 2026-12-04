@@ -13,7 +13,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createApp } = await import('../../server/app.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const C = await import('../../server/services/courses.js');
 const NQ = await import('../../server/services/number-quest-progress.js');
@@ -29,9 +29,9 @@ const allRight = step => Object.fromEntries(step.check.map(id => [id, C.item(id)
 
 // ------------------------------------------------------------------------------------------------- the grade
 test('migrations: pending-wins table and the grade declaration date exist', async () => {
-  const t = await qa.get("SELECT name FROM sqlite_master WHERE type='table' AND name='course_pending_wins'");
+  const t = await q.get("SELECT name FROM sqlite_master WHERE type='table' AND name='course_pending_wins'");
   assert.ok(t);
-  const cols = (await qa.all('PRAGMA table_info(nq_placement)')).map(r => r.name);
+  const cols = (await q.all('PRAGMA table_info(nq_placement)')).map(r => r.name);
   assert.ok(cols.includes('grade_declared_at'));
 });
 
@@ -60,23 +60,23 @@ test('the declared grade persists, and the current grade is derived from its dat
   const p = await P.placeAtBeginning(kid, 3);
   assert.equal(p.grade, 3); assert.equal(p.declaredGrade, 3);
   assert.ok(Math.abs(p.gradeDeclaredAt - now()) < 120e3, 'the declaration date is stored');
-  const row = await qa.get('SELECT grade, grade_declared_at FROM nq_placement WHERE user_id=?', kid.id);
+  const row = await q.get('SELECT grade, grade_declared_at FROM nq_placement WHERE user_id=?', kid.id);
   assert.equal(row.grade, 3);
   // Time passes (the stored date is moved back, as if the declaration were older): the derived grade
   // moves with it, while the stored declaration itself is untouched.
   const old = Date.UTC(2025, 7, 31);
-  await qa.run('UPDATE nq_placement SET grade_declared_at=? WHERE user_id=?', old, kid.id);
+  await q.run('UPDATE nq_placement SET grade_declared_at=? WHERE user_id=?', old, kid.id);
   const later = await P.getPlacement(kid);
   assert.equal(later.grade, P.deriveGrade(3, old));
   assert.ok(later.grade > 3, 'the derived grade advanced across the September 1 in between');
   assert.equal(later.declaredGrade, 3);
-  assert.equal((await qa.get('SELECT grade FROM nq_placement WHERE user_id=?', kid.id)).grade, 3, 'time never edits the stored grade');
+  assert.equal((await q.get('SELECT grade FROM nq_placement WHERE user_id=?', kid.id)).grade, 3, 'time never edits the stored grade');
 });
 
 test('a fresh declaration replaces the stored grade and resets the clock', async () => {
   const kid = await newKid();
   await P.placeAtBeginning(kid, 3);
-  await qa.run('UPDATE nq_placement SET grade_declared_at=? WHERE user_id=?', Date.UTC(2024, 7, 31), kid.id);
+  await q.run('UPDATE nq_placement SET grade_declared_at=? WHERE user_id=?', Date.UTC(2024, 7, 31), kid.id);
   assert.ok((await P.getPlacement(kid)).grade > 3);
   const p = await P.placeAtBeginning(kid, 5);
   assert.equal(p.declaredGrade, 5); assert.equal(p.grade, 5);
@@ -87,7 +87,7 @@ test('a grown-up override re-anchors the grade at its current value and resets t
   const kid = await newKid();
   await P.placeAtBeginning(kid, 3);
   const old = Date.UTC(2024, 7, 31);
-  await qa.run('UPDATE nq_placement SET grade_declared_at=? WHERE user_id=?', old, kid.id);
+  await q.run('UPDATE nq_placement SET grade_declared_at=? WHERE user_id=?', old, kid.id);
   const derivedBefore = (await P.getPlacement(kid)).grade;
   assert.equal(derivedBefore, P.deriveGrade(3, old));
   const p = await P.overrideStartNode(kid, 'explorer-2.1');
@@ -101,7 +101,7 @@ test('seeding: a run that names no grade re-seeds at the derived current grade',
   const kid = await newKid();
   await P.placeAtBeginning(kid, 2);
   const old = Date.UTC(2024, 7, 31);
-  await qa.run('UPDATE nq_placement SET grade_declared_at=? WHERE user_id=?', old, kid.id);
+  await q.run('UPDATE nq_placement SET grade_declared_at=? WHERE user_id=?', old, kid.id);
   const derived = P.deriveGrade(2, old);
   assert.equal((await P.startRun(kid, { grade: '' })).state.grade, derived);
   assert.equal((await P.startRun(kid, {})).state.grade, derived);
@@ -115,12 +115,12 @@ test('a guest stores no placement and no grade, however they play', async () => 
   assert.equal(p.startNode, 'explorer-1.1', 'the door still answers for this sitting');
   assert.equal(p.guest, true);
   assert.equal(await P.getPlacement(guest), null);
-  assert.equal(await qa.get('SELECT * FROM nq_placement WHERE user_id=?', guest.id), undefined);
+  assert.equal(await q.get('SELECT * FROM nq_placement WHERE user_id=?', guest.id), undefined);
   // A whole Sorting Game, answered all the way: a start point is named, and still nothing is stored.
   const run = await P.startRun(guest, { grade: 4 });
   let result = null;
   for (let i = 0; i < 30 && !result; i++) {
-    const row = await qa.get('SELECT current_item FROM nq_sort_runs WHERE id=? AND user_id=?', run.runId, guest.id);
+    const row = await q.get('SELECT current_item FROM nq_sort_runs WHERE id=? AND user_id=?', run.runId, guest.id);
     const c = JSON.parse(row.current_item);
     const full = generateItem(TEMPLATES.find(x => x.id === c.templateId), c.itemSeed);
     const answer = full.responseType === 'pick' ? { choice: full.answerIndex } : { value: String(full.answer) };
@@ -129,7 +129,7 @@ test('a guest stores no placement and no grade, however they play', async () => 
   }
   assert.ok(result && result.startNode, 'the game still places the guest for the sitting');
   assert.equal(await P.getPlacement(guest), null);
-  assert.equal(await qa.get('SELECT * FROM nq_placement WHERE user_id=?', guest.id), undefined);
+  assert.equal(await q.get('SELECT * FROM nq_placement WHERE user_id=?', guest.id), undefined);
 });
 
 test('a guest test-out pass is applauded, never recorded', async () => {
@@ -137,7 +137,7 @@ test('a guest test-out pass is applauded, never recorded', async () => {
   const run = await P.startRun(guest, { kind: 'testout', unit: 1 });
   let result = null;
   for (let i = 0; i < 5; i++) {
-    const row = await qa.get('SELECT current_item FROM nq_sort_runs WHERE id=? AND user_id=?', run.runId, guest.id);
+    const row = await q.get('SELECT current_item FROM nq_sort_runs WHERE id=? AND user_id=?', run.runId, guest.id);
     const c = JSON.parse(row.current_item);
     const full = generateItem(TEMPLATES.find(x => x.id === c.templateId), c.itemSeed);
     const answer = full.responseType === 'pick' ? { choice: full.answerIndex } : { value: String(full.answer) };
@@ -147,7 +147,7 @@ test('a guest test-out pass is applauded, never recorded', async () => {
   assert.equal(result.passed, true);
   assert.equal(result.marks.awarded, false);
   assert.deepEqual(await P.testedOutUnits(guest), []);
-  assert.equal(await qa.get('SELECT * FROM nq_testout WHERE user_id=?', guest.id), undefined);
+  assert.equal(await q.get('SELECT * FROM nq_testout WHERE user_id=?', guest.id), undefined);
 });
 
 test('the Number Quest layer itself pays a guest nothing: no marks, no activity, no laps', async () => {
@@ -156,8 +156,8 @@ test('the Number Quest layer itself pays a guest nothing: no marks, no activity,
   assert.equal(await NQ.recordActivity(guest, NQ_COURSE, 'check:explorer-1.1'), false);
   assert.equal((await NQ.completeLap(guest, NQ_COURSE, 'explorer', 1, 1)).recorded, false);
   assert.equal(await NQ.totalMarks(guest, NQ_COURSE), 0);
-  assert.equal(await qa.get('SELECT * FROM nq_xp_events WHERE user_id=?', guest.id), undefined);
-  assert.equal(await qa.get('SELECT * FROM nq_laps WHERE user_id=?', guest.id), undefined);
+  assert.equal(await q.get('SELECT * FROM nq_xp_events WHERE user_id=?', guest.id), undefined);
+  assert.equal(await q.get('SELECT * FROM nq_laps WHERE user_id=?', guest.id), undefined);
 });
 
 // ------------------------------------------------------------------------------------------------- guests: completion over HTTP
@@ -187,13 +187,13 @@ test('a guest win is refused with the sign-in prompt, then honoured in full on s
   const intro = await post('/api/courses/number-quest/explorer-0.1/check', cookie, { answers: allRight(step01) });
   assert.equal(intro.status, 200); assert.equal(intro.json.passed, true);
   assert.ok(intro.json.needAccount && String(intro.json.needAccount.signup).startsWith('/signup'), 'the prompt rides the completion moment');
-  assert.equal(await qa.get('SELECT * FROM course_progress WHERE user_id=? AND course=?', guest.id, 'number-quest'), undefined, 'nothing is recorded');
+  assert.equal(await q.get('SELECT * FROM course_progress WHERE user_id=? AND course=?', guest.id, 'number-quest'), undefined, 'nothing is recorded');
   assert.equal((await C.stateOf(guest, NQ_COURSE, 'explorer-1.1')).open, true, 'the kept fact opens the next step for the sitting');
   // Step 1.1's check, passed: the sitting flows on (a play link comes back), still nothing recorded.
   const chk = await post('/api/courses/number-quest/explorer-1.1/check', cookie, { answers: allRight(step11) });
   assert.equal(chk.status, 200); assert.equal(chk.json.passed, true);
   assert.ok(chk.json.play && chk.json.play.includes('/play/'), 'the module still opens for the sitting');
-  assert.equal(await qa.get('SELECT * FROM course_progress WHERE user_id=? AND course=?', guest.id, 'number-quest'), undefined);
+  assert.equal(await q.get('SELECT * FROM course_progress WHERE user_id=? AND course=?', guest.id, 'number-quest'), undefined);
   assert.equal((await C.pendingFacts(guest, NQ_COURSE, step11)).check, true);
   // The module opens for the guest (the /play gate reads the pending fact), and entering it is a fact too.
   assert.equal((await C.playable(guest, NQ_COURSE, 'explorer-1.1', step11.game.slug)).key, 'explorer-1.1');
@@ -203,7 +203,7 @@ test('a guest win is refused with the sign-in prompt, then honoured in full on s
   assert.equal(win.status, 403);
   assert.equal(win.json.needAccount, true); assert.equal(win.json.pendingWin, true);
   assert.ok(String(win.json.signup).startsWith('/signup'));
-  assert.equal(await qa.get('SELECT * FROM course_progress WHERE user_id=? AND course=? AND (checked_at IS NOT NULL OR completed_at IS NOT NULL)', guest.id, 'number-quest'), undefined, 'the win recorded no progress');
+  assert.equal(await q.get('SELECT * FROM course_progress WHERE user_id=? AND course=? AND (checked_at IS NOT NULL OR completed_at IS NOT NULL)', guest.id, 'number-quest'), undefined, 'the win recorded no progress');
   assert.equal(await NQ.totalMarks(guest, NQ_COURSE), 0);
   assert.equal((await C.pendingFacts(guest, NQ_COURSE, step11)).win, true);
   assert.deepEqual(await C.applyPendingWins(guest), [], 'a guest’s own facts are never applied to a guest');
@@ -221,7 +221,7 @@ test('a guest win is refused with the sign-in prompt, then honoured in full on s
   assert.equal((await C.stateOf(kid, NQ_COURSE, 'explorer-0.1')).complete, true, 'the intro’s kept check is honoured too: it was a finished step');
   // Two checks (0.1 and 1.1) and one mission (1.1): the whole sitting’s earnings land at sign-in.
   assert.equal(await NQ.totalMarks(kid, NQ_COURSE), 2 * NQ.MARKS.check + NQ.MARKS.mission);
-  assert.deepEqual(await qa.all('SELECT * FROM course_pending_wins WHERE user_id=?', kid.id), []);
+  assert.deepEqual(await q.all('SELECT * FROM course_pending_wins WHERE user_id=?', kid.id), []);
 });
 
 test('a guest who signs in to an existing account hands the win over at login', async () => {
@@ -232,8 +232,8 @@ test('a guest who signs in to an existing account hands the win over at login', 
   const kid = await newKid();
   const li = await post('/api/auth/login', await cookieFor(guest.id), { username: kid.username, password: 'correct-horse-12' });
   assert.equal(li.status, 200); assert.equal(li.json.user.id, kid.id);
-  assert.deepEqual(await qa.all('SELECT * FROM course_pending_wins WHERE user_id=?', guest.id), [], 'nothing is stranded on the guest');
-  assert.equal((await qa.all('SELECT * FROM course_pending_wins WHERE user_id=?', kid.id)).length, 3, 'the facts moved to the account');
+  assert.deepEqual(await q.all('SELECT * FROM course_pending_wins WHERE user_id=?', guest.id), [], 'nothing is stranded on the guest');
+  assert.equal((await q.all('SELECT * FROM course_pending_wins WHERE user_id=?', kid.id)).length, 3, 'the facts moved to the account');
   const page1 = await get('/courses/number-quest', sessionCookieOf(li.setCookies));
   assert.equal(page1.status, 200);
   assert.equal((await C.stateOf(kid, NQ_COURSE, 'explorer-1.1')).complete, true);
@@ -253,7 +253,7 @@ test('the gate is platform-wide: a CS Quest guest win is refused the same way', 
   await C.markPlayed(guest, CSQ_COURSE, step);
   const win = await post('/api/courses/cs-quest/1b-1.1/complete', cookie, {});
   assert.equal(win.status, 403); assert.equal(win.json.needAccount, true);
-  assert.equal(await qa.get('SELECT * FROM course_progress WHERE user_id=? AND course=? AND (checked_at IS NOT NULL OR completed_at IS NOT NULL)', guest.id, 'cs-quest'), undefined, 'no CS Quest progress was recorded either');
+  assert.equal(await q.get('SELECT * FROM course_progress WHERE user_id=? AND course=? AND (checked_at IS NOT NULL OR completed_at IS NOT NULL)', guest.id, 'cs-quest'), undefined, 'no CS Quest progress was recorded either');
 });
 
 test('signed-in flows are unchanged: check, play, win — recorded, completed, awarded', async () => {
@@ -274,5 +274,5 @@ test('signed-in flows are unchanged: check, play, win — recorded, completed, a
   assert.equal(win.status, 200); assert.deepEqual({ ok: win.json.ok, complete: win.json.complete }, { ok: true, complete: true });
   assert.equal((await C.stateOf(kid, NQ_COURSE, 'explorer-1.1')).complete, true);
   assert.equal(await NQ.totalMarks(kid, NQ_COURSE), 2 * NQ.MARKS.check + NQ.MARKS.mission);
-  assert.deepEqual(await qa.all('SELECT * FROM course_pending_wins WHERE user_id=?', kid.id), [], 'an account never needs pending facts');
+  assert.deepEqual(await q.all('SELECT * FROM course_pending_wins WHERE user_id=?', kid.id), [], 'an account never needs pending facts');
 });

@@ -16,7 +16,7 @@ const { createUser, startSession } = await import('../../server/auth.js');
 const F = await import('../../server/services/figures.js');
 // Oomba on a worksheet is the site's one companion chat: its AI stand-in (tests/unit/_companion-standin.js).
 const SI = await import('./_companion-standin.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { pngText } = await import('../../public/js/figures-export.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
@@ -143,7 +143,7 @@ test('downloads: the SVG has the notice as metadata; the PNG has it in a tEXt ch
 });
 
 test('on a phone: add a figure to a new worksheet, see it in the builder with its print preview, and print', { skip }, async () => {
-  const before = (await qa.get("SELECT COUNT(*) n FROM question_sets WHERE owner_id=?", boss.id)).n;
+  const before = (await q.get("SELECT COUNT(*) n FROM question_sets WHERE owner_id=?", boss.id)).n;
   const { ctx, page, errors } = await open('/figures/triangle', PHONE());
   await page.waitForSelector('#fg-figure svg');
   await noSideScroll(page);
@@ -153,7 +153,7 @@ test('on a phone: add a figure to a new worksheet, see it in the builder with it
   await page.click('.fg-addmenu summary');
   await page.click('[data-act="addnew"]');
   await page.waitForSelector('#fg-added:not([hidden])');
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM question_sets WHERE owner_id=?", boss.id)).n, before + 1);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM question_sets WHERE owner_id=?", boss.id)).n, before + 1);
   await page.click('#fg-added a');
   await page.waitForSelector('.fg-item');
   await noSideScroll(page);

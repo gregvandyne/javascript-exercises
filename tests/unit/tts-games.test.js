@@ -1,7 +1,7 @@
 // AI voices for a game the admin switched on (server/services/tts-games.js, routes/tts.js): the switch (admin only,
 // audited, refused for a student's game), the play page's token, and the text rule: only the game's own words from its
 // published version (numbers may differ, a line joined from a few of its strings), never anything else.
-import { reset, call, config, q, auth, games, publish, official, teacher, mia, kid, boss, qa } from './_live.js';
+import { reset, call, config, auth, games, publish, official, teacher, mia, kid, boss, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { TTS_ALL_LOCALES } = await import('../../server/config.js');
@@ -36,7 +36,7 @@ async function on(locales = ['en']) {
   await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: locales.includes(l) }])) });
 }
 const off = () => { config.ttsEnabled = false; config.ttsProvider = 'openai'; config.ttsBuiltGames = true; };
-test.beforeEach(async () => { reset(); usage._resetQuota(); await qa.run('DELETE FROM tts_cache'); await qa.run("DELETE FROM settings WHERE key='tts.games'"); TG._clear(); });
+test.beforeEach(async () => { reset(); usage._resetQuota(); await q.run('DELETE FROM tts_cache'); await q.run("DELETE FROM settings WHERE key='tts.games'"); TG._clear(); });
 test.afterEach(() => off());
 const sw = (user, game, onOff) => call('/api/admin/tts/games', { method: 'POST', user, body: { game, on: onOff } });
 const say = (user, body) => call('/api/tts', { method: 'POST', body, user });
@@ -53,7 +53,7 @@ test('the switch: admin only (404 for anyone else), audited, by slug, id or link
   assert.equal(off1.status, 400); assert.match(off1.json.error, /already has AI voices/);
   const r = await sw(boss, 'https://oomba.ai/es/g/haberle-quiz?x=1', true);
   assert.equal(r.status, 200, r.text); assert.equal(r.json.game.id, teacherGame.id); assert.equal(r.json.game.on, true);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.tts.game.on' AND target=? AND actor_id=?", teacherGame.id, boss.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.tts.game.on' AND target=? AND actor_id=?", teacherGame.id, boss.id));
   assert.equal((await TG.findGame('/play/haberle-quiz')).id, teacherGame.id);
   assert.equal((await TG.findGame(teacherGame.id)).id, teacherGame.id);
   assert.equal((await sw(boss, 'no-such-game', true)).status, 404);
@@ -63,22 +63,22 @@ test('the switch: admin only (404 for anyone else), audited, by slug, id or link
     const x = await sw(boss, g.slug, true);
     assert.equal(x.status, 200, x.text); assert.equal(x.json.game.student, true); assert.equal(x.json.game.stale, false);
     assert.equal((await TG.switched())[g.id].version, (await games.getGame(g.id)).published_version_id);
-    assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.tts.game.on' AND target=? AND details LIKE '%student%'", g.id));
+    assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.tts.game.on' AND target=? AND details LIKE '%student%'", g.id));
     assert.equal((await sw(boss, g.slug, false)).status, 200);
   }
   // A student's game that was never published can't be switched on: there is no version to pin.
   const pv = kidGame.published_version_id;
-  await qa.run('UPDATE games SET published_version_id=NULL WHERE id=?', kidGame.id);
+  await q.run('UPDATE games SET published_version_id=NULL WHERE id=?', kidGame.id);
   const np = await sw(boss, kidGame.slug, true);
   assert.equal(np.status, 400); assert.match(np.json.error, /publish it first/);
-  await qa.run('UPDATE games SET published_version_id=? WHERE id=?', pv, kidGame.id);
+  await q.run('UPDATE games SET published_version_id=? WHERE id=?', pv, kidGame.id);
   // The list and switching off.
   assert.deepEqual((await call('/api/admin/tts/games', { user: boss })).json.games.map(x => x.slug), ['haberle-quiz']);
   const page = await call('/admin/voices', { user: boss });
   assert.match(page.text, /id="tv-games-list"/); assert.match(page.text, /data-tg-off="/);
   assert.equal((await sw(boss, teacherGame.id, false)).status, 200);
   assert.equal(await TG.isOn(teacherGame.id), false);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.tts.game.off' AND target=?", teacherGame.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.tts.game.off' AND target=?", teacherGame.id));
   assert.equal((await call('/api/admin/tts/games', { user: boss })).json.games.length, 0);
   assert.equal((await call('/api/admin/tts/games', { method: 'POST', user: boss, body: { game: 'haberle-quiz' } })).status, 400);
 });
@@ -108,13 +108,13 @@ test('play data: only once switched on, published and not hidden; never for a st
   const page = await call('/play/haberle-quiz', { user: mia });
   assert.match(page.text, /id="p-voices"/);
   // Hidden or unpublished since: off.
-  await qa.run("UPDATE games SET hidden_reason='test' WHERE id=?", teacherGame.id);
+  await q.run("UPDATE games SET hidden_reason='test' WHERE id=?", teacherGame.id);
   assert.equal(await R.playData(mia, await games.getGame(teacherGame.id)), null);
-  await qa.run("UPDATE games SET hidden_reason='', status='draft' WHERE id=?", teacherGame.id);
+  await q.run("UPDATE games SET hidden_reason='', status='draft' WHERE id=?", teacherGame.id);
   assert.equal(await R.playData(mia, await games.getGame(teacherGame.id)), null);
-  await qa.run("UPDATE games SET status='published' WHERE id=?", teacherGame.id);
+  await q.run("UPDATE games SET status='published' WHERE id=?", teacherGame.id);
   // A student's game in the setting without a pinned version (or forced in by hand): off.
-  await qa.run('UPDATE settings SET value=? WHERE key=?', JSON.stringify({ [teacherGame.id]: { by: boss.id, at: 1 }, [kidGame.id]: { by: boss.id, at: 1 } }), 'tts.games');
+  await q.run('UPDATE settings SET value=? WHERE key=?', JSON.stringify({ [teacherGame.id]: { by: boss.id, at: 1 }, [kidGame.id]: { by: boss.id, at: 1 } }), 'tts.games');
   assert.equal(await R.playData(mia, kidGame), null);
   assert.equal(await TG.allowed(kidGame), false);
   // Switched on by the admin: on for that published version only.
@@ -123,12 +123,12 @@ test('play data: only once switched on, published and not hidden; never for a st
   assert.ok((await R.playData(mia, await games.getGame(kidGame.id))).tok);
   // The student publishes a new version: paused (stale) until the admin switches it on again.
   const was = (await games.getGame(kidGame.id)).published_version_id;
-  await qa.run('UPDATE games SET published_version_id=? WHERE id=?', was + '-new', kidGame.id);
+  await q.run('UPDATE games SET published_version_id=? WHERE id=?', was + '-new', kidGame.id);
   assert.equal(await TG.stale(await games.getGame(kidGame.id)), true);
   assert.equal(await TG.allowed(await games.getGame(kidGame.id)), false);
   assert.equal(await R.playData(mia, await games.getGame(kidGame.id)), null);
   assert.match((await call('/g/kid-quiz', { user: boss })).text, /id="admin-voices-stale"/);
-  await qa.run('UPDATE games SET published_version_id=? WHERE id=?', was, kidGame.id);
+  await q.run('UPDATE games SET published_version_id=? WHERE id=?', was, kidGame.id);
   await TG.set(boss, kidGame, false);
 });
 
@@ -160,12 +160,12 @@ test('text: the game\'s own words (numbers may differ, joined strings), anything
   await no('you shit');
   // A new published version: its own words at once, and the old ones are gone.
   const v = await games.addVersion(teacherGame.id, '<p>Brand new words here.</p>', { createdBy: teacher.id, safetyStatus: 'pass' });
-  await qa.run('UPDATE games SET published_version_id=? WHERE id=?', v.id, teacherGame.id);
+  await q.run('UPDATE games SET published_version_id=? WHERE id=?', v.id, teacherGame.id);
   await ok('Brand new words here.');
   await no('Welcome to the planet quiz!');
   // A draft (current, not published) is never the source.
   const d = await games.addVersion(teacherGame.id, '<p>Draft only words.</p>', { createdBy: teacher.id });
-  await qa.run('UPDATE games SET current_version_id=? WHERE id=?', d.id, teacherGame.id);
+  await q.run('UPDATE games SET current_version_id=? WHERE id=?', d.id, teacherGame.id);
   await no('Draft only words.');
   // Switched off: the token stops working.
   await TG.set(boss, await games.getGame(teacherGame.id), false);

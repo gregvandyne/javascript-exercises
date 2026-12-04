@@ -23,7 +23,7 @@
 //     waiting. A quota of zero (billing not enabled on the key's Google project) falls back at once ('notset'), is
 //     logged at most once an hour, and raises one admin alert a day. A call that made no picture is never counted.
 import { spawn } from 'node:child_process';
-import { uid, now, today, audit, setting, qa } from '../db.js';
+import { uid, now, today, audit, setting, q } from '../db.js';
 import { config } from '../config.js';
 import { getUser } from '../auth.js';
 import * as aiBudget from './ai-budget.js';
@@ -53,13 +53,13 @@ export async function active() {
 }
 const dayKey = () => `${today()}:draw`;
 export const capOf = async u => ((await SB.planHolder(u)) ? config.storybookPicturesPlanPerDay : config.storybookPicturesFreePerDay);
-export const usedToday = async u => ((await qa.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, dayKey())) || {}).n || 0;
+export const usedToday = async u => ((await q.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, dayKey())) || {}).n || 0;
 // The platform admin (unlimitedAi) is never counted: always the whole day's pictures left.
 export const left = async u => (!(await SB.canMake(u)) ? 0 : S.unlimitedAi(u) ? Math.max(1, await capOf(u)) : Math.max(0, (await capOf(u)) - (await usedToday(u))));
 
 // ---------------------------------------------------------------- fingerprints
 const lower = s => String(s || '').toLowerCase();
-const sheetRow = async (bookId, name) => (await qa.get('SELECT * FROM made_book_draws WHERE book_id=? AND target=?', bookId, `cast:${lower(name)}`)) || null;
+const sheetRow = async (bookId, name) => (await q.get('SELECT * FROM made_book_draws WHERE book_id=? AND target=?', bookId, `cast:${lower(name)}`)) || null;
 /** What a character sheet is drawn from: its name, what it is and its look (the art-pack sprite is not drawn from). A
  *  character from before "what" (24 Nov 2026) keeps its old fingerprint, so its sheet is not painted again by itself. */
 export const castHash = c => (c.what ? JSON.stringify(['v2', c.name, c.what, c.look || '']) : JSON.stringify([c.name, c.look || '', c.art]));
@@ -78,7 +78,7 @@ export async function pageHash(bookId, b, p) {
 const targets = b => [...b.cast.map(c => `cast:${lower(c.name)}`), ...b.pages.filter(p => p.pic && !p.upload).map(p => `page:${p.id}`)];
 async function upsertQueued(row, target, note = '') {
   const t = now();
-  return (await qa.run(`INSERT INTO made_book_draws(id, book_id, owner_id, target, state, note, created_at, updated_at) VALUES (?,?,?,?, 'queued', ?, ?, ?)
+  return (await q.run(`INSERT INTO made_book_draws(id, book_id, owner_id, target, state, note, created_at, updated_at) VALUES (?,?,?,?, 'queued', ?, ?, ?)
     ON CONFLICT(book_id, target) DO UPDATE SET state='queued', reason='', note=excluded.note, attempts=0, not_before=NULL, wait_since=NULL, updated_at=excluded.updated_at
     WHERE made_book_draws.state NOT IN ('queued', 'drawing')`, uid(12), row.id, row.owner_id, target, note, t, t)).changes === 1;
 }
@@ -90,18 +90,18 @@ const AGAIN = new Set(['nokey', 'resting', 'limit', 'error', 'busy', 'notset']);
  */
 export async function queueBook(row, b = SB.bookOf(row)) {
   const keep = new Set(targets(b));
-  for (const d of await qa.all('SELECT id, target, pic_id FROM made_book_draws WHERE book_id=?', row.id)) {
+  for (const d of await q.all('SELECT id, target, pic_id FROM made_book_draws WHERE book_id=?', row.id)) {
     if (keep.has(d.target)) continue;
     // a page with the teacher's own picture keeps its drawn one (they may go back to it); a removed page or character goes
     const pid = d.target.startsWith('page:') ? d.target.slice(5) : null;
     if (pid && b.pages.some(p => p.id === pid)) continue;
-    await qa.run('DELETE FROM made_book_draws WHERE id=?', d.id);
-    if (d.pic_id) await qa.run("DELETE FROM made_book_pics WHERE id=? AND kind!='upload'", d.pic_id);
+    await q.run('DELETE FROM made_book_draws WHERE id=?', d.id);
+    if (d.pic_id) await q.run("DELETE FROM made_book_pics WHERE id=? AND kind!='upload'", d.pic_id);
   }
   // The teacher's Pictures choice: only "Oomba paints them" ever paints (or spends) a picture.
   if (SB.picturesOf(SB.setupOf(row)) !== 'ai' || !(await active()).on) return 0;
   let n = 0;
-  const due = async (target, hash) => { const d = await qa.get('SELECT state, reason, hash, pic_id FROM made_book_draws WHERE book_id=? AND target=?', row.id, target); return !d || (d.state !== 'queued' && d.state !== 'drawing' && (d.hash !== hash || (d.state === 'fallback' && !d.pic_id && AGAIN.has(d.reason)))); };
+  const due = async (target, hash) => { const d = await q.get('SELECT state, reason, hash, pic_id FROM made_book_draws WHERE book_id=? AND target=?', row.id, target); return !d || (d.state !== 'queued' && d.state !== 'drawing' && (d.hash !== hash || (d.state === 'fallback' && !d.pic_id && AGAIN.has(d.reason)))); };
   for (const c of b.cast) if ((await due(`cast:${lower(c.name)}`, castHash(c))) && (await upsertQueued(row, `cast:${lower(c.name)}`))) n++;
   for (const p of b.pages) if (p.pic && !p.upload && (await due(`page:${p.id}`, await pageHash(row.id, b, p))) && (await upsertQueued(row, `page:${p.id}`))) n++;
   if (n) setImmediate(kick);
@@ -118,7 +118,7 @@ export async function retryHeld(u, row, b = SB.bookOf(row)) {
     b.pages.filter(p => p.pic && !p.upload).map(async p => [`page:${p.id}`, await pageHash(row.id, b, p)])
   ))]);
   let n = 0;
-  for (const d of await qa.all("SELECT target, reason, hash, pic_id FROM made_book_draws WHERE book_id=? AND state='fallback'", row.id)) {
+  for (const d of await q.all("SELECT target, reason, hash, pic_id FROM made_book_draws WHERE book_id=? AND state='fallback'", row.id)) {
     if (d.reason !== 'limit' || !want.has(d.target)) continue;
     if (d.pic_id && d.hash === want.get(d.target)) continue;
     if (await upsertQueued(row, d.target)) n++;
@@ -151,7 +151,7 @@ export async function redraw(u, bookId, target, note = '') {
 /** The pictures of a book that show the art-pack drawing because painting fell back (or never ran: a book made while
  *  the picture model was off): character sheets first, then pages. -> [target] */
 export async function fallbacks(row, b = SB.bookOf(row)) {
-  const rows = new Map((await qa.all('SELECT target, state, pic_id FROM made_book_draws WHERE book_id=?', row.id)).map(d => [d.target, d]));
+  const rows = new Map((await q.all('SELECT target, state, pic_id FROM made_book_draws WHERE book_id=?', row.id)).map(d => [d.target, d]));
   return targets(b).filter(tg => { const d = rows.get(tg); return !d || (d.state === 'fallback' && !d.pic_id); });
 }
 /**
@@ -178,14 +178,14 @@ export async function repaint(u, bookId, { all = false } = {}) {
 
 // ---------------------------------------------------------------- what the editor and the reader see
 /** The kept picture of a page (a made_book_pics id), or null. */
-export const drawnPic = async (bookId, pageId) => ((await qa.get("SELECT pic_id FROM made_book_draws WHERE book_id=? AND target=? AND pic_id IS NOT NULL", bookId, `page:${pageId}`)) || {}).pic_id || null;
+export const drawnPic = async (bookId, pageId) => ((await q.get("SELECT pic_id FROM made_book_draws WHERE book_id=? AND target=? AND pic_id IS NOT NULL", bookId, `page:${pageId}`)) || {}).pic_id || null;
 /** Oomba is still painting this page's picture: it is queued or drawing and has no earlier painted picture to show
  *  meanwhile. The editor, the reader, the print copy and the book's card then show the painting placeholder, never the
  *  art-pack drawing (docs/decisions.md "Book pictures: a painting placeholder, never the art pack while painting"). */
-export const painting = async (bookId, pageId) => !!(await qa.get("SELECT 1 FROM made_book_draws WHERE book_id=? AND target=? AND state IN ('queued','drawing') AND pic_id IS NULL", bookId, `page:${pageId}`));
+export const painting = async (bookId, pageId) => !!(await q.get("SELECT 1 FROM made_book_draws WHERE book_id=? AND target=? AND state IN ('queued','drawing') AND pic_id IS NULL", bookId, `page:${pageId}`));
 /** How a book's painting is going (its card's "Painting pictures"): { busy, total, done } over sheets and pages. */
 export async function progressOf(bookId) {
-  const r = (await qa.get("SELECT COUNT(*) total, SUM(state IN ('queued','drawing')) busy, SUM(state IN ('done','fallback')) done FROM made_book_draws WHERE book_id=?", bookId)) || {};
+  const r = (await q.get("SELECT COUNT(*) total, SUM(state IN ('queued','drawing')) busy, SUM(state IN ('done','fallback')) done FROM made_book_draws WHERE book_id=?", bookId)) || {};
   return { total: r.total || 0, busy: r.busy || 0, done: r.done || 0 };
 }
 /** The book's pictures for the editor (reason 'own' | 'none': the teacher's Pictures choice): { on, reason, left, cap, pages: { id: { state, reason, pic, stale } },
@@ -193,7 +193,7 @@ export async function progressOf(bookId) {
 export async function stateOf(u, row, b = SB.bookOf(row)) {
   const choice = SB.picturesOf(SB.setupOf(row));
   const st = choice === 'ai' ? await active() : { on: false, reason: choice }, cap = await capOf(u), l = await left(u);
-  const rows = new Map((await qa.all('SELECT * FROM made_book_draws WHERE book_id=?', row.id)).map(d => [d.target, d]));
+  const rows = new Map((await q.all('SELECT * FROM made_book_draws WHERE book_id=?', row.id)).map(d => [d.target, d]));
   // a picture waiting in the queue while Google asked us to wait says so ('google': "Waiting for Google")
   const waiting = now() < pace.until;
   const one = (d, hash) => (d ? { state: d.state, reason: d.state === 'queued' && waiting ? 'google' : d.reason || '', pic: d.pic_id || null, stale: !!(d.pic_id && d.hash && d.hash !== hash && d.state !== 'queued' && d.state !== 'drawing'), note: !!d.note, asked: !!d.prompt } : null);
@@ -211,7 +211,7 @@ export async function stateOf(u, row, b = SB.bookOf(row)) {
 export async function promptOf(u, bookId, target) {
   const row = await SB.ownBook(u, bookId); if (!row) return null;
   const m = /^(page|cast):(.{1,40})$/.exec(String(target || '')); if (!m) return null;
-  const d = await qa.get('SELECT prompt FROM made_book_draws WHERE book_id=? AND target=?', row.id, m[1] === 'cast' ? `cast:${lower(m[2])}` : target);
+  const d = await q.get('SELECT prompt FROM made_book_draws WHERE book_id=? AND target=?', row.id, m[1] === 'cast' ? `cast:${lower(m[2])}` : target);
   return d && d.prompt ? d.prompt : null;
 }
 
@@ -221,7 +221,7 @@ const waiters = [];
 /** Claim the next picture: character sheets first; a page only once its book's sheets are drawn. Synchronous. */
 async function claim() {
   const t = now();
-  return (await qa.get(`UPDATE made_book_draws SET state='drawing', attempts=attempts+1, updated_at=? WHERE id=(
+  return (await q.get(`UPDATE made_book_draws SET state='drawing', attempts=attempts+1, updated_at=? WHERE id=(
       SELECT d.id FROM made_book_draws d WHERE d.state='queued' AND (d.not_before IS NULL OR d.not_before<=?) AND (d.target LIKE 'cast:%' OR NOT EXISTS (
         SELECT 1 FROM made_book_draws c WHERE c.book_id=d.book_id AND c.target LIKE 'cast:%' AND c.state IN ('queued','drawing')))
       ORDER BY (d.target LIKE 'cast:%') DESC, d.updated_at LIMIT 1) AND state='queued' RETURNING *`, t, t)) || null;
@@ -229,7 +229,7 @@ async function claim() {
 /** Pictures that were drawing when the server stopped go back in the queue (once, at the first kick). */
 export async function recover() {
   recovered = true;
-  await qa.run("UPDATE made_book_draws SET state='queued', updated_at=? WHERE state='drawing'", now());
+  await q.run("UPDATE made_book_draws SET state='queued', updated_at=? WHERE state='drawing'", now());
 }
 
 // ---------------------------------------------------------------- pacing: Google's rate limits, process-wide
@@ -295,7 +295,7 @@ export async function kick() {
     drawJob(job).catch(async e => { log('warn', 'storybook picture failed', { book: job.book_id, kind: e && e.name }); await end(job, 'fallback', 'error'); })
       .finally(async () => { running--; await kick(); if (!running) waiters.splice(0).forEach(r => r()); });
   }
-  const next = ((await qa.get("SELECT MIN(not_before) t FROM made_book_draws WHERE state='queued' AND not_before>?", t)) || {}).t;
+  const next = ((await q.get("SELECT MIN(not_before) t FROM made_book_draws WHERE state='queued' AND not_before>?", t)) || {}).t;
   if (next) wakeAt(Math.max(next, pace.until));
 }
 /** Resolves once nothing is drawing (tests and the screenshots). */
@@ -304,13 +304,13 @@ export const settle = () => new Promise(r => { if (!running) r(); else waiters.p
 async function end(job, state, reason = '', extra = {}) {
   const sets = ['state=?', 'reason=?', 'updated_at=?', 'not_before=NULL', 'wait_since=NULL'], vals = [state, reason, now()];
   for (const [k, v] of Object.entries(extra)) { sets.push(`${k}=?`); vals.push(v); }
-  await qa.run(`UPDATE made_book_draws SET ${sets.join(', ')} WHERE id=? AND state='drawing'`, ...vals, job.id);
+  await q.run(`UPDATE made_book_draws SET ${sets.join(', ')} WHERE id=? AND state='drawing'`, ...vals, job.id);
 }
-const giveBack = async u => await qa.run('UPDATE made_book_ai_days SET n=MAX(0, n-1) WHERE user_id=? AND day=?', u.id, dayKey());
+const giveBack = async u => await q.run('UPDATE made_book_ai_days SET n=MAX(0, n-1) WHERE user_id=? AND day=?', u.id, dayKey());
 
 async function drawJob(job) {
-  const row = await qa.get('SELECT * FROM made_books WHERE id=?', job.book_id);
-  if (!row) { await qa.run('DELETE FROM made_book_draws WHERE id=?', job.id); return; }
+  const row = await q.get('SELECT * FROM made_books WHERE id=?', job.book_id);
+  if (!row) { await q.run('DELETE FROM made_book_draws WHERE id=?', job.id); return; }
   const u = await getUser(row.owner_id);
   if (!u || !(await SB.canMake(u))) return await end(job, 'fallback', 'nokey');
   const b = SB.bookOf(row);
@@ -321,14 +321,14 @@ async function drawJob(job) {
   let prompt, refs = [], aspect = '16:9', hash, label;
   if (kind === 'cast') {
     const c = b.cast.find(x => lower(x.name) === key);
-    if (!c) { await qa.run('DELETE FROM made_book_draws WHERE id=?', job.id); return; }
+    if (!c) { await q.run('DELETE FROM made_book_draws WHERE id=?', job.id); return; }
     prompt = G.sheetPrompt(charOf(c), style); aspect = '1:1'; hash = castHash(c); label = 'sheet';
   } else {
     const p = b.pages.find(x => x.id === key);
     if (!p || !p.pic || p.upload) return await end(job, 'done', '');
     const chars = (await Promise.all(p.pic.chars.map(async pc => {
       const c = b.cast.find(x => x.name === pc.name); if (!c) return null;
-      const s = await sheetRow(row.id, c.name), pic = s && s.pic_id ? await qa.get('SELECT bytes, mime FROM made_book_pics WHERE id=?', s.pic_id) : null;
+      const s = await sheetRow(row.id, c.name), pic = s && s.pic_id ? await q.get('SELECT bytes, mime FROM made_book_pics WHERE id=?', s.pic_id) : null;
       if (pic) refs.push({ label: sc(c.name), mime: pic.mime, bytes: pic.bytes });
       return { ...charOf(c), pos: pc.pos, ref: !!pic };
     }))).filter(Boolean);
@@ -348,11 +348,11 @@ async function drawJob(job) {
   const sent = [];
   for (const x of refs) { const png = await toPng(x.bytes).catch(() => null); if (png) sent.push({ ...x, mime: 'image/png', bytes: png }); }
   // What Oomba asked for: the prompt as sent (and the labels of the reference pictures sent with it), kept on the row
-  await qa.run('UPDATE made_book_draws SET prompt=? WHERE id=?', `${prompt}${sent.length ? `\n${sent.map((x, i) => `Reference picture ${i + 1}: ${x.label}.`).join('\n')}` : ''}`, job.id);
+  await q.run('UPDATE made_book_draws SET prompt=? WHERE id=?', `${prompt}${sent.length ? `\n${sent.map((x, i) => `Reference picture ${i + 1}: ${x.label}.`).join('\n')}` : ''}`, job.id);
   let r = await G.generate({ prompt, refs: sent, aspect });
   if (!r.ok && r.http === 400 && sent.length && /input image/i.test(`${r.gmsg || ''} ${r.gmsgFull || ''}`)) {
     warn('storybook picture refs refused, drawing from words', { book: row.id, refs: sent.length, sig: sent.map(x => x.bytes.subarray(0, 4).toString('hex')), sizes: sent.map(x => x.bytes.length) });
-    await qa.run('UPDATE made_book_draws SET prompt=? WHERE id=?', prompt, job.id);
+    await q.run('UPDATE made_book_draws SET prompt=? WHERE id=?', prompt, job.id);
     r = await G.generate({ prompt, refs: [], aspect });
   }
   if (r.ok) log('info', 'storybook picture drawn', { book: row.id, what: label, refs: sent.length });
@@ -368,11 +368,11 @@ async function drawJob(job) {
       // back to the queue, its attempt not used, not before the queue starts again; the art pack only after a long wait
       const until = rateLimited(r.retryMs), since = job.wait_since || now();
       if (until - since > PACE.waitMaxMs) return await end(job, 'fallback', 'busy');
-      await qa.run("UPDATE made_book_draws SET state='queued', reason='google', attempts=MAX(0, attempts-1), not_before=?, wait_since=?, updated_at=? WHERE id=? AND state='drawing'", until, since, now(), job.id);
+      await q.run("UPDATE made_book_draws SET state='queued', reason='google', attempts=MAX(0, attempts-1), not_before=?, wait_since=?, updated_at=? WHERE id=? AND state='drawing'", until, since, now(), job.id);
       return;
     }
     if (job.attempts < 2 && r.code !== 'nokey') {
-      await qa.run("UPDATE made_book_draws SET state='queued', not_before=?, updated_at=? WHERE id=? AND state='drawing'", now() + Math.round(PACE.errorMs * (1 + Math.random())), now(), job.id);
+      await q.run("UPDATE made_book_draws SET state='queued', not_before=?, updated_at=? WHERE id=? AND state='drawing'", now() + Math.round(PACE.errorMs * (1 + Math.random())), now(), job.id);
       return;
     }
     return await end(job, 'fallback', r.code === 'nokey' ? 'nokey' : 'error');
@@ -386,12 +386,12 @@ async function drawJob(job) {
     if (verdict !== 'resting') await audit(u.id, 'storybook.draw.refused', row.id, { what: label, verdict });
     return await end(job, 'fallback', verdict === 'resting' ? 'resting' : 'refused', { hash });
   }
-  if (!(await qa.get('SELECT 1 FROM made_books WHERE id=?', row.id))) return;
-  const id = uid(14), old = await qa.get('SELECT pic_id FROM made_book_draws WHERE id=?', job.id);
-  await qa.run('INSERT INTO made_book_pics(id, owner_id, book_id, name, width, height, bytes, created_at, kind, mime) VALUES (?,?,?,?,?,?,?,?,?,?)',
+  if (!(await q.get('SELECT 1 FROM made_books WHERE id=?', row.id))) return;
+  const id = uid(14), old = await q.get('SELECT pic_id FROM made_book_draws WHERE id=?', job.id);
+  await q.run('INSERT INTO made_book_pics(id, owner_id, book_id, name, width, height, bytes, created_at, kind, mime) VALUES (?,?,?,?,?,?,?,?,?,?)',
     id, u.id, row.id, `${label}.${img.mime === 'image/png' ? 'png' : 'jpg'}`, img.width, img.height, img.bytes, now(), label, img.mime);
   await end(job, 'done', '', { pic_id: id, hash, note: '' });
-  if (old && old.pic_id && old.pic_id !== id) await qa.run("DELETE FROM made_book_pics WHERE id=? AND kind!='upload'", old.pic_id);
+  if (old && old.pic_id && old.pic_id !== id) await q.run("DELETE FROM made_book_pics WHERE id=? AND kind!='upload'", old.pic_id);
 }
 
 // ---------------------------------------------------------------- one picture for another maker (Flashcards)
@@ -493,7 +493,7 @@ const converting = new Map();
 export async function storeAsJpeg(p) {
   if (!p || !webpSize(Buffer.from(p.bytes))) return p;
   if (!converting.has(p.id)) converting.set(p.id, toJpeg(p.bytes).then(async img => {
-    await qa.run('UPDATE made_book_pics SET bytes=?, mime=?, width=?, height=? WHERE id=?', img.bytes, img.mime, img.width, img.height, p.id);
+    await q.run('UPDATE made_book_pics SET bytes=?, mime=?, width=?, height=? WHERE id=?', img.bytes, img.mime, img.width, img.height, p.id);
     return { ...p, bytes: img.bytes, mime: img.mime, width: img.width, height: img.height };
   }).catch(() => p).finally(() => setTimeout(() => converting.delete(p.id), 1000)));
   return converting.get(p.id);
@@ -526,8 +526,8 @@ export function webpSize(b) {
 // A deploy or restart leaves pictures queued (or drawing) with nobody to draw them until the next change kicks the
 // queue; with the painting placeholder they would wait for ever. Soon after start-up, and every few minutes, the queue is
 // kicked when anything waits (a picture that can't be painted now falls back to the art pack, with its reason).
-register('storybook-picture-queue', 5 * 60e3, async () => { if (await qa.get("SELECT 1 FROM made_book_draws WHERE state IN ('queued','drawing') LIMIT 1")) await kick(); }, { firstAfterMs: 5e3 });
+register('storybook-picture-queue', 5 * 60e3, async () => { if (await q.get("SELECT 1 FROM made_book_draws WHERE state IN ('queued','drawing') LIMIT 1")) await kick(); }, { firstAfterMs: 5e3 });
 
 // ---------------------------------------------------------------- deleting
-export const forgetBook = async bookId => await qa.run('DELETE FROM made_book_draws WHERE book_id=?', bookId);
-export const forgetUser = async userId => await qa.run('DELETE FROM made_book_draws WHERE owner_id=?', userId);
+export const forgetBook = async bookId => await q.run('DELETE FROM made_book_draws WHERE book_id=?', bookId);
+export const forgetUser = async userId => await q.run('DELETE FROM made_book_draws WHERE owner_id=?', userId);

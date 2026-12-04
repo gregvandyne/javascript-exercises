@@ -14,7 +14,7 @@ const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
 const L = await import('../../server/services/lessons.js');
 const P = await import('../../server/services/progress.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { canvasTag, CANVAS_LATEST } = await import('../../server/services/canvaskit.js');
 
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
@@ -39,7 +39,7 @@ const DATA = {
 const PAGE = `<title>Barnyard Add-Up</title>\n${canvasTag()}\n<div id="oc-app"></div>\n<script type="application/json" id="oc-activity">\n${JSON.stringify(DATA)}\n</script>\n<script>Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent));</script>`;
 const game = await games.createGame(teacher.id, { title: 'Barnyard Add-Up', icon: '🐄', cover: 'mint', category: 'learning' });
 const ver = await games.addVersion(game.id, PAGE, { notes: 'Builder: made', createdBy: teacher.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", ver.id, game.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", ver.id, game.id);
 
 let server, BASE;
 test.before(async () => {

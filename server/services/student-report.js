@@ -2,7 +2,7 @@
 // gradebook"): the same figures as the gradebook row (Work done, Score, late), what the Score is made of, a standards
 // summary, recent written answers with the teacher's feedback, and live game results. Read only; nothing here is shown
 // to a student, another family or the projector, and nothing is sent to an AI.
-import { now, qa } from '../db.js';
+import { now, q } from '../db.js';
 import * as P from './progress.js';
 import * as SC from './scores.js';
 import * as STD from './standards.js';
@@ -20,12 +20,12 @@ export async function studentReport(classId, userId, t = now()) {
   const gb = await P.classProgress(classId, t);
   const p = gb.students.find(x => x.id === userId);
   if (!p) return null;
-  const answers = await qa.all(`SELECT p.class_lesson_id cl, p.step_id sid, p.answer, p.feedback, p.reviewed_at, p.updated_at, p.status, s.kind, s.title, s.body, l.title lesson
+  const answers = await q.all(`SELECT p.class_lesson_id cl, p.step_id sid, p.answer, p.feedback, p.reviewed_at, p.updated_at, p.status, s.kind, s.title, s.body, l.title lesson
     FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL JOIN lessons l ON l.id=c.lesson_id
     JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id
     WHERE c.class_id=? AND p.user_id=? AND ${assignedSql('c.id', 'p.user_id')} AND ((s.kind='question' AND p.answer!='') OR (s.kind='build' AND p.feedback!='')) ORDER BY p.updated_at DESC LIMIT 10`, classId, userId);
   // The teacher's written feedback given with a rubric score (a step's or the whole lesson's).
-  const notes = await qa.all(`SELECT r.class_lesson_id cl, r.step_id sid, r.feedback, r.scored_at, l.title lesson, s.title FROM rubric_scores r
+  const notes = await q.all(`SELECT r.class_lesson_id cl, r.step_id sid, r.feedback, r.scored_at, l.title lesson, s.title FROM rubric_scores r
     JOIN class_lessons c ON c.id=r.class_lesson_id AND c.removed_at IS NULL JOIN lessons l ON l.id=c.lesson_id
     LEFT JOIN lesson_steps s ON r.step_id!='' AND s.id=r.step_id AND s.lesson_id=c.lesson_id
     WHERE c.class_id=? AND r.user_id=? AND ${assignedSql('c.id', 'r.user_id')} AND r.feedback!='' AND (r.step_id='' OR s.id IS NOT NULL) ORDER BY r.scored_at DESC LIMIT 10`, classId, userId);
@@ -33,7 +33,7 @@ export async function studentReport(classId, userId, t = now()) {
   // Each with what was done of it, and whether the Hub took it back (a handout) or it was removed; handing it out or
   // assigning it again brings it back with this work (services/lessons.js assign, assignAgain). Not in Work done or
   // the Score, like anything not assigned now.
-  const removed = (await qa.all(`SELECT c.id, l.title, c.removed_at, (SELECT COUNT(*) FROM lesson_steps x WHERE x.lesson_id=c.lesson_id) total,
+  const removed = (await q.all(`SELECT c.id, l.title, c.removed_at, (SELECT COUNT(*) FROM lesson_steps x WHERE x.lesson_id=c.lesson_id) total,
       SUM(p.status='done') done, MAX(p.updated_at) last, EXISTS (SELECT 1 FROM homeroom_handouts h WHERE h.class_lesson_id=c.id) takenBack
     FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NOT NULL JOIN lessons l ON l.id=c.lesson_id
     JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id

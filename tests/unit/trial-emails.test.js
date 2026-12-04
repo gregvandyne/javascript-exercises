@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const auth = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const E = await import('../../server/services/email.js');
 const N = await import('../../server/services/nudges.js');
 const T = await import('../../server/services/email-templates.js');
@@ -42,9 +42,9 @@ function fakeResend(url, init) {
 E._hooks({ fetch: fakeResend, wait: () => Promise.resolve() });
 N._opts.kick = false;
 const ON = { resendApiKey: 're_test_key', emailEnabled: true, emailPostalAddress: '123 Main St, Springfield, IL 62701', publicUrl: 'https://oomba.example' };
-test.beforeEach(async () => { Object.assign(config, ON); sent.length = 0; replies = []; await qa.run("DELETE FROM settings WHERE key=?", N.SWITCH_KEY); });
-const templatesTo = async id => (await qa.all("SELECT template FROM email_log WHERE user_id=? AND status='sent' ORDER BY created_at, rowid", id)).map(r => r.template);
-const row = async (id, step) => await qa.get('SELECT * FROM trial_nudges WHERE user_id=? AND step=?', id, step);
+test.beforeEach(async () => { Object.assign(config, ON); sent.length = 0; replies = []; await q.run("DELETE FROM settings WHERE key=?", N.SWITCH_KEY); });
+const templatesTo = async id => (await q.all("SELECT template FROM email_log WHERE user_id=? AND status='sent' ORDER BY created_at, rowid", id)).map(r => r.template);
+const row = async (id, step) => await q.get('SELECT * FROM trial_nudges WHERE user_id=? AND step=?', id, step);
 
 let server, base = '';
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
@@ -212,7 +212,7 @@ test('send: the Resend call (bearer key, idempotency key, reply-to, one-click un
   assert.equal(s.body.headers['List-Unsubscribe'], `<${E.unsubscribeUrl(t.id)}>`);
   assert.equal(s.body.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
   assert.match(E.unsubscribeUrl(t.id), /^https:\/\/oomba\.example\/email\/unsubscribe\?t=/);
-  const log = await qa.get('SELECT * FROM email_log WHERE user_id=? ORDER BY created_at DESC, rowid DESC', t.id);
+  const log = await q.get('SELECT * FROM email_log WHERE user_id=? ORDER BY created_at DESC, rowid DESC', t.id);
   assert.equal(log.status, 'sent'); assert.equal(log.template, 'trial_welcome'); assert.equal(log.provider_id, `re_msg_${sent.length}`); assert.equal(log.to_email, (await E.addressOf(t.id)).email);
   assert.doesNotMatch(JSON.stringify(log), /Secret body/);
 });
@@ -220,20 +220,20 @@ test('send: the Resend call (bearer key, idempotency key, reply-to, one-click un
 test('send: never to a kid, a guest or a banned account; skipped without an address; a Google address wins over the checkout one', async () => {
   const k = await kid();
   assert.equal(await E.rememberAddress(k.id, 'kid@example.com'), false, 'a kid\'s address is never kept');
-  await qa.run("INSERT INTO email_prefs(user_id, email, email_source, updated_at) VALUES (?,?,?,?)", k.id, 'kid@example.com', 'checkout', Date.now());   // even if one got in
+  await q.run("INSERT INTO email_prefs(user_id, email, email_source, updated_at) VALUES (?,?,?,?)", k.id, 'kid@example.com', 'checkout', Date.now());   // even if one got in
   const m = { template: 'trial_welcome', category: 'nudge', subject: 's', html: 'h', text: 't' };
   assert.deepEqual(await E.send({ ...m, userId: k.id }), { status: 'skipped', reason: 'not_adult' });
   assert.deepEqual(await E.send({ ...m, userId: k.id, category: 'transactional' }), { status: 'skipped', reason: 'not_adult' });
   const g = await auth.createGuest();
   assert.equal((await E.send({ ...m, userId: g.id })).reason, 'not_adult');
-  const b = await teacher(); await qa.run('UPDATE users SET banned=1 WHERE id=?', b.id);
+  const b = await teacher(); await q.run('UPDATE users SET banned=1 WHERE id=?', b.id);
   assert.equal((await E.send({ ...m, userId: b.id })).reason, 'not_adult');
   assert.equal(sent.length, 0);
   const none = await teacher({ email: false });
   assert.deepEqual(await E.send({ ...m, userId: none.id }), { status: 'skipped', reason: 'no_address' });
-  assert.equal((await qa.get("SELECT error FROM email_log WHERE user_id=? ORDER BY rowid DESC", none.id)).error, 'no_address');
+  assert.equal((await q.get("SELECT error FROM email_log WHERE user_id=? ORDER BY rowid DESC", none.id)).error, 'no_address');
   const t = await teacher();
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', `sub-${fresh()}`, t.id, 'verified@school.example', 'school.example', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', `sub-${fresh()}`, t.id, 'verified@school.example', 'school.example', Date.now());
   assert.deepEqual(await E.addressOf(t.id), { email: 'verified@school.example', source: 'google' });
   // A grown-up account counts as a grown-up.
   const gu = await auth.createUser({ username: `Mum${fresh()}`, password: PW, accountType: 'grownup' });
@@ -246,13 +246,13 @@ test('send: retried with backoff on 5xx and 429 (same idempotency key), not on a
   replies = [500, 429];
   assert.equal((await E.send(m)).status, 'sent');
   assert.equal(sent.length, 3); assert.equal(new Set(sent.map(s => s.headers['Idempotency-Key'])).size, 1);
-  assert.equal((await qa.get("SELECT attempts FROM email_log WHERE user_id=? AND status='sent'", t.id)).attempts, 3);
+  assert.equal((await q.get("SELECT attempts FROM email_log WHERE user_id=? AND status='sent'", t.id)).attempts, 3);
   sent.length = 0; replies = [500, 500, 500];
   const f = await E.send({ ...m, idemKey: `k-${fresh()}` });
   assert.equal(f.status, 'failed'); assert.equal(sent.length, 3);
   sent.length = 0; replies = [422];
   assert.equal((await E.send({ ...m, idemKey: `k-${fresh()}` })).status, 'failed'); assert.equal(sent.length, 1, 'a 4xx is not retried');
-  assert.match((await qa.get("SELECT error FROM email_log WHERE user_id=? AND status='failed' ORDER BY rowid DESC", t.id)).error, /HTTP 422 validation_error/);
+  assert.match((await q.get("SELECT error FROM email_log WHERE user_id=? AND status='failed' ORDER BY rowid DESC", t.id)).error, /HTTP 422 validation_error/);
 });
 
 // ---------------------------------------------------------------- unsubscribe
@@ -282,7 +282,7 @@ test('unsubscribe: a signed link; GET only asks; POST (the button or the mail ap
   // Subscribe again (the page's button).
   const again = await call(null, `/email/unsubscribe?t=${encodeURIComponent(tok)}&again=1`, { method: 'POST', body: '' });
   assert.match(again.text, /You(&#39;|')re subscribed again/); assert.equal(await E.nudgesOff(t.id), false);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='email.unsubscribe' AND target=?", t.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='email.unsubscribe' AND target=?", t.id));
 });
 
 // ---------------------------------------------------------------- the sequence
@@ -334,14 +334,14 @@ test('conversion stops the sequence and sends the thank-you once', async () => {
   await N.runDue(start + 13 * DAY);
   assert.deepEqual(await templatesTo(t.id), ['trial_welcome', 'trial_thanks']);
   assert.equal(sent.at(-1).body.subject, "You're all set!");
-  assert.equal((await qa.get("SELECT category FROM email_log WHERE user_id=? AND template='trial_thanks'", t.id)).category, 'transactional');
+  assert.equal((await q.get("SELECT category FROM email_log WHERE user_id=? AND template='trial_thanks'", t.id)).category, 'transactional');
 });
 
 test('a trial that ends without a card gets #5; the rest is canceled', async () => {
   const t = await teacher();
   const start = Date.now() - 14 * DAY;
   await N.onTrialStarted({ userId: t.id, trialStart: start, trialEnd: Date.now() });
-  await qa.run("UPDATE trial_nudges SET status='sent' WHERE user_id=?", t.id);   // as if the first four went
+  await q.run("UPDATE trial_nudges SET status='sent' WHERE user_id=?", t.id);   // as if the first four went
   assert.deepEqual(await N.onTrialEnded(t.id), { ok: true });
   assert.equal((await N.onTrialEnded(t.id)).reason, 'ended');
   await N.runDue(Date.now() + 1000); await N.runDue(Date.now() + 2000);
@@ -355,13 +355,13 @@ test('restarts: a row claimed by a run that died is sent again with the same key
   const start = Date.now();
   await N.onTrialStarted({ userId: t.id, trialStart: start, trialEnd: start + 14 * DAY });
   // The server stopped mid-send: claimed, never marked.
-  await qa.run("UPDATE trial_nudges SET status='sending', claimed_at=?, attempts=1 WHERE user_id=? AND step='welcome'", start, t.id);
+  await q.run("UPDATE trial_nudges SET status='sending', claimed_at=?, attempts=1 WHERE user_id=? AND step='welcome'", start, t.id);
   await N.runDue(start + 5 * 60e3);
   assert.equal((await templatesTo(t.id)).length, 0, 'not while it may still be in flight');
   await N.runDue(start + 11 * 60e3);
   assert.deepEqual(await templatesTo(t.id), ['trial_welcome']); assert.equal(sent.at(-1).headers['Idempotency-Key'], `trial-${t.id}-welcome`);
   // Claimed more than a day ago: marked failed, never sent (Resend no longer remembers the key).
-  await qa.run("UPDATE trial_nudges SET status='sending', claimed_at=?, due_at=? WHERE user_id=? AND step='class'", start + 2 * DAY, start + 2 * DAY, t.id);
+  await q.run("UPDATE trial_nudges SET status='sending', claimed_at=?, due_at=? WHERE user_id=? AND step='class'", start + 2 * DAY, start + 2 * DAY, t.id);
   sent.length = 0;
   await N.runDue(start + 3 * DAY + H);
   assert.equal((await row(t.id, 'class')).status, 'failed'); assert.equal((await row(t.id, 'class')).reason, 'unconfirmed'); assert.equal(sent.length, 0);
@@ -407,7 +407,7 @@ test('nothing goes while the admin switch is off, EMAIL_ENABLED is 0 or the post
 test('the sequence never starts for a kid account, and skips a teacher with no address', async () => {
   const k = await kid();
   assert.deepEqual(await N.onTrialStarted({ userId: k.id, trialEnd: Date.now() + 14 * DAY }), { ok: false, reason: 'not_adult' });
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM trial_nudges WHERE user_id=?', k.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM trial_nudges WHERE user_id=?', k.id)).n, 0);
   const t = await teacher({ email: false });
   await N.onTrialStarted({ userId: t.id, trialEnd: Date.now() + 14 * DAY, email: 'given@school.example' });
   assert.equal((await E.addressOf(t.id)).email, 'given@school.example', 'the checkout address is kept for the trial emails');

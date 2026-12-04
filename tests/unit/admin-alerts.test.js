@@ -11,8 +11,7 @@ const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const auth = await import('../../server/auth.js');
 const {
-  q,
-  qa
+  q
 } = await import('../../server/db.js');
 const E = await import('../../server/services/email.js');
 const A = await import('../../server/services/admin-alerts.js');
@@ -31,7 +30,7 @@ let n = 0;
 const fresh = () => (++n).toString(26).split('').map(c => String.fromCharCode(97 + parseInt(c, 26))).join('');
 const REAL_NAME = 'Penelope Quartermaine';
 const SECRET_TEXT = 'my secret message body zebra42';
-const google = async (u, email) => await qa.run('INSERT INTO google_identities(sub, user_id, email, created_at) VALUES (?,?,?,?)', `sub-${fresh()}`, u.id, email, Date.now());
+const google = async (u, email) => await q.run('INSERT INTO google_identities(sub, user_id, email, created_at) VALUES (?,?,?,?)', `sub-${fresh()}`, u.id, email, Date.now());
 
 const admin = await auth.createUser({ username: `AlertBoss${fresh()}`, password: PW, role: 'admin', displayName: REAL_NAME });
 await google(admin, 'boss@oomba.example');
@@ -53,11 +52,11 @@ E._hooks({ fetch: fakeResend, wait: () => Promise.resolve() });
 const ON = { resendApiKey: 're_test_key', emailEnabled: true, emailPostalAddress: '', publicUrl: 'https://oomba.example', adminAlerts: true, adminAlertsTo: [] };
 const reset = async () => {
   Object.assign(config, ON); sent.length = 0; replies = [];
-  await qa.run("DELETE FROM settings WHERE key LIKE 'emails.admin_alerts%'");
-  await qa.run('DELETE FROM admin_alerts'); await qa.run('DELETE FROM admin_alert_batches');
+  await q.run("DELETE FROM settings WHERE key LIKE 'emails.admin_alerts%'");
+  await q.run('DELETE FROM admin_alerts'); await q.run('DELETE FROM admin_alert_batches');
 };
 test.beforeEach(reset);
-const pending = async kind => await qa.all("SELECT * FROM admin_alerts WHERE status='pending'" + (kind ? ' AND kind=?' : ''), ...(kind ? [kind] : []));
+const pending = async kind => await q.all("SELECT * FROM admin_alerts WHERE status='pending'" + (kind ? ' AND kind=?' : ''), ...(kind ? [kind] : []));
 
 let server, base = '';
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
@@ -96,14 +95,14 @@ test('each event source queues the right kind', async () => {
   assert.deepEqual((await pending('school_request')).map(r => r.summary), ['teacher']);
   // Safety reports: a chat message, a live game, a game.
   const a = await auth.createUser({ username: `KidA${fresh()}`, password: 'rainbow-77' }), b = await auth.createUser({ username: `KidB${fresh()}`, password: 'rainbow-77' });
-  await qa.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, created_at) VALUES (?,?,?,?,'text',?)", `m-${fresh()}`, a.id, b.id, SECRET_TEXT, Date.now());
-  const mid = (await qa.get('SELECT id FROM chat_messages WHERE from_id=?', a.id)).id;
+  await q.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, created_at) VALUES (?,?,?,?,'text',?)", `m-${fresh()}`, a.id, b.id, SECRET_TEXT, Date.now());
+  const mid = (await q.get('SELECT id FROM chat_messages WHERE from_id=?', a.id)).id;
   assert.equal((await chat.report(b, mid, 'mean')).ok, true);
   await liveR.report({ owner: admin.id, gameId: null, versionId: null, setId: null, items: null }, 'scary');
   const pg = await games.createGame(kid.id, { title: 'Reported Game' }); await games.addVersion(pg.id, GOOD);
   await pub.publish(kid, pg.id, 'friends');
   const friend = await auth.createUser({ username: `Pal${fresh()}`, password: 'rainbow-77' });
-  await qa.run("UPDATE games SET visibility='public', status='published' WHERE id=?", pg.id);
+  await q.run("UPDATE games SET visibility='public', status='published' WHERE id=?", pg.id);
   const r = await call(await cookieFor(friend.id), `/api/games/${pg.id}/report`, { method: 'POST', body: { reason: 'broken', details: SECRET_TEXT } });
   assert.equal(r.status, 200, r.text);
   const reports = await pending('report');
@@ -115,13 +114,13 @@ test('each event source queues the right kind', async () => {
   const inv = await SB.requestInvoice(admin, school, { seats: 30, contactName: REAL_NAME, contactEmail: 'pq@school.example', line1: '1 Main St', city: 'Springfield', postalCode: '62701', country: 'US' });
   assert.equal(inv.ok, true, JSON.stringify(inv));
   assert.match((await pending('billing'))[0].summary, /^A school asked to pay by invoice \(30 seats\)$/);
-  for (const row of await qa.all('SELECT summary FROM admin_alerts')) assert.ok(!row.summary.includes(REAL_NAME) && !row.summary.includes('@'), 'no names or addresses stored');
+  for (const row of await q.all('SELECT summary FROM admin_alerts')) assert.ok(!row.summary.includes(REAL_NAME) && !row.summary.includes('@'), 'no names or addresses stored');
 });
 
 test('an alert never breaks the action: a failing insert is swallowed', async () => {
-  const orig = qa.run;
-  qa.run = (sql, ...p) => { if (/INSERT INTO admin_alerts/.test(sql)) throw new Error('disk full'); return orig(sql, ...p); };
-  try { assert.equal(await A.alert('review', { ref: 'x' }), false); } finally { qa.run = orig; }
+  const orig = q.run;
+  q.run = (sql, ...p) => { if (/INSERT INTO admin_alerts/.test(sql)) throw new Error('disk full'); return orig(sql, ...p); };
+  try { assert.equal(await A.alert('review', { ref: 'x' }), false); } finally { q.run = orig; }
   assert.equal((await SR.createRequest({ school: 'Fine School', role: 'leader', email: 'a@b.example', students: 5, country: 'US' })).ok, true);
 });
 
@@ -131,7 +130,7 @@ test('one email per run, grouped with counts, linking to the admin pages; nothin
   for (const t of ['Fraction Race', 'Very <b>Long</b> Title '.repeat(10)]) { const g = await games.createGame(kid.id, { title: t }); await games.addVersion(g.id, GOOD); await pub.publish(kid, g.id, 'public'); }
   // A burst of sign-ups: 3 students, 1 teacher, 1 grown-up... and 40 kids.
   const school = (await S.createSchool(admin, { name: `Burst School ${fresh()}` })).school;
-  for (let i = 0; i < 3; i++) { const st = await auth.createUser({ username: `Stu${fresh()}`, password: 'rainbow-77', displayName: REAL_NAME }); await qa.run('UPDATE users SET managed_school=? WHERE id=?', school.id, st.id); await A.alert('signup', { ref: st.id }); }
+  for (let i = 0; i < 3; i++) { const st = await auth.createUser({ username: `Stu${fresh()}`, password: 'rainbow-77', displayName: REAL_NAME }); await q.run('UPDATE users SET managed_school=? WHERE id=?', school.id, st.id); await A.alert('signup', { ref: st.id }); }
   const tch = await auth.createUser({ username: `Tch${fresh()}`, password: PW, displayName: REAL_NAME }); await S.addMember(admin, school.id, tch.id, 'teacher'); await A.alert('signup', { ref: tch.id });
   const gu = await auth.createUser({ username: `Gu${fresh()}`, password: PW, accountType: 'grownup', displayName: REAL_NAME }); await A.alert('signup', { ref: gu.id });
   for (let i = 0; i < 40; i++) await A.alert('signup', { ref: (await auth.createUser({ username: `Burst${fresh()}`, password: 'rainbow-77', displayName: REAL_NAME })).id });
@@ -163,8 +162,8 @@ test('one email per run, grouped with counts, linking to the admin pages; nothin
     assert.doesNotMatch(part, /\u2014/, 'no em dashes');
   }
   assert.equal((await pending()).length, 0);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM admin_alerts WHERE status='sent'")).n, 2 + 45 + 2 + 1);
-  const b = await qa.get('SELECT * FROM admin_alert_batches');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM admin_alerts WHERE status='sent'")).n, 2 + 45 + 2 + 1);
+  const b = await q.get('SELECT * FROM admin_alert_batches');
   assert.equal(b.status, 'sent'); assert.equal(b.message, null, 'the rendered email is not kept once sent');
   // Nothing new: the next run sends nothing.
   assert.equal((await A.runDue()).status, 'idle'); assert.equal(sent.length, 1);
@@ -183,7 +182,7 @@ test('the master switch, each kind, and ADMIN_ALERTS=0', async () => {
   await A.runDue();
   assert.equal(sent.length, 1);
   assert.match(sent[0].body.text, /1 game waiting for review/); assert.doesNotMatch(sent[0].body.text, /new account/);
-  assert.equal((await qa.get("SELECT status FROM admin_alerts WHERE kind='signup'")).status, 'skipped');
+  assert.equal((await q.get("SELECT status FROM admin_alerts WHERE kind='signup'")).status, 'skipped');
   // ADMIN_ALERTS=0: nothing queued, nothing sent, no test.
   await A.setKind(admin, 'signup', true); await A.alert('review', { ref: 'g2' });
   config.adminAlerts = false;
@@ -205,7 +204,7 @@ test('restart-safe: a batch claimed by a stopped server is re-sent with the same
   const t0 = Date.now();
   const p = A.runDue(t0);
   await new Promise(r => setTimeout(r, 20));
-  const b = await qa.get('SELECT * FROM admin_alert_batches');
+  const b = await q.get('SELECT * FROM admin_alert_batches');
   assert.equal(b.status, 'sending'); assert.ok(b.message);
   E._hooks({ fetch: fakeResend });
   // Another process (or the restarted one) right away: the claimed batch is left alone, and the claimed rows too.
@@ -216,7 +215,7 @@ test('restart-safe: a batch claimed by a stopped server is re-sent with the same
   assert.equal(r.batch, b.id); assert.equal(sent.length, 1);
   assert.equal(sent[0].headers['Idempotency-Key'], `admin-alerts-${b.id}-${sent[0].headers['Idempotency-Key'].split('-').pop()}`);
   assert.equal(sent[0].body.subject, JSON.parse(b.message).subject);
-  assert.equal((await qa.get('SELECT status FROM admin_alert_batches WHERE id=?', b.id)).status, 'sent');
+  assert.equal((await q.get('SELECT status FROM admin_alert_batches WHERE id=?', b.id)).status, 'sent');
   hang({ status: 200, json: async () => ({ id: 'late' }) }); await p;
   // The row that came in meanwhile goes in the next run, as its own batch.
   assert.equal((await A.runDue(t0 + 16 * 60e3)).status, 'sent'); assert.equal(sent.length, 2);
@@ -227,14 +226,14 @@ test('a failed batch is retried on the next runs with the same key, then marked 
   await A.alert('message', { ref: admin.id });
   replies = [500, 500, 500];   // the first run's three tries all fail
   assert.equal((await A.runDue()).status, 'retry');
-  const b = await qa.get('SELECT * FROM admin_alert_batches');
+  const b = await q.get('SELECT * FROM admin_alert_batches');
   assert.equal(b.status, 'retry');
   replies = [500, 500, 500];
   assert.equal((await A.runDue()).status, 'retry');
   replies = [500, 500, 500];
   assert.equal((await A.runDue()).status, 'failed');
-  assert.equal((await qa.get('SELECT status FROM admin_alert_batches')).status, 'failed');
-  assert.equal((await qa.get('SELECT status FROM admin_alerts')).status, 'failed');
+  assert.equal((await q.get('SELECT status FROM admin_alert_batches')).status, 'failed');
+  assert.equal((await q.get('SELECT status FROM admin_alerts')).status, 'failed');
   assert.equal(new Set(sent.map(s => s.headers['Idempotency-Key'])).size, 1, 'one key for the batch');
   // A success on a retry marks it sent.
   sent.length = 0; await A.alert('message', { ref: admin.id }); replies = [500, 500, 500];
@@ -260,18 +259,18 @@ test('only admin accounts get them: their own address and ADMIN_ALERTS_TO; never
   const r = await E.send({ userId: outsider.id, to: 'teacher@school.example', template: 'admin_alerts', category: 'admin', subject: 's', html: 'h', text: 't' });
   assert.deepEqual(r, { status: 'skipped', reason: 'not_admin' });
   // An admin who loses the role is no longer a recipient.
-  await qa.run("UPDATE users SET role='player' WHERE id=?", admin2.id);
+  await q.run("UPDATE users SET role='player' WHERE id=?", admin2.id);
   assert.ok(!(await A.recipients()).some(x => x.email === 'boss2@oomba.example'));
   // No admin address at all: rows wait, nothing is sent, the page says so.
-  await qa.run('DELETE FROM google_identities WHERE user_id=?', admin.id); config.adminAlertsTo = [];
+  await q.run('DELETE FROM google_identities WHERE user_id=?', admin.id); config.adminAlertsTo = [];
   sent.length = 0; await A.alert('review', { ref: 'y' });
   assert.equal((await A.runDue()).status, 'no_recipient'); assert.equal(sent.length, 0); assert.equal((await pending('review')).length, 1);
   const page = await call(adminCookie, '/admin/emails');
   assert.match(page.text, /id="alerts-no-address"/);
   await google(admin, 'boss@oomba.example');
   // Rows nobody could be told about for 2 days are dropped, not sent late.
-  await qa.run("UPDATE admin_alerts SET created_at=? WHERE status='pending'", Date.now() - 3 * 864e5);
-  assert.equal((await A.runDue()).status, 'idle'); assert.equal((await qa.get("SELECT status FROM admin_alerts WHERE ref='y'")).status, 'expired');
+  await q.run("UPDATE admin_alerts SET created_at=? WHERE status='pending'", Date.now() - 3 * 864e5);
+  assert.equal((await A.runDue()).status, 'idle'); assert.equal((await q.get("SELECT status FROM admin_alerts WHERE ref='y'")).status, 'expired');
 });
 
 // ---------------------------------------------------------------- the admin page
@@ -292,7 +291,7 @@ test('/admin/emails: the section, switches, the test alert, the preview, and the
   assert.equal(r.status, 200, r.text);
   assert.deepEqual(sent.map(x => x.body.to[0]), ['boss@oomba.example']); assert.match(sent[0].body.subject, /^\[Test\] Oomba admin: /);
   assert.match(sent[0].body.text, /This is a test with made-up examples/);
-  assert.equal((await qa.get('SELECT test, status FROM admin_alert_batches')).status, 'sent');
+  assert.equal((await q.get('SELECT test, status FROM admin_alert_batches')).status, 'sent');
   assert.equal((await A.runDue()).status, 'idle', 'the job never re-sends a test');
   page = await call(adminCookie, '/admin/emails');
   assert.match(page.text, /id="alerts-log"[\s\S]*Test alert/);

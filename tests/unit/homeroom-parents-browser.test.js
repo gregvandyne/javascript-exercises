@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -48,7 +48,7 @@ await S.addMember(boss, oak.id, mia.id, 'student', { rosterName: 'Mia Lane' });
 for (const c of [cls, art]) await S.addToClass(boss, c.id, mia.id);
 // (she joined Art and Stories later, so Room 4B is her first class: the /family link, with no ?class=, opens it. Joined
 // in the same millisecond, the tie went to the name and Art and Stories, with no handouts, came first one run in three)
-await qa.run('UPDATE class_members SET joined_at=joined_at+1000 WHERE class_id=? AND user_id=?', art.id, mia.id);
+await q.run('UPDATE class_members SET joined_at=joined_at+1000 WHERE class_id=? AND user_id=?', art.id, mia.id);
 for (const n of ['Ben Hill', 'Cleo Park']) { const u = (await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user; await S.addToClass(boss, cls.id, u.id); }
 const mom = await createUser({ username: 'PvbMom', password: 'grownpass12345', accountType: 'grownup' });
 { const c = await F.createCode(await getUser(mia.id)); await F.redeem(mom, c.code); await F.answer(await getUser(mia.id), 'yes'); }
@@ -58,7 +58,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
   return await games.getGame(g.id);
 }
 const pizza = await made('Fraction Pizza', 'fraction-pizza-pvb', '🍕'), bees = await made('Counting Bees', 'counting-bees-pvb', '🐝'), words = await made('Word Hunt', 'word-hunt-pvb', '🔤');
@@ -72,11 +72,11 @@ const kid = async () => await getUser(mia.id);
   const book = LIB.books().find(b => b.pages.length >= 4 && b.questions && b.questions.length >= 3);
   const rd = await HR.handOutReading(teacher, cls, { bookId: book.id, to: { kind: 'all' }, order: 'any', grade: 'score', instructions: 'Read it twice if you like.' });
   const t = now();
-  await qa.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
+  await q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, rd.classLesson.id, cls.id, mia.id, book.id, book.pages.length, book.pages.length, t, 'library', '101', '111', t, t, t);
   await HR.saveNotes(await kid(), cls, rd.classLesson.id, { happened: 'The fox found its way home.', word: 'burrow', think: 'I liked the ending.' }, { happened: 'Something that happened', word: 'A new word', think: 'What I think' });
   const w = await HO.handOut(teacher, cls, { gameId: words.id, to: { kind: 'all' }, instructions: 'Find five words with a long a.', grade: 'completion' });
-  await qa.run('UPDATE homeroom_handouts SET created_at=created_at-3*86400000 WHERE class_lesson_id=?', w.classLesson.id);   // given before she was away
+  await q.run('UPDATE homeroom_handouts SET created_at=created_at-3*86400000 WHERE class_lesson_id=?', w.classLesson.id);   // given before she was away
   await AT.mark(teacher, cls, mia.id, 'absent');
   await HO.handOut(teacher, cls, { gameId: bees.id, to: { kind: 'all' }, instructions: 'Count the bees to 20.', grade: 'none' });
   const b = await NB.mine(await kid()), tab = b.tabs.find(x => x.kind === 'class' && x.classId === cls.id);

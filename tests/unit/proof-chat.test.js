@@ -10,7 +10,7 @@
 import './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { call, publish, official, teacher, teacher2, cls, mia, leo, kid, q, RL, config, qa } from './_live.js';
+import { call, publish, official, teacher, teacher2, cls, mia, leo, kid, RL, config, q } from './_live.js';
 import * as A from '../../server/services/proof-ai.js';
 import * as PC from '../../server/services/proof-chat.js';
 import * as PI from '../../server/services/proof-insights.js';
@@ -21,7 +21,7 @@ import * as L from '../../server/services/lessons.js';
 import * as TOOLS from './_tools-plan.js';
 
 const P = proofCore();
-const MH = (await qa.get("SELECT id FROM games WHERE slug='mistake-hunt'")) || (await publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' }));
+const MH = (await q.get("SELECT id FROM games WHERE slug='mistake-hunt'")) || (await publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' }));
 PC._resetGame();
 const X1 = "A volcano is an opening in Earth's crust. Hot melted rock, called magma, rises from deep underground. When magma reaches the surface, it is called lava. Some volcanoes erupt with a loud boom, while others ooze lava slowly.";
 const X2 = 'Scientists who study volcanoes watch for small earthquakes. They look for changes in the ground, and they measure the gases. These clues help them warn people to leave their homes in time.';
@@ -38,7 +38,7 @@ const chatOf = async (user, setId = '') => (await call(`/api/games/${MH.id}/proo
 const turn = async (user, body) => { const r = await say(user, body); assert.equal(r.status, 200, JSON.stringify(r.json)); await PC.settled(r.json.chat.id); return chatOf(user, body.setId || ''); };
 const fixes = (x, m) => P.key(x, m).map(k => ({ a: k.a, b: k.b, s: k.right }));
 const keyOk = (x, m) => { assert.equal(P.problem(x, m), ''); assert.equal(P.applyEdits(x, m, fixes(x, m)), x, 'the key fixes the passage back to its own text'); };
-const wipe = async () => await qa.run('DELETE FROM proof_chats');
+const wipe = async () => await q.run('DELETE FROM proof_chats');
 
 TOOLS.plansOn(); await TOOLS.givePlan(teacher.id);
 test.beforeEach(async () => { RL._reset(); logs = []; callHooks.log = (msg, line) => logs.push({ msg, line }); PC._reset(); await wipe(); });
@@ -48,8 +48,8 @@ test('migration 0105: after 0104, the chat and insight tables', async () => {
   const { MIGRATIONS } = await import('../../server/db.js');
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0105_mistake_hunt_chat') > names.indexOf('0104_mistake_hunt_shelf'));
-  assert.ok((await qa.all('PRAGMA table_info(proof_chats)')).some(c => c.name === 'pending_id'));
-  assert.ok((await qa.all('PRAGMA table_info(proof_insights)')).some(c => c.name === 'handed'));
+  assert.ok((await q.all('PRAGMA table_info(proof_chats)')).some(c => c.name === 'pending_id'));
+  assert.ok((await q.all('PRAGMA table_info(proof_insights)')).some(c => c.name === 'handed'));
 });
 
 test('chat: a reply-only turn; the AI sees the set and its planted mistakes, never a student', async () => {
@@ -208,7 +208,7 @@ test('chat: one turn at a time; a restart ends the turn as failed', async () => 
   assert.equal(busy.status, 409); assert.equal(busy.json.code, 'chatBusy');
   release(); await PC.settled(r.json.chat.id);
   // a restart: the pending turn is not running in this process
-  await qa.run("UPDATE proof_chats SET pending_id='gone', pending_at=? WHERE id=?", Date.now(), r.json.chat.id);
+  await q.run("UPDATE proof_chats SET pending_id='gone', pending_at=? WHERE id=?", Date.now(), r.json.chat.id);
   const chat = await chatOf(teacher);
   assert.equal(chat.pending, null); assert.equal(chat.turns.at(-1).failed, 'restart');
 });
@@ -221,18 +221,18 @@ test('chat: follows its set (a new set\'s chat is taken over on save), goes with
   const setId = s.json.id;
   const chat = await chatOf(teacher, setId);
   assert.equal(chat.turns.length, 2, 'the saved set took the new set\'s chat');
-  assert.ok(await qa.get('SELECT 1 FROM proof_chats WHERE owner_id=? AND set_key=?', teacher.id, setId));
+  assert.ok(await q.get('SELECT 1 FROM proof_chats WHERE owner_id=? AND set_key=?', teacher.id, setId));
   // another teacher can't read it through the set's id
   await TOOLS.givePlan(teacher2.id);
   assert.equal((await chatOf(teacher2, setId)).turns.length, 0);
   // the set is deleted: its chat goes
   const del = await call(`/api/games/${MH.id}/sets/${setId}`, { method: 'DELETE', user: teacher });
   assert.ok(del.status === 200 || del.status === 204, del.text);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM proof_chats WHERE set_key=?', setId)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM proof_chats WHERE set_key=?', setId)).n, 0);
   // the account goes: every chat of theirs
   await turn(teacher, { text: 'Another' });
   await G.forgetUser(teacher.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM proof_chats WHERE owner_id=?', teacher.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM proof_chats WHERE owner_id=?', teacher.id)).n, 0);
 });
 
 // ---------------------------------------------------------------- class insights
@@ -299,7 +299,7 @@ test('insights: the code\'s read names the kinds missed most, no ranking; plan n
   assert.ok(!JSON.stringify(c).includes('Mia'), 'no names in the facts or the read');
   // a teacher without the plan (another class's teacher can't see it at all)
   assert.equal((await call(w.ins, { user: teacher2 })).status, 404);
-  await qa.run("UPDATE billing_subscriptions SET status='canceled', current_period_end=? WHERE owner_id=?", Date.now() - 1000, String(teacher.id));
+  await q.run("UPDATE billing_subscriptions SET status='canceled', current_period_end=? WHERE owner_id=?", Date.now() - 1000, String(teacher.id));
   try {
     const g = await call(w.ins, { user: teacher });
     assert.equal(g.json.access, 'plan'); assert.equal(g.json.facts, undefined);

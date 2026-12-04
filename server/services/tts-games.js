@@ -14,7 +14,7 @@
 //   list items (word lists, answer letters) or code strings, never glued inside a word, never with emoji added. Anything
 //   else is 422 filtered and the device's voice reads it. The usual backstops (rude words, personal info, the player's
 //   own name or username, TTS_MAX_CHARS) still run in routes/tts.js.
-import { setting, audit, qa } from '../db.js';
+import { setting, audit, q } from '../db.js';
 import * as games from './games.js';
 import { isStaff } from './schools.js';
 import { isOfficial } from './classlive-access.js';
@@ -43,13 +43,13 @@ export async function whyNot(g) {
   // Official games read their own known lines (tts-lines GAMES). Every official game is registered (Greg's rule,
   // 2026-11-05), so the not-listed answer below reports a bug, not a design choice.
   if (await isOfficial(g)) return TTS_GAMES.has(g.slug) ? 'This official game already has AI voices: its known lines are read (tts-lines).' : 'This official game is missing from the AI voices list (tts-lines GAMES). That is a bug: every official game must be registered.';
-  const owner = await qa.get('SELECT * FROM users WHERE id=?', g.owner_id);
+  const owner = await q.get('SELECT * FROM users WHERE id=?', g.owner_id);
   if (!owner || owner.is_guest || owner.banned) return 'This game\'s maker has no account in good standing, so it keeps the device\'s voice.';
   return null;
 }
 /** A student's game (its maker is not a teacher, school staff or the admin): its switch covers one published version. */
 export async function isStudentGame(g) {
-  const owner = g && (await qa.get('SELECT * FROM users WHERE id=?', g.owner_id));
+  const owner = g && (await q.get('SELECT * FROM users WHERE id=?', g.owner_id));
   return !!owner && !(owner.role === 'admin' || (await isStaff(owner)));
 }
 /** For a student's game switched on: did the student publish a new version since the admin switched it on? */
@@ -91,7 +91,7 @@ export async function set(actor, g, on) {
 export async function info(g) {
   const on = await isOn(g.id), why = await whyNot(g);
   const live = g.status === 'published' && !!g.published_version_id && !g.hidden_reason;
-  return { id: g.id, slug: g.slug, title: g.title, on, ok: !why, why, live, student: !why && (await isStudentGame(g)), stale: on && (await stale(g)), owner: ((await qa.get('SELECT username FROM users WHERE id=?', g.owner_id)) || {}).username || '' };
+  return { id: g.id, slug: g.slug, title: g.title, on, ok: !why, why, live, student: !why && (await isStudentGame(g)), stale: on && (await stale(g)), owner: ((await q.get('SELECT username FROM users WHERE id=?', g.owner_id)) || {}).username || '' };
 }
 /** Why a game switched on plays nothing yet, for the admin pages: null, or a sentence. */
 export const silentWhy = async () => (!ttsEnabled() ? 'AI voices are off for the whole site (TTS_ENABLED and a key), so nothing plays yet.' : !(await onLocales()).length ? 'No language is switched on at AI voices, so nothing plays yet.' : null);

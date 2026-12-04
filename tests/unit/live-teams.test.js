@@ -3,7 +3,7 @@
 // a cap, lock), placement (own team on rejoin -> the plan -> the smallest team, empty teams first), banking (a move
 // mid-question counts from the next question; average vs total; a phone that drops mid-question), bonus points, empty
 // teams unranked, the messages, and a class's saved teams (active students only, deleted with the class membership).
-import { reset, q, S, auth, school, teacher, cls, mia, leo, qa } from './_live.js';
+import { reset, S, auth, school, teacher, cls, mia, leo, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const T = await import('../../server/services/classlive-teams.js');
@@ -251,17 +251,17 @@ test('merging a school account into the student\'s own account moves its saved t
   const own = await auth.createUser({ username: `OwnPupil${Date.now() % 1e6}`, password: 'secret123' });
   await T.saveClassPlan(cls.id, { n: 2, presets: [0, 1] }, new Map([[tmp.id, 2]]), teacher.id);
   await R.saveSupport(cls.id, tmp.id, { time: 200, read: true }, teacher.id);
-  await qa.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, started_at, ended_at) VALUES ('mrg-run', ?, ?, 'class', 'battle', 1, 2)", teacher.id, cls.id);
-  await qa.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('mrg-run', ?, 500)", tmp.id);
+  await q.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, started_at, ended_at) VALUES ('mrg-run', ?, ?, 'class', 'battle', 1, 2)", teacher.id, cls.id);
+  await q.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('mrg-run', ?, 500)", tmp.id);
   const r = await S.mergeSchoolAccount(teacher, school.id, tmp.id, own.id);
   assert.ok(r.ok, JSON.stringify(r));
-  for (const t of ['live_class_teams', 'live_support', 'live_run_scores']) assert.equal((await qa.get(`SELECT COUNT(*) n FROM ${t} WHERE user_id=?`, tmp.id)).n, 0, `${t}: nothing left on the merged account`);
+  for (const t of ['live_class_teams', 'live_support', 'live_run_scores']) assert.equal((await q.get(`SELECT COUNT(*) n FROM ${t} WHERE user_id=?`, tmp.id)).n, 0, `${t}: nothing left on the merged account`);
   assert.equal((await T.loadClassTeams(cls.id)).plan.get(own.id), 2);
   assert.equal((await R.supportRow(cls.id, own.id)).extra_time, 200);
-  assert.equal((await qa.get("SELECT score FROM live_run_scores WHERE run_id='mrg-run' AND user_id=?", own.id)).score, 500);
+  assert.equal((await q.get("SELECT score FROM live_run_scores WHERE run_id='mrg-run' AND user_id=?", own.id)).score, 500);
   // and leaving the class still deletes them
   await S.removeFromClass(teacher, cls.id, own.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_support WHERE user_id=?', own.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM live_support WHERE user_id=?', own.id)).n, 0);
   await T.forgetClassTeams(cls.id);
 });
 
@@ -280,8 +280,8 @@ test('saved class teams: active students only; replaced on save; gone with the m
   // Leaving the class deletes that student's saved team (the schools.js hook), and support rows too.
   await R.saveSupport(cls.id, leo.id, { time: 150 }, teacher.id);
   await S.removeFromClass(teacher, cls.id, leo.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_class_teams WHERE user_id=?', leo.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_support WHERE user_id=?', leo.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM live_class_teams WHERE user_id=?', leo.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM live_support WHERE user_id=?', leo.id)).n, 0);
   await S.addToClass(teacher, cls.id, leo.id);
   await T.forgetClassTeams(cls.id);
   assert.equal(await T.loadClassTeams(cls.id), null);

@@ -3,7 +3,7 @@ process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_R
 process.env.PUBLIC_GAMES = '1';   // public games (off on the site by default: tests/unit/play-topics-private.test.js)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-const { today, qa } = await import('../../server/db.js');
+const { today, q } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const { createUser, createGuest, startSession } = await import('../../server/auth.js');
 const friends = await import('../../server/services/friends.js');
@@ -15,13 +15,13 @@ let n = 0;
 const mk = async (p = 'Kid') => await createUser({ username: `${p}${++n}`, password: 'secret123' });
 const befriend = async (a, b) => { await friends.addByCode(a, b.friend_code); await friends.accept(b, a.id); };
 const pair = async () => { const a = await mk('Ann'), b = await mk('Bo'); await befriend(a, b); return [a, b]; };
-const fresh = async u => await qa.get('SELECT * FROM users WHERE id=?', u.id);
-const clearRate = async u => await qa.run('UPDATE chat_messages SET created_at=created_at-60000 WHERE from_id=?', u.id);
+const fresh = async u => await q.get('SELECT * FROM users WHERE id=?', u.id);
+const clearRate = async u => await q.run('UPDATE chat_messages SET created_at=created_at-60000 WHERE from_id=?', u.id);
 async function cookieFor(userId) { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, userId); return c; }
 async function mkGame(owner, visibility) {
   const g = await games.createGame(owner.id, { title: `G ${visibility} ${++n}` });
   const v = await games.addVersion(g.id, '<div>x</div>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET visibility=?, status='published', published_version_id=? WHERE id=?", visibility, v.id, g.id);
+  await q.run("UPDATE games SET visibility=?, status='published', published_version_id=? WHERE id=?", visibility, v.id, g.id);
   return await games.getGame(g.id);
 }
 
@@ -55,7 +55,7 @@ test('non-friends, pending friends, guests and self cannot message', async () =>
   assert.equal((await chat.send(g, a, { body: 'hello' })).code, 'guest');
   assert.equal((await chat.send(a, g, { body: 'hello' })).ok, false);
   assert.equal((await chat.send(a, a, { body: 'hello' })).ok, false);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=?', a.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=?', a.id)).n, 0);
 });
 
 test('blocked users cannot message either way; thread is hidden both ways; unblock restores', async () => {
@@ -67,17 +67,17 @@ test('blocked users cannot message either way; thread is hidden both ways; unblo
   assert.equal((await chat.send(a, b, { kind: 'quick', body: '👋' })).ok, false);
   assert.equal((await chat.thread(a, b)).length, 0); assert.equal((await chat.thread(b, a)).length, 0);
   assert.equal((await chat.inbox(a)).length, 0); assert.equal((await chat.inbox(b)).length, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM chat_messages WHERE to_id=? AND read_at IS NULL', b.id)).n, 0, 'no lingering badge');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM chat_messages WHERE to_id=? AND read_at IS NULL', b.id)).n, 0, 'no lingering badge');
   await chat.unblock(b, a.id);
   assert.equal((await chat.send(a, b, { body: 'friends again' })).ok, true);
 });
 
 test('chat switched off (Me page) or banned stops chat', async () => {
   const [a, b] = await pair();
-  await qa.run('UPDATE users SET chat_enabled=0 WHERE id=?', b.id);
+  await q.run('UPDATE users SET chat_enabled=0 WHERE id=?', b.id);
   assert.equal((await chat.send(a, b, { body: 'yo' })).code, 'chat_off_other');
   assert.equal((await chat.send(await fresh(b), a, { body: 'yo' })).code, 'chat_off_me');
-  await qa.run('UPDATE users SET chat_enabled=1, banned=1 WHERE id=?', b.id);
+  await q.run('UPDATE users SET chat_enabled=1, banned=1 WHERE id=?', b.id);
   assert.equal((await chat.send(a, b, { body: 'yo' })).code, 'missing');
   assert.equal((await chat.send(await fresh(b), a, { body: 'yo' })).code, 'banned');
 });
@@ -92,12 +92,12 @@ test('bad words and personal info are refused, not stored, and counted', async (
   ];
   for (const [text, code] of bad) {
     await clearRate(a);
-    await qa.run('UPDATE chat_usage SET paused_until=0, blocked=0 WHERE user_id=?', a.id);
+    await q.run('UPDATE chat_usage SET paused_until=0, blocked=0 WHERE user_id=?', a.id);
     const r = await chat.send(a, b, { body: text });
     assert.equal(r.ok, false, text); assert.equal(r.blocked, true, text); assert.equal(r.code, code, text);
     assert.ok(r.error.length > 10);
   }
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=?', a.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=?', a.id)).n, 0);
   // innocent text still works
   for (const ok of ['I scored 1200 points!', 'lets play shark plank', 'that was a class game', 'hello 👋']) assert.equal((await chat.send(a, b, { body: ok })).ok, true, ok);
   assert.equal((await chat.send(a, b, { body: 'x'.repeat(201) })).code, 'long');
@@ -108,7 +108,7 @@ test('quick phrases are always allowed (even while paused), others are not quick
   const [a, b] = await pair();
   for (const p of ['Good game! 🎉', 'Want to play?', 'Nice job!', 'Brb!', '👋', '😂', '🔥', '🏆']) { await clearRate(a); assert.equal((await chat.send(a, b, { kind: 'quick', body: p })).ok, true, p); }
   assert.equal((await chat.send(a, b, { kind: 'quick', body: 'call me 5551234567' })).code, 'quick');
-  await qa.run('INSERT INTO chat_usage(user_id, day, paused_until) VALUES (?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET paused_until=excluded.paused_until', a.id, today(), Date.now() + 60e3);
+  await q.run('INSERT INTO chat_usage(user_id, day, paused_until) VALUES (?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET paused_until=excluded.paused_until', a.id, today(), Date.now() + 60e3);
   await clearRate(a);
   assert.equal((await chat.send(a, b, { body: 'hello' })).code, 'paused');
   assert.equal((await chat.send(a, b, { kind: 'quick', body: 'Brb!' })).ok, true);
@@ -122,9 +122,9 @@ test('5 blocked attempts in a day pause text chat for 10 minutes', async () => {
   const p = await chat.pausedUntil(a.id);
   assert.ok(p > Date.now() + 9 * 60e3 && p <= Date.now() + 10 * 60e3 + 1000);
   assert.equal((await chat.send(a, b, { body: 'sorry' })).code, 'paused');
-  await qa.run('UPDATE chat_usage SET paused_until=? WHERE user_id=?', Date.now() - 1, a.id);
+  await q.run('UPDATE chat_usage SET paused_until=? WHERE user_id=?', Date.now() - 1, a.id);
   assert.equal((await chat.send(a, b, { body: 'sorry' })).ok, true);
-  assert.equal((await qa.get('SELECT blocked FROM chat_usage WHERE user_id=? AND day=?', a.id, today())).blocked, 5);
+  assert.equal((await q.get('SELECT blocked FROM chat_usage WHERE user_id=? AND day=?', a.id, today())).blocked, 5);
 });
 
 test('rate limit: 8 messages per 20 seconds', async () => {
@@ -153,9 +153,9 @@ test('report hides the message for the reporter and queues it; only the receiver
   assert.equal((await chat.report(b, m.id, 'mean')).ok, true);
   assert.equal((await chat.thread(b, a)).length, 0, 'hidden for the reporter');
   assert.equal((await chat.thread(a, b)).length, 1, 'sender still sees it until an admin acts');
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM chat_reports WHERE message_id=? AND status='open'", m.id)).n, 1);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM chat_reports WHERE message_id=? AND status='open'", m.id)).n, 1);
   await chat.report(b, m.id, 'mean');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM chat_reports WHERE message_id=?', m.id)).n, 1, 'no duplicates');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM chat_reports WHERE message_id=?', m.id)).n, 1, 'no duplicates');
 });
 
 test('game invites only for games the friend can open', async () => {
@@ -194,7 +194,7 @@ test('HTTP: send, poll, report, block; banned user cannot chat; non-friends 400'
   r = await post(cb, `/api/chat/${a.username}/unblock`); assert.equal(r.status, 200);
   const s = await mk('Solo');
   r = await post(await cookieFor(s.id), `/api/chat/${a.username}`, { body: 'hi' }); assert.equal(r.status, 400);
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', a.id);
+  await q.run('UPDATE users SET banned=1 WHERE id=?', a.id);
   r = await post(ca, `/api/chat/${b.username}`, { body: 'banned now' }); assert.equal(r.status, 401, 'banned sessions are not signed in');
   r = await post(cb, `/api/chat/${a.username}`, { body: 'to banned' }); assert.equal(r.status, 404);
   const g = await createGuest();

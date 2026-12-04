@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const ML = await import('../../server/services/my-library.js');
 const { libraryWorld, cookieOf } = await import('../support/my-library-seed.js');
 
@@ -99,7 +99,7 @@ test('phone: a board and a worksheet are under their own chips; the worksheet is
   await toggle.click();
   await page.waitForSelector('.lib .ml-row[data-kind="worksheet"] .ml-toggle.is-on');
   assert.ok((await ML.assignedIn(w.cls.id)).has(`worksheet:${w.made.worksheet}`), 'assigned on the server');
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL AND l.kind='figures'", w.cls.id)).n, 1, 'once');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL AND l.kind='figures'", w.cls.id)).n, 1, 'once');
   await page.waitForSelector('.lib-segs .lib-seg:has-text("Assigned") .lib-segn:text-is("2")');
   await shot(page, 'phone-worksheet-assigned');
   // The ⋯ menu: Open, Delete (Figures has no Duplicate), Save to collection when there is one.

@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const G = await import('../../server/services/games.js');
@@ -39,7 +39,7 @@ const get = async (path, u) => { const r = await fetch(base + path, { headers: {
 const boss = await createUser({ username: 'HglBoss', password: 'secret123', role: 'admin' });
 const school = (await S.createSchool(boss, { name: 'Hidden Lists School' })).school;
 const owner = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Mr Owner', role: 'teacher' })).user;
-await qa.run("UPDATE users SET role='admin' WHERE id=?", owner.id);
+await q.run("UPDATE users SET role='admin' WHERE id=?", owner.id);
 const mate = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Mate', role: 'teacher' })).user.id);
 await TOOLS.givePlan(owner.id); await TOOLS.givePlan(mate.id);
 config.homeroom = true; config.homeroomUsers = [...(config.homeroomUsers || []), owner.username.toLowerCase(), mate.username.toLowerCase()];
@@ -51,9 +51,9 @@ const admin = async () => await getUser(owner.id);
 const mine = (await F.createFolder(await admin(), 'Fun Games')).folder;
 const theirs = (await F.createFolder(mate, 'Old arcade')).folder;
 for (const f of [mine, theirs]) for (const g of [racer, gulp, crossword]) {
-  await qa.run("INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,'game',?,?,?)", f.id, g.id, 0, Date.now());
+  await q.run("INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,'game',?,?,?)", f.id, g.id, 0, Date.now());
 }
-await qa.run('UPDATE game_folders SET school_id=?, shared_at=? WHERE id=?', school.id, Date.now(), theirs.id);
+await q.run('UPDATE game_folders SET school_id=?, shared_at=? WHERE id=?', school.id, Date.now(), theirs.id);
 for (const g of [racer, gulp, crossword]) await G.toggleLike(g.id, owner.id);
 
 const inHub = (html, g) => html.includes(`data-hritem="${g.id}"`);

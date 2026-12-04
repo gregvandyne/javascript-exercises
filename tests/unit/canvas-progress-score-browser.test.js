@@ -19,7 +19,7 @@ const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
 const L = await import('../../server/services/lessons.js');
 const P = await import('../../server/services/progress.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const plan = await import('../../server/builder/plan.js');
 const { loadTemplate } = await import('../../server/builder/templates/index.js');
 const { tFor } = await import('../../server/i18n/index.js');
@@ -39,7 +39,7 @@ const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) =
 const publish = async (title, html) => {
   const g = await games.createGame(teacher.id, { title, icon: '🍎', cover: 'mint', category: 'learning' });
   const v = await games.addVersion(g.id, html, { notes: 'Builder: made', createdBy: teacher.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
   return { game: await games.getGame(g.id), ver: v };
 };
 

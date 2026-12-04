@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -38,7 +38,7 @@ const NAMES = [['Ada Lovell', 'Ada'], ['Ben Ortiz', 'Ben'], ['Cleo Ruiz', 'Cleo'
 const PW = {};
 const kids = await Promise.all(NAMES.map(async ([roster, display]) => {
   const r = await S.createSchoolAccount(boss, oak.id, { rosterName: roster }); await S.addToClass(boss, cls.id, r.user.id);
-  await qa.run('UPDATE users SET display_name=? WHERE id=?', display, r.user.id); PW[r.user.id] = r.password; return await getUser(r.user.id);
+  await q.run('UPDATE users SET display_name=? WHERE id=?', display, r.user.id); PW[r.user.id] = r.password; return await getUser(r.user.id);
 }));
 const ada = kids[0], ben = kids[1];
 // Ada keeps the class's picture passwords (grade 1); Ben types his password.

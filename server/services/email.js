@@ -18,7 +18,7 @@
 // (to, template, status, the provider's id, a short error): never the body.
 import crypto from 'node:crypto';
 import { config } from '../config.js';
-import { uid, now, qa } from '../db.js';
+import { uid, now, q } from '../db.js';
 import { log } from './log.js';
 import { secret, isGrownup, getUser } from '../auth.js';
 import { isStaff } from './schools.js';
@@ -63,9 +63,9 @@ export async function adultRecipient(u) {
 /** The address we may use for this account: Google's verified one first, else the one a trial checkout gave us.
  *  -> { email, source } or null. */
 export async function addressOf(userId) {
-  const g = await qa.get("SELECT email FROM google_identities WHERE user_id=? AND email<>''", userId);
+  const g = await q.get("SELECT email FROM google_identities WHERE user_id=? AND email<>''", userId);
   if (g && normEmail(g.email)) return { email: normEmail(g.email), source: 'google' };
-  const p = await qa.get("SELECT email, email_source FROM email_prefs WHERE user_id=? AND email<>''", userId);
+  const p = await q.get("SELECT email, email_source FROM email_prefs WHERE user_id=? AND email<>''", userId);
   if (p && normEmail(p.email)) return { email: normEmail(p.email), source: p.email_source || 'checkout' };
   return null;
 }
@@ -73,21 +73,21 @@ export async function addressOf(userId) {
 export async function rememberAddress(userId, email, source = 'checkout') {
   const e = normEmail(email); if (!e) return false;
   const u = await getUser(userId); if (!(await adultRecipient(u))) return false;
-  await qa.run(`INSERT INTO email_prefs(user_id, email, email_source, updated_at) VALUES (?,?,?,?)
+  await q.run(`INSERT INTO email_prefs(user_id, email, email_source, updated_at) VALUES (?,?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET email=excluded.email, email_source=excluded.email_source, updated_at=excluded.updated_at`, userId, e, source, now());
   return true;
 }
-export const prefsOf = async userId => (await qa.get('SELECT * FROM email_prefs WHERE user_id=?', userId)) || null;
+export const prefsOf = async userId => (await q.get('SELECT * FROM email_prefs WHERE user_id=?', userId)) || null;
 export const nudgesOff = async userId => !!(await prefsOf(userId))?.nudges_off_at;
 export const digestOff = async userId => !!(await prefsOf(userId))?.digest_off_at;
 /** The weekly class summary off (off = true) or on again: only that email; nothing else changes. */
 export async function setDigestOff(userId, off = true) {
-  await qa.run(`INSERT INTO email_prefs(user_id, digest_off_at, updated_at) VALUES (?,?,?)
+  await q.run(`INSERT INTO email_prefs(user_id, digest_off_at, updated_at) VALUES (?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET digest_off_at=excluded.digest_off_at, updated_at=excluded.updated_at`, userId, off ? now() : null, now());
 }
 /** Unsubscribe (off = true) or subscribe again: trial nudges and any later marketing; transactional email is unaffected. */
 export async function setNudgesOff(userId, off = true) {
-  await qa.run(`INSERT INTO email_prefs(user_id, nudges_off_at, updated_at) VALUES (?,?,?)
+  await q.run(`INSERT INTO email_prefs(user_id, nudges_off_at, updated_at) VALUES (?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET nudges_off_at=excluded.nudges_off_at, updated_at=excluded.updated_at`, userId, off ? now() : null, now());
 }
 
@@ -113,7 +113,7 @@ export const unsubscribeUrl = (userId, scope = '') => `${siteBase()}${UNSUBSCRIB
 // ---- Sending ----
 const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').slice(0, n);
 const logRow = async r => {
-  await qa.run('INSERT INTO email_log(id, user_id, to_email, template, category, status, provider_id, error, idem_key, attempts, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+  await q.run('INSERT INTO email_log(id, user_id, to_email, template, category, status, provider_id, error, idem_key, attempts, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
     uid(14), r.userId || null, r.to || '', r.template, r.category, r.status, r.providerId || null, r.error ? clip(r.error, 200) : null, r.idemKey || null, r.attempts || 0, now());
 };
 // 409 concurrent_idempotent_requests: the same key is still being handled at Resend (another 409, a key reused with a
@@ -192,15 +192,15 @@ async function deliver(base, address, { subject, html, text, category, template,
 
 /** Counts for the admin page: { sent, failed, skipped } since `since`, and by template. */
 export async function logCounts(since = now() - 30 * DAY) {
-  const rows = await qa.all('SELECT template, status, COUNT(*) n FROM email_log WHERE created_at>=? GROUP BY template, status', since);
+  const rows = await q.all('SELECT template, status, COUNT(*) n FROM email_log WHERE created_at>=? GROUP BY template, status', since);
   const total = { sent: 0, failed: 0, skipped: 0 }, byTemplate = {};
   for (const r of rows) { total[r.status] = (total[r.status] || 0) + r.n; (byTemplate[r.template] ||= { sent: 0, failed: 0, skipped: 0 })[r.status] = r.n; }
   return { total, byTemplate };
 }
-export const recentLog = async (n = 50) => await qa.all('SELECT * FROM email_log ORDER BY created_at DESC, rowid DESC LIMIT ?', n);
+export const recentLog = async (n = 50) => await q.all('SELECT * FROM email_log ORDER BY created_at DESC, rowid DESC LIMIT ?', n);
 /** An address shown on the admin page: "g•••@oomba.ai". */
 export const maskEmail = e => { const [a, d] = String(e || '').split('@'); return d ? `${a.slice(0, 1)}•••@${d}` : ''; };
 
 /** The send log is kept a year. */
-export const retention = async () => (await qa.run('DELETE FROM email_log WHERE created_at<?', now() - 365 * DAY)).changes;
+export const retention = async () => (await q.run('DELETE FROM email_log WHERE created_at<?', now() - 365 * DAY)).changes;
 register('email-log-retention', DAY, async () => await retention(), { firstAfterMs: 19 * 60e3 });

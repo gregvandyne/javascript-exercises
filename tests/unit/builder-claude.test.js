@@ -68,7 +68,7 @@ const { tEn } = await import('../../server/i18n/index.js');
 const runner = await import('../../server/builder/runner.js');
 const turns = await import('../../server/builder/turns.js');
 const { appendChat } = await import('../../server/builder/chat.js');
-const { today, qa } = await import('../../server/db.js');
+const { today, q } = await import('../../server/db.js');
 
 const GAME = '<title>Fox Hop</title><style>body{margin:0}</style><canvas id="c"></canvas><script>const CONFIG = { speed: 1 }; BRB.sfx.play("jump");</script>';
 
@@ -107,7 +107,7 @@ test('Claude provider: streams text, runs tools, makes versions, caches the syst
 
   const chat = await loadChat(g.id);
   assert.doesNotMatch(JSON.stringify(chat.messages), /<script|<canvas/, 'no game source in the transcript');
-  const row = await (await import('../../server/db.js')).qa.get('SELECT tokens_in, tokens_out FROM builder_chats WHERE game_id=?', g.id);
+  const row = await (await import('../../server/db.js')).q.get('SELECT tokens_in, tokens_out FROM builder_chats WHERE game_id=?', g.id);
   assert.ok(row.tokens_in >= 600 && row.tokens_out >= 168, 'usage recorded');
 
   // next turn: history is rebuilt from the transcript as text only
@@ -297,7 +297,7 @@ test('cost per message: each build stores what its own model calls cost, who pai
   const aiBudget = await import('../../server/services/ai-budget.js');
   const usage = await import('../../server/builder/usage.js');
   const u = await auth.createUser({ username: 'CostKid', password: 'secret1' }); const g = await games.createGame(u.id, {});
-  const pool0 = ((await qa.get("SELECT usd FROM ai_spend_pool WHERE day=? AND pool='free'", today())) || { usd: 0 }).usd;
+  const pool0 = ((await q.get("SELECT usd FROM ai_spend_pool WHERE day=? AND pool='free'", today())) || { usd: 0 }).usd;
   const from = requests.length;
   script.push([{ type: 'tool_use', name: 'write_game', input: { notes: 'Fox', html: GAME } }], [{ type: 'text', text: 'Done!' }]);
   const r = await runTurn({ user: u, gameId: g.id, text: 'a fox game', emit: () => {} });
@@ -306,10 +306,10 @@ test('cost per message: each build stores what its own model calls cost, who pai
   assert.equal(calls, 2);
   // The fake API answers every streamed call with 100 input, 50 cached and 42 output tokens.
   const each = aiBudget.costOf(config.builderModel, { input_tokens: 100, cache_read_input_tokens: 50, output_tokens: 42 });
-  const row = await qa.get("SELECT usd, usd_known, charged_to, weight FROM builder_turns WHERE game_id=? AND charged_day IS NOT NULL", g.id);
+  const row = await q.get("SELECT usd, usd_known, charged_to, weight FROM builder_turns WHERE game_id=? AND charged_day IS NOT NULL", g.id);
   assert.ok(Math.abs(row.usd - calls * each) < 1e-9, `${row.usd} vs ${calls * each}`);
   assert.equal(row.usd_known, 1); assert.equal(row.charged_to, 'free'); assert.equal(row.weight, 1);
-  const pool1 = (await qa.get("SELECT usd FROM ai_spend_pool WHERE day=? AND pool='free'", today())).usd;
+  const pool1 = (await q.get("SELECT usd FROM ai_spend_pool WHERE day=? AND pool='free'", today())).usd;
   assert.ok(pool1 - pool0 >= row.usd - 1e-9, 'the free pool paid for it (plus screening)');
   const { source, pool, daily, proWeight, familyId } = await usage.allowanceFor(u);
   assert.deepEqual({ source, pool, daily, proWeight, familyId }, { source: 'free', pool: 'free', daily: config.builderDailyTurns, proWeight: 1, familyId: null });
@@ -321,7 +321,7 @@ test('cost per message: each build stores what its own model calls cost, who pai
     script.push([{ type: 'text', text: 'Done.' }]);
     await runTurn({ user: u, gameId: g.id, text: 'make it pro', pro: true, emit: () => {} });
     assert.equal(await usage.turnsLeft(u), left0 - 2);
-    const pro = await qa.get("SELECT id, weight FROM builder_turns WHERE game_id=? AND pro=1", g.id);
+    const pro = await q.get("SELECT id, weight FROM builder_turns WHERE game_id=? AND pro=1", g.id);
     assert.equal(pro.weight, 2);
     assert.equal(await turns.refund(pro.id), true); assert.equal(await usage.turnsLeft(u), left0);
     assert.equal(await turns.refund(pro.id), false, 'once only'); assert.equal(await usage.turnsLeft(u), left0);
@@ -500,7 +500,7 @@ test('CL-10 resume: the note says what was already done, the rounds left are hon
   const u = await auth.createUser({ username: 'ResumeKid', password: 'secret1' }); const g = await games.createGame(u.id, {});
   // Handed off after it saved version 1, with 12 of its 14 model calls used.
   const row = await turns.create({ gameId: g.id, userId: u.id, status: 'interrupted', request: { text: 'a fox game' }, attempt: 1, chargedDay: today(), provider: 'ai' });
-  await qa.run('UPDATE builder_turns SET model_calls=12 WHERE id=?', row.id);
+  await q.run('UPDATE builder_turns SET model_calls=12 WHERE id=?', row.id);
   await appendChat(g.id, u.id, [{ role: 'user', text: 'a fox game', at: Date.now(), turn: row.id }]);
   await games.addVersion(g.id, GAME, { notes: 'First version', createdBy: u.id, safetyStatus: 'pass' });
   const before = streamed().length;
@@ -523,7 +523,7 @@ test('CL-10 resume: the note says what was already done, the rounds left are hon
   // Continue after a build that stopped with nothing saved.
   const g2 = await games.createGame(u.id, {});
   const old = await turns.create({ gameId: g2.id, userId: u.id, status: 'failed', request: { text: 'a dragon game' } });
-  await qa.run("UPDATE builder_turns SET end_reason='restart', can_continue=1, ended_at=? WHERE id=?", Date.now(), old.id);
+  await q.run("UPDATE builder_turns SET end_reason='restart', can_continue=1, ended_at=? WHERE id=?", Date.now(), old.id);
   script.push([{ type: 'text', text: 'Carrying on!' }]);
   const r = await runTurn({ user: u, gameId: g2.id, text: 'Please carry on with my last message.', continueOf: old.id, emit: () => {} });
   assert.equal(r.ok, true);
@@ -549,7 +549,7 @@ test('CL-11 a stop in the middle of a stream ends the build at once: no more req
   // what streamed (one 8-character piece, about 2 tokens), on the row and in the free pool.
   const aiBudget = await import('../../server/services/ai-budget.js');
   const want = aiBudget.costOf(config.builderModel, { input_tokens: 100, cache_read_input_tokens: 50, output_tokens: 2 });
-  const row = await qa.get('SELECT usd FROM builder_turns WHERE game_id=? AND charged_day IS NOT NULL', g.id);
+  const row = await q.get('SELECT usd FROM builder_turns WHERE game_id=? AND charged_day IS NOT NULL', g.id);
   assert.ok(want > 0 && Math.abs(row.usd - want) < 1e-12, `${row.usd} vs ${want}`);
 });
 
@@ -645,7 +645,7 @@ test('CL-4 the rounds run out with a message waiting: the next build starts by i
   assert.doesNotMatch(JSON.stringify(calls[14].body.messages), /something for inspiration/);
   assert.deepEqual(events.filter(e => e[0] === 'inbox').map(e => e[1].status), ['waiting', 'carried', 'reading', 'read']);
   assert.equal(rowsOf(events.slice(idx(events, 'inbox', d => d.status === 'carried'))).find(x => x.key === 'think').c, 'msg');
-  assert.equal((await qa.get('SELECT turns FROM builder_usage WHERE user_id=?', u.id)).turns, 2);
+  assert.equal((await q.get('SELECT turns FROM builder_usage WHERE user_id=?', u.id)).turns, 2);
 });
 
 test('CL-5 the safety-fix limit with a message waiting: it carries on into the next build', async () => {
@@ -655,7 +655,7 @@ test('CL-5 the safety-fix limit with a message waiting: it carries on into the n
   const { events } = await fuTurn(u, g, 'a fox game', [...[1, 2, 3].map(k => [{ type: 'tool_use', name: 'write_game', input: { notes: `Try ${k}`, html: BAD } }]), [{ type: 'text', text: 'Okay, a dragon!' }]],
     (n, d) => n === 'step' && d.key === 'fix' && ++fixes === 2);
   assert.deepEqual(events.filter(e => e[0] === 'inbox').map(e => e[1].status), ['waiting', 'carried', 'reading', 'read']);
-  assert.equal((await qa.get('SELECT turns FROM builder_usage WHERE user_id=?', u.id)).turns, 2);
+  assert.equal((await q.get('SELECT turns FROM builder_usage WHERE user_id=?', u.id)).turns, 2);
 });
 
 test('CL-6 an error with a message waiting: dropped (error), no more requests', async () => {
@@ -740,7 +740,7 @@ test('CL-14 "read" only when the model answered: a failed round drops it (put ba
 
 test('CL-13 estimates for the AI: a Pro build is in the Pro bucket with its rounds and tokens; an error still had its estimate', async () => {
   const u = await auth.createUser({ username: 'EtaKid1', password: 'secret1' }); const g = await games.createGame(u.id, {});
-  const row = async () => await qa.get('SELECT * FROM builder_turns WHERE game_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1', g.id);
+  const row = async () => await q.get('SELECT * FROM builder_turns WHERE game_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1', g.id);
   script.push(
     [{ type: 'tool_use', name: 'write_game', input: { html: GAME, notes: 'First version' } }],
     [{ type: 'tool_use', name: 'test_notes', input: { checklist: ['Hop'] } }, { type: 'tool_use', name: 'ask_user', input: { question: 'What next?', options: ['Make it harder'] } }],

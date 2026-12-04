@@ -7,7 +7,7 @@
 //   family  a grown-up's family: only the family's linked children (and the host) join.
 //   open    anyone with the code. Guests play without an account; everyone, signed in or not, shows as a nickname.
 import { isGrownup, OFFICIAL, getUser } from '../auth.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import * as S from './schools.js';
 import * as games from './games.js';
 import { familyOfOwner, familiesOn } from './family.js';
@@ -40,7 +40,7 @@ export const canHost = async u => !!u && !u.is_guest && !u.banned && ((await S.i
 /** A launch game: made by the official account from seed-games/. */
 export async function isOfficial(game) {
   if (!game || game.source !== 'seed') return false;
-  const o = await qa.get('SELECT username FROM users WHERE id=?', game.owner_id);
+  const o = await q.get('SELECT username FROM users WHERE id=?', game.owner_id);
   return !!o && o.username === OFFICIAL;
 }
 
@@ -158,7 +158,7 @@ export async function joinCheck(session, user) {
     // The family is the creator's (session.owner), whoever runs the game now (part 4: a co-host may be the host).
     const owner = ownerOf(session);
     const fam = await familyOfOwner(owner);
-    const linked = fam && (await qa.get("SELECT 1 FROM family_children WHERE family_id=? AND child_id=? AND status='linked' AND unlinked_at IS NULL", fam.id, u.id));
+    const linked = fam && (await q.get("SELECT 1 FROM family_children WHERE family_id=? AND child_id=? AND status='linked' AND unlinked_at IS NULL", fam.id, u.id));
     if (!linked && u.id !== owner) return { ok: false, code: 'notMember' };
     return { ok: true, kind: 'member' };
   }

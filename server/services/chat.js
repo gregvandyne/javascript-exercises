@@ -12,7 +12,7 @@
 import { photoUrl } from './photos.js';
 import { accountRules, noFriendsAccount } from './schools.js';
 const schoolChatOff = async u => { const r = await accountRules(u); return !!r && r.chat === 'off'; };
-import { uid, now, today, migrate, audit, qa } from '../db.js';
+import { uid, now, today, migrate, audit, q } from '../db.js';
 import { config } from '../config.js';
 import { hasProfanity, personalInfo, foldDigits } from './textfilter.js';
 import { tEn } from '../i18n/index.js';
@@ -47,9 +47,9 @@ const BLOCKED_KEYS = ['words', 'phone', 'email', 'link', 'address', 'contact', '
 /** Strip control and bidi-override characters, squash whitespace, trim. */
 export const cleanBody = s => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g, ' ').replace(/\s+/g, ' ').trim();
 
-const userById = async id => (id ? await qa.get('SELECT * FROM users WHERE id=?', id) : null);
-export const isBlocked = async (a, b) => !!(await qa.get('SELECT 1 FROM chat_blocks WHERE user_id=? AND blocked_id=?', a, b));
-const accepted = async (a, b) => !!(await qa.get("SELECT 1 FROM friends WHERE user_id=? AND friend_id=? AND status='accepted'", a, b));
+const userById = async id => (id ? await q.get('SELECT * FROM users WHERE id=?', id) : null);
+export const isBlocked = async (a, b) => !!(await q.get('SELECT 1 FROM chat_blocks WHERE user_id=? AND blocked_id=?', a, b));
+const accepted = async (a, b) => !!(await q.get("SELECT 1 FROM friends WHERE user_id=? AND friend_id=? AND status='accepted'", a, b));
 
 /** Can `me` chat with `other` at all? Returns { ok, code, reason } with a plain-words reason when not. */
 export async function canChat(me, other, t = tEn) {
@@ -77,12 +77,12 @@ export async function canChat(me, other, t = tEn) {
 }
 
 async function usage(userId, day = today()) {
-  return (await qa.get('SELECT * FROM chat_usage WHERE user_id=? AND day=?', userId, day)) || { user_id: userId, day, sent: 0, blocked: 0, paused_until: 0 };
+  return (await q.get('SELECT * FROM chat_usage WHERE user_id=? AND day=?', userId, day)) || { user_id: userId, day, sent: 0, blocked: 0, paused_until: 0 };
 }
-const bump = async (userId, col) => await qa.run(`INSERT INTO chat_usage(user_id, day, ${col}) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET ${col}=${col}+1`, userId, today());
+const bump = async (userId, col) => await q.run(`INSERT INTO chat_usage(user_id, day, ${col}) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET ${col}=${col}+1`, userId, today());
 /** ms timestamp until which text chat is paused for this user (0 = not paused). */
 export async function pausedUntil(userId) {
-  const u = await qa.get('SELECT MAX(paused_until) t FROM chat_usage WHERE user_id=?', userId);
+  const u = await q.get('SELECT MAX(paused_until) t FROM chat_usage WHERE user_id=?', userId);
   const t = (u && u.t) || 0;
   return t > now() ? t : 0;
 }
@@ -90,7 +90,7 @@ async function recordBlocked(userId) {
   await bump(userId, 'blocked');
   const u = await usage(userId);
   if (u.blocked >= PAUSE_AFTER && u.blocked % PAUSE_AFTER === 0) {
-    await qa.run('UPDATE chat_usage SET paused_until=? WHERE user_id=? AND day=?', now() + PAUSE_MS, userId, today());
+    await q.run('UPDATE chat_usage SET paused_until=? WHERE user_id=? AND day=?', now() + PAUSE_MS, userId, today());
     await audit(userId, 'chat.paused', userId, { blocked: u.blocked });
     return true;
   }
@@ -131,7 +131,7 @@ export async function send(me, other, { kind = 'text', body = '' } = {}, tr = tE
   if (!c.ok) return { ok: false, code: c.code, error: c.reason };
   if (!['text', 'quick', 'game'].includes(kind)) return { ok: false, code: 'kind', error: tr('chat.errors.kind') };
   const t = now();
-  const recent = (await qa.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND created_at>?', me.id, t - RATE_WINDOW)).n;
+  const recent = (await q.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND created_at>?', me.id, t - RATE_WINDOW)).n;
   if (recent >= RATE_MAX) return { ok: false, code: 'rate', error: tr('chat.errors.rate') };
   if ((await usage(me.id)).sent >= config.chatDailyLimit) return { ok: false, code: 'daily', error: tr('chat.errors.daily') };
   let text = '';
@@ -157,9 +157,9 @@ export async function send(me, other, { kind = 'text', body = '' } = {}, tr = tE
     text = r.value;
   }
   const id = uid(14);
-  await qa.run('INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES (?,?,?,?,?,?,?)', id, me.id, other.id, text, kind, 'ok', t);
+  await q.run('INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES (?,?,?,?,?,?,?)', id, me.id, other.id, text, kind, 'ok', t);
   await bump(me.id, 'sent');
-  return { ok: true, message: await present(await qa.get('SELECT * FROM chat_messages WHERE id=?', id), me, tr) };
+  return { ok: true, message: await present(await q.get('SELECT * FROM chat_messages WHERE id=?', id), me, tr) };
 }
 
 /** A quick message's text for a reader (stored as an id; older rows hold the English text). */
@@ -211,26 +211,26 @@ export async function thread(me, other, { after = 0, limit = 80 } = {}, t = tEn)
   const official = u => String((u && u.username) || '').toLowerCase() === OFFICIAL.toLowerCase();
   if (!official(me) && !official(other) && ((await noFriendsAccount(me)) || (await noFriendsAccount(other)))) return [];
   const rows = after
-    ? await qa.all(`SELECT * FROM chat_messages m WHERE ((m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?)) AND m.created_at>=? AND ${VISIBLE_FOR} ORDER BY m.created_at ASC, m.id ASC LIMIT ?`, me.id, other.id, other.id, me.id, +after || 0, me.id, limit)
-    : await qa.all(`SELECT * FROM (SELECT * FROM chat_messages m WHERE ((m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?)) AND ${VISIBLE_FOR} ORDER BY m.created_at DESC, m.id DESC LIMIT ?) ORDER BY created_at ASC, id ASC`, me.id, other.id, other.id, me.id, me.id, limit);
+    ? await q.all(`SELECT * FROM chat_messages m WHERE ((m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?)) AND m.created_at>=? AND ${VISIBLE_FOR} ORDER BY m.created_at ASC, m.id ASC LIMIT ?`, me.id, other.id, other.id, me.id, +after || 0, me.id, limit)
+    : await q.all(`SELECT * FROM (SELECT * FROM chat_messages m WHERE ((m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?)) AND ${VISIBLE_FOR} ORDER BY m.created_at DESC, m.id DESC LIMIT ?) ORDER BY created_at ASC, id ASC`, me.id, other.id, other.id, me.id, me.id, limit);
   return await Promise.all(rows.map(async m => await present(m, me, t)));
 }
 export async function markRead(me, other) {
-  return (await qa.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND from_id=? AND read_at IS NULL', now(), me.id, other.id)).changes;
+  return (await q.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND from_id=? AND read_at IS NULL', now(), me.id, other.id)).changes;
 }
 
 /** Inbox: every friend I can see, with the latest visible message and my unread count, newest first. */
 export async function inbox(me, t = tEn) {
   if (await noFriendsAccount(me)) return [];
   const friends = await filterAsync(
-    await qa.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.chat_enabled, u.role FROM friends f JOIN users u ON u.id=f.friend_id
+    await q.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.chat_enabled, u.role FROM friends f JOIN users u ON u.id=f.friend_id
       WHERE f.user_id=? AND f.status='accepted' AND u.banned=0 AND u.is_guest=0
       AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE (b.user_id=? AND b.blocked_id=u.id) OR (b.user_id=u.id AND b.blocked_id=?))`, me.id, me.id, me.id),
     async f => !(await noFriendsAccount(f))
   );   // a friend row with a staff account (it should not exist) lists nobody
   const rows = await Promise.all(friends.map(async f => {
-    const last = await qa.get(`SELECT * FROM chat_messages m WHERE ((m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?)) AND ${VISIBLE_FOR} ORDER BY m.created_at DESC, m.id DESC LIMIT 1`, me.id, f.id, f.id, me.id, me.id);
-    const unread = (await qa.get(`SELECT COUNT(*) n FROM chat_messages m WHERE m.from_id=? AND m.to_id=? AND m.read_at IS NULL AND ${VISIBLE_FOR}`, f.id, me.id, me.id)).n;
+    const last = await q.get(`SELECT * FROM chat_messages m WHERE ((m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?)) AND ${VISIBLE_FOR} ORDER BY m.created_at DESC, m.id DESC LIMIT 1`, me.id, f.id, f.id, me.id, me.id);
+    const unread = (await q.get(`SELECT COUNT(*) n FROM chat_messages m WHERE m.from_id=? AND m.to_id=? AND m.read_at IS NULL AND ${VISIBLE_FOR}`, f.id, me.id, me.id)).n;
     let preview = '';
     if (last) {
       const text = last.kind === 'game' ? `🎮 ${t('chat.inbox.sharedGame')}` : last.kind === 'quick' ? quickText(last.body, t) : last.body;
@@ -243,28 +243,28 @@ export async function inbox(me, t = tEn) {
 
 export async function block(me, otherId) {
   if (!otherId || otherId === me.id) return false;
-  await qa.run('INSERT OR IGNORE INTO chat_blocks(user_id, blocked_id, created_at) VALUES (?,?,?)', me.id, otherId, now());
+  await q.run('INSERT OR IGNORE INTO chat_blocks(user_id, blocked_id, created_at) VALUES (?,?,?)', me.id, otherId, now());
   // Nothing from a blocked person should keep a badge lit.
-  await qa.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND from_id=? AND read_at IS NULL', now(), me.id, otherId);
-  await qa.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND from_id=? AND read_at IS NULL', now(), otherId, me.id);
+  await q.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND from_id=? AND read_at IS NULL', now(), me.id, otherId);
+  await q.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND from_id=? AND read_at IS NULL', now(), otherId, me.id);
   await audit(me.id, 'chat.block', otherId);
   return true;
 }
 export async function unblock(me, otherId) {
-  const n = (await qa.run('DELETE FROM chat_blocks WHERE user_id=? AND blocked_id=?', me.id, otherId)).changes;
+  const n = (await q.run('DELETE FROM chat_blocks WHERE user_id=? AND blocked_id=?', me.id, otherId)).changes;
   if (n) await audit(me.id, 'chat.unblock', otherId);
   return n > 0;
 }
-export const blockedList = async userId => await qa.all('SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at FROM chat_blocks b JOIN users u ON u.id=b.blocked_id WHERE b.user_id=? ORDER BY b.created_at DESC', userId);
+export const blockedList = async userId => await q.all('SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at FROM chat_blocks b JOIN users u ON u.id=b.blocked_id WHERE b.user_id=? ORDER BY b.created_at DESC', userId);
 
 /** Report a message someone sent me. It disappears for me at once; admins see it in Chat reports. */
 export async function report(me, messageId, reason, t = tEn) {
   if (!REASON_KEYS.includes(reason)) return { ok: false, error: t('game.api.pickReason') };
-  const m = await qa.get('SELECT * FROM chat_messages WHERE id=?', String(messageId || ''));
+  const m = await q.get('SELECT * FROM chat_messages WHERE id=?', String(messageId || ''));
   if (!m || m.to_id !== me.id) return { ok: false, error: t('chat.errors.messageNotFound') };
-  if (!(await qa.get('SELECT 1 FROM chat_reports WHERE message_id=? AND reporter_id=?', m.id, me.id))) {
-    await qa.run('INSERT INTO chat_reports(id, message_id, reporter_id, reason, status, created_at) VALUES (?,?,?,?,?,?)', uid(), m.id, me.id, reason, 'open', now());
-    await qa.run('UPDATE chat_messages SET read_at=COALESCE(read_at, ?) WHERE id=?', now(), m.id);
+  if (!(await q.get('SELECT 1 FROM chat_reports WHERE message_id=? AND reporter_id=?', m.id, me.id))) {
+    await q.run('INSERT INTO chat_reports(id, message_id, reporter_id, reason, status, created_at) VALUES (?,?,?,?,?,?)', uid(), m.id, me.id, reason, 'open', now());
+    await q.run('UPDATE chat_messages SET read_at=COALESCE(read_at, ?) WHERE id=?', now(), m.id);
     await audit(me.id, 'chat.report', m.id, { reason, from: m.from_id });
     await adminAlert('report', { ref: m.id, summary: `A chat message was reported (${reason})`, url: '/admin?tab=chat' });   // never the message
   }

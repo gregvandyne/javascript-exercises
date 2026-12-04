@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -83,7 +83,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon='🍕' WHERE id=?", v.id, slug, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon='🍕' WHERE id=?", v.id, slug, g.id);
   return await games.getGame(g.id);
 }
 const pizza = await made('Fraction Pizza', 'fraction-pizza-fu'), sudoku = await made('Sudoku Garden', 'sudoku-garden-fu'), ladder = await made('Word Ladder', 'word-ladder-fu'), bees = await made('Counting Bees', 'counting-bees-fu');
@@ -95,7 +95,7 @@ assert.ok((await H.saveGroups(rivera, F, { groups: (await H.roomOf(F.id)).groups
 const API = id => `/api/homeroom/${id}`;
 const listOf = async (c = A) => (await NL.shown(c, await NL.compute(c))).items;
 const reasonsOf = async (who, c = A) => ((await listOf(c)).find(x => x.id === who.id) || { reasons: [] }).reasons.map(r => r.rule);
-const stepOf = async clId => (await qa.get('SELECT s.id FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?', clId)).id;
+const stepOf = async clId => (await q.get('SELECT s.id FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?', clId)).id;
 const DAY = 86400e3;
 
 test('Needs a look, each rule: stuck (extra time stretches it), a hand up, a question from home, tries, a reading quiz, after due', async () => {
@@ -117,13 +117,13 @@ test('Needs a look, each rule: stuck (extra time stretches it), a hand up, a que
   const book = LIB.books().find(b => b.pages.length >= 4 && (b.questions || []).length >= 3);
   const rd = await HR.handOutReading(rivera, A, { bookId: book.id, to: { kind: 'desk', id: cleo.id } });
   assert.ok(rd.ok, JSON.stringify(rd));
-  await qa.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, marks, quiz_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+  await q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, marks, quiz_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     rd.classLesson.id, A.id, cleo.id, book.id, book.pages.length, book.pages.length, now(), '10000', now(), now(), now());
   const r1 = (await listOf()).find(x => x.id === cleo.id).reasons;
   assert.equal(r1[0].rule, 'reading'); assert.equal(r1[0].right, 1); assert.equal(r1[0].total, 5); assert.equal(r1[0].read, false);
-  await qa.run("UPDATE homeroom_reading SET marks='11100' WHERE class_lesson_id=? AND user_id=?", rd.classLesson.id, cleo.id);
+  await q.run("UPDATE homeroom_reading SET marks='11100' WHERE class_lesson_id=? AND user_id=?", rd.classLesson.id, cleo.id);
   assert.deepEqual(await reasonsOf(cleo), [], '3 of 5 is 60 %: not under');
-  await qa.run("UPDATE homeroom_reading SET marks='10000' WHERE class_lesson_id=? AND user_id=?", rd.classLesson.id, cleo.id);
+  await q.run("UPDATE homeroom_reading SET marks='10000' WHERE class_lesson_id=? AND user_id=?", rd.classLesson.id, cleo.id);
   // work piling up after due: three handouts past their due day
   const yesterday = new Date(now() - DAY).toISOString().slice(0, 10);
   for (const g of [pizza, sudoku]) assert.ok((await HO.handOut(rivera, A, { gameId: g.id, to: { kind: 'desk', id: dev.id }, dueAt: yesterday })).ok);
@@ -134,7 +134,7 @@ test('Needs a look, each rule: stuck (extra time stretches it), a hand up, a que
   // live class: stuck for 3 minutes, a hand up for 4
   assert.ok((await H.setLive(rivera, A, 'start')).ok);
   const b0 = now() - HV.STUCK_MS - 60e3;
-  await qa.run('UPDATE homeroom_rooms SET live_at=? WHERE class_id=?', b0 - 1000, A.id);
+  await q.run('UPDATE homeroom_rooms SET live_at=? WHERE class_id=?', b0 - 1000, A.id);
   const g1 = await HO.handOut(rivera, A, { gameId: bees.id, to: { kind: 'desk', id: ava.id } });
   for (let at = b0; at < now(); at += 10000) await HV.pulse(ava, A, { where: 'game', on: g1.classLesson.id, idle: 30 }, at);
   await HV.pulse(ava, A, { where: 'game', on: g1.classLesson.id, idle: 30 });
@@ -150,7 +150,7 @@ test('Needs a look, each rule: stuck (extra time stretches it), a hand up, a que
   await HV.pulse(fay, A, { where: 'desk', idle: 2 });
   assert.ok((await HV.raiseHand(fay, A, 'question')).ok);
   assert.ok(!(await reasonsOf(fay)).includes('hand'), 'just raised');
-  await qa.run('UPDATE homeroom_live SET hand_at=? WHERE class_id=? AND user_id=?', now() - 5 * 60e3, A.id, fay.id);
+  await q.run('UPDATE homeroom_live SET hand_at=? WHERE class_id=? AND user_id=?', now() - 5 * 60e3, A.id, fay.id);
   assert.ok((await reasonsOf(fay)).includes('hand'));
   // alphabetical, never ranked
   const names = (await listOf()).map(x => x.name);
@@ -167,10 +167,10 @@ test('absent students are never on the list; Missed while away is never after du
   const ids = (await HO.boardView(A)).desks[dev.id].filter(x => x.late).map(x => x.id);
   assert.equal(ids.length, 3);
   const given = now() - 2 * DAY;
-  for (const id of ids) await qa.run('UPDATE homeroom_handouts SET created_at=? WHERE class_lesson_id=?', given, id);
-  await qa.run("INSERT INTO homeroom_attendance(class_id, user_id, day, zone, status, by_kind, set_by, at) VALUES (?,?,?,?,?,?,?,?)", A.id, dev.id, AT.localDay('UTC', given), 'UTC', 'absent', 'teacher', rivera.id, given);
+  for (const id of ids) await q.run('UPDATE homeroom_handouts SET created_at=? WHERE class_lesson_id=?', given, id);
+  await q.run("INSERT INTO homeroom_attendance(class_id, user_id, day, zone, status, by_kind, set_by, at) VALUES (?,?,?,?,?,?,?,?)", A.id, dev.id, AT.localDay('UTC', given), 'UTC', 'absent', 'teacher', rivera.id, given);
   assert.ok(!(await reasonsOf(dev)).includes('overdue'), 'missed while away: not after due');
-  await qa.run('DELETE FROM homeroom_attendance WHERE class_id=? AND user_id=?', A.id, dev.id);
+  await q.run('DELETE FROM homeroom_attendance WHERE class_id=? AND user_id=?', A.id, dev.id);
   assert.ok((await reasonsOf(dev)).includes('overdue'));
 });
 
@@ -197,13 +197,13 @@ test('Seen hides one reason until it changes; Snooze today hides the student unt
 });
 
 test('Seen and Snooze marks are cleared after 30 days: on read and by the daily sweep, without a new mark', async () => {
-  const old = now() - (NL.KEEP_DAYS + 1) * DAY, ins = async (c, sid, at) => await qa.run("INSERT OR REPLACE INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,'overdue','old','seen','2026-01-01',?,?)", c.id, sid, rivera.id, at);
-  const n = async (c, sid) => (await qa.get("SELECT COUNT(*) n FROM homeroom_look WHERE class_id=? AND user_id=? AND key='old'", c.id, sid)).n;
+  const old = now() - (NL.KEEP_DAYS + 1) * DAY, ins = async (c, sid, at) => await q.run("INSERT OR REPLACE INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,'overdue','old','seen','2026-01-01',?,?)", c.id, sid, rivera.id, at);
+  const n = async (c, sid) => (await q.get("SELECT COUNT(*) n FROM homeroom_look WHERE class_id=? AND user_id=? AND key='old'", c.id, sid)).n;
   // on read: the class's list read (no mark made) clears its old marks; a recent one stays
   await ins(A, dev.id, old); await ins(A, eli.id, now() - DAY);
   await NL.shown(A, await NL.compute(A));
   assert.equal(await n(A, dev.id), 0, 'gone on read'); assert.equal(await n(A, eli.id), 1, 'a recent mark stays');
-  await qa.run("DELETE FROM homeroom_look WHERE key='old'");
+  await q.run("DELETE FROM homeroom_look WHERE key='old'");
   // the daily sweep: an idle class nobody opens
   const idle = (await S.createClass(boss, oak.id, { name: 'Room Idle', teacherId: rivera.id })).class;
   const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ida Idle' })).user.id); await S.addToClass(boss, idle.id, kid.id);
@@ -323,7 +323,7 @@ test('Oomba follow-ups: Finish class offers a card by rules (no AI call, no name
   const lh = await HL.handOutLesson(rivera, F, { lessonId: lesson.id, to: { kind: 'desk', id: hal.id }, grade: 'score' });
   const lcl = lh.classLessons[0].id, lst = await stepOf(lcl);
   await P.gameStarted(hal, lcl, lst); await P.gameStarted(hal, lcl, lst); await P.gameScore(hal, lcl, lst, 2);
-  const weekRows = async () => (await qa.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE class_id=?', F.id)).n;
+  const weekRows = async () => (await q.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE class_id=?', F.id)).n;
   const before = { rows: await weekRows(), handouts: await HO.openCount(F.id), area: JSON.stringify((await H.roomOf(F.id)).area) };
   const fin = await as(rivera)(`${API(F.id)}/plan`, { body: { action: 'finish' } });
   assert.equal(fin.status, 200, fin.text); assert.equal(fin.json.follow, true); assert.ok(fin.json.summary);
@@ -376,11 +376,11 @@ test('Oomba follow-ups: Finish class offers a card by rules (no AI call, no name
   const futureView = await HP.teacherView(F, Date.parse(`${next}T15:00:00Z`));
   assert.equal(futureView.state, 'planned'); assert.ok(futureView.parts.some(p => p.title === 'Review'));
   // using that day's plan later: the review goes to that group only
-  await qa.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", F.id);
+  await q.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", F.id);
   const use2 = await HP.usePlan(rivera, F, { ...day2, id: 'usetest01', parts: [{ ...rv, versions: [{ group: fStretch.id, pick: { type: 'game', id: bees.id } }] }] });
   assert.ok(use2.ok, JSON.stringify(use2));
   const ids = use2.plan.parts[0].handouts;
-  const got = new Set((await qa.all(`SELECT user_id FROM class_lesson_students WHERE class_lesson_id IN (${ids.map(() => '?').join(',')})`, ...ids)).map(r => r.user_id));
+  const got = new Set((await q.all(`SELECT user_id FROM class_lesson_students WHERE class_lesson_id IN (${ids.map(() => '?').join(',')})`, ...ids)).map(r => r.user_id));
   assert.equal(ids.length, 1); assert.deepEqual([...got].sort(), [gia.id, hal.id].sort(), 'only that group: no one else gets it');
   // the AI's next turn reads the follow-up's words: no names, usernames or ids
   await as(rivera)('/api/companion/chat', { body: { text: 'Thanks. Anything else for tomorrow?', page: { type: 'homeroom', classId: F.id } } });
@@ -393,10 +393,10 @@ test('Oomba follow-ups: Finish class offers a card by rules (no AI call, no name
 test('deleting: the account takes its seen marks and Needs a look marks; the class takes the class\'s', async () => {
   assert.ok((await NL.mark(rivera, A, { studentId: fay.id, state: 'snooze' })).ok);
   await IN.setSeen(fay, 'desk', true);
-  const look = async () => (await qa.get('SELECT COUNT(*) n FROM homeroom_look WHERE user_id=?', fay.id)).n;
+  const look = async () => (await q.get('SELECT COUNT(*) n FROM homeroom_look WHERE user_id=?', fay.id)).n;
   assert.equal(await look(), 1);
   assert.ok((await deleteAccount(fay.id, boss, { by: 'admin', leaveSchools: true })).ok);
-  assert.equal(await look(), 0); assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_seen WHERE user_id=?', fay.id)).n, 0);
+  assert.equal(await look(), 0); assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_seen WHERE user_id=?', fay.id)).n, 0);
   // a teacher's account: their name off the marks they made, the marks stay with the class
   const t2 = await staff('Ms Second'); await TOOLS.givePlan(t2.id);
   assert.ok((await S.addToClass(boss, A.id, t2.id, 'teacher')).ok);
@@ -404,14 +404,14 @@ test('deleting: the account takes its seen marks and Needs a look marks; the cla
   assert.ok(await H.canUseClass(await getUser(t2.id), A));
   assert.ok((await NL.mark(await getUser(t2.id), A, { studentId: cleo.id, state: 'snooze' })).ok);
   assert.ok((await deleteAccount(t2.id, boss, { by: 'admin', parentMade: false, leaveSchools: true })).ok);
-  const row = await qa.get('SELECT * FROM homeroom_look WHERE class_id=? AND user_id=?', A.id, cleo.id);
+  const row = await q.get('SELECT * FROM homeroom_look WHERE class_id=? AND user_id=?', A.id, cleo.id);
   assert.ok(row); assert.equal(row.set_by, null);
   // a student leaving the class takes theirs; the class deleted takes the rest
   assert.ok((await S.removeFromClass(boss, A.id, cleo.id)).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_look WHERE class_id=? AND user_id=?', A.id, cleo.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_look WHERE class_id=? AND user_id=?', A.id, cleo.id)).n, 0);
   assert.ok((await NL.mark(rivera, A, { studentId: eli.id, state: 'snooze' })).ok);
   await S.classDeleted(A.id);   // (what a class delete runs: services/schools.js deleteClass, the school delete's BY_CLASS)
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_look WHERE class_id=?', A.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_look WHERE class_id=?', A.id)).n, 0);
 });
 
 test('Needs a look for Oomba never says whether a student has supports (a disability or IEP hint stays in the app)', async () => {

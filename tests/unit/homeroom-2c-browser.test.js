@@ -15,7 +15,7 @@ import { forEachAsync } from '../../server/db/each.js';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -52,7 +52,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon, owner = official) {
   const g = await games.createGame(owner.id, { title, icon });
   const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source=?, shelf='learn', slug=?, plays=? WHERE id=?", v.id, owner === official ? 'seed' : 'user', slug, 100 - title.length, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source=?, shelf='learn', slug=?, plays=? WHERE id=?", v.id, owner === official ? 'seed' : 'user', slug, 100 - title.length, g.id);
   return await games.getGame(g.id);
 }
 const lab = await made('Arithmetic Lab', 'arithmetic-lab-2c', '🧮');
@@ -63,7 +63,7 @@ const quiz = await made('Fraction Pizza Quiz', 'fraction-pizza-2c', '🍕', teac
 const room = await H.roomOf(cls.id);
 await H.saveGroups(teacher, cls, { groups: room.groups, members: Object.fromEntries(kids.map((k, i) => [k.id, room.groups[i % 3].id])) });
 const doneAll = async (u, clId) => { for (const s of await L.steps((await L.getClassLesson(clId)).lesson_id)) await P.markDone(u, clId, s.id); };
-const score = async (u, clId, pts) => await qa.run("INSERT OR REPLACE INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?)", clId, '', u.id, 'rb-b', '{}', '[]', pts, 10, Date.now());
+const score = async (u, clId, pts) => await q.run("INSERT OR REPLACE INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?)", clId, '', u.id, 'rb-b', '{}', '[]', pts, 10, Date.now());
 const DAY = 86400e3;
 // Four handouts over the last weeks: a scored lesson in versions, a game by completion, a scored quiz, practice.
 const h1 = (await HO.handOut(teacher, cls, { gameId: lab.id, to: { kind: 'all' }, grade: 'score' })).classLesson;
@@ -72,9 +72,9 @@ const h3 = (await HO.handOut(teacher, cls, { gameId: cross.id, to: { kind: 'all'
 const h4 = (await HO.handOut(teacher, cls, { gameId: quiz.id, to: { kind: 'all' }, grade: 'none' })).classLesson;
 await forEachAsync(
   [[h1, 20], [h2, 13], [h3, 6], [h4, 1]],
-  async ([h, d]) => await qa.run('UPDATE homeroom_handouts SET created_at=? WHERE class_lesson_id=?', Date.now() - d * DAY, h.id)
+  async ([h, d]) => await q.run('UPDATE homeroom_handouts SET created_at=? WHERE class_lesson_id=?', Date.now() - d * DAY, h.id)
 );
-await qa.run("UPDATE homeroom_handouts SET hr_lesson='hl-b', version='Stretch' WHERE class_lesson_id=?", h1.id);
+await q.run("UPDATE homeroom_handouts SET hr_lesson='hl-b', version='Stretch' WHERE class_lesson_id=?", h1.id);
 const pts1 = [9, 6, 10, 4, 8, 7, 5, 9], pts3 = [10, 7, 10, 3, 9, 8, 4, 9];
 await forEachAsync(kids, async (k, i) => {
   await doneAll(k, h1.id); await score(k, h1.id, pts1[i]);
@@ -83,8 +83,8 @@ await forEachAsync(kids, async (k, i) => {
   if (i % 2) await doneAll(k, h4.id);
 });
 // The class is linked to a Classroom class: roster synced this morning, grades sent 10 minutes ago.
-await qa.run('INSERT INTO gc_links(class_id, course_id, course_name, linked_by, linked_at, roster_at) VALUES (?,?,?,?,?,?)', cls.id, 'c-1', '4th Grade Math', teacher.id, Date.now() - 9 * DAY, Date.now() - 3 * 3600e3);
-await qa.run("INSERT INTO gc_posts(class_lesson_id, kind, class_id, course_id, coursework_id, posted_by, posted_at, grades_at, grades_mode) VALUES (?,?,?,?,?,?,?,?,?)", h1.id, 'assignment', cls.id, 'c-1', 'cw-1', teacher.id, Date.now() - 5 * DAY, Date.now() - 10 * 60e3, 'draft');
+await q.run('INSERT INTO gc_links(class_id, course_id, course_name, linked_by, linked_at, roster_at) VALUES (?,?,?,?,?,?)', cls.id, 'c-1', '4th Grade Math', teacher.id, Date.now() - 9 * DAY, Date.now() - 3 * 3600e3);
+await q.run("INSERT INTO gc_posts(class_lesson_id, kind, class_id, course_id, coursework_id, posted_by, posted_at, grades_at, grades_mode) VALUES (?,?,?,?,?,?,?,?,?)", h1.id, 'assignment', cls.id, 'c-1', 'cw-1', teacher.id, Date.now() - 5 * DAY, Date.now() - 10 * 60e3, 'draft');
 const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;

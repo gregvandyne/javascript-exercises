@@ -12,7 +12,7 @@ const { createApp } = await import('../../server/app.js');
 const D = await import('../../server/domain.js');
 const { legacyHosts, wwwTwin, publicHost } = await import('../../server/site.js');
 const { createUser, startSession, endSessions } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 
 const OLD = 'magic-cup.onrender.com', NEW = 'oomba.ai';
@@ -203,9 +203,9 @@ test('a token is spent once, only in the browser that started it, and only while
   const j2 = new Jar(await cookieFor(u.id)); const nj2 = new Jar();
   const b1 = await page(OLD, '/me', j2); const b2 = await page(NEW, pathOf(b1.headers.location), nj2, { 'sec-fetch-site': 'cross-site' }); nj2.take(b2);
   const b3 = await page(OLD, pathOf(b2.headers.location), j2, { 'sec-fetch-site': 'cross-site' });
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', u.id);
+  await q.run('UPDATE users SET banned=1 WHERE id=?', u.id);
   r = await page(NEW, pathOf(b3.headers.location), nj2, { 'sec-fetch-site': 'cross-site' }); assert.match(r.headers.location, /\/login\?moved=1/);
-  await qa.run('UPDATE users SET banned=0 WHERE id=?', u.id);
+  await q.run('UPDATE users SET banned=0 WHERE id=?', u.id);
   // Expired.
   const keepTtl = D.HANDOFF.ttlMs; D.HANDOFF.ttlMs = -1;
   try { a = await handoff(new Jar(await cookieFor(u.id)), new Jar()); assert.match(a.hops[3].headers.location, /\/login\?moved=1/); } finally { D.HANDOFF.ttlMs = keepTtl; }
@@ -215,13 +215,13 @@ test('the hand-off never lengthens a sign-in: the rules of the original session 
   on();
   const u = await createUser({ username: 'RuleKid', password: 'blue-otter-42' });
   const oldJar = new Jar(await cookieFor(u.id));
-  const sid = await qa.get('SELECT id, expires_at FROM sessions WHERE user_id=? ORDER BY created_at DESC LIMIT 1', u.id);
+  const sid = await q.get('SELECT id, expires_at FROM sessions WHERE user_id=? ORDER BY created_at DESC LIMIT 1', u.id);
   const { hops, newJar } = await handoff(oldJar, new Jar());
   const sc = [].concat(hops[3].headers['set-cookie']).find(c => c.startsWith('brb_session='));
   const maxAge = +/Max-Age=(\d+)/.exec(sc)[1]; const want = Math.floor((sid.expires_at - Date.now()) / 1000) + 86400;
   assert.ok(Math.abs(maxAge - want) <= 3, `cookie for what the session has left (${maxAge} vs ${want})`);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM sessions WHERE user_id=?', u.id)).n, 1, 'no new session row');
-  await qa.run('UPDATE sessions SET expires_at=? WHERE id=?', Date.now() - 1000, sid.id);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM sessions WHERE user_id=?', u.id)).n, 1, 'no new session row');
+  await q.run('UPDATE sessions SET expires_at=? WHERE id=?', Date.now() - 1000, sid.id);
   const me = await page(NEW, '/me', newJar); assert.doesNotMatch(me.text, /RuleKid/, 'expired on both names');
 });
 

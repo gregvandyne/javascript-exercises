@@ -6,7 +6,7 @@
 // Before any payment or plan change the grown-up types their password again (step-up, sessions.reauth_at, valid
 // STEP_UP_MS), so a child on a shared device can't buy or change a plan. While the Stripe key is a test key only
 // accounts marked "billing tester" on /admin may check out (D14), so nobody "pays" with a test card for real AI money.
-import { now, audit, uid, qa } from '../db.js';
+import { now, audit, uid, q } from '../db.js';
 import { config } from '../config.js';
 import { log } from './log.js';
 import * as S from './stripe.js';
@@ -16,10 +16,10 @@ import * as funnel from './funnel.js';
 export const STEP_UP_MS = 10 * 60e3;
 /** Did this sign-in type its password again in the last STEP_UP_MS? */
 export async function reauthFresh(sessionId, t = now()) {
-  const r = sessionId ? await qa.get('SELECT reauth_at FROM sessions WHERE id=?', sessionId) : null;
+  const r = sessionId ? await q.get('SELECT reauth_at FROM sessions WHERE id=?', sessionId) : null;
   return !!(r && r.reauth_at && t - r.reauth_at < STEP_UP_MS && r.reauth_at <= t);
 }
-export const markReauth = async sessionId => await qa.run('UPDATE sessions SET reauth_at=? WHERE id=?', now(), sessionId);
+export const markReauth = async sessionId => await q.run('UPDATE sessions SET reauth_at=? WHERE id=?', now(), sessionId);
 
 /** May this account pay or change a plan now? With a live key, anyone the route lets in (a grown-up, a school admin);
  *  with a test key, only billing testers and the platform admin (D14). */
@@ -68,12 +68,12 @@ const ownerKey = fid => `family:${fid}`;
  *  succeeds later): a new Checkout would make two plans, so the grown-up fixes the payment in Manage billing instead. */
 const STALE_STATUSES = ['past_due', 'unpaid', 'incomplete', 'paused'];
 /** An owner's subscription that still waits for a payment (or a delayed payment still processing), or null. */
-export const unsettledPlanOf = async (kind, id) => (await qa.all(`SELECT * FROM billing_subscriptions WHERE owner_kind=? AND owner_id=? AND plan IN (${B.PLANS_OF[kind].map(() => '?').join(',')}) AND livemode=?
+export const unsettledPlanOf = async (kind, id) => (await q.all(`SELECT * FROM billing_subscriptions WHERE owner_kind=? AND owner_id=? AND plan IN (${B.PLANS_OF[kind].map(() => '?').join(',')}) AND livemode=?
     AND orphaned_at IS NULL`, kind, String(id), ...B.PLANS_OF[kind], S.currentLivemode()))
   .find(r => STALE_STATUSES.includes(r.status) || (r.payment_pending && ['active', 'trialing'].includes(r.status))) || null;
 /** The family's subscription that still waits for a payment (or a delayed payment still processing), or null. */
 export const unsettledPlan = async fid => await unsettledPlanOf('family', fid);
-const openSession = async (kind, id) => (await qa.get('SELECT * FROM billing_checkouts WHERE owner_kind=? AND owner_id=? AND livemode=?', kind, String(id), S.currentLivemode())) || null;
+const openSession = async (kind, id) => (await q.get('SELECT * FROM billing_checkouts WHERE owner_kind=? AND owner_id=? AND livemode=?', kind, String(id), S.currentLivemode())) || null;
 
 /** An owner's Stripe Customer, made the first time (metadata only: no name or email from us) and reused after. */
 export async function ownerCustomer(kind, id) {
@@ -100,7 +100,7 @@ export async function endOpenSession(fid, kind = 'family') {
       else if (s.status !== 'expired') throw e;
     }
   }
-  if (state === 'gone') await qa.run('DELETE FROM billing_checkouts WHERE owner_kind=? AND owner_id=? AND session_id=?', kind, String(fid), row.session_id);
+  if (state === 'gone') await q.run('DELETE FROM billing_checkouts WHERE owner_kind=? AND owner_id=? AND session_id=?', kind, String(fid), row.session_id);
   return state;
 }
 
@@ -164,7 +164,7 @@ export function startFamilyCheckout({ family, user, interval, base, plan = 'fami
 
 /** Records the owner's one open Checkout Session. */
 export async function rememberSession(kind, id, sessionId) {
-  await qa.run(`INSERT INTO billing_checkouts(owner_kind, owner_id, livemode, session_id, created_at) VALUES (?,?,?,?,?)
+  await q.run(`INSERT INTO billing_checkouts(owner_kind, owner_id, livemode, session_id, created_at) VALUES (?,?,?,?,?)
     ON CONFLICT(owner_kind, owner_id, livemode) DO UPDATE SET session_id=excluded.session_id, created_at=excluded.created_at`, kind, String(id), S.currentLivemode(), sessionId, now());
 }
 

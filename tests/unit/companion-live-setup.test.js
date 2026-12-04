@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import { findAsync } from '../../server/db/each.js';
 const H = await import('./_companion-actions-harness.js');
 const { config } = await import('../../server/config.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const LS = await import('../../server/services/classlive-sessions.js');
 const LSU = await import('../../server/services/live-setup.js');
 const AC = await import('../../server/services/companion-actions/index.js');
@@ -73,7 +73,7 @@ test('chatBody reads the answers into exactly the form\'s fields; the share answ
   const c = await H.ask(x, 'hostLive', { topic: 'math', level: 'a8', players: '12', teams: '2', scoring: 'total' });
   const def = c.card.form.def;
   assert.equal(def.subject, 'math'); assert.equal(def.max, 12); assert.equal(def.teams, 2); assert.equal(def.scoring, 'sum');
-  const d = await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id);
+  const d = await q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id);
   const data = JSON.parse(d.turns).at(-1).note.action.data;
   const b = await LSU.chatBody(x.teacher, data, JSON.stringify({ share: true }));
   assert.equal(b.ok, true, JSON.stringify(b));
@@ -183,9 +183,9 @@ test('Host live on an activity card: the setup card at once, for that activity; 
   );
   assert.ok(bb && plain);
   // (the answer's cards, as the chat keeps them)
-  const row = await qa.get("SELECT id, turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id), turns = JSON.parse(row.turns), last = turns.at(-1);
+  const row = await q.get("SELECT id, turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id), turns = JSON.parse(row.turns), last = turns.at(-1);
   last.note = { ...(last.note || {}), cards: [{ kind: 'game', id: bb.slug, title: bb.title, gameId: bb.id, host: `/live?game=${bb.id}` }, { kind: 'game', id: plain.slug, title: plain.title, host: `/live?game=${plain.id}` }] };
-  await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+  await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
   // Not one of that answer's cards: nothing.
   let r = await H.act(x, last.id, 'hostLiveCard', `someone-else|${x.A.id}|en`);
   assert.equal(r.status, 404);

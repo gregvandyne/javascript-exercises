@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
 const RL = await import('../../server/services/ratelimit.js');
@@ -32,7 +32,7 @@ const kid = await getUser((await S.createSchoolAccount(boss, school.id, { roster
 await S.addToClass(boss, A.id, kid.id);
 const home = await createUser({ username: 'StuSrvHome', password: 'secret123' });   // a kid with no school
 const parent = await createUser({ username: 'StuSrvParent', password: 'secret123-parent' });
-await qa.run("UPDATE users SET account_type='grownup' WHERE id=?", parent.id);
+await q.run("UPDATE users SET account_type='grownup' WHERE id=?", parent.id);
 const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 const SLUGS = ['arithmetic-lab', 'algebra-builder', 'time-master'];
 const G = Object.fromEntries(await Promise.all(

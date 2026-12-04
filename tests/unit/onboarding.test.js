@@ -22,7 +22,7 @@ process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const auth = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/family.js');
@@ -123,23 +123,23 @@ test('parent with Google: the box is checked first; a personal Gmail makes a gro
   assert.match(ok.json2.redirect, /^\/auth\/google\/start\?intent=signup&t=/);
   // Without the page's token, Google is never started for a sign-up.
   assert.equal(loc(await get('/auth/google/start?intent=signup&as=grownup')), '/signup/parent?gerr=expired');
-  const before = (await qa.get('SELECT COUNT(*) n FROM users')).n;
+  const before = (await q.get('SELECT COUNT(*) n FROM users')).n;
   const r = await google(ok.json2.redirect, { email: 'maria.parent@gmail.com' });
   assert.equal(r.status, 303); assert.equal(loc(r), '/family/add?from=signup');
   assert.ok(r.session);
   const me = await meOf(r.session);
   const u = await auth.getUser(me.id);
   assert.equal(u.account_type, 'grownup'); assert.equal(u.password_hash, null); assert.ok(await F.familyOfOwner(u.id), 'their family is ready');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, before + 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users')).n, before + 1);
   assert.deepEqual(await E.addressOf(u.id), { email: 'maria.parent@gmail.com', source: 'google' }, 'the verified email is kept (sign-in, resets, account emails)');
   assert.ok(!/Maria|maria/.test(u.username + u.display_name), 'the Google name and email never become the username');
-  assert.equal((await qa.get("SELECT method FROM sign_ins WHERE user_id=? ORDER BY at DESC", u.id)).method, 'signup');
+  assert.equal((await q.get("SELECT method FROM sign_ins WHERE user_id=? ORDER BY at DESC", u.id)).method, 'signup');
   // The same Google account again (sign-up or sign-in): the same account, never a second one.
   const again = await google((await post('/api/grown-ups/signup', { via: 'google', adult: '1' })).json2.redirect, { email: 'maria.parent@gmail.com' });
   assert.equal((await meOf(again.session)).id, u.id);
   const li = await google('/auth/google/start', { email: 'maria.parent@gmail.com' });
   assert.equal((await meOf(li.session)).id, u.id); assert.equal(loc(li), '/family');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, before + 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users')).n, before + 1);
   // Their family account page has the Google panel (no password to change, nothing to disconnect).
   const acct = (await get('/family/account', li.session)).body2;
   assert.match(acct, /id="google"/); assert.match(acct, /Connected to ⁦?maria\.parent@gmail\.com/);
@@ -158,10 +158,10 @@ test('an email never links two accounts: a password grown-up who signs in with G
   const dad = await auth.getUserByName(name);
   await E.rememberAddress(dad.id, 'dad.home@gmail.com', 'checkout');
   // Signing in with a Google account we don't know (the same address) makes nothing and links nothing.
-  const before = (await qa.get('SELECT COUNT(*) n FROM users')).n;
+  const before = (await q.get('SELECT COUNT(*) n FROM users')).n;
   const li = await google('/auth/google/start', { email: 'dad.home@gmail.com' });
   assert.equal(loc(li), '/login?gerr=unknown');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, before); assert.equal(await qa.get('SELECT 1 FROM google_identities WHERE user_id=?', dad.id), undefined);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users')).n, before); assert.equal(await q.get('SELECT 1 FROM google_identities WHERE user_id=?', dad.id), undefined);
   const login = (await get('/login?gerr=unknown')).body2;
   assert.match(login, /Parent or teacher\? <a href="\/signup">Make your account<\/a> and choose Sign up with Google\./);
   // On their family account page, with their password: connected (by Google's id).
@@ -172,7 +172,7 @@ test('an email never links two accounts: a password grown-up who signs in with G
   const linked = await google(c.json2.redirect, { email: 'dad.home@gmail.com', cookie: made.session });
   assert.equal(loc(linked), '/me?google=connected#google');
   assert.equal(loc(await get('/me?google=connected', made.session)), '/family/account?google=connected', 'a grown-up lands on their account page');
-  assert.equal((await qa.get('SELECT user_id FROM google_identities WHERE email=?', 'dad.home@gmail.com')).user_id, dad.id);
+  assert.equal((await q.get('SELECT user_id FROM google_identities WHERE email=?', 'dad.home@gmail.com')).user_id, dad.id);
   assert.equal((await meOf((await google('/auth/google/start', { email: 'dad.home@gmail.com' })).session)).id, dad.id);
 });
 
@@ -217,7 +217,7 @@ test('teacher creates the school: its admin at once, with a request for our team
   assert.equal(s.name, 'Elm Primary'); assert.equal(s.role, 'admin', 'the creator is the school admin');
   assert.equal(await auth.accountKind(u), 'staff'); assert.equal(u.signup_as, ''); assert.equal(u.display_name, 'Ms Rivera');
   assert.equal(S.zoneOf(await S.getSchool(s.id)), 'America/Chicago');
-  const req = await qa.get('SELECT * FROM school_requests WHERE school_id=?', s.id);
+  const req = await q.get('SELECT * FROM school_requests WHERE school_id=?', s.id);
   assert.equal(req.status, 'open'); assert.equal(req.email, 'rivera@elm.example'); assert.equal(req.contact_name, 'Ms Rivera'); assert.equal(req.user_id, u.id);
   assert.equal((await E.addressOf(u.id)).email, 'rivera@elm.example');
   assert.equal((await post('/api/onboarding/school', { how: 'create', school: 'Twice', name: 'Ms Rivera' }, t.cookie)).status, 409, 'only once');
@@ -248,7 +248,7 @@ test('teacher skips the school: their own classroom (no request, no email); the 
   assert.equal(r.status, 200);
   const [s] = await S.schoolsOf(t.user.id);
   assert.equal(s.name, 'Mr Okafor’s classroom'); assert.equal(s.role, 'admin');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM school_requests WHERE school_id=?', s.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM school_requests WHERE school_id=?', s.id)).n, 0);
   assert.equal(loc(await get('/signup/teacher/done', t.cookie)), '/signup/teacher/classes', 'no class yet: not done');
   const sid = (await S.classSchoolsFor(await auth.getUser(t.user.id)))[0].id;
   assert.equal((await post('/api/onboarding/classes', { schoolId: sid, name: 'Math 6', grade: '6' }, t.cookie)).status, 200, 'one row sent as plain fields');
@@ -283,7 +283,7 @@ test('teacher with Google: an own (teacher-to-be) account with the verified emai
   assert.equal(loc(r), '/signup/teacher/school?trial=1');
   const u = await auth.getUser((await meOf(r.session)).id);
   assert.equal(u.account_type, 'kid'); assert.equal(u.signup_as, 'teacher'); assert.equal(u.managed_school, '');
-  assert.equal((await qa.get('SELECT email FROM google_identities WHERE user_id=?', u.id)).email, 'ms.teach@gmail.com');
+  assert.equal((await q.get('SELECT email FROM google_identities WHERE user_id=?', u.id)).email, 'ms.teach@gmail.com');
   // The email is offered on the create step.
   assert.match((await get('/signup/teacher/school?how=create&trial=1', r.session)).body2, /value="ms\.teach@gmail\.com"/);
   // Settings has no Password section for a Google-only account; a password account keeps it.

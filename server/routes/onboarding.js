@@ -22,7 +22,7 @@ import { Router } from 'express';
 import { html, raw } from '../views/html.js';
 import { screen, choice } from '../views/onboarding.js';
 import * as auth from '../auth.js';
-import { audit, qa, txa } from '../db.js';
+import { audit, q, tx } from '../db.js';
 import { tHtml } from '../i18n/index.js';
 import * as F from '../services/family.js';
 import * as S from '../services/schools.js';
@@ -248,7 +248,7 @@ router.post('/api/onboarding/teacher', async (req, res) => {
   const fields = ['username', 'password', 'confirm'].filter(k => errors[k]);
   if (fields.length) return res.status(400).json({ error: errors[fields[0]], field: fields[0], errors });
   let u;
-  try { u = await txa(async () => { const made = await auth.createUser({ username: n.value, password: pw }); await qa.run("UPDATE users SET signup_as='teacher' WHERE id=?", made.id); return await auth.getUser(made.id); }); }
+  try { u = await tx(async () => { const made = await auth.createUser({ username: n.value, password: pw }); await q.run("UPDATE users SET signup_as='teacher' WHERE id=?", made.id); return await auth.getUser(made.id); }); }
   catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
   if (req.user) await auth.endSession(req, res);   // a guest playing on this device: their sign-in ends, their account stays
   await audit(u.id, 'user.signup', u.id, { via: 'teacher' });
@@ -359,7 +359,7 @@ router.post('/api/onboarding/invite/:sid', rateLimit('onboard-school', 20, 3600e
   if (!teacherAccount(u)) return res.status(404).json({ error: t('errors.api.notFound') });
   const r = await S.answerInvite(u, String(req.params.sid), true);
   if (!r.ok) return res.status(r.code === 'notFound' ? 404 : 400).json({ error: t(`school.errors.${r.code}`) });
-  await qa.run("UPDATE users SET signup_as='' WHERE id=?", u.id);
+  await q.run("UPDATE users SET signup_as='' WHERE id=?", u.id);
   res.json({ ok: true, toast: t('school.invite.accepted', { school: r.school.name }), redirect: `/signup/teacher/classes${carry(trialOf(b(req)))}` });
 });
 
@@ -423,7 +423,7 @@ router.post('/api/onboarding/classes', rateLimit('class-new', 60, 3600e3), async
   if (rows.some(r => !r.name)) return res.status(400).json({ error: t('school.errors.className'), field: 'name' });
   if (rows.some(r => !GRADES.includes(r.grade))) return res.status(400).json({ error: t('onboard.classes.errors.grade'), field: 'grade' });
   const made = [];
-  await txa(async () => { for (const r of rows) { const c = await S.createClass(u, s.id, r); if (c.ok) made.push(c.class); } });
+  await tx(async () => { for (const r of rows) { const c = await S.createClass(u, s.id, r); if (c.ok) made.push(c.class); } });
   // The first class saved: the teacher's own free trial starts (not for a school's seat trial, ?seats=N, which /trial
   // starts next). It never stops the sign-up: Stripe trouble is logged, and /trial or /plans offer it again.
   if (made.length && !(tr && tr.seats) && F.familiesOn(req)) await TP.autoStartTrial(await auth.getUser(u.id), { ip: ipOf(req) });

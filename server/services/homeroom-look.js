@@ -23,7 +23,7 @@
 // names: homeroom-sub.js), never on the projector, never sent to a student or a parent.
 // Seen (one reason, by its key: back when the reason changes, like a new handout or one more after due) and Snooze
 // today (the student, until the class's next school day) are the class's teachers' (homeroom_look, migration 0140).
-import { now, audit, qa } from '../db.js';
+import { now, audit, q } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
@@ -47,7 +47,7 @@ export const KEEP_DAYS = 30;
 /** Clear marks older than KEEP_DAYS: one class's (classId), or every class's. -> rows removed */
 export async function pruneMarks(classId = null, at = now()) {
   const before = at - KEEP_DAYS * 86400e3;
-  return classId ? (await qa.run('DELETE FROM homeroom_look WHERE class_id=? AND at<?', classId, before)).changes : (await qa.run('DELETE FROM homeroom_look WHERE at<?', before)).changes;
+  return classId ? (await q.run('DELETE FROM homeroom_look WHERE class_id=? AND at<?', classId, before)).changes : (await q.run('DELETE FROM homeroom_look WHERE at<?', before)).changes;
 }
 register('homeroom-look-retention', 86400e3, async () => await pruneMarks(), { firstAfterMs: 17 * 60e3 });
 const isoDay = async (c, at) => new Date(AT.localDay(await AT.zoneFor(c), at)).toISOString().slice(0, 10);
@@ -55,7 +55,7 @@ const isoDay = async (c, at) => new Date(AT.localDay(await AT.zoneFor(c), at)).t
 /** Score lesson plans with several tries this week: Map 'userId:classLessonId' -> { plays, right, total }. */
 async function triesOf(c, at) {
   const out = new Map();
-  for (const r of await qa.all(`SELECT p.user_id u, p.class_lesson_id cl, p.score, p.plays, h.problems n, g.slug FROM step_progress p
+  for (const r of await q.all(`SELECT p.user_id u, p.class_lesson_id cl, p.score, p.plays, h.problems n, g.slug FROM step_progress p
       JOIN class_lessons cl ON cl.id=p.class_lesson_id AND cl.removed_at IS NULL
       JOIN homeroom_handouts h ON h.class_lesson_id=cl.id AND h.hr_lesson IS NOT NULL AND h.grade='score' AND h.problems>0
       JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=cl.lesson_id AND s.kind='game' JOIN games g ON g.id=s.game_id
@@ -67,7 +67,7 @@ async function triesOf(c, at) {
   }
   // A Manipulatives practice set (services/manip-tasks.js; progress.manipAnswer keeps each check): wrong checks in a row
   // (LOOK.manipRun or more, this week): the count is the run, and how many are right first time so far of all.
-  for (const r of await qa.all(`SELECT p.user_id u, p.class_lesson_id cl, p.marks, p.answer FROM step_progress p
+  for (const r of await q.all(`SELECT p.user_id u, p.class_lesson_id cl, p.marks, p.answer FROM step_progress p
       JOIN class_lessons cl ON cl.id=p.class_lesson_id AND cl.removed_at IS NULL
       JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=cl.lesson_id AND s.kind='manip'
       WHERE cl.class_id=? AND p.updated_at>=?`, c.id, at - LOOK.weekMs)) {
@@ -119,7 +119,7 @@ export async function compute(c, { board = null, live = null, at = now(), lang =
 // ---------------------------------------------------------------- Seen and Snooze today
 const marksOf = async (c, at) => {
   await pruneMarks(c.id, at);
-  const today = await isoDay(c, at), rows = await qa.all('SELECT user_id, rule, key, state, day FROM homeroom_look WHERE class_id=?', c.id);
+  const today = await isoDay(c, at), rows = await q.all('SELECT user_id, rule, key, state, day FROM homeroom_look WHERE class_id=?', c.id);
   return { snoozed: new Set(rows.filter(r => r.state === 'snooze' && r.day === today).map(r => r.user_id)), seen: new Set(rows.filter(r => r.state === 'seen').map(r => `${r.user_id}:${r.rule}:${r.key}`)) };
 };
 /** The list as it shows: Seen reasons and Snoozed students left out. -> { items, hidden } */
@@ -164,14 +164,14 @@ export async function mark(u, c, { studentId = '', state = '', rule = '', key = 
   const day = await isoDay(c, at);
   await pruneMarks(c.id, at);
   if (state === 'snooze') {
-    await qa.run(`INSERT INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,?,?,?,?,?,?)
+    await q.run(`INSERT INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,?,?,?,?,?,?)
       ON CONFLICT(class_id, user_id, rule, key) DO UPDATE SET state=excluded.state, day=excluded.day, set_by=excluded.set_by, at=excluded.at`, c.id, sid, '*', '*', 'snooze', day, u.id, at);
   } else if (state === 'seen') {
     if (!RULES.includes(rule) || typeof key !== 'string' || !/^[A-Za-z0-9_:.-]{1,60}$/.test(key)) return fail('badAction');
-    await qa.run(`INSERT INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,?,?,?,?,?,?)
+    await q.run(`INSERT INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,?,?,?,?,?,?)
       ON CONFLICT(class_id, user_id, rule, key) DO UPDATE SET state=excluded.state, day=excluded.day, set_by=excluded.set_by, at=excluded.at`, c.id, sid, rule, key, 'seen', day, u.id, at);
   } else if (state === '') {
-    await qa.run('DELETE FROM homeroom_look WHERE class_id=? AND user_id=?', c.id, sid);
+    await q.run('DELETE FROM homeroom_look WHERE class_id=? AND user_id=?', c.id, sid);
   } else return fail('badAction');
   await audit(u.id, 'homeroom.look', c.id, { state: state || 'back', rule: state === 'seen' ? rule : '' });
   return ok();
@@ -199,7 +199,7 @@ export async function forAi(u, items) {
 // ---------------------------------------------------------------- cleaning up
 S.onClassLeave(async ({ classId, userId = null } = {}) => {
   if (!classId) return;
-  if (userId) await qa.run('DELETE FROM homeroom_look WHERE class_id=? AND user_id=?', classId, userId);
-  else await qa.run('DELETE FROM homeroom_look WHERE class_id=?', classId);
+  if (userId) await q.run('DELETE FROM homeroom_look WHERE class_id=? AND user_id=?', classId, userId);
+  else await q.run('DELETE FROM homeroom_look WHERE class_id=?', classId);
 });
-S.onAccountMerge(async ({ from } = {}) => { if (from) { await qa.run('DELETE FROM homeroom_look WHERE user_id=?', from); await qa.run('DELETE FROM homeroom_seen WHERE user_id=?', from); } });
+S.onAccountMerge(async ({ from } = {}) => { if (from) { await q.run('DELETE FROM homeroom_look WHERE user_id=?', from); await q.run('DELETE FROM homeroom_seen WHERE user_id=?', from); } });

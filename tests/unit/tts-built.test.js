@@ -5,7 +5,7 @@
 // types while playing (an input's value), a string the game puts together while it runs, a line with a number or a
 // name filled in, and another game's line never reach the voice provider: the provider is spied on here, so "never
 // sent" is checked, not just "answered 422".
-import { reset, call, config, q, db, auth, games, publish, official, teacher, mia, leo, kid, boss, qa } from './_live.js';
+import { reset, call, config, db, auth, games, publish, official, teacher, mia, leo, kid, boss, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { TTS_ALL_LOCALES } = await import('../../server/config.js');
@@ -60,7 +60,7 @@ async function on(locales = ['en']) {
 const off = () => { config.ttsEnabled = false; config.ttsProvider = 'openai'; config.ttsBuiltGames = true; };
 test.beforeEach(async () => {
   reset(); usage._resetQuota(); sent.length = 0; BG._clear(); TG._clear();
-  await qa.run('DELETE FROM tts_cache'); await qa.run('DELETE FROM tts_usage'); await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool'); await qa.run("DELETE FROM settings WHERE key='tts.games'");
+  await q.run('DELETE FROM tts_cache'); await q.run('DELETE FROM tts_usage'); await q.run('DELETE FROM ai_spend'); await q.run('DELETE FROM ai_spend_pool'); await q.run("DELETE FROM settings WHERE key='tts.games'");
 });
 test.afterEach(() => off());
 const say = (user, body) => call('/api/tts', { method: 'POST', body, user });
@@ -90,22 +90,22 @@ test('which games: a published Builder game whose version passed the scanner; ne
   // The scanner's stored result decides: only 'pass'.
   const vid = kidGame.published_version_id, tok = await tokFor(mia, kidGame);
   for (const status of ['flag', 'fail', 'unchecked']) {
-    await qa.run('UPDATE game_versions SET safety_status=? WHERE id=?', status, vid);
+    await q.run('UPDATE game_versions SET safety_status=? WHERE id=?', status, vid);
     assert.equal(await BG.allowed(await fresh(kidGame)), false, status); assert.equal(await R.playData(mia, await fresh(kidGame)), null, status);
     assert.deepEqual((await say(mia, { ctx: 'game', tok, text: HELLO, lang: 'en' })).json, { code: 'off' }, `${status}: a token minted earlier is refused`);
   }
-  await qa.run("UPDATE game_versions SET safety_status='pass' WHERE id=?", vid);
+  await q.run("UPDATE game_versions SET safety_status='pass' WHERE id=?", vid);
   assert.equal((await say(mia, { ctx: 'game', tok, text: HELLO, lang: 'en' })).status, 200);
   // Hidden, unpublished, deleted: off.
-  await qa.run("UPDATE games SET hidden_reason='test' WHERE id=?", kidGame.id);
+  await q.run("UPDATE games SET hidden_reason='test' WHERE id=?", kidGame.id);
   assert.equal(await R.playData(mia, await fresh(kidGame)), null); assert.equal((await say(mia, { ctx: 'game', tok, text: HELLO, lang: 'en' })).json.code, 'off');
-  await qa.run("UPDATE games SET hidden_reason='', status='draft' WHERE id=?", kidGame.id);
+  await q.run("UPDATE games SET hidden_reason='', status='draft' WHERE id=?", kidGame.id);
   assert.equal(await R.playData(mia, await fresh(kidGame)), null); assert.equal(await R.playData(kid, await fresh(kidGame)), null, 'not even for its maker');
-  await qa.run("UPDATE games SET status='published' WHERE id=?", kidGame.id);
+  await q.run("UPDATE games SET status='published' WHERE id=?", kidGame.id);
   // A maker who is banned: off.
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', kid.id);
+  await q.run('UPDATE users SET banned=1 WHERE id=?', kid.id);
   assert.equal(await R.playData(mia, await fresh(kidGame)), null);
-  await qa.run('UPDATE users SET banned=0 WHERE id=?', kid.id);
+  await q.run('UPDATE users SET banned=0 WHERE id=?', kid.id);
   assert.ok((await R.playData(mia, await fresh(kidGame))).tok);
   // An official game is never a "Builder game": a listed one keeps its registered lines, an unlisted one gets nothing.
   assert.equal(await R.builtGame(seedGame), false); assert.equal(await BG.allowed(unlistedSeed), false); assert.equal(await R.playData(mia, unlistedSeed), null);
@@ -117,7 +117,7 @@ test('the real scanner: a clean game passes and gets the voice; a game the scann
   const mk = async (slug, html) => {
     const g = await games.createGame(kid.id, { title: slug, slug });
     const v = await P.ensureScanned(await games.addVersion(g.id, html, { createdBy: kid.id }));
-    await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+    await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
     return { g: await games.getGame(g.id), v };
   };
   const clean = await mk('scan-clean', ECHO);
@@ -128,7 +128,7 @@ test('the real scanner: a clean game passes and gets the voice; a game the scann
   // Not scanned yet (saved, never published through the scanner): nothing.
   const g = await games.createGame(kid.id, { title: 'unscanned', slug: 'scan-none' });
   const v = await games.addVersion(g.id, ECHO, { createdBy: kid.id });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
   assert.equal(v.safety_status, 'unchecked'); assert.equal(await R.playData(mia, await games.getGame(g.id)), null);
 });
 
@@ -155,7 +155,7 @@ test('typed text is never read: an input value the game tries to speak is refuse
     await refused(mia, kidGame, `${typed} Well done!`, 'typed text before a fixed line');
   }
   assert.deepEqual(sent, [], 'nothing was sent to the voice provider');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM tts_cache')).n, 0, 'and nothing was generated');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM tts_cache')).n, 0, 'and nothing was generated');
   // The game's own fixed lines are read (so the refusals above are about the text, not the game).
   const r = await ask(mia, kidGame, HELLO);
   assert.equal(r.status, 200, r.text);
@@ -202,15 +202,15 @@ test('the allowlist follows the published version: a new version\'s lines at onc
   const v2 = await games.addVersion(g.id, OTHER, { createdBy: kid.id, safetyStatus: 'pass' });
   // Saved but not published (a draft the maker is working on): the published version's lines still.
   await refused(mia, g, 'The rocket is ready.', 'a draft\'s line');
-  await qa.run('UPDATE games SET published_version_id=? WHERE id=?', v2.id, g.id);
+  await q.run('UPDATE games SET published_version_id=? WHERE id=?', v2.id, g.id);
   assert.equal((await ask(mia, g, 'The rocket is ready.')).status, 200);
   await refused(mia, g, 'Well done!', 'the old version\'s line');
   // A new version the scanner did not pass: the voice stops for the game.
   const v3 = await games.addVersion(g.id, ECHO, { createdBy: kid.id, safetyStatus: 'flag' });
-  await qa.run('UPDATE games SET published_version_id=? WHERE id=?', v3.id, g.id);
+  await q.run('UPDATE games SET published_version_id=? WHERE id=?', v3.id, g.id);
   assert.equal(await R.playData(mia, await games.getGame(g.id)), null);
   // A version id that belongs to another game is never used.
-  await qa.run('UPDATE games SET published_version_id=? WHERE id=?', otherGame.published_version_id, g.id);
+  await q.run('UPDATE games SET published_version_id=? WHERE id=?', otherGame.published_version_id, g.id);
   assert.equal(await BG.allowed(await games.getGame(g.id)), false); assert.equal(await BG.linesFor(await games.getGame(g.id)), null);
 });
 
@@ -225,7 +225,7 @@ test('one fixed friendly role whatever the page asks; the rate buckets as for ev
   assert.deepEqual(sent, ['Well done!'], 'made once, then from the cache');
   const slow = await ask(mia, kidGame, 'Well done!', { rate: 0.8 });
   assert.equal(slow.json.u, tts.urlOf((await tts.plan({ text: 'Well done!', locale: 'en', role: 'friendly', rate: 'slow' })).hash));
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM tts_cache WHERE pinned=1')).n, 0, 'generated on first play, never pinned');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM tts_cache WHERE pinned=1')).n, 0, 'generated on first play, never pinned');
   assert.equal(lines.TTS_GAMES.has('animal-echo'), false, 'a Builder game is not in the warm-up list');
 });
 
@@ -256,7 +256,7 @@ test('the backstops, the per-person daily quota and the TTS budget still apply t
   assert.deepEqual((await ask(leo, kidGame, 'Read my answer')).json, { code: 'fast' });
   config.ttsPerMinute = 20;
   // The site's daily characters (the TTS budget): no new audio, cached lines still play.
-  config.ttsDailyChars = 1000; await qa.run('INSERT INTO tts_usage(day, calls, chars) VALUES (?,1,1000) ON CONFLICT(day) DO UPDATE SET chars=1000', db.today());
+  config.ttsDailyChars = 1000; await q.run('INSERT INTO tts_usage(day, calls, chars) VALUES (?,1,1000) ON CONFLICT(day) DO UPDATE SET chars=1000', db.today());
   reset(); usage._resetQuota();
   assert.deepEqual((await ask(mia, kidGame, 'Type an animal')).json, { code: 'site' });
   assert.equal((await ask(mia, kidGame, 'Well done!')).status, 200, 'a line already made is served from the cache');

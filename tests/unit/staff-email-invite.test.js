@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const SE = await import('../../server/services/staff-email-invites.js');
@@ -40,7 +40,7 @@ async function call(path, { u = null, method = 'GET', body, cookie } = {}) {
 }
 const post = (path, body, u, extra = {}) => call(path, { u, method: 'POST', body, ...extra });
 const tokenOf = mail => (mail.text.match(/\/join-staff\/([A-Za-z0-9_-]{43})/) || [])[1];
-const rowFor = async email => await qa.get('SELECT * FROM staff_email_invites WHERE email=? ORDER BY created_at DESC', email);
+const rowFor = async email => await q.get('SELECT * FROM staff_email_invites WHERE email=? ORDER BY created_at DESC', email);
 
 const boss = await auth.createUser({ username: 'InvBoss', password: 'secret123', role: 'admin' });
 const oak = (await S.createSchool(boss, { name: 'Oak Hill Primary' })).school;
@@ -74,11 +74,11 @@ test('a school admin invites a teacher and a school admin by email; the email na
   const tok = tokenOf(m1), row = await rowFor('pat.lee@example.org');
   assert.equal(tok.length, 43, '256 random bits');
   assert.equal(row.token_hash, crypto.createHash('sha256').update(`staff-email-invite:v1:${tok}`).digest('hex'));
-  assert.ok(!JSON.stringify(await qa.all('SELECT * FROM staff_email_invites')).includes(tok), 'the token itself is nowhere in the table');
+  assert.ok(!JSON.stringify(await q.all('SELECT * FROM staff_email_invites')).includes(tok), 'the token itself is nowhere in the table');
   assert.equal(row.role, 'teacher'); assert.equal(row.invited_by, head.id);
   assert.ok(Math.abs(row.expires_at - row.sent_at - 14 * 864e5) < 1000, '14 days');
   // The audit log has ids, never the address.
-  const logs = JSON.stringify(await qa.all("SELECT * FROM audit_log WHERE action LIKE 'school.staff_email_invite%'"));
+  const logs = JSON.stringify(await q.all("SELECT * FROM audit_log WHERE action LIKE 'school.staff_email_invite%'"));
   assert.match(logs, new RegExp(row.id)); assert.doesNotMatch(logs, /example\.org/);
   // An open invite to the same address is refused (Resend instead); a bad address too.
   assert.equal((await post(`/api/schools/${oak.id}/email-invites`, { email: 'PAT.LEE@example.org', rosterName: 'Pat', role: 'teacher' }, head)).json.field, 'email');
@@ -172,7 +172,7 @@ test('accepting: the matching address joins (case does not matter); another addr
   const r = await post(`/api/join-staff/${tok}/accept`, {}, pat);
   assert.equal(r.status, 200, r.text);
   assert.equal((await S.membership(oak.id, pat.id)).role, 'teacher'); assert.equal((await S.membership(oak.id, pat.id)).roster_name, 'Pat Lee');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='school.member_add' AND actor_id=? AND target=?", head.id, oak.id), 'added by the inviter, as answerInvite does');
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='school.member_add' AND actor_id=? AND target=?", head.id, oak.id), 'added by the inviter, as answerInvite does');
   // A member already can't take another one.
   const again = await SE.createInvite(head, oak.id, { email: 'pat.lee@example.org', rosterName: 'Pat', role: 'admin' });
   assert.equal(again.code, 'emailStaff');
@@ -181,7 +181,7 @@ test('accepting: the matching address joins (case does not matter); another addr
 test('expired and cancelled links say so; Resend makes a new link and the old one stops working', async () => {
   await post(`/api/schools/${oak.id}/email-invites`, { email: 'late@school.example', rosterName: 'Lee Late', role: 'teacher' }, head);
   const t1 = tokenOf(sent[0]), row = await rowFor('late@school.example');
-  await qa.run('UPDATE staff_email_invites SET expires_at=? WHERE id=?', Date.now() - 1000, row.id);
+  await q.run('UPDATE staff_email_invites SET expires_at=? WHERE id=?', Date.now() - 1000, row.id);
   const ex = await call(`/join-staff/${t1}`);
   assert.equal(ex.status, 410); assert.match(ex.text, /data-state="expired"/); assert.match(ex.text, /expired/);
   const lee = await auth.createUser({ username: 'LeeLate', password: 'a-long-password-1' }); await S.addMember(boss, elm.id, lee.id, 'teacher'); await E.rememberAddress(lee.id, 'late@school.example');
@@ -222,7 +222,7 @@ test('limits: 100 open invites per school, and a rate limit per inviter', async 
   const s = (await S.createSchool(boss, { name: 'Busy School' })).school;
   const adm = (await S.createSchoolAccount(boss, s.id, { rosterName: 'Busy Head', role: 'admin' })).user;
   const t = Date.now();
-  for (let i = 0; i < SE.MAX_OPEN; i++) await qa.run(`INSERT INTO staff_email_invites(id, school_id, email, role, token_hash, invited_by, created_at, sent_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?)`,
+  for (let i = 0; i < SE.MAX_OPEN; i++) await q.run(`INSERT INTO staff_email_invites(id, school_id, email, role, token_hash, invited_by, created_at, sent_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?)`,
     `busy${i}`, s.id, `p${i}@busy.example`, 'teacher', `h${i}`, adm.id, t, t, t + 864e5);
   const r = await post(`/api/schools/${s.id}/email-invites`, { email: 'one-more@busy.example', rosterName: 'One More', role: 'teacher' }, adm);
   assert.equal(r.status, 400); assert.match(r.json.error, /100/);
@@ -240,15 +240,15 @@ test('deleting the school removes its invites; deleting an account removes the i
   assert.ok(SD.BY_SCHOOL.includes('staff_email_invites'));
   assert.equal((await SD.schoolDeletePlan(s.id)).counts.invites, 2);
   assert.ok((await SD.deleteSchool(boss, s.id)).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM staff_email_invites WHERE school_id=?', s.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM staff_email_invites WHERE school_id=?', s.id)).n, 0);
   // An account's invites, sent and received.
   const t2 = await auth.createUser({ username: 'SenderTeach', password: 'a-long-password-1' }); await S.addMember(boss, oak.id, t2.id, 'teacher', { rosterName: 'Sam Sender' });
   await E.rememberAddress(t2.id, 'sam@sender.example');
   assert.ok((await SE.createInvite(t2, oak.id, { email: 'c@short.example', rosterName: 'C' })).ok);
   assert.ok((await SE.createInvite(head, oak.id, { email: 'sam@sender.example', rosterName: 'Sam' })).code === 'emailStaff');
-  await qa.run(`INSERT INTO staff_email_invites(id, school_id, email, role, token_hash, invited_by, created_at, sent_at, expires_at) VALUES ('toSam',?,?,?,?,?,?,?,?)`, elm.id, 'sam@sender.example', 'teacher', 'hsam', boss.id, Date.now(), Date.now(), Date.now() + 864e5);
+  await q.run(`INSERT INTO staff_email_invites(id, school_id, email, role, token_hash, invited_by, created_at, sent_at, expires_at) VALUES ('toSam',?,?,?,?,?,?,?,?)`, elm.id, 'sam@sender.example', 'teacher', 'hsam', boss.id, Date.now(), Date.now(), Date.now() + 864e5);
   assert.ok((await AD.deleteAccount(t2.id, boss, { by: 'admin', leaveSchools: true })).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM staff_email_invites WHERE invited_by=? OR email=?', t2.id, 'sam@sender.example')).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM staff_email_invites WHERE invited_by=? OR email=?', t2.id, 'sam@sender.example')).n, 0);
 });
 
 test('the strings are in all 13 languages, and the email renders in each with every placeholder filled', () => {

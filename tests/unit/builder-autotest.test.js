@@ -216,7 +216,7 @@ test('loop: no playtest without a new version; none when the time is nearly up; 
 
 test('loop: a build that ends with a question (ask_user) is still played, and the fix round sees the tool results first', async () => {
   // a new day of budget: the test before spent it
-  const { qa } = await import('../../server/db.js'); await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool');
+  const { q } = await import('../../server/db.js'); await q.run('DELETE FROM ai_spend'); await q.run('DELETE FROM ai_spend_pool');
   const kid = await auth.createUser({ username: 'AtLoop4', password: 'secret1' });
   script.push([write, { type: 'tool_use', name: 'ask_user', input: { question: 'What next?', options: ['Harder', 'Faster', 'Bigger'] } }],
     [edit('speed = 1', 'speed = 2')], [{ type: 'text', text: 'Fixed the error.' }]);

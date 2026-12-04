@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { call, publish, official, teacher, teacher2, kid, mum, boss, q, auth, DATA, qa } from './_live.js';
+import { call, publish, official, teacher, teacher2, kid, mum, boss, auth, DATA, q } from './_live.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const P = await import('../../server/services/pdf-text.js');
@@ -169,7 +169,7 @@ test('route: a teacher and the admin get the words; a kid, a guest and a family 
     const files = []; const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) f.isDirectory() ? walk(path.join(d, f.name)) : files.push(f.name); };
     walk(DATA);
     assert.ok(!files.some(f => /\.(pdf|docx)$/i.test(f)), files.join(','));
-    const logs = await qa.all("SELECT details FROM audit_log WHERE action='game.doc_words'");
+    const logs = await q.all("SELECT details FROM audit_log WHERE action='game.doc_words'");
     assert.ok(logs.length >= 2); for (const l of logs) assert.doesNotMatch(l.details, /habitat|animal/);
   } finally { D.hooks.client = undefined; }
 });
@@ -218,7 +218,7 @@ test('route: the teacher\'s focus line goes to the AI cleaned (trimmed, at most 
     D.hooks.client = NO_AI;
     assert.equal((await post(teacher, { kind: 'docx', data: b64(makeDocx(LIST)), focus: 'Science words only' })).json.ai, false);
     // the focus is never logged
-    for (const l of await qa.all("SELECT details FROM audit_log WHERE action='game.doc_words'")) assert.doesNotMatch(l.details, /Science|water cycle|focus/i);
+    for (const l of await q.all("SELECT details FROM audit_log WHERE action='game.doc_words'")) assert.doesNotMatch(l.details, /Science|water cycle|focus/i);
   } finally { D.hooks.client = undefined; }
 });
 

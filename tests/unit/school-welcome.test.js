@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const SR = await import('../../server/services/school-requests.js');
@@ -144,16 +144,16 @@ test('a request closed with "Mark done" first: set up later, and the email sent 
 });
 
 test('their own account: added as the admin, told to sign in as usual; a family account or a typo makes nothing', async () => {
-  const schools = (await qa.get('SELECT COUNT(*) n FROM schools')).n;
+  const schools = (await q.get('SELECT COUNT(*) n FROM schools')).n;
   const bad = await post('/api/admin/schools/setup', { name: 'Nope School', account: 'existing', username: 'SetupParent', rosterName: 'Pat', email: 'pat@x.example' }, admin);
   assert.equal(bad.status, 400); assert.equal((await bad.json()).field, 'username');
   assert.equal((await post('/api/admin/schools/setup', { name: 'Nope School', account: 'existing', username: 'NoSuchUser9', rosterName: 'Pat', email: 'pat@x.example' }, admin)).status, 400);
   assert.equal((await post('/api/admin/schools/setup', { name: 'Nope School', account: 'new', rosterName: 'Pat', email: 'not-an-email' }, admin)).status, 400);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM schools')).n, schools, 'nothing made');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM schools')).n, schools, 'nothing made');
   assert.equal(sent.length, 0);
   const ok = await post('/api/admin/schools/setup', { name: 'Own Account School', account: 'existing', username: 'SetupTeachX', rosterName: 'Tia Moss', email: 'tia@own.example' }, admin);
   assert.equal(ok.status, 200);
-  const s = await qa.get("SELECT * FROM schools WHERE name='Own Account School'");
+  const s = await q.get("SELECT * FROM schools WHERE name='Own Account School'");
   assert.equal((await S.membership(s.id, teacherAcct.id)).role, 'admin');
   assert.equal(sent.length, 1);
   assert.doesNotMatch(sent[0].text, /\/reset\?t=/, 'their own account keeps its password: no link to change it');
@@ -174,12 +174,12 @@ test('email off: everything is set up, and the People tab offers the login card 
 });
 
 test('the optional username: used for the new school admin account and in the email; a taken or bad one makes nothing', async () => {
-  const schools = (await qa.get('SELECT COUNT(*) n FROM schools')).n;
+  const schools = (await q.get('SELECT COUNT(*) n FROM schools')).n;
   for (const [u, why] of [['SetupTeachX', 'taken'], ['Roxana G', 'a space'], ['ab', 'too short']]) {
     const r = await post('/api/admin/schools/setup', { name: 'Named School', account: 'new', newUsername: u, rosterName: 'Roxana Gherghinis', email: 'r@named.example' }, admin);
     assert.equal(r.status, 400, why); assert.equal((await r.json()).field, 'newUsername', why);
   }
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM schools')).n, schools, 'nothing made');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM schools')).n, schools, 'nothing made');
   const ok = await post('/api/admin/schools/setup', { name: 'Named School', account: 'new', newUsername: 'RoxanaG', rosterName: 'Roxana Gherghinis', email: 'r@named.example', lang: 'en' }, admin);
   assert.equal(ok.status, 200, await ok.clone().text());
   const u = await auth.getUserByName('RoxanaG');
@@ -191,7 +191,7 @@ test('the optional username: used for the new school admin account and in the em
 });
 
 test('"Your name" on the Me page: grown-ups and staff set their own name; kids and students never do', async () => {
-  const s = await qa.get("SELECT * FROM schools WHERE name='Named School'");
+  const s = await q.get("SELECT * FROM schools WHERE name='Named School'");
   const boss = await auth.getUserByName('RoxanaG');
   const me = await (await get('/me', boss)).text();
   assert.match(me, /id="your-name"/); assert.match(me, /value="Roxana Gherghinis"/); assert.match(me, /RoxanaG/);

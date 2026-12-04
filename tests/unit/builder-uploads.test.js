@@ -115,7 +115,7 @@ test('takeForTurn caps uploads per message and only uses each one once', async (
 
 test('saveUpload: pictures are refused while the AI budget is spent (they cannot be safety-checked)', async () => {
   const budget = await import('../../server/services/ai-budget.js');
-  const { qa } = await import('../../server/db.js');
+  const { q } = await import('../../server/db.js');
   const u = await auth.createUser({ username: 'UpBudget', password: 'secret1' });
   const g = await games.createGame(u.id, {});
   const saved = { key: config.anthropicKey, d: config.aiDailyBudgetUsd };
@@ -125,5 +125,5 @@ test('saveUpload: pictures are refused while the AI budget is spent (they cannot
     await assert.rejects(U.saveUpload({ user: u, game: g, name: 'cat.png', bytes: makePng() }), e => e.status === 503 && /safety check/.test(e.message));
     const txt = await U.saveUpload({ user: u, game: g, name: 'idea.txt', bytes: Buffer.from('a frog that jumps over logs') });
     assert.equal(txt.kind, 'text', 'text files still work (they use the word filters)');
-  } finally { config.anthropicKey = saved.key; config.aiDailyBudgetUsd = saved.d; await qa.run('DELETE FROM ai_spend'); }
+  } finally { config.anthropicKey = saved.key; config.aiDailyBudgetUsd = saved.d; await q.run('DELETE FROM ai_spend'); }
 });

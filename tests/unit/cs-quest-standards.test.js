@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -38,7 +38,7 @@ const outsider = await createUser({ username: 'StdOutsider', password: 'secret12
 for (const [slug, title] of [['robo-route', 'Robo Route'], ['quest-race', 'Quest Race']]) {
   const g = await games.createGame(official.id, { title, slug, source: 'seed', category: 'learning' });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
 }
 
 // The exemplar lesson, materialised and assigned. Its exit ticket's items are set to known cats (the banks may be absent).
@@ -49,11 +49,11 @@ const item = (cat, n) => ({ q: `Question ${n}?`, choices: ['A', 'B', 'C', 'D'], 
 const ITEMS = [item('1B-AP-10', 1), item('1B-AP-10', 2), item('1B-AP-09', 3)];
 let quiz = (await L.steps(lesson.id)).find(s => s.kind === 'quiz');
 if (!quiz) quiz = (await L.addQuizStep(ana, lesson.id, { title: 'Exit ticket', items: ITEMS })).step;
-else await qa.run('UPDATE lesson_steps SET items=? WHERE id=?', JSON.stringify(ITEMS), quiz.id);
+else await q.run('UPDATE lesson_steps SET items=? WHERE id=?', JSON.stringify(ITEMS), quiz.id);
 const play = (await L.steps(lesson.id)).find(s => s.kind === 'game' && s.title.startsWith('Play'));
 const words = (await L.steps(lesson.id)).find(s => s.kind === 'question');
 const cl = (await L.assign(ana, cls.id, lesson.id)).classLesson;
-const at = async (u, step, ms) => await qa.run('UPDATE step_progress SET updated_at=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', ms, cl.id, step.id, u.id);
+const at = async (u, step, ms) => await q.run('UPDATE step_progress SET updated_at=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', ms, cl.id, step.id, u.id);
 const row = (data, id) => data.rows.find(r => r.id === id);
 
 test('the materialised lesson carries the tags the tab reads', async () => {
@@ -128,12 +128,12 @@ test('Checked follows the most recent ticket; a live exit-ticket run counts, ano
   assert.equal(r.by.get(mia.id).checked.pct, 50, 'accuracy still counts every answered item');
 
   // A live run of the derived exit-ticket set, newer still: 2 of 2 right again. A warm-up run with the same cat: ignored.
-  const set = async title => { const id = `set${Math.random().toString(36).slice(2, 10)}`; await qa.run("INSERT INTO live_sets(id, owner_id, school_id, title, subject, items, created_at, updated_at) VALUES (?,?,?,?, 'cs-quest', '[]', ?, ?)", id, ana.id, oak.id, title, t0, t0); return id; };
+  const set = async title => { const id = `set${Math.random().toString(36).slice(2, 10)}`; await q.run("INSERT INTO live_sets(id, owner_id, school_id, title, subject, items, created_at, updated_at) VALUES (?,?,?,?, 'cs-quest', '[]', ?, ?)", id, ana.id, oak.id, title, t0, t0); return id; };
   const run = async (setId, marks, ended) => {
     const id = `run${Math.random().toString(36).slice(2, 10)}`;
-    await qa.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, set_id, started_at, ended_at, items) VALUES (?,?,?, 'class', 'quest-race', ?, ?, ?, ?)", id, ana.id, cls.id, setId, ended - 1000, ended,
+    await q.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, set_id, started_at, ended_at, items) VALUES (?,?,?, 'class', 'quest-race', ?, ?, ?, ?)", id, ana.id, cls.id, setId, ended - 1000, ended,
       JSON.stringify([{ q: 'L1', cat: '1B-AP-10' }, { q: 'L2', cat: '1B-AP-10' }]));
-    await qa.run('INSERT INTO live_run_scores(run_id, user_id, score, marks) VALUES (?,?,?,?)', id, mia.id, 2, marks);
+    await q.run('INSERT INTO live_run_scores(run_id, user_id, score, marks) VALUES (?,?,?,?)', id, mia.id, 2, marks);
   };
   await run(await set('CSQ 1.2 warm-up · Loops (3-5)'), '00', t0 + 2000);
   r = row(await STD.classStandards(cls.id), '1B-AP-10');
@@ -172,9 +172,9 @@ test('the page, the student drill-down, the CSV and the school report; who may s
   assert.ok(lines.find(l => l.startsWith('1B-AP-10,')));
   assert.doesNotMatch(csv.text, /Leo Pupil|Mia Pupil/, 'counts only');
   // Formula safety: a lesson title that starts with "=".
-  await qa.run('UPDATE lessons SET title=? WHERE id=?', '=HYPERLINK("x")', lesson.id);
+  await q.run('UPDATE lessons SET title=? WHERE id=?', '=HYPERLINK("x")', lesson.id);
   assert.match((await as(ana)(`/class/${cls.id}/standards.csv`)).text, /"'=HYPERLINK\(""x""\)/);
-  await qa.run('UPDATE lessons SET title=? WHERE id=?', mat.lesson.title, lesson.id);
+  await q.run('UPDATE lessons SET title=? WHERE id=?', mat.lesson.title, lesson.id);
 
   assert.equal((await as(ben)(`/class/${cls.id}/standards?report=1`)).status, 404, 'the report is for school admins');
   const rep = await as(boss)(`/class/${cls.id}/standards?report=1`);
@@ -199,8 +199,8 @@ test('the page, the student drill-down, the CSV and the school report; who may s
 test('deleted with the class: rows of its assignments go', async () => {
   const empty = (await S.createClass(ana, oak.id, { name: 'Empty 3A' })).class;
   const ecl = (await L.assign(ana, empty.id, lesson.id)).classLesson;
-  await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, marks, started_at, updated_at) VALUES (?,?,?, 'started', '2', ?, ?)", ecl.id, words.id, ana.id, Date.now(), Date.now());
+  await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, marks, started_at, updated_at) VALUES (?,?,?, 'started', '2', ?, ?)", ecl.id, words.id, ana.id, Date.now(), Date.now());
   assert.ok((await S.deleteClass(ana, empty.id)).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM step_progress WHERE class_lesson_id=?', ecl.id)).n, 0);
-  assert.ok((await qa.get('SELECT COUNT(*) n FROM step_progress WHERE class_lesson_id=?', cl.id)).n > 0, 'other classes keep theirs');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM step_progress WHERE class_lesson_id=?', ecl.id)).n, 0);
+  assert.ok((await q.get('SELECT COUNT(*) n FROM step_progress WHERE class_lesson_id=?', cl.id)).n > 0, 'other classes keep theirs');
 });

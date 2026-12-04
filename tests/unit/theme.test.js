@@ -13,7 +13,7 @@ const { createApp } = await import('../../server/app.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const { withoutParam } = await import('../../server/i18n/index.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -61,7 +61,7 @@ const uniq = async p => {
     if (auth.cleanName(n, k => k).ok && !(await auth.getUserByName(n))) return n;
   }
 };
-const savedTheme = async id => (await qa.get('SELECT theme FROM users WHERE id=?', id)).theme;
+const savedTheme = async id => (await q.get('SELECT theme FROM users WHERE id=?', id)).theme;
 
 test('HTTP: data-theme and color-scheme only follow an explicit choice', async () => {
   const s = await server();
@@ -90,7 +90,7 @@ test('HTTP: data-theme and color-scheme only follow an explicit choice', async (
     const owner = await auth.createUser({ username: await uniq('ThemePlay'), password: 'secret123' });
     const g = await games.createGame(owner.id, { title: 'Theme Play' });
     const v = await games.addVersion(g.id, '<div>hi</div>', { createdBy: owner.id, safetyStatus: 'pass' });
-    await qa.run("UPDATE games SET visibility='public', status='published', published_version_id=? WHERE id=?", v.id, g.id);
+    await q.run("UPDATE games SET visibility='public', status='published', published_version_id=? WHERE id=?", v.id, g.id);
     h = await head(await s.get(`/play/${(await games.getGame(g.id)).slug}`, { Cookie: 'theme=light' }));
     assert.match(h.body, /<header class="playbar">/, 'the play page');
     assert.equal(h.html, '<html lang="en" dir="ltr" data-theme="light">'); assert.equal(h.scheme, 'light');
@@ -162,7 +162,7 @@ test('the account\'s choice applies on a new device, and the device\'s cookie be
   const s = await server();
   try {
     const { u, cookie } = await signIn(s, 'ThemeAcct');
-    await qa.run("UPDATE users SET theme='dark' WHERE id=?", u.id);
+    await q.run("UPDATE users SET theme='dark' WHERE id=?", u.id);
     assert.match((await head(await s.get('/home', { Cookie: cookie }))).html, /data-theme="dark"/, 'no cookie on this device: the saved choice');
     assert.match((await head(await s.get('/home', { Cookie: `${cookie}; theme=light` }))).html, /data-theme="light"/);
     assert.doesNotMatch((await head(await s.get('/home', { Cookie: `${cookie}; theme=system` }))).html, /data-theme/);

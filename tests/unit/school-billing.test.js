@@ -15,7 +15,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config, parseStripe } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { uid, today, qa, txa } = await import('../../server/db.js');
+const { uid, today, q, tx } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const B = await import('../../server/services/billing.js');
@@ -61,7 +61,7 @@ async function school({ students = 3, tester = true, fresh = true } = {}) {
   const s = (await SC.createSchool(boss, { name: `Sch ${++n} ${uid(4)}` })).school;
   const admin = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Ms Admin', role: 'admin' })).user;
   await auth.setPassword(admin.id, PW);
-  if (tester) await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', admin.id);
+  if (tester) await q.run('UPDATE users SET billing_tester=1 WHERE id=?', admin.id);
   const teacher = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Mr Teach', role: 'teacher' })).user;
   const kids = await Promise.all(
     Array.from({ length: students }, async (_, i) => (await SC.createSchoolAccount(admin, s.id, { rosterName: `Stu ${i}` })).user)
@@ -71,8 +71,8 @@ async function school({ students = 3, tester = true, fresh = true } = {}) {
   return { s: await SC.getSchool(s.id), admin: await auth.getUser(admin.id), teacher, kids, who };
 }
 const lastPost = path => fake.requests.filter(r => r.method === 'POST' && r.path === path).at(-1);
-const audits = async (action, target) => await qa.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
-const subRow = async id => await qa.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', id);
+const audits = async (action, target) => await q.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
+const subRow = async id => await q.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', id);
 async function pay(url) {
   const r = await fetch(url, { redirect: 'manual' });
   assert.equal(r.status, 302, await r.text());
@@ -92,7 +92,7 @@ async function cardSchool(opts = {}) {
 }
 /** One Builder message charged like agent.js does. -> the charge or false */
 async function build(user, { pro = false, refund = false } = {}) {
-  return await txa(async () => {
+  return await tx(async () => {
     const c = await usage.takeTurn(user, today(), { pro });
     if (!c) return false;
     const row = await turns.create({ gameId: uid(10), userId: user.id, status: 'done', chargedDay: today(), chargedTo: c.source, weight: c.weight });
@@ -190,7 +190,7 @@ test('card Checkout: quantity = teachers, the Teacher price by lookup key, flexi
   assert.equal((await B.ownerOfCustomer(p.customer)).owner_id, x.s.id);
   // STRIPE_PMC_SCHOOL and STRIPE_TAX when set; one open session (the earlier one is expired).
   config.stripePmcSchool = 'pmc_fakeschool'; config.stripeTax = true;
-  const first = (await qa.get("SELECT session_id FROM billing_checkouts WHERE owner_kind='school' AND owner_id=?", x.s.id)).session_id;
+  const first = (await q.get("SELECT session_id FROM billing_checkouts WHERE owner_kind='school' AND owner_id=?", x.s.id)).session_id;
   r = await call(x.who, `/api/billing/school/${x.s.id}/checkout`, { method: 'POST', body: { seats: 25 } });
   assert.equal(r.status, 200);
   const p2 = lastPost('/v1/checkout/sessions').params;
@@ -314,10 +314,10 @@ test('students and staff of a paying school build from the pool (paid AI pool), 
   // A student who has their own account and is a family child: the school's pool, never the family's extras.
   const y = await cardSchool({ students: 0 });
   const child = await kid();
-  await qa.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',?)", y.s.id, child.id, Date.now());
+  await q.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',?)", y.s.id, child.id, Date.now());
   const fam = await F.ensureFamily(await auth.createUser({ username: `SPar${uid(4)}`, password: 'a-long-password-1', accountType: 'grownup' }));
-  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, Date.now(), Date.now());
-  await qa.run(`INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)`, uid(10), 'family', fam.id, 'family', Date.now() + DAY, Date.now());
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, Date.now(), Date.now());
+  await q.run(`INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)`, uid(10), 'family', fam.id, 'family', Date.now() + DAY, Date.now());
   assert.equal(await usage.familyOf(child.id), null);
   assert.equal((await usage.allowanceFor(child)).source, `school:${y.s.id}`);
 });
@@ -335,7 +335,7 @@ test('a paying school builds while the free AI pool rests; the paid pool\'s ceil
     const al = await usage.allowanceFor(x.kids[0]);
     assert.equal(al.pool, 'paid'); assert.equal(await anthropic.resting(al.pool), false);
     assert.equal((await usage.allowanceFor(await kid())).pool, 'free', 'everyone else rests');
-  } finally { config.aiDailyBudgetUsd = saved; await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool'); }
+  } finally { config.aiDailyBudgetUsd = saved; await q.run('DELETE FROM ai_spend'); await q.run('DELETE FROM ai_spend_pool'); }
 });
 
 test('a student of a school without a plan: the free allowance, "{left} left today" with no total, the class limit message', async () => {
@@ -352,7 +352,7 @@ test('a student of a school without a plan: the free allowance, "{left} left tod
 test('a grant pays a school\'s pool for a year from its date (and each anniversary)', async () => {
   const x = await school({ students: 1 });
   const created = Date.now() - 400 * DAY;
-  await qa.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, seats, until, created_at) VALUES (?,?,?,?,?,?,?)', uid(10), 'school', x.s.id, 'school', 30, Date.now() + 100 * DAY, created);
+  await q.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, seats, until, created_at) VALUES (?,?,?,?,?,?,?)', uid(10), 'school', x.s.id, 'school', 30, Date.now() + 100 * DAY, created);
   const pool = await SB.poolOf(x.s.id);
   assert.equal(pool.via, 'grant'); assert.equal(pool.seats, 30); assert.equal(pool.size, 120);
   assert.equal(pool.from, created + 365 * DAY, 'the latest anniversary');
@@ -562,7 +562,7 @@ test('Create invoice subscription (owner): the Customer with address, contact an
   assert.equal(plan.entitled, true); assert.equal(plan.subscription.collection_method, 'send_invoice');
   assert.equal(plan.subscription.plan, 'teacher'); assert.equal(plan.subscription.pool_quantity, 30);
   assert.equal((await TP.seatState(x.s.id)).seats, 30);
-  assert.equal((await qa.get('SELECT status FROM billing_requests WHERE id=?', req.id)).status, 'done');
+  assert.equal((await q.get('SELECT status FROM billing_requests WHERE id=?', req.id)).status, 'done');
   assert.equal(JSON.parse((await audits('admin.billing.invoice_create', `school:${x.s.id}`))[0].details).subscription, plan.subscription.stripe_subscription_id);
   // The school sees it, with the open invoice.
   const t = (await tab(x.who, x.s)).text;
@@ -712,26 +712,26 @@ test('invoice requests\' contact details, note and PO number are deleted 2 years
   await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody() });
   const id = (await SB.openRequestOf(x.s.id)).id;
   await SB.closeRequest(boss, id);
-  await qa.run('UPDATE billing_requests SET closed_at=? WHERE id=?', Date.now() - 2 * 366 * DAY, id);
+  await q.run('UPDATE billing_requests SET closed_at=? WHERE id=?', Date.now() - 2 * 366 * DAY, id);
   await SB.renewalJob();
-  const r = await qa.get('SELECT * FROM billing_requests WHERE id=?', id);
+  const r = await q.get('SELECT * FROM billing_requests WHERE id=?', id);
   assert.equal(r.contact_email, null); assert.equal(r.address_json, null); assert.equal(r.contact_name, null);
   assert.equal(r.note, '', 'the free-text note too'); assert.equal(r.po, '', 'and the PO number (it is on the Stripe invoice)');
   assert.equal(r.seats, 30, 'the numbers stay');
   // A note alone is cleared too.
-  await qa.run("UPDATE billing_requests SET note='call 555-0100' WHERE id=?", id);
+  await q.run("UPDATE billing_requests SET note='call 555-0100' WHERE id=?", id);
   await SB.renewalJob();
-  assert.equal((await qa.get('SELECT note FROM billing_requests WHERE id=?', id)).note, '');
+  assert.equal((await q.get('SELECT note FROM billing_requests WHERE id=?', id)).note, '');
 });
 
 test('invoice requests are per Stripe mode: a test-mode leftover never blocks a live request or shows as open', async () => {
   const x = await school();
   assert.equal((await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody() })).status, 200);
   const id = (await SB.openRequestOf(x.s.id)).id;
-  assert.equal((await qa.get('SELECT livemode FROM billing_requests WHERE id=?', id)).livemode, 0);
+  assert.equal((await q.get('SELECT livemode FROM billing_requests WHERE id=?', id)).livemode, 0);
   assert.ok((await SB.openRequests()).some(r => r.id === id));
   // The key switches to live: the test request is not open here, and a new one can be made.
-  await qa.run('UPDATE billing_requests SET livemode=1 WHERE id=?', id);   // the same as switching modes, seen from the other side
+  await q.run('UPDATE billing_requests SET livemode=1 WHERE id=?', id);   // the same as switching modes, seen from the other side
   assert.equal(await SB.openRequestOf(x.s.id), null);
   assert.ok(!(await SB.openRequests()).some(r => r.id === id));
   assert.equal((await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody() })).status, 200);

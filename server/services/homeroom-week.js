@@ -14,7 +14,7 @@
 // - Copying (copyWeek, nextWeek): to another class of the same teacher, or to next week; groups are found there by name
 //   or default key (a group the class doesn't have gets the everyone version); lessons and handouts are only made in that
 //   class when the day's plan is used.
-import { uid, now, audit, qa } from '../db.js';
+import { uid, now, audit, q } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HP from './homeroom-plan.js';
@@ -196,10 +196,10 @@ export async function fallbackWeek(u, c, text, { lang = 'en', draft = null, at =
 }
 
 // ---------------------------------------------------------------- dated day plans
-const rowsOf = async (c, days) => (days.length ? await qa.all(`SELECT * FROM homeroom_week_days WHERE class_id=? AND day IN (${days.map(() => '?').join(',')})`, c.id, ...days) : []);
+const rowsOf = async (c, days) => (days.length ? await q.all(`SELECT * FROM homeroom_week_days WHERE class_id=? AND day IN (${days.map(() => '?').join(',')})`, c.id, ...days) : []);
 /** The dated day plan for one day of the class, or null. */
 export async function datedOf(c, iso) {
-  const r = await qa.get('SELECT * FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, String(iso || ''));
+  const r = await q.get('SELECT * FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, String(iso || ''));
   const p = r ? json(r.plan, null) : null;
   return p && Array.isArray(p.parts) && p.parts.length ? { ...p, date: r.day } : null;
 }
@@ -218,9 +218,9 @@ export async function useWeek(u, c, w, { lang = 'en', at = now() } = {}) {
   let saved = 0, skipped = 0;
   for (const d of r.week.days) {
     if (d.date < today) { if (d.plan) skipped++; continue; }
-    if (!d.plan) { await qa.run('DELETE FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, d.date); continue; }
+    if (!d.plan) { await q.run('DELETE FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, d.date); continue; }
     const plan = { ...d.plan, name: d.plan.name || r.week.name || '', half: d.half, week: r.week.id };
-    await qa.run(`INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)
+    await q.run(`INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)
       ON CONFLICT(class_id, day) DO UPDATE SET week=excluded.week, plan=excluded.plan, created_by=excluded.created_by, updated_at=excluded.updated_at`, c.id, d.date, r.week.start, JSON.stringify(plan), u.id, t, t);
     saved++;
   }
@@ -252,16 +252,16 @@ export async function dayAction(u, c, action, { day = '', with: other = '' } = {
   if (action === 'weekClear') {
     if (!okDay(day)) return fail('pastDay');
     if (await inUse(day)) return fail('planRunning');
-    await qa.run('DELETE FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, day);
+    await q.run('DELETE FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, day);
   } else if (action === 'weekSwap') {
     if (!okDay(day) || !okDay(other) || day === other) return fail('pastDay');
     if ((await inUse(day)) || (await inUse(other))) return fail('planRunning');
-    const a = await qa.get('SELECT * FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, day), b = await qa.get('SELECT * FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, other);
+    const a = await q.get('SELECT * FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, day), b = await q.get('SELECT * FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, other);
     if (!a && !b) return fail('noPlan');
     const t = now();
-    await qa.run('DELETE FROM homeroom_week_days WHERE class_id=? AND day IN (?,?)', c.id, day, other);
-    if (a) await qa.run('INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', c.id, other, a.week, a.plan, a.created_by, a.created_at, t);
-    if (b) await qa.run('INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', c.id, day, b.week, b.plan, b.created_by, b.created_at, t);
+    await q.run('DELETE FROM homeroom_week_days WHERE class_id=? AND day IN (?,?)', c.id, day, other);
+    if (a) await q.run('INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', c.id, other, a.week, a.plan, a.created_by, a.created_at, t);
+    if (b) await q.run('INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', c.id, day, b.week, b.plan, b.created_by, b.created_at, t);
   } else return fail('badAction');
   await audit(u.id, 'homeroom.weekDay', c.id, { action, day, ...(other ? { with: other } : {}) });
   return ok();
@@ -330,4 +330,4 @@ export async function weekCardView(u, card, tt) {
 }
 
 // ---------------------------------------------------------------- leaving
-S.onClassLeave(async ({ classId, userId = null } = {}) => { if (classId && !userId) await qa.run('DELETE FROM homeroom_week_days WHERE class_id=?', classId); });
+S.onClassLeave(async ({ classId, userId = null } = {}) => { if (classId && !userId) await q.run('DELETE FROM homeroom_week_days WHERE class_id=?', classId); });

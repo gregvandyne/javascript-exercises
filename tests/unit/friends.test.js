@@ -2,13 +2,13 @@
 process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_REQUESTS = '0';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, createGuest, startSession } = await import('../../server/auth.js');
 const friends = await import('../../server/services/friends.js');
 const { createApp } = await import('../../server/app.js');
 
 const mk = async n => await createUser({ username: n, password: 'secret123' });
-const rows = async (a, b) => await qa.all('SELECT user_id, friend_id, status FROM friends WHERE (user_id=? AND friend_id=?) OR (user_id=? AND friend_id=?) ORDER BY user_id', a, b, b, a);
+const rows = async (a, b) => await q.all('SELECT user_id, friend_id, status FROM friends WHERE (user_id=? AND friend_id=?) OR (user_id=? AND friend_id=?) ORDER BY user_id', a, b, b, a);
 async function cookieFor(userId) { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, userId); return c; }
 
 let server, base;
@@ -58,7 +58,7 @@ test("can't add yourself, bad codes, guests, banned", async () => {
   const g = await createGuest();
   assert.equal((await friends.addByCode(g, a.friend_code)).ok, false, 'guests cannot add');
   assert.equal((await friends.addByCode(a, g.friend_code)).ok, false, 'cannot add a guest');
-  const banned = await mk('BannedBob'); await qa.run('UPDATE users SET banned=1 WHERE id=?', banned.id);
+  const banned = await mk('BannedBob'); await q.run('UPDATE users SET banned=1 WHERE id=?', banned.id);
   assert.equal((await friends.addByCode(a, banned.friend_code)).ok, false);
 });
 

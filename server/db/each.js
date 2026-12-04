@@ -1,7 +1,8 @@
-// Array callbacks that await (docs/plans/zero-downtime-deploys.md PR 2d). `list.filter(fn)` with an async fn keeps every
-// item (a Promise is truthy) and `list.forEach(fn)` doesn't wait: when a callback starts awaiting the database, the
-// codemod (scripts/db-async-codemod.js) rewrites the call to one of these. Each runs the callback on one item at a time,
-// in order, like the array method it replaces, so side effects keep their order. `map` uses Promise.all instead.
+// Array callbacks that await (docs/plans/zero-downtime-deploys.md PR 2d). `list.filter(fn)` with an async fn keeps
+// every item (a Promise is truthy) and `list.forEach(fn)` doesn't wait: when a callback starts awaiting the database,
+// the call becomes one of these (the PR 2c/2d codemod did it; new code does the same). Each runs the callback on one
+// item at a time, in order, like the array method it replaces, so side effects keep their order. `map` uses Promise.all
+// instead.
 export async function forEachAsync(list, fn) { let i = 0; for (const x of list) await fn(x, i++, list); }
 export async function filterAsync(list, fn) { const out = []; let i = 0; for (const x of list) if (await fn(x, i++, list)) out.push(x); return out; }
 export async function someAsync(list, fn) { let i = 0; for (const x of list) if (await fn(x, i++, list)) return true; return false; }

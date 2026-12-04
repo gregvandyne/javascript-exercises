@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -34,7 +34,7 @@ const as = who => async (path, { method = 'GET', body, headers = {} } = {}) => {
 const boss = await createUser({ username: 'PathsBoss', password: 'secret123', role: 'admin' });
 const oak = (await S.createSchool(boss, { name: 'Oak Paths' })).school;
 const ana = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ana Paths', role: 'teacher' })).user;
-await qa.run('UPDATE users SET builder_enabled=1 WHERE id=?', ana.id);
+await q.run('UPDATE users SET builder_enabled=1 WHERE id=?', ana.id);
 const cls = (await S.createClass(ana, oak.id, { name: 'Ana 3A' })).class;
 const jamie = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Jamie Paths' })).user; await S.addToClass(ana, cls.id, jamie.id);
 
@@ -52,7 +52,7 @@ async function activity(title, html) {
   const g = await games.createGame(ana.id, { title });
   const v1 = await games.addVersion(g.id, html, { createdBy: ana.id, safetyStatus: 'pass' });
   const v2 = await games.addVersion(g.id, html.replace('Barnyard Add-Up</title>', 'Barnyard Add-Up!</title>'), { createdBy: ana.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v2.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v2.id, g.id);
   const lesson = (await L.createLesson(ana, oak.id, { title })).lesson;
   const step = (await L.addStep(ana, lesson.id, { kind: 'game', gameId: g.id, body: 'Play it' })).step;
   const cl = (await L.assign(ana, cls.id, lesson.id, {})).classLesson;

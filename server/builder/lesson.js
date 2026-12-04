@@ -14,7 +14,7 @@
 // idea): no new library, no AI. A PDF whose text cannot be read here (a scan, a font without a map) is turned away: the
 // file never goes to the model.
 import fs from 'node:fs';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import * as S from '../services/schools.js';
 import { docxText } from '../services/docx-text.js';
 import { pdfInfo } from '../services/pdf-text.js';
@@ -101,7 +101,7 @@ export async function studentNames(user) {
   const raw = new Set();
   for (const id of [...classes.keys()].slice(0, 200)) {
     for (const r of await S.roster(id)) if (r.role === 'student') for (const v of [r.roster_name, r.display_name, r.username]) if (v) raw.add(fold(v));
-    for (const r of await qa.all("SELECT roster_name FROM gc_pending WHERE class_id=? AND roster_name!=''", id)) raw.add(fold(r.roster_name));
+    for (const r of await q.all("SELECT roster_name FROM gc_pending WHERE class_id=? AND roster_name!=''", id)) raw.add(fold(r.roster_name));
   }
   return withKeep(namesFrom([...raw]), [...[...classes.values()].map(c => c.name), ...schools.map(s => s.name)]);
 }
@@ -133,7 +133,7 @@ export async function answerNames(user) {
       name(r.roster_name); name(r.display_name);
       if (r.username) users.add(fold(r.username));
     }
-    for (const r of await qa.all("SELECT roster_name FROM gc_pending WHERE class_id=? AND roster_name!=''", id)) name(r.roster_name);
+    for (const r of await q.all("SELECT roster_name FROM gc_pending WHERE class_id=? AND roster_name!=''", id)) name(r.roster_name);
   }
   for (const u of users) if (/[^\p{L}]/u.test(u) || !words.has(u.toLocaleLowerCase())) full.add(u);
   const out = [...new Map([...full].filter(n => [...n].length >= 2).map(n => [n.toLocaleLowerCase(), { name: n, strict: false }])).values()]

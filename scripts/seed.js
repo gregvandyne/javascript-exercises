@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { audit, setting, qa } from '../server/db.js';
+import { audit, setting, q } from '../server/db.js';
 import { log } from '../server/services/log.js';
 import { config } from '../server/config.js';
 import { createUser, getUserByName, setPassword, verifyPassword, OFFICIAL, OFFICIAL_OLD_NAMES } from '../server/auth.js';
@@ -32,10 +32,10 @@ export const REPLACED = [{ key: 'replaced:dinosaur-wyr', owner: 'dinosaur', titl
 export async function replaceMemberGames(officialId, say = () => {}) {
   for (const r of REPLACED) {
     if (await setting(r.key)) continue;
-    const rows = await qa.all(`SELECT g.id, g.title, u.username FROM games g JOIN users u ON u.id=g.owner_id
+    const rows = await q.all(`SELECT g.id, g.title, u.username FROM games g JOIN users u ON u.id=g.owner_id
       WHERE g.owner_id<>? AND lower(g.title) LIKE ? AND (lower(u.username) LIKE ? OR lower(u.display_name) LIKE ?)`, officialId, `%${r.title}%`, `%${r.owner}%`, `%${r.owner}%`);
     for (const g of rows) {
-      await qa.run("UPDATE games SET visibility='private', featured=0, hidden_reason='replaced', updated_at=? WHERE id=?", Date.now(), g.id);
+      await q.run("UPDATE games SET visibility='private', featured=0, hidden_reason='replaced', updated_at=? WHERE id=?", Date.now(), g.id);
       await audit(null, 'game.replaced', g.id, { title: g.title, owner: g.username, by: r.key });
       say(`  ✗ hidden (replaced by an official game): ${g.title} by ${g.username}`);
     }
@@ -52,12 +52,12 @@ export async function seedAdmin(say = () => {}) {
     say(`Created admin "${config.adminUsername}"${config.adminPassword ? '' : ` with password: ${pw}  (set ADMIN_PASSWORD to choose one)`}`);
     if (config.adminPassword) await applyAdminPassword(admin, config.adminPassword);
   } else {
-    if (admin.role !== 'admin') await qa.run("UPDATE users SET role='admin' WHERE id=?", admin.id);
+    if (admin.role !== 'admin') await q.run("UPDATE users SET role='admin' WHERE id=?", admin.id);
     if (config.adminPassword && (await applyAdminPassword(admin, config.adminPassword))) say(`Set the admin's password from ADMIN_PASSWORD`);
   }
   // The platform admin is staff: no friends, no requests, no friend code (services/schools.js noFriendsAccount). An
   // account promoted just above may still hold some, so they end here, not the first time someone opens a Friends page.
-  if (admin.friend_code || (await qa.get('SELECT 1 FROM friends WHERE user_id=? OR friend_id=? LIMIT 1', admin.id, admin.id))) await schools.endFriendships(admin.id);
+  if (admin.friend_code || (await q.get('SELECT 1 FROM friends WHERE user_id=? OR friend_id=? LIMIT 1', admin.id, admin.id))) await schools.endFriendships(admin.id);
   return await getUserByName(config.adminUsername);
 }
 export async function seed({ quiet = false } = {}) {
@@ -71,7 +71,7 @@ export async function seed({ quiet = false } = {}) {
   }
   // Quest Race and Question Battle were hidden for a while (hidden_reason 'retired'); the import republishes them but
   // keeps that flag, so clear it for the official launch games.
-  await qa.run("UPDATE games SET hidden_reason='' WHERE hidden_reason='retired' AND owner_id=?", official.id);
+  await q.run("UPDATE games SET hidden_reason='' WHERE hidden_reason='retired' AND owner_id=?", official.id);
   await replaceMemberGames(official.id, say);
   const demo = await seedDemoTeacher(admin, say);
   const bootstrapped = await seedSchools(admin, config.bootstrapSchools, say);
@@ -89,7 +89,7 @@ export async function applyAdminPassword(admin, password) {
   const last = await setting('admin_password_applied');
   if (last && verifyPassword({ password_hash: last }, password)) return false;
   await setPassword(admin.id, password);
-  await setting('admin_password_applied', (await qa.get('SELECT password_hash FROM users WHERE id=?', admin.id)).password_hash);
+  await setting('admin_password_applied', (await q.get('SELECT password_hash FROM users WHERE id=?', admin.id)).password_hash);
   return true;
 }
 
@@ -112,7 +112,7 @@ export async function seedSchools(by, raw, say = () => {}) {
     if (name.length < 2 || !adminName) { say('BOOTSTRAP_SCHOOLS: each entry needs a "name" and an "admin" username: one skipped'); continue; }
     const user = await getUserByName(adminName);
     if (!user || user.is_guest) { say(`BOOTSTRAP_SCHOOLS: no account called "${adminName}": "${name}" skipped`); continue; }
-    let school = await qa.get('SELECT * FROM schools WHERE name=? COLLATE NOCASE ORDER BY archived_at IS NOT NULL, created_at LIMIT 1', name);
+    let school = await q.get('SELECT * FROM schools WHERE name=? COLLATE NOCASE ORDER BY archived_at IS NOT NULL, created_at LIMIT 1', name);
     if (school && school.archived_at) { say(`BOOTSTRAP_SCHOOLS: "${name}" is archived: skipped`); continue; }
     if (!school) {
       const r = await schools.createSchool(by, { name });
@@ -135,22 +135,22 @@ export async function seedSchools(by, raw, say = () => {}) {
 export async function seedOfficial(say = () => {}) {
   // The official account is the one that owns the launch games: a player who took a free name (the new one before launch,
   // or an old one after a rename) is never mistaken for it.
-  const ownsLaunchGames = async u => !!(u && (await qa.get("SELECT 1 FROM games WHERE owner_id=? AND source='seed' LIMIT 1", u.id)));
+  const ownsLaunchGames = async u => !!(u && (await q.get("SELECT 1 FROM games WHERE owner_id=? AND source='seed' LIMIT 1", u.id)));
   const holder = await getUserByName(OFFICIAL);
   if (!(await ownsLaunchGames(holder))) {
     const legacy = await findAsync(await Promise.all(OFFICIAL_OLD_NAMES.map(n => getUserByName(n))), ownsLaunchGames);
     if (legacy) {
       if (holder) {
         let spare = ''; for (let i = 1; !spare; i++) if (!(await getUserByName(`${OFFICIAL}_${i}`))) spare = `${OFFICIAL}_${i}`;
-        await qa.run('UPDATE users SET username=? WHERE id=?', spare, holder.id); await audit(null, 'user.rename', holder.id, { from: holder.username, to: spare });
+        await q.run('UPDATE users SET username=? WHERE id=?', spare, holder.id); await audit(null, 'user.rename', holder.id, { from: holder.username, to: spare });
         say(`Moved the player @${holder.username} to @${spare}: the name belongs to the official account`);
       }
-      await qa.run('UPDATE users SET username=? WHERE id=?', OFFICIAL, legacy.id); say(`Renamed the official account @${legacy.username} to @${OFFICIAL}`);
+      await q.run('UPDATE users SET username=? WHERE id=?', OFFICIAL, legacy.id); say(`Renamed the official account @${legacy.username} to @${OFFICIAL}`);
     }
   }
   let official = await getUserByName(OFFICIAL);
   if (!official) { official = await createUser({ username: OFFICIAL, password: crypto.randomBytes(24).toString('hex'), displayName: BRAND, avatar: '🎮', color: '#66C792' }); say(`Created the official ${BRAND} builder account`); }
-  await qa.run('UPDATE users SET display_name=?, bio=?, color=? WHERE id=?', BRAND, 'Games made by the Oomba Academy team. Play them, then build your own!', '#66C792', official.id);
+  await q.run('UPDATE users SET display_name=?, bio=?, color=? WHERE id=?', BRAND, 'Games made by the Oomba Academy team. Play them, then build your own!', '#66C792', official.id);
   return await getUserByName(OFFICIAL);
 }
 
@@ -164,11 +164,11 @@ export async function seedDemoTeacher(admin, say = () => {}) {
   // archived school is left alone (a new one is made, at that address only while it is free).
   const atSlug = await schools.getSchoolBySlug(DEMO_SLUG);
   let school = (atSlug && !atSlug.archived_at ? atSlug : null)
-    || (await qa.get('SELECT * FROM schools WHERE name IN (?,?) AND archived_at IS NULL ORDER BY created_at LIMIT 1', name, 'Magic Cups Demo School'));
-  if (school && school.name !== name) { await qa.run('UPDATE schools SET name=? WHERE id=?', name, school.id); school = await schools.getSchool(school.id); say(`Renamed the demo school to "${name}"`); }
+    || (await q.get('SELECT * FROM schools WHERE name IN (?,?) AND archived_at IS NULL ORDER BY created_at LIMIT 1', name, 'Magic Cups Demo School'));
+  if (school && school.name !== name) { await q.run('UPDATE schools SET name=? WHERE id=?', name, school.id); school = await schools.getSchool(school.id); say(`Renamed the demo school to "${name}"`); }
   if (!school) {
     school = (await schools.createSchool(admin, { name })).school;
-    if (!atSlug) { await qa.run('UPDATE schools SET slug=? WHERE id=?', DEMO_SLUG, school.id); school = await schools.getSchool(school.id); }
+    if (!atSlug) { await q.run('UPDATE schools SET slug=? WHERE id=?', DEMO_SLUG, school.id); school = await schools.getSchool(school.id); }
     say(`Created "${name}"`);
   }
   let teacher = await getUserByName('DemoTeacher');
@@ -181,7 +181,7 @@ export async function seedDemoTeacher(admin, say = () => {}) {
   let student = await getUserByName('DemoStudent');
   if (!student) {
     student = await createUser({ username: 'DemoStudent', password: pw, displayName: 'DemoStudent', avatar: '🐙', color: '#e0457b' });
-    await qa.run('UPDATE users SET managed_school=? WHERE id=?', school.id, student.id);
+    await q.run('UPDATE users SET managed_school=? WHERE id=?', school.id, student.id);
     await schools.addMember(teacher, school.id, student.id, 'student', { rosterName: 'Demo Student', grade: '4' });
     if (cls) await schools.addToClass(teacher, cls.id, student.id);
     for (const n of ['Ava Lopez', 'Noah Kim', 'Mia Patel', 'Leo Chen']) {
@@ -210,11 +210,11 @@ export async function swapHiddenDemoSteps(teacher, school) {
   for (const l of await lessons.allLessonsOf(teacher.id, school.id)) {
     for (const st of await lessons.steps(l.id)) {
       if (st.kind !== 'game' || !st.game_id) continue;
-      const g = await qa.get('SELECT slug, source FROM games WHERE id=?', st.game_id);
+      const g = await q.get('SELECT slug, source FROM games WHERE id=?', st.game_id);
       if (!g || g.source !== 'seed' || !slugHidden(g.slug)) continue;
-      if (g.slug === 'sum-racer' && sudoku) await qa.run('UPDATE lesson_steps SET game_id=?, title=?, body=? WHERE id=?', sudoku, SUDOKU_WARMUP.title, SUDOKU_WARMUP.body, st.id);
-      else if (g.slug === 'loop-lab') await qa.run("UPDATE lesson_steps SET kind='text', game_id=NULL, title=?, body=? WHERE id=?", LOOP_TEXT.title, LOOP_TEXT.body, st.id);
-      else await qa.run("UPDATE lesson_steps SET kind='text', game_id=NULL WHERE id=?", st.id);
+      if (g.slug === 'sum-racer' && sudoku) await q.run('UPDATE lesson_steps SET game_id=?, title=?, body=? WHERE id=?', sudoku, SUDOKU_WARMUP.title, SUDOKU_WARMUP.body, st.id);
+      else if (g.slug === 'loop-lab') await q.run("UPDATE lesson_steps SET kind='text', game_id=NULL, title=?, body=? WHERE id=?", LOOP_TEXT.title, LOOP_TEXT.body, st.id);
+      else await q.run("UPDATE lesson_steps SET kind='text', game_id=NULL WHERE id=?", st.id);
     }
   }
 }

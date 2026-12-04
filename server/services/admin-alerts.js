@@ -22,7 +22,7 @@
 // account that is not role 'admin'. Internal ops mail: no postal address, no unsubscribe link; the switches on
 // /admin/emails (all alerts, and each kind) and ADMIN_ALERTS=0 stop it. alert() never throws into its caller.
 import crypto from 'node:crypto';
-import { uid, now, setting, audit, qa, txa } from '../db.js';
+import { uid, now, setting, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { getUser, accountKind, onFirstSignIn, OFFICIAL } from '../auth.js';
 import * as E from './email.js';
@@ -86,7 +86,7 @@ const safePath = (url, kind) => (/^\/admin(?:[/?#]|$)[^\s"'<>]*$/.test(String(ur
 export async function alert(kind, { ref = null, summary = '', url = '' } = {}) {
   try {
     if (!KINDS[kind] || !(await active()) || !(await kindOn(kind))) return false;
-    await qa.run("INSERT INTO admin_alerts(id, kind, ref, summary, url, status, created_at) VALUES (?,?,?,?,?,'pending',?)",
+    await q.run("INSERT INTO admin_alerts(id, kind, ref, summary, url, status, created_at) VALUES (?,?,?,?,?,'pending',?)",
       uid(14), kind, ref == null ? null : String(ref).slice(0, 80), clip(summary, 120), safePath(url, kind), now());
     return true;
   } catch (e) {
@@ -103,7 +103,7 @@ onFirstSignIn(async u => { if (u && !u.is_guest && u.username !== OFFICIAL) awai
 /** The addresses alerts go to: [{ userId (always an admin account), email, source }]. */
 export async function recipients() {
   const admins = await filterAsync(await Promise.all(
-    (await qa.all("SELECT id FROM users WHERE role='admin' AND is_guest=0 AND banned=0 AND username<>? ORDER BY created_at, id", OFFICIAL))
+    (await q.all("SELECT id FROM users WHERE role='admin' AND is_guest=0 AND banned=0 AND username<>? ORDER BY created_at, id", OFFICIAL))
       .map(async r => await getUser(r.id))
   ), async u => (await E.adultRecipient(u)) && u.role === 'admin');
   const out = [], seen = new Set();
@@ -126,7 +126,7 @@ const userLine = async (u, prefix = '') => (gone(u) ? `${prefix}an account that 
 async function itemOf(row) {
   const base = { kind: row.kind, url: row.url || KINDS[row.kind]?.path };
   if (row.kind === 'review') {
-    const g = await qa.get('SELECT g.title, g.status, u.username FROM games g LEFT JOIN users u ON u.id=g.owner_id WHERE g.id=?', row.ref);
+    const g = await q.get('SELECT g.title, g.status, u.username FROM games g LEFT JOIN users u ON u.id=g.owner_id WHERE g.id=?', row.ref);
     if (!g || g.status === 'deleted') return { ...base, text: 'A game that was since deleted' };
     const title = clip(g.title, 60) || 'Untitled game';
     return { ...base, text: `"${title}"${g.username ? ` by @${g.username}` : ''}${row.summary === 'update' ? ' (an update)' : ''}` };
@@ -200,22 +200,22 @@ export const sampleItems = () => [
 
 // ---- Sending ----
 const parse = (v, d) => { try { const x = JSON.parse(v); return x ?? d; } catch { return d; } };
-const batchById = async id => (await qa.get('SELECT * FROM admin_alert_batches WHERE id=?', id)) || null;
+const batchById = async id => (await q.get('SELECT * FROM admin_alert_batches WHERE id=?', id)) || null;
 const hashOf = email => crypto.createHash('sha256').update(String(email).toLowerCase()).digest('hex').slice(0, 16);
 /** A final state: the batch and its rows. The rendered email is dropped (it is kept only while it may be retried). */
 async function finish(b, status, error = null) {
-  await qa.run('UPDATE admin_alert_batches SET status=?, error=?, sent_at=?, message=NULL WHERE id=?', status, error ? clip(error, 200) : null, status === 'sent' ? now() : null, b.id);
-  await qa.run('UPDATE admin_alerts SET status=?, sent_at=? WHERE batch_id=?', status, status === 'sent' ? now() : null, b.id);
+  await q.run('UPDATE admin_alert_batches SET status=?, error=?, sent_at=?, message=NULL WHERE id=?', status, error ? clip(error, 200) : null, status === 'sent' ? now() : null, b.id);
+  await q.run('UPDATE admin_alerts SET status=?, sent_at=? WHERE batch_id=?', status, status === 'sent' ? now() : null, b.id);
 }
-const claimAgain = async (b, at) => (await qa.run("UPDATE admin_alert_batches SET status='sending', claimed_at=?, attempts=attempts+1 WHERE id=? AND status=? AND IFNULL(claimed_at,0)=?",
+const claimAgain = async (b, at) => (await q.run("UPDATE admin_alert_batches SET status='sending', claimed_at=?, attempts=attempts+1 WHERE id=? AND status=? AND IFNULL(claimed_at,0)=?",
   at, b.id, b.status, b.claimed_at ?? 0)).changes === 1;
 
 /** Sends a claimed batch to each recipient not done yet. -> 'sent' | 'skipped' | 'retry' | 'failed' | 'off' */
 async function deliver(b) {
   let m = parse(b.message, null);
   if (!m || typeof m.subject !== 'string') {   // claimed but not rendered yet (a stop in between): render it now
-    m = renderEmail(await itemsOf(await qa.all('SELECT * FROM admin_alerts WHERE batch_id=? ORDER BY created_at, rowid', b.id)));
-    await qa.run('UPDATE admin_alert_batches SET message=?, kinds=? WHERE id=?', JSON.stringify({ subject: m.subject, html: m.html, text: m.text }), JSON.stringify(m.kinds), b.id);
+    m = renderEmail(await itemsOf(await q.all('SELECT * FROM admin_alerts WHERE batch_id=? ORDER BY created_at, rowid', b.id)));
+    await q.run('UPDATE admin_alert_batches SET message=?, kinds=? WHERE id=?', JSON.stringify({ subject: m.subject, html: m.html, text: m.text }), JSON.stringify(m.kinds), b.id);
   }
   const to = parse(b.recipients, []);
   const done = parse(b.delivered, []);   // [{ h: hash of the address, s: 'sent'|'skipped' }]
@@ -227,15 +227,15 @@ async function deliver(b) {
       subject: m.subject, html: m.html, text: m.text, idemKey: `admin-alerts-${b.id}-${h}` });
     if (res.status === 'sent' || res.status === 'skipped') {
       done.push({ h, s: res.status });
-      await qa.run('UPDATE admin_alert_batches SET delivered=? WHERE id=?', JSON.stringify(done), b.id);
+      await q.run('UPDATE admin_alert_batches SET delivered=? WHERE id=?', JSON.stringify(done), b.id);
     } else if (res.status === 'off') {   // sending was switched off meanwhile: try again later, this try doesn't count
-      await qa.run("UPDATE admin_alert_batches SET status='retry', attempts=MAX(0, attempts-1), error=? WHERE id=?", 'sending off', b.id);
+      await q.run("UPDATE admin_alert_batches SET status='retry', attempts=MAX(0, attempts-1), error=? WHERE id=?", 'sending off', b.id);
       return 'off';
     } else { failed++; last = res.reason || 'failed'; }
   }
   if (!failed) { const any = done.some(d => d.s === 'sent'); await finish(b, any ? 'sent' : 'skipped', any ? null : 'no recipient took it'); return any ? 'sent' : 'skipped'; }
   if (b.attempts >= MAX_ATTEMPTS) { await finish(b, 'failed', last); log('warn', 'admin alerts: gave up on a batch', { batch: b.id, error: clip(last, 200) }); return 'failed'; }
-  await qa.run("UPDATE admin_alert_batches SET status='retry', error=? WHERE id=?", clip(last, 200), b.id);
+  await q.run("UPDATE admin_alert_batches SET status='retry', error=? WHERE id=?", clip(last, 200), b.id);
   return 'retry';
 }
 
@@ -247,9 +247,9 @@ export const nextRunAt = () => (lastRunAt ? lastRunAt + EVERY_MS : null);
  *  waiting. at: the time to judge by (tests). -> { status: 'idle'|'sent'|'skipped'|'retry'|'failed'|'off'|'no_recipient', batch, items } */
 export async function runDue(at = now()) {
   lastRunAt = at;
-  await qa.run("UPDATE admin_alerts SET status='expired' WHERE status='pending' AND created_at<?", at - STALE_MS);
+  await q.run("UPDATE admin_alerts SET status='expired' WHERE status='pending' AND created_at<?", at - STALE_MS);
   if (!(await active())) return { status: 'idle', batch: null, items: 0 };
-  let b = await qa.get(`SELECT * FROM admin_alert_batches WHERE test=0 AND (status='retry' OR (status='sending' AND claimed_at<?))
+  let b = await q.get(`SELECT * FROM admin_alert_batches WHERE test=0 AND (status='retry' OR (status='sending' AND claimed_at<?))
     ORDER BY created_at, rowid LIMIT 1`, at - RECLAIM_AFTER);
   if (b) {
     if (b.created_at < at - IDEM_WINDOW) { await finish(b, 'failed', 'unconfirmed'); return { status: 'failed', batch: b.id, items: b.items }; }
@@ -257,23 +257,23 @@ export async function runDue(at = now()) {
     b = await batchById(b.id);
   } else {
     // One batch in flight at a time: another process (or this one before a restart) is still sending one.
-    if (await qa.get("SELECT 1 FROM admin_alert_batches WHERE test=0 AND status='sending' LIMIT 1")) return { status: 'idle', batch: null, items: 0 };
+    if (await q.get("SELECT 1 FROM admin_alert_batches WHERE test=0 AND status='sending' LIMIT 1")) return { status: 'idle', batch: null, items: 0 };
     // A kind switched off after its rows were queued: those rows are not sent.
-    for (const k of KIND_ORDER) if (!(await kindOn(k))) await qa.run("UPDATE admin_alerts SET status='skipped' WHERE status='pending' AND kind=?", k);
-    if (!(await qa.get("SELECT 1 FROM admin_alerts WHERE status='pending' LIMIT 1"))) return { status: 'idle', batch: null, items: 0 };
+    for (const k of KIND_ORDER) if (!(await kindOn(k))) await q.run("UPDATE admin_alerts SET status='skipped' WHERE status='pending' AND kind=?", k);
+    if (!(await q.get("SELECT 1 FROM admin_alerts WHERE status='pending' LIMIT 1"))) return { status: 'idle', batch: null, items: 0 };
     const to = await recipients();
     if (!to.length) { E.warnOnce('admin-alerts-to', 'Admin alerts are not sent: no platform admin address is known (sign in with Google, or set ADMIN_ALERTS_TO).'); return { status: 'no_recipient', batch: null, items: 0 }; }
     // Claim every waiting row into one new batch, in one transaction: a second process finds nothing left to claim.
-    b = await txa(async () => {
+    b = await tx(async () => {
       const id = uid(14);
-      const n = (await qa.run("UPDATE admin_alerts SET status='batched', batch_id=? WHERE status='pending'", id)).changes;
+      const n = (await q.run("UPDATE admin_alerts SET status='batched', batch_id=? WHERE status='pending'", id)).changes;
       if (!n) return null;
-      await qa.run("INSERT INTO admin_alert_batches(id, status, items, recipients, attempts, claimed_at, created_at) VALUES (?,'sending',?,?,1,?,?)", id, n, JSON.stringify(to), at, at);
+      await q.run("INSERT INTO admin_alert_batches(id, status, items, recipients, attempts, claimed_at, created_at) VALUES (?,'sending',?,?,1,?,?)", id, n, JSON.stringify(to), at, at);
       return await batchById(id);
     });
     if (!b) return { status: 'idle', batch: null, items: 0 };
-    const m = renderEmail(await itemsOf(await qa.all('SELECT * FROM admin_alerts WHERE batch_id=? ORDER BY created_at, rowid', b.id)));
-    await qa.run('UPDATE admin_alert_batches SET message=?, kinds=? WHERE id=?', JSON.stringify({ subject: m.subject, html: m.html, text: m.text }), JSON.stringify(m.kinds), b.id);
+    const m = renderEmail(await itemsOf(await q.all('SELECT * FROM admin_alerts WHERE batch_id=? ORDER BY created_at, rowid', b.id)));
+    await q.run('UPDATE admin_alert_batches SET message=?, kinds=? WHERE id=?', JSON.stringify({ subject: m.subject, html: m.html, text: m.text }), JSON.stringify(m.kinds), b.id);
     b = await batchById(b.id);
   }
   return { status: await deliver(b), batch: b.id, items: b.items };
@@ -289,7 +289,7 @@ export async function sendTest(admin) {
   if (!to.length) return { ok: false, code: 'no_recipient' };
   const m = renderEmail(sampleItems(), { test: true });
   const id = uid(14), at = now();
-  await qa.run("INSERT INTO admin_alert_batches(id, status, test, items, kinds, recipients, message, attempts, claimed_at, created_at) VALUES (?,'sending',1,0,?,?,?,1,?,?)",
+  await q.run("INSERT INTO admin_alert_batches(id, status, test, items, kinds, recipients, message, attempts, claimed_at, created_at) VALUES (?,'sending',1,0,?,?,?,1,?,?)",
     id, JSON.stringify(m.kinds), JSON.stringify(to), JSON.stringify({ subject: m.subject, html: m.html, text: m.text }), at, at);
   const st = await deliver(await batchById(id));
   // A test is never retried by the job.
@@ -305,16 +305,16 @@ export async function overview() {
     label: KINDS[k].label,
     on: await kindOn(k)
   })));
-  const waiting = (await qa.get("SELECT COUNT(*) n FROM admin_alerts WHERE status IN ('pending','batched') AND (batch_id IS NULL OR batch_id IN (SELECT id FROM admin_alert_batches WHERE status IN ('sending','retry')))")).n;
-  const batches = (await qa.all('SELECT id, status, test, items, kinds, recipients, delivered, attempts, error, created_at, sent_at FROM admin_alert_batches ORDER BY created_at DESC, rowid DESC LIMIT 8'))
+  const waiting = (await q.get("SELECT COUNT(*) n FROM admin_alerts WHERE status IN ('pending','batched') AND (batch_id IS NULL OR batch_id IN (SELECT id FROM admin_alert_batches WHERE status IN ('sending','retry')))")).n;
+  const batches = (await q.all('SELECT id, status, test, items, kinds, recipients, delivered, attempts, error, created_at, sent_at FROM admin_alert_batches ORDER BY created_at DESC, rowid DESC LIMIT 8'))
     .map(b => ({ ...b, kinds: parse(b.kinds, {}), recipients: parse(b.recipients, []).length, delivered: parse(b.delivered, []).filter(d => d.s === 'sent').length }));
   return { killed: killed(), on: await switchOn(), sending: E.sendingOn(), active: await active(), kinds, recipients: await recipients(), waiting, nextAt: nextRunAt(), batches };
 }
 
 /** Rows and batches are kept 90 days (counts and ids only). */
 export async function retention(at = now()) {
-  const a = (await qa.run("DELETE FROM admin_alerts WHERE created_at<? AND status NOT IN ('pending','batched')", at - KEEP_MS)).changes;
-  const b = (await qa.run("DELETE FROM admin_alert_batches WHERE created_at<? AND (test=1 OR status NOT IN ('sending','retry'))", at - KEEP_MS)).changes;
+  const a = (await q.run("DELETE FROM admin_alerts WHERE created_at<? AND status NOT IN ('pending','batched')", at - KEEP_MS)).changes;
+  const b = (await q.run("DELETE FROM admin_alert_batches WHERE created_at<? AND (test=1 OR status NOT IN ('sending','retry'))", at - KEEP_MS)).changes;
   return a + b;
 }
 register('admin-alerts-retention', DAY, async () => await retention(), { firstAfterMs: 29 * MIN });

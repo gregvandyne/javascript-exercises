@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -34,14 +34,14 @@ const cls = (await S.createClass(ana, oak.id, { name: 'Ana 6A' })).class;
 const mia = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Mia Pupil' })).user; await S.addToClass(ana, cls.id, mia.id);
 const g = await games.createGame(boss.id, { title: 'Reading scales' });
 const v = await games.addVersion(g.id, '<title>x</title><p>x</p>', { createdBy: boss.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
 const lesson = (await L.createLesson(ana, oak.id, { title: 'Scales' })).lesson;
 const play = (await L.addStep(ana, lesson.id, { kind: 'game', gameId: g.id, body: 'Play it' })).step;
 const cl = (await L.assign(ana, cls.id, lesson.id, {})).classLesson;
 
 test('migration 0090 adds step_progress.helped', async () => {
-  assert.ok(await qa.get("SELECT 1 FROM migrations WHERE name='0090_step_progress_helped'"));
-  assert.ok((await qa.all('PRAGMA table_info(step_progress)')).some(c => c.name === 'helped'));
+  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0090_step_progress_helped'"));
+  assert.ok((await q.all('PRAGMA table_info(step_progress)')).some(c => c.name === 'helped'));
 });
 test('helped goes with the best score; an equal score without help clears it; older pages send no flag', async () => {
   const send = body => as(mia)(`/api/progress/${cl.id}/${play.id}/game`, { method: 'POST', body });
@@ -74,9 +74,9 @@ test('the class progress CSV has a column for answers the teacher showed, only f
   assert.ok(i > 0, 'the column is there');
   assert.equal(row[i], '1', 'one game score came after the teacher showed an answer');
   assert.equal(head.indexOf('Scales (answers shown by the teacher)'), head.length - 1, 'new columns go at the end');
-  await qa.run('UPDATE step_progress SET helped=0');
+  await q.run('UPDATE step_progress SET helped=0');
   const none = await as(ana)(`/class/${cls.id}/progress.csv`);
   assert.doesNotMatch(none.text, /answers shown by the teacher/, 'no column when no answer was shown');
-  await qa.run('UPDATE step_progress SET helped=1');
+  await q.run('UPDATE step_progress SET helped=1');
   assert.notEqual((await as(mia)(`/class/${cls.id}/progress.csv`)).status, 200, 'students never get the CSV');
 });

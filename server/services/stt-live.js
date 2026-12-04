@@ -32,7 +32,7 @@ import { allowanceFor } from '../builder/usage.js';
 import { companionFor } from './companion-settings.js';
 import { lifecycle } from './health.js';
 import { log } from './log.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { pickLocale, tFor, readCookie, COOKIE as LANG_COOKIE } from '../i18n/index.js';
 import { background } from '../db/background.js';
 
@@ -58,9 +58,9 @@ export async function consumeFallback(liveId, userId, gameId) {
   const id = String(liveId || '').slice(0, 64); if (!id) return false;
   const f = sessions.get(id);
   if (f) { if (f.userId !== userId || f.gameId !== gameId) return false; f.end(); }
-  return (await qa.run('DELETE FROM stt_live WHERE id=? AND user_id=? AND game_id=? AND until>?', id, userId, gameId, Date.now())).changes === 1;
+  return (await q.run('DELETE FROM stt_live WHERE id=? AND user_id=? AND game_id=? AND until>?', id, userId, gameId, Date.now())).changes === 1;
 }
-async function forgetOld() { await qa.run('DELETE FROM stt_live WHERE until<=?', Date.now()); }
+async function forgetOld() { await q.run('DELETE FROM stt_live WHERE until<=?', Date.now()); }
 
 
 /** The checks before a socket is opened, the same as the HTTP routes (requireBuilder, loadEditable). -> { status } | { user, game } */
@@ -154,7 +154,7 @@ async function session(ws, req, user, game, { teacher = false } = {}) {
   open.set(user.id, ws);
   await forgetOld();
   sessions.set(liveId, { userId: user.id, gameId: game.id, end: () => fallBack('upload') });
-  await qa.run("INSERT INTO stt_live(id, user_id, game_id, state, until) VALUES (?,?,?,'open',?)", liveId, user.id, game.id, openUntil());
+  await q.run("INSERT INTO stt_live(id, user_id, game_id, state, until) VALUES (?,?,?,'open',?)", liveId, user.id, game.id, openUntil());
   await sttUsage.record(user.id, 0, provider, pool);   // the clip, once; its seconds when it ends
   send({ type: 'open', liveId });
 
@@ -179,8 +179,8 @@ async function session(ws, req, user, game, { teacher = false } = {}) {
     // end() stays sync (timers, the socket's events and the drain call it); its writes go in the background, in order.
     const seconds = bytes / 2 / rate, until = Date.now() + hooks.fallbackMs;
     background('live speech end', async () => {
-      if (['ok', 'cancel', 'bad'].includes(code)) await qa.run('DELETE FROM stt_live WHERE id=?', liveId);
-      else await qa.run("UPDATE stt_live SET state='failed', until=? WHERE id=?", until, liveId);
+      if (['ok', 'cancel', 'bad'].includes(code)) await q.run('DELETE FROM stt_live WHERE id=?', liveId);
+      else await q.run("UPDATE stt_live SET state='failed', until=? WHERE id=?", until, liveId);
       await sttUsage.addSeconds(user.id, seconds, provider, pool);
     });
     hooks.log('info', 'speech to text', { mode: 'live', seconds: Math.round(seconds * 100) / 100, ms: Date.now() - t0, provider, code });

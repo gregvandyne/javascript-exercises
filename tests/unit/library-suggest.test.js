@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const LIB = await import('../../server/services/library.js');
 const SUG = await import('../../server/services/library-suggest.js');
@@ -41,7 +41,7 @@ test('the model only chooses: unknown ids dropped, repeats removed, at most 5, i
 
 test('the request: Haiku, low effort, a JSON schema, the catalog cached in the system prompt, the wish as data', async () => {
   const calls = fakeModel([ids()[0]]);
-  const spent0 = (await qa.get("SELECT COALESCE(SUM(calls),0) n FROM ai_usage WHERE model='claude-haiku-5-5'")).n;
+  const spent0 = (await q.get("SELECT COALESCE(SUM(calls),0) n FROM ai_usage WHERE model='claude-haiku-5-5'")).n;
   await SUG.suggest('something about the moon', { grade: '2' });
   const { params, opts } = calls[0];
   assert.equal(params.model, 'claude-haiku-5-5');
@@ -62,7 +62,7 @@ test('the request: Haiku, low effort, a JSON schema, the catalog cached in the s
   assert.equal(calls[1].params.system[0].text, params.system[0].text);
   assert.doesNotMatch(calls[1].params.messages[0].content, /preferred_grade/);
   // Spend is recorded against the AI budget.
-  assert.equal((await qa.get("SELECT SUM(calls) n FROM ai_usage WHERE model='claude-haiku-5-5'")).n, spent0 + 2);
+  assert.equal((await q.get("SELECT SUM(calls) n FROM ai_usage WHERE model='claude-haiku-5-5'")).n, spent0 + 2);
   process.env.LIBRARY_SUGGEST_MODEL = 'claude-sonnet-5-5';
   await SUG.suggest('trees');
   assert.equal(calls[2].params.model, 'claude-sonnet-5-5');
@@ -240,10 +240,10 @@ test('the wish is never written anywhere: no table holds it after asking', async
   await post({ wish: `${word} please` });
   SUG.hooks.screen = async () => ({ ok: false });
   await post({ wish: `${word} again` });
-  const tables = (await qa.all("SELECT name FROM sqlite_master WHERE type='table'")).map(r => r.name);
+  const tables = (await q.all("SELECT name FROM sqlite_master WHERE type='table'")).map(r => r.name);
   assert.ok(tables.length > 20);
   for (const t of tables) {
-    let rows = []; try { rows = await qa.all(`SELECT * FROM "${t}"`); } catch { continue; }
+    let rows = []; try { rows = await q.all(`SELECT * FROM "${t}"`); } catch { continue; }
     assert.ok(!JSON.stringify(rows).includes(word), `table ${t} holds the wish`);
   }
 });

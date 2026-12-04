@@ -16,7 +16,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -59,7 +59,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon) {
   const g = await games.createGame(official.id, { title, icon });
   const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
   return await games.getGame(g.id);
 }
 const pizza = await made('Fraction Pizza', 'fraction-pizza-fb', '🍕'), sudoku = await made('Sudoku', 'sudoku-fb', '🔢'), ladder = await made('Word Ladder', 'word-ladder-fb', '🪜');
@@ -251,7 +251,7 @@ test('Needs a look: the count on the rail\'s Today, the list in Today with reaso
       assert.doesNotMatch(await proj.locator('body').innerText(), /Needs a look|Dev|Eli|after due/);
       await proj.close();
       // back on the list for the other sizes
-      await qa.run('DELETE FROM homeroom_look WHERE class_id=?', A.id);
+      await q.run('DELETE FROM homeroom_look WHERE class_id=?', A.id);
     }
     assert.deepEqual(T.errors, []);
     await T.ctx.close();
@@ -263,11 +263,11 @@ test('Finish class: Oomba\'s follow-up card in the chat, names from the page; a 
   await IN.setSeen(teacher, 'tour', true);
   const plan = (await HP.cleanPlan(teacher, A, { name: 'Fractions day', parts: [{ kind: 'slides', minutes: 5, title: 'Fractions' },
     { kind: 'work', minutes: 15, title: 'Pizza time', groups: [{ group: 'Stretch', gameId: pizza.id }, { group: 'Building', gameId: ladder.id }, { group: 'On track', gameId: sudoku.id }] }] })).plan;
-  await qa.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", A.id);
+  await q.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", A.id);
   assert.ok((await HP.usePlan(teacher, A, plan)).ok); assert.ok((await HP.runAction(teacher, A, 'start')).ok); assert.ok((await HP.runAction(teacher, A, 'next')).ok);
   // Ava finished hers (two minutes of play), the rest did not
   const ids = (await HP.todayOf(A)).parts[1].handouts, card0 = (await HO.boardView(A)).desks[ava.id].find(k => ids.includes(k.id));
-  const st0 = (await qa.get('SELECT s.id FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?', card0.id)).id;
+  const st0 = (await q.get('SELECT s.id FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?', card0.id)).id;
   await P.gameTime(ava, card0.id, st0, 60); await P.gameTime(ava, card0.id, st0, 60);
   const T = await open(teacher, `/class/${A.id}/hub`, LAPTOP);
   await T.page.waitForSelector('#hr-plan [data-hrplan="menu"]');

@@ -73,7 +73,7 @@ const { echoable, openServerTool } = await import('../../server/builder/claude.j
 const { TOOLS, SYSTEM_PROMPT } = await import('../../server/builder/prompt.js');
 const aiBudget = await import('../../server/services/ai-budget.js');
 const runner = await import('../../server/builder/runner.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 const GAME = '<title>Cheetah Dash</title><style>body{margin:0}</style><canvas id="c"></canvas><script>const CONFIG = { speed: 1 }; BRB.sfx.play("jump");</script>';
 const WRITE = { type: 'tool_use', name: 'write_game', input: { notes: 'A fast cheetah', html: GAME } };
@@ -88,7 +88,7 @@ async function turn(text, rounds, { onEvent = null } = {}) {
   const said = events.filter(e => e[0] === 'text').map(e => e[1].text).join('');
   return { r, events, said, calls: streamed().slice(before).map(c => c.body), g, u, rows: events.filter(e => e[0] === 'step').map(e => e[1]) };
 }
-const logRows = async gameId => await qa.all('SELECT * FROM builder_searches WHERE game_id=? ORDER BY created_at', gameId);
+const logRows = async gameId => await q.all('SELECT * FROM builder_searches WHERE game_id=? ORDER BY created_at', gameId);
 
 test('tool parameters: direct calls only, a per-request cap, blocked sites, never a user location; the list is well-formed', () => {
   const tool = search.WEB_SEARCH_TOOL;
@@ -303,12 +303,12 @@ test('the API refuses the tool on the first request: search turns itself off and
 
 test('admin list and retention: newest first, flagged filter, rows older than 90 days go', async () => {
   const id = await search.logSearch({ turnId: 't-old', gameId: null, query: 'call me at 0123 456789', domains: ['a.org'] });
-  assert.equal((await qa.get('SELECT query FROM builder_searches WHERE id=?', id)).query, '[redacted]');
-  await qa.run('UPDATE builder_searches SET created_at=? WHERE id=?', Date.now() - 91 * 864e5, id);
+  assert.equal((await q.get('SELECT query FROM builder_searches WHERE id=?', id)).query, '[redacted]');
+  await q.run('UPDATE builder_searches SET created_at=? WHERE id=?', Date.now() - 91 * 864e5, id);
   assert.ok((await search.listSearches({ flagged: true })).every(x => x.flagged === 1));
   assert.ok((await search.listSearches()).length >= 3);
   assert.equal(await search.forget(), 1);
-  assert.equal((await qa.get('SELECT COUNT(*) AS n FROM builder_searches WHERE id=?', id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) AS n FROM builder_searches WHERE id=?', id)).n, 0);
 });
 
 test('a search result that arrives in the NEXT response (mixed turn) is held, screened and logged with its real query', async () => {
@@ -370,10 +370,10 @@ test('queries with the builder\'s own names, or a full name at a school, are sto
   assert.equal(search.screenQuery('emma lee house', search.namesOf({ username: 'Emma_Lee' })), 'personal');
   assert.equal(search.screenQuery('lemmings facts', search.namesOf({ username: 'Emma_Lee', display_name: 'Emma' })), null, 'whole words only');
   const id = await search.logSearch({ query: 'zoomkid99 favourite games', names: ['zoomkid99'] });
-  assert.equal((await qa.get('SELECT query FROM builder_searches WHERE id=?', id)).query, '[redacted]');
+  assert.equal((await q.get('SELECT query FROM builder_searches WHERE id=?', id)).query, '[redacted]');
   const id2 = await search.logSearch({ query: 'some odd query' });
   await search.flag([id2], 'personal');
-  assert.equal((await qa.get('SELECT query FROM builder_searches WHERE id=?', id2)).query, '[redacted]', 'redacted when the check says personal');
+  assert.equal((await q.get('SELECT query FROM builder_searches WHERE id=?', id2)).query, '[redacted]', 'redacted when the check says personal');
   // In a build: the builder's own username in a query stops the round, and the log never holds it.
   const me = `SearchKid${n + 1}`;
   const r = await turn('a game about me', [

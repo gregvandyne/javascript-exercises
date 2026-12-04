@@ -11,7 +11,7 @@
 // teacher can no longer hand out, simply isn't shown. The desk, See the room, the projector and every state endpoint
 // never read this column. Gone with the class and the school (the room row); a teacher's own items go with their
 // account (services/account-delete.js, step 11c2).
-import { now, audit, qa } from '../db.js';
+import { now, audit, q } from '../db.js';
 import { config } from '../config.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
@@ -39,15 +39,15 @@ const toolOk = async (u, k) => !!TOOLS[k] && (await freeToolAccess(u, TOOLS[k].o
 
 /** What is stored for the class (every teacher's items, unresolved). */
 export async function storedOf(classId) {
-  const r = await qa.get('SELECT staged FROM homeroom_rooms WHERE class_id=?', classId);
+  const r = await q.get('SELECT staged FROM homeroom_rooms WHERE class_id=?', classId);
   return (r ? json(r.staged, []) : []).filter(x => x && typeof x === 'object' && KINDS.includes(x.kind) && x.id && x.ref);
 }
 async function write(classId, list) {
   const t = now();
   // A room row may not exist yet (a class nobody arranged): made with the defaults, as services/homeroom.js does. The
   // room's updated_at is left alone (desks and the projector use it as the teacher's area's version).
-  await qa.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
-  await qa.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', JSON.stringify(list.slice(0, STAGED_MAX)), classId);
+  await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
+  await q.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', JSON.stringify(list.slice(0, STAGED_MAX)), classId);
 }
 /** One stored item as this teacher's desk shows it, or null when they can't use it (gone, another teacher's lesson). */
 async function viewOf(u, x, locale, t) {

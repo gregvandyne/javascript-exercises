@@ -6,7 +6,7 @@
 process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_REQUESTS = '0';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { migrate, now, uid, qa } = await import('../../server/db.js');
+const { migrate, now, uid, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const friends = await import('../../server/services/friends.js');
@@ -28,13 +28,13 @@ const as = who => async (path, { method = 'GET', body } = {}) => {
   return { status: r.status, text, json, location: r.headers.get('location') };
 };
 const fresh = async u => await getUser(u.id);
-const friendRows = async id => await qa.all('SELECT user_id, friend_id, status FROM friends WHERE user_id=? OR friend_id=?', id, id);
+const friendRows = async id => await q.all('SELECT user_id, friend_id, status FROM friends WHERE user_id=? OR friend_id=?', id, id);
 /** Rows written straight into the table: what an old database could hold, or a bug elsewhere could write. */
-const forceFriends = async (a, b) => { for (const [x, y] of [[a, b], [b, a]]) await qa.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", x.id, y.id, now()); };
-const forceRequest = async (from, to) => await qa.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'pending',?)", from.id, to.id, now());
-const forceMessage = async (from, to, body = 'hello there') => { const id = uid(14); await qa.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES (?,?,?,?,'text','ok',?)", id, from.id, to.id, body, now()); return id; };
+const forceFriends = async (a, b) => { for (const [x, y] of [[a, b], [b, a]]) await q.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", x.id, y.id, now()); };
+const forceRequest = async (from, to) => await q.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'pending',?)", from.id, to.id, now());
+const forceMessage = async (from, to, body = 'hello there') => { const id = uid(14); await q.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES (?,?,?,?,'text','ok',?)", id, from.id, to.id, body, now()); return id; };
 /** Unread messages from friends (the Oomba team's welcome and notices are another kind, and stay unread). */
-const friendUnread = async id => (await qa.get("SELECT COUNT(*) n FROM chat_messages WHERE to_id=? AND read_at IS NULL AND kind IN ('text','quick','game')", id)).n;
+const friendUnread = async id => (await q.get("SELECT COUNT(*) n FROM chat_messages WHERE to_id=? AND read_at IS NULL AND kind IN ('text','quick','game')", id)).n;
 const mk = async n => await createUser({ username: n, password: 'secret123' });
 const STAFF_TEXT = tEn('friends.staff.text');
 /** A string as the pages print it (the apostrophe is escaped). */
@@ -100,11 +100,11 @@ test('friend requests, staff to child: refused by the service and by POST /api/f
 test('friend requests, child to staff: a staff code (even one still stored) is "not found", word for word like a code nobody has', async () => {
   const nobody = await friends.addByCode(await fresh(kid), 'ZZZZZ9');
   for (const [sn, s] of Object.entries(STAFF)) for (const [cn, c] of Object.entries(CHILDREN)) {
-    await qa.run('UPDATE users SET friend_code=? WHERE id=?', `S${uid(8).replace(/[^A-Za-z0-9]/g, 'X').toUpperCase().slice(0, 5)}`, s.id);   // a code left over from before
+    await q.run('UPDATE users SET friend_code=? WHERE id=?', `S${uid(8).replace(/[^A-Za-z0-9]/g, 'X').toUpperCase().slice(0, 5)}`, s.id);   // a code left over from before
     const code = (await fresh(s)).friend_code;
     const r = await friends.addByCode(await fresh(c), code);
     assert.equal(r.ok, false, `${cn} -> ${sn}`); assert.equal(r.error, nobody.error, 'the same words as an unknown code');
-    await qa.run('UPDATE users SET friend_code=? WHERE id=?', code, s.id);
+    await q.run('UPDATE users SET friend_code=? WHERE id=?', code, s.id);
     const h = await as(c)('/api/friends/add', { method: 'POST', body: { code } });
     assert.equal(h.status, 400); assert.equal(h.json.error, nobody.error);
     assert.deepEqual(await friendRows(s.id), [], `${cn} -> ${sn}: no row`);
@@ -122,7 +122,7 @@ test('accept, decline, cancel, remove: a request row that should not exist can n
     assert.equal((await as(c)(`/api/friends/${s.id}/accept`, { method: 'POST', body: {} })).status, 404);
     assert.deepEqual((await friendRows(s.id)).filter(r => r.status === 'accepted'), []);
     // child -> staff request sitting in the table: the staff account cannot accept it; every friend route answers 403
-    await qa.run('DELETE FROM friends WHERE user_id=? OR friend_id=?', s.id, s.id);
+    await q.run('DELETE FROM friends WHERE user_id=? OR friend_id=?', s.id, s.id);
     await forceRequest(c, s);
     assert.equal(await friends.accept(await fresh(s), c.id), false, `${sn} accepting ${cn}`);
     assert.deepEqual(await friendRows(s.id), [], 'and the row is gone');
@@ -145,7 +145,7 @@ test('accept, decline, cancel, remove: a request row that should not exist can n
 });
 
 test('chat: no staff account can chat with a child even when friend rows exist, on every chat route, both ways', async () => {
-  await qa.run('UPDATE users SET chat_enabled=1');
+  await q.run('UPDATE users SET chat_enabled=1');
   await S.updateSchool(head, oak.id, { settings: { chat: 'classmates' } });
   assert.equal((await chat.canChat(await fresh(kid), await fresh(kid2))).ok, true, 'two children who are friends chat as before');
   for (const [sn, s] of Object.entries(STAFF)) for (const [cn, c] of Object.entries(CHILDREN)) {
@@ -188,13 +188,13 @@ test('chat: no staff account can chat with a child even when friend rows exist, 
     assert.equal((await chat.inbox(await fresh(c))).some(t => t.id === s.id), false, label);
     assert.equal(await friendUnread(c.id), 0, `${label}: no unread friend message left to light a badge`); assert.equal(await friendUnread(s.id), 0);
   }
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM chat_messages WHERE body IN ('hello','hi') AND kind IN ('text','quick')")).n, 0, 'nothing was stored');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM chat_messages WHERE body IN ('hello','hi') AND kind IN ('text','quick')")).n, 0, 'nothing was stored');
 });
 
 test('the Oomba team thread is untouched: staff still get and answer messages from Oomba', async () => {
   const tu = await team.teamUser();
   for (const [sn, s] of Object.entries(STAFF)) {
-    await qa.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES (?,?,?,?,'team','ok',?)", uid(14), tu.id, s.id, `A note for ${s.username}`, now());
+    await q.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES (?,?,?,?,'team','ok',?)", uid(14), tu.id, s.id, `A note for ${s.username}`, now());
     const g = await as(s)(`/api/chat/${OFFICIAL}`);
     assert.equal(g.status, 200, sn); assert.ok(g.json.messages.some(m => m.body.includes(`A note for ${s.username}`)), sn);
     const inbox = await as(s)('/chat');
@@ -211,7 +211,7 @@ test('an account that becomes staff: its friendships, requests and code end at t
   await friends.addByCode(joiner, f2.friend_code); await friends.addByCode(f3, joiner.friend_code);
   await forceMessage(f1, joiner, 'see you later');
   const g = await games.createGame(joiner.id, { title: 'Friends Only' });
-  await qa.run("UPDATE games SET status='published', visibility='friends', published_version_id='v1' WHERE id=?", g.id);
+  await q.run("UPDATE games SET status='published', visibility='friends', published_version_id='v1' WHERE id=?", g.id);
   assert.equal(await games.canView(f1, await games.getGame(g.id)), true, 'a friend can open a friends-only game');
   assert.equal((await friends.list(f1.id)).length, 1); assert.equal((await navBadges(joiner)).requests, 1); assert.equal(await friendUnread(joiner.id), 1);
   assert.ok((await S.inviteStaff(head, oak.id, joiner.id, 'teacher', { rosterName: 'Mr New' })).ok);
@@ -226,7 +226,7 @@ test('an account that becomes staff: its friendships, requests and code end at t
   assert.equal(await friendUnread(joiner.id), 0, "nor a friend's unread message (the team's welcome to a new teacher is the only unread one)");
   assert.equal(await games.canView(await fresh(f1), await games.getGame(g.id)), false);
   assert.equal((await friends.addByCode(f1, joiner.friend_code)).ok, false, 'the old code (printed, remembered) finds nobody');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='friend.staff_closed' AND target=?", joiner.id), 'and it is in the audit log');
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='friend.staff_closed' AND target=?", joiner.id), 'and it is in the audit log');
   // 2. a declined invite changes nothing
   const decliner = await mk('NotATeacher'); await friends.addByCode(decliner, f1.friend_code); await friends.accept(f1, decliner.id);
   await S.inviteStaff(head, oak.id, decliner.id, 'teacher'); await S.answerInvite(await fresh(decliner), oak.id, false);
@@ -243,7 +243,7 @@ test('an account that becomes staff: its friendships, requests and code end at t
   assert.deepEqual(await friendRows(appointed.id), []); assert.equal((await fresh(appointed)).friend_code, null);
   // 5. an account made platform admin outside these calls (the seed does this) is closed the first time it is seen
   const seeded = await mk('SeededAdmin'); await friends.addByCode(seeded, f1.friend_code); await friends.accept(f1, seeded.id);
-  await qa.run("UPDATE users SET role='admin' WHERE id=?", seeded.id);
+  await q.run("UPDATE users SET role='admin' WHERE id=?", seeded.id);
   assert.equal((await chat.canChat(await fresh(seeded), await fresh(f1))).code, 'staff', 'chat is closed even before the rows are cleaned');
   assert.equal((await as(seeded)('/friends')).status, 200);
   assert.deepEqual(await friendRows(seeded.id), []); assert.equal((await fresh(seeded)).friend_code, null);
@@ -296,22 +296,22 @@ test('a teacher who is also a parent: the separate grown-up account keeps its gr
 test('migration 0068: old friendships, requests and codes of staff are ended; children keep theirs; team messages stay unread', async () => {
   const t1 = await mk('OldTeacher'), t2 = await mk('OldFormerTeacher'), c1 = await mk('OldKidOne'), c2 = await mk('OldKidTwo'), adm = await mk('OldAdmin');
   // Written the way an old database holds them: staff rows and friend rows side by side.
-  await qa.run("INSERT INTO school_members(school_id, user_id, role, roster_name, grade, status, joined_at) VALUES (?,?,'teacher','','','active',?)", oak.id, t1.id, now());
-  await qa.run("INSERT INTO school_members(school_id, user_id, role, roster_name, grade, status, joined_at, left_at) VALUES (?,?,'admin','','','left',?,?)", oak.id, t2.id, now(), now());
-  await qa.run("UPDATE users SET role='admin' WHERE id=?", adm.id);
+  await q.run("INSERT INTO school_members(school_id, user_id, role, roster_name, grade, status, joined_at) VALUES (?,?,'teacher','','','active',?)", oak.id, t1.id, now());
+  await q.run("INSERT INTO school_members(school_id, user_id, role, roster_name, grade, status, joined_at, left_at) VALUES (?,?,'admin','','','left',?,?)", oak.id, t2.id, now(), now());
+  await q.run("UPDATE users SET role='admin' WHERE id=?", adm.id);
   await forceFriends(t1, c1); await forceRequest(t1, c2); await forceRequest(c2, t2); await forceFriends(adm, c1); await forceFriends(t1, t2); await forceFriends(c1, c2);
   const m1 = await forceMessage(t1, c1), m2 = await forceMessage(c1, c2);
-  const tm = uid(14); await qa.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES (?,?,?,?,'team','ok',?)", tm, (await team.teamUser()).id, t1.id, 'Welcome', now());
-  await qa.run("DELETE FROM migrations WHERE name='0068_staff_no_friends_chat_off'"); migrate();
+  const tm = uid(14); await q.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES (?,?,?,?,'team','ok',?)", tm, (await team.teamUser()).id, t1.id, 'Welcome', now());
+  await q.run("DELETE FROM migrations WHERE name='0068_staff_no_friends_chat_off'"); migrate();
   for (const s of [t1, t2, adm]) { assert.deepEqual(await friendRows(s.id), [], s.username); assert.equal((await fresh(s)).friend_code, null, s.username); }
   assert.deepEqual((await friendRows(c1.id)).map(r => r.status), ['accepted', 'accepted'], 'the two children are still friends');
   assert.equal(await friends.status(c1.id, c2.id), 'friends');
   assert.match((await fresh(c1)).friend_code, /^[A-Z0-9]{6}$/);
-  const readAt = async id => (await qa.get('SELECT read_at FROM chat_messages WHERE id=?', id)).read_at;
+  const readAt = async id => (await q.get('SELECT read_at FROM chat_messages WHERE id=?', id)).read_at;
   assert.ok(await readAt(m1), 'a friends message with a staff account no longer lights a badge');
   assert.equal(await readAt(m2), null, "children's messages are untouched");
   assert.equal(await readAt(tm), null, 'a team message to a teacher stays unread');
-  assert.ok(await qa.get('SELECT 1 FROM chat_messages WHERE id=?', m1), 'the message itself is kept (a report may need it)');
+  assert.ok(await q.get('SELECT 1 FROM chat_messages WHERE id=?', m1), 'the message itself is kept (a report may need it)');
 });
 
 test('school chat is off by default: new schools, and the Settings tab says so; switching it on is a saved choice', async () => {
@@ -324,7 +324,7 @@ test('school chat is off by default: new schools, and the Settings tab says so; 
   const a = (await S.createSchoolAccount(t, sch.id, { rosterName: 'A' })).user, b = (await S.createSchoolAccount(t, sch.id, { rosterName: 'B' })).user;
   await S.addToClass(t, c.id, a.id); await S.addToClass(t, c.id, b.id);
   assert.equal((await friends.addByCode(a, b.friend_code)).ok, true, 'classmates can still be friends'); await friends.accept(b, a.id);
-  await qa.run('UPDATE users SET chat_enabled=1 WHERE id IN (?,?)', a.id, b.id);
+  await q.run('UPDATE users SET chat_enabled=1 WHERE id IN (?,?)', a.id, b.id);
   assert.equal((await chat.canChat(await fresh(a), await fresh(b))).code, 'school_off_me', 'but they cannot chat until the school switches it on');
   assert.equal((await chat.send(await fresh(a), await fresh(b), { kind: 'quick', body: 'hi' })).ok, false);
   const page = await as(admin)(`/school/${sch.slug}?tab=settings`);
@@ -346,8 +346,8 @@ test('school chat is off by default: new schools, and the Settings tab says so; 
 });
 
 test('migration 0068, schools: a stored "classmates" nobody chose becomes off (with a notice where chat was in use); a real choice is kept', async () => {
-  const mkSchool = async (name, settings) => { const s = (await S.createSchool(boss, { name })).school; await qa.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(settings), s.id); return s; };
-  const save = async (s, chatValue, at) => await qa.run("INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES (?,?,'school.update',?,?,?)", uid(), boss.id, s.id, JSON.stringify({ settings: { chat: chatValue, publishing: 'school' } }), at);
+  const mkSchool = async (name, settings) => { const s = (await S.createSchool(boss, { name })).school; await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(settings), s.id); return s; };
+  const save = async (s, chatValue, at) => await q.run("INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES (?,?,'school.update',?,?,?)", uid(), boss.id, s.id, JSON.stringify({ settings: { chat: chatValue, publishing: 'school' } }), at);
   const never = await mkSchool('Never Saved', {});
   // Saved its time zone once: the old code wrote every default into the row, chat:'classmates' included.
   const silent = await mkSchool('Saved Something Else', { teachersCreateClasses: true, allowOwnAccounts: true, chat: 'classmates', publishing: 'school', timeZone: 'Europe/Paris' });
@@ -359,7 +359,7 @@ test('migration 0068, schools: a stored "classmates" nobody chose becomes off (w
   const usingAdmin = (await S.createSchoolAccount(boss, using.id, { rosterName: 'Head', role: 'admin' })).user;
   const u1 = (await S.createSchoolAccount(usingAdmin, using.id, { rosterName: 'U1' })).user, u2 = (await S.createSchoolAccount(usingAdmin, using.id, { rosterName: 'U2' })).user;
   await forceMessage(u1, u2, 'good game');
-  await qa.run("DELETE FROM migrations WHERE name='0068_staff_no_friends_chat_off'"); migrate();
+  await q.run("DELETE FROM migrations WHERE name='0068_staff_no_friends_chat_off'"); migrate();
   const stored = async s => JSON.parse((await S.getSchool(s.id)).settings);
   const st = async s => S.settingsOf(await S.getSchool(s.id));
   assert.equal((await st(never)).chat, 'off'); assert.equal((await st(never)).chatNotice, false);
@@ -429,8 +429,8 @@ test('a child who accepts a staff invite: warned before Accept, and the school a
   const done = await as(head)(api, { method: 'POST', body: {} });
   assert.equal(done.status, 200, done.text.slice(0, 200));
   assert.equal(await S.noFriendsAccount(await fresh(child)), false); assert.equal(await S.membership(oak.id, child.id), null);
-  assert.equal(await qa.get('SELECT 1 FROM school_members WHERE school_id=? AND user_id=?', oak.id, child.id), undefined, "the school's staff record of the child (real name included) is gone");
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='school.member_not_staff' AND target=?", oak.id));
+  assert.equal(await q.get('SELECT 1 FROM school_members WHERE school_id=? AND user_id=?', oak.id, child.id), undefined, "the school's staff record of the child (real name included) is gone");
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='school.member_not_staff' AND target=?", oak.id));
   const mine = await as(child)('/api/friends');
   assert.equal(mine.status, 200); assert.match(mine.json.code, /^[A-Z0-9]{6}$/); assert.notEqual(mine.json.code, oldCode); assert.deepEqual(mine.json.friends, []);
   assert.equal((await friends.addByCode(await fresh(pal), mine.json.code)).state, 'sent', 'and can make friends again');
@@ -458,12 +458,12 @@ test('a former teacher never becomes a student by a join request or by being add
   await S.addMember(head, oak.id, ex.id, 'teacher', { rosterName: 'Mr Ex' });
   assert.ok((await S.removeMember(head, oak.id, ex.id)).ok);
   assert.equal((await S.addMember(rivera, oak.id, ex.id, 'student')).code, 'wasStaff');
-  await qa.run("INSERT INTO join_requests(id, class_id, user_id, status, created_at) VALUES (?,?,?,'pending',?)", 'jr-ex-teacher', cls.id, ex.id, now());
+  await q.run("INSERT INTO join_requests(id, class_id, user_id, status, created_at) VALUES (?,?,?,'pending',?)", 'jr-ex-teacher', cls.id, ex.id, now());
   const svc = await S.approveRequest(rivera, 'jr-ex-teacher'); assert.equal(svc.ok, false); assert.equal(svc.code, 'wasStaff');
   const http = await as(rivera)('/api/join-requests/jr-ex-teacher/approve', { method: 'POST', body: { rosterName: 'Mr Ex' } });
   assert.equal(http.status, 400); assert.equal(http.json.error, tEn('school.errors.wasStaff'));
-  assert.equal((await qa.get("SELECT status FROM join_requests WHERE id='jr-ex-teacher'")).status, 'pending');
-  assert.equal((await qa.get('SELECT role, status FROM school_members WHERE school_id=? AND user_id=?', oak.id, ex.id)).role, 'teacher');
+  assert.equal((await q.get("SELECT status FROM join_requests WHERE id='jr-ex-teacher'")).status, 'pending');
+  assert.equal((await q.get('SELECT role, status FROM school_members WHERE school_id=? AND user_id=?', oak.id, ex.id)).role, 'teacher');
   assert.equal(await S.noFriendsAccount(await fresh(ex)), true); assert.equal(await friends.codeOf(await fresh(ex)), null);
   assert.equal((await friends.addByCode(await fresh(ex), child.friend_code)).error, STAFF_TEXT);
   // back as staff is still allowed (re-hired)
@@ -475,7 +475,7 @@ test('a staff account that still holds rows (made the platform admin straight in
   await friends.addByCode(promoted, a.friend_code);                                        // pending: promoted -> a
   await friends.addByCode(promoted, b.friend_code); await friends.accept(b, promoted.id);         // friends with b
   await friends.addByCode(c, promoted.friend_code);                                         // pending: c -> promoted
-  await qa.run("UPDATE users SET role='admin' WHERE id=?", promoted.id);                     // no clean-up ran
+  await q.run("UPDATE users SET role='admin' WHERE id=?", promoted.id);                     // no clean-up ran
   assert.equal((await friendRows(promoted.id)).length, 4, 'the rows are still there');
   assert.deepEqual(await friends.incoming(a.id), []); assert.equal(await friends.incomingCount(a.id), 0); assert.equal((await navBadges(await fresh(a))).requests, 0, 'no badge for a request nobody can see');
   assert.deepEqual(await friends.list(b.id), []); assert.equal(await friends.count(b.id), 0);
@@ -487,7 +487,7 @@ test('a staff account that still holds rows (made the platform admin straight in
   const { config } = await import('../../server/config.js');
   const { seedAdmin } = await import('../../scripts/seed.js');
   const named = await createUser({ username: config.adminUsername, password: 'a-long-password-2' });
-  await qa.run("UPDATE users SET role='player', friend_code='SEED01' WHERE id=?", named.id);
+  await q.run("UPDATE users SET role='player', friend_code='SEED01' WHERE id=?", named.id);
   await forceFriends(named, a); await forceRequest(named, c);
   await seedAdmin();
   assert.equal((await fresh(named)).role, 'admin'); assert.deepEqual(await friendRows(named.id), []); assert.equal((await fresh(named)).friend_code, null);
@@ -503,7 +503,7 @@ test('a staff account has no chat page for a child: /chat/<staff> is the same 40
     const strip = (t, name) => t.split(name).join('~');   // the two 404 pages differ only by the address they echo
     assert.equal(strip(r.text, s.username).length, strip(none.text, 'NoSuchPlayer99').length, `${sn}: the same page as a name nobody has`);
     assert.equal(r.text.includes('id="msgs"'), false);
-    await qa.run('DELETE FROM friends WHERE user_id=? OR friend_id=?', s.id, s.id);
+    await q.run('DELETE FROM friends WHERE user_id=? OR friend_id=?', s.id, s.id);
   }
   assert.equal((await as(kid)(`/chat/${OFFICIAL}`)).status, 200, 'the Oomba team thread is still there');
 });

@@ -18,7 +18,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -75,7 +75,7 @@ const lastBot = async cookie => (await chatOf(cookie)).turns.filter(t => t.role 
 const tap = (x, turnId, a, value = '') => post('/api/companion/build/act', { turnId, act: a, value }, x.tc);
 const tapChat = (x, turnId, a, value = '') => post('/api/companion/chat/act', { turnId, act: a, value }, x.tc);
 const settle = async gameId => { await J.idle(); if (gameId) await runner.idle(gameId); await J.idle(); };
-const gamesOf = async u => await qa.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
+const gamesOf = async u => await q.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
 
 const GAME = '<title>Regrouping Race</title><style>b{}</style><canvas></canvas><script>let s = 1; BRB.sfx.play("win"); BRB.gameOver({ won: true, score: 3 })</script>';
 const PASS = async () => ({ end: true, kind: 'free', ms: 1200, score: 3, endHow: 'played' });
@@ -202,7 +202,7 @@ test('2. Assign on the done card shares the draft with that class, then assigns 
   assert.deepEqual(await S.gameClassIds(g.id), [x.A.id]);
   const done = await lastBot(x.tc);
   assert.equal(done.change.kind, 'assign'); assert.equal(done.change.classId, x.A.id);
-  assert.ok(await qa.get('SELECT 1 FROM class_lessons WHERE id=? AND class_id=? AND removed_at IS NULL', done.change.clId, x.A.id));
+  assert.ok(await q.get('SELECT 1 FROM class_lessons WHERE id=? AND class_id=? AND removed_at IS NULL', done.change.clId, x.A.id));
   // Already shared: the next Assign card does not share again.
   assert.equal(await CB.needsShare(x.teacher, g.id, x.A.id), false);
 });
@@ -218,13 +218,13 @@ test('2. several classes: the card\'s class menu; a refused publish says why and
   // a class not on the menu is not taken
   assert.equal((await tapChat(x, card.id, 'assign', JSON.stringify({ to: { kind: 'all', ids: [] }, due: '', classId: 'nope' }))).status, 404);
   // The publish rules refuse (the safety scan found something): the plain reason, nothing shared or assigned.
-  await qa.run("UPDATE game_versions SET safety_status='fail' WHERE id=?", (await games.getGame(g.id)).current_version_id);
+  await q.run("UPDATE game_versions SET safety_status='fail' WHERE id=?", (await games.getGame(g.id)).current_version_id);
   const yes = await tapChat(x, card.id, 'assign', JSON.stringify({ to: { kind: 'all', ids: [] }, due: '', classId: x.classes[1].id }));
   assert.equal(yes.status, 200, await yes.clone().text());
   const said = await lastBot(x.tc);
   assert.match(said.text, /I couldn't share it with the class, so nothing was assigned\. This version has something we cannot share yet/);
   assert.equal((await games.getGame(g.id)).status, 'draft');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id IN (?,?)', x.classes[0].id, x.classes[1].id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id IN (?,?)', x.classes[0].id, x.classes[1].id)).n, 0);
   assert.equal((await chatOf(x.tc)).turns.find(t => t.id === card.id).note.assign.state, 'failed');
 });
 

@@ -19,7 +19,7 @@
 //     a set of that owner's whose cards name it (a set assigned to a class: its students). Deleted with the set that used
 //     it (game-sets.js dropFlashPics), with the account (game-sets.js forgetUser), and after LIMITS.keepDays when no saved
 //     set ever used it (a draft never saved).
-import { uid, now, qa } from '../db.js';
+import { uid, now, q } from '../db.js';
 import { config } from '../config.js';
 import { getUser, isGrownup } from '../auth.js';
 import { cleanText } from './textfilter.js';
@@ -47,17 +47,17 @@ export async function info(u) {
   return { upload: true, paint: st.on, left: st.on ? await Draw.left(u) : 0 };
 }
 const refOf = id => `img:${id}`;
-const rowOf = async id => (typeof id === 'string' && ID.test(id) ? (await qa.get('SELECT * FROM flash_pics WHERE id=?', id)) || null : null);
+const rowOf = async id => (typeof id === 'string' && ID.test(id) ? (await q.get('SELECT * FROM flash_pics WHERE id=?', id)) || null : null);
 
 /** A grown-up's uploaded picture (JPEG bytes). -> { ok, ref, width, height } | fail ('notAllowed' | storybook.js
  *  checkUpload's codes: 'imgType' | 'imgBig' | 'imgLimit' | 'imgFull' | 'imgPerson' | 'imgPersonal' | 'imgUnsafe' | 'imgResting') */
 export async function upload(u, bytes) {
   if (!(await canPicture(u))) return fail('notAllowed');
-  const n = (await qa.get('SELECT COUNT(*) n FROM flash_pics WHERE owner_id=?', u.id)).n;
+  const n = (await q.get('SELECT COUNT(*) n FROM flash_pics WHERE owner_id=?', u.id)).n;
   const r = await SB.checkUpload(u, bytes, { full: n >= LIMITS.perOwner, what: 'flash.pic.refused' });
   if (!r.ok) return r;
   const id = uid(16), t = now();
-  await qa.run("INSERT INTO flash_pics(id, owner_id, kind, state, bytes, mime, width, height, created_at, updated_at) VALUES (?,?, 'upload', 'done', ?, 'image/jpeg', ?, ?, ?, ?)", id, u.id, r.bytes, r.size.width, r.size.height, t, t);
+  await q.run("INSERT INTO flash_pics(id, owner_id, kind, state, bytes, mime, width, height, created_at, updated_at) VALUES (?,?, 'upload', 'done', ?, 'image/jpeg', ?, ?, ?, ?)", id, u.id, r.bytes, r.size.width, r.size.height, t, t);
   return { ok: true, ref: refOf(id), width: r.size.width, height: r.size.height };
 }
 
@@ -79,7 +79,7 @@ export async function paint(u, asks) {
   if (!Array.isArray(asks) || !asks.length || asks.length > LIMITS.many) return fail('bad');
   const st = await Draw.active(); if (!st.on) return fail(st.reason);
   const left = await Draw.left(u); if (left <= 0) return fail('limit');
-  const have = (await qa.get('SELECT COUNT(*) n FROM flash_pics WHERE owner_id=?', u.id)).n;
+  const have = (await q.get('SELECT COUNT(*) n FROM flash_pics WHERE owner_id=?', u.id)).n;
   if (have >= LIMITS.perOwner) return fail('full');
   const refs = [];
   let queued = 0, more = 0, firstBad = null;
@@ -88,7 +88,7 @@ export async function paint(u, asks) {
     if (!s.ok || !n.ok || !s.value) { firstBad ||= (!s.ok ? s.code : !n.ok ? n.code : 'words'); refs.push(null); continue; }
     if (queued >= left || have + queued >= LIMITS.perOwner) { more++; refs.push(null); continue; }
     const id = uid(16), t = now();
-    await qa.run("INSERT INTO flash_pics(id, owner_id, kind, state, subject, note, created_at, updated_at) VALUES (?,?, 'paint', 'queued', ?, ?, ?, ?)", id, u.id, s.value, n.value, t, t);
+    await q.run("INSERT INTO flash_pics(id, owner_id, kind, state, subject, note, created_at, updated_at) VALUES (?,?, 'paint', 'queued', ?, ?, ?, ?)", id, u.id, s.value, n.value, t, t);
     refs.push(refOf(id)); queued++;
   }
   if (!queued && firstBad && asks.length === 1) return fail(firstBad);
@@ -127,13 +127,13 @@ let running = 0, recovered = false;
 const waiters = [];
 async function claim() {
   const t = now();
-  return (await qa.get(`UPDATE flash_pics SET state='drawing', attempts=attempts+1, updated_at=? WHERE id=(
+  return (await q.get(`UPDATE flash_pics SET state='drawing', attempts=attempts+1, updated_at=? WHERE id=(
       SELECT id FROM flash_pics WHERE state='queued' AND (not_before IS NULL OR not_before<=?) ORDER BY updated_at LIMIT 1) AND state='queued' RETURNING *`, t, t)) || null;
 }
 const end = async (row, state, reason = '', extra = {}) => {
   const sets = ['state=?', 'reason=?', 'updated_at=?', 'not_before=NULL'], vals = [state, reason, now()];
   for (const [k, v] of Object.entries(extra)) { sets.push(`${k}=?`); vals.push(v); }
-  await qa.run(`UPDATE flash_pics SET ${sets.join(', ')} WHERE id=? AND state='drawing'`, ...vals, row.id);
+  await q.run(`UPDATE flash_pics SET ${sets.join(', ')} WHERE id=? AND state='drawing'`, ...vals, row.id);
 };
 async function drawOne(row) {
   const u = await getUser(row.owner_id);
@@ -144,11 +144,11 @@ async function drawOne(row) {
   if (r.reason === 'wait') {
     // Google asked the whole queue to wait: back in line, its attempt not used, until it has waited too long
     if (now() - row.created_at > Draw.PACE.waitMaxMs) return await end(row, 'fallback', 'busy');
-    await qa.run("UPDATE flash_pics SET state='queued', attempts=MAX(0, attempts-1), not_before=?, updated_at=? WHERE id=? AND state='drawing'", r.retryAt, now(), row.id);
+    await q.run("UPDATE flash_pics SET state='queued', attempts=MAX(0, attempts-1), not_before=?, updated_at=? WHERE id=? AND state='drawing'", r.retryAt, now(), row.id);
     return;
   }
   if (r.reason === 'error' && row.attempts < 2) {
-    await qa.run("UPDATE flash_pics SET state='queued', not_before=?, updated_at=? WHERE id=? AND state='drawing'", now() + Math.round(Draw.PACE.errorMs * (1 + Math.random())), now(), row.id);
+    await q.run("UPDATE flash_pics SET state='queued', not_before=?, updated_at=? WHERE id=? AND state='drawing'", now() + Math.round(Draw.PACE.errorMs * (1 + Math.random())), now(), row.id);
     return;
   }
   return await end(row, 'fallback', r.reason || 'error');
@@ -156,14 +156,14 @@ async function drawOne(row) {
 let wake = null;
 /** Paint what is queued, a few at a time (STORYBOOK_DRAW_AT_ONCE, as book pictures). */
 export async function kick() {
-  if (!recovered) { recovered = true; await qa.run("UPDATE flash_pics SET state='queued', updated_at=? WHERE state='drawing'", now()); }
+  if (!recovered) { recovered = true; await q.run("UPDATE flash_pics SET state='queued', updated_at=? WHERE state='drawing'", now()); }
   while (running < config.storybookDrawAtOnce) {
     const job = await claim(); if (!job) break;
     running++;
     drawOne(job).catch(async e => { log('warn', 'flash picture failed', { kind: e && e.name }); await end(job, 'fallback', 'error'); })
       .finally(async () => { running--; await kick(); if (!running) waiters.splice(0).forEach(r => r()); });
   }
-  const next = ((await qa.get("SELECT MIN(not_before) t FROM flash_pics WHERE state='queued' AND not_before>?", now())) || {}).t;
+  const next = ((await q.get("SELECT MIN(not_before) t FROM flash_pics WHERE state='queued' AND not_before>?", now())) || {}).t;
   if (next && !wake) { wake = setTimeout(async () => { wake = null; await kick(); }, Math.max(10, next - now())); if (wake.unref) wake.unref(); }
 }
 /** Resolves once nothing is painting (tests and the screenshots). */
@@ -172,15 +172,15 @@ export const settle = () => new Promise(r => { if (!running) r(); else waiters.p
 /** Pictures no saved set uses, older than keepDays (an unsaved draft's), go. -> number deleted */
 export async function pruneUnused(t = now()) {
   let n = 0;
-  for (const { owner_id: o } of await qa.all('SELECT DISTINCT owner_id FROM flash_pics WHERE created_at<?', t - LIMITS.keepDays * DAY)) {
+  for (const { owner_id: o } of await q.all('SELECT DISTINCT owner_id FROM flash_pics WHERE created_at<?', t - LIMITS.keepDays * DAY)) {
     const used = new Set();
-    for (const r of await qa.all(`SELECT items FROM game_sets WHERE owner_id=? AND items LIKE '%"img:%'`, o)) { try { for (const x of flashRefs(JSON.parse(r.items))) used.add(x); } catch { /* a broken row */ } }
-    for (const { id } of await qa.all('SELECT id FROM flash_pics WHERE owner_id=? AND created_at<?', o, t - LIMITS.keepDays * DAY)) if (!used.has(id)) n += (await qa.run('DELETE FROM flash_pics WHERE id=?', id)).changes;
+    for (const r of await q.all(`SELECT items FROM game_sets WHERE owner_id=? AND items LIKE '%"img:%'`, o)) { try { for (const x of flashRefs(JSON.parse(r.items))) used.add(x); } catch { /* a broken row */ } }
+    for (const { id } of await q.all('SELECT id FROM flash_pics WHERE owner_id=? AND created_at<?', o, t - LIMITS.keepDays * DAY)) if (!used.has(id)) n += (await q.run('DELETE FROM flash_pics WHERE id=?', id)).changes;
   }
   return n;
 }
 
 // After a restart pictures wait in the queue with nobody painting them: kick it soon after start-up and every few minutes
 // when anything waits; once an hour, pictures no saved set ever used go after keepDays.
-register('flash-picture-queue', 5 * 60e3, async () => { if (await qa.get("SELECT 1 FROM flash_pics WHERE state IN ('queued','drawing') LIMIT 1")) await kick(); }, { firstAfterMs: 7e3 });
+register('flash-picture-queue', 5 * 60e3, async () => { if (await q.get("SELECT 1 FROM flash_pics WHERE state IN ('queued','drawing') LIMIT 1")) await kick(); }, { firstAfterMs: 7e3 });
 register('flash-picture-prune', 3600e3, async () => { await pruneUnused(); }, { firstAfterMs: 60e3 });

@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { getUser } = await import('../../server/auth.js');
 const L = await import('../../server/services/lessons.js');
@@ -32,11 +32,11 @@ Object.assign(config, { homeroom: true, homeroomUsers: [ana.username.toLowerCase
 const benGame = await builderGame(ben, 'Ben Secret Game');
 const benSet = (await GS.save(made.lab.id, ben.id, [{ k: 'add', p: [[1, 2]], l: 'guided' }], null, 'arithmetic-lab', { title: 'Ben secret sums' })).id;
 const benPlan = (await L.createLesson(ben, school.id, { title: 'Ben shared plan' })).lesson.id;
-await qa.run('UPDATE lessons SET shared=1 WHERE id=?', benPlan);
+await q.run('UPDATE lessons SET shared=1 WHERE id=?', benPlan);
 // A Crossword of Ana's (Words, grades 2 to 8: what the grade select and the chips read), older than the rest
 const cw = await officialGame('crossword', 'Crossword');
 const cross = (await GS.save(cw.id, ana.id, [{ t: 'Habitats', w: [['desert', 'Dry and sandy'], ['forest', 'Many trees'], ['ocean', 'Salt water']], r: 1, b: true, h: true }], null, 'crossword', { title: 'Habitats crossword' })).id;
-await qa.run('UPDATE game_sets SET updated_at=? WHERE id=?', Date.now() - 3600e3, cross);
+await q.run('UPDATE game_sets SET updated_at=? WHERE id=?', Date.now() - 3600e3, cross);
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
@@ -64,7 +64,7 @@ test('the section lists everything in the teacher\'s library the Hub can use, ne
   for (const left of [made.book, made.rubric]) assert.ok(!all.map(x => x.id).join(' ').includes(left), 'a book or a rubric is left out');
   for (const theirs of [benGame.id, benSet, benPlan]) assert.ok(!ids.includes(theirs), 'another teacher\'s things are never here, shared or not');
   // the newest change comes first: the activity edited now goes to the top
-  await qa.run('UPDATE game_sets SET updated_at=? WHERE id=?', Date.now() + 1000, made.activity);
+  await q.run('UPDATE game_sets SET updated_at=? WHERE id=?', Date.now() + 1000, made.activity);
   assert.equal((await HLIB.hubLibrary(await getUser(ana.id), cls))[0].id, `A:${made.activity}`);
   // a student has no library; nor does a class of another school get this school's lesson plan
   assert.deepEqual(await HLIB.hubLibrary(await getUser(kid.id), cls), []);
@@ -131,7 +131,7 @@ test('handing out: the activity opens its game at the set, the lesson plan is as
   const r = await HO.handOut(u, cls, { setId: made.activity, to: { kind: 'all' }, grade: 'score' });
   assert.equal(r.ok, true, r.code);
   assert.equal(r.title, 'Smoke test addition');
-  const step = await qa.get("SELECT s.options, s.title, s.game_id FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?", r.classLesson.id);
+  const step = await q.get("SELECT s.options, s.title, s.game_id FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?", r.classLesson.id);
   assert.equal(step.game_id, made.lab.id);
   assert.equal(step.options, `chapter=${made.activity}&lock=1`, 'the options its Assign page sends');
   assert.equal(step.title, 'Smoke test addition');
@@ -144,10 +144,10 @@ test('handing out: the activity opens its game at the set, the lesson plan is as
   const p = await HO.handOutPlan(u, cls, { lessonId: made.plan, to: { kind: 'desk', id: kid.id }, dueAt: '2030-01-10' });
   assert.equal(p.ok, true, p.code);
   assert.equal(p.title, 'Fractions on a number line');
-  const cl = await qa.get('SELECT lesson_id, due_at FROM class_lessons WHERE id=?', p.classLesson.id);
+  const cl = await q.get('SELECT lesson_id, due_at FROM class_lessons WHERE id=?', p.classLesson.id);
   assert.equal(cl.lesson_id, made.plan);
   assert.ok(cl.due_at);
-  assert.deepEqual((await qa.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', p.classLesson.id)).map(x => x.user_id), [kid.id], 'exactly that desk');
+  assert.deepEqual((await q.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', p.classLesson.id)).map(x => x.user_id), [kid.id], 'exactly that desk');
   assert.equal((await HO.handOutPlan(u, cls, { lessonId: made.plan, to: { kind: 'all' } })).code, 'planInClass');
   assert.equal((await HO.handOutPlan(u, cls, { lessonId: benPlan, to: { kind: 'all' } })).code, 'noPlanHere', 'a colleague\'s plan is copied first');
   // through the Hub's own route, with its message

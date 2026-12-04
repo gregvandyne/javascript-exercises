@@ -19,7 +19,7 @@ import { ico } from '../views/icon.js';
 import { page, notFound, tabKey as navLabel, VERSION } from '../views/layout.js';
 import { avatar, notYou } from '../views/components.js';
 import * as auth from '../auth.js';
-import { audit, today, txa } from '../db.js';
+import { audit, today, tx } from '../db.js';
 import { config } from '../config.js';
 import * as F from '../services/family.js';
 import * as PV from '../services/homeroom-parents.js';
@@ -360,7 +360,7 @@ router.post('/api/grown-ups/signup', on, async (req, res) => {
   if (!(adult === true || adult === '1' || adult === 'on')) return res.status(400).json({ error: t('family.signup.needAdult'), field: 'adult' });
   if ((await auth.getUserByName(n.value)) || (await auth.isRetiredName(n.value))) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
   let u, fam;
-  try { await txa(async () => { u = await auth.createUser({ username: n.value, password: pw, accountType: 'grownup' }); fam = await F.ensureFamily(u); }); }
+  try { await tx(async () => { u = await auth.createUser({ username: n.value, password: pw, accountType: 'grownup' }); fam = await F.ensureFamily(u); }); }
   catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
   if (req.user) await auth.endSession(req, res);   // a guest playing on this device: their sign-in ends, their account stays
   // On a teacher's way ("I'm a teacher" or "Set up my school" on this browser, or "Host a game" on /teachers/live):

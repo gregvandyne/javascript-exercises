@@ -16,7 +16,7 @@ process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 config.arcade = true;   // the arcade Builder (the kit, Kit 2, the 2D art); the classroom focus (ARCADE off): builder-focus.test.js
 const { createApp } = await import('../../server/app.js');
-const { uid, migrate, qa } = await import('../../server/db.js');
+const { uid, migrate, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const S = await import('../../server/services/schools.js');
@@ -66,7 +66,7 @@ const linkUp = async (g, child) => {
   assert.equal((await as(child)('/api/me/family/answer', { method: 'POST', body: { answer: 'yes' } })).status, 200);
 };
 const famOf = async g => await F.familyOfOwner(g.id);
-const grant = async (fam, plan = 'family') => await qa.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', fam.id, plan, Date.now() + 86400e3, Date.now());
+const grant = async (fam, plan = 'family') => await q.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', fam.id, plan, Date.now() + 86400e3, Date.now());
 const frameOf = (g, viewer) => `/frame/${auth.signToken({ v: g.published_version_id, g: g.id, u: viewer ? viewer.id : null }, 600)}`;
 const ids = list => list.map(x => x.id);
 const PRICE = /[$€£¥₪]\s?\d|\d\s?(?:[$€£¥₪]|USD|EUR|GBP)\b|\/\s?(?:month|year|mo)\b/i;
@@ -232,25 +232,25 @@ test('connections: two grown-ups connect by code; the page has no chat and no pr
 
 test('migration 0034 backfills unique codes for grown-ups and deletes any mixed adult-kid friend row', async () => {
   const g1 = await grownup(), g2 = await grownup(), k = await kid(), k2 = await kid();
-  await qa.run('UPDATE users SET friend_code=NULL WHERE id IN (?,?)', g1.id, g2.id);
+  await q.run('UPDATE users SET friend_code=NULL WHERE id IN (?,?)', g1.id, g2.id);
   const t = Date.now();
-  await qa.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?), (?,?,'accepted',?), (?,?,'pending',?)", g1.id, k.id, t, k.id, g1.id, t, k.id, g2.id, t);
-  await qa.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", k.id, k2.id, t);
-  await qa.run("DELETE FROM migrations WHERE name='0035_grownup_builder'");
+  await q.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?), (?,?,'accepted',?), (?,?,'pending',?)", g1.id, k.id, t, k.id, g1.id, t, k.id, g2.id, t);
+  await q.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", k.id, k2.id, t);
+  await q.run("DELETE FROM migrations WHERE name='0035_grownup_builder'");
   migrate();
   const c1 = (await auth.getUser(g1.id)).friend_code, c2 = (await auth.getUser(g2.id)).friend_code;
   assert.match(c1, /^[A-Z2-9]{6}$/); assert.match(c2, /^[A-Z2-9]{6}$/); assert.notEqual(c1, c2);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users WHERE friend_code=?', c1)).n, 1);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM friends WHERE user_id IN (?,?) OR friend_id IN (?,?)', g1.id, g2.id, g1.id, g2.id)).n, 0, 'mixed rows gone');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM friends WHERE user_id=? AND friend_id=?', k.id, k2.id)).n, 1, 'kid friendships kept');
-  assert.ok(await qa.get("SELECT 1 FROM migrations WHERE name='0035_grownup_builder'"));
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users WHERE friend_code=?', c1)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM friends WHERE user_id IN (?,?) OR friend_id IN (?,?)', g1.id, g2.id, g1.id, g2.id)).n, 0, 'mixed rows gone');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM friends WHERE user_id=? AND friend_id=?', k.id, k2.id)).n, 1, 'kid friendships kept');
+  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0035_grownup_builder'"));
 });
 
 // ---------------------------------------------------------------- child safety: negative tests
 test('a kid typing a grown-up\'s code, and a grown-up typing a kid\'s, both get "not found" and nothing is stored', async () => {
   const g = await grownup(), k = await kid();
   const notFound = i18n.tEn('friends.api.codeNotFound');
-  const rows = async () => (await qa.get('SELECT COUNT(*) n FROM friends WHERE user_id IN (?,?) OR friend_id IN (?,?)', g.id, k.id, g.id, k.id)).n;
+  const rows = async () => (await q.get('SELECT COUNT(*) n FROM friends WHERE user_id IN (?,?) OR friend_id IN (?,?)', g.id, k.id, g.id, k.id)).n;
   const r1 = await as(k)('/api/friends/add', { method: 'POST', body: { code: g.friend_code } });
   assert.equal(r1.status, 400); assert.equal(r1.json.error, notFound);
   const r2 = await as(g)('/api/friends/add', { method: 'POST', body: { code: k.friend_code } });
@@ -267,13 +267,13 @@ test('a kid typing a grown-up\'s code, and a grown-up typing a kid\'s, both get 
 test('a forged mixed request (a row that should never exist) is refused on accept, in both directions', async () => {
   const g = await grownup(), k = await kid();
   const t = Date.now();
-  await qa.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'pending',?)", g.id, k.id, t);
+  await q.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'pending',?)", g.id, k.id, t);
   assert.equal(await friends.accept(k, g.id), false);
-  await qa.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'pending',?)", k.id, g.id, t);
+  await q.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'pending',?)", k.id, g.id, t);
   const r = await as(g)(`/api/friends/${k.id}/accept`, { method: 'POST', body: {} });
   assert.equal(r.status, 404);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM friends WHERE status='accepted' AND (user_id IN (?,?))", g.id, k.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM friends WHERE user_id IN (?,?)', g.id, k.id)).n, 0, 'the forged rows are dropped');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM friends WHERE status='accepted' AND (user_id IN (?,?))", g.id, k.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM friends WHERE user_id IN (?,?)', g.id, k.id)).n, 0, 'the forged rows are dropped');
   assert.equal(await games.areFriends(g.id, k.id), false);
 });
 
@@ -285,7 +285,7 @@ test('a family game: only the owner\'s linked children (not after an unlink); ne
   const c = await as(pending)('/api/me/family/code', { method: 'POST', body: {} });
   await as(g)('/api/family/link', { method: 'POST', body: { code: c.json.code } });
   const fg = await shared(g, 'family', 'Zebra family quest');
-  await qa.run('INSERT INTO likes(game_id, user_id, created_at) VALUES (?,?,?)', fg.id, other.id, Date.now());   // a stale like
+  await q.run('INSERT INTO likes(game_id, user_id, created_at) VALUES (?,?,?)', fg.id, other.id, Date.now());   // a stale like
   assert.ok(await games.canView(mine, fg)); assert.ok(await games.canView(g, fg)); assert.ok(await games.canView(admin, fg));
   for (const [who, u] of [['unrelated kid', other], ['pending kid', pending], ['another family\'s kid', theirs], ['another grown-up', g2], ['signed out', null]]) {
     assert.equal(await games.canView(u, fg), false, who);

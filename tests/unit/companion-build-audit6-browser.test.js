@@ -15,7 +15,7 @@ const { createUser, startSession, getUser } = await import('../../server/auth.js
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
 const PT = await import('../../server/services/playthrough.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
@@ -33,7 +33,7 @@ async function teacherNow() {
   const t = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Vega ${++tn}`, role: 'teacher' })).user.id);
   await TOOLS.givePlan(t.id);
   config.manipulativesUsers = [...(config.manipulativesUsers || []), t.username.toLowerCase()];
-  await qa.run('UPDATE users SET builder_enabled=1 WHERE id=?', t.id);
+  await q.run('UPDATE users SET builder_enabled=1 WHERE id=?', t.id);
   await S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: t.id });
   return await getUser(t.id);
 }

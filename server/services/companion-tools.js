@@ -24,7 +24,7 @@
 // chat's scrubber already took students' names out of the teacher's words, and they are scrubbed again here; item titles
 // go to the AI through the whole-name rule (titleText: class and school names kept whole). Boards' sticky notes, pen
 // marks and typed answers never go (manip-chat.js boardContext).
-import { uid, now, audit, qa } from '../db.js';
+import { uid, now, audit, q } from '../db.js';
 import { config } from '../config.js';
 import * as J from './oomba-jobs.js';
 import * as C from './oomba-chat.js';
@@ -60,8 +60,8 @@ const kindOfJob = k => (k === JOB.board ? 'board' : k === JOB.sheet ? 'sheet' : 
 /** May this teacher draft this kind in the chat? The companion (Teacher plan staff), the tool's own AI drafting rule
  *  (canDraft: the tool on and the plan) and COMPANION_TOOLS on. */
 export const on = async (u, kind) => !!u && !u.banned && config.companionTools !== false && (await companionFor(u)) && (kind === 'board' ? await M.canDraft(u) : kind === 'sheet' ? await F.canDraft(u) : false);
-const chatRow = async u => (await qa.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key=?', u.id, SURFACE, KEY)) || null;
-const busyChat = async row => !!(await qa.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id));
+const chatRow = async u => (await q.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key=?', u.id, SURFACE, KEY)) || null;
+const busyChat = async row => !!(await q.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id));
 const words = async (u, s, names) => {
   if (names === undefined)
     names = await studentNames(u);
@@ -190,7 +190,7 @@ export async function startFromPage(
   if (said0 && M.textProblem(said0)) return { ok: false, code: 'words' };
   const tl = kind === 'board' ? toolOf(String(tool || '')) : null;
   const said = said0 || (kind === 'board' ? (tl ? t('js.companion-tools.start.boardTool', { tool: tl.name }) : t('js.companion-tools.start.board')) : t(purpose === 'test' ? 'js.companion-tools.start.test' : 'js.companion-tools.start.sheet'));
-  if (!(await chatRow(u))) { try { await qa.run("INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,'[]',?)", uid(14), u.id, SURFACE, KEY, now()); } catch { /* made meanwhile */ } }
+  if (!(await chatRow(u))) { try { await q.run("INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,'[]',?)", uid(14), u.id, SURFACE, KEY, now()); } catch { /* made meanwhile */ } }
   const card = await askCard(u, kind, { tool: tl ? tl.slug : null, grade, purpose: purpose || (said0 ? null : kind === 'sheet' ? 'worksheet' : null), words: said0 }, lang);
   return await C.addTurn(u, SURFACE, KEY, {
     me: { text: said, meta: { page: { type: kind === 'board' ? 'manip' : 'figures' }, lang } },
@@ -241,7 +241,7 @@ export async function findItem(u, kind, ref, { here = '', recent = [] } = {}) {
   return hit.length ? { several: hit.slice(0, 6) } : { none: all.slice(0, 12) };
 }
 /** The version an item is at (0: never made or changed in the chat). */
-export const versionOf = async (kind, id) => ((await qa.get('SELECT MAX(n) n FROM chat_item_versions WHERE kind=? AND item_id=?', kind, id)) || {}).n || 0;
+export const versionOf = async (kind, id) => ((await q.get('SELECT MAX(n) n FROM chat_item_versions WHERE kind=? AND item_id=?', kind, id)) || {}).n || 0;
 /** A change card for one item: the plan card in change mode. */
 async function changeCard(u, kind, it, said, lang) {
   const t = tFor(lang), L = (k, v) => t(`js.companion-tools.${k}`, v), names = await studentNames(u);
@@ -408,7 +408,7 @@ async function saveBoard(u, input, b, lang) {
   if (input.mode === 'change') {
     const cur = await M.ownBoard(u, input.itemId); if (!cur) return { ok: false, code: 'gone' };
     await ensureBase(u, 'board', cur.id, cur.title);
-    await qa.run('UPDATE manip_boards SET state=?, title=?, updated_at=? WHERE id=? AND owner_id=?', b.state, clip(title || cur.title, 80) || cur.title, now(), cur.id, u.id);
+    await q.run('UPDATE manip_boards SET state=?, title=?, updated_at=? WHERE id=? AND owner_id=?', b.state, clip(title || cur.title, 80) || cur.title, now(), cur.id, u.id);
     id = cur.id; undo = { before: cur.state, beforeTitle: cur.title, after: b.state };
   } else {
     const made = await M.addRecent(u, b.tool, title, b.state);
@@ -476,15 +476,15 @@ async function saveSheet(u, input, s, lang) {
 /** The version rows: a change to an item that has none keeps it as it was as version 1 first. */
 async function ensureBase(u, kind, id, title) {
   if (await versionOf(kind, id)) return;
-  await qa.run('INSERT INTO chat_item_versions(id, owner_id, kind, item_id, n, job_id, title, created_at) VALUES (?,?,?,?,1,NULL,?,?)', uid(12), u.id, kind, id, clip(title, 120), now());
+  await q.run('INSERT INTO chat_item_versions(id, owner_id, kind, item_id, n, job_id, title, created_at) VALUES (?,?,?,?,1,NULL,?,?)', uid(12), u.id, kind, id, clip(title, 120), now());
 }
 async function addVersion(u, kind, id, title, input) {
   const n = (await versionOf(kind, id)) + 1;
-  await qa.run('INSERT INTO chat_item_versions(id, owner_id, kind, item_id, n, job_id, title, created_at) VALUES (?,?,?,?,?,?,?,?)', uid(12), u.id, kind, id, n, input.jobId || null, clip(title, 120), now());
+  await q.run('INSERT INTO chat_item_versions(id, owner_id, kind, item_id, n, job_id, title, created_at) VALUES (?,?,?,?,?,?,?,?)', uid(12), u.id, kind, id, n, input.jobId || null, clip(title, 120), now());
   return n;
 }
 /** A board or a worksheet deleted elsewhere: its versions go with it. */
-export async function forgetItem(kind, id) { await qa.run('DELETE FROM chat_item_versions WHERE kind=? AND item_id=?', kind, String(id || '')); }
+export async function forgetItem(kind, id) { await q.run('DELETE FROM chat_item_versions WHERE kind=? AND item_id=?', kind, String(id || '')); }
 function doneCard(item, lang, { undo = null } = {}) {
   const card = { ...item, say: sayOf(item, lang) };
   return { ok: true, result: { id: item.id || null, kind: item.kind || null, version: item.version || 0, ...(undo ? { undo } : {}) }, card: { item: card, ...(item.id ? { result: { id: item.id } } : {}) } };
@@ -528,14 +528,14 @@ async function undoJob(u, turn, jobId, lang) {
     apply: async () => {
       if (d.kind === 'board') {
         if (d.made) await M.deleteBoard(u, d.id);
-        else await qa.run('UPDATE manip_boards SET state=?, title=?, updated_at=? WHERE id=? AND owner_id=?', d.before, d.beforeTitle, now(), d.id, u.id);
+        else await q.run('UPDATE manip_boards SET state=?, title=?, updated_at=? WHERE id=? AND owner_id=?', d.before, d.beforeTitle, now(), d.id, u.id);
       } else {
         const w = await F.ownWorksheet(u, d.id);
         const x = d.plan ? await FC.undoPlan(u, w, d.plan) : { ok: true, skipped: 0 };
         if (!x.ok || x.skipped) return { code: 'changedSince' };
         if (d.made && !(await F.itemsOf(w.id)).length) await F.deleteWorksheet(u, w.id);
       }
-      await qa.run('DELETE FROM chat_item_versions WHERE kind=? AND item_id=? AND n=?', d.kind, d.id, j.item.version);
+      await q.run('DELETE FROM chat_item_versions WHERE kind=? AND item_id=? AND n=?', d.kind, d.id, j.item.version);
       if (d.made) await forgetItem(d.kind, d.id);
       await audit(u.id, `companion.${d.kind}.undo`, d.id, {});
       return {};
@@ -586,7 +586,7 @@ async function actionTurn(u, row, kind, it, list, lang, mark = null) {
 /** How long drafts of this kind take here: the newest timed jobs (p50, p75 in ms), else the Manipulatives drafts' own
  *  timings (manip-drafts.js eta) for a board, else first guesses (src 'default'). */
 export async function etaOf(kind) {
-  const rows = (await qa.all("SELECT ended_at - started_at ms FROM oomba_jobs WHERE kind=? AND state='done' AND started_at IS NOT NULL AND attempt=1 ORDER BY ended_at DESC LIMIT 40", JOB[kind])).map(r => r.ms).filter(x => x >= 0).sort((a, b) => a - b);
+  const rows = (await q.all("SELECT ended_at - started_at ms FROM oomba_jobs WHERE kind=? AND state='done' AND started_at IS NOT NULL AND attempt=1 ORDER BY ended_at DESC LIMIT 40", JOB[kind])).map(r => r.ms).filter(x => x >= 0).sort((a, b) => a - b);
   if (rows.length >= 10) { const at = p => rows[Math.min(rows.length - 1, Math.max(0, Math.ceil(p * rows.length) - 1))]; return { src: 'data', p50: at(0.5), p75: at(0.75) }; }
   if (kind === 'board') { const e = await D.eta(); return { src: e.src, p50: e.p50, p75: e.p75 }; }
   return { src: 'default', p50: 25e3, p75: 45e3 };

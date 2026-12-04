@@ -18,7 +18,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -73,7 +73,7 @@ const kid = await auth.createUser({ username: 'QwKid', password: 'rainbow-77' })
 const seed = async (slug, title, extra = '') => {
   const g = await games.createGame(official.id, { title, slug, source: 'seed', category: 'learning' });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=? ${extra} WHERE id=?`, v.id, g.id);
+  await q.run(`UPDATE games SET status='published', visibility='public', published_version_id=? ${extra} WHERE id=?`, v.id, g.id);
   return await games.getGame(g.id);
 };
 const sumRacer = await seed('sum-racer', 'Sum Racer');
@@ -124,9 +124,9 @@ test('b. a quiz score shows in the lesson table, the gradebook cell and the CSV 
 test('g. "Last active" is the student\'s own last action: a teacher\'s review, marks or a row made for a teammate never move it', async () => {
   assert.ok((await P.answer(kim, cl.id, ask.id, 'Because 6 x 7 is 42.')).ok);
   const long = Date.now() - 3 * DAY;
-  await qa.run('UPDATE step_progress SET updated_at=? WHERE class_lesson_id=? AND user_id=?', long, cl.id, kim.id);
+  await q.run('UPDATE step_progress SET updated_at=? WHERE class_lesson_id=? AND user_id=?', long, cl.id, kim.id);
   assert.ok((await P.review(ana, cl.id, ask.id, kim.id, 'Nice thinking')).ok);
-  const row = await qa.get('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, ask.id, kim.id);
+  const row = await q.get('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, ask.id, kim.id);
   assert.equal(row.updated_at, long, 'the review left the student\'s time alone');
   assert.ok(row.reviewed_at > long && row.feedback === 'Nice thinking', 'the teacher\'s time is reviewed_at');
   assert.equal((await P.lessonProgress(cl.id)).students.find(p => p.id === kim.id).last, long);
@@ -359,10 +359,10 @@ test('l. the live results CSV carries roster names beside the names shown in the
 });
 test('l. a saved class run: the class\'s teacher sees roster names in Student details and the CSV; the host who does not teach the class, and students, never do', async () => {
   const run = 'qwrun000001';
-  await qa.run(`INSERT INTO live_runs(id, host_id, class_id, title, mode, audience, started_at, ended_at, players, guests, items, scored_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+  await q.run(`INSERT INTO live_runs(id, host_id, class_id, title, mode, audience, started_at, ended_at, players, guests, items, scored_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     run, ben.id, cls.id, 'Friday quiz', 'quiz', 'class', Date.now() - 6e5, Date.now() - 3e5, 2, 0, '[]', 'server');
-  await qa.run('INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,?,?,?)', run, mia.id, 900, 1, 3, 3, 0, 0, '111');
-  await qa.run('INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,?,?,?)', run, leo.id, 300, 2, 1, 3, 0, 0, '100');
+  await q.run('INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,?,?,?)', run, mia.id, 900, 1, 3, 3, 0, 0, '111');
+  await q.run('INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,?,?,?)', run, leo.id, 300, 2, 1, 3, 0, 0, '100');
   const shown = (await auth.getUser(mia.id)).display_name;
   assert.notEqual(shown, 'Mia Realname', 'a school account plays under its generated name');
   // The class's teacher.
@@ -401,7 +401,7 @@ test('s. the welcome greets "Ms Rivera", never "Hi Ms!"; a name that is only a t
   const t1 = await auth.createUser({ username: 'WelcomeMs', password: 'a-long-password-1', displayName: 'Ms' });
   await S.addMember(boss, elm.id, t1.id, 'teacher', { rosterName: 'Ms' });
   await TEAM.sendWelcome(await auth.getUser(t1.id), 'teacher');
-  const body = ((await qa.get("SELECT body FROM chat_messages WHERE to_id=? AND kind='team' ORDER BY created_at DESC", t1.id)) || {}).body;
+  const body = ((await q.get("SELECT body FROM chat_messages WHERE to_id=? AND kind='team' ORDER BY created_at DESC", t1.id)) || {}).body;
   assert.ok(body, 'the welcome was sent'); assert.match(body, /^Hi there! 👋/); assert.doesNotMatch(body, /Hi Ms!/);
 });
 test('r. "Make your first class" opens the New class form with the cursor in it; the login cards point to the next step', async () => {
@@ -477,9 +477,9 @@ test('i. a teacher with an email on file resets a lost password by a signed, sin
   const m = linkOf(sent[0]); assert.ok(m, sent[0].text);
   assert.ok(sent[0].html.includes(`https://oomba.example/reset?t=${m[1]}`) || sent[0].html.includes('/reset?t='), 'the button carries the link');
   assert.match(sent[0].text, /works once, for 30 minutes/); assert.ok(sent[0].text.includes('LostTeach'));
-  const log = await qa.get("SELECT * FROM email_log WHERE user_id=? AND template='password_reset'", t1.id);
+  const log = await q.get("SELECT * FROM email_log WHERE user_id=? AND template='password_reset'", t1.id);
   assert.equal(log.status, 'sent'); assert.equal(log.category, 'transactional'); assert.ok(!JSON.stringify(log).includes(decodeURIComponent(m[1])), 'the log never holds the link');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='user.password_reset_request' AND target=?", t1.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='user.password_reset_request' AND target=?", t1.id));
   const token = decodeURIComponent(m[1]);
   // Opening the link changes nothing (mail scanners open links): the old password still works.
   const page = await req(null, `/reset?t=${encodeURIComponent(token)}`);
@@ -495,7 +495,7 @@ test('i. a teacher with an email on file resets a lost password by a signed, sin
   const done = await req(null, '/api/auth/reset', { method: 'POST', body: { token, password: 'a-brand-new-password-9' } });
   assert.deepEqual(done.json, { ok: true, redirect: '/login?reset=1' });
   assert.equal(auth.verifyPassword(await auth.getUser(t1.id), 'a-brand-new-password-9'), true); assert.equal(auth.verifyPassword(await auth.getUser(t1.id), 'the-old-password-1'), false);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='user.password_reset' AND target=?", t1.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='user.password_reset' AND target=?", t1.id));
   // The account's owner is told, at the same address: no link, the contact address, and not a mailing.
   await tick();
   assert.equal(sent.length, 2);
@@ -506,7 +506,7 @@ test('i. a teacher with an email on file resets a lost password by a signed, sin
   assert.doesNotMatch(sent[1].html.replace(/<img [^>]*>/g, ''), /https?:\/\/|href=/, 'no link in the HTML part');
   assert.doesNotMatch(sent[1].text + sent[1].html, /reset\?t=|a-brand-new-password-9/, 'never the reset link or the password');
   assert.equal(sent[1].headers, undefined); assert.ok(sent[1].tags.some(x => x.name === 'category' && x.value === 'transactional'));
-  const doneLog = await qa.get("SELECT * FROM email_log WHERE user_id=? AND template='password_changed'", t1.id);
+  const doneLog = await q.get("SELECT * FROM email_log WHERE user_id=? AND template='password_changed'", t1.id);
   assert.equal(doneLog.status, 'sent'); assert.equal(doneLog.category, 'transactional');
   // Every session of the account ended.
   assert.notEqual((await req(null, '/teach', { cookie: old })).status, 200);
@@ -544,7 +544,7 @@ test('i. the link: 30 minutes, signed, bound to the account and the password it 
   assert.equal(await PR.readResetToken(tok), null);
   // No longer staff: the link stops working.
   const tok2 = PR.resetToken(await u()); assert.ok(await PR.readResetToken(tok2));
-  await qa.run("UPDATE school_members SET status='removed' WHERE user_id=?", t2.id);
+  await q.run("UPDATE school_members SET status='removed' WHERE user_id=?", t2.id);
   assert.equal(await PR.readResetToken(tok2), null);
 });
 test('i. never for a kid or a student, and the answer is the same whether or not the account exists or has an address', async () => {
@@ -555,12 +555,12 @@ test('i. never for a kid or a student, and the answer is the same whether or not
   await E.rememberAddress(parent.id, 'parent@home.example');
   // A kid's row in email_prefs (it cannot be made through the app: rememberAddress refuses) still sends nothing.
   assert.equal(await E.rememberAddress(kid.id, 'kid@home.example'), false); assert.equal(await E.rememberAddress(mia.id, 'mia@home.example'), false);
-  await qa.run('INSERT INTO email_prefs(user_id, email, email_source, updated_at) VALUES (?,?,?,?)', kid.id, 'kid@home.example', 'checkout', Date.now());
-  await qa.run('INSERT INTO email_prefs(user_id, email, email_source, updated_at) VALUES (?,?,?,?)', mia.id, 'mia@home.example', 'checkout', Date.now());
+  await q.run('INSERT INTO email_prefs(user_id, email, email_source, updated_at) VALUES (?,?,?,?)', kid.id, 'kid@home.example', 'checkout', Date.now());
+  await q.run('INSERT INTO email_prefs(user_id, email, email_source, updated_at) VALUES (?,?,?,?)', mia.id, 'mia@home.example', 'checkout', Date.now());
   for (const u of [kid, mia, await auth.createGuest(), boss, null]) assert.equal(await PR.mayReset(u && (await auth.getUser(u.id))), false);
   assert.equal(await PR.mayReset(await auth.getUser(parent.id)), true); assert.equal(await PR.mayReset(await auth.getUser(ana.id)), true);
   const banned = await auth.createUser({ username: 'BannedTeach', password: 'the-old-password-1' }); await S.addMember(boss, elm.id, banned.id, 'teacher', { rosterName: 'B' });
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', banned.id); assert.equal(await PR.mayReset(await auth.getUser(banned.id)), false);
+  await q.run('UPDATE users SET banned=1 WHERE id=?', banned.id); assert.equal(await PR.mayReset(await auth.getUser(banned.id)), false);
   const answers = [];
   for (const name of ['QwKid', mia.username, 'NoMailTeach', 'NobodyAtAll', 'QwBoss', 'BannedTeach']) {
     resetLimits();
@@ -595,7 +595,7 @@ test('i. the whole path: a teacher who signs up at /trial and finishes the check
   // "Start my free trial" button starts the same Checkout the sign-up starts by itself in live mode.
   assert.equal(r.json.redirect, '/trial');
   let u = await auth.getUserByName('PathTeach');
-  await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id); u = await auth.getUser(u.id);
+  await q.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id); u = await auth.getUser(u.id);
   assert.equal(await E.addressOf(u.id), null, 'nothing is kept before the trial starts');
   // "Start my free trial": the trial starts at once through Stripe's API (no Checkout page) and is synced.
   const start = await req(u, '/api/trial/start', { method: 'POST', body: { email: 'path.teach@school.example', trial: '1' } });

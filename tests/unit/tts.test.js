@@ -14,7 +14,7 @@ import { forEachAsync } from '../../server/db/each.js';
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'brb-tts-'));
 process.env.BRB_DATA_DIR = DATA;
 const { config, parseTtsLocales, TTS_ALL_LOCALES } = await import('../../server/config.js');
-const { today, qa } = await import('../../server/db.js');
+const { today, q } = await import('../../server/db.js');
 const tts = await import('../../server/services/tts.js');
 const { onDisk } = await import('./_disk.js');
 const V = await import('../../server/services/tts-voices.js');
@@ -31,9 +31,9 @@ test.after(() => fs.rmSync(DATA, { recursive: true, force: true }));
 function mock() { config.ttsEnabled = true; config.ttsProvider = 'mock'; config.ttsApiKey = ''; config.ttsLocales = [...TTS_ALL_LOCALES]; }
 function openai(key = FAKE_KEY) { config.ttsEnabled = true; config.ttsProvider = 'openai'; config.ttsApiKey = key; config.ttsModel = 'gpt-4o-mini-tts'; }
 async function fresh() {
-  await qa.run('DELETE FROM tts_cache'); await qa.run('DELETE FROM tts_usage'); await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool'); await qa.run('DELETE FROM ai_usage');
+  await q.run('DELETE FROM tts_cache'); await q.run('DELETE FROM tts_usage'); await q.run('DELETE FROM ai_spend'); await q.run('DELETE FROM ai_spend_pool'); await q.run('DELETE FROM ai_usage');
   fs.rmSync(path.join(DATA, 'tts'), { recursive: true, force: true }); logs.length = 0;
-  await qa.run("DELETE FROM settings WHERE key='tts.voices'"); V._forget();
+  await q.run("DELETE FROM settings WHERE key='tts.voices'"); V._forget();
 }
 /** fetch stub for the OpenAI adapter. reply(call) -> { status, body } */
 function fakeFetch(reply = () => ({ status: 200, body: tts.silentMp3(40) })) {
@@ -217,7 +217,7 @@ test('daily characters and the AI budget stop new audio (cached lines still play
   config.ttsDailyChars = 1000; config.ttsUsdPer1kChars = 0.015;
   const first = await tts.synthesize({ text: 'x'.repeat(500), locale: 'en' });
   assert.equal(await usage.charsToday(), 500);
-  const spend = await qa.get("SELECT usd, calls FROM ai_usage WHERE day=? AND model='tts:mock'", today());
+  const spend = await q.get("SELECT usd, calls FROM ai_usage WHERE day=? AND model='tts:mock'", today());
   assert.equal(spend.calls, 1); assert.ok(Math.abs(spend.usd - 0.0075) < 1e-9);
   await assert.rejects(tts.synthesize({ text: 'y'.repeat(501), locale: 'en' }), { code: 'site' });
   assert.equal((await tts.synthesize({ text: 'x'.repeat(500), locale: 'en' })).hash, first.hash, 'cached still plays');
@@ -225,10 +225,10 @@ test('daily characters and the AI budget stop new audio (cached lines still play
   await aiBudget.recordSpend('test', 1000);
   await assert.rejects(tts.synthesize({ text: 'z', locale: 'en' }), { code: 'site' });
   assert.equal(await usage.blocked(), 'site');
-  await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool');
+  await q.run('DELETE FROM ai_spend'); await q.run('DELETE FROM ai_spend_pool');
   assert.equal(await usage.blocked(), null);
   // Retention: 90 days.
-  await qa.run("INSERT INTO tts_usage(day, chars) VALUES ('2000-01-01', 5)");
+  await q.run("INSERT INTO tts_usage(day, chars) VALUES ('2000-01-01', 5)");
   assert.equal(await usage.forget(), 1);
 });
 
@@ -240,12 +240,12 @@ test('clean-up: least recently used first, pinned lines kept, orphans removed, a
   // Pretend each file is 4 MB, oldest first.
   await forEachAsync(
     lines,
-    async (r, i) => await qa.run('UPDATE tts_cache SET bytes=?, last_used=? WHERE hash=?', 4 * 1048576, 1000 + i, r.hash)
+    async (r, i) => await q.run('UPDATE tts_cache SET bytes=?, last_used=? WHERE hash=?', 4 * 1048576, 1000 + i, r.hash)
   );
   fs.writeFileSync(path.join(path.dirname(onDisk(tts.keyOf(lines[1].hash))), 'f'.repeat(64) + '.mp3'), 'orphan');   // no row
   const r = await tts.cleanup();
   assert.ok(r.orphans >= 1);
-  const left = new Set((await qa.all('SELECT hash FROM tts_cache')).map(x => x.hash));
+  const left = new Set((await q.all('SELECT hash FROM tts_cache')).map(x => x.hash));
   assert.ok(left.has(lines[0].hash), 'pinned kept');
   assert.ok(!left.has(lines[1].hash) && !left.has(lines[2].hash), 'oldest unpinned gone');
   assert.ok(left.has(lines[5].hash));
@@ -279,7 +279,7 @@ test('voices: roles, accents and samples for all 13 locales; settings saved, che
   V._forget();
   assert.equal((await V.load()).locales.en.on, true); assert.equal(await V.voiceFor('narrator', 'en'), 'marin'); assert.equal(await V.voiceFor('grumpy', 'ja'), 'fable');
   assert.equal(await tts.localeOn('en'), true); assert.deepEqual(await tts.onLocales(), ['en']);
-  const a = await qa.get("SELECT * FROM audit_log WHERE action='admin.tts.settings' ORDER BY created_at DESC LIMIT 1");
+  const a = await q.get("SELECT * FROM audit_log WHERE action='admin.tts.settings' ORDER BY created_at DESC LIMIT 1");
   assert.deepEqual(JSON.parse(a.details), { 'en.on': true, 'en.narrator': 'marin', 'role.grumpy': 'fable' });
   config.ttsEnabled = false;
   assert.equal(await tts.localeOn('en'), false, 'the owner switch wins'); assert.deepEqual(await tts.onLocales(), []);

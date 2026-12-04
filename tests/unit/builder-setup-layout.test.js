@@ -380,7 +380,7 @@ test('iPhone, 2D, "Select all" on Sea: the game draws the dolphin and the other 
 // ---------------------------------------------------------------- after #431: even cards, no chips, help, your lesson
 const S = await import('../../server/services/schools.js');
 const auth = await import('../../server/auth.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { canvasTag } = await import('../../server/services/canvaskit.js');
 const { makePdf } = await import('./_crossword-files.js');
 let school = null;
@@ -389,7 +389,7 @@ async function openTeacher(width, height = 844) {
   const { ctx, page } = await open(width, height);
   const u = await auth.getUserByName(`Layout${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[n - 1]}`);
   if (!school) school = (await S.createSchool(u, { name: 'Layout School' })).school;
-  await qa.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now());
+  await q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now());
   const c = (await S.createClass(u, school.id, { name: '4B', grade: '4', teacherId: u.id })).class;
   const a = await S.createSchoolAccount(u, school.id, { rosterName: 'Ana Lee' }); await S.addToClass(u, c.id, a.user.id);
   await page.goto(`${BASE}/build/new?for=class&class=${c.id}`);

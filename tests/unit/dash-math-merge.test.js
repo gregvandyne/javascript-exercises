@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.arcade = true; config.courses = true;   // the arcade games and courses this file tests (both hidden on the site by default)
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -142,11 +142,11 @@ test('every retired type migrates: a layout, the pins, a student screen, same id
   const w = await world(); const T = as(w.T), K = as(w.a1);
   const l = await layout(w, [{ id: 'clock1', type: 'clock' }]);
   const olds = Object.keys(OLD).map((type, i) => ({ id: `old${type}`, type, x: 0, y: i * 3, w: 4, h: 3, s: { state: OLD[type] } }));
-  await qa.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify(olds), l.id);
-  await qa.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
+  await q.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify(olds), l.id);
+  await q.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
     JSON.stringify([{ id: 'myAngle', type: 'angle', x: 0, y: 0, w: 5, h: 5, s: { state: OLD.angle } }, { id: 'myGraph', type: 'graph', x: 6, y: 0, w: 5, h: 6, s: { state: OLD.graph } }]), '{}', JSON.stringify({ kind: 'color', id: 'sky' }), Date.now());
   // A pin of an old tool can't be made (tools are never pinned), but a stored one would still read (read like a layout).
-  await qa.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify([{ id: 'pinTimes', type: 'times', x: 0, y: 0, w: 6, h: 8, s: { state: OLD.times } }]), w.A.id);
+  await q.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify([{ id: 'pinTimes', type: 'times', x: 0, y: 0, w: 6, h: 8, s: { state: OLD.times } }]), w.A.id);
 
   const read = (await D.layoutsOf(w.A.id, w.T.id))[0].widgets;
   assert.equal(read.length, olds.length, 'none is dropped');
@@ -173,7 +173,7 @@ test('every retired type migrates: a layout, the pins, a student screen, same id
   for (const page of [tPage, sPage]) for (const old of Object.keys(MAP)) assert.doesNotMatch(page, new RegExp(`"type":"${old}"`), old);
   // Saved as the browser now has it: stored as the new types; a student's own screen too.
   await layout(w, read);
-  const stored = JSON.parse((await qa.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets);
+  const stored = JSON.parse((await q.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets);
   assert.deepEqual(stored.map(x => [x.id, x.type, x.s.state.tab]), read.map(x => [x.id, x.type, x.s.state.tab]));
   const saved = (await K(`/api/dash/${w.A.id}/me`, POST({ widgets: me.widgets }))).json.state;
   assert.deepEqual(saved.widgets.map(x => [x.type, x.s.state.tab]), [['geoboard', 'angle'], ['chance', 'graph']]);
@@ -223,7 +223,7 @@ test('sent copies: an old push opens as the mode; a new one carries the whole to
   await layout(w, [{ id: 'pv', type: 'placeval', s: { state: { v: 42, tab: 'base10', base10: { h: 2, t: 0, o: 5 } } } }]);
   // Pushed before the change (dash_pushes.data with an old type): opens for students as that mode.
   for (const [i, old] of Object.keys(OLD).entries()) {
-    await qa.run('INSERT INTO dash_pushes(id, class_id, day, kind, ref, title, by_id, created_at, data) VALUES (?,?,?,?,?,?,?,?,?)', `oldpush${i}`, w.A.id, await D.dayOf(w.A), 'tool', `old${old}`, old, w.T.id, Date.now() - 1000 + i, JSON.stringify({ type: old, state: OLD[old] }));
+    await q.run('INSERT INTO dash_pushes(id, class_id, day, kind, ref, title, by_id, created_at, data) VALUES (?,?,?,?,?,?,?,?,?)', `oldpush${i}`, w.A.id, await D.dayOf(w.A), 'tool', `old${old}`, old, w.T.id, Date.now() - 1000 + i, JSON.stringify({ type: old, state: OLD[old] }));
   }
   const live = (await K(`/api/dash/${w.A.id}/live`)).json;
   for (const [i, old] of Object.keys(OLD).entries()) {
@@ -231,7 +231,7 @@ test('sent copies: an old push opens as the mode; a new one carries the whole to
     assert.ok(p, old); assert.equal(p.href, `#tool-oldpush${i}`);
     assert.deepEqual([p.tool.type, p.tool.state.tab, p.tool.state[old]], [MAP[old], old, OLD[old]], old);
   }
-  assert.equal((await qa.get("SELECT data FROM dash_pushes WHERE id='oldpush0'")).data, JSON.stringify({ type: 'base10', state: OLD.base10 }), 'the stored push is never rewritten');
+  assert.equal((await q.get("SELECT data FROM dash_pushes WHERE id='oldpush0'")).data, JSON.stringify({ type: 'base10', state: OLD.base10 }), 'the stored push is never rewritten');
   // Sent now: the whole state (both modes) as the teacher has it.
   const r = await T(`/api/dash/${w.A.id}/pushes`, POST({ kind: 'tool', ref: 'pv', state: { v: 42, tab: 'base10', base10: { h: 3, t: 1, o: 0 } } }));
   assert.equal(r.status, 200, r.text);
@@ -253,10 +253,10 @@ test('Practice it: each mode resolves its own games; ready-made layouts still ma
   for (const [old, games] of Object.entries({ base10: ['rocket-supply'], times: ['sum-racer'], angle: ['keep-builder'], solids: ['shape-hunt', 'keep-builder'], transform: ['keep-builder'], balance: ['balance-bridge', 'machine-line'], graph: ['data-detective'] })) assert.deepEqual(D.PRACTICE[old], games, old);
   // practiceFor gives one list per mode with a game; the page looks each mode up (ctx.practiceOf) and the wrapper uses it.
   const w = await world();
-  const official = (await qa.get("SELECT * FROM users WHERE username='OombaAcademy'")) || (await createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' }));
+  const official = (await q.get("SELECT * FROM users WHERE username='OombaAcademy'")) || (await createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' }));
   for (const slug of ['rocket-supply', 'sum-racer', 'data-detective']) {
     const g = await games.createGame(official.id, { title: slug, icon: '🎮' }); const v = await games.addVersion(g.id, '<title>G</title><canvas></canvas>');
-    await qa.run("UPDATE games SET slug=?, source='seed', status='published', visibility='public', published_version_id=? WHERE id=?", slug, v.id || v, g.id);
+    await q.run("UPDATE games SET slug=?, source='seed', status='published', visibility='public', published_version_id=? WHERE id=?", slug, v.id || v, g.id);
   }
   const p = await D.practiceFor(w.A);
   assert.deepEqual(['base10', 'times', 'graph', 'placeval'].map(k => (p[k] || []).map(x => x.href)), [['/play/rocket-supply'], ['/play/sum-racer'], ['/play/data-detective'], ['/play/rocket-supply']]);

@@ -4,7 +4,7 @@ process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_R
 process.env.PUBLIC_GAMES = '1';   // public games (off on the site by default: tests/unit/play-topics-private.test.js)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, createGuest, startSession, getUser, verifyPassword } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -73,7 +73,7 @@ test('moving classes keeps history; deleting only empty classes; archive hides f
   await S.addToClass(rivera, a.id, kid.id);
   assert.ok((await S.moveStudent(rivera, a.id, bcls.id, kid.id)).ok);
   assert.equal(await S.classMember(a.id, kid.id), null); assert.ok(await S.classMember(bcls.id, kid.id));
-  assert.equal((await qa.get('SELECT status FROM class_members WHERE class_id=? AND user_id=?', a.id, kid.id)).status, 'left', 'old class keeps the record');
+  assert.equal((await q.get('SELECT status FROM class_members WHERE class_id=? AND user_id=?', a.id, kid.id)).status, 'left', 'old class keeps the record');
   assert.equal((await S.moveStudent(rivera, bcls.id, (await S.createClass(elmTeacher, elm.id, { name: 'Elm' })).class.id, kid.id)).code, 'otherSchool');
   assert.equal((await S.deleteClass(rivera, a.id)).code, 'classHasStudents');
   const empty = (await S.createClass(rivera, oak.id, { name: 'Empty' })).class; assert.ok((await S.deleteClass(rivera, empty.id)).ok);
@@ -115,7 +115,7 @@ test('game-site rules: school accounts befriend classmates only, chat can be off
   assert.equal((await friends.addByCode(a, outsider.friend_code)).ok, false);
   assert.equal((await friends.addByCode(outsider, a.friend_code)).ok, false, 'both directions');
   assert.ok((await friends.addByCode(a, b2.friend_code)).ok); await friends.accept(b2, a.id);
-  await qa.run('UPDATE users SET chat_enabled=1 WHERE id IN (?,?)', a.id, b2.id);
+  await q.run('UPDATE users SET chat_enabled=1 WHERE id IN (?,?)', a.id, b2.id);
   assert.equal(S.settingsOf(await S.getSchool(oak.id)).chat, 'off', 'chat is off until the school switches it on');
   assert.equal((await chat.canChat(a, b2)).code, 'school_off_me');
   await S.updateSchool(head, oak.id, { settings: { chat: 'classmates' } });
@@ -136,7 +136,7 @@ test('game-site rules: school accounts befriend classmates only, chat can be off
   await S.updateSchool(head, oak.id, { settings: { publishing: 'public' } });
   assert.ok((await S.sharingOptions(a)).includes('public'));
   // photos
-  await qa.run('UPDATE users SET photo_at=1 WHERE id=?', a.id);
+  await q.run('UPDATE users SET photo_at=1 WHERE id=?', a.id);
   assert.ok(await photos.canSeePhoto(b2, await getUser(a.id))); assert.ok(await photos.canSeePhoto(rivera, await getUser(a.id))); assert.equal(await photos.canSeePhoto(outsider, await getUser(a.id)), false);
 });
 
@@ -349,7 +349,7 @@ test('review fixes: teachers cannot take over staff accounts, wording and links,
   assert.equal((await as(later)(`/api/staff-invites/${pine.id}/accept`, { method: 'POST' })).status, 200, 'they accept the invite');
   assert.ok(!(await S.pendingRequests(pc.id)).some(x => x.user_id === later.id), 'no stale card on the Students tab');
   assert.equal((await S.approveRequest(T, lrid, { rosterName: 'x' })).code, 'notFound');
-  await qa.run("UPDATE join_requests SET status='pending' WHERE id=?", lrid);   // even if it were still open
+  await q.run("UPDATE join_requests SET status='pending' WHERE id=?", lrid);   // even if it were still open
   assert.equal((await S.approveRequest(T, lrid, { rosterName: 'x' })).code, 'notFound');
   assert.equal((await S.membership(pine.id, later.id)).role, 'admin'); assert.equal((await S.membership(pine.id, later.id)).roster_name, 'Lee Later');
 
@@ -398,9 +398,9 @@ test('review fixes: teachers cannot take over staff accounts, wording and links,
   const un = (await L.createUnit(T, ec.id, 'Unit one')).unit;
   assert.ok((await L.assign(T, ec.id, les.id, { unitId: un.id })).ok); assert.equal(await L.lessonClassCount(les.id), 1);
   assert.ok((await S.deleteClass(T, ec.id)).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', ec.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_units WHERE class_id=?', ec.id)).n, 0);
-  await qa.run('INSERT INTO class_lessons(id, class_id, lesson_id, position, assigned_at) VALUES (?,?,?,?,?)', 'orphan1', 'gone-class', les.id, 0, Date.now());
+  assert.equal((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', ec.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM class_units WHERE class_id=?', ec.id)).n, 0);
+  await q.run('INSERT INTO class_lessons(id, class_id, lesson_id, position, assigned_at) VALUES (?,?,?,?,?)', 'orphan1', 'gone-class', les.id, 0, Date.now());
   assert.equal(await L.lessonClassCount(les.id), 0);
 
   // Sign-in homes: staff → My classes, school-account students → their classes, the platform admin → Admin, others → home.
@@ -445,6 +445,6 @@ test('welcomes: a class just made on My classes says what to do next; a student\
   const mine = await as(pupil)(`/class/${cid}`);
   assert.match(mine.text, /id="class-welcome"/); assert.match(mine.text, /You&#39;re in Welcome Room! The activities your teacher gives you show up here\.|You're in Welcome Room! The activities your teacher gives you show up here\./);
   assert.doesNotMatch(mine.text.match(/id="class-welcome"[^]*?<\/p>/)[0], /Real Name Kid/);
-  await qa.run('UPDATE class_members SET joined_at=? WHERE class_id=? AND user_id=?', Date.now() - 2 * 864e5, cid, pupil.id);
+  await q.run('UPDATE class_members SET joined_at=? WHERE class_id=? AND user_id=?', Date.now() - 2 * 864e5, cid, pupil.id);
   assert.doesNotMatch((await as(pupil)(`/class/${cid}`)).text, /id="class-welcome"/);
 });

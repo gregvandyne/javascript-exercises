@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -19,11 +19,11 @@ const B = await import('../../scripts/grammar-lab-build.js');
 const { proofCore } = await import('../../server/services/proof-core.js');
 const { tokenize } = await import('../../server/services/grammar-lab-text.js');
 const games = await import('../../server/services/games.js');
-if (!(await qa.get("SELECT 1 FROM games WHERE slug='mistake-hunt'"))) {
+if (!(await q.get("SELECT 1 FROM games WHERE slug='mistake-hunt'"))) {
   const official = (await auth.getUserByName('OombaAcademy')) || (await auth.createUser({ username: 'OombaAcademy', password: 'secret123' }));
   const g = await games.createGame(official.id, { title: 'Mistake Hunt', source: 'seed', slug: 'mistake-hunt' });
   const v = await games.addVersion(g.id, '<!doctype html><title>t</title><p>mh</p>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
 }
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -47,7 +47,7 @@ const post = async (p, u, body) => {
 };
 let n = 0;
 const newKid = async (name = 'g35kid') => await auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '3-5', 1, 1, 0, NULL, 1)", u.id, id);
+const master = async (u, id) => await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '3-5', 1, 1, 0, NULL, 1)", u.id, id);
 const T = id => GL.topic(id);
 const itemOf = (topic, id) => T(topic).items.find(it => it.id === id);
 const API = id => `/api/courses/grammar-lab/topic/${id}`;

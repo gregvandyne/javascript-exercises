@@ -18,7 +18,7 @@ import { someAsync } from '../../server/db/each.js';
 const H = await import('./_companion-actions-harness.js');
 const { config } = await import('../../server/config.js');
 config.companionTools = false;   // Oomba's own makeBoard (COMPANION_TOOLS=0): the chat's draft flow is tests/unit/companion-tools.test.js
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
 const LS = await import('../../server/services/classlive-sessions.js');
@@ -202,7 +202,7 @@ test('3. a class live game ended with nobody in it is in the Live activities his
   const s = LS.hostSession(x.teacher.id);
   assert.match(await html(`/class/${x.A.id}/progress`, x.tc), /A live activity is open now/);
   await LS.endSession(s.id, 'ended');
-  const run = await qa.get('SELECT * FROM live_runs WHERE id=?', s.id);
+  const run = await q.get('SELECT * FROM live_runs WHERE id=?', s.id);
   assert.ok(run, 'the run is kept'); assert.equal(run.class_id, x.A.id); assert.equal(run.players, 0);
   const page = await html(`/class/${x.A.id}/progress`, x.tc);
   assert.doesNotMatch(page, /No live activities with this class yet/);

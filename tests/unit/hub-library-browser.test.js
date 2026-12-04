@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
 const { libraryWorld, builderGame, cookieOf } = await import('../support/my-library-seed.js');
@@ -32,7 +32,7 @@ const w = await libraryWorld({ assign: false });
 const { ana, cls, kid, made } = w;
 Object.assign(config, { homeroom: true, homeroomUsers: [ana.username.toLowerCase()] });
 // two more games, older: five in the section, so See all shows
-for (const [i, title] of ['Comet Count', 'Moon Maze'].entries()) { const g = await builderGame(ana, title); await qa.run('UPDATE games SET updated_at=? WHERE id=?', Date.now() - (20 + i) * 60e3, g.id); }
+for (const [i, title] of ['Comet Count', 'Moon Maze'].entries()) { const g = await builderGame(ana, title); await q.run('UPDATE games SET updated_at=? WHERE id=?', Date.now() - (20 + i) * 60e3, g.id); }
 
 let server, BASE;
 test.before(async () => {
@@ -54,7 +54,7 @@ async function open(opts, { lang = '' } = {}) {
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const sections = (page, root) => page.$$eval(`${root} [data-catalog] > .hr-csec:not([hidden])`, l => l.map(x => x.dataset.csec));
 const shown = (page, root, sec) => page.$$eval(`${root} [data-csec="${sec}"] .hr-cc:not([hidden]) .hr-itemt`, l => l.filter(x => x.offsetParent).map(x => x.textContent.trim()));
-const setOf = async id => await qa.get("SELECT s.options, s.title FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?", id);
+const setOf = async id => await q.get("SELECT s.options, s.title FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?", id);
 
 test('iPhone 13: My library above Lessons and lesson plans, See all, the search filters it, and a tap hands the activity out', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
@@ -132,7 +132,7 @@ test('desktop dark: the panel\'s catalog, the same order; Select hands out the l
   assert.match(await T.page.textContent('.hrm-form'), /Graded as the plan says/);
   await T.page.click('.hrm-form .hr-giveok');
   await T.page.waitForSelector('.toast', { timeout: 10000 });
-  assert.ok(await qa.get('SELECT 1 FROM class_lessons WHERE class_id=? AND lesson_id=? AND removed_at IS NULL', cls.id, made.plan), 'the lesson plan is in the class, as Classroom assigns it');
+  assert.ok(await q.get('SELECT 1 FROM class_lessons WHERE class_id=? AND lesson_id=? AND removed_at IS NULL', cls.id, made.plan), 'the lesson plan is in the class, as Classroom assigns it');
   assert.ok((await HO.boardView(cls)).handouts.some(x => x.title === 'Planet Hop'), 'and the game is on the desks');
   assert.deepEqual(T.errors, []);
   await T.ctx.close();

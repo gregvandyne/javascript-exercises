@@ -21935,3 +21935,17 @@ database's own calls.
   `err(promise, code)` (the photo test would throw before checking), and the two Builder sends of the "two sends at
   once" race test awaited one after the other (they run at once again).
 - No Builder or Oomba chat guidance change.
+
+## Zero-downtime deploys: the sync API removed, `qa`/`txa` renamed `q`/`tx` (4 Dec 2026)
+The last step of PR 2d (docs/plans/zero-downtime-deploys.md, "PR 2d: what moved"). With nothing left calling the sync
+`q`/`tx`, they are removed, and the async API takes their names: `q`, `tx`, `inTx`, and verify-change's `dryRun`.
+- **One API, the same on both drivers.** Nothing reaches the connection synchronously except `migrate()` at import
+  (SQLite-only, replaced for Postgres in PR 4) and SQLite's own statistics, so the Postgres swap is an adapter, not
+  another sweep. `syncWrite` (it stopped a sync write from joining someone else's async transaction) went with the
+  sync API: there is nothing left for it to guard.
+- **A rename by scope, not by text.** Only the database API's names change; a local `qa` (questions and answers) or a
+  `tx` drawing function stays. The diff was checked word by word: every change is one of the four renames or a dropped
+  sync import, plus the hand edits named in the PR.
+- **The codemod is removed** with the calls it rewrote. `scripts/check-awaits.js` checks `q`/`tx`, and
+  `scripts/check-promise-uses.js` stays (jscodeshift stays as its parser).
+- Behaviour is unchanged on SQLite: the same SQL on the same connection.

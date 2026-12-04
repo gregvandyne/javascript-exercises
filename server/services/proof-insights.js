@@ -10,7 +10,7 @@
 //     AI is off, resting or failed, or nobody asked yet). No rankings of students anywhere.
 //   - On demand ("Ask Oomba"), cached per assigned lesson and step (proof_insights) until a new hand-in arrives (hand-ins
 //     are final, so the number handed in is the cache's key) or the teacher reads the page in another language.
-import { now, audit, qa } from '../db.js';
+import { now, audit, q } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
@@ -40,7 +40,7 @@ async function stepFor(u, clId, stepId) {
 /** The class's students' rows for the step (the current roster only). */
 async function rowsOf(cl, step) {
   const ids = new Set((await S.roster(cl.class_id)).filter(p => p.role === 'student').map(p => p.id));
-  return { rows: (await qa.all('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=?', cl.id, step.id)).filter(r => ids.has(r.user_id)), students: ids.size };
+  return { rows: (await q.all('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=?', cl.id, step.id)).filter(r => ids.has(r.user_id)), students: ids.size };
 }
 
 /**
@@ -97,7 +97,7 @@ export function readAnswer(raw) {
 
 /** The cached read, when there is one: { read, tips, handed, lang, at }. */
 const cached = async (cl, step) => {
-  const r = await qa.get('SELECT * FROM proof_insights WHERE class_lesson_id=? AND step_id=?', cl.id, step.id);
+  const r = await q.get('SELECT * FROM proof_insights WHERE class_lesson_id=? AND step_id=?', cl.id, step.id);
   if (!r) return null;
   try { const b = JSON.parse(r.body); return { read: String(b.read || ''), tips: Array.isArray(b.tips) ? b.tips.map(String) : [], handed: r.handed, lang: r.lang, at: r.created_at }; } catch { return null; }
 };
@@ -133,7 +133,7 @@ export async function ask(u, clId, stepId, { lang = 'en' } = {}) {
     if (res && res.usage) await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
     const block = ((res && res.content) || []).find(x => x.type === 'text');
     const out = readAnswer(jsonIn(block ? block.text : ''));
-    await qa.run(`INSERT INTO proof_insights(class_lesson_id, step_id, lang, handed, body, created_at) VALUES (?,?,?,?,?,?)
+    await q.run(`INSERT INTO proof_insights(class_lesson_id, step_id, lang, handed, body, created_at) VALUES (?,?,?,?,?,?)
       ON CONFLICT(class_lesson_id, step_id) DO UPDATE SET lang=excluded.lang, handed=excluded.handed, body=excluded.body, created_at=excluded.created_at`,
     s.cl.id, s.step.id, lang, f.handed, JSON.stringify(out), now());
     await audit(u.id, 'proof.insight', s.cl.class_id, { step: s.step.id, handed: f.handed });

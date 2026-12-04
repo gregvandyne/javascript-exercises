@@ -14,7 +14,7 @@ process.env.STRIPE_WEBHOOK_SECRET = SECRET;
 process.env.STRIPE_API_BASE = fake.url;
 const { config, STRIPE_API_VERSION } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const B = await import('../../server/services/billing.js');
 const S = await import('../../server/services/stripe.js');
 
@@ -23,16 +23,16 @@ const families = new Set();
 B.registerOwnerKind('family', id => families.has(id));   // grown-up families arrive in chunk 3
 let n = 0;
 const family = () => { const id = `fam${++n}`; families.add(id); return id; };
-const school = async () => { const id = `sch${++n}`; await qa.run('INSERT INTO schools(id, name, slug, created_at) VALUES (?,?,?,?)', id, `School ${id}`, `school-${id}`, Date.now()); return id; };
+const school = async () => { const id = `sch${++n}`; await q.run('INSERT INTO schools(id, name, slug, created_at) VALUES (?,?,?,?)', id, `School ${id}`, `school-${id}`, Date.now()); return id; };
 /** A family whose Stripe Customer we know (as Checkout will record it), with a subscription at the fake. */
 async function familySub(opts = {}) {
   const fam = family(); const cus = fake.customer().id;
   await B.linkCustomer(cus, 'family', fam);
   return { fam, cus, sub: fake.subscription({ customer: cus, ...opts }) };
 }
-const row = async id => await qa.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', id);
-const evRow = async id => await qa.get('SELECT * FROM billing_events WHERE event_id=?', id);
-const audits = async (action, target) => await qa.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
+const row = async id => await q.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', id);
+const evRow = async id => await q.get('SELECT * FROM billing_events WHERE event_id=?', id);
+const audits = async (action, target) => await q.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
 const deliver = (type, id, opts) => { const ev = fake.event(type, id, opts); return fake.deliver(ev, opts).then(r => ({ ...r, ev })); };
 /** The JSON log lines written while fn runs. */
 async function logsOf(fn) {
@@ -139,7 +139,7 @@ test('replays: the same event twice is one row and one audit entry; a racing dup
   assert.equal((await fake.deliver(ev)).status, 200);
   const [a, b] = await Promise.all([fake.deliver(ev), fake.deliver(ev)]);
   assert.equal(a.status, 200); assert.equal(b.status, 200);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM billing_events WHERE event_id=?', ev.id)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM billing_events WHERE event_id=?', ev.id)).n, 1);
   assert.equal((await audits('billing.subscription.active', `family:${fam}`)).length, 1);
   // Two different events racing for one subscription: both recorded, one row.
   const e1 = fake.event('invoice.paid', fake.st.subscriptions.get(sub.id).latest_invoice);
@@ -147,7 +147,7 @@ test('replays: the same event twice is one row and one audit entry; a racing dup
   const rs = await Promise.all([fake.deliver(e1), fake.deliver(e2)]);
   assert.deepEqual(rs.map(r => r.status), [200, 200]);
   assert.equal((await evRow(e1.id)).result, 'ok'); assert.equal((await evRow(e2.id)).result, 'ok');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM billing_subscriptions WHERE owner_id=?', fam)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM billing_subscriptions WHERE owner_id=?', fam)).n, 1);
 });
 
 test('a failed Stripe read answers 500 and records nothing; Stripe\'s redelivery then syncs', async () => {
@@ -301,7 +301,7 @@ test('mode filter: a live event under a test key is dropped; live rows never cou
   assert.equal(await row(sub.id), undefined);
   // A live row (as if left from another key) doesn't entitle under the test key.
   const fam2 = family();
-  await qa.run(`INSERT INTO billing_subscriptions(stripe_subscription_id, stripe_customer_id, owner_kind, owner_id, plan, status, livemode, created_at, updated_at)
+  await q.run(`INSERT INTO billing_subscriptions(stripe_subscription_id, stripe_customer_id, owner_kind, owner_id, plan, status, livemode, created_at, updated_at)
     VALUES ('sub_live_row', 'cus_live', 'family', ?, 'family', 'active', 1, 0, 0)`, fam2);
   assert.equal((await B.ownerPlan('family', fam2)).entitled, false);
   await B.syncSubscription(sub.id);
@@ -317,7 +317,7 @@ test('mode filter: a live event under a test key is dropped; live rows never cou
   // Reconcile only re-fetches current-mode rows (the live row would 404 at the fake).
   const res = await B.reconcile();
   assert.equal(res.errors, 0);
-  assert.equal((await qa.get("SELECT orphaned_at FROM billing_subscriptions WHERE stripe_subscription_id='sub_live_row'")).orphaned_at, null);
+  assert.equal((await q.get("SELECT orphaned_at FROM billing_subscriptions WHERE stripe_subscription_id='sub_live_row'")).orphaned_at, null);
 });
 
 test('owners: found from the Customer id first; metadata only as a checked fallback; otherwise "unlinked" (200)', async () => {
@@ -374,12 +374,12 @@ test('Checkout: an unpaid (delayed) completion grants nothing until the payment 
   const fam = family(); const cus = fake.customer().id; await B.linkCustomer(cus, 'family', fam);
   const sub = fake.subscription({ customer: cus, invoice: 'open' });
   const sess = fake.session({ customer: cus, subscription: sub.id, paymentStatus: 'unpaid', metadata: { owner_kind: 'family', owner_id: fam }, clientReferenceId: fam });
-  await qa.run('INSERT INTO billing_checkouts(owner_kind, owner_id, livemode, session_id, created_at) VALUES (?,?,0,?,?)', 'family', fam, sess.id, Date.now());
+  await q.run('INSERT INTO billing_checkouts(owner_kind, owner_id, livemode, session_id, created_at) VALUES (?,?,0,?,?)', 'family', fam, sess.id, Date.now());
   const r = await deliver('checkout.session.completed', sess.id);
   assert.equal(r.status, 200);
   assert.equal((await row(sub.id)).payment_pending, 1);
   assert.equal((await B.ownerPlan('family', fam)).entitled, false, 'ACH not arrived: no plan yet');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM billing_checkouts WHERE session_id=?', sess.id)).n, 0, 'the open session is cleared');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM billing_checkouts WHERE session_id=?', sess.id)).n, 0, 'the open session is cleared');
   // The money arrives: the session is paid and its invoice too. The late "completed" (unpaid copy) changes nothing.
   const lateCompleted = fake.event('checkout.session.completed', sess.id);
   sess.payment_status = 'paid'; fake.payInvoice(fake.st.subscriptions.get(sub.id).latest_invoice);
@@ -406,10 +406,10 @@ test('Checkout: an unpaid (delayed) completion grants nothing until the payment 
 test('Checkout: an expired session frees the owner to start again; other events and types are ignored with 200', async () => {
   const fam = family();
   const sess = fake.session({ status: 'expired', paymentStatus: 'unpaid', metadata: { owner_kind: 'family', owner_id: fam } });
-  await qa.run('INSERT INTO billing_checkouts(owner_kind, owner_id, livemode, session_id, created_at) VALUES (?,?,0,?,?)', 'family', fam, sess.id, Date.now());
+  await q.run('INSERT INTO billing_checkouts(owner_kind, owner_id, livemode, session_id, created_at) VALUES (?,?,0,?,?)', 'family', fam, sess.id, Date.now());
   const r = await deliver('checkout.session.expired', sess.id);
   assert.equal(r.status, 200); assert.equal((await evRow(r.ev.id)).result, 'ok');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM billing_checkouts WHERE owner_id=?', fam)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM billing_checkouts WHERE owner_id=?', fam)).n, 0);
   const r2 = await deliver('customer.updated', fake.customer().id);
   assert.equal(r2.status, 200); assert.equal((await evRow(r2.ev.id)).result, 'ignored');
   const r3 = await deliver('checkout.session.completed', fake.session({ mode: 'payment' }).id);
@@ -467,13 +467,13 @@ test('an event of another API version is accepted and warned about once', async 
 
 test('grants entitle until their date unless revoked; never with billing off', async () => {
   const sch = await school(); const t = Date.now();
-  await qa.run("INSERT INTO billing_grants(id, owner_kind, owner_id, plan, seats, until, created_at) VALUES ('g1','school',?,'school',25,?,?)", sch, t + 30 * DAY, t);
+  await q.run("INSERT INTO billing_grants(id, owner_kind, owner_id, plan, seats, until, created_at) VALUES ('g1','school',?,'school',25,?,?)", sch, t + 30 * DAY, t);
   const p = await B.ownerPlan('school', sch);
   assert.equal(p.entitled, true); assert.equal(p.via, 'grant'); assert.equal(p.grant.seats, 25);
   assert.equal((await B.ownerPlan('school', sch, t + 31 * DAY)).entitled, false);
-  await qa.run("UPDATE billing_grants SET revoked_at=? WHERE id='g1'", t);
+  await q.run("UPDATE billing_grants SET revoked_at=? WHERE id='g1'", t);
   assert.equal((await B.ownerPlan('school', sch)).entitled, false);
-  await qa.run("UPDATE billing_grants SET revoked_at=NULL WHERE id='g1'");
+  await q.run("UPDATE billing_grants SET revoked_at=NULL WHERE id='g1'");
   config.stripeApiKey = '';
   try { assert.equal((await B.ownerPlan('school', sch)).entitled, false); } finally { config.stripeApiKey = 'rk_test_fake'; }
 });
@@ -664,7 +664,7 @@ test('reconcile: ended subscriptions (incomplete_expired, canceled after grace) 
 });
 
 test('funnel counts (services/funnel.js): Paid and School plan once per subscription, when its first invoice is paid', async () => {
-  const count = async step => (await qa.get('SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step=?', step)).n;
+  const count = async step => (await q.get('SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step=?', step)).n;
   const paid0 = await count('parent.paid'), plan0 = await count('teacher.plan');
   const { sub } = await familySub();
   await deliver('customer.subscription.created', sub.id);
@@ -695,5 +695,5 @@ test('funnel counts (services/funnel.js): Paid and School plan once per subscrip
   assert.equal(await count('teacher.plan'), plan0 + 2, 'counted when the invoice is paid');
   await B.syncSubscription(isub.id);
   assert.equal(await count('teacher.plan'), plan0 + 2);
-  assert.deepEqual((await qa.all("SELECT name FROM pragma_table_info('funnel_counts')")).map(c => c.name).sort(), ['day', 'n', 'step'], 'no owner ids');
+  assert.deepEqual((await q.all("SELECT name FROM pragma_table_info('funnel_counts')")).map(c => c.name).sort(), ['day', 'n', 'step'], 'no owner ids');
 });

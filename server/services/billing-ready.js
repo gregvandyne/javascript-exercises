@@ -3,7 +3,7 @@
 // shown, not even a prefix of it (a row says "a live restricted key", never the key). Rows that can't be checked by
 // code (the lawyer's sign-off, the Stripe Dashboard's own settings) are in docs/billing-go-live.md.
 import { config } from '../config.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import * as S from './stripe.js';
 import { billingKeyGaps } from '../i18n/billing-keys.js';
 
@@ -23,8 +23,8 @@ function keyKind() {
 }
 
 /** The latest webhook event Stripe signed in live mode (only verified events are ever stored). */
-const lastLiveEvent = async () => await qa.get('SELECT type, result, received_at FROM billing_events WHERE livemode=1 ORDER BY received_at DESC LIMIT 1');
-const lastLiveGoodEvent = async () => await qa.get(`SELECT type, result, received_at FROM billing_events WHERE livemode=1 AND result IN (${[...GOOD_RESULTS].map(() => '?').join(',')}) ORDER BY received_at DESC LIMIT 1`, ...GOOD_RESULTS);
+const lastLiveEvent = async () => await q.get('SELECT type, result, received_at FROM billing_events WHERE livemode=1 ORDER BY received_at DESC LIMIT 1');
+const lastLiveGoodEvent = async () => await q.get(`SELECT type, result, received_at FROM billing_events WHERE livemode=1 AND result IN (${[...GOOD_RESULTS].map(() => '?').join(',')}) ORDER BY received_at DESC LIMIT 1`, ...GOOD_RESULTS);
 
 // The page waits at most this long for Stripe's price list (the cached list answers at once; Check again reads it anew).
 const PRICE_WAIT_MS = 6000;

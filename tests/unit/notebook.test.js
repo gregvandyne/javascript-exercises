@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
@@ -54,7 +54,7 @@ config.homeroom = true; config.homeroomUsers = [rivera, other].map(u => u.userna
 const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 const g = await games.createGame(official.id, { title: 'Fraction Pizza' });
 const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-nb' WHERE id=?", v.id, g.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-nb' WHERE id=?", v.id, g.id);
 const book = async who => (await as(who)('/api/notebook')).json;
 const pageIn = (b, kind = 'own') => b.tabs.find(t => t.kind === kind).pages[0];
 
@@ -109,7 +109,7 @@ test('tabs, autosave and limits: a student\'s own notebook', async () => {
   const s = await as(ava)(`/api/notebook/pages/${pid}`, { body: { body: '<p>Fractions are <mark class="hl-g">parts</mark><script>x()</script></p>' } });
   assert.equal(s.status, 200, s.text);
   assert.equal(s.json.body, '<p>Fractions are <mark class="hl-g">parts</mark></p>');
-  assert.equal((await qa.get('SELECT text FROM notebook_pages WHERE id=?', pid)).text, 'Fractions are parts');
+  assert.equal((await q.get('SELECT text FROM notebook_pages WHERE id=?', pid)).text, 'Fractions are parts');
   assert.equal(pageIn(await book(ava)).body, s.json.body, 'kept across sessions');
   // own tabs: add, rename, delete; a class tab keeps its name and stays
   const add = await as(ava)('/api/notebook/tabs', { body: { action: 'add', name: '  Reading   log ' } });
@@ -124,7 +124,7 @@ test('tabs, autosave and limits: a student\'s own notebook', async () => {
   assert.equal(moved.json.tabs[1].id, rl.id);
   await as(ava)(`/api/notebook/pages/${rl.pages[0].id}`, { body: { body: '<p>Charlotte\'s Web</p>' } });
   assert.equal((await as(ava)('/api/notebook/tabs', { body: { action: 'delete', id: rl.id } })).status, 200);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM notebook_pages WHERE tab_id=?', rl.id)).n, 0, 'its pages go too');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM notebook_pages WHERE tab_id=?', rl.id)).n, 0, 'its pages go too');
   // limits: a page, the whole notebook
   const big = `<p>${'a'.repeat(NB.LIMITS.page + 10)}</p>`;
   const r = await as(ava)(`/api/notebook/pages/${pid}`, { body: { body: big } });
@@ -159,17 +159,17 @@ test('authorization: only the student writes; their class\'s teacher reads; aide
     assert.equal(w.status, 404, u.username);
   }
   for (const u of [rivera, kim, parent, null]) assert.ok([403, 404, 401].includes((await as(u)(`/api/notebook/pages/${pid}`, { body: { body: '<p>x</p>' } })).status));
-  assert.doesNotMatch((await qa.get('SELECT body FROM notebook_pages WHERE id=?', pid)).body, /hacked|<p>x<\/p>/);
+  assert.doesNotMatch((await q.get('SELECT body FROM notebook_pages WHERE id=?', pid)).body, /hacked|<p>x<\/p>/);
   const avaTab = (await book(ava)).tabs[0];
   assert.equal((await as(ben)('/api/notebook/tabs', { body: { action: 'delete', id: avaTab.id } })).status, 404);
-  assert.ok(await qa.get('SELECT 1 FROM notebook_tabs WHERE id=?', avaTab.id));
+  assert.ok(await q.get('SELECT 1 FROM notebook_tabs WHERE id=?', avaTab.id));
   // her teacher reads this class's tab, read only, from the class's Hub (?class=); it is audited
   const r = await as(rivera)(`/api/notebook/of/${ava.id}?class=${cls.id}`);
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.student.name, 'Ava Stone');
   assert.deepEqual(r.json.tabs.map(t => [t.kind, t.classId]), [['class', cls.id]], 'only this class\'s tab');
   assert.ok(r.json.tabs.some(t => t.pages.some(p => /numerator/.test(p.body))));
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE actor_id=? AND action='notebook.read' AND target=? AND details LIKE ?", rivera.id, ava.id, `%${cls.id}%`));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE actor_id=? AND action='notebook.read' AND target=? AND details LIKE ?", rivera.id, ava.id, `%${cls.id}%`));
   // no class named: nothing
   assert.equal((await as(rivera)(`/api/notebook/of/${ava.id}`)).status, 403);
   // an aide of the class, another teacher, a school admin, the platform admin, a parent, a classmate, signed out: 403
@@ -240,7 +240,7 @@ test('scoping: own class tab only; never own tabs or another class\'s; no Hub ac
   assert.equal((await as(boss)(`/class/${cls.id}/hub`)).status, 200, 'the platform admin opens any class');
   assert.equal((await as(boss)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 403, 'never the notebook');
   // each opening is audited (who, whose, which class), never what it says
-  const a = await qa.all("SELECT details FROM audit_log WHERE action='notebook.read' AND target=?", zoe.id);
+  const a = await q.all("SELECT details FROM audit_log WHERE action='notebook.read' AND target=?", zoe.id);
   assert.ok(a.length >= 3 && a.every(x => !/diary|fractions|other class/.test(x.details)));
 });
 
@@ -248,16 +248,16 @@ test('deleting: the account takes every tab and page; the school takes the class
   const gone = await kidIn(cls, 'Gus Gone');
   const b = await book(gone);
   await as(gone)(`/api/notebook/pages/${pageIn(b).id}`, { body: { body: '<p>mine</p>' } });
-  assert.ok((await qa.get('SELECT COUNT(*) n FROM notebook_pages WHERE user_id=?', gone.id)).n >= 2);
+  assert.ok((await q.get('SELECT COUNT(*) n FROM notebook_pages WHERE user_id=?', gone.id)).n >= 2);
   assert.equal((await deleteAccount(gone.id, boss, { by: 'admin', leaveSchools: true })).ok, true);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM notebook_pages WHERE user_id=?', gone.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=?', gone.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM notebook_pages WHERE user_id=?', gone.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=?', gone.id)).n, 0);
   // a school account merged into the student's own account: the notebook moves with them
   const sa = await kidIn(cls, 'Mo Merge'), own = await createUser({ username: 'NbOwnMo', password: 'secret123' });
   const sb = await book(sa);
   await as(sa)(`/api/notebook/pages/${pageIn(sb).id}`, { body: { body: '<p>kept</p>' } });
   assert.equal((await S.mergeSchoolAccount(rivera, oak.id, sa.id, own.id)).ok, true);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=?', sa.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=?', sa.id)).n, 0);
   const ob = await book(await getUser(own.id));
   assert.ok(ob.tabs.some(t => t.pages.some(p => p.body === '<p>kept</p>')));
   assert.equal(ob.tabs.filter(t => t.classId === cls.id).length, 1, 'one class tab');
@@ -271,9 +271,9 @@ test('deleting: the account takes every tab and page; the school takes the class
   assert.ok(kb.tabs.some(t => t.classId === c2.id));
   assert.ok(SD.BY_CLASS.includes('notebook_tabs') && SD.BY_CLASS.includes('notebook_pages'));
   assert.equal((await SD.deleteSchool(boss, elm.id)).ok, true);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM notebook_tabs WHERE class_id=?', c2.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM notebook_pages WHERE class_id=?', c2.id)).n, 0);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=? AND kind='own'", kid.id)).n, 1, 'their own tab stays');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM notebook_tabs WHERE class_id=?', c2.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM notebook_pages WHERE class_id=?', c2.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=? AND kind='own'", kid.id)).n, 1, 'their own tab stays');
 });
 
 test('no AI reads it: the notebook is in no prompt-building code', async () => {

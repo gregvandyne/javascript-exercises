@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -47,7 +47,7 @@ async function liveGame(
 ) {
   const g = await games.createGame(owner.id, { title, slug, source });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id, g.id);
   return await games.getGame(g.id);
 }
 const robo = await liveGame(official, { title: 'Robo Route', slug: 'robo-route', source: 'seed' });
@@ -166,7 +166,7 @@ test('P4 quiz snapshots keep cat and secs; students never get cat or the answer;
   r = await kid(url, { method: 'POST', body: { i: 0, c: 0 } }); assert.deepEqual(r.json, { ok: true, answer: 0, next: 1, score: null });
   r = await kid(url, { method: 'POST', body: { i: 0, c: 1 } }); assert.equal(r.status, 400); assert.equal(r.json.code, 'answered');
   r = await kid(url, { method: 'POST', body: { i: 1, c: 1 } }); assert.deepEqual(r.json, { ok: false, answer: 0, next: -1, score: 50 });
-  assert.deepEqual(await qa.get('SELECT status, score, label, marks FROM step_progress WHERE step_id=? AND user_id=?', step.id, mia.id), { status: 'done', score: 50, label: 'quiz', marks: '10' });
+  assert.deepEqual(await q.get('SELECT status, score, label, marks FROM step_progress WHERE step_id=? AND user_id=?', step.id, mia.id), { status: 'done', score: 50, label: 'quiz', marks: '10' });
   // QUIZ_STEPS off: the APIs answer 404 and the step is left off the page; LIVE_HOMEWORK is not involved
   assert.equal(config.liveHomework, false);
   config.quizSteps = false;

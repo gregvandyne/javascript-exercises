@@ -15,7 +15,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -54,7 +54,7 @@ await H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up: 3/
 const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 const g = await games.createGame(official.id, { title: 'Fraction Pizza' });
 const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-3a', icon='🍕' WHERE id=?", v.id, g.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-3a', icon='🍕' WHERE id=?", v.id, g.id);
 const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
@@ -186,7 +186,7 @@ test('live class: desk status and cursors on the board, a hand raised and answer
   // ---- Stuck: a desk with no step forward for 3 minutes shows Needs a look (the pulse's clock moved back)
   await HV.clearClass(cls.id);
   const b0 = Date.now() - HV.STUCK_MS - 5000;
-  await qa.run('UPDATE homeroom_rooms SET live_at=? WHERE class_id=?', b0 - 1000, cls.id);   // class started before that
+  await q.run('UPDATE homeroom_rooms SET live_at=? WHERE class_id=?', b0 - 1000, cls.id);   // class started before that
   for (let at = b0; at < Date.now(); at += 10000) { await HV.pulse(dev, cls, { where: 'game', on: ho.classLesson.id, idle: 30 }, at); await HV.liveView(cls, await HO.boardView(cls), at); }
   await fakePulse(dev, { where: 'game', on: ho.classLesson.id, idle: 30 });
   for (const k of [ada, ben, cleo, eli]) await fakePulse(k, { where: 'desk', idle: 4 });

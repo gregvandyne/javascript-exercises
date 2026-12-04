@@ -14,7 +14,7 @@ import path from 'node:path';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -76,7 +76,7 @@ test.before(async () => {
   D.hooks.screenImage = async () => 'allow'; SB.hooks.classify = async () => null;
 });
 test.after(async () => { CO.hooks.create = null; G.hooks.generate = null; D.hooks.screenImage = null; SB.hooks.classify = null; if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
-test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); });
+test.beforeEach(async () => { RL._reset(); await q.run('DELETE FROM made_book_ai_days'); });
 
 const LAPTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 const PHONE = () => ({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
@@ -242,7 +242,7 @@ test('laptop: a book made in the past, changed from another page: a choice card 
     const r = await SB.createBook(u, { source: 'ai', kind: 'cyoa', grade: '2', length: 'short', endings: 2, level: 'growing', pictures: 'own', about: 'a friendly dragon' });
     const row = await SB.ownBook(u, r.id), w = await SB.writeBook(u, row, { text: '' });
     await SB.applyBook(u, r.id, SB.bookOf(row), w.book, {});
-    await qa.run('UPDATE made_books SET title=?, updated_at=? WHERE id=?', title, Date.now() - (ids.length + 3) * 86400e3, r.id);
+    await q.run('UPDATE made_books SET title=?, updated_at=? WHERE id=?', title, Date.now() - (ids.length + 3) * 86400e3, r.id);
     ids.push(r.id);
   }
   const { ctx, page, errors } = await open(u, '/teach?all=1', LAPTOP);

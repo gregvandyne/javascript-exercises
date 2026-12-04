@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -178,12 +178,12 @@ test('connecting a calendar: the class teacher only, the address never leaves th
   // Disconnect: another teacher can't; the class teacher can, and then the widget falls back to its typed schedule.
   assert.equal((await as(w.T2)(`/api/dash/${w.A.id}/feeds/${feed.id}/delete`, POST())).status, 404);
   assert.equal((await as(w.T)(`/api/dash/${w.A.id}/feeds/${feed.id}/delete`, POST())).status, 200);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_feeds WHERE id=?', feed.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_feeds WHERE id=?', feed.id)).n, 0);
   assert.deepEqual((await as(w.T)(`/api/dash/${w.A.id}/live`)).json.agenda.sc, { resting: true });
   // A teacher's account going takes their calendars with it.
   const again = (await conn(w.T, SECRET)).json.feed;
   await D.forgetUser(w.T.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_feeds WHERE id=?', again.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_feeds WHERE id=?', again.id)).n, 0);
 });
 
 test('every new schedule string is in every locale, with no prices or "Pro"', () => {

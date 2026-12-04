@@ -12,7 +12,7 @@ process.env.GOOGLE_OIDC_BASE = fake.url;
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const oidc = await import('../../server/oidc.js');
 
@@ -28,8 +28,8 @@ let n = 0;
 async function connectedUser(email = `kid${++n}@dwes.test`, extra = {}) {
   const u = await createUser({ username: `Gkid${n}${Date.now() % 1000}`.slice(0, 16), password: 'blue-otter-42' });
   const sub = '9100000' + n;
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', sub, u.id, email, 'dwes.test', Date.now());
-  if (extra.managedSchool) await qa.run('UPDATE users SET managed_school=? WHERE id=?', extra.managedSchool, u.id);
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', sub, u.id, email, 'dwes.test', Date.now());
+  if (extra.managedSchool) await q.run('UPDATE users SET managed_school=? WHERE id=?', extra.managedSchool, u.id);
   return { u, sub, email };
 }
 /** The whole round trip: our start → fake Google (auto mode) → our callback. -> the callback's response. */
@@ -102,20 +102,20 @@ test('a connected account signs in and lands on its home (or the page it asked f
   assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
   const me = await (await get('/api/me', session)).json().catch(() => null);
   if (me) assert.equal(me.user?.id ?? me.id, u.id);
-  const row = await qa.get('SELECT * FROM google_identities WHERE sub=?', sub);
+  const row = await q.get('SELECT * FROM google_identities WHERE sub=?', sub);
   assert.ok(row.last_used_at > 0);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='user.google_signin' AND actor_id=?", u.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='user.google_signin' AND actor_id=?", u.id));
   // The same callback again (a replay) is refused.
   const again = await get(r.callback, r.flow);
   assert.match(loc(again), /gerr=expired/);
 });
 
 test('unknown Google accounts are turned away kindly, and nothing is created', async () => {
-  const users = (await qa.get('SELECT COUNT(*) n FROM users')).n;
+  const users = (await q.get('SELECT COUNT(*) n FROM users')).n;
   const r = await signIn({ email: 'stranger@dwes.test', sub: '777000111' });
   assert.equal(loc(r), '/login?gerr=unknown');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, users);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM google_identities WHERE sub='777000111'")).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users')).n, users);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM google_identities WHERE sub='777000111'")).n, 0);
   const page = await (await get(loc(r))).text();
   assert.match(page, /role="alert">We don&#39;t know this Google account yet|role="alert">We don't know this Google account yet/);
 });
@@ -171,17 +171,17 @@ test("Google's keys are cached, and a new key is picked up", async () => {
 
 test("a school account follows its school's Google domains", async () => {
   const sid = 'sch-g1';
-  await qa.run("INSERT INTO schools(id, name, slug, settings, created_at) VALUES (?, 'G School', 'g-school', ?, ?)", sid, JSON.stringify({ googleDomains: [] }), Date.now());
+  await q.run("INSERT INTO schools(id, name, slug, settings, created_at) VALUES (?, 'G School', 'g-school', ?, ?)", sid, JSON.stringify({ googleDomains: [] }), Date.now());
   const { sub, email } = await connectedUser(undefined, { managedSchool: sid });
   assert.match(loc(await signIn({ email, sub, hd: 'dwes.test' })), /gerr=schoolOff/);
-  await qa.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify({ googleDomains: ['dwes.test'] }), sid);
+  await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify({ googleDomains: ['dwes.test'] }), sid);
   assert.equal(loc(await signIn({ email, sub, hd: 'dwes.test' })), '/home');
   assert.match(loc(await signIn({ email, sub, hd: '' })), /gerr=wrongDomain/);
 });
 
 test('a paused account cannot sign in with Google', async () => {
   const { u, sub, email } = await connectedUser();
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', u.id);
+  await q.run('UPDATE users SET banned=1 WHERE id=?', u.id);
   assert.match(loc(await signIn({ email, sub })), /gerr=paused/);
 });
 
@@ -189,7 +189,7 @@ test('signing in as someone else on a shared device ignores the last person\'s p
   const a = await connectedUser(); const b = await connectedUser();
   // a's sign-in ended on this device (the brb_ended note), then b signs in with a next= from a's page.
   const endedCookie = await cookieFor(a.u.id);
-  await qa.run('UPDATE sessions SET expires_at=1 WHERE user_id=?', a.u.id);
+  await q.run('UPDATE sessions SET expires_at=1 WHERE user_id=?', a.u.id);
   const r = await signIn({ email: b.email, sub: b.sub, next: '/lessons/secret', cookie: endedCookie });
   assert.equal(loc(r), '/home', 'their own Home');
 });

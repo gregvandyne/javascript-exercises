@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/game-folders.js');
@@ -33,7 +33,7 @@ const cls = (await S.createClass(ana, school.id, { name: '4b math' })).class;
 const kid = (await S.createSchoolAccount(ana, school.id, { rosterName: 'Kid' })).user; await S.addToClass(ana, cls.id, kid.id);
 const empty = (await S.createClass(ana, school.id, { name: '4c math' })).class;
 const seedGame = async slug => await games.getGameBySlug(slug);
-const pick = (await qa.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug")).map(r => r.slug)
+const pick = (await q.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug")).map(r => r.slug)
   .filter(s => !/-live$|algebra-builder/.test(s));
 const [g1, g2, g3, g4, g5] = await Promise.all(pick.slice(0, 5).map(seedGame));
 const fun = (await F.createFolder(ana, 'Fun Games')).folder; await F.addGame(ana, fun.id, g1.id); await F.addGame(ana, fun.id, g2.id);

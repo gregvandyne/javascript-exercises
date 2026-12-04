@@ -9,7 +9,7 @@ import { Router } from 'express';
 import fs from 'node:fs';
 import { liveOn } from '../services/classlive-sessions.js';
 import { config } from '../config.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { visibleWhere, NOT_COURSE } from '../services/games.js';
 import { OFFICIAL } from '../auth.js';
 import { esc } from '../views/html.js';
@@ -47,7 +47,7 @@ router.get('/robots.txt', (req, res) => {
 const day = ms => new Date(ms).toISOString().slice(0, 10);
 /** Official launch games that anyone may open now, most played first. version_at: when the published page's HTML was
  *  made (a new version only when it changed); content_at: when its words last changed (scripts/import-game.js). */
-export const launchGames = async () => await qa.all(`SELECT g.slug, g.l10n, g.updated_at, g.published_at, g.content_at,
+export const launchGames = async () => await q.all(`SELECT g.slug, g.l10n, g.updated_at, g.published_at, g.content_at,
   (SELECT v.created_at FROM game_versions v WHERE v.id=g.published_version_id) version_at FROM games g JOIN users u ON u.id=g.owner_id
   WHERE ${visibleWhere(null).sql}${NOT_COURSE()} AND g.source='seed' AND u.username=? ORDER BY g.featured DESC, g.plays DESC, g.slug`, ...visibleWhere(null).params, OFFICIAL);
 /** An activity page's real last change, as a time: its published HTML or its words, whichever is later; else when it

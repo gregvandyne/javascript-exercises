@@ -270,8 +270,8 @@ test('teachers: the task list with notes, Preview and Assign (the dialog), and a
   await T.page.setViewportSize(LAPTOP);
   await T.page.click('.mp-assign [type="submit"]');
   await T.page.waitForSelector('.toast, [role="status"]:has-text("assigned")', { timeout: 10000 }).catch(() => {});
-  const { qa } = await import('../../server/db.js');
-  const row = await qa.get("SELECT cl.id, s.items FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='manip' JOIN lesson_steps s ON s.lesson_id=l.id WHERE cl.class_id=? AND cl.removed_at IS NULL ORDER BY cl.assigned_at DESC LIMIT 1", cls.id);
+  const { q } = await import('../../server/db.js');
+  const row = await q.get("SELECT cl.id, s.items FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='manip' JOIN lesson_steps s ON s.lesson_id=l.id WHERE cl.class_id=? AND cl.removed_at IS NULL ORDER BY cl.assigned_at DESC LIMIT 1", cls.id);
   assert.ok(row, 'a class lesson was made');
   assert.equal(JSON.parse(row.items).n, 3); assert.equal(JSON.parse(row.items).tasks.length, 2);
   // the student's lesson page has Start; it opens the set on the Manipulatives page

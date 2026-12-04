@@ -22,7 +22,7 @@
 // a school that no longer exists.
 import * as blob from './blobstore.js';
 import { forgetSchoolLogos } from './brands.js';
-import { audit, qa, txa } from '../db.js';
+import { audit, q, tx } from '../db.js';
 import { getSchool, settingsOf, classDeleted } from './schools.js';
 import { unlinkAll } from './family.js';
 import { currentLivemode } from './stripe.js';
@@ -30,8 +30,8 @@ import { picKey, pdfKey, hubKey } from './dash.js';
 
 const marks = ids => ids.map(() => '?').join(',');
 /** DELETE FROM table WHERE col IN (ids); nothing to do for no ids. -> rows removed */
-const delIn = async (table, col, ids) => (ids.length ? (await qa.run(`DELETE FROM ${table} WHERE ${col} IN (${marks(ids)})`, ...ids)).changes : 0);
-const countIn = async (table, col, ids) => (ids.length ? (await qa.get(`SELECT COUNT(*) n FROM ${table} WHERE ${col} IN (${marks(ids)})`, ...ids)).n : 0);
+const delIn = async (table, col, ids) => (ids.length ? (await q.run(`DELETE FROM ${table} WHERE ${col} IN (${marks(ids)})`, ...ids)).changes : 0);
+const countIn = async (table, col, ids) => (ids.length ? (await q.get(`SELECT COUNT(*) n FROM ${table} WHERE ${col} IN (${marks(ids)})`, ...ids)).n : 0);
 
 // Every table with a school_id, class_id or class_lesson_id column is in exactly one of these lists
 // (tests/unit/admin-delete.test.js checks it against the schema, so a new table can't be forgotten).
@@ -57,17 +57,17 @@ export const KEPT = {
 /** Stripe subscriptions of an owner that will still charge: live mode always, test mode when the site runs on a test
  *  key; not ended (canceled, incomplete_expired), not orphaned, not already set to end at the period's end. */
 export async function stillBilling(kind, id) {
-  return await qa.all(`SELECT stripe_subscription_id, plan, status, livemode, current_period_end FROM billing_subscriptions
+  return await q.all(`SELECT stripe_subscription_id, plan, status, livemode, current_period_end FROM billing_subscriptions
     WHERE owner_kind=? AND owner_id=? AND (livemode=1 OR livemode=?) AND orphaned_at IS NULL AND cancel_at_period_end=0
       AND status NOT IN ('canceled', 'incomplete_expired')`, kind, String(id), currentLivemode());
 }
 
 async function idsOf(schoolId) {
-  const classIds = (await qa.all('SELECT id FROM classrooms WHERE school_id=?', schoolId)).map(r => r.id);
-  const classLessonIds = classIds.length ? (await qa.all(`SELECT id FROM class_lessons WHERE class_id IN (${marks(classIds)})`, ...classIds)).map(r => r.id) : [];
-  const lessonIds = (await qa.all('SELECT id FROM lessons WHERE school_id=?', schoolId)).map(r => r.id);
-  const pictureIds = classIds.length ? (await qa.all(`SELECT id FROM dash_pictures WHERE class_id IN (${marks(classIds)})`, ...classIds)).map(r => r.id) : [];
-  const schoolAccounts = (await qa.all('SELECT id FROM users WHERE managed_school=?', schoolId)).map(r => r.id);
+  const classIds = (await q.all('SELECT id FROM classrooms WHERE school_id=?', schoolId)).map(r => r.id);
+  const classLessonIds = classIds.length ? (await q.all(`SELECT id FROM class_lessons WHERE class_id IN (${marks(classIds)})`, ...classIds)).map(r => r.id) : [];
+  const lessonIds = (await q.all('SELECT id FROM lessons WHERE school_id=?', schoolId)).map(r => r.id);
+  const pictureIds = classIds.length ? (await q.all(`SELECT id FROM dash_pictures WHERE class_id IN (${marks(classIds)})`, ...classIds)).map(r => r.id) : [];
+  const schoolAccounts = (await q.all('SELECT id FROM users WHERE managed_school=?', schoolId)).map(r => r.id);
   return { classIds, classLessonIds, lessonIds, pictureIds, schoolAccounts };
 }
 
@@ -75,12 +75,12 @@ async function idsOf(schoolId) {
 export async function schoolDeletePlan(schoolId) {
   const school = await getSchool(schoolId); if (!school) return null;
   const ids = await idsOf(school.id), s = school.id;
-  const n = async (sql, ...a) => (await qa.get(sql, ...a)).n;
+  const n = async (sql, ...a) => (await q.get(sql, ...a)).n;
   const domains = settingsOf(school).googleDomains;
   return {
     school,
     domains: Array.isArray(domains) ? domains : [],
-    classes: await qa.all('SELECT id, name, archived_at FROM classrooms WHERE school_id=? ORDER BY name COLLATE NOCASE', s),
+    classes: await q.all('SELECT id, name, archived_at FROM classrooms WHERE school_id=? ORDER BY name COLLATE NOCASE', s),
     counts: {
       staff: await n("SELECT COUNT(*) n FROM school_members WHERE school_id=? AND role!='student' AND status='active'", s),
       students: await n("SELECT COUNT(*) n FROM school_members WHERE school_id=? AND role='student' AND status='active'", s),
@@ -115,33 +115,33 @@ export async function deleteSchool(by, schoolId) {
   const s = school.id;
   const { classIds, classLessonIds, lessonIds, pictureIds, schoolAccounts } = await idsOf(s);
   const counts = {};
-  await txa(async () => {
+  await tx(async () => {
     // Rows hanging off the classes' assigned lessons, dashboards and live runs first (they are found through them).
     for (const tbl of BY_CLASS_LESSON) counts[tbl] = await delIn(tbl, 'class_lesson_id', classLessonIds);
-    const pushIds = classIds.length ? (await qa.all(`SELECT id FROM dash_pushes WHERE class_id IN (${marks(classIds)})`, ...classIds)).map(r => r.id) : [];
-    const checkIds = classIds.length ? (await qa.all(`SELECT id FROM dash_checks WHERE class_id IN (${marks(classIds)})`, ...classIds)).map(r => r.id) : [];
-    const runIds = classIds.length ? (await qa.all(`SELECT id FROM live_runs WHERE class_id IN (${marks(classIds)})`, ...classIds)).map(r => r.id) : [];
+    const pushIds = classIds.length ? (await q.all(`SELECT id FROM dash_pushes WHERE class_id IN (${marks(classIds)})`, ...classIds)).map(r => r.id) : [];
+    const checkIds = classIds.length ? (await q.all(`SELECT id FROM dash_checks WHERE class_id IN (${marks(classIds)})`, ...classIds)).map(r => r.id) : [];
+    const runIds = classIds.length ? (await q.all(`SELECT id FROM live_runs WHERE class_id IN (${marks(classIds)})`, ...classIds)).map(r => r.id) : [];
     await delIn('dash_push_hidden', 'push_id', pushIds); await delIn('dash_answers', 'check_id', checkIds);
     await delIn('live_run_scores', 'run_id', runIds); await delIn('live_run_log', 'run_id', runIds);
     for (const tbl of BY_CLASS) counts[tbl] = await delIn(tbl, 'class_id', classIds);
     // The school's lessons: their steps and standards tags; a quiz set made from one keeps its items.
     await delIn('lesson_steps', 'lesson_id', lessonIds); await delIn('lesson_standards', 'lesson_id', lessonIds);
-    if (lessonIds.length) await qa.run(`UPDATE live_sets SET lesson_id=NULL WHERE lesson_id IN (${marks(lessonIds)})`, ...lessonIds);
-    await qa.run('UPDATE live_sets SET school_id=NULL, shared=0 WHERE school_id=?', s);
-    await qa.run('UPDATE game_folders SET school_id=NULL, shared_at=NULL WHERE school_id=?', s);   // a teacher's folder stays theirs, unshared
+    if (lessonIds.length) await q.run(`UPDATE live_sets SET lesson_id=NULL WHERE lesson_id IN (${marks(lessonIds)})`, ...lessonIds);
+    await q.run('UPDATE live_sets SET school_id=NULL, shared=0 WHERE school_id=?', s);
+    await q.run('UPDATE game_folders SET school_id=NULL, shared_at=NULL WHERE school_id=?', s);   // a teacher's folder stays theirs, unshared
     // Accounts the school made: switched off, as when they leave the school (schools.js removeMember).
     for (const id of schoolAccounts) {
-      await qa.run('UPDATE users SET banned=1 WHERE id=?', id); await qa.run('DELETE FROM sessions WHERE user_id=?', id);
+      await q.run('UPDATE users SET banned=1 WHERE id=?', id); await q.run('DELETE FROM sessions WHERE user_id=?', id);
       await unlinkAll(id, by.id, 'school_delete');
-      await qa.run('DELETE FROM google_identities WHERE user_id=?', id);
+      await q.run('DELETE FROM google_identities WHERE user_id=?', id);
     }
-    for (const tbl of BY_SCHOOL) counts[tbl] = (await qa.run(`DELETE FROM ${tbl} WHERE school_id=?`, s)).changes;
-    await qa.run("DELETE FROM billing_grants WHERE owner_kind='school' AND owner_id=?", s);
-    await qa.run("DELETE FROM billing_checkouts WHERE owner_kind='school' AND owner_id=?", s);
-    await qa.run('UPDATE school_requests SET school_id=NULL WHERE school_id=?', s);
+    for (const tbl of BY_SCHOOL) counts[tbl] = (await q.run(`DELETE FROM ${tbl} WHERE school_id=?`, s)).changes;
+    await q.run("DELETE FROM billing_grants WHERE owner_kind='school' AND owner_id=?", s);
+    await q.run("DELETE FROM billing_checkouts WHERE owner_kind='school' AND owner_id=?", s);
+    await q.run('UPDATE school_requests SET school_id=NULL WHERE school_id=?', s);
     for (const c of classIds) await classDeleted(c);   // other modules' per-class rows (schools.js onClassLeave)
-    await qa.run('DELETE FROM classrooms WHERE school_id=?', s);
-    await qa.run('DELETE FROM schools WHERE id=?', s);
+    await q.run('DELETE FROM classrooms WHERE school_id=?', s);
+    await q.run('DELETE FROM schools WHERE id=?', s);
     // Ids and counts only: never the school's name, its domains or anyone's name.
     await audit(by.id, 'school.delete', s, { classes: classIds.length, members: counts.school_members, schoolAccounts: schoolAccounts.length });
   });

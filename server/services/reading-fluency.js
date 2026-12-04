@@ -22,7 +22,7 @@
 // teacher their own passage to edit, with the starter's credits.
 // When the AI is off or resting ("Oomba is resting"), or fails, the reading still gets its numbers from the app's own
 // marks (public/js/reading-fluency-core.js draftMarks), and the page says the annotation and the level are unavailable.
-import { uid, now, audit, qa } from '../db.js';
+import { uid, now, audit, q } from '../db.js';
 import { config } from '../config.js';
 import { anthropic, resting } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
@@ -72,11 +72,11 @@ export async function classesFor(u) {
 }
 
 // ---------------------------------------------------------------- scale
-export const scaleOf = async u => { const r = u ? await qa.get('SELECT scale FROM reading_fluency_prefs WHERE user_id=?', u.id) : null; return r && C.SCALES.includes(r.scale) ? r.scale : C.DEFAULT_SCALE; };
+export const scaleOf = async u => { const r = u ? await q.get('SELECT scale FROM reading_fluency_prefs WHERE user_id=?', u.id) : null; return r && C.SCALES.includes(r.scale) ? r.scale : C.DEFAULT_SCALE; };
 export async function setScale(u, scale) {
   if (!(await fluencyFor(u))) return fail('notFound');
   if (!C.SCALES.includes(scale)) return fail('badScale');
-  await qa.run('INSERT INTO reading_fluency_prefs(user_id, scale, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET scale=excluded.scale, updated_at=excluded.updated_at', u.id, scale, now());
+  await q.run('INSERT INTO reading_fluency_prefs(user_id, scale, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET scale=excluded.scale, updated_at=excluded.updated_at', u.id, scale, now());
   return ok({ scale });
 }
 
@@ -91,12 +91,12 @@ const passageOut = async p => ({
   levels: C.cleanPassageLevels(parse(p.levels, null)),
   createdAt: p.created_at,
   updatedAt: p.updated_at,
-  used: !!(await qa.get('SELECT 1 FROM reading_fluency WHERE passage_id=? LIMIT 1', p.id)),
+  used: !!(await q.get('SELECT 1 FROM reading_fluency WHERE passage_id=? LIMIT 1', p.id)),
   ...(p.credits ? { credits: parse(p.credits, null) } : {})
 });
-export const ownPassage = async (u, id) => (u && typeof id === 'string' ? (await qa.get('SELECT * FROM reading_passages WHERE id=? AND owner_id=? AND archived_at IS NULL', id, u.id)) || null : null);
+export const ownPassage = async (u, id) => (u && typeof id === 'string' ? (await q.get('SELECT * FROM reading_passages WHERE id=? AND owner_id=? AND archived_at IS NULL', id, u.id)) || null : null);
 export const passagesOf = async u => ((await fluencyFor(u)) ? await Promise.all(
-  (await qa.all('SELECT * FROM reading_passages WHERE owner_id=? AND archived_at IS NULL ORDER BY updated_at DESC', u.id)).map(passageOut)
+  (await q.all('SELECT * FROM reading_passages WHERE owner_id=? AND archived_at IS NULL ORDER BY updated_at DESC', u.id)).map(passageOut)
 ) : []);
 
 /** The starter passages, as the page shows them (the same for every teacher the tool lets in). */
@@ -107,9 +107,9 @@ export const startersFor = async u => ((await fluencyFor(u)) ? currentStarters()
 export async function copyStarter(u, id) {
   if (!(await fluencyFor(u))) return fail('notFound');
   const st = starterById(id); if (!st || st.retired) return fail('notFound');
-  if ((await qa.get('SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND archived_at IS NULL', u.id)).n >= LIMITS.passages) return fail('tooMany');
+  if ((await q.get('SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND archived_at IS NULL', u.id)).n >= LIMITS.passages) return fail('tooMany');
   const pid = uid(14), t = now();
-  await qa.run('INSERT INTO reading_passages(id, owner_id, title, body, word_count, source, file_name, levels, credits, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+  await q.run('INSERT INTO reading_passages(id, owner_id, title, body, word_count, source, file_name, levels, credits, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
     pid, u.id, st.title.slice(0, LIMITS.title), st.text, C.countWords(st.text), 'starter', '', JSON.stringify(st.levels), JSON.stringify({ ...st.credits, starter: st.id }), t, t);
   await audit(u.id, 'fluency.passage.copy', pid, { starter: st.id });
   return ok({ passage: await passageOut(await ownPassage(u, pid)) });
@@ -136,12 +136,12 @@ function passageInput(b) {
 export async function addPassage(u, body = {}) {
   if (!(await fluencyFor(u))) return fail('notFound');
   const v = passageInput(body); if (!v.ok) return v;
-  if ((await qa.get('SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND archived_at IS NULL', u.id)).n >= LIMITS.passages) return fail('tooMany');
+  if ((await q.get('SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND archived_at IS NULL', u.id)).n >= LIMITS.passages) return fail('tooMany');
   const id = uid(14), t = now();
   // saved as new from a copy of a starter: the book's credit goes with it (its licence asks for it), marked changed
   const from = body.creditsFrom ? await ownPassage(u, String(body.creditsFrom)) : null;
   const credits = from && from.credits ? JSON.stringify({ ...parse(from.credits, {}), adapted: true, ...(tidyText(from.body) !== v.text ? { edited: true } : {}) }) : '';
-  await qa.run('INSERT INTO reading_passages(id, owner_id, title, body, word_count, source, file_name, credits, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+  await q.run('INSERT INTO reading_passages(id, owner_id, title, body, word_count, source, file_name, credits, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
     id, u.id, v.title || v.text.split(/\s+/).slice(0, 6).join(' ').slice(0, LIMITS.title), v.text, v.words, v.source, v.fileName, credits, t, t);
   await audit(u.id, 'fluency.passage.add', id, { words: v.words, source: v.source });
   return ok({ passage: await passageOut(await ownPassage(u, id)) });
@@ -154,9 +154,9 @@ export async function addOombaPassage(u, { title, text, levels } = {}) {
   if (!(await fluencyFor(u))) return fail('notFound');
   const v = passageInput({ title, text }); if (!v.ok) return v;
   const lv = C.cleanPassageLevels(levels); if (!lv) return fail('emptyText');
-  if ((await qa.get('SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND archived_at IS NULL', u.id)).n >= LIMITS.passages) return fail('tooMany');
+  if ((await q.get('SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND archived_at IS NULL', u.id)).n >= LIMITS.passages) return fail('tooMany');
   const id = uid(14), t = now();
-  await qa.run("INSERT INTO reading_passages(id, owner_id, title, body, word_count, source, file_name, levels, created_at, updated_at) VALUES (?,?,?,?,?,'oomba','',?,?,?)",
+  await q.run("INSERT INTO reading_passages(id, owner_id, title, body, word_count, source, file_name, levels, created_at, updated_at) VALUES (?,?,?,?,?,'oomba','',?,?,?)",
     id, u.id, v.title || v.text.split(/\s+/).slice(0, 6).join(' ').slice(0, LIMITS.title), v.text, v.words, JSON.stringify({ ...lv, by: 'text', at: t }), t, t);
   await audit(u.id, 'fluency.passage.oomba', id, { words: v.words });
   return ok({ passage: await passageOut(await ownPassage(u, id)) });
@@ -167,18 +167,18 @@ export async function updatePassage(u, id, body = {}) {
   const p = (await fluencyFor(u)) && (await ownPassage(u, id)); if (!p) return fail('notFound');
   const title = body.title !== undefined ? String(body.title).replace(/\s+/g, ' ').trim().slice(0, LIMITS.title) || p.title : p.title;
   if (body.text !== undefined && tidyText(body.text) !== p.body) {
-    if (await qa.get('SELECT 1 FROM reading_fluency WHERE passage_id=? LIMIT 1', p.id)) return fail('usedText');
+    if (await q.get('SELECT 1 FROM reading_fluency WHERE passage_id=? LIMIT 1', p.id)) return fail('usedText');
     const v = passageInput({ ...body, title, source: p.source, fileName: p.file_name }); if (!v.ok) return v;
     // a copy of a starter keeps its credits, now marked adapted (its licence asks that a change be noted)
     const credits = p.credits ? JSON.stringify({ ...parse(p.credits, {}), adapted: true, edited: true }) : '';
-    await qa.run("UPDATE reading_passages SET title=?, body=?, word_count=?, levels='', credits=?, updated_at=? WHERE id=?", title, v.text, v.words, credits, now(), p.id);
-  } else await qa.run('UPDATE reading_passages SET title=?, updated_at=? WHERE id=?', title, now(), p.id);
+    await q.run("UPDATE reading_passages SET title=?, body=?, word_count=?, levels='', credits=?, updated_at=? WHERE id=?", title, v.text, v.words, credits, now(), p.id);
+  } else await q.run('UPDATE reading_passages SET title=?, updated_at=? WHERE id=?', title, now(), p.id);
   return ok({ passage: await passageOut(await ownPassage(u, p.id)) });
 }
 /** Take a passage off the teacher's list (kept for the readings that used it). */
 export async function removePassage(u, id) {
   const p = (await fluencyFor(u)) && (await ownPassage(u, id)); if (!p) return fail('notFound');
-  await qa.run('UPDATE reading_passages SET archived_at=? WHERE id=?', now(), p.id);
+  await q.run('UPDATE reading_passages SET archived_at=? WHERE id=?', now(), p.id);
   await audit(u.id, 'fluency.passage.remove', p.id);
   return ok();
 }
@@ -218,7 +218,7 @@ export async function estimatePassageLevel(u, id) {
     const block = (res.content || []).find(c => c.type === 'text');
     const levels = C.cleanPassageLevels(JSON.parse(block ? block.text : '{}'));
     if (!levels) return ok({ passage: await passageOut(p), ai: 'failed' });
-    await qa.run('UPDATE reading_passages SET levels=? WHERE id=?', JSON.stringify({ ...levels, at: now() }), p.id);
+    await q.run('UPDATE reading_passages SET levels=? WHERE id=?', JSON.stringify({ ...levels, at: now() }), p.id);
     return ok({ passage: await passageOut(await ownPassage(u, p.id)), ai: 'ok' });
   } catch (e) {
     logAiFail('fluency level ai failed', { passage: p.id }, e, t0);
@@ -323,13 +323,13 @@ export async function saveReading(u, b = {}) {
   if (!attempted) attempted = draft.attempted || p.word_count;
   const id = uid(14), t = now();
   const levels = C.cleanPassageLevels(parse(p.levels, null));
-  await qa.run(`INSERT INTO reading_fluency(id, class_id, student_id, teacher_id, passage_id, starter_id, passage_title, word_count, attempted, seconds, marks, marked_by, ai, ai_note, passage_levels, class_grade, read_at, updated_at)
+  await q.run(`INSERT INTO reading_fluency(id, class_id, student_id, teacher_id, passage_id, starter_id, passage_title, word_count, attempted, seconds, marks, marked_by, ai, ai_note, passage_levels, class_grade, read_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, id, c.id, studentId, u.id, p.id, p.starterId, p.title, p.word_count, attempted, Math.round(secs * 100) / 100, JSON.stringify(marks), markedBy, a.ai,
   aiNote, levels ? JSON.stringify(levels) : '', String(c.grade || ''), t, t);
   await audit(u.id, 'fluency.reading.save', id, { class: c.id, ai: a.ai });
   return ok({ reading: readingOut(await getReading(id), await scaleOf(u)), heard, match: C.passageMatch(transcript.map(w => w.text).join(' '), p.body) });
 }
-export const getReading = async id => (typeof id === 'string' ? (await qa.get('SELECT * FROM reading_fluency WHERE id=?', id)) || null : null);
+export const getReading = async id => (typeof id === 'string' ? (await q.get('SELECT * FROM reading_fluency WHERE id=?', id)) || null : null);
 /** A reading this teacher may see and change (a class they manage, a student still in it). */
 async function ownReading(u, id) {
   const r = await getReading(id); if (!r) return null;
@@ -341,12 +341,12 @@ export async function correctReading(u, id, b = {}) {
   const r = await ownReading(u, id); if (!r) return fail('notFound');
   const marks = b.marks !== undefined ? C.cleanMarks(b.marks, r.word_count) : parse(r.marks, []);
   const attempted = b.attempted !== undefined ? Math.max(1, Math.min(r.word_count, Math.floor(+b.attempted) || r.attempted)) : r.attempted;
-  await qa.run("UPDATE reading_fluency SET marks=?, attempted=?, marked_by='teacher', updated_at=? WHERE id=?", JSON.stringify(marks), attempted, now(), r.id);
+  await q.run("UPDATE reading_fluency SET marks=?, attempted=?, marked_by='teacher', updated_at=? WHERE id=?", JSON.stringify(marks), attempted, now(), r.id);
   return ok({ reading: readingOut(await getReading(r.id), await scaleOf(u)) });
 }
 export async function removeReading(u, id) {
   const r = await ownReading(u, id); if (!r) return fail('notFound');
-  await qa.run('DELETE FROM reading_fluency WHERE id=?', r.id);
+  await q.run('DELETE FROM reading_fluency WHERE id=?', r.id);
   await audit(u.id, 'fluency.reading.remove', r.id, { class: r.class_id });
   return ok();
 }
@@ -354,9 +354,9 @@ export async function removeReading(u, id) {
 export async function refreshLevels(u, id) {
   const r = await ownReading(u, id); if (!r) return fail('notFound');
   const st = r.starter_id ? starterById(r.starter_id) : null;
-  const p = st ? { levels: JSON.stringify(st.levels) } : r.passage_id ? await qa.get('SELECT levels FROM reading_passages WHERE id=?', r.passage_id) : null;
+  const p = st ? { levels: JSON.stringify(st.levels) } : r.passage_id ? await q.get('SELECT levels FROM reading_passages WHERE id=?', r.passage_id) : null;
   const levels = p && C.cleanPassageLevels(parse(p.levels, null));
-  if (levels && !r.passage_levels) await qa.run('UPDATE reading_fluency SET passage_levels=? WHERE id=?', JSON.stringify(levels), r.id);
+  if (levels && !r.passage_levels) await q.run('UPDATE reading_fluency SET passage_levels=? WHERE id=?', JSON.stringify(levels), r.id);
   return ok({ reading: readingOut(await getReading(r.id), await scaleOf(u)) });
 }
 
@@ -366,7 +366,7 @@ export async function historyOf(u, c, studentId, scale) {
     scale = await scaleOf(u);
 
   if (!(await mayClass(u, c)) || !(await isStudentOf(c, studentId))) return null;
-  return (await qa.all('SELECT * FROM reading_fluency WHERE class_id=? AND student_id=? ORDER BY read_at', c.id, studentId)).map(r => readingOut(r, scale));
+  return (await q.all('SELECT * FROM reading_fluency WHERE class_id=? AND student_id=? ORDER BY read_at', c.id, studentId)).map(r => readingOut(r, scale));
 }
 /** The student's level from all their readings (historyOf's list, oldest first), on the scale: C.combinedLevel
  *  (docs/decisions.md "Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)").
@@ -404,10 +404,10 @@ export function chartsHtml(history, t, fmt) {
 // ---------------------------------------------------------------- leaving, deleting, merging
 S.onClassLeave(async ({ classId, userId = null } = {}) => {
   if (!classId) return;
-  if (!userId) await qa.run('DELETE FROM reading_fluency WHERE class_id=?', classId);
-  else await qa.run('DELETE FROM reading_fluency WHERE class_id=? AND student_id=?', classId, userId);
+  if (!userId) await q.run('DELETE FROM reading_fluency WHERE class_id=?', classId);
+  else await q.run('DELETE FROM reading_fluency WHERE class_id=? AND student_id=?', classId, userId);
 });
 S.onAccountMerge(async ({ from, into } = {}) => {
   if (!from || !into) return;
-  await qa.run('UPDATE reading_fluency SET student_id=? WHERE student_id=?', into, from);
+  await q.run('UPDATE reading_fluency SET student_id=? WHERE student_id=?', into, from);
 });

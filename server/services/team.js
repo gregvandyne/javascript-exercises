@@ -19,7 +19,7 @@
 // A child's reply goes through the same filters, pause and rate limits as friends' chat; every team message to a child
 // is in the audit log with its text.
 import crypto from 'node:crypto';
-import { uid, now, audit, setting, qa, txa } from '../db.js';
+import { uid, now, audit, setting, q, tx } from '../db.js';
 import { getUser, getUserByName, createUser, OFFICIAL, accountKind, onFirstSignIn, onSignIn } from '../auth.js';
 import { onStaffJoin } from './schools.js';
 import { onRequestDone } from './school-requests.js';
@@ -54,7 +54,7 @@ export async function isChild(u) {
  *  school student the active admins of their school. Never a banned account. */
 export async function guardiansOf(child) {
   if (!child) return [];
-  const rows = await qa.all(`SELECT f.owner_id AS id FROM families f JOIN family_children fc ON fc.family_id=f.id
+  const rows = await q.all(`SELECT f.owner_id AS id FROM families f JOIN family_children fc ON fc.family_id=f.id
       WHERE fc.child_id=? AND fc.status='linked' AND fc.unlinked_at IS NULL
     UNION SELECT a.user_id AS id FROM school_members s JOIN school_members a ON a.school_id=s.school_id
       WHERE s.user_id=? AND s.status='active' AND s.role='student' AND a.role='admin' AND a.status='active'`, child.id, child.id);
@@ -68,7 +68,7 @@ export const cleanBody = s => String(s ?? '').replace(/\r\n?/g, '\n').split('\n'
 
 const insert = async (from, to, kind, body, sentBy = null, at = now()) => {
   const id = uid(14);
-  await qa.run('INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at, sent_by) VALUES (?,?,?,?,?,?,?,?)', id, from, to, body, kind, 'ok', at, sentBy);
+  await q.run('INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at, sent_by) VALUES (?,?,?,?,?,?,?,?)', id, from, to, body, kind, 'ok', at, sentBy);
   return id;
 };
 const copyTo = async (guardians, child, dir, text, sentBy, { seen = false } = {}) => {
@@ -77,7 +77,7 @@ const copyTo = async (guardians, child, dir, text, sentBy, { seen = false } = {}
     const id = await insert(team.id, g.id, 'copy', JSON.stringify({ child: child.id, name: child.display_name, dir, text }), sentBy);
     // seen: kept in the grown-up's team thread as always, but not counted as new (the automatic welcome: a teacher who
     // makes 25 login cards would otherwise see "9+" on Me, and wonder whether students are writing to them)
-    if (seen) await qa.run('UPDATE chat_messages SET read_at=? WHERE id=?', now(), id);
+    if (seen) await q.run('UPDATE chat_messages SET read_at=? WHERE id=?', now(), id);
   }
 };
 const fail = (code, error) => ({ ok: false, code, error });
@@ -87,7 +87,7 @@ const teamWrote = async (userId, team) => {
   if (team === undefined)
     team = await teamUser();
 
-  return !!(await qa.get('SELECT 1 FROM chat_messages WHERE from_id=? AND to_id=? LIMIT 1', team.id, userId));
+  return !!(await q.get('SELECT 1 FROM chat_messages WHERE from_id=? AND to_id=? LIMIT 1', team.id, userId));
 };
 
 /** May an admin send this person a direct message? -> { ok, child, guardians, code, error } (English: admin pages). */
@@ -110,7 +110,7 @@ export async function sendDirect(admin, user, text) {
   if (body.length > MAX_TEAM_LEN) return fail('long', `Keep it under ${MAX_TEAM_LEN} characters.`);
   const team = await teamUser();
   let id = '';
-  await txa(async () => {
+  await tx(async () => {
     id = await insert(team.id, user.id, 'team', body, admin.id);
     if (c.child) await copyTo(c.guardians, user, 'to', body, admin.id);
   });
@@ -145,10 +145,10 @@ export async function reply(me, { kind = 'text', body = '' } = {}, t = tEn) {
   if (!['text', 'quick'].includes(kind)) return { ok: false, code: 'kind', error: t('chat.errors.kind') };
   const team = await teamUser();
   const at = now();
-  const recent = (await qa.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND created_at>?', me.id, at - RATE_WINDOW)).n;
+  const recent = (await q.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND created_at>?', me.id, at - RATE_WINDOW)).n;
   if (recent >= RATE_MAX) return { ok: false, code: 'rate', error: t('chat.errors.rate') };
   const dayStart = Date.UTC(new Date(at).getUTCFullYear(), new Date(at).getUTCMonth(), new Date(at).getUTCDate());
-  if ((await qa.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND to_id=? AND created_at>=?', me.id, team.id, dayStart)).n >= TEAM_DAILY_REPLIES) return { ok: false, code: 'daily', error: t('chat.errors.daily') };
+  if ((await q.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND to_id=? AND created_at>=?', me.id, team.id, dayStart)).n >= TEAM_DAILY_REPLIES) return { ok: false, code: 'daily', error: t('chat.errors.daily') };
   const child = await isChild(me);
   let text;
   if (kind === 'quick') {
@@ -168,13 +168,13 @@ export async function reply(me, { kind = 'text', body = '' } = {}, t = tEn) {
     if (hasProfanity(text)) return { ok: false, code: 'words', error: t('chat.blocked.words') };
   }
   let id = '';
-  await txa(async () => {
+  await tx(async () => {
     id = await insert(me.id, team.id, kind, text, null, at);
     if (child) await copyTo(await guardiansOf(me), me, 'from', kind === 'quick' ? quickText(text) : text, null);
   });
   if (child) await audit(me.id, 'team.reply.child', me.id, { message: id, text: (kind === 'quick' ? quickText(text) : text).slice(0, 500) });
   await adminAlert('message', { ref: me.id });   // who wrote, never the text (services/admin-alerts.js); never throws
-  return { ok: true, id, message: await qa.get('SELECT * FROM chat_messages WHERE id=?', id) };
+  return { ok: true, id, message: await q.get('SELECT * FROM chat_messages WHERE id=?', id) };
 }
 
 // ---------------------------------------------------------------- the person's side
@@ -182,22 +182,22 @@ export async function reply(me, { kind = 'text', body = '' } = {}, t = tEn) {
 export async function inboxRow(me, t = tEn, present) {
   const team = await teamUser();
   if (!me || me.id === team.id) return null;
-  const last = await qa.get(`SELECT * FROM chat_messages m WHERE ((m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?)) AND m.status='ok' ORDER BY m.created_at DESC, m.id DESC LIMIT 1`, team.id, me.id, me.id, team.id);
+  const last = await q.get(`SELECT * FROM chat_messages m WHERE ((m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?)) AND m.status='ok' ORDER BY m.created_at DESC, m.id DESC LIMIT 1`, team.id, me.id, me.id, team.id);
   if (!last) return null;
-  const unread = (await qa.get("SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND to_id=? AND read_at IS NULL AND status='ok'", team.id, me.id)).n;
+  const unread = (await q.get("SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND to_id=? AND read_at IS NULL AND status='ok'", team.id, me.id)).n;
   const shown = await present(last, me, t);
   const preview = last.from_id === me.id ? t('chat.inbox.you', { text: shown.body }) : shown.body;
   return { id: team.id, username: team.username, displayName: t('team.name'), avatar: team.avatar, color: team.color, photo_at: 0, photo: '', chatOn: true, team: true, last: last.created_at, preview: preview.slice(0, 140), unread };
 }
 /** Unread team messages for this person (the grown-up's Family badge; kids' and staff's count in the chat badge). */
-export const unreadFor = async userId => (await qa.get("SELECT COUNT(*) n FROM chat_messages m JOIN users u ON u.id=m.from_id WHERE m.to_id=? AND m.read_at IS NULL AND m.status='ok' AND u.username=?", userId, OFFICIAL)).n;
+export const unreadFor = async userId => (await q.get("SELECT COUNT(*) n FROM chat_messages m JOIN users u ON u.id=m.from_id WHERE m.to_id=? AND m.read_at IS NULL AND m.status='ok' AND u.username=?", userId, OFFICIAL)).n;
 
 // ---------------------------------------------------------------- the admin's side (English)
 /** Threads for the admin's Team inbox: people the team wrote to directly (or copied), or who wrote to the team.
  *  Announcements and automatic notices alone don't make a thread. Unanswered first, then newest. */
 export async function adminThreads({ limit = 100 } = {}) {
   const team = await teamUser();
-  return await qa.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.account_type, u.banned,
+  return await q.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.account_type, u.banned,
       MAX(m.created_at) AS last,
       SUM(CASE WHEN m.from_id=u.id AND m.read_at IS NULL THEN 1 ELSE 0 END) AS unread
     FROM chat_messages m JOIN users u ON u.id = CASE WHEN m.from_id=? THEN m.to_id ELSE m.from_id END
@@ -207,14 +207,14 @@ export async function adminThreads({ limit = 100 } = {}) {
 /** Every message between the team and one person, oldest first (the admin's thread view). */
 export async function adminThread(user, limit = 200) {
   const team = await teamUser();
-  return await qa.all(`SELECT * FROM (SELECT m.*, a.username AS admin_name FROM chat_messages m LEFT JOIN users a ON a.id=m.sent_by
+  return await q.all(`SELECT * FROM (SELECT m.*, a.username AS admin_name FROM chat_messages m LEFT JOIN users a ON a.id=m.sent_by
       WHERE (m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?) ORDER BY m.created_at DESC, m.id DESC LIMIT ?) ORDER BY created_at ASC, id ASC`,
   team.id, user.id, user.id, team.id, limit);
 }
 /** The admin opened the thread: the person's messages count as read (for every admin: one team inbox). */
-export const markReadByTeam = async user => (await qa.run('UPDATE chat_messages SET read_at=? WHERE from_id=? AND to_id=? AND read_at IS NULL', now(), user.id, (await teamUser()).id)).changes;
+export const markReadByTeam = async user => (await q.run('UPDATE chat_messages SET read_at=? WHERE from_id=? AND to_id=? AND read_at IS NULL', now(), user.id, (await teamUser()).id)).changes;
 /** Team inbox badge: messages to the team nobody opened yet. */
-export const adminUnread = async () => (await qa.get('SELECT COUNT(*) n FROM chat_messages WHERE to_id=? AND read_at IS NULL', (await teamUser()).id)).n;
+export const adminUnread = async () => (await q.get('SELECT COUNT(*) n FROM chat_messages WHERE to_id=? AND read_at IS NULL', (await teamUser()).id)).n;
 
 // ---------------------------------------------------------------- announcements
 /** Who an announcement reaches: real (non-guest), not banned accounts, never the team account or the sender. */
@@ -230,20 +230,20 @@ function audienceSql(audience, schoolId) {
 }
 const recipients = async (audience, schoolId, exceptId) => {
   const a = audienceSql(audience, schoolId);
-  return a ? (await qa.all(`SELECT u.id FROM users u WHERE ${a.sql} AND u.id<>?`, ...a.params, exceptId || '')).map(r => r.id) : null;
+  return a ? (await q.all(`SELECT u.id FROM users u WHERE ${a.sql} AND u.id<>?`, ...a.params, exceptId || '')).map(r => r.id) : null;
 };
 const fingerprint = (audience, schoolId, text) => crypto.createHash('sha256').update(JSON.stringify([audience, schoolId || '', text])).digest('base64url').slice(0, 22);
 /** When the next announcement may go out (0 = now), and how many are left today. */
 export async function announceLimits(at = now()) {
-  const lastRow = await qa.get('SELECT MAX(created_at) t FROM announcements');
-  const day = (await qa.get('SELECT COUNT(*) n FROM announcements WHERE created_at>?', at - 24 * 3600e3)).n;
+  const lastRow = await q.get('SELECT MAX(created_at) t FROM announcements');
+  const day = (await q.get('SELECT COUNT(*) n FROM announcements WHERE created_at>?', at - 24 * 3600e3)).n;
   const nextAt = lastRow && lastRow.t ? lastRow.t + ANNOUNCE_GAP_MS : 0;
   return { nextAt: nextAt > at ? nextAt : 0, leftToday: Math.max(0, ANNOUNCE_DAILY - day) };
 }
 async function checkAnnouncement(admin, { audience, schoolId, text }) {
   if (!admin || admin.role !== 'admin') return fail('admin', 'Admins only.');
   if (!AUDIENCES.includes(audience)) return fail('audience', 'Pick who it is for.');
-  if (audience === 'school' && !(await qa.get('SELECT 1 FROM schools WHERE id=? AND archived_at IS NULL', String(schoolId || '')))) return fail('school', 'Pick a school.');
+  if (audience === 'school' && !(await q.get('SELECT 1 FROM schools WHERE id=? AND archived_at IS NULL', String(schoolId || '')))) return fail('school', 'Pick a school.');
   const body = cleanBody(text);
   if (!body) return fail('empty', 'Write the announcement first.');
   if (body.length > MAX_TEAM_LEN) return fail('long', `Keep it under ${MAX_TEAM_LEN} characters.`);
@@ -266,14 +266,14 @@ export async function sendAnnouncement(admin, input) {
   if (!ids.length) return fail('nobody', 'Nobody is in that group.');
   const team = await teamUser(); const id = uid(12); const at = now();
   const body = JSON.stringify({ id, text: c.body });
-  await txa(async () => {
-    await qa.run('INSERT INTO announcements(id, sent_by, audience, school_id, body, recipients, created_at) VALUES (?,?,?,?,?,?,?)', id, admin.id, input.audience, c.school, c.body, ids.length, at);
+  await tx(async () => {
+    await q.run('INSERT INTO announcements(id, sent_by, audience, school_id, body, recipients, created_at) VALUES (?,?,?,?,?,?,?)', id, admin.id, input.audience, c.school, c.body, ids.length, at);
     for (const to of ids) await insert(team.id, to, 'announce', body, admin.id, at);
   });
   await audit(admin.id, 'admin.announce', id, { audience: input.audience, school: c.school || undefined, recipients: ids.length, text: c.body.slice(0, 500) });
   return { ok: true, id, count: ids.length };
 }
-export const recentAnnouncements = async (limit = 20) => await qa.all(`SELECT a.*, u.username AS admin_name, s.name AS school_name,
+export const recentAnnouncements = async (limit = 20) => await q.all(`SELECT a.*, u.username AS admin_name, s.name AS school_name,
     NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.kind='announce' AND m.status='ok' AND m.body LIKE '{"id":"' || a.id || '"%') AS unsent
     FROM announcements a LEFT JOIN users u ON u.id=a.sent_by LEFT JOIN schools s ON s.id=a.school_id ORDER BY a.created_at DESC LIMIT ?`, limit);
 
@@ -284,16 +284,16 @@ export const recentAnnouncements = async (limit = 20) => await qa.all(`SELECT a.
 export async function unsendDirect(admin, messageId) {
   if (!admin || admin.role !== 'admin') return fail('admin', 'Admins only.');
   const team = await teamUser();
-  const m = await qa.get('SELECT * FROM chat_messages WHERE id=?', String(messageId || ''));
+  const m = await q.get('SELECT * FROM chat_messages WHERE id=?', String(messageId || ''));
   if (!m || m.from_id !== team.id || m.kind !== 'team') return fail('missing', 'No such team message.');
   if (m.status === 'unsent') return { ok: true, id: m.id, copies: 0, already: true };
   let copies = 0;
-  await txa(async () => {
-    await qa.run("UPDATE chat_messages SET status='unsent' WHERE id=?", m.id);
+  await tx(async () => {
+    await q.run("UPDATE chat_messages SET status='unsent' WHERE id=?", m.id);
     // The copies sent with it: same team sender and admin, within a few seconds, about this child, the same words.
-    for (const c of await qa.all("SELECT id, body FROM chat_messages WHERE from_id=? AND kind='copy' AND status='ok' AND created_at BETWEEN ? AND ?", team.id, m.created_at - 5000, m.created_at + 5000)) {
+    for (const c of await q.all("SELECT id, body FROM chat_messages WHERE from_id=? AND kind='copy' AND status='ok' AND created_at BETWEEN ? AND ?", team.id, m.created_at - 5000, m.created_at + 5000)) {
       let b = null; try { b = JSON.parse(c.body); } catch { b = null; }
-      if (b && b.child === m.to_id && b.dir === 'to' && b.text === m.body) { await qa.run("UPDATE chat_messages SET status='unsent' WHERE id=?", c.id); copies++; }
+      if (b && b.child === m.to_id && b.dir === 'to' && b.text === m.body) { await q.run("UPDATE chat_messages SET status='unsent' WHERE id=?", c.id); copies++; }
     }
   });
   await audit(admin.id, 'admin.message.unsend', m.to_id, { message: m.id, copies, text: String(m.body).slice(0, 500) });
@@ -301,9 +301,9 @@ export async function unsendDirect(admin, messageId) {
 }
 export async function unsendAnnouncement(admin, announcementId) {
   if (!admin || admin.role !== 'admin') return fail('admin', 'Admins only.');
-  const a = await qa.get('SELECT * FROM announcements WHERE id=?', String(announcementId || ''));
+  const a = await q.get('SELECT * FROM announcements WHERE id=?', String(announcementId || ''));
   if (!a) return fail('missing', 'No such announcement.');
-  const n = (await qa.run(`UPDATE chat_messages SET status='unsent' WHERE from_id=? AND kind='announce' AND status='ok' AND body LIKE ?`, (await teamUser()).id, `{"id":"${a.id}"%`)).changes;
+  const n = (await q.run(`UPDATE chat_messages SET status='unsent' WHERE from_id=? AND kind='announce' AND status='ok' AND body LIKE ?`, (await teamUser()).id, `{"id":"${a.id}"%`)).changes;
   await audit(admin.id, 'admin.announce.unsend', a.id, { removed: n, text: String(a.body).slice(0, 500) });
   return { ok: true, id: a.id, removed: n };
 }
@@ -446,9 +446,9 @@ export async function saveWelcome(admin, { on, text, audience = 'kid', reset = f
 }
 /** A teacher or school admin of a school now (a platform admin is the team itself and is never welcomed). */
 export const isTeacherNow = async u => !!u && !u.is_guest && u.role !== 'admin'
-  && !!(await qa.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role IN ('teacher','admin')", u.id));
-const welcomeRow = async (userId, audience) => (await qa.get('SELECT * FROM team_welcomes WHERE user_id=? AND audience=?', userId, audience)) || null;
-const setRow = async (userId, audience, state, messageId = null, at = now()) => await qa.run(`INSERT INTO team_welcomes(user_id, audience, state, message_id, at) VALUES (?,?,?,?,?)
+  && !!(await q.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role IN ('teacher','admin')", u.id));
+const welcomeRow = async (userId, audience) => (await q.get('SELECT * FROM team_welcomes WHERE user_id=? AND audience=?', userId, audience)) || null;
+const setRow = async (userId, audience, state, messageId = null, at = now()) => await q.run(`INSERT INTO team_welcomes(user_id, audience, state, message_id, at) VALUES (?,?,?,?,?)
   ON CONFLICT(user_id, audience) DO UPDATE SET state=excluded.state, message_id=COALESCE(excluded.message_id, team_welcomes.message_id), at=excluded.at`, userId, audience, state, messageId, at);
 const isNew = (u, at = now()) => u.created_at > at - WELCOME_DAYS * DAY;
 /** Which welcome an account's first sign-in gets: 'teacher' for school staff (and a grown-up who signed up on a
@@ -476,10 +476,10 @@ export async function sendWelcome(user, audience = 'kid', at = now()) {
   const body = cleanBody(w.text.replace(/\{name\}/g, first)).slice(0, MAX_TEAM_LEN);
   const guardians = a === 'kid' ? await guardiansOf(u) : [];
   let id = '';
-  await txa(async () => {
+  await tx(async () => {
     id = await insert(team.id, u.id, 'team', body, null, at);
     // A school account's welcome isn't a new-message badge either: it pulls a student away from class work.
-    if (a === 'kid' && u.managed_school) await qa.run('UPDATE chat_messages SET read_at=? WHERE id=?', at, id);
+    if (a === 'kid' && u.managed_school) await q.run('UPDATE chat_messages SET read_at=? WHERE id=?', at, id);
     if (guardians.length) await copyTo(guardians, u, 'to', body, null, { seen: true });
     await setRow(u.id, a, 'sent', id, at);
   });
@@ -496,9 +496,9 @@ export async function welcomeTeacher(userOrId, at = now()) {
   if (kid && kid.state === 'wait') await setRow(u.id, 'kid', 'skipped', null, at);
   if (kid && kid.state === 'sent' && kid.message_id) {
     const team = await teamUser();
-    const wrote = await qa.get('SELECT 1 FROM chat_messages WHERE from_id=? AND to_id=? LIMIT 1', u.id, team.id);
-    const copied = await qa.get("SELECT 1 FROM chat_messages WHERE from_id=? AND kind='copy' AND body LIKE ? LIMIT 1", team.id, `{"child":${JSON.stringify(u.id)},%`);
-    if (!wrote && !copied && (await qa.run("UPDATE chat_messages SET status='unsent' WHERE id=? AND status='ok'", kid.message_id)).changes) {
+    const wrote = await q.get('SELECT 1 FROM chat_messages WHERE from_id=? AND to_id=? LIMIT 1', u.id, team.id);
+    const copied = await q.get("SELECT 1 FROM chat_messages WHERE from_id=? AND kind='copy' AND body LIKE ? LIMIT 1", team.id, `{"child":${JSON.stringify(u.id)},%`);
+    if (!wrote && !copied && (await q.run("UPDATE chat_messages SET status='unsent' WHERE id=? AND status='ok'", kid.message_id)).changes) {
       await setRow(u.id, 'kid', 'withdrawn', null, at);
       await audit(null, 'team.welcome.withdraw', u.id, { audience: 'kid', message: kid.message_id, reason: 'became school staff' });
     }

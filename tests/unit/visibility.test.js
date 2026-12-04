@@ -3,7 +3,7 @@ process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_R
 process.env.PUBLIC_GAMES = '1';   // public games (off on the site by default: tests/unit/play-topics-private.test.js)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, createGuest, startSession } = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const friends = await import('../../server/services/friends.js');
@@ -13,7 +13,7 @@ const mk = async (n, role) => await createUser({ username: n, password: 'secret1
 async function mkGame(owner, visibility, status = 'published') {
   const g = await games.createGame(owner.id, { title: `${visibility} game ${Math.random().toString(36).slice(2, 6)}` });
   const v = await games.addVersion(g.id, '<div>hi</div><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run('UPDATE games SET visibility=?, status=?, published_version_id=? WHERE id=?', visibility, status, status === 'published' ? v.id : null, g.id);
+  await q.run('UPDATE games SET visibility=?, status=?, published_version_id=? WHERE id=?', visibility, status, status === 'published' ? v.id : null, g.id);
   return await games.getGame(g.id);
 }
 async function cookieFor(userId) { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, userId); return c; }
@@ -56,13 +56,13 @@ test('public: everyone, but only while published and not hidden', async () => {
   const g = await mkGame(owner, 'public');
   for (const u of [null, stranger, friend, await createGuest()]) assert.equal(await games.canView(u, g), true);
   for (const st of ['draft', 'in_review', 'rejected', 'suspended']) {
-    await qa.run('UPDATE games SET status=? WHERE id=?', st, g.id);
+    await q.run('UPDATE games SET status=? WHERE id=?', st, g.id);
     const gg = await games.getGame(g.id);
     assert.equal(await games.canView(stranger, gg), false, st);
     assert.equal(await games.canView(owner, gg), true, `owner still sees ${st}`);
     assert.equal(await games.canView(admin, gg), true, `admin still sees ${st}`);
   }
-  await qa.run("UPDATE games SET status='published', hidden_reason='reports' WHERE id=?", g.id);
+  await q.run("UPDATE games SET status='published', hidden_reason='reports' WHERE id=?", g.id);
   assert.equal(await games.canView(stranger, await games.getGame(g.id)), false);
   assert.equal(await games.canView(owner, await games.getGame(g.id)), true);
 });
@@ -80,17 +80,17 @@ test('three reports auto-hide a public game (HTTP), admin restore brings it back
   const res = await fetch(`${base}/api/admin/games/${g.id}/restore`, { method: 'POST', headers: { cookie: await cookieFor(admin.id), 'content-type': 'application/json' }, body: '{}' });
   assert.equal(res.status, 200);
   assert.equal(await games.canView(stranger, await games.getGame(g.id)), true);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM reports WHERE game_id=? AND status='open'", g.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM reports WHERE game_id=? AND status='open'", g.id)).n, 0);
 });
 
 test('favorites: ❤️ games show on Home, Me and /favorites, newest first; games that go private or get deleted drop off', async () => {
   const kid = await mk('FavFiona');
   const a = await mkGame(owner, 'public'), b = await mkGame(owner, 'public'), c = await mkGame(owner, 'public');
-  await games.toggleLike(a.id, kid.id); await qa.run('UPDATE likes SET created_at=1 WHERE game_id=? AND user_id=?', a.id, kid.id);
+  await games.toggleLike(a.id, kid.id); await q.run('UPDATE likes SET created_at=1 WHERE game_id=? AND user_id=?', a.id, kid.id);
   await games.toggleLike(b.id, kid.id); await games.toggleLike(c.id, kid.id);
   assert.deepEqual((await games.favorites(kid, kid.id)).map(g => g.id).sort(), [a.id, b.id, c.id].sort());
   assert.equal((await games.favorites(kid, kid.id)).at(-1).id, a.id, 'oldest favorite last');
-  await qa.run("UPDATE games SET visibility='private' WHERE id=?", b.id);
+  await q.run("UPDATE games SET visibility='private' WHERE id=?", b.id);
   await games.deleteGame(c.id);
   assert.deepEqual((await games.favorites(kid, kid.id)).map(g => g.id), [a.id]);
   const cookie = await cookieFor(kid.id);

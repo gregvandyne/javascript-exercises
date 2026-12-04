@@ -22,7 +22,7 @@ import * as games from '../services/games.js';
 import { publish } from '../services/publish.js';
 import * as LD from '../services/lesson-draft.js';
 import * as P from '../services/progress.js';
-import { audit, qa } from '../db.js';
+import { audit, q } from '../db.js';
 import { canHost as liveCanHost } from '../services/classlive-access.js';
 import { liveOn } from '../services/classlive-sessions.js';
 import { HUBS, SUBJECTS, SHELF_INFO } from '../learn.js';
@@ -274,8 +274,8 @@ router.get('/teach/lessons/:id', requireUser, async (req, res) => {
   if (!l || !(edit || (await L.canSeeShared(u, l)))) return await no(req, res);
   // A teacher-made lesson is retired: its games are in the folder made from it (0085_game_folders). An assigned game opens
   // as the game. Ready-made course copies (CS Quest) and live homework still open here.
-  const retired = l.kind === 'lesson' && ((await qa.get('SELECT 1 FROM lessons_retired WHERE lesson_id=? LIMIT 1', l.id)) || (await qa.get('SELECT 1 FROM game_folders WHERE from_lesson=? LIMIT 1', l.id)));
-  if (retired) { const fd = await qa.get('SELECT id FROM game_folders WHERE from_lesson=? AND owner_id=?', l.id, u.id); return res.redirect(302, await libraryHref(u, fd ? `folder=${encodeURIComponent(fd.id)}` : '')); }
+  const retired = l.kind === 'lesson' && ((await q.get('SELECT 1 FROM lessons_retired WHERE lesson_id=? LIMIT 1', l.id)) || (await q.get('SELECT 1 FROM game_folders WHERE from_lesson=? LIMIT 1', l.id)));
+  if (retired) { const fd = await q.get('SELECT id FROM game_folders WHERE from_lesson=? AND owner_id=?', l.id, u.id); return res.redirect(302, await libraryHref(u, fd ? `folder=${encodeURIComponent(fd.id)}` : '')); }
   if (l.kind === 'game') { const s0 = (await L.steps(l.id))[0]; return res.redirect(302, s0 && s0.game_id ? `/build/save?id=${s0.game_id}` : await libraryHref(u)); }
   const school = await S.getSchool(l.school_id);
   const st = await L.steps(l.id);
@@ -625,7 +625,7 @@ export async function assignedPane(req, c, { tools = '' } = {}) {
     )}
       ${tools ? html`<div class="lib-foot">${tools}</div>` : ''}`;
   };
-  return { count, pane, phone }; // db-async: awaited by the game shelf (PROTOCOLS in scripts/db-async-codemod.js)
+  return { count, pane, phone }; // awaited by the game shelf
 }
 /** Student view: open lessons by unit, with how far the student has got in each. */
 export async function studentLessonsPanel(req, c) {

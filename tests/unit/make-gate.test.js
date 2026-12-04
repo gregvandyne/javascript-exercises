@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reset, call, publish, official, teacher, kid, mia, mum, boss, auth, config, games, q, qa } from './_live.js';
+import { reset, call, publish, official, teacher, kid, mia, mum, boss, auth, config, games, q } from './_live.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const LOCAL = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell', '/opt/pw-browsers/chromium'];
@@ -102,7 +102,7 @@ const ITEMS = {
   'atlas-quest': [{ t: 'Western Europe', r: 'eu', q: [['map', 'FR'], ['cap', 'DE'], ['flag', 'IT']], a: [], h: true }],
 };
 test('the server: a student, a child, a guest and a family grown-up may not save a set or read a document in these games; a teacher may', async () => withKey('test-key', async () => {
-  reset(); await qa.run('DELETE FROM game_sets');
+  reset(); await q.run('DELETE FROM game_sets');
   for (const slug of SLUGS) {
     const g = GAME[slug], base = `/api/games/${g.id}/sets`;
     assert.ok(G.SET_GAMES.get(slug)(ITEMS[slug]), `${slug}: the items are good`);
@@ -328,7 +328,7 @@ test('Atlas Quest\'s quiz maker is five steps (375 px): Next says why it waits, 
 }));
 
 test('a student with a class code or a link still plays the teacher\'s crossword and word hunt', { skip, timeout: 240_000 }, async () => {
-  await qa.run('DELETE FROM game_sets');
+  await q.run('DELETE FROM game_sets');
   for (const slug of ['crossword', 'word-hunt']) {
     const g = GAME[slug];
     const r = await call(`/api/games/${g.id}/sets`, { method: 'POST', body: { items: ITEMS[slug] }, user: teacher });

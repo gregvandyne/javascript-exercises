@@ -16,7 +16,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { uid, today, qa, txa } = await import('../../server/db.js');
+const { uid, today, q, tx } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const B = await import('../../server/services/billing.js');
 const C = await import('../../server/services/checkout.js');
@@ -65,7 +65,7 @@ async function school({ students = 2, tester = true } = {}) {
   const admin = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Ms Admin', role: 'admin' })).user;
   const teacher = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Mr Teach', role: 'teacher' })).user;
   await auth.setPassword(teacher.id, PW); await auth.setPassword(admin.id, PW);
-  if (tester) await qa.run('UPDATE users SET billing_tester=1 WHERE id IN (?,?)', teacher.id, admin.id);
+  if (tester) await q.run('UPDATE users SET billing_tester=1 WHERE id IN (?,?)', teacher.id, admin.id);
   const cls = (await SC.createClass(await auth.getUser(teacher.id), s.id, { name: 'Class A' })).class;
   const kids = await Promise.all(
     Array.from({ length: students }, async (_, i) => (await SC.createSchoolAccount(admin, s.id, { rosterName: `Stu ${i}` })).user)
@@ -74,8 +74,8 @@ async function school({ students = 2, tester = true } = {}) {
   return { s: await SC.getSchool(s.id), admin: await auth.getUser(admin.id), teacher: await auth.getUser(teacher.id), kids, cls, who: await signIn(await auth.getUser(teacher.id)), adminWho: await signIn(await auth.getUser(admin.id)) };
 }
 const lastPost = path => fake.requests.filter(r => r.method === 'POST' && r.path === path).at(-1);
-const audits = async (action, target) => await qa.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
-const inbox = async userId => (await qa.all("SELECT m.* FROM chat_messages m WHERE m.to_id=? AND m.kind='notice' ORDER BY m.created_at", userId)).map(m => teamText(m));
+const audits = async (action, target) => await q.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
+const inbox = async userId => (await q.all("SELECT m.* FROM chat_messages m WHERE m.to_id=? AND m.kind='notice' ORDER BY m.created_at", userId)).map(m => teamText(m));
 async function pay(url) {
   const r = await fetch(url, { redirect: 'manual' });
   assert.equal(r.status, 302, await r.text());
@@ -93,7 +93,7 @@ async function trialTeacher(opts = {}) {
 }
 /** One Builder message charged like agent.js does. -> the charge or false */
 async function build(user) {
-  return await txa(async () => {
+  return await tx(async () => {
     const c = await usage.takeTurn(user, today());
     if (!c) return false;
     await turns.create({ gameId: uid(10), userId: user.id, status: 'done', chargedDay: today(), chargedTo: c.source, weight: c.weight });
@@ -159,14 +159,14 @@ test('the teacher trial\'s Checkout: the Teacher price by lookup key, quantity 1
 
 // ---------------------------------------------------------------- the trial's life
 test('trial lifecycle: trialing (full plan) → trial_will_end notice → a card turns it active; without one it is canceled and nothing is lost', async () => {
-  const before = (await qa.get("SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step='teacher.trial'")).n;
+  const before = (await q.get("SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step='teacher.trial'")).n;
   const x = await trialTeacher();
   const plan = await TP.teacherPlan(x.teacher.id);
   assert.equal(plan.entitled, true); assert.equal(plan.via, 'own'); assert.equal(plan.trialing, true);
   const row = plan.subscription;
   assert.equal(row.status, 'trialing'); assert.equal(row.plan, 'teacher'); assert.equal(row.payment_pending, 0, 'no payment was required');
   assert.ok(Math.abs(row.trial_end - (Date.now() + 14 * DAY)) < 60e3);
-  assert.equal((await qa.get("SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step='teacher.trial'")).n, before + 1);
+  assert.equal((await q.get("SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step='teacher.trial'")).n, before + 1);
   assert.equal((await audits('billing.trial.start', `teacher:${x.teacher.id}`)).length, 1);
   // Straight to the Teacher plan card in Settings with a welcome (no Checkout page).
   const teach = decode((await call(x.who, '/me/settings?plan=welcome')).text);
@@ -193,12 +193,12 @@ test('trial lifecycle: trialing (full plan) → trial_will_end notice → a card
   assert.equal(r.status, 200, r.text); assert.match(r.json.redirect, /\/portal\/bps_/);
   assert.match(lastPost('/v1/billing_portal/sessions').params.return_url, /\/me\/settings#teacher-plan$/);
   // The trial ends with a card: active, paid, counted, thanked.
-  const plans0 = (await qa.get("SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step='teacher.plan'")).n;
+  const plans0 = (await q.get("SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step='teacher.plan'")).n;
   assert.equal((await fake.endTrial(x.subId, { card: true })).status, 200);
   const on = await TP.teacherPlan(x.teacher.id);
   assert.equal(on.entitled, true); assert.equal(on.trialing, false); assert.equal(on.subscription.status, 'active');
   assert.equal(on.subscription.latest_amount_paid, 11900);
-  assert.equal((await qa.get("SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step='teacher.plan'")).n, plans0 + 1, 'a converted trial counts as a paid plan');
+  assert.equal((await q.get("SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step='teacher.plan'")).n, plans0 + 1, 'a converted trial counts as a paid plan');
   msgs = await inbox(x.teacher.id);
   assert.match(msgs.at(-1), /Thank you! Your Teacher plan is on for the year/);
   assert.match(decode((await call(x.who, '/me/settings')).text), /Renews on/);
@@ -251,7 +251,7 @@ test('one free trial per teacher, per email and per school, ever (per Stripe mod
   // The school's admins were told the trial ended.
   assert.match((await inbox(z.admin.id)).at(-1), /free trial has ended/);
   // A test-mode trial never blocks a live one: the rows are per mode.
-  assert.equal((await qa.get('SELECT livemode FROM teacher_trials WHERE school_id=? AND owner_kind=?', z.s.id, 'school')).livemode, 0);
+  assert.equal((await q.get('SELECT livemode FROM teacher_trials WHERE school_id=? AND owner_kind=?', z.s.id, 'school')).livemode, 0);
 });
 
 // ---------------------------------------------------------------- /trial
@@ -312,7 +312,7 @@ test('the teacher sign-up: an account, their own classroom (they can make a clas
   const s = (await SC.schoolsOf(u.id))[0];
   assert.equal(s.name, 'Hill Primary'); assert.equal(s.role, 'admin'); assert.equal(s.roster_name, 'Ms Rivera');
   assert.equal(await SC.canCreateClass(u, s.id), true, 'a teacher account that can make a class');
-  assert.equal(await qa.get('SELECT 1 FROM users WHERE id=? AND username LIKE ?', u.id, '%rivera@%'), undefined, 'the email is not kept on the account');
+  assert.equal(await q.get('SELECT 1 FROM users WHERE id=? AND username LIKE ?', u.id, '%rivera@%'), undefined, 'the email is not kept on the account');
   // Signed in by the sign-up (a session cookie came back).
   assert.match(r.cookie, /=/);
   const who = { cookie: r.cookie };
@@ -322,12 +322,12 @@ test('the teacher sign-up: an account, their own classroom (they can make a clas
   const child = await auth.createUser({ username: 'TrialChild1', password: 'secret123' });
   const ask = await call(who, '/api/friends/add', { method: 'POST', body: { code: child.friend_code } });
   assert.equal(ask.status, 403, ask.text); assert.equal(ask.json.code, 'staff');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM friends WHERE user_id=? OR friend_id=?', u.id, u.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM friends WHERE user_id=? OR friend_id=?', u.id, u.id)).n, 0);
   assert.equal((await call(who, '/api/friends')).status, 403);
   assert.doesNotMatch((await call(who, '/friends')).text, /id="mycode"/);
   assert.match(decode((await call(who, '/trial')).text), /isn't open yet/);
   // As a billing tester, the sign-up starts the trial at once (through the API; a school's seat trial goes to /trial).
-  await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
+  await q.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
   // (a second account: the sign-up starts Checkout only for the account it makes)
   config.stripeApiKey = 'rk_test_fake';
   const r2 = await call(null, '/api/trial/signup', { method: 'POST', body: { name: 'Mr Lee', school: 'Lee Academy', email: 'lee@lee.example', username: 'MrLeeAcademy', password: PW, adult: '1', seats: '5' } });
@@ -465,7 +465,7 @@ test('a student in several paid teachers\' classes builds from the first class t
   const stu = x.kids[0];
   // A second teacher at the same school, with their own plan, and a class this student joins later.
   const t2 = (await SC.createSchoolAccount(boss, x.s.id, { rosterName: 'Ms Two', role: 'teacher' })).user;
-  await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', t2.id);
+  await q.run('UPDATE users SET billing_tester=1 WHERE id=?', t2.id);
   const c2 = (await SC.createClass(await auth.getUser(t2.id), x.s.id, { name: 'Class B' })).class;
   await SC.addToClass(x.admin, c2.id, stu.id, 'student');
   const r = await call(await signIn(await auth.getUser(t2.id)), '/api/trial/start', { method: 'POST', body: { email: 't2@school.example', trial: '1' } });

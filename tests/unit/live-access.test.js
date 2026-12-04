@@ -1,5 +1,5 @@
 // Who may host, which games each audience may run, who may join and how names show (services/classlive-access.js).
-import { reset, LS, q, S, games, config, teacher, teacher2, cls, cls2, mia, leo, zed, kid, mum, boss, questRace, publish, liveHtml, official, qa } from './_live.js';
+import { reset, LS, S, games, config, teacher, teacher2, cls, cls2, mia, leo, zed, kid, mum, boss, questRace, publish, liveHtml, official, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const A = await import('../../server/services/classlive-access.js');
@@ -18,7 +18,7 @@ test('audience x game: open rooms run official and public games only; class room
   const fam = await publish(mum, liveHtml(), { visibility: 'family', title: 'Fam' });
   const friends = await publish(kid, liveHtml(), { visibility: 'friends', title: 'Fr' });
   const forClass = await publish(teacher, liveHtml(), { visibility: 'class', title: 'Cl' });
-  await qa.run('INSERT INTO game_classes(game_id, class_id, added_at) VALUES (?,?,?)', forClass.id, cls.id, Date.now());
+  await q.run('INSERT INTO game_classes(game_id, class_id, added_at) VALUES (?,?,?)', forClass.id, cls.id, Date.now());
   const school = await publish(teacher2, liveHtml(), { visibility: 'school', title: 'Sch' });
   assert.equal((await A.hostable(teacher, questRace, 'open')).ok, true, 'official');
   assert.equal(await A.isOfficial(questRace), true); assert.equal(await A.isOfficial(pub), false);
@@ -28,7 +28,7 @@ test('audience x game: open rooms run official and public games only; class room
   assert.equal((await A.hostable(teacher2, forClass, 'class', { classId: cls2.id })).ok, false, 'not shared with that class');
   assert.equal((await A.hostable(teacher, school, 'class', { classId: cls.id })).ok, true, 'a school game in a class of that school');
   assert.equal((await A.hostable(teacher, priv, 'class', { classId: cls.id })).code, 'notShared', "the host's own private game is not for students");
-  await qa.run("UPDATE games SET hidden_reason='reports' WHERE id=?", pub.id);
+  await q.run("UPDATE games SET hidden_reason='reports' WHERE id=?", pub.id);
   assert.equal((await A.hostable(teacher, await games.getGame(pub.id), 'open')).code, 'notPublished', 'a hidden game');
   const draft = await games.createGame(teacher.id, { title: 'Draft' });
   assert.equal((await A.hostable(teacher, await games.getGame(draft.id), 'class', { classId: cls.id })).code, 'notPublished');
@@ -38,7 +38,7 @@ test('every seat must see the game: guests only public ones; a game hidden later
   const pub = await publish(kid, liveHtml(), { visibility: 'public', title: 'Pub2' });
   const s = { gameId: pub.id, official: false };
   assert.equal(await A.seatCanView(s, null), true);
-  await qa.run("UPDATE games SET visibility='friends' WHERE id=?", pub.id);
+  await q.run("UPDATE games SET visibility='friends' WHERE id=?", pub.id);
   assert.equal(await A.seatCanView(s, null), false);
   assert.equal(await A.seatCanView({ gameId: questRace.id, official: true }, null), true);
 });
@@ -57,8 +57,8 @@ test('joining: class rooms need a signed-in active student of that class; open r
   const sFam = { audience: 'family', host: { userId: mum.id } };
   assert.equal((await A.joinCheck(sFam, null)).code, 'signIn');
   assert.equal((await A.joinCheck(sFam, kid)).code, 'notMember');
-  await qa.run("INSERT INTO families(id, owner_id, created_at) VALUES ('fam1', ?, ?)", mum.id, Date.now());
-  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES ('fam1', ?, 'linked', ?, 1)", kid.id, Date.now());
+  await q.run("INSERT INTO families(id, owner_id, created_at) VALUES ('fam1', ?, ?)", mum.id, Date.now());
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES ('fam1', ?, 'linked', ?, 1)", kid.id, Date.now());
   assert.deepEqual(await A.joinCheck(sFam, kid), { ok: true, kind: 'member' });
 });
 

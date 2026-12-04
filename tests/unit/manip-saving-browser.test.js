@@ -13,7 +13,7 @@ const { createUser, startSession, getUser } = await import('../../server/auth.js
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
 const D = await import('../../server/services/manip-drafts.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -65,7 +65,7 @@ test('a board saves itself ("Saved") and comes back after a refresh; Save as tem
   await shot(page, 'save-as-template');
   await page.click('#mp-tpl [type="submit"]');
   await page.waitForFunction(() => /Saved as template/.test(document.getElementById('mp-status')?.textContent || ''));
-  const tpl = await qa.get("SELECT * FROM manip_boards WHERE owner_id=? AND kind='template' AND title='Clock warm-up'", boss.id);
+  const tpl = await q.get("SELECT * FROM manip_boards WHERE owner_id=? AND kind='template' AND title='Clock warm-up'", boss.id);
   assert.ok(tpl);
   // My boards: the template, opened, gives a fresh copy (the address is the tool's, not the template's).
   await page.goto(`${BASE}/manipulatives#`);
@@ -110,7 +110,7 @@ test('after recess: the room ended, the teacher reopens it from My boards, and a
   );
   const s = (await M.createSession(boss, { classId: A.id, tool: 'base-ten-blocks', title: 'Making 10' })).session;
   for (const k of kids) assert.ok((await M.join(k, { id: s.id })).ok);
-  const slot = (await qa.get('SELECT slot FROM manip_work WHERE session_id=? AND user_id=?', s.id, kids[1].id)).slot;
+  const slot = (await q.get('SELECT slot FROM manip_work WHERE session_id=? AND user_id=?', s.id, kids[1].id)).slot;
   assert.ok((await M.saveArea(kids[1], s.id, kids[1].id, { v: 2, pieces: [{ id: 'p1', kind: 'rod', x: 20, y: 20, label: '10', value: 10, color: '#4ECDC4', w: 24, h: 120 }] })).ok);
   await M.end(boss, s.id);
   const t = await open(boss, '');
@@ -127,8 +127,8 @@ test('after recess: the room ended, the teacher reopens it from My boards, and a
   const k = await open(kids[1], `#join/${s.id}`);
   await k.page.waitForSelector('.rm-area.mine.editable');
   assert.equal(await k.page.locator('.rm-area.mine .mp-piece').count(), 1);
-  assert.equal((await qa.get('SELECT slot FROM manip_work WHERE session_id=? AND user_id=?', s.id, kids[1].id)).slot, slot, 'the same square');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id)).n, 2, 'no new square');
+  assert.equal((await q.get('SELECT slot FROM manip_work WHERE session_id=? AND user_id=?', s.id, kids[1].id)).slot, slot, 'the same square');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id)).n, 2, 'no new square');
   assert.deepEqual([...t.errors, ...k.errors], []);
   await t.ctx.close(); await k.ctx.close();
   await M.end(boss, s.id);

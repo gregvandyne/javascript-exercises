@@ -354,7 +354,7 @@ async function main() {
   const { config } = await import('../server/config.js');
   config.anthropicKey = '';
   config.companion = false;   // Oomba's round chat button sits over the board's right edge at 1280 x 720
-  const { q, qa } = await import('../server/db.js');
+  const { q } = await import('../server/db.js');
   const { createUser, getUser, startSession } = await import('../server/auth.js');
   const S = await import('../server/services/schools.js');
   const { TOOL_SLUGS } = await import('../public/js/manip-data.js');
@@ -369,7 +369,7 @@ async function main() {
   const boss = await createUser({ username: 'TutorialBoss', password: 'tutorial-secret-1', role: 'admin' });
   const school = (await S.createSchool(boss, { name: 'Maple Grove Demo School' })).school;
   const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Rivera', role: 'teacher' })).user.id);
-  await qa.run("UPDATE users SET display_name='Ms. Rivera', avatar='🦦', color='#1F9D63' WHERE id=?", T.id);
+  await q.run("UPDATE users SET display_name='Ms. Rivera', avatar='🦦', color='#1F9D63' WHERE id=?", T.id);
   config.manipulativesUsers.push(String(T.username).toLowerCase());
 
   const { createApp } = await import('../server/app.js');

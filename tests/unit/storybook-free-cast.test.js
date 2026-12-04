@@ -14,7 +14,7 @@
 import './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { call, teacher, teacher2, mia, q, RL, config, qa } from './_live.js';
+import { call, teacher, teacher2, mia, RL, config, q } from './_live.js';
 import * as SB from '../../server/services/storybook.js';
 import * as C from '../../server/services/oomba-chat.js';
 import * as D from '../../server/services/storybook-draw.js';
@@ -35,8 +35,8 @@ const BOOK = cast => ({ title: 'Tomas and Coco Help Out', kind: 'linear', cast, 
 let fake, calls;
 const writer = fn => { calls = []; SB.hooks.create = async params => { calls.push(params); return answer(fn(calls.length, params)); }; };
 const settle = async () => { await C.allSettled(); await D.settle(); await new Promise(r => setTimeout(r, 20)); await D.settle(); };
-const rowOf = async id => await qa.get('SELECT * FROM made_books WHERE id=?', id);
-const draws = async id => await qa.all('SELECT * FROM made_book_draws WHERE book_id=? ORDER BY target', id);
+const rowOf = async id => await q.get('SELECT * FROM made_books WHERE id=?', id);
+const draws = async id => await q.all('SELECT * FROM made_book_draws WHERE book_id=? ORDER BY target', id);
 const promptText = c => c.body.contents[0].parts.filter(p => p.text).map(p => p.text).join('\n');
 async function start(setup = SETUP) {
   const r = await call('/api/library/make/start', { method: 'POST', body: { setup }, user: teacher });
@@ -53,7 +53,7 @@ function kitWordsNotIn(book) {
 }
 
 test.beforeEach(async () => {
-  D._resetPace(); RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); SB._resetPrune();
+  D._resetPace(); RL._reset(); await q.run('DELETE FROM made_book_ai_days'); SB._resetPrune();
   Object.assign(config, { storybookFreePerDay: 50, storybookPlanPerDay: 50, storybookPicturesFreePerDay: 40, storybookPicturesPlanPerDay: 40, storybookDrawAtOnce: 2, geminiKey: '', aiDailyBudgetUsd: 1000, aiMonthlyBudgetUsd: 100000 });
   SB.hooks.create = null; SB.hooks.classify = async () => null; SB.hooks.screen = null;
   D.hooks.screenImage = async () => 'allow';
@@ -159,7 +159,7 @@ test('an old book (no "what", no look, kit art and world): the prompts carry no 
   const b = SB.bookOf(await rowOf(id));
   b.cast = b.cast.map(({ what, ...c }) => ({ ...c, look: '' }));
   for (const p of b.pages) delete p.pic.setting;
-  await qa.run('UPDATE made_books SET book=? WHERE id=?', JSON.stringify(b), id);
+  await q.run('UPDATE made_books SET book=? WHERE id=?', JSON.stringify(b), id);
   fake.calls.length = 0;
   for (const tg of ['cast:Coco', 'page:p1']) {
     const r = await call(`/api/library/make/${id}/draw`, { method: 'POST', user: teacher, body: { target: tg } });
@@ -189,7 +189,7 @@ test('"What Oomba asked for": the owner sees each picture\'s prompt (no student 
   assert.equal((await call(`/api/library/make/${id}/asked?target=page:nope`, { user: teacher })).status, 404);
   // a student's name typed into a look is taken out before the prompt is made, so it is never kept either
   const b = SB.bookOf(await rowOf(id)); b.cast[1].look = 'a small green chameleon who looks like Mia Pupil';
-  await qa.run('UPDATE made_books SET book=? WHERE id=?', JSON.stringify(b), id);
+  await q.run('UPDATE made_books SET book=? WHERE id=?', JSON.stringify(b), id);
   assert.equal((await call(`/api/library/make/${id}/draw`, { method: 'POST', user: teacher, body: { target: 'cast:Coco' } })).status, 200);
   await settle();
   const kept = (await draws(id)).find(d => d.target === 'cast:coco').prompt;

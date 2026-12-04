@@ -21,7 +21,7 @@
 // - Kept: the newest HISTORY_MAX turns per teacher and set (proof_chats, migration 0105); a changed set's passages only on
 //   the newest STATES_KEPT turns. Deleted with the set (game-sets remove; pruned here when the set is gone), after
 //   KEEP_DAYS untouched, and with the account (game-sets forgetUser; the users foreign key too).
-import { uid, now, audit, qa } from '../db.js';
+import { uid, now, audit, q } from '../db.js';
 import { config } from '../config.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
@@ -128,9 +128,9 @@ const setKey = async (u, setId) => {
   return s && s.ownerId === u.id ? s.id : 'new';
 };
 let gid = null;
-const gameId = async () => (gid ??= ((await qa.get("SELECT id FROM games WHERE slug=? AND source='seed'", SLUG)) || {}).id || '');
+const gameId = async () => (gid ??= ((await q.get("SELECT id FROM games WHERE slug=? AND source='seed'", SLUG)) || {}).id || '');
 export const _resetGame = () => { gid = null; };
-const getRow = async (ownerId, key) => (await qa.get('SELECT * FROM proof_chats WHERE owner_id=? AND set_key=?', ownerId, key)) || null;
+const getRow = async (ownerId, key) => (await q.get('SELECT * FROM proof_chats WHERE owner_id=? AND set_key=?', ownerId, key)) || null;
 /** The chat of a set: a saved set's own, or the newest new-set chat (within FRESH_MS), which the saved set then takes
  *  over. create: make one when there is none. */
 async function chatFor(u, setId, { create = false } = {}) {
@@ -138,14 +138,14 @@ async function chatFor(u, setId, { create = false } = {}) {
   const key = await setKey(u, setId);
   let row = await getRow(u.id, key);
   if (!row) {
-    const fresh = await qa.get("SELECT * FROM proof_chats WHERE owner_id=? AND set_key='new' AND updated_at>?", u.id, now() - CHAT.FRESH_MS);
-    if (fresh && key !== 'new') { await qa.run('UPDATE proof_chats SET set_key=? WHERE id=?', key, fresh.id); row = await getRow(u.id, key); }
+    const fresh = await q.get("SELECT * FROM proof_chats WHERE owner_id=? AND set_key='new' AND updated_at>?", u.id, now() - CHAT.FRESH_MS);
+    if (fresh && key !== 'new') { await q.run('UPDATE proof_chats SET set_key=? WHERE id=?', key, fresh.id); row = await getRow(u.id, key); }
     else if (fresh) row = fresh;
-    else await qa.run("DELETE FROM proof_chats WHERE owner_id=? AND set_key='new'", u.id);
+    else await q.run("DELETE FROM proof_chats WHERE owner_id=? AND set_key='new'", u.id);
   }
   if (!row && create) {
     const id = uid(14);
-    await qa.run("INSERT INTO proof_chats(id, owner_id, set_key, grade, turns, updated_at) VALUES (?,?,?,'','[]',?)", id, u.id, key, now());
+    await q.run("INSERT INTO proof_chats(id, owner_id, set_key, grade, turns, updated_at) VALUES (?,?,?,'','[]',?)", id, u.id, key, now());
     row = await getRow(u.id, key);
   }
   return row ? await settle(row) : null;
@@ -154,8 +154,8 @@ async function settle(row) {
   if (row.pending_id && !jobs.has(row.id)) {
     const turns = parse(row.turns, []);
     turns.push({ id: uid(10), role: 'oomba', text: '', failed: 'restart', for: row.pending_id, at: now() });
-    await qa.run('UPDATE proof_chats SET turns=?, pending_id=NULL, pending_at=NULL WHERE id=? AND pending_id=?', JSON.stringify(trim(turns)), row.id, row.pending_id);
-    return await qa.get('SELECT * FROM proof_chats WHERE id=?', row.id);
+    await q.run('UPDATE proof_chats SET turns=?, pending_id=NULL, pending_at=NULL WHERE id=? AND pending_id=?', JSON.stringify(trim(turns)), row.id, row.pending_id);
+    return await q.get('SELECT * FROM proof_chats WHERE id=?', row.id);
   }
   return row;
 }
@@ -207,11 +207,11 @@ export async function send(u, body = {}) {
   const turns = parse(row.turns, []).filter(x => !retry || (x.id !== retry && x.for !== retry));
   const me = { id: uid(10), role: 'me', text: r.text, at: now() };
   turns.push(me);
-  const res = await qa.run('UPDATE proof_chats SET turns=?, grade=?, pending_id=?, pending_at=?, updated_at=? WHERE id=? AND pending_id IS NULL',
+  const res = await q.run('UPDATE proof_chats SET turns=?, grade=?, pending_id=?, pending_at=?, updated_at=? WHERE id=? AND pending_id IS NULL',
     JSON.stringify(trim(turns)), String(draft.g), me.id, now(), now(), row.id);
   if (!res.changes) return fail('chatBusy');
   run(u, row.id, me.id, { draft, saved: row.set_key !== 'new', context: await setContext(u, draft), lang: typeof body.lang === 'string' ? body.lang : 'en' });
-  return ok({ chat: view(await qa.get('SELECT * FROM proof_chats WHERE id=?', row.id)) });
+  return ok({ chat: view(await q.get('SELECT * FROM proof_chats WHERE id=?', row.id)) });
 }
 
 /** The page put a change in the builder (or chose not to): it is not offered again. */
@@ -221,7 +221,7 @@ export async function applied(u, { setId = null, turnId } = {}) {
   const turns = parse(row.turns, []), t = turns.find(x => x.id === String(turnId || '') && x.change);
   if (!t) return fail('notFound');
   t.applied = true;
-  await qa.run('UPDATE proof_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+  await q.run('UPDATE proof_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
   return ok();
 }
 
@@ -351,7 +351,7 @@ function checked(answer, lang = 'en') {
 function run(u, chatId, turnId, ctx) {
   const p = (async () => {
     const t0 = Date.now();
-    const row0 = await qa.get('SELECT * FROM proof_chats WHERE id=?', chatId);
+    const row0 = await q.get('SELECT * FROM proof_chats WHERE id=?', chatId);
     const turns0 = parse(row0 ? row0.turns : '[]', []);
     let answer = null, failed = null;
     const client = aiHooks.create ? { messages: { create: aiHooks.create } } : await anthropic('free');
@@ -367,21 +367,21 @@ function run(u, chatId, turnId, ctx) {
         failed = fallbackReason(logAiFail('mistake hunt chat ai failed', { chat: chatId, tool: SLUG }, e, t0));
       }
     }
-    const row = await qa.get('SELECT * FROM proof_chats WHERE id=?', chatId);
+    const row = await q.get('SELECT * FROM proof_chats WHERE id=?', chatId);
     if (!row || row.pending_id !== turnId) return;   // the set (and its chat) went meanwhile
     const turns = parse(row.turns, []);
     turns.push(answer
       ? { id: uid(10), role: 'oomba', text: answer.reply, at: now(), ...(answer.change ? { change: answer.change } : {}), ...(answer.note ? { note: answer.note } : {}), ...(answer.verify ? { verify: answer.verify } : {}) }
       : { id: uid(10), role: 'oomba', text: '', failed, for: turnId, at: now() });
-    await qa.run('UPDATE proof_chats SET turns=?, pending_id=NULL, pending_at=NULL, updated_at=? WHERE id=? AND pending_id=?', JSON.stringify(trim(turns)), now(), chatId, turnId);
+    await q.run('UPDATE proof_chats SET turns=?, pending_id=NULL, pending_at=NULL, updated_at=? WHERE id=? AND pending_id=?', JSON.stringify(trim(turns)), now(), chatId, turnId);
     if (answer) await audit(u.id, 'proof.chat', SLUG, { changed: !!answer.change });
   })().catch(async e => {
     log('error', 'mistake hunt chat failed', { chat: chatId, error: e.message });
     try {
-      const row = await qa.get('SELECT * FROM proof_chats WHERE id=?', chatId);
+      const row = await q.get('SELECT * FROM proof_chats WHERE id=?', chatId);
       if (row && row.pending_id === turnId) {
         const turns = parse(row.turns, []); turns.push({ id: uid(10), role: 'oomba', text: '', failed: 'error', for: turnId, at: now() });
-        await qa.run('UPDATE proof_chats SET turns=?, pending_id=NULL, pending_at=NULL WHERE id=?', JSON.stringify(trim(turns)), chatId);
+        await q.run('UPDATE proof_chats SET turns=?, pending_id=NULL, pending_at=NULL WHERE id=?', JSON.stringify(trim(turns)), chatId);
       }
     } catch { /* closed */ }
   }).finally(() => { jobs.delete(chatId); });
@@ -392,10 +392,10 @@ function run(u, chatId, turnId, ctx) {
 // ---------------------------------------------------------------- cleanup
 /** Chats of sets that are gone, and chats untouched for KEEP_DAYS. */
 export async function prune(ownerId = null, t = now()) {
-  if (ownerId) await qa.run("DELETE FROM proof_chats WHERE owner_id=? AND set_key!='new' AND set_key NOT IN (SELECT id FROM game_sets WHERE owner_id=?)", ownerId, ownerId);
-  await qa.run('DELETE FROM proof_chats WHERE updated_at<?', t - CHAT.KEEP_DAYS * DAY);
+  if (ownerId) await q.run("DELETE FROM proof_chats WHERE owner_id=? AND set_key!='new' AND set_key NOT IN (SELECT id FROM game_sets WHERE owner_id=?)", ownerId, ownerId);
+  await q.run('DELETE FROM proof_chats WHERE updated_at<?', t - CHAT.KEEP_DAYS * DAY);
 }
 /** A set was deleted: its chat goes with it. */
-export const forgetSet = async (ownerId, setId) => await qa.run('DELETE FROM proof_chats WHERE owner_id=? AND set_key=?', ownerId, String(setId || ''));
-export const forgetUser = async userId => await qa.run('DELETE FROM proof_chats WHERE owner_id=?', userId);
+export const forgetSet = async (ownerId, setId) => await q.run('DELETE FROM proof_chats WHERE owner_id=? AND set_key=?', ownerId, String(setId || ''));
+export const forgetUser = async userId => await q.run('DELETE FROM proof_chats WHERE owner_id=?', userId);
 export function _reset() { jobs.clear(); }

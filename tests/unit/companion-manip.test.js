@@ -12,8 +12,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const {
-  q,
-  qa
+  q
 } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -95,7 +94,7 @@ test('a reply-only turn: answered in the background, no change; the AI sees the 
     assert.doesNotMatch(JSON.stringify(calls[0]), /Secret sticky|Bea|Quinn|Tumble|Marsh/, 'no sticky note text, no student names');
     assert.deepEqual(calls[0].messages.map(m => m.role), ['user']); assert.equal(calls[0].messages[0].content, 'What do these clocks show?');
     // The stored message keeps the board as the AI saw it (kinds and numbers), never its notes.
-    const row = await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", boss.id);
+    const row = await q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", boss.id);
     assert.doesNotMatch(row.turns, /Secret sticky/);
   } finally { await reset(boss); }
 });
@@ -159,7 +158,7 @@ test('names never reach the AI: taken out of the message; a step or title on the
   try {
     const r = await say(boss, { text: 'Make it easier for Quinn please' });
     // "Keep your words" (chat audit 7b): kept as typed; the AI gets the copy with the placeholder.
-    const me = JSON.parse((await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", boss.id)).turns).filter(t => t.role === 'me').at(-1);
+    const me = JSON.parse((await q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", boss.id)).turns).filter(t => t.role === 'me').at(-1);
     assert.equal(me.text, 'Make it easier for Quinn please');
     assert.equal(me.ai, 'Make it easier for [student 1] please');
     assert.equal((await say(boss, { text: '  ' })).json.code, 'brief');
@@ -196,7 +195,7 @@ test('one turn at a time; a turn cut off by a restart ends calmly with Try again
     await say(boss, { text: 'Add a title please' });
     assert.equal((await say(boss, { text: 'And another thing' })).status, 409);
     assert.equal(await C.handOff(), 1); C._reset();
-    await qa.run("UPDATE oomba_turns SET created_at=? WHERE owner_id=? AND status='interrupted'", Date.now() - 3600e3, boss.id);
+    await q.run("UPDATE oomba_turns SET created_at=? WHERE owner_id=? AND status='interrupted'", Date.now() - 3600e3, boss.id);
     await C.recover();
     assert.equal((await chatOf(boss)).turns.at(-1).failed, 'restart');
     release();

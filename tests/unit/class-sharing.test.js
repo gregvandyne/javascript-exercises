@@ -13,7 +13,7 @@ import { filterAsync } from '../../server/db/each.js';
 const { config } = await import('../../server/config.js');
 config.arcade = true;config.courses = true;   // the arcade games and courses this file tests (both hidden on the site by default)
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, createGuest, startSession, getUser } = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
@@ -60,7 +60,7 @@ async function world() {
   const EA = await createUser({ username: `EAdm${k}`, password: 'secret123' }); await S.addMember(boss, elm.id, EA.id, 'admin');
   const T2 = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' })).user;
   const F = await createUser({ username: `Fren${k}`, password: 'secret123' });
-  await qa.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',1),(?,?,'accepted',1)", O.id, F.id, F.id, O.id);
+  await q.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',1),(?,?,'accepted',1)", O.id, F.id, F.id, O.id);
   const stranger = await createUser({ username: `Strng${k}`, password: 'secret123' }), guest = await createGuest();
   await S.archiveClass(t1, Arch.id, true);
   return { k, oak, elm, t1: await getUser(t1.id), A, B, Arch, O, kidA, kidB, kidNone, kidLeft, SA, EA, T2: await getUser(T2.id), F, stranger, guest, kid };
@@ -73,8 +73,8 @@ async function mkGame(
 ) {
   const g = await games.createGame(owner.id, { title: title || `${vis} ${status} ${Math.random().toString(36).slice(2, 7)}` });
   const v = await games.addVersion(g.id, GOOD, { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run('UPDATE games SET visibility=?, status=?, published_version_id=?, hidden_reason=? WHERE id=?', vis, status, ['published', 'deleted', 'suspended'].includes(status) ? v.id : null, hidden, g.id);
-  for (const [c, removed] of classes) await qa.run('INSERT INTO game_classes(game_id, class_id, added_by, added_at, removed_by, removed_at) VALUES (?,?,?,?,?,?)', g.id, c.id, owner.id, Date.now(), removed ? owner.id : null, removed ? Date.now() : null);
+  await q.run('UPDATE games SET visibility=?, status=?, published_version_id=?, hidden_reason=? WHERE id=?', vis, status, ['published', 'deleted', 'suspended'].includes(status) ? v.id : null, hidden, g.id);
+  for (const [c, removed] of classes) await q.run('INSERT INTO game_classes(game_id, class_id, added_by, added_at, removed_by, removed_at) VALUES (?,?,?,?,?,?)', g.id, c.id, owner.id, Date.now(), removed ? owner.id : null, removed ? Date.now() : null);
   return await fresh(g);
 }
 /** An activity with one clean version, made by its owner (not published yet). */
@@ -88,7 +88,7 @@ async function draft(owner, title = 'Draft', safetyStatus = 'pass') {
 async function checkMatrix(users, list, label) {
   for (const u of users) {
     const v = games.visibleWhere(u);
-    const listed = new Set((await qa.all(`SELECT g.id FROM games g JOIN users u ON u.id=g.owner_id WHERE ${v.sql}`, ...v.params)).map(r => r.id));
+    const listed = new Set((await q.all(`SELECT g.id FROM games g JOIN users u ON u.id=g.owner_id WHERE ${v.sql}`, ...v.params)).map(r => r.id));
     for (const g0 of list) {
       const g = await fresh(g0);
       assert.equal(listed.has(g.id), (await games.canView(u, g)) && isLive(g), `${label}: ${u ? u.username : 'signed out'} × "${g.title}"`);
@@ -129,9 +129,9 @@ test('THE rule: canView and visibleWhere agree for every viewer × game, before 
   assert.equal(await games.canView(kidB, await fresh(both)), false);
   await S.archiveClass(t1, B.id, false); assert.equal(await games.canView(kidB, await fresh(both)), true);
   // The school is archived (no UI yet): nothing is shared.
-  await qa.run('UPDATE schools SET archived_at=1 WHERE id=?', w.oak.id); await checkMatrix(users, list, 'school archived');
+  await q.run('UPDATE schools SET archived_at=1 WHERE id=?', w.oak.id); await checkMatrix(users, list, 'school archived');
   assert.deepEqual(await sees(both), [O.id]);
-  await qa.run('UPDATE schools SET archived_at=NULL WHERE id=?', w.oak.id);
+  await q.run('UPDATE schools SET archived_at=NULL WHERE id=?', w.oak.id);
   // A teacher takes an activity off a class.
   assert.ok((await S.removeClassGame(t1, A.id, both.id)).ok); await checkMatrix(users, list, '5A taken off');
   assert.equal(await games.canView(kidA, await fresh(both)), false); assert.equal(await games.canView(kidB, await fresh(both)), true);
@@ -145,7 +145,7 @@ test('THE rule: canView and visibleWhere agree for every viewer × game, before 
   assert.equal(await games.canView(kidA, await fresh(onlyA)), false, 'explicit lists: joining again shares nothing by itself');
   // The listing query only uses indexes (no full scan of game_classes or class_members).
   const v = games.visibleWhere(kidA);
-  const plan = (await qa.all(`EXPLAIN QUERY PLAN SELECT g.id FROM games g JOIN users u ON u.id=g.owner_id WHERE ${v.sql}`, ...v.params)).map(r => r.detail).join('\n');
+  const plan = (await q.all(`EXPLAIN QUERY PLAN SELECT g.id FROM games g JOIN users u ON u.id=g.owner_id WHERE ${v.sql}`, ...v.params)).map(r => r.detail).join('\n');
   assert.doesNotMatch(plan, /SCAN (gc|game_classes|m|class_members|sm|school_members|c|classrooms)\b/, plan);
 });
 
@@ -154,11 +154,11 @@ test("THE rule for 'family' (a grown-up builder's game): canView and visibleWher
   const P = await createUser({ username: `FamOwner${k}`, password: 'a-long-password-1', accountType: 'grownup' });
   const P2 = await createUser({ username: `FamOther${k}`, password: 'a-long-password-1', accountType: 'grownup' });
   const fam = `fam${k}`, fam2 = `fam${k}b`, t = Date.now();
-  await qa.run('INSERT INTO families(id, owner_id, created_at) VALUES (?,?,?), (?,?,?)', fam, P.id, t, fam2, P2.id, t);
+  await q.run('INSERT INTO families(id, owner_id, created_at) VALUES (?,?,?), (?,?,?)', fam, P.id, t, fam2, P2.id, t);
   const child = await createUser({ username: `FamKid${k}`, password: 'secret123' }), gone = await createUser({ username: `FamGone${k}`, password: 'secret123' });
   const asked = await createUser({ username: `FamAsked${k}`, password: 'secret123' }), theirs = await createUser({ username: `FamTheirs${k}`, password: 'secret123' });
   const outsider = await createUser({ username: `FamOut${k}`, password: 'secret123' }), guest = await createGuest();
-  const link = async (f, c, status, unlinked = null) => await qa.run('INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at, unlinked_at) VALUES (?,?,?,?,?,?)', f, c.id, status, t, status === 'linked' ? t : null, unlinked);
+  const link = async (f, c, status, unlinked = null) => await q.run('INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at, unlinked_at) VALUES (?,?,?,?,?,?)', f, c.id, status, t, status === 'linked' ? t : null, unlinked);
   await link(fam, child, 'linked'); await link(fam, gone, 'linked', t); await link(fam, asked, 'pending'); await link(fam2, theirs, 'linked');
   const list = [await mkGame(P, 'family', { title: 'family live' }), await mkGame(P, 'family', { status: 'draft', title: 'family draft' }),
     await mkGame(P, 'family', { hidden: 'reports', title: 'family hidden' }), await mkGame(P2, 'family', { title: 'other family' }), await mkGame(P, 'friends', { title: 'connections' })];
@@ -170,7 +170,7 @@ test("THE rule for 'family' (a grown-up builder's game): canView and visibleWher
   assert.deepEqual(await sees(list[4]), [P.id], 'a grown-up\'s connections game never reaches their child');
   assert.equal(await games.canView(boss, await fresh(list[0])), true, 'the platform admin');
   // The child is unlinked: gone at once.
-  await qa.run('UPDATE family_children SET unlinked_at=? WHERE family_id=? AND child_id=?', t, fam, child.id); await checkMatrix(users, list, 'child unlinked');
+  await q.run('UPDATE family_children SET unlinked_at=? WHERE family_id=? AND child_id=?', t, fam, child.id); await checkMatrix(users, list, 'child unlinked');
   assert.equal(await games.canView(child, await fresh(list[0])), false);
 });
 
@@ -178,7 +178,7 @@ test('every listing respects it: rails, categories, profiles, playing now, favor
   const w = await world(); const { A, O, kidA, kidB, F } = w;
   const cleo = await w.kid('Cleo Class', A);   // a builder whose only activity is a class activity
   const g = await mkGame(cleo, 'class', { classes: [[A]], title: 'Zebra Dash Xq' });
-  await qa.run('UPDATE games SET plays=999999 WHERE id=?', g.id);   // top of the popular rails
+  await q.run('UPDATE games SET plays=999999 WHERE id=?', g.id);   // top of the popular rails
   const pubGame = await mkGame(O, 'public', { title: 'Open Zebra Xq' });
   const has = (rows, x = g) => ids(rows).includes(x.id);
   for (const [u, yes] of [[kidA, true], [kidB, false], [null, false], [F, false], [w.guest, false]]) {
@@ -233,7 +233,7 @@ test('every per-game endpoint: 404 for outsiders, works for classmates; frame to
   assert.equal((await frame(kidB)).status, 403, "a classmate's frame link is useless to anyone else");
   // A picture of the live version: classmates only, never cached publicly.
   const v = g.published_version_id;
-  await qa.run('UPDATE game_versions SET shot_at=1 WHERE id=?', v); await blob.put(shots.keyFor(v), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  await q.run('UPDATE game_versions SET shot_at=1 WHERE id=?', v); await blob.put(shots.keyFor(v), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
   try {
     assert.equal((await b(`/shots/${v}.jpg`)).status, 404); assert.equal((await anon(`/shots/${v}.jpg`)).status, 404);
     const r = await a(`/shots/${v}.jpg`); assert.equal(r.status, 200); assert.match(r.headers.get('cache-control'), /^private/);
@@ -397,7 +397,7 @@ test("Studio Update never turns a waiting school request into a public one (own-
 test('lifecycle: leaving, moving, removal from the school, archive, class and game deletion, merges', async () => {
   const w = await world(); const { A, B, O, kidA, kidB, t1 } = w;
   const g = await mkGame(O, 'class', { classes: [[A], [B]] });
-  const links = async () => await qa.all('SELECT class_id, removed_at FROM game_classes WHERE game_id=? ORDER BY class_id', g.id);
+  const links = async () => await q.all('SELECT class_id, removed_at FROM game_classes WHERE game_id=? ORDER BY class_id', g.id);
   // Moved from 5B to 5C: the 5B link goes; 5A stays.
   const C = (await S.createClass(t1, w.oak.id, { name: '5C' })).class;
   assert.ok((await S.moveStudent(t1, B.id, C.id, O.id)).ok);
@@ -405,20 +405,20 @@ test('lifecycle: leaving, moving, removal from the school, archive, class and ga
   // Removed from the school: every link to its classes goes (taken-off rows stay as the record).
   const g2 = await mkGame(O, 'class', { classes: [[A], [C, true]] });
   await S.removeMember(boss, w.oak.id, O.id);
-  assert.deepEqual(await links(), []); assert.deepEqual((await qa.all('SELECT class_id FROM game_classes WHERE game_id=?', g2.id)).map(r => r.class_id), [C.id]);
+  assert.deepEqual(await links(), []); assert.deepEqual((await q.all('SELECT class_id FROM game_classes WHERE game_id=?', g2.id)).map(r => r.class_id), [C.id]);
   assert.equal(await games.canView(kidA, await fresh(g2)), false);
   // A class is deleted (only possible before it ever had students): its links go.
   const staff = (await S.createClass(t1, w.oak.id, { name: 'Staff room' })).class; await S.addToClass(t1, staff.id, w.T2.id, 'teacher');
   const tg = await mkGame(t1, 'class', { classes: [[staff]] });
   assert.equal(await games.canView(w.T2, await fresh(tg)), true, 'a teacher can share with a class they teach');
   assert.ok((await S.deleteClass(t1, staff.id)).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_classes WHERE class_id=?', staff.id)).n, 0); assert.equal(await games.canView(w.T2, await fresh(tg)), false);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM game_classes WHERE class_id=?', staff.id)).n, 0); assert.equal(await games.canView(w.T2, await fresh(tg)), false);
   // An activity is deleted: links and any waiting request go.
   const w2 = await world();
   const dg = await draft(w2.O, 'Delete me', 'flag');
   await pub.publish(w2.O, dg.id, 'class', { classIds: [w2.A.id] });
   await games.deleteGame(dg.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_classes WHERE game_id=?', dg.id)).n, 0); assert.equal((await fresh(dg)).pending_visibility, '');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM game_classes WHERE game_id=?', dg.id)).n, 0); assert.equal((await fresh(dg)).pending_visibility, '');
   // A school account merged into the student's own account: activities and class places move together, sharing goes on.
   const max = await w2.kid('Max Merge', w2.A);
   const mg = await mkGame(max, 'class', { classes: [[w2.A]] });
@@ -431,8 +431,8 @@ test('lifecycle: leaving, moving, removal from the school, archive, class and ga
   await S.removeFromClass(w2.t1, w2.B.id, lou.id);
   const own2 = await createUser({ username: `LouOwn${w2.k}`, password: 'secret123' });
   await S.requestJoin(own2, w2.B.join_code); const rq = (await S.pendingRequests(w2.B.id)).find(x => x.user_id === own2.id);
-  await qa.run("INSERT INTO class_members(class_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',1)", w2.B.id, own2.id);   // (in 5B already, oddly)
-  await qa.run('INSERT INTO game_classes(game_id, class_id, added_by, added_at) VALUES (?,?,?,1)', lg.id, w2.B.id, lou.id);
+  await q.run("INSERT INTO class_members(class_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',1)", w2.B.id, own2.id);   // (in 5B already, oddly)
+  await q.run('INSERT INTO game_classes(game_id, class_id, added_by, added_at) VALUES (?,?,?,1)', lg.id, w2.B.id, lou.id);
   assert.ok((await S.approveRequest(w2.t1, rq.id, { sameAs: lou.id })).ok);
   assert.deepEqual(await S.gameClassIds(lg.id), [w2.A.id]);
 });
@@ -455,14 +455,14 @@ test('class pages: "Activities from our class" for students, the Games tab for t
   r = await as(t1)(`/api/classes/${A.id}/games/${g.id}/remove`, { method: 'POST', body: {} });
   assert.equal(r.status, 200); assert.equal(r.json.toast, 'Taken off 5A.');
   assert.equal(await games.canView(kidA, await fresh(g)), false); assert.doesNotMatch((await as(kidA)(`/class/${A.id}`)).text, new RegExp(g.slug));
-  const row = await qa.get("SELECT * FROM audit_log WHERE action='class.game_remove' AND target=? ORDER BY created_at DESC", A.id);
+  const row = await q.get("SELECT * FROM audit_log WHERE action='class.game_remove' AND target=? ORDER BY created_at DESC", A.id);
   assert.equal(row.actor_id, t1.id); assert.deepEqual(JSON.parse(row.details), { game: g.id, owner: O.id });
   assert.equal((await pub.publish(O, g.id, 'class', { classIds: [A.id] })).code, 'classRemoved', "the owner can't put it back");
   r = await as(t1)(`/class/${A.id}?view=students`); assert.match(r.text, /1 activity taken off/); assert.match(r.text, /No activities shared with this class yet/);
   r = await as(t1)(`/api/classes/${A.id}/games/${g.id}/restore`, { method: 'POST', body: {} });
   // "Allow again" only lifts the block: the class does not get the activity back until its owner chooses it again.
   assert.equal(r.status, 200); assert.equal(await games.canView(kidA, await fresh(g)), false, 'no audience grows without the owner');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='class.game_restore' AND target=?", A.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='class.game_restore' AND target=?", A.id));
   assert.equal((await pub.publish(O, g.id, 'class', { classIds: [A.id] })).ok, true, 'the owner may pick it again');
   assert.equal(await games.canView(kidA, await fresh(g)), true);
   assert.equal((await as(t1)(`/api/classes/${A.id}/games/${g.id}/restore`, { method: 'POST', body: {} })).status, 404, 'nothing to put back');
@@ -529,7 +529,7 @@ test('lessons: class games play only in their classes, the picker and the AI cat
   // The gradebook's "Open game" link shows only when the teacher can open the activity.
   r = await as(t1)(`/class/${A.id}/progress/${clA.id}`); assert.match(r.text, new RegExp(`/g/${(await games.getGame(gid2)).slug}"`));
   r = await as(w.SA)(`/class/${B.id}/progress/${clB.id}`); assert.match(r.text, new RegExp(`/g/${(await games.getGame(gid)).slug}"`));
-  await qa.run("UPDATE games SET visibility='private' WHERE id=?", gid);
+  await q.run("UPDATE games SET visibility='private' WHERE id=?", gid);
   r = await as(t1)(`/class/${B.id}/progress/${clB.id}`); assert.doesNotMatch(r.text, new RegExp(`/g/${(await games.getGame(gid)).slug}"`));
 });
 

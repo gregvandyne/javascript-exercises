@@ -17,7 +17,7 @@ const C = await import('../../server/services/oomba-chat.js');
 const RL = await import('../../server/services/ratelimit.js');
 const games = await import('../../server/services/games.js');
 const GF = await import('../../server/services/game-folders.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 test.after(() => { CO.hooks.create = null; });
 test.beforeEach(() => RL._reset());
@@ -35,7 +35,7 @@ await S.addToClass(boss, theirs.id, ben.id, 'student');
 // One assignment for Ava's class (an Oomba activity, as Assign makes it).
 const g = await games.createGame(boss.id, { title: 'Word Hunt', source: 'seed', slug: 'word-hunt' });
 const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
 
 function standIn(script, reply = 'Okay.') {
   const calls = [];
@@ -129,7 +129,7 @@ test('the chat dates things as the screens do: the goal\'s "since" in the school
   const c = await S.getClass(mine.id);
   await D.goalAction(t1, c, { action: 'set', name: 'a pajama day', target: 30 });
   await D.restoreGoal(c, { ...(await D.goalRaw(c)), at: Date.UTC(2026, 11, 1, 3, 42) });
-  await qa.run('UPDATE class_lessons SET due_at=? WHERE class_id=?', Date.UTC(2026, 11, 4), mine.id);   // due Fri 4 Dec (a stored day)
+  await q.run('UPDATE class_lessons SET due_at=? WHERE class_id=?', Date.UTC(2026, 11, 4), mine.id);   // due Fri 4 Dec (a stored day)
   const calls = standIn(p => { const m = /\[student \d+\]/.exec(userText(p)); return p.messages.length === 1 && m ? ['classProgress', { student: m[0] }] : null; }, 'Okay.');
   await ask(t1, 'What does Ava Applewood see on her Home?');
   const r = results(calls).at(-1);

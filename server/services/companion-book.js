@@ -16,7 +16,7 @@
 //
 // Teachers only: every function here refuses anyone storybook.canMake refuses (the tool is not even offered to them).
 // Nothing in this file runs at import time (storybook.js imports companion.js: the modules load in either order).
-import { uid, now, audit, qa } from '../db.js';
+import { uid, now, audit, q } from '../db.js';
 import * as SB from './storybook.js';
 import * as Draw from './storybook-draw.js';
 import { KINDS, numbering } from '../../public/js/storybook-core.js';
@@ -70,7 +70,7 @@ const next = (d, extra = {}) => { const n = { ...copy(d), ...extra, v: (d.v || 1
 export const isOpen = d => !!d && !DONE.has(d.state);
 
 /** A file of this chat (companion.js oomba_files), only the teacher's own. */
-const fileRow = async (u, id) => (await qa.get("SELECT f.* FROM oomba_files f JOIN oomba_chats c ON c.id=f.chat_id WHERE f.id=? AND f.owner_id=? AND c.surface='companion'", String(id || ''), u.id)) || null;
+const fileRow = async (u, id) => (await q.get("SELECT f.* FROM oomba_files f JOIN oomba_chats c ON c.id=f.chat_id WHERE f.id=? AND f.owner_id=? AND c.surface='companion'", String(id || ''), u.id)) || null;
 /** An attached file into the draft: a document's text (read and scrubbed on upload, the Builder's lesson reader, as the
  *  page's Add a file) or a picture (checked for people on upload; it goes on the first pages, never to the AI).
  *  -> null | an error key (storybook.chat.*) */
@@ -238,7 +238,7 @@ export async function start(u, d) {
   }
   const r = await SB.createBook(u, { ...(await bodyOf(u, d)), pics: ids }, { t, lang: d.lang || 'en' });
   if (!r.ok) return { error: r.code === 'blocked' ? r.message : t(`storybook.errors.${['cap', 'storyNeeded', 'notFound'].includes(r.code) ? r.code : 'error'}`) };
-  for (const p of d.pics) await qa.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE id=?', now(), p.id);
+  for (const p of d.pics) await q.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE id=?', now(), p.id);
   await audit(u.id, 'companion.book.start', r.id, { kind: d.setup.kind, source: d.setup.source, pictures: d.setup.pictures });
   return { ok: true, id: r.id };
 }

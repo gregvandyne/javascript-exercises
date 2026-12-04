@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 const dbm = await import('../../server/db.js');
-const { q, qa, db } = dbm;
+const { q, db } = dbm;
 const { config } = await import('../../server/config.js');
 const ML = await import('../../server/services/my-library.js');
 const F = await import('../../server/services/game-folders.js');
@@ -66,9 +66,9 @@ test('type filters and search (any case, accents ignored), and a cursor that goe
   assert.deepEqual((await ML.libraryOf(ana, { q: 'arithmetic lab' })).items.map(it => it.kind), ['activity'], 'what it is counts too');
   assert.deepEqual((await ML.libraryOf(ana, { q: 'base ten' })).items.map(it => it.kind), ['board']);
   assert.deepEqual((await ML.libraryOf(ana, { q: 'fractions', type: 'boards' })).items, [], 'both at once');
-  await qa.run("UPDATE lessons SET title='Café maths' WHERE id=?", made.plan);
+  await q.run("UPDATE lessons SET title='Café maths' WHERE id=?", made.plan);
   assert.deepEqual((await ML.libraryOf(ana, { q: 'cafe' })).items.map(it => it.id), [made.plan], 'accents do not matter');
-  await qa.run("UPDATE lessons SET title='Fractions on a number line' WHERE id=?", made.plan);
+  await q.run("UPDATE lessons SET title='Fractions on a number line' WHERE id=?", made.plan);
   // Pages of 3: the same eight, in the same order, none twice.
   const seen = []; let cursor = null, pages = 0;
   do { const r = await ML.libraryOf(ana, { limit: 3, cursor }); seen.push(...r.items.map(it => it.key)); cursor = r.next; pages++; } while (cursor && pages < 10);
@@ -178,7 +178,7 @@ test('a collection holds any kind, in its order, reordered by its keys; shared c
   // Deleting a thing takes it out of every collection.
   assert.ok((await L.deleteLesson(ana, made.plan)).ok);
   assert.ok(!(await order()).includes('plan'));
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM game_folder_items WHERE kind='plan' AND game_id=?", made.plan)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM game_folder_items WHERE kind='plan' AND game_id=?", made.plan)).n, 0);
 });
 
 test('migration 0153 on a database that already has folders: every folder and its order kept, items become kind game', async () => {
@@ -210,14 +210,14 @@ test('migration 0153 on a database that already has folders: every folder and it
   assert.ok(old.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='game_folder_items_game'").get(), 'its index is back');
   old.close();
   // And this database ran it once.
-  assert.ok(await qa.get("SELECT 1 FROM migrations WHERE name='0153_one_library'"));
+  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0153_one_library'"));
 });
 
 test('every query My library makes uses an index (no full scan of a big table), and none per row', async () => {
   const seen = [];
-  const orig = { all: qa.all, get: qa.get };
-  qa.all = (sql, ...p) => { seen.push([sql, p]); return orig.all(sql, ...p); };
-  qa.get = (sql, ...p) => { seen.push([sql, p]); return orig.get(sql, ...p); };
+  const orig = { all: q.all, get: q.get };
+  q.all = (sql, ...p) => { seen.push([sql, p]); return orig.all(sql, ...p); };
+  q.get = (sql, ...p) => { seen.push([sql, p]); return orig.get(sql, ...p); };
   try {
     await ML.libraryOf(ana, { classId: cls.id });
     const n1 = seen.length;
@@ -226,7 +226,7 @@ test('every query My library makes uses an index (no full scan of a big table), 
     seen.length = 0;
     await ML.libraryOf(ana, { classId: cls.id });
     assert.ok(seen.length <= n1 + 2, `no query per row (${n1} then ${seen.length})`);
-  } finally { qa.all = orig.all; qa.get = orig.get; }
+  } finally { q.all = orig.all; q.get = orig.get; }
   const BIG = /^(SCAN) (games|game_sets|manip_boards|question_sets|question_set_items|lessons|lesson_steps|made_books|made_book_classes|live_sets|rubrics|class_lessons|game_folder_items|homeroom_lessons|school_members|users)\b(?! USING)/;
   const mine = seen.filter(([sql]) => /game_sets|manip_boards|question_sets|lessons|made_book|live_sets|rubrics|class_lessons|homeroom_lessons|FROM games/.test(sql));
   assert.ok(mine.length >= 8, 'the library\'s own queries were seen');

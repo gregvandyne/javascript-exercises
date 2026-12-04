@@ -4,7 +4,7 @@
 // the dashboard not waited for at loading, dashboard-only data never reaching a player or the projector), eyes up,
 // messages, +time, bonus privacy, a new nickname, muted emotes, names per view, settings at start, late join as autoLock,
 // per-seat extra time (private), the linger and play again, play the missed questions again, and the new pages and APIs.
-import { reset, ctx, call, socket, open, hostSocket, player, sleep, cookieFor, LS, q, S, config, teacher, teacher2, cls, mia, leo, publish, liveHtml, qa } from './_live.js';
+import { reset, ctx, call, socket, open, hostSocket, player, sleep, cookieFor, LS, S, config, teacher, teacher2, cls, mia, leo, publish, liveHtml, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const T = await import('../../server/services/classlive-teams.js');
@@ -95,10 +95,10 @@ test('a signed-in student whose seat was freed comes back to the same team; the 
   await a2.next('bye');
   const saved = await T.loadClassTeams(cls.id);
   assert.equal(saved.plan.get(mia.id), k);
-  const run = await qa.get('SELECT teams FROM live_runs WHERE id=?', s.id);
+  const run = await q.get('SELECT teams FROM live_runs WHERE id=?', s.id);
   const t = JSON.parse(run.teams);
   assert.equal(t.scoring, 'avg'); assert.ok(t.list.every(x => Number.isInteger(x.p) && !('name' in x)), 'preset numbers, never names');
-  assert.equal((await qa.get('SELECT team FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id)).team, k);
+  assert.equal((await q.get('SELECT team FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id)).team, k);
   close(h, a, a2, b);
 });
 
@@ -254,7 +254,7 @@ test('bonus points: a seat\'s is private (that seat and the hosts), a team\'s is
   a.send({ t: 'an', i: 0, c: no(qm), e: 0 }); b.send({ t: 'an', i: 0, c: no(qm), e: 0 });
   await a.next('rv');
   h.send({ t: 'h', a: 'end' }); await a.next('bye');
-  const row = await qa.get('SELECT score, bonus FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id);
+  const row = await q.get('SELECT score, bonus FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id);
   assert.deepEqual(row, { score: 0, bonus: 100 });
   close(h, a, b);
 });
@@ -336,7 +336,7 @@ test('support: extra time only for that seat (its own q, a later deadline), priv
   assert.deepEqual(me.acc, { time: 200, read: true, simple: false });
   const sup = await d.next('sup');
   assert.deepEqual(sup.p, [[a.join.seat, 200, 1, 0, 0]], 'not saved: LIVE_SAVE_SUPPORT is off');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_support')).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM live_support')).n, 0);
   h.send({ t: 'h', a: 'start' }); a.send({ t: 'rdy' }); b.send({ t: 'rdy' });
   const qm = await a.next('q'), qb = await b.next('q'), qh = await h.next('q');
   assert.equal(qm.secs, 20); assert.equal(qb.secs, 10); assert.equal(qh.secs, 10);
@@ -350,8 +350,8 @@ test('support: extra time only for that seat (its own q, a later deadline), priv
   config.liveSaveSupport = true;
   try {
     await LS.setSupport(s, s.seats.get(b.join.seat), { time: 150, save: true });
-    assert.deepEqual(await qa.get('SELECT extra_time, read_aloud, simple FROM live_support WHERE user_id=?', leo.id), { extra_time: 150, read_aloud: 0, simple: 0 });
-  } finally { config.liveSaveSupport = false; await qa.run('DELETE FROM live_support'); }
+    assert.deepEqual(await q.get('SELECT extra_time, read_aloud, simple FROM live_support WHERE user_id=?', leo.id), { extra_time: 150, read_aloud: 0, simple: 0 });
+  } finally { config.liveSaveSupport = false; await q.run('DELETE FROM live_support'); }
   close(h, d, a, b);
 });
 
@@ -370,7 +370,7 @@ test('support survives a freed seat: a student with extra time but no results ye
   const again = s.seats.get(back.join.seat);
   assert.deepEqual({ time: again.acc.time, read: again.acc.read }, { time: 200, read: true }, 'extra time and read aloud kept');
   assert.deepEqual(back.wel.me.acc, { time: 200, read: true, simple: false });
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_support')).n, 0, 'nothing stored');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM live_support')).n, 0, 'nothing stored');
   close(h, back);
 });
 
@@ -465,7 +465,7 @@ test('play the missed questions again; play again with these teams (a saved clas
   const again = await call('/api/live/sessions', { method: 'POST', body: { againRun: s.id }, user: teacher });
   assert.equal(again.status, 200, again.text);
   const as = LS.get(again.json.sid);
-  assert.equal(as.teams.on, true); assert.equal(as.teams.plan.get(mia.id), s.teams ? (await qa.get('SELECT team FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id)).team : 0);
+  assert.equal(as.teams.on, true); assert.equal(as.teams.plan.get(mia.id), s.teams ? (await q.get('SELECT team FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id)).team : 0);
   const a3 = await player(as, mia);
   assert.equal(as.seats.get(a3.join.seat).team, as.teams.plan.get(mia.id));
   close(h, a, b, a3);
@@ -492,9 +492,9 @@ test('play again with these teams from a saved run keeps every team number and p
   assert.equal(as.teams.plan.get(mia.id), 1); assert.equal(as.teams.plan.get(leo.id), 3);
   await LS.endSession(as.id);
   // A run saved before n and presets were kept: the two teams that played become teams 1 and 2, the plan follows.
-  const row = await qa.get('SELECT teams FROM live_runs WHERE id=?', s.id);
+  const row = await q.get('SELECT teams FROM live_runs WHERE id=?', s.id);
   const old = JSON.parse(row.teams); delete old.n; delete old.presets;
-  await qa.run('UPDATE live_runs SET teams=? WHERE id=?', JSON.stringify(old), s.id);
+  await q.run('UPDATE live_runs SET teams=? WHERE id=?', JSON.stringify(old), s.id);
   const again2 = await call('/api/live/sessions', { method: 'POST', body: { againRun: s.id }, user: teacher });
   as = LS.get(again2.json.sid);
   const ks = old.list.map(t => t.k).sort((x, y) => x - y);
@@ -517,7 +517,7 @@ test('pages and APIs: the dashboard (the host only, no-store), remembered settin
   const host = await call(`/live/host/${s.id}`, { user: teacher });
   assert.match(host.text, /id="lv-teams-sheet"/); assert.match(host.text, /data-lv-act="dash"/); assert.match(host.text, /\/live\/host\/[A-Za-z0-9_-]+\/dash/);
   // Prefs.
-  await qa.run('DELETE FROM live_prefs');
+  await q.run('DELETE FROM live_prefs');
   assert.deepEqual((await call('/api/live/prefs', { user: teacher })).json, {});
   await call('/api/live/prefs', { method: 'POST', body: { settings: { secs: 30 }, teams: { on: true, n: 3 } }, user: teacher });
   assert.equal((await call('/api/live/prefs', { user: teacher })).json.teams.n, 3);
@@ -554,7 +554,7 @@ test('pages and APIs: the dashboard (the host only, no-store), remembered settin
     assert.equal((await call(sup, { method: 'DELETE', user: teacher })).json.cleared, 1);
   } finally { config.liveSaveSupport = false; }
   // Saved student data stays deletable on demand after its flag is turned off, and in an archived class.
-  await qa.run('INSERT INTO live_support(class_id, user_id, extra_time, updated_at) VALUES (?,?,200,1)', cls.id, mia.id);
+  await q.run('INSERT INTO live_support(class_id, user_id, extra_time, updated_at) VALUES (?,?,200,1)', cls.id, mia.id);
   await T.saveClassPlan(cls.id, { n: 2, presets: [0, 1] }, new Map([[mia.id, 1]]), teacher.id);
   const prog = await call(`/class/${cls.id}/progress`, { user: teacher });
   assert.match(prog.text, /id="lv-class-support"/, 'Clear support is offered with the flag off');
@@ -568,7 +568,7 @@ test('pages and APIs: the dashboard (the host only, no-store), remembered settin
     assert.equal((await call(sup, { method: 'DELETE', user: teacher2 })).status, 404, 'only its teachers');
     assert.equal((await call(sup, { method: 'DELETE', user: teacher })).json.cleared, 1);
     assert.equal((await call(api, { method: 'DELETE', user: teacher })).status, 200);
-    assert.equal((await qa.get('SELECT COUNT(*) n FROM live_support WHERE class_id=?', cls.id)).n, 0);
+    assert.equal((await q.get('SELECT COUNT(*) n FROM live_support WHERE class_id=?', cls.id)).n, 0);
     assert.equal(await T.loadClassTeams(cls.id), null);
   } finally { config.liveTeams = wasTeams; await S.archiveClass(teacher, cls.id, false); }
   close(h, a, b);

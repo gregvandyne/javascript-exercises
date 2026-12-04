@@ -20,7 +20,7 @@
 //   neither keeps versions, so Undo puts the one before back, while it is still as Oomba left it.
 // - What an item cannot do is said plainly, with the closest real option (a crossword's words are the teacher's own:
 //   the chat does not add questions to it; it offers its editor).
-import { uid, qa } from '../../db.js';
+import { uid, q } from '../../db.js';
 import * as games from '../games.js';
 import * as GSETS from '../game-sets.js';
 import * as SA from '../set-assign.js';
@@ -59,8 +59,8 @@ async function variantsOf(ctx, ref) {
     const ids = idsOfToken(ctx, `[student ${x[1]}]`) || [];
     const raw = [];
     for (const id of ids.slice(0, 4)) {
-      const u = (await qa.get('SELECT username, display_name FROM users WHERE id=?', id)) || {};
-      raw.push(u.username, u.display_name, ...(await qa.all('SELECT roster_name FROM school_members WHERE user_id=?', id)).map(r => r.roster_name));
+      const u = (await q.get('SELECT username, display_name FROM users WHERE id=?', id)) || {};
+      raw.push(u.username, u.display_name, ...(await q.all('SELECT roster_name FROM school_members WHERE user_id=?', id)).map(r => r.roster_name));
     }
     const pieces = [...new Set(namesFrom(raw.filter(Boolean)).map(n => n.name))].slice(0, 8);
     list = list.flatMap(s => pieces.map(p => s.replace(x[0], p))).slice(0, 16);
@@ -117,7 +117,7 @@ const gameName = async (x, lang) => (games.localizeGame(await games.getGame(x.ga
 const openHref = x => `/play/${x.slug}?chapter=${encodeURIComponent(x.setId || x.id)}`;
 const assignHref = x => `/teach/assign?id=${encodeURIComponent(x.gameId)}&opts=${encodeURIComponent(SA.setOptions(x.setId || x.id))}`;
 /** How many classes have this set assigned now (its link carries the set's code): they see the change when they open it. */
-const setClasses = async (gameId, setId) => (await qa.get(`SELECT COUNT(DISTINCT cl.class_id) n FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id
+const setClasses = async (gameId, setId) => (await q.get(`SELECT COUNT(DISTINCT cl.class_id) n FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id
   WHERE cl.removed_at IS NULL AND s.game_id=? AND s.options LIKE ?`, gameId, `%chapter=${setId}%`)).n;
 const TM_COUNTS = [4, 5, 6, 8, 10, 12];
 /** Time Master's editor (tools/time-master/src/app.js: "Problems in each part" 4, 5, 6, 8, 10, 12 or each part's own,
@@ -188,7 +188,7 @@ async function plans(u) {
   const out = new Map((await ownPlans(u)).map(l => [l.id, l]));
   for (const s of await S.schoolsOf(u.id)) {
     if (!(await S.canManageSchool(u, s.id))) continue;
-    for (const l of await qa.all("SELECT * FROM lessons WHERE school_id=? AND archived_at IS NULL AND (kind IS NULL OR kind IN ('lesson','course')) ORDER BY updated_at DESC LIMIT 400", s.id)) if (!out.has(l.id) && (await L.canEditLesson(u, l))) out.set(l.id, l);
+    for (const l of await q.all("SELECT * FROM lessons WHERE school_id=? AND archived_at IS NULL AND (kind IS NULL OR kind IN ('lesson','course')) ORDER BY updated_at DESC LIMIT 400", s.id)) if (!out.has(l.id) && (await L.canEditLesson(u, l))) out.set(l.id, l);
   }
   return [...out.values()];
 }

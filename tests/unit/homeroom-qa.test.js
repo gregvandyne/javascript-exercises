@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -96,7 +96,7 @@ test('B1: a tool on the board and in look; ended by the teacher it comes off eve
   assert.ok((await HT.removeTool(lane, cls, reken.item.id)).ok);
   // a room that ended by itself (12 hours, nobody chose it) opens again when the teacher opens Homeroom
   const tiles = await HT.handOutTool(lane, cls, { tool: 'color-tiles', to: { kind: 'all' } });
-  await qa.run("UPDATE manip_sessions SET status='ended', opened_at=?, ended_at=? WHERE id=?", Date.now() - 13 * 3600e3, Date.now(), tiles.session.id);
+  await q.run("UPDATE manip_sessions SET status='ended', opened_at=?, ended_at=? WHERE id=?", Date.now() - 13 * 3600e3, Date.now(), tiles.session.id);
   assert.equal((await HT.storedOf(cls.id)).length, 1, 'kept: it ended by itself');
   const card = (await deskCards(ada)).find(x => x.tool);
   assert.ok(card && !card.ready && !card.href, 'until then its card opens nothing');
@@ -168,11 +168,11 @@ test('M4: a set\'s board comes with its own problem, only while that set is open
   await HV.pulse(ada, cls, { where: 'tool', on: A.classLesson.id, idle: 1 });
   assert.ok((await MT.putLive(ada, A.classLesson.id, { state: board, space: { w: 400, h: 300 }, i: 0 })).ok);
   assert.ok((await HT.boardsOf(cls, [ada.id], beat)).get(ada.id));
-  const step = await qa.get('SELECT * FROM lesson_steps WHERE lesson_id=?', A.lesson.id);
-  await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?, 'done', ?, ?) ON CONFLICT DO UPDATE SET status='done'", A.classLesson.id, step.id, ada.id, Date.now(), Date.now());
+  const step = await q.get('SELECT * FROM lesson_steps WHERE lesson_id=?', A.lesson.id);
+  await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?, 'done', ?, ?) ON CONFLICT DO UPDATE SET status='done'", A.classLesson.id, step.id, ada.id, Date.now(), Date.now());
   assert.equal((await HT.boardsOf(cls, [ada.id], beat)).get(ada.id), undefined);
   // Needs a look: three wrong checks in a row on set B (assigned from the Manipulatives page, not a Homeroom handout)
-  const stepB = await qa.get('SELECT * FROM lesson_steps WHERE lesson_id=?', B.lesson.id);
+  const stepB = await q.get('SELECT * FROM lesson_steps WHERE lesson_id=?', B.lesson.id);
   for (let k = 0; k < 3; k++) assert.ok((await P.manipAnswer(ben, B.classLesson.id, stepB.id, 0, 'check', { board: {}, box: '', choice: null })).ok);
   const need = (await LK.compute(cls)).find(x => x.id === ben.id);
   assert.ok(need && need.reasons.some(r => r.rule === 'tries' && r.on === B.classLesson.id && r.count === 3), JSON.stringify(need));
@@ -191,8 +191,8 @@ test('F1: a busy desk puts what is not done first, a new tool next, and the Done
   const sets = [];
   for (let k = 0; k < 18; k++) {
     const r = await HO.handOutTask(lane, room, { tasks: ['clock/elapsed-time'], count: 1, to: { kind: 'all' } }); assert.ok(r.ok, r.code);
-    const step = await qa.get('SELECT * FROM lesson_steps WHERE lesson_id=?', r.classLesson.lesson_id);
-    await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?, 'done', ?, ?) ON CONFLICT DO UPDATE SET status='done'", r.classLesson.id, step.id, leo.id, Date.now(), Date.now());
+    const step = await q.get('SELECT * FROM lesson_steps WHERE lesson_id=?', r.classLesson.lesson_id);
+    await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?, 'done', ?, ?) ON CONFLICT DO UPDATE SET status='done'", r.classLesson.id, step.id, leo.id, Date.now(), Date.now());
     sets.push(r.classLesson.id);
   }
   const l = (await L.createLesson(lane, oak.id, { title: 'Place value week' })).lesson;

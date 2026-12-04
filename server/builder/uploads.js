@@ -5,7 +5,7 @@
 // is stripped before anything is stored, filenames go through cleanText, text content goes through the screening
 // pre-filter, and with an API key every picture is checked by a vision classifier. See docs/safety.md "Uploads".
 import crypto from 'node:crypto';
-import { uid, now, migrate, audit, qa } from '../db.js';
+import { uid, now, migrate, audit, q } from '../db.js';
 import { cleanText } from '../services/textfilter.js';
 import { prefilter, mockClassify, refusal } from './screen.js';
 import { anthropic, resting } from './anthropic.js';
@@ -125,9 +125,9 @@ export async function screenImage(buf, mime) {
 }
 const IMAGE_VERDICTS = ['real_faces', 'personal_info', 'unsafe'];
 
-export const countForGame = async gameId => (await qa.get('SELECT COUNT(*) n FROM builder_uploads WHERE game_id=?', gameId)).n;
-export const getUpload = async id => (await qa.get('SELECT * FROM builder_uploads WHERE id=?', String(id || ''))) || null;
-export const listUploads = async gameId => await qa.all('SELECT id, kind, mime, name, size, created_at, used_at FROM builder_uploads WHERE game_id=? ORDER BY created_at', gameId);
+export const countForGame = async gameId => (await q.get('SELECT COUNT(*) n FROM builder_uploads WHERE game_id=?', gameId)).n;
+export const getUpload = async id => (await q.get('SELECT * FROM builder_uploads WHERE id=?', String(id || ''))) || null;
+export const listUploads = async gameId => await q.all('SELECT id, kind, mime, name, size, created_at, used_at FROM builder_uploads WHERE game_id=? ORDER BY created_at', gameId);
 export const publicUpload = u => ({ id: u.id, kind: u.kind, mime: u.mime, name: u.name, size: u.size, url: `/api/studio/${u.game_id}/uploads/${u.id}` });
 
 class UploadError extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
@@ -160,7 +160,7 @@ export async function saveUpload({ user, game, name, bytes, t = tEn }, { screen 
   }
   const row = { id: uid(16), game_id: game.id, user_id: user.id, kind: type.kind, mime: type.mime, name: fileName, size: clean.length, sha256: crypto.createHash('sha256').update(clean).digest('hex'), created_at: now() };
   await blob.put(keyOf(row), clean, { type: row.mime });
-  await qa.run('INSERT INTO builder_uploads(id, game_id, user_id, kind, mime, name, size, sha256, created_at) VALUES (?,?,?,?,?,?,?,?,?)', row.id, row.game_id, row.user_id, row.kind, row.mime, row.name, row.size, row.sha256, row.created_at);
+  await q.run('INSERT INTO builder_uploads(id, game_id, user_id, kind, mime, name, size, sha256, created_at) VALUES (?,?,?,?,?,?,?,?,?)', row.id, row.game_id, row.user_id, row.kind, row.mime, row.name, row.size, row.sha256, row.created_at);
   return publicUpload(row);
 }
 /** The upload's bytes, or null when the file is gone (callers skip it or answer 404). Any blob backend. */
@@ -168,13 +168,13 @@ export const readUpload = async u => blob.get(keyOf(u));
 /** Remove an upload that has not been sent yet. */
 export async function deleteUpload(u) {
   blob.discard(keyOf(u));
-  await qa.run('DELETE FROM builder_uploads WHERE id=?', u.id);
+  await q.run('DELETE FROM builder_uploads WHERE id=?', u.id);
 }
 /** Uploads to attach to this turn: owned by this game, not used before. Marks them used. Max LIMITS.perMessage. */
 export async function takeForTurn(gameId, ids) {
   const list = [...new Set((Array.isArray(ids) ? ids : []).map(String))].slice(0, LIMITS.perMessage);
   const rows = (await Promise.all(list.map(getUpload))).filter(u => u && u.game_id === gameId && !u.used_at);
-  for (const u of rows) await qa.run('UPDATE builder_uploads SET used_at=? WHERE id=?', now(), u.id);
+  for (const u of rows) await q.run('UPDATE builder_uploads SET used_at=? WHERE id=?', now(), u.id);
   return rows;
 }
 /** Content blocks for the model (only on the turn the upload was sent). An upload whose file is gone is skipped. */

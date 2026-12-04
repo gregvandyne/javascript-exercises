@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { MIGRATIONS, uid, qa } = await import('../../server/db.js');
+const { MIGRATIONS, uid, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -51,10 +51,10 @@ test('migration 0099: once, after 0098; a question stored before it is a number 
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.filter(n => n.startsWith('0099')).length, 1);
   assert.ok(names.indexOf('0099_figures_answer_types') > names.indexOf('0098_manipulatives_saving'));
-  const cols = (await qa.all('PRAGMA table_info(question_set_items)')).map(c => c.name);
+  const cols = (await q.all('PRAGMA table_info(question_set_items)')).map(c => c.name);
   for (const c of ['answer_type', 'choices', 'correct']) assert.ok(cols.includes(c), c);
   const id = (await F.createWorksheet(boss, { title: 'Old' })).id;
-  await qa.run('INSERT INTO question_set_items(id, set_id, pos, kind, data, question, answer_key, answer) VALUES (?,?,?,?,?,?,?,?)', uid(12), id, 0, 'rectangle', JSON.stringify({ AB: 5, BC: 2 }), 'Area?', 'area', '10');
+  await q.run('INSERT INTO question_set_items(id, set_id, pos, kind, data, question, answer_key, answer) VALUES (?,?,?,?,?,?,?,?)', uid(12), id, 0, 'rectangle', JSON.stringify({ AB: 5, BC: 2 }), 'Area?', 'area', '10');
   const [it] = await F.itemsOf(id);
   assert.equal(it.answerType, 'number'); assert.deepEqual(it.choices, []); assert.equal(it.correct, null);
   assert.deepEqual(F.answerOf(it), { value: 10, dp: 2, unit: '' });
@@ -232,7 +232,7 @@ test('the student step: radio options in a fieldset, a ± button on every number
   assert.doesNotMatch(after.text, /"correct":/, 'handed in, before the due date');
   assert.doesNotMatch(studentMarkup((await as(kid)(`/class/${A.id}/lessons/${one.cl.id}`)).text, one), /fs-right|🔑/);
   // The due date is over: the student who handed in sees the right options; one who did not, still nothing.
-  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * DAY)}T00:00:00Z`), one.cl.id);
+  await q.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * DAY)}T00:00:00Z`), one.cl.id);
   after = await as(kid)(one.api);
   assert.equal(after.json.revealed, true);
   assert.deepEqual(after.json.items.map(x => x.correct), [1, undefined, 1]);

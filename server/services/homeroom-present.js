@@ -7,7 +7,7 @@
 // the teacher hid left out and its data-* attributes removed (as services/figures-steps.js figureSvg), the question,
 // a choice question's options, and the answer only once the teacher shows it. Handing it out is Figures' own Assign to
 // class (POST /api/figures/worksheets/:id/assign). Nothing here is about a student.
-import { now, audit, qa } from '../db.js';
+import { now, audit, q } from '../db.js';
 import * as H from './homeroom.js';
 import * as F from './figures.js';
 import { DEFAULT_GROUPS } from '../../public/js/homeroom-seats.js';
@@ -20,20 +20,20 @@ const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 /** What the class shows now: a worksheet { ws, item, ans, by, at }, a teacher's own file { file, page, by, at }
  *  (services/hub-files.js: docs/decisions.md "Hub: open your own files (1 Dec 2026)"), or null. */
 export async function presentOf(classId) {
-  const r = await qa.get('SELECT present FROM homeroom_rooms WHERE class_id=?', classId);
+  const r = await q.get('SELECT present FROM homeroom_rooms WHERE class_id=?', classId);
   const p = r && r.present ? json(r.present, null) : null;
   return p && typeof p === 'object' && (ID_RE.test(String(p.ws || '')) || ID_RE.test(String(p.file || ''))) ? p : null;
 }
 /** A teacher's own Hub file, if it is still theirs: its dash_pictures row. */
-const fileRow = async (id, by) => (await qa.get("SELECT id, owner_id, title, kind, kept FROM dash_pictures WHERE id=? AND owner_id=? AND use='hub'", String(id || ''), String(by || ''))) || null;
+const fileRow = async (id, by) => (await q.get("SELECT id, owner_id, title, kind, kept FROM dash_pictures WHERE id=? AND owner_id=? AND use='hub'", String(id || ''), String(by || ''))) || null;
 async function write(classId, p) {
   const t = now();
-  await qa.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
-  await qa.run('UPDATE homeroom_rooms SET present=? WHERE class_id=?', p ? JSON.stringify(p) : '', classId);
+  await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
+  await q.run('UPDATE homeroom_rooms SET present=? WHERE class_id=?', p ? JSON.stringify(p) : '', classId);
 }
 /** The worksheet a teacher shows, if it is still theirs: the row and its questions. */
 async function sheetOf(p) {
-  const w = await qa.get('SELECT * FROM question_sets WHERE id=? AND owner_id=?', p.ws, p.by);
+  const w = await q.get('SELECT * FROM question_sets WHERE id=? AND owner_id=?', p.ws, p.by);
   if (!w) return null;
   const items = await F.itemsOf(w.id);
   return items.length ? { w, items } : null;

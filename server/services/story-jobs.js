@@ -8,7 +8,7 @@
 // teacher's story is shared when they say so. A kid's story asks first (share 'pending'): a grown-up linked to the
 // kid's account (family) or a teacher of one of the kid's classes (or their school's admin) says yes, and only then can
 // anyone else see it. They can see the pending story to decide. Nothing is listed publicly in this first version.
-import { now, uid, today, audit, qa, txa } from '../db.js';
+import { now, uid, today, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import * as blob from './blobstore.js';
 import { isGrownup, getUser } from '../auth.js';
@@ -42,7 +42,7 @@ export const ERRORS = ['aiOff', 'refused', 'unsafe', 'invalid', 'aiFailed', 'voi
 // (services/blobstore.js): made with ffmpeg in a temporary folder, then put there, served and deleted through it
 // (server/stories/files.js; docs/decisions.md "Zero-downtime deploys: every file through the blobstore").
 export const storyPrefix = id => `stories/${blob.part(id)}`;
-export const get = async id => (id ? (await qa.get('SELECT * FROM stories WHERE id=?', String(id))) || null : null);
+export const get = async id => (id ? (await q.get('SELECT * FROM stories WHERE id=?', String(id))) || null : null);
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 export const scriptOf = s => (s && s.script ? parse(s.script, null) : null);
 export const metaOf = s => (s ? parse(s.meta || '{}', {}) : {});
@@ -55,11 +55,11 @@ export const dailyLimit = async u => ((await adultOwner(u)) ? config.storyDailyL
 export const remakeLimit = async u => ((await adultOwner(u)) ? config.storyRemakeLimit * 2 : config.storyRemakeLimit);
 const dayStart = (t = now()) => Date.parse(today(t) + 'T00:00:00Z');
 /** New stories today, plus rewrites (a rewrite pays Claude like a new story, so it counts like one). */
-export const usedToday = async u => (await qa.get('SELECT COUNT(*) n FROM stories WHERE owner_id=? AND created_at>=?', u.id, dayStart())).n
-  + (await qa.get("SELECT COUNT(*) n FROM story_edits WHERE owner_id=? AND kind='rewrite' AND created_at>=?", u.id, dayStart())).n;
-export const remakesToday = async u => (await qa.get("SELECT COUNT(*) n FROM story_edits WHERE owner_id=? AND kind='remake' AND created_at>=?", u.id, dayStart())).n;
+export const usedToday = async u => (await q.get('SELECT COUNT(*) n FROM stories WHERE owner_id=? AND created_at>=?', u.id, dayStart())).n
+  + (await q.get("SELECT COUNT(*) n FROM story_edits WHERE owner_id=? AND kind='rewrite' AND created_at>=?", u.id, dayStart())).n;
+export const remakesToday = async u => (await q.get("SELECT COUNT(*) n FROM story_edits WHERE owner_id=? AND kind='remake' AND created_at>=?", u.id, dayStart())).n;
 /** Waiting site-wide: new stories and changes. */
-export const queueLength = async () => (await qa.get("SELECT COUNT(*) n FROM stories WHERE status='queued'")).n + (await qa.get("SELECT COUNT(*) n FROM stories WHERE remake_status='queued'")).n;
+export const queueLength = async () => (await q.get("SELECT COUNT(*) n FROM stories WHERE status='queued'")).n + (await q.get("SELECT COUNT(*) n FROM stories WHERE remake_status='queued'")).n;
 
 /** The choice columns a story row has (story-options.js); validated by the caller (choiceFields / extraFields). */
 const OPTION_COLS = ['style', 'tone', 'voice', 'music', 'characters', 'lesson'];
@@ -75,7 +75,7 @@ export async function create(u, { idea, ageBand = 'all', seconds = 60, locale = 
   if ((await queueLength()) >= config.storyQueueMax) return { ok: false, code: 'busy' };
   const id = uid(10), t = now();
   const o = Object.fromEntries(Object.entries({ ...optionsOf({}), characters: '', lesson: '', ...opts }).filter(([k]) => OPTION_COLS.includes(k)));
-  await qa.run(`INSERT INTO stories(id, owner_id, idea, age_band, seconds, locale, status, created_at, updated_at, ${OPTION_COLS.join(', ')})
+  await q.run(`INSERT INTO stories(id, owner_id, idea, age_band, seconds, locale, status, created_at, updated_at, ${OPTION_COLS.join(', ')})
     VALUES (?,?,?,?,?,?,?,?,?,${OPTION_COLS.map(() => '?').join(',')})`,
   id, u.id, String(idea), ageBand, seconds, locale, 'queued', t, t, ...OPTION_COLS.map(k => String(o[k] ?? '')));
   return { ok: true, story: await get(id) };
@@ -90,7 +90,7 @@ export async function transition(id, from, to, fields = {}) {
     if (!/^(progress|error|title|script|meta|worker|heartbeat_at|started_at|finished_at|attempts)$/.test(k)) throw new Error(`stories: ${k} can't be set here`);
     sets.push(`${k}=?`); vals.push(v);
   }
-  return (await qa.run(`UPDATE stories SET ${sets.join(', ')} WHERE id=? AND status=?`, ...vals, id, from)).changes === 1;
+  return (await q.run(`UPDATE stories SET ${sets.join(', ')} WHERE id=? AND status=?`, ...vals, id, from)).changes === 1;
 }
 
 /**
@@ -99,26 +99,26 @@ export async function transition(id, from, to, fields = {}) {
  * by when each was asked for. -> the story row or null (a change: remake_status 'working').
  */
 export async function claimNext(worker) {
-  return await txa(async () => {
-    const s = await qa.get("SELECT id, created_at at FROM stories WHERE status='queued' ORDER BY created_at, id LIMIT 1");
-    const r = await qa.get("SELECT id, remake_at at FROM stories WHERE status='done' AND remake_status='queued' ORDER BY remake_at, id LIMIT 1");
+  return await tx(async () => {
+    const s = await q.get("SELECT id, created_at at FROM stories WHERE status='queued' ORDER BY created_at, id LIMIT 1");
+    const r = await q.get("SELECT id, remake_at at FROM stories WHERE status='done' AND remake_status='queued' ORDER BY remake_at, id LIMIT 1");
     const t = now();
     if (r && (!s || r.at < s.at)) {
       const rm = remakeOf(await get(r.id)) || {};
       rm.tries = (rm.tries || 0) + 1;
-      const moved = (await qa.run("UPDATE stories SET remake_status='working', remake=?, remake_progress=0, worker=?, heartbeat_at=?, updated_at=? WHERE id=? AND status='done' AND remake_status='queued'",
+      const moved = (await q.run("UPDATE stories SET remake_status='working', remake=?, remake_progress=0, worker=?, heartbeat_at=?, updated_at=? WHERE id=? AND status='done' AND remake_status='queued'",
         JSON.stringify(rm), worker, t, t, r.id)).changes;
       return moved ? await get(r.id) : null;
     }
     if (!s) return null;
     if (!(await transition(s.id, 'queued', 'writing', { worker, heartbeat_at: t, started_at: t, progress: 0, error: '' }))) return null;
-    await qa.run('UPDATE stories SET attempts=attempts+1 WHERE id=?', s.id);
+    await q.run('UPDATE stories SET attempts=attempts+1 WHERE id=?', s.id);
     return await get(s.id);
   });
 }
 /** Progress (0..1, never backwards) and a heartbeat from the worker running it. */
 export async function progress(id, worker, p) {
-  await qa.run('UPDATE stories SET progress=MAX(progress, ?), heartbeat_at=?, updated_at=? WHERE id=? AND worker=?', Math.max(0, Math.min(1, +p || 0)), now(), now(), id, worker);
+  await q.run('UPDATE stories SET progress=MAX(progress, ?), heartbeat_at=?, updated_at=? WHERE id=? AND worker=?', Math.max(0, Math.min(1, +p || 0)), now(), now(), id, worker);
 }
 export async function fail(id, from, code) {
   return await transition(id, from, 'failed', { error: ERRORS.includes(code) ? code : 'other', finished_at: now(), worker: '' });
@@ -131,15 +131,15 @@ export async function fail(id, from, code) {
  */
 export async function recover({ all = false, t = now() } = {}) {
   let requeued = 0, failed = 0;
-  for (const s of await qa.all(`SELECT * FROM stories WHERE status IN (${ACTIVE.map(() => '?').join(',')})`, ...ACTIVE)) {
+  for (const s of await q.all(`SELECT * FROM stories WHERE status IN (${ACTIVE.map(() => '?').join(',')})`, ...ACTIVE)) {
     if (!all && s.heartbeat_at && t - s.heartbeat_at < STALE_MS) continue;
     if (s.attempts >= MAX_ATTEMPTS) { if (await fail(s.id, s.status, 'stalled')) failed++; }
     else if (await transition(s.id, s.status, 'queued', { worker: '', progress: 0 })) requeued++;
   }
-  for (const s of await qa.all("SELECT * FROM stories WHERE remake_status='working'")) {
+  for (const s of await q.all("SELECT * FROM stories WHERE remake_status='working'")) {
     if (!all && s.heartbeat_at && t - s.heartbeat_at < STALE_MS) continue;
     if (((remakeOf(s) || {}).tries || 0) >= MAX_ATTEMPTS) { if (await failRemake(s.id, 'stalled')) failed++; }
-    else if ((await qa.run("UPDATE stories SET remake_status='queued', remake_progress=0, worker='' WHERE id=? AND remake_status='working'", s.id)).changes) requeued++;
+    else if ((await q.run("UPDATE stories SET remake_status='queued', remake_progress=0, worker='' WHERE id=? AND remake_status='working'", s.id)).changes) requeued++;
   }
   return { requeued, failed };
 }
@@ -151,7 +151,7 @@ export async function retry(u, s) {
 export async function remove(u, s) {
   if (!s || (s.owner_id !== u.id && !isPlatformAdmin(u))) return false;
   if (ACTIVE.includes(s.status) || s.remake_status === 'working') return false;   // the worker is on it: wait until it is done or failed
-  await qa.run('DELETE FROM stories WHERE id=?', s.id);
+  await q.run('DELETE FROM stories WHERE id=?', s.id);
   blob.discardPrefix(storyPrefix(s.id));
   return true;
 }
@@ -184,34 +184,34 @@ export async function requestRemake(u, s, change) {
   if ((await queueLength()) >= config.storyQueueMax) return { ok: false, code: 'busy' };
   const t = now();
   const body = { kind, options: change.options || {}, ...(change.script ? { script: change.script } : {}), ...(change.note ? { note: change.note } : {}), tries: 0, at: t };
-  return await txa(async () => {
-    const moved = (await qa.run("UPDATE stories SET remake=?, remake_status='queued', remake_progress=0, remake_error='', remake_at=?, updated_at=? WHERE id=? AND status='done' AND remake_status NOT IN ('queued', 'working')",
+  return await tx(async () => {
+    const moved = (await q.run("UPDATE stories SET remake=?, remake_status='queued', remake_progress=0, remake_error='', remake_at=?, updated_at=? WHERE id=? AND status='done' AND remake_status NOT IN ('queued', 'working')",
       JSON.stringify(body), t, t, s.id)).changes;
     if (!moved) return { ok: false, code: 'busyEdit' };
-    await qa.run('INSERT INTO story_edits(story_id, owner_id, kind, created_at) VALUES (?,?,?,?)', s.id, u.id, kind, t);
+    await q.run('INSERT INTO story_edits(story_id, owner_id, kind, created_at) VALUES (?,?,?,?)', s.id, u.id, kind, t);
     await audit(u.id, `story.${kind}`, s.id, { changes: Object.keys(change.options || {}).concat(change.script ? ['words'] : [], change.note ? ['note'] : []) });
     return { ok: true };
   });
 }
 /** A change's progress (0..1) and a heartbeat. */
 export async function remakeProgress(id, worker, p) {
-  await qa.run("UPDATE stories SET remake_progress=MAX(remake_progress, ?), heartbeat_at=?, updated_at=? WHERE id=? AND worker=? AND remake_status='working'", Math.max(0, Math.min(1, +p || 0)), now(), now(), id, worker);
+  await q.run("UPDATE stories SET remake_progress=MAX(remake_progress, ?), heartbeat_at=?, updated_at=? WHERE id=? AND worker=? AND remake_status='working'", Math.max(0, Math.min(1, +p || 0)), now(), now(), id, worker);
 }
 /** The worker stopped while making it (the site is shutting down): back in line. */
-export const requeueRemake = async id => (await qa.run("UPDATE stories SET remake_status='queued', remake_progress=0, worker='' WHERE id=? AND remake_status='working'", id)).changes === 1;
+export const requeueRemake = async id => (await q.run("UPDATE stories SET remake_status='queued', remake_progress=0, worker='' WHERE id=? AND remake_status='working'", id)).changes === 1;
 /** The change failed: the old video stays. */
 export async function failRemake(id, code) {
-  return (await qa.run("UPDATE stories SET remake_status='failed', remake_error=?, worker='', updated_at=? WHERE id=? AND remake_status IN ('queued', 'working')", ERRORS.includes(code) ? code : 'other', now(), id)).changes === 1;
+  return (await q.run("UPDATE stories SET remake_status='failed', remake_error=?, worker='', updated_at=? WHERE id=? AND remake_status IN ('queued', 'working')", ERRORS.includes(code) ? code : 'other', now(), id)).changes === 1;
 }
 /** The owner tries a failed change again (no new count), or keeps the old version (the change is forgotten). */
 export async function retryRemake(u, s) {
   if (!s || !u || s.owner_id !== u.id || s.remake_status !== 'failed') return false;
   const rm = remakeOf(s) || {}; rm.tries = 0;
-  return (await qa.run("UPDATE stories SET remake_status='queued', remake=?, remake_error='', remake_progress=0, remake_at=?, updated_at=? WHERE id=? AND remake_status='failed'", JSON.stringify(rm), now(), now(), s.id)).changes === 1;
+  return (await q.run("UPDATE stories SET remake_status='queued', remake=?, remake_error='', remake_progress=0, remake_at=?, updated_at=? WHERE id=? AND remake_status='failed'", JSON.stringify(rm), now(), now(), s.id)).changes === 1;
 }
 export async function dismissRemake(u, s) {
   if (!s || !u || s.owner_id !== u.id || s.remake_status !== 'failed') return false;
-  return (await qa.run("UPDATE stories SET remake_status='', remake='', remake_error='', remake_progress=0, updated_at=? WHERE id=? AND remake_status='failed'", now(), s.id)).changes === 1;
+  return (await q.run("UPDATE stories SET remake_status='', remake='', remake_error='', remake_progress=0, updated_at=? WHERE id=? AND remake_status='failed'", now(), s.id)).changes === 1;
 }
 /**
  * The new version is ready (its files are already in place): the row takes the new script, title, choices and
@@ -224,7 +224,7 @@ export async function finishRemake(id, { script, options = {}, meta = {} }) {
   const o = choiceFields(options, optionsOf(s));
   const owner = await getUser(s.owner_id);
   const share = s.share !== 'private' && !(await adultOwner(owner)) ? 'pending' : s.share;
-  const moved = (await qa.run(`UPDATE stories SET script=?, title=?, style=?, tone=?, voice=?, music=?, meta=?, version=version+1, remake='', remake_status='',
+  const moved = (await q.run(`UPDATE stories SET script=?, title=?, style=?, tone=?, voice=?, music=?, meta=?, version=version+1, remake='', remake_status='',
       remake_progress=0, remake_error='', worker='', share=?, approved_by=?, approved_at=?, updated_at=? WHERE id=? AND remake_status='working'`,
   JSON.stringify(script), script.title, o.style, o.tone, o.voice, o.music, JSON.stringify(meta), share,
   share === s.share ? s.approved_by : null, share === s.share ? s.approved_at : null, now(), id)).changes === 1;
@@ -234,12 +234,12 @@ export async function finishRemake(id, { script, options = {}, meta = {} }) {
 
 // ---------------------------------------------------------------- lists
 const LIST = 'SELECT id, owner_id, idea, title, status, progress, error, share, created_at, finished_at, seconds FROM stories';
-export const listMine = async u => await qa.all(`${LIST} WHERE owner_id=? ORDER BY created_at DESC LIMIT 100`, u.id);
+export const listMine = async u => await q.all(`${LIST} WHERE owner_id=? ORDER BY created_at DESC LIMIT 100`, u.id);
 /** Stories waiting for this person's yes (they are a linked grown-up or a teacher of the owner). */
 export async function pendingFor(u) {
   if (!u || u.is_guest) return [];
   return await filterAsync(
-    await qa.all(`${LIST} WHERE share='pending' AND status='done' ORDER BY created_at DESC LIMIT 200`),
+    await q.all(`${LIST} WHERE share='pending' AND status='done' ORDER BY created_at DESC LIMIT 200`),
     async s => await isApprover(u, s)
   );
 }
@@ -251,9 +251,9 @@ export async function isApprover(u, s) {
   if (isPlatformAdmin(u)) return true;
   const link = await F.linkOf(s.owner_id);
   if (link && isGrownup(u)) { const fam = await F.familyById(link.family_id); if (fam && fam.owner_id === u.id) return true; }
-  if (await qa.get(`SELECT 1 FROM class_members t JOIN class_members k ON k.class_id=t.class_id JOIN classrooms c ON c.id=t.class_id
+  if (await q.get(`SELECT 1 FROM class_members t JOIN class_members k ON k.class_id=t.class_id JOIN classrooms c ON c.id=t.class_id
       WHERE t.user_id=? AND t.role='teacher' AND t.status='active' AND k.user_id=? AND k.status='active' AND c.archived_at IS NULL`, u.id, s.owner_id)) return true;
-  const owner = await qa.get('SELECT managed_school FROM users WHERE id=?', s.owner_id);
+  const owner = await q.get('SELECT managed_school FROM users WHERE id=?', s.owner_id);
   return !!(owner && owner.managed_school && (await canManageStudent(u, owner.managed_school, s.owner_id)));
 }
 /** May u watch it? */
@@ -268,20 +268,20 @@ export async function canView(u, s) {
 export async function share(u, s) {
   if (!s || s.owner_id !== u.id || s.status !== 'done' || s.share === 'shared') return null;
   const to = (await adultOwner(u)) ? 'shared' : 'pending';
-  await qa.run('UPDATE stories SET share=?, approved_by=?, approved_at=?, updated_at=? WHERE id=?', to, to === 'shared' ? u.id : null, to === 'shared' ? now() : null, now(), s.id);
+  await q.run('UPDATE stories SET share=?, approved_by=?, approved_at=?, updated_at=? WHERE id=?', to, to === 'shared' ? u.id : null, to === 'shared' ? now() : null, now(), s.id);
   await audit(u.id, 'story.share', s.id, { to });
   return to;
 }
 export async function unshare(u, s) {
   if (!s || (s.owner_id !== u.id && !isPlatformAdmin(u)) || s.share === 'private') return false;
-  await qa.run("UPDATE stories SET share='private', approved_by=NULL, approved_at=NULL, updated_at=? WHERE id=?", now(), s.id);
+  await q.run("UPDATE stories SET share='private', approved_by=NULL, approved_at=NULL, updated_at=? WHERE id=?", now(), s.id);
   await audit(u.id, 'story.unshare', s.id);
   return true;
 }
 /** A linked grown-up or teacher answers a kid's request. yes -> shared; no -> private again. */
 export async function decide(u, s, yes) {
   if (!s || s.share !== 'pending' || !(await isApprover(u, s))) return false;
-  await qa.run('UPDATE stories SET share=?, approved_by=?, approved_at=?, updated_at=? WHERE id=?', yes ? 'shared' : 'private', yes ? u.id : null, yes ? now() : null, now(), s.id);
+  await q.run('UPDATE stories SET share=?, approved_by=?, approved_at=?, updated_at=? WHERE id=?', yes ? 'shared' : 'private', yes ? u.id : null, yes ? now() : null, now(), s.id);
   await audit(u.id, yes ? 'story.approve' : 'story.decline', s.id, { owner: s.owner_id });
   return true;
 }

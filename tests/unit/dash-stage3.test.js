@@ -13,9 +13,8 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const {
-  q,
   MIGRATIONS,
-  qa
+  q
 } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -76,8 +75,8 @@ test('migration 0080 is the newest; pushes carry data and pictures a use', async
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names[names.indexOf('0079_dash_everyday') + 1], '0080_dash_teaching_tools', 'stage 5 adds 0081 after it');
   assert.equal(names.filter(n => n.startsWith('0080')).length, 1);
-  assert.ok((await qa.all('PRAGMA table_info(dash_pushes)')).some(c => c.name === 'data'));
-  assert.ok((await qa.all('PRAGMA table_info(dash_pictures)')).some(c => c.name === 'use'));
+  assert.ok((await q.all('PRAGMA table_info(dash_pushes)')).some(c => c.name === 'data'));
+  assert.ok((await q.all('PRAGMA table_info(dash_pictures)')).some(c => c.name === 'use'));
 });
 
 test('the registry: the Teach group, a renderer and English words for every tool; who may add, pin and send each', () => {
@@ -355,7 +354,7 @@ test('sending a tool: the teacher\'s own tool only, its state rebuilt; every stu
   assert.deepEqual(p.tool, { type: 'fractions', state: { shape: 'bar', bars: [{ n: 2, d: 3 }, { n: 6, d: 6 }], same: true, hide: true } });
   // The same copy for every student; the push holds no student data.
   assert.deepEqual((await as(w.a2)(`/api/dash/${A}/live`)).json.pushes.find(x => x.kind === 'tool').tool, p.tool);
-  assert.doesNotMatch((await qa.get('SELECT data FROM dash_pushes WHERE id=?', p.id)).data, new RegExp(`${w.a1.id}|${w.a2.id}`));
+  assert.doesNotMatch((await q.get('SELECT data FROM dash_pushes WHERE id=?', p.id)).data, new RegExp(`${w.a1.id}|${w.a2.id}`));
   // Without a state the tool goes as it is saved.
   await as(w.T)(`/api/dash/${A}/pushes`, POST({ kind: 'tool', ref: 'fr1' }));
   assert.deepEqual((await as(w.a1)(`/api/dash/${A}/live`)).json.pushes[0].tool.state.bars, [{ n: 3, d: 4 }, { n: 5, d: 8 }]);
@@ -425,7 +424,7 @@ test('the Picture widget: the teacher uploads (stage 1 checks, no AI); students 
   assert.equal((await D.updateLayout(w.T, w.A, l.id, { bg: { kind: 'pic', id: bgPic } })).layout.bg.id, bgPic);
   // The newest 12 shown pictures are kept, apart from backgrounds.
   for (let i = 0; i < 14; i++) await D.savePicture(w.T, w.A, jpeg(), { use: 'show' });
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='show'", w.T.id, A)).n, D.SHOW_PICS_KEPT);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='show'", w.T.id, A)).n, D.SHOW_PICS_KEPT);
   assert.ok(await D.getPicture(bgPic), 'the background is kept');
 });
 

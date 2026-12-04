@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/figures.js');
@@ -142,7 +142,7 @@ const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn(); await TOOLS.givePlan(T.id);
 
 test('migration 0101: question_sets.lang, English for every older set', async () => {
-  assert.ok((await qa.all('PRAGMA table_info(question_sets)')).some(c => c.name === 'lang' && c.dflt_value === "'en'"));
+  assert.ok((await q.all('PRAGMA table_info(question_sets)')).some(c => c.name === 'lang' && c.dflt_value === "'en'"));
 });
 
 test('a worksheet keeps its language and deals in it; saved questions keep their words; choices stay linked; labels keep their answer', async () => {

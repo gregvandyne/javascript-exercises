@@ -44,10 +44,10 @@ async function seedMode() {
   const cl = must(await L.assign(teacher, cls.id, made.lesson.id, {}), 'assign').classLesson;
   const kids = (await S.roster(cls.id)).filter(p => p.role === 'student' && p.username !== 'DemoStudent');
   // The seed's classmates have realistic made-up names; the shots use the fun demo nicknames instead.
-  const { qa } = await import('../server/db.js');
+  const { q } = await import('../server/db.js');
   await forEachAsync(
     kids,
-    async (k, i) => await qa.run('UPDATE school_members SET roster_name=? WHERE user_id=? AND school_id=?', NICKS[i % NICKS.length], k.id, cls.school_id)
+    async (k, i) => await q.run('UPDATE school_members SET roster_name=? WHERE user_id=? AND school_id=?', NICKS[i % NICKS.length], k.id, cls.school_id)
   );
   const steps = await L.steps(made.lesson.id);
   await forEachAsync(kids, async (k, ki) => await forEachAsync(

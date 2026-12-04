@@ -13,7 +13,7 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 // Playwright as installed on the machine (chromium.launch() as is); else the Chromium the other browser tests use.
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
@@ -172,7 +172,7 @@ test('the live room: a student\'s trade in their square is saved for everyone, i
   const chart = { ...CHART, x: 10, y: 10, s: 1 };
   const nine = Array.from({ length: 9 }, (_, i) => ROD(`h${i}`, 162 + 50 - 15, 60 + i * 2)), last = ROD('last', 40, 330);
   assert.ok((await M.saveArea(boss, s.id, kid.id, { v: 2, objects: [chart], pieces: [...nine, last] })).ok);
-  const saved = async () => JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id)).state);
+  const saved = async () => JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id)).state);
   const { ctx, page, errors, cdp } = await open(kid, `#live/${s.id}`, PHONE());
   const mine = '.rm-area.mine';
   await page.waitForSelector(`${mine} .mp-piece[data-pid="last"]`); await page.waitForTimeout(400);

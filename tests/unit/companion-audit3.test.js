@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const H = await import('./_companion-actions-harness.js');
 const { config } = await import('../../server/config.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const LS = await import('../../server/services/classlive-sessions.js');
 const QL = await import('../../server/services/quick-live.js');
@@ -132,7 +132,7 @@ test('3. hostLive: the card says results come once it is played; the class\'s Pr
   // played and ended: saved for the class, listed with its results
   s.startedAt = Date.now() - 60e3;
   await LS.endSession(s.id, 'ended');
-  const run = await qa.get('SELECT id, class_id FROM live_runs WHERE id=?', s.id);
+  const run = await q.get('SELECT id, class_id FROM live_runs WHERE id=?', s.id);
   assert.ok(run, 'a played game is saved'); assert.equal(run.class_id, x.A.id);
   const after = await html(`/class/${x.A.id}/progress`, x.tc);
   assert.ok(after.includes(`/live/results/${s.id}`)); assert.doesNotMatch(after, /A live activity is open now/);

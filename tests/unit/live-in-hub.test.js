@@ -17,7 +17,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
 config.liveClassroom = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const LS = await import('../../server/services/classlive-sessions.js');
@@ -58,7 +58,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 {
   const g = await games.createGame(official.id, { title: 'Brain Board' });
   const v = await games.addVersion(g.id, fs.readFileSync('seed-games/brain-board.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='brain-board', icon='🌟' WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='brain-board', icon='🌟' WHERE id=?", v.id, g.id);
 }
 const hub = (c, live) => `/class/${c.id}/hub?live=${encodeURIComponent(live)}`;
 const topnav = s => (/<nav class="topnav"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
@@ -203,7 +203,7 @@ test('results: Back goes to the class\'s Overview > Progress (Live activities hi
   assert.match(res.text, new RegExp(`<a class="btn" id="lv-new-game" href="/live\\?class=${cls.id}">`));
   assert.doesNotMatch(res.text, /class="backlink" href="\/live"/);
   // the saved run too (from the database)
-  const saved = await qa.get('SELECT id FROM live_runs WHERE class_id=? ORDER BY ended_at DESC LIMIT 1', cls.id);
+  const saved = await q.get('SELECT id FROM live_runs WHERE class_id=? ORDER BY ended_at DESC LIMIT 1', cls.id);
   if (saved && saved.id !== s.id) assert.match((await as(reyes)(`/live/results/${saved.id}`)).text, /class="backlink" href="\/class\/[^"]+\/progress#live-games"/);
 });
 

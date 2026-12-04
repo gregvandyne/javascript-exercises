@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -56,7 +56,7 @@ test('migration 0100: once, after 0099, adds question_sets.lesson_id', async () 
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.filter(n => n.startsWith('0100')).length, 1);
   assert.ok(names.indexOf('0100_figures_lesson_sets') > names.indexOf('0099_figures_answer_types'));
-  assert.ok((await qa.all('PRAGMA table_info(question_sets)')).map(c => c.name).includes('lesson_id'));
+  assert.ok((await q.all('PRAGMA table_info(question_sets)')).map(c => c.name).includes('lesson_id'));
 });
 
 test('the figure catalog: kinds with a generator, a line, a parameter schema, OF.solve keys; every example draws', () => {
@@ -160,7 +160,7 @@ test('a Figure step: built in the Figures builder, Save to lesson snapshots it, 
   assert.ok(a.ok);
   const sr = await as(kid)(`/api/progress/${a.classLesson.id}/${step.id}/figures`, { body: { answers: [String(items[0].value), '36'], handIn: true } });
   assert.equal(sr.status, 200, sr.text);
-  const row = await qa.get('SELECT * FROM step_progress WHERE step_id=? AND user_id=?', step.id, kid.id);
+  const row = await q.get('SELECT * FROM step_progress WHERE step_id=? AND user_id=?', step.id, kid.id);
   assert.equal(row.marks, '11'); assert.equal(row.score, 100);
   r = await as(boss)(`/api/figures/worksheets/${setId}/save-to-lesson`, { body: {} });
   assert.equal(r.status, 400); assert.equal(r.json.code, 'started'); assert.match(r.json.error, /Make a copy of the lesson/);
@@ -173,9 +173,9 @@ test('a Figure step: built in the Figures builder, Save to lesson snapshots it, 
   });
   // Delete the lesson: steps, assignments and its lesson set go.
   assert.ok((await L.deleteLesson(boss, l.id)).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM question_sets WHERE id=?', setId)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', setId)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE lesson_id=?', l.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM question_sets WHERE id=?', setId)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', setId)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE lesson_id=?', l.id)).n, 0);
 });
 
 test('Edit questions on an Assign step (or a copy) starts a lesson set from its snapshot, keeping answers', async () => {
@@ -395,7 +395,7 @@ test('Build a test: the menu entry, AI on (generators, so each question re-deals
   assert.equal((await as(boss)(`/api/figures/worksheets/${id}/items/${a3.id}/delete`, { body: {} })).status, 200);
   assert.equal((await F.itemsOf(id)).length, 3);
   // Nothing is assigned until Assign is pressed.
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM lesson_steps WHERE set_id=?", id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM lesson_steps WHERE set_id=?", id)).n, 0);
   r = await as(boss)(`/api/figures/worksheets/${id}/assign`, { body: { classId: A.id, opensAt: isoDay(Date.now() - DAY), dueAt: isoDay(Date.now() + 7 * DAY) } });
   assert.equal(r.status, 200, r.text);
   const cl = await L.getClassLesson(r.json.classLessonId);
@@ -413,10 +413,10 @@ test('Build a test: the menu entry, AI on (generators, so each question re-deals
   const ans = FS.itemsOf(step).map(it => String(it.value));
   r = await as(kid)(`/api/progress/${cl.id}/${step.id}/figures`, { body: { answers: ans, handIn: true } });
   assert.equal(r.status, 200, r.text);
-  assert.equal((await qa.get('SELECT score FROM step_progress WHERE step_id=? AND user_id=?', step.id, kid.id)).score, 100);
+  assert.equal((await q.get('SELECT score FROM step_progress WHERE step_id=? AND user_id=?', step.id, kid.id)).score, 100);
   assert.ok((await L.deleteLesson(boss, r.json && step.lesson_id)).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE lesson_id=?', step.lesson_id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM lesson_steps WHERE lesson_id=?', step.lesson_id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE lesson_id=?', step.lesson_id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM lesson_steps WHERE lesson_id=?', step.lesson_id)).n, 0);
   assert.ok(await F.ownWorksheet(boss, id), 'the test itself stays in My worksheets');
 });
 

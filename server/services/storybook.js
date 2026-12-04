@@ -28,7 +28,7 @@
 //     painted (never named to the teacher, never sent to the picture model). Oomba's turns queue character sheets and
 //     page pictures to be painted. A teacher may upload their own picture for any page (a cleaned JPEG, checked for people by the
 //     companion's picture check) or remove a picture.
-import { uid, now, today, audit, qa, txa } from '../db.js';
+import { uid, now, today, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { isGrownup } from '../auth.js';
 import * as S from './schools.js';
@@ -108,12 +108,12 @@ export const planHolder = async u => S.isPlatformAdmin(u) || isTester(u) || (awa
 export const capOf = async u => ((await planHolder(u)) ? config.storybookPlanPerDay : config.storybookFreePerDay);
 
 // ---------------------------------------------------------------- the daily cap (never in memory)
-const usedOn = async (u, day) => ((await qa.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, day)) || {}).n || 0;
+const usedOn = async (u, day) => ((await q.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, day)) || {}).n || 0;
 let pruned = 0;
 async function pruneDays() {
   const t = now(); if (t - pruned < 60e3) return; pruned = t;
-  await qa.run('DELETE FROM made_book_ai_days WHERE substr(day, 1, 10)<?', today(t - 8 * DAY));
-  await qa.run('DELETE FROM made_book_pics WHERE book_id IS NULL AND created_at<?', t - DAY);   // setup pictures never claimed
+  await q.run('DELETE FROM made_book_ai_days WHERE substr(day, 1, 10)<?', today(t - 8 * DAY));
+  await q.run('DELETE FROM made_book_pics WHERE book_id IS NULL AND created_at<?', t - DAY);   // setup pictures never claimed
 }
 export const _resetPrune = () => { pruned = 0; };
 /** Oomba turns left today. */
@@ -129,10 +129,10 @@ export async function take(u, { key = today(), cap } = {}) {
   if (S.unlimitedAi(u)) return true;   // the platform admin: no daily cap, and nothing counted against one
   if (cap <= 0) return false;
   await pruneDays();
-  return (await qa.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET n=n+1 WHERE n<?', u.id, key, cap)).changes === 1;
+  return (await q.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET n=n+1 WHERE n<?', u.id, key, cap)).changes === 1;
 }
 /** Give back a turn that could not even be stored (it never reached the AI). */
-export const refund = async (u, key = today()) => await qa.run('UPDATE made_book_ai_days SET n=MAX(0, n-1) WHERE user_id=? AND day=?', u.id, key);
+export const refund = async (u, key = today()) => await q.run('UPDATE made_book_ai_days SET n=MAX(0, n-1) WHERE user_id=? AND day=?', u.id, key);
 
 // ---------------------------------------------------------------- the teacher's words: scrubbed and screened
 const tidy = (s, n) => String(s ?? '').normalize('NFC').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f‪-‮⁦-⁩]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
@@ -154,7 +154,7 @@ export async function cleanSetup(u, b = {}, { names, lang = 'en' } = {}) {
   // "No pictures": none of the teacher's pictures either (a book without pictures has none on its pages, audit 7)
   const pics = pictures === 'none' ? [] : await filterAsync(
     (Array.isArray(b.pics) ? b.pics : []).filter(x => typeof x === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(x)).slice(0, SETUP_LIMITS.pics),
-    async id => await qa.get('SELECT 1 FROM made_book_pics WHERE id=? AND owner_id=? AND book_id IS NULL', id, u.id)
+    async id => await q.get('SELECT 1 FROM made_book_pics WHERE id=? AND owner_id=? AND book_id IS NULL', id, u.id)
   );
   const setup = {
     source, kind,
@@ -205,19 +205,19 @@ export async function wordsProblem(u, text) {
 }
 
 // ---------------------------------------------------------------- books
-const rowOf = async id => (typeof id === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(id) ? (await qa.get('SELECT * FROM made_books WHERE id=?', id)) || null : null);
+const rowOf = async id => (typeof id === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(id) ? (await q.get('SELECT * FROM made_books WHERE id=?', id)) || null : null);
 /** A teacher's own book (the row), or null (another teacher's book is not there for them). */
 export const ownBook = async (u, id) => { if (!(await canMake(u))) return null; const r = await rowOf(id); return r && r.owner_id === u.id ? r : null; };
 export const bookOf = row => shapeBook(parse(row.book, {}), { kind: row.kind }).book;
 export const setupOf = row => parse(row.setup, {});
-export const myBooks = async (u, limit = 50) => ((await canMake(u)) ? await qa.all('SELECT * FROM made_books WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?', u.id, limit) : []);
+export const myBooks = async (u, limit = 50) => ((await canMake(u)) ? await q.all('SELECT * FROM made_books WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?', u.id, limit) : []);
 /** The classes a book is shared with (still there, not archived). */
-export const sharedWith = async bookId => await qa.all('SELECT c.id, c.name FROM made_book_classes mc JOIN classrooms c ON c.id=mc.class_id WHERE mc.book_id=? AND c.archived_at IS NULL ORDER BY c.name COLLATE NOCASE', bookId);
+export const sharedWith = async bookId => await q.all('SELECT c.id, c.name FROM made_book_classes mc JOIN classrooms c ON c.id=mc.class_id WHERE mc.book_id=? AND c.archived_at IS NULL ORDER BY c.name COLLATE NOCASE', bookId);
 /** May this person read this book? Its owner; a student or teacher of a class it is shared with. */
 export async function canRead(u, row) {
   if (!u || !row || u.banned) return false;
   if (row.owner_id === u.id && (await canMake(u))) return true;
-  return !!(await qa.get(`SELECT 1 FROM made_book_classes mc JOIN class_members m ON m.class_id=mc.class_id AND m.status='active' JOIN classrooms c ON c.id=mc.class_id
+  return !!(await q.get(`SELECT 1 FROM made_book_classes mc JOIN class_members m ON m.class_id=mc.class_id AND m.status='active' JOIN classrooms c ON c.id=mc.class_id
     WHERE mc.book_id=? AND m.user_id=? AND c.archived_at IS NULL LIMIT 1`, row.id, u.id));
 }
 export const readable = async (u, id) => { const r = await rowOf(id); return r && (await canRead(u, r)) ? r : null; };
@@ -225,7 +225,7 @@ export const readable = async (u, id) => { const r = await rowOf(id); return r &
 export async function sharedBooks(u, limit = 24) {
   if (!u || u.is_guest) return [];
   return await Promise.all(
-    (await qa.all(`SELECT DISTINCT b.* FROM made_books b JOIN made_book_classes mc ON mc.book_id=b.id JOIN class_members m ON m.class_id=mc.class_id AND m.status='active'
+    (await q.all(`SELECT DISTINCT b.* FROM made_books b JOIN made_book_classes mc ON mc.book_id=b.id JOIN class_members m ON m.class_id=mc.class_id AND m.status='active'
       JOIN classrooms c ON c.id=mc.class_id WHERE m.user_id=? AND m.role='student' AND c.archived_at IS NULL ORDER BY mc.shared_at DESC LIMIT ?`, u.id, limit))
       .map(async row => ({
       row,
@@ -254,9 +254,9 @@ export async function createBook(u, body, { t = tEn, lang = 'en' } = {}) {
   if (!(await take(u))) return fail('cap');
   const id = uid(12), t0 = now();
   const empty = { title: '', kind: setup.kind, start: '', cast: [], pages: [] };
-  await txa(async () => {
-    await qa.run('INSERT INTO made_books(id, owner_id, title, kind, source, setup, book, rev, created_at, updated_at) VALUES (?,?,?,?,?,?,?,0,?,?)', id, u.id, '', setup.kind, setup.source, JSON.stringify(setup), JSON.stringify(empty), t0, t0);
-    for (const p of setup.pics) await qa.run('UPDATE made_book_pics SET book_id=? WHERE id=? AND owner_id=? AND book_id IS NULL', id, p, u.id);
+  await tx(async () => {
+    await q.run('INSERT INTO made_books(id, owner_id, title, kind, source, setup, book, rev, created_at, updated_at) VALUES (?,?,?,?,?,?,?,0,?,?)', id, u.id, '', setup.kind, setup.source, JSON.stringify(setup), JSON.stringify(empty), t0, t0);
+    for (const p of setup.pics) await q.run('UPDATE made_book_pics SET book_id=? WHERE id=? AND owner_id=? AND book_id IS NULL', id, p, u.id);
   });
   await audit(u.id, 'storybook.start', id, { source: setup.source, kind: setup.kind, pictures: setup.pictures, words: setup.story.split(/\s+/).filter(Boolean).length, pics: setup.pics.length });
   return ok({ id });
@@ -281,13 +281,13 @@ export async function saveBook(u, id, { book, rev } = {}) {
   if (Number(rev) !== row.rev) return fail('stale', { rev: row.rev });
   const art = illustrator().art();
   const { book: b } = shapeBook(book, { kind: row.kind, art, free: paints(setupOf(row)) });
-  const mine = new Set((await qa.all("SELECT id FROM made_book_pics WHERE book_id=? AND kind='upload'", row.id)).map(r => r.id));
+  const mine = new Set((await q.all("SELECT id FROM made_book_pics WHERE book_id=? AND kind='upload'", row.id)).map(r => r.id));
   for (const p of b.pages) if (p.upload && !mine.has(p.upload)) p.upload = null;
   for (const [where, text] of textsOf(b)) {
     if (textProblem(text)) return fail('words', { where });
     if (await namesIn(u, text)) return fail('names', { where });
   }
-  const r = await qa.run('UPDATE made_books SET book=?, title=?, rev=rev+1, updated_at=? WHERE id=? AND rev=?', JSON.stringify(b), b.title, now(), row.id, row.rev);
+  const r = await q.run('UPDATE made_books SET book=?, title=?, rev=rev+1, updated_at=? WHERE id=? AND rev=?', JSON.stringify(b), b.title, now(), row.id, row.rev);
   if (!r.changes) return fail('stale', { rev: (await rowOf(row.id)).rev });
   return ok({ rev: row.rev + 1, book: b, warnings: warningsOf(b) });
 }
@@ -295,13 +295,13 @@ export async function saveBook(u, id, { book, rev } = {}) {
 /** A book and everything under it: its pictures (the teacher's and the painted ones), its picture queue, shares,
  *  readers' places and its own chat. */
 async function removeBook(row) {
-  await txa(async () => {
-    await qa.run('DELETE FROM made_book_reads WHERE book_id=?', row.id);
-    await qa.run('DELETE FROM made_book_classes WHERE book_id=?', row.id);
-    await qa.run('DELETE FROM made_book_pics WHERE book_id=?', row.id);
+  await tx(async () => {
+    await q.run('DELETE FROM made_book_reads WHERE book_id=?', row.id);
+    await q.run('DELETE FROM made_book_classes WHERE book_id=?', row.id);
+    await q.run('DELETE FROM made_book_pics WHERE book_id=?', row.id);
     await Draw.forgetBook(row.id);
-    await qa.run('DELETE FROM made_books WHERE id=?', row.id);
-    await qa.run("DELETE FROM game_folder_items WHERE kind='book' AND game_id=?", row.id);   // out of every collection (game-folders.js)
+    await q.run('DELETE FROM made_books WHERE id=?', row.id);
+    await q.run("DELETE FROM game_folder_items WHERE kind='book' AND game_id=?", row.id);   // out of every collection (game-folders.js)
   });
   await C.forgetKey(SURFACE, row.id);
 }
@@ -327,7 +327,7 @@ export async function renameBook(u, id, title) {
   const row = await ownBook(u, id); if (!row) return fail('notFound');
   const v = await titleProblem(u, title); if (v.code) return fail(v.code);
   const b = bookOf(row); b.title = v.title;
-  await qa.run('UPDATE made_books SET book=?, title=?, rev=rev+1, updated_at=? WHERE id=?', JSON.stringify(b), v.title, now(), row.id);
+  await q.run('UPDATE made_books SET book=?, title=?, rev=rev+1, updated_at=? WHERE id=?', JSON.stringify(b), v.title, now(), row.id);
   await audit(u.id, 'storybook.rename', row.id);
   return ok({ title: v.title, rev: row.rev + 1 });
 }
@@ -347,23 +347,23 @@ export async function duplicateBook(u, id, { t = tEn } = {}) {
   const b = bookOf(row); if (!b.pages.length) return fail('empty');
   const nid = uid(12), t0 = now(), title = copyTitle(row.title || b.title, t);
   const pics = new Map();
-  const src = await qa.all('SELECT * FROM made_book_pics WHERE book_id=? ORDER BY created_at', row.id);
+  const src = await q.all('SELECT * FROM made_book_pics WHERE book_id=? ORDER BY created_at', row.id);
   for (const p of src) pics.set(p.id, uid(14));
   const nb = { ...b, title, pages: b.pages.map(p => ({ ...p, upload: p.upload ? pics.get(p.upload) || null : null })) };
-  await txa(async () => {
-    await qa.run('INSERT INTO made_books(id, owner_id, title, kind, source, setup, book, rev, created_at, updated_at) VALUES (?,?,?,?,?,?,?,0,?,?)', nid, u.id, title, row.kind, row.source, row.setup, JSON.stringify(nb), t0, t0);
-    for (const p of src) await qa.run('INSERT INTO made_book_pics(id, owner_id, book_id, name, width, height, bytes, created_at, kind, mime) VALUES (?,?,?,?,?,?,?,?,?,?)', pics.get(p.id), u.id, nid, p.name, p.width, p.height, p.bytes, p.created_at, p.kind, p.mime);
+  await tx(async () => {
+    await q.run('INSERT INTO made_books(id, owner_id, title, kind, source, setup, book, rev, created_at, updated_at) VALUES (?,?,?,?,?,?,?,0,?,?)', nid, u.id, title, row.kind, row.source, row.setup, JSON.stringify(nb), t0, t0);
+    for (const p of src) await q.run('INSERT INTO made_book_pics(id, owner_id, book_id, name, width, height, bytes, created_at, kind, mime) VALUES (?,?,?,?,?,?,?,?,?,?)', pics.get(p.id), u.id, nid, p.name, p.width, p.height, p.bytes, p.created_at, p.kind, p.mime);
     // the picture queue's finished rows (what was painted, or why not); a picture still waiting stays the original's
     const synced = new Set((await filterAsync(
       b.pages,
-      async p => { const d = await qa.get('SELECT hash FROM made_book_draws WHERE book_id=? AND target=?', row.id, `page:${p.id}`); return d && d.hash && d.hash === (await Draw.pageHash(row.id, b, p)); }
+      async p => { const d = await q.get('SELECT hash FROM made_book_draws WHERE book_id=? AND target=?', row.id, `page:${p.id}`); return d && d.hash && d.hash === (await Draw.pageHash(row.id, b, p)); }
     )).map(p => p.id));
-    for (const d of await qa.all("SELECT * FROM made_book_draws WHERE book_id=? AND state IN ('done','fallback')", row.id)) {
-      await qa.run('INSERT INTO made_book_draws(id, book_id, owner_id, target, state, reason, note, pic_id, hash, attempts, prompt, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    for (const d of await q.all("SELECT * FROM made_book_draws WHERE book_id=? AND state IN ('done','fallback')", row.id)) {
+      await q.run('INSERT INTO made_book_draws(id, book_id, owner_id, target, state, reason, note, pic_id, hash, attempts, prompt, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
         uid(12), nid, u.id, d.target, d.state, d.reason, '', d.pic_id ? pics.get(d.pic_id) || null : null, d.hash, d.attempts, d.prompt || '', t0, t0);
     }
     // a page's fingerprint names its characters' sheets: the copy's sheets are new rows, so its in-sync pages say so again
-    for (const p of nb.pages) if (synced.has(p.id)) await qa.run('UPDATE made_book_draws SET hash=? WHERE book_id=? AND target=?', await Draw.pageHash(nid, nb, p), nid, `page:${p.id}`);
+    for (const p of nb.pages) if (synced.has(p.id)) await q.run('UPDATE made_book_draws SET hash=? WHERE book_id=? AND target=?', await Draw.pageHash(nid, nb, p), nid, `page:${p.id}`);
   });
   await audit(u.id, 'storybook.duplicate', nid, { from: row.id, pics: pics.size });
   return ok({ id: nid, title });
@@ -374,8 +374,8 @@ export async function duplicateBook(u, id, { t = tEn } = {}) {
  *  for this book) is queued or running. */
 export async function writingNow(row) {
   const LIVE = "('queued','running','interrupted')";
-  if (await qa.get(`SELECT 1 FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id WHERE c.surface=? AND c.ctx_key=? AND t.status IN ${LIVE} LIMIT 1`, SURFACE, row.id)) return true;
-  for (const t of await qa.all(`SELECT t.me_id, c.turns FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id WHERE t.owner_id=? AND t.surface='companion' AND t.status IN ${LIVE}`, row.owner_id)) {
+  if (await q.get(`SELECT 1 FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id WHERE c.surface=? AND c.ctx_key=? AND t.status IN ${LIVE} LIMIT 1`, SURFACE, row.id)) return true;
+  for (const t of await q.all(`SELECT t.me_id, c.turns FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id WHERE t.owner_id=? AND t.surface='companion' AND t.status IN ${LIVE}`, row.owner_id)) {
     const me = (parse(t.turns, []) || []).find(x => x.id === t.me_id);
     if (me && me.meta && (me.meta._bookFirst === row.id || me.meta._bookTarget === row.id)) return true;
   }
@@ -393,8 +393,8 @@ export const EMPTY_KEEP_MS = 3600e3;
  *  hour, and whenever a teacher's books are listed). owner: only that teacher's. -> number removed */
 export async function pruneEmpty({ owner = null, t = now() } = {}) {
   let n = 0;
-  const rows = owner ? await qa.all('SELECT * FROM made_books WHERE owner_id=? AND created_at<? AND book LIKE \'%"pages":[]%\'', owner, t - EMPTY_KEEP_MS)
-    : await qa.all('SELECT * FROM made_books WHERE created_at<? AND book LIKE \'%"pages":[]%\'', t - EMPTY_KEEP_MS);
+  const rows = owner ? await q.all('SELECT * FROM made_books WHERE owner_id=? AND created_at<? AND book LIKE \'%"pages":[]%\'', owner, t - EMPTY_KEEP_MS)
+    : await q.all('SELECT * FROM made_books WHERE created_at<? AND book LIKE \'%"pages":[]%\'', t - EMPTY_KEEP_MS);
   for (const row of rows) {
     if (bookOf(row).pages.length || (await writingNow(row))) continue;
     await removeBook(row); n++;
@@ -441,16 +441,16 @@ export async function setShared(u, id, classIds) {
   const want = new Set((Array.isArray(classIds) ? classIds : []).map(String).filter(x => allowed.has(x)));
   const b = bookOf(row);
   if (want.size && !b.pages.length) return fail('empty');
-  await txa(async () => {
-    for (const c of await qa.all('SELECT class_id FROM made_book_classes WHERE book_id=?', row.id)) if (allowed.has(c.class_id) && !want.has(c.class_id)) await qa.run('DELETE FROM made_book_classes WHERE book_id=? AND class_id=?', row.id, c.class_id);
-    for (const c of want) await qa.run('INSERT OR IGNORE INTO made_book_classes(book_id, class_id, shared_by, shared_at) VALUES (?,?,?,?)', row.id, c, u.id, now());
+  await tx(async () => {
+    for (const c of await q.all('SELECT class_id FROM made_book_classes WHERE book_id=?', row.id)) if (allowed.has(c.class_id) && !want.has(c.class_id)) await q.run('DELETE FROM made_book_classes WHERE book_id=? AND class_id=?', row.id, c.class_id);
+    for (const c of want) await q.run('INSERT OR IGNORE INTO made_book_classes(book_id, class_id, shared_by, shared_at) VALUES (?,?,?,?)', row.id, c, u.id, now());
   });
   await audit(u.id, 'storybook.share', row.id, { classes: want.size });
   return ok({ classes: await sharedWith(row.id) });
 }
 
 // ---------------------------------------------------------------- pictures the teacher adds
-export const picOf = async id => (typeof id === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(id) ? (await qa.get('SELECT * FROM made_book_pics WHERE id=?', id)) || null : null);
+export const picOf = async id => (typeof id === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(id) ? (await q.get('SELECT * FROM made_book_pics WHERE id=?', id)) || null : null);
 /**
  * A teacher's picture (a JPEG the browser made): the file checks (photos.js cleanJpeg: JPEG only, size limits, every
  * metadata segment removed), then the companion's picture check (no person at all: a teacher's upload is never a photo
@@ -462,12 +462,12 @@ export async function addPic(u, bookId, bytes, name = '') {
   if (!(await canMake(u))) return fail('notFound');
   let book = null;
   if (bookId) { book = await ownBook(u, bookId); if (!book) return fail('notFound'); }
-  const n = book ? (await qa.get("SELECT COUNT(*) n FROM made_book_pics WHERE book_id=? AND kind='upload'", book.id)).n : (await qa.get('SELECT COUNT(*) n FROM made_book_pics WHERE owner_id=? AND book_id IS NULL', u.id)).n;
+  const n = book ? (await q.get("SELECT COUNT(*) n FROM made_book_pics WHERE book_id=? AND kind='upload'", book.id)).n : (await q.get('SELECT COUNT(*) n FROM made_book_pics WHERE owner_id=? AND book_id IS NULL', u.id)).n;
   const r = await checkUpload(u, bytes, { full: n >= (book ? PIC_LIMITS.perBook : SETUP_LIMITS.pics), ref: book ? book.id : '', what: 'storybook.pic.refused' });
   if (!r.ok) return r;
   const clean = r.bytes, size = r.size, id = uid(14);
   const shown = scrub(tidy(name, 80), await studentNames(u)).text || 'picture.jpg';
-  await qa.run('INSERT INTO made_book_pics(id, owner_id, book_id, name, width, height, bytes, created_at) VALUES (?,?,?,?,?,?,?,?)', id, u.id, book ? book.id : null, shown, size.width || 0, size.height || 0, clean, now());
+  await q.run('INSERT INTO made_book_pics(id, owner_id, book_id, name, width, height, bytes, created_at) VALUES (?,?,?,?,?,?,?,?)', id, u.id, book ? book.id : null, shown, size.width || 0, size.height || 0, clean, now());
   return ok({ pic: { id, name: shown, width: size.width || 0, height: size.height || 0 } });
 }
 /**
@@ -491,7 +491,7 @@ export async function checkUpload(u, bytes, { full = false, ref = '', what = 'st
   return ok({ bytes: clean, size: { width: sz.width || 0, height: sz.height || 0 } });
 }
 /** A book's own pictures (for the editor's picker). */
-export const picsOf = async bookId => await qa.all("SELECT id, name, width, height FROM made_book_pics WHERE book_id=? AND kind='upload' ORDER BY created_at", bookId);
+export const picsOf = async bookId => await q.all("SELECT id, name, width, height FROM made_book_pics WHERE book_id=? AND kind='upload' ORDER BY created_at", bookId);
 /** Remove a picture the teacher added (and from any page using it). */
 export async function removePic(u, bookId, picId) {
   const p = await picOf(picId); if (!p || p.owner_id !== u.id || p.kind !== 'upload') return fail('notFound');
@@ -500,9 +500,9 @@ export async function removePic(u, bookId, picId) {
     const row = await ownBook(u, p.book_id); if (!row) return fail('notFound');
     const b = bookOf(row); let n = 0;
     for (const pg of b.pages) if (pg.upload === p.id) { pg.upload = null; n++; }
-    if (n) await qa.run('UPDATE made_books SET book=?, rev=rev+1, updated_at=? WHERE id=?', JSON.stringify(b), now(), row.id);
+    if (n) await q.run('UPDATE made_books SET book=?, rev=rev+1, updated_at=? WHERE id=?', JSON.stringify(b), now(), row.id);
   }
-  await qa.run('DELETE FROM made_book_pics WHERE id=?', p.id);
+  await q.run('DELETE FROM made_book_pics WHERE id=?', p.id);
   return ok();
 }
 /** A page's picture as HTML: the teacher's own (an <img>), the picture model's kept picture (an <img>), the painting
@@ -524,7 +524,7 @@ export async function pictureHtml(row, b, page, { decorative = false, t = tEn } 
 }
 
 // ---------------------------------------------------------------- reading
-export const readOf = async (userId, bookId) => (userId ? (await qa.get('SELECT * FROM made_book_reads WHERE user_id=? AND book_id=?', userId, bookId)) || null : null);
+export const readOf = async (userId, bookId) => (userId ? (await q.get('SELECT * FROM made_book_reads WHERE user_id=? AND book_id=?', userId, bookId)) || null : null);
 /** The reader is on a page (with the way they came, a CYOA trail of page ids; an ending is remembered). */
 export async function progress(u, row, { page, trail = [] } = {}) {
   if (!u || u.is_guest) return ok();
@@ -537,8 +537,8 @@ export async function progress(u, row, { page, trail = [] } = {}) {
   const endings = new Set(String(old ? old.endings : '').split(',').filter(Boolean));
   if (ending) endings.add(pg.id);
   const fields = [pg.id, tr.join(','), [...endings].join(','), ending ? t : (old && old.finished_at) || null];
-  if (!old) await qa.run('INSERT INTO made_book_reads(user_id, book_id, page_id, trail, endings, finished_at, started_at, updated_at) VALUES (?,?,?,?,?,?,?,?)', u.id, row.id, ...fields, t, t);
-  else await qa.run('UPDATE made_book_reads SET page_id=?, trail=?, endings=?, finished_at=?, updated_at=? WHERE user_id=? AND book_id=?', ...fields, t, u.id, row.id);
+  if (!old) await q.run('INSERT INTO made_book_reads(user_id, book_id, page_id, trail, endings, finished_at, started_at, updated_at) VALUES (?,?,?,?,?,?,?,?)', u.id, row.id, ...fields, t, t);
+  else await q.run('UPDATE made_book_reads SET page_id=?, trail=?, endings=?, finished_at=?, updated_at=? WHERE user_id=? AND book_id=?', ...fields, t, u.id, row.id);
   return ok();
 }
 
@@ -719,7 +719,7 @@ const classify = async b => {
 };
 /** The teacher's own pictures from the setup go on the first pages, in order (a first draft only). */
 async function placePics(row, b) {
-  const pics = (await qa.all('SELECT id FROM made_book_pics WHERE book_id=? ORDER BY created_at', row.id)).map(r => r.id);
+  const pics = (await q.all('SELECT id FROM made_book_pics WHERE book_id=? ORDER BY created_at', row.id)).map(r => r.id);
   b.pages.forEach((p, i) => { if (pics[i]) p.upload = pics[i]; });
 }
 
@@ -788,7 +788,7 @@ export async function writeBook(u, row, { text, history = [] }) {
     unpic(b);
     if (first && !noPics) await placePics(row, b);
     if (first) { if (setup.source === 'upload' && setup.kind === 'linear' && !b.title) b.title = 'My story'; }
-    for (const p of b.pages) if (p.upload && !(await qa.get('SELECT 1 FROM made_book_pics WHERE id=? AND book_id=?', p.upload, row.id))) p.upload = null;
+    for (const p of b.pages) if (p.upload && !(await q.get('SELECT 1 FROM made_book_pics WHERE id=? AND book_id=?', p.upload, row.id))) p.upload = null;
     const safety = await safetyProblems(u, b);
     // "No pictures": a page without one is right (the pictures were taken off above), so that is not a problem to send back.
     const problems = [...fixes, ...problemsOf(b).filter(x => !(noPics && / needs a "pic"$/.test(x))), ...(paint ? paintProblems(b) : []), ...safety];
@@ -847,7 +847,7 @@ export async function applyBook(u, id, base, next, { repaired = 0 } = {}) {
   const final = merged.kind === 'cyoa' && warningsOf(merged).some(w => ['noStart', 'noEnding', 'choiceNowhere'].includes(w.code)) ? fixed.book : merged;
   for (const p of final.pages) after[p.id] = pageHash(p);
   for (const x of before) if (!(x.id in after)) after[x.id] = '';
-  await qa.run('UPDATE made_books SET book=?, title=?, rev=rev+1, updated_at=? WHERE id=?', JSON.stringify(final), final.title, now(), row.id);
+  await q.run('UPDATE made_books SET book=?, title=?, rev=rev+1, updated_at=? WHERE id=?', JSON.stringify(final), final.title, now(), row.id);
   const first = !base.pages.length;
   const num = new Map(final.pages.map((p, i) => [p.id, i + 1]));
   const change = {
@@ -883,7 +883,7 @@ export async function undoChange(u, id, data) {
   b.pages.sort((p, r) => (order.has(p.id) && order.has(r.id) ? order.get(p.id) - order.get(r.id) : 0));
   const { book: clean } = shapeBook(b, { kind: row.kind });
   for (const p of clean.pages) { const o = b.pages.find(x => x.id === p.id); if (o && o.upload) p.upload = o.upload; }
-  await qa.run('UPDATE made_books SET book=?, title=?, rev=rev+1, updated_at=? WHERE id=?', JSON.stringify(clean), clean.title, now(), row.id);
+  await q.run('UPDATE made_books SET book=?, title=?, rev=rev+1, updated_at=? WHERE id=?', JSON.stringify(clean), clean.title, now(), row.id);
   await audit(u.id, 'storybook.undo', row.id, { skipped });
   return { ok: true, skipped };
 }
@@ -910,21 +910,21 @@ C.defineSurface({
 // ---------------------------------------------------------------- the account and the class go
 /** An account is deleted: its books, their pictures, shares, readers' places and chats; its own reading places. */
 export async function forgetUser(userId) {
-  for (const r of await qa.all('SELECT id FROM made_books WHERE owner_id=?', userId)) {
-    await Draw.forgetBook(r.id); await qa.run('DELETE FROM made_book_reads WHERE book_id=?', r.id); await qa.run('DELETE FROM made_book_classes WHERE book_id=?', r.id);
-    await qa.run('DELETE FROM made_book_pics WHERE book_id=?', r.id); await C.forgetKey(SURFACE, r.id);
+  for (const r of await q.all('SELECT id FROM made_books WHERE owner_id=?', userId)) {
+    await Draw.forgetBook(r.id); await q.run('DELETE FROM made_book_reads WHERE book_id=?', r.id); await q.run('DELETE FROM made_book_classes WHERE book_id=?', r.id);
+    await q.run('DELETE FROM made_book_pics WHERE book_id=?', r.id); await C.forgetKey(SURFACE, r.id);
   }
-  await qa.run('DELETE FROM made_books WHERE owner_id=?', userId);
-  await qa.run('DELETE FROM made_book_pics WHERE owner_id=?', userId);
-  await qa.run('DELETE FROM made_book_reads WHERE user_id=?', userId);
-  await qa.run('DELETE FROM made_book_ai_days WHERE user_id=?', userId);
+  await q.run('DELETE FROM made_books WHERE owner_id=?', userId);
+  await q.run('DELETE FROM made_book_pics WHERE owner_id=?', userId);
+  await q.run('DELETE FROM made_book_reads WHERE user_id=?', userId);
+  await q.run('DELETE FROM made_book_ai_days WHERE user_id=?', userId);
   await Draw.forgetUser(userId);
 }
 // Books that never got their first draft: cleaned up soon after start-up and every hour (and whenever a teacher's books are listed).
 register('storybook-empty-drafts', 3600e3, async () => { await pruneEmpty(); }, { firstAfterMs: 60e3 });
 // A class that is deleted takes its shares with it (the books stay with their teacher).
-S.onClassLeave(async x => { if (x && x.classId && !x.userId) await qa.run('DELETE FROM made_book_classes WHERE class_id=?', x.classId); });
+S.onClassLeave(async x => { if (x && x.classId && !x.userId) await q.run('DELETE FROM made_book_classes WHERE class_id=?', x.classId); });
 // A school account merged into the student's own account: their reading places move with them.
-S.onAccountMerge(async ({ from, into }) => { await qa.run('UPDATE OR IGNORE made_book_reads SET user_id=? WHERE user_id=?', into, from); await qa.run('DELETE FROM made_book_reads WHERE user_id=?', from); });
+S.onAccountMerge(async ({ from, into }) => { await q.run('UPDATE OR IGNORE made_book_reads SET user_id=? WHERE user_id=?', into, from); await q.run('DELETE FROM made_book_reads WHERE user_id=?', from); });
 // Exposed for tests and the routes.
 export { catalog, warningsOf, LIMITS };

@@ -17,7 +17,7 @@
 //   - The teacher's views (classGrid, studentView): counts and states only, students in roster order, never a ranking or
 //     a score to compare. Nothing here goes to an AI.
 //   - Placement (setBand): a teacher's choice of band for a student is absolute (services/grammar-lab.js placeOf).
-import { audit, qa, txa } from '../db.js';
+import { audit, q, tx } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as P from './progress.js';
@@ -85,7 +85,7 @@ export async function assign(
   if (d === undefined) return fail('badDate');
   const title = titleFor(w, roomTitle);
   try {
-    const r = await txa(async () => {
+    const r = await tx(async () => {
       // The same work (the same snapshot) given to the class before and removed (taken back in the Hub, Remove from
       // class) comes back as it was (lessons.js assignAgain) instead of a fresh lesson.
       const back = await L.assignAgain(u, c.id, { kind: 'grammar', stepKind: L.GRAMMAR_KIND, items: JSON.stringify(w.items) }, { title, body, dueAt: d, students: Array.isArray(students) ? students : [] });
@@ -118,7 +118,7 @@ export async function progressFor(user, snap) {
   }
   const have = await GL.masteredSet(user);
   const done = snap.topics.filter(id => have.has(id)).length;
-  const started = done > 0 || !!(await qa.get(`SELECT 1 FROM grammar_lab_quiz WHERE user_id=? AND topic IN (${snap.topics.map(() => '?').join(',')}) LIMIT 1`, user.id, ...snap.topics));
+  const started = done > 0 || !!(await q.get(`SELECT 1 FROM grammar_lab_quiz WHERE user_id=? AND topic IN (${snap.topics.map(() => '?').join(',')}) LIMIT 1`, user.id, ...snap.topics));
   return { done, total: snap.topics.length, mastered: done >= snap.topics.length, started };
 }
 /** Write one student's step from the course state (done stays done). */
@@ -127,11 +127,11 @@ async function syncOne(cl, step, user) {
   const pr = await progressFor(user, snap);
   await P.courseStep(cl.id, step.id, user.id, { done: pr.mastered, started: pr.started, answer: JSON.stringify({ done: pr.done, total: pr.total }) });
 }
-const grammarStep = async lessonId => (await qa.get("SELECT * FROM lesson_steps WHERE lesson_id=? AND kind='grammar' ORDER BY position LIMIT 1", lessonId)) || null;
+const grammarStep = async lessonId => (await q.get("SELECT * FROM lesson_steps WHERE lesson_id=? AND kind='grammar' ORDER BY position LIMIT 1", lessonId)) || null;
 /** Every open Grammar Lab assignment of this student brought up to date (after a mastery or a passed room). */
 export async function syncUser(user) {
   if (!user || !user.id || user.is_guest) return;
-  const rows = await qa.all(`SELECT cl.id, cl.lesson_id FROM class_members m JOIN class_lessons cl ON cl.class_id=m.class_id AND cl.removed_at IS NULL
+  const rows = await q.all(`SELECT cl.id, cl.lesson_id FROM class_members m JOIN class_lessons cl ON cl.class_id=m.class_id AND cl.removed_at IS NULL
       JOIN lessons l ON l.id=cl.lesson_id AND l.kind='grammar'
     WHERE m.user_id=? AND m.role='student' AND m.status='active' AND ${L.assignedSql('cl.id', 'm.user_id')}`, user.id);
   for (const r of rows) { const st = await grammarStep(r.lesson_id); if (st) await syncOne(r, st, user); }
@@ -149,7 +149,7 @@ GL.onGrammarChange(async user => await syncUser(user));
 export async function assignmentsIn(classId) {
   const picks = await L.picksIn(classId);
   return (await Promise.all(
-    (await qa.all(`SELECT cl.id, cl.lesson_id, cl.due_at, cl.assigned_at, l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='grammar'
+    (await q.all(`SELECT cl.id, cl.lesson_id, cl.due_at, cl.assigned_at, l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='grammar'
         WHERE cl.class_id=? AND cl.removed_at IS NULL ORDER BY cl.assigned_at, cl.id`, classId))
       .map(async r => { const step = await grammarStep(r.lesson_id), snap = step && snapOf(step); return snap ? { cl: r, step, snap, students: picks.get(r.id) || null } : null; })
   ))
@@ -195,8 +195,8 @@ export async function classGrid(c, { unit = '', band = '' } = {}) {
 async function lastActive(user, ids) {
   if (!ids.length) return null;
   const keys = [...ids, ...ids.map(id => `room:${id}`)];
-  const a = await qa.get(`SELECT MAX(updated_at) t FROM grammar_lab_quiz WHERE user_id=? AND topic IN (${keys.map(() => '?').join(',')})`, user.id, ...keys);
-  const b = await qa.get(`SELECT MAX(completed_at) t FROM course_progress WHERE user_id=? AND course=? AND step IN (${ids.map(() => '?').join(',')})`, user.id, GL.SLUG, ...ids);
+  const a = await q.get(`SELECT MAX(updated_at) t FROM grammar_lab_quiz WHERE user_id=? AND topic IN (${keys.map(() => '?').join(',')})`, user.id, ...keys);
+  const b = await q.get(`SELECT MAX(completed_at) t FROM course_progress WHERE user_id=? AND course=? AND step IN (${ids.map(() => '?').join(',')})`, user.id, GL.SLUG, ...ids);
   return Math.max((a && a.t) || 0, (b && b.t) || 0) || null;
 }
 /**

@@ -12,7 +12,7 @@ import './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { call, teacher, teacher2, mia, kid, mum, cls, q, RL, config, cookieFor, ctx, boss, S, qa } from './_live.js';
+import { call, teacher, teacher2, mia, kid, mum, cls, RL, config, cookieFor, ctx, boss, S, q } from './_live.js';
 import * as SB from '../../server/services/storybook.js';
 import * as C from '../../server/services/oomba-chat.js';
 import * as D from '../../server/services/storybook-draw.js';
@@ -28,9 +28,9 @@ async function start(user = teacher, setup = SETUP) {
   await settle();
   return r.json.redirect.split('/').pop();
 }
-const draws = async id => await qa.all('SELECT * FROM made_book_draws WHERE book_id=? ORDER BY target', id);
-const drawnPics = async id => (await qa.get("SELECT COUNT(*) n FROM made_book_pics WHERE book_id=? AND kind!='upload'", id)).n;
-const used = async u => ((await qa.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, `${new Date().toISOString().slice(0, 10)}:draw`)) || {}).n || 0;
+const draws = async id => await q.all('SELECT * FROM made_book_draws WHERE book_id=? ORDER BY target', id);
+const drawnPics = async id => (await q.get("SELECT COUNT(*) n FROM made_book_pics WHERE book_id=? AND kind!='upload'", id)).n;
+const used = async u => ((await q.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, `${new Date().toISOString().slice(0, 10)}:draw`)) || {}).n || 0;
 let fake, checks, lines;
 const PACE0 = { ...D.PACE };
 /** Wait (polling) until ok() is true, or fail after ms. */
@@ -42,9 +42,9 @@ async function waitFor(ok, ms = 15e3, what = 'the queue') {
 const quiet = async id => (await draws(id)).every(d => d.state !== 'queued' && d.state !== 'drawing');
 test.beforeEach(async () => {
   D._resetPace(); Object.assign(D.PACE, PACE0, { errorMs: 0 });
-  await qa.run('DELETE FROM settings WHERE key=?', D.QUOTA_ALERT_KEY);
+  await q.run('DELETE FROM settings WHERE key=?', D.QUOTA_ALERT_KEY);
   lines = []; D.hooks.log = (msg, f) => lines.push({ msg, ...f });
-  RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); SB._resetPrune();
+  RL._reset(); await q.run('DELETE FROM made_book_ai_days'); SB._resetPrune();
   Object.assign(config, { storybookFreePerDay: 50, storybookPlanPerDay: 50, storybookPicturesFreePerDay: 40, storybookPicturesPlanPerDay: 40, storybookDrawAtOnce: 2, geminiKey: '', aiDailyBudgetUsd: 1000, aiMonthlyBudgetUsd: 100000 });
   SB.hooks.create = null; SB.hooks.classify = async () => null; SB.hooks.screen = null;
   checks = [];
@@ -55,7 +55,7 @@ test.after(() => { G.hooks.generate = null; D.hooks.screenImage = null; D.hooks.
 
 test('a new book: character sheets first, then every page with its characters\' sheets as references, kept as checked WebP', async () => {
   const id = await start();
-  const book = SB.bookOf(await qa.get('SELECT * FROM made_books WHERE id=?', id));
+  const book = SB.bookOf(await q.get('SELECT * FROM made_books WHERE id=?', id));
   assert.ok(book.cast.length >= 2 && book.cast.every(c => c.look), 'Oomba wrote how each character looks');
   assert.ok(book.pages.every(p => p.pic.scene), 'and what each picture shows');
   const sheets = fake.calls.filter(c => c.body.generationConfig.imageConfig.aspectRatio === '1:1');
@@ -83,7 +83,7 @@ test('a new book: character sheets first, then every page with its characters\' 
   assert.ok((await draws(id)).every(d => d.state === 'done' && d.pic_id));
   assert.equal(await drawnPics(id), fake.calls.length);
   assert.equal(await used(teacher), fake.calls.length, 'each picture counts, character sheets too');
-  const spend = await qa.get("SELECT calls, usd FROM ai_usage WHERE model='image:gemini-3.1-flash-image' ORDER BY day DESC");
+  const spend = await q.get("SELECT calls, usd FROM ai_usage WHERE model='image:gemini-3.1-flash-image' ORDER BY day DESC");
   assert.ok(spend && spend.calls >= fake.calls.length && spend.usd > 0.06 * fake.calls.length, 'every call goes through the AI budget');
   // the editor, the reader and the print copy show the drawn pictures; readers of the book may fetch them
   const ed = (await call(`/api/library/make/${id}`, { user: teacher })).json;
@@ -113,9 +113,9 @@ test('the real request: v1beta generateContent, the key only in the x-goog-api-k
   try {
     const id = await start();
     // a student's name slipped into a character's look (as if typed before the student joined): it never leaves
-    const row = await qa.get('SELECT * FROM made_books WHERE id=?', id), b = SB.bookOf(row);
+    const row = await q.get('SELECT * FROM made_books WHERE id=?', id), b = SB.bookOf(row);
     b.cast[0].look = 'a fox that looks like Mia Pupil';
-    await qa.run('UPDATE made_books SET book=? WHERE id=?', JSON.stringify(b), id);
+    await q.run('UPDATE made_books SET book=? WHERE id=?', JSON.stringify(b), id);
     const r = await call(`/api/library/make/${id}/draw`, { method: 'POST', user: teacher, body: { target: `cast:${b.cast[0].name}` } });
     assert.equal(r.status, 200, r.text);
     await settle();
@@ -137,8 +137,8 @@ test('Google blocks a picture, or our picture check refuses it: nothing is kept,
   const id = await start();
   const pageRows = (await draws(id)).filter(d => d.target.startsWith('page:'));
   assert.ok(pageRows.length && pageRows.every(d => d.state === 'fallback' && d.reason === 'blocked' && !d.pic_id), JSON.stringify(pageRows.map(d => [d.state, d.reason])));
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM made_book_pics WHERE book_id=? AND kind='page'", id)).n, 0);
-  const row = await qa.get('SELECT * FROM made_books WHERE id=?', id), b = SB.bookOf(row);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM made_book_pics WHERE book_id=? AND kind='page'", id)).n, 0);
+  const row = await q.get('SELECT * FROM made_books WHERE id=?', id), b = SB.bookOf(row);
   assert.match(await SB.pictureHtml(row, b, b.pages[0]), /^<svg class="sb-art"/, 'the art-pack drawing');
   const st = (await call(`/api/library/make/${id}/draws`, { user: teacher })).json;
   assert.equal(st.pages[b.pages[0].id].reason, 'blocked');
@@ -148,7 +148,7 @@ test('Google blocks a picture, or our picture check refuses it: nothing is kept,
   assert.equal(r.status, 200, r.text); await settle();
   const d = (await draws(id)).find(x => x.target === `page:${b.pages[0].id}`);
   assert.equal(d.state, 'fallback'); assert.equal(d.reason, 'refused'); assert.equal(d.pic_id, null);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM made_book_pics WHERE book_id=? AND kind='page'", id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM made_book_pics WHERE book_id=? AND kind='page'", id)).n, 0);
   // a refused redraw of a page that had a picture keeps the earlier one
   D.hooks.screenImage = async () => 'allow';
   await call(`/api/library/make/${id}/draw`, { method: 'POST', user: teacher, body: { target: `page:${b.pages[0].id}` } }); await settle();
@@ -177,13 +177,13 @@ test('the daily picture count: in the database, taken at the moment of drawing, 
   const st = (await call(`/api/library/make/${id}/draws`, { user: teacher })).json;
   assert.equal(st.reason, 'limit'); assert.equal(st.left, 0);
   // Redraw at the limit: refused calmly, and nothing reaches Google even with many requests at once
-  const b = SB.bookOf(await qa.get('SELECT * FROM made_books WHERE id=?', id));
+  const b = SB.bookOf(await q.get('SELECT * FROM made_books WHERE id=?', id));
   const rs = await Promise.all(b.pages.map(p => call(`/api/library/make/${id}/draw`, { method: 'POST', user: teacher, body: { target: `page:${p.id}` } })));
   assert.ok(rs.every(r => r.status === 429 && r.json.code === 'limit'));
   await settle();
   assert.equal(fake.calls.length, 3);
   // a fresh day's worth, then many redraws in parallel: the count stops them at the cap, whatever passed the route
-  await qa.run('DELETE FROM made_book_ai_days'); RL._reset();
+  await q.run('DELETE FROM made_book_ai_days'); RL._reset();
   const n0 = fake.calls.length;
   const rs2 = await Promise.all(b.pages.map(p => call(`/api/library/make/${id}/draw`, { method: 'POST', user: teacher, body: { target: `page:${p.id}` } })));
   assert.ok(rs2.filter(r => r.status === 200).length >= 3);
@@ -191,7 +191,7 @@ test('the daily picture count: in the database, taken at the moment of drawing, 
   assert.equal(fake.calls.length - n0, 3, 'exactly the cap');
   assert.equal(await used(teacher), 3);
   // and the counter itself: 20 takes at once, 3 succeed
-  await qa.run('DELETE FROM made_book_ai_days');
+  await q.run('DELETE FROM made_book_ai_days');
   const takes = await Promise.all(Array.from({ length: 20 }, () => Promise.resolve().then(async () => await SB.take(teacher, { key: `${new Date().toISOString().slice(0, 10)}:draw`, cap: await D.capOf(teacher) }))));
   assert.equal(takes.filter(Boolean).length, 3);
 });
@@ -199,10 +199,10 @@ test('the daily picture count: in the database, taken at the moment of drawing, 
 test('out of pictures: a change says plainly that pictures were not redrawn; opening the book on a new day redraws them (a refused one is not retried)', async () => {
   config.storybookPicturesFreePerDay = 40; config.storybookPicturesPlanPerDay = 40;
   const id = await start();
-  const row = async () => await qa.get('SELECT * FROM made_books WHERE id=?', id);
+  const row = async () => await q.get('SELECT * FROM made_books WHERE id=?', id);
   const b = SB.bookOf(await row());
   // the day's pictures are used up; then Oomba changes every page's scene
-  await qa.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET n=excluded.n', teacher.id, `${new Date().toISOString().slice(0, 10)}:draw`, 40);
+  await q.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET n=excluded.n', teacher.id, `${new Date().toISOString().slice(0, 10)}:draw`, 40);
   assert.equal(await D.left(teacher), 0);
   const next = JSON.parse(JSON.stringify(b));
   for (const p of next.pages) p.pic.scene = `${p.pic.scene} Everyone wears a numbered jersey.`;
@@ -217,9 +217,9 @@ test('out of pictures: a change says plainly that pictures were not redrawn; ope
   assert.ok((await draws(id)).filter(d => d.target.startsWith('page:')).every(d => d.state === 'fallback' && d.reason === 'limit'), 'nothing was drawn');
   // one picture was refused (not the limit): never retried by opening the book
   const refused = (await draws(id)).find(d => d.target.startsWith('page:'));
-  await qa.run("UPDATE made_book_draws SET reason='refused' WHERE id=?", refused.id);
+  await q.run("UPDATE made_book_draws SET reason='refused' WHERE id=?", refused.id);
   // a new day: opening the book queues the held-back pictures again, and they are drawn
-  await qa.run('DELETE FROM made_book_ai_days'); RL._reset();
+  await q.run('DELETE FROM made_book_ai_days'); RL._reset();
   const n0 = fake.calls.length;
   const page = await call(`/library/make/${id}`, { user: teacher });
   assert.equal(page.status, 200);
@@ -227,7 +227,7 @@ test('out of pictures: a change says plainly that pictures were not redrawn; ope
   const pages = (await draws(id)).filter(d => d.target.startsWith('page:'));
   assert.equal(fake.calls.length - n0, pages.length - 1, 'every held-back page redrawn, the refused one not');
   assert.ok(pages.filter(d => d.id !== refused.id).every(d => d.state === 'done'));
-  assert.equal((await qa.get('SELECT state, reason FROM made_book_draws WHERE id=?', refused.id)).reason, 'refused');
+  assert.equal((await q.get('SELECT state, reason FROM made_book_draws WHERE id=?', refused.id)).reason, 'refused');
   // opening it again changes nothing
   const n1 = fake.calls.length;
   await call(`/library/make/${id}`, { user: teacher }); await settle();
@@ -236,14 +236,14 @@ test('out of pictures: a change says plainly that pictures were not redrawn; ope
 
 test('out of pictures before a change: Oomba is told, so its reply never says a picture changed', async () => {
   const id = await start();
-  await qa.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET n=excluded.n', teacher.id, `${new Date().toISOString().slice(0, 10)}:draw`, 40);
+  await q.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET n=excluded.n', teacher.id, `${new Date().toISOString().slice(0, 10)}:draw`, 40);
   let sent = '';
   SB.hooks.create = async p => { sent = JSON.stringify(p.messages); return { content: [{ type: 'text', text: JSON.stringify({ reply: 'Done.' }) }], usage: { input_tokens: 1, output_tokens: 1 }, model: 'test' }; };
-  await SB.writeBook(teacher, await qa.get('SELECT * FROM made_books WHERE id=?', id), { text: 'make the jerseys red' });
+  await SB.writeBook(teacher, await q.get('SELECT * FROM made_books WHERE id=?', id), { text: 'make the jerseys red' });
   assert.match(sent, /no pictures left to paint today/); assert.match(sent, /never say a picture now looks different/);
   // with pictures left, or for the admin, nothing is added
-  await qa.run('DELETE FROM made_book_ai_days');
-  await SB.writeBook(teacher, await qa.get('SELECT * FROM made_books WHERE id=?', id), { text: 'make the jerseys red' });
+  await q.run('DELETE FROM made_book_ai_days');
+  await SB.writeBook(teacher, await q.get('SELECT * FROM made_books WHERE id=?', id), { text: 'make the jerseys red' });
   assert.doesNotMatch(sent, /no pictures left to paint today/);
   SB.hooks.create = null;
 });
@@ -255,7 +255,7 @@ test('the platform admin: no daily caps on books or pictures, nothing counted; a
   assert.equal(S.unlimitedAi({ ...boss, banned: 1 }), false, 'a banned admin is not');
   assert.equal(S.unlimitedAi({ ...boss, is_guest: 1 }), false);
   const id = await start(boss);
-  const b = SB.bookOf(await qa.get('SELECT * FROM made_books WHERE id=?', id));
+  const b = SB.bookOf(await q.get('SELECT * FROM made_books WHERE id=?', id));
   assert.ok(b.cast.length + b.pages.length > 3);
   assert.equal(fake.calls.length, b.cast.length + b.pages.length, 'every picture drawn, past the cap of 3');
   assert.equal(await used(boss), 0, 'nothing counted');
@@ -267,7 +267,7 @@ test('the platform admin: no daily caps on books or pictures, nothing counted; a
   // nothing a request sends makes someone the admin: a teacher's request with role fields changes nothing
   const r = await call('/api/library/make/start', { method: 'POST', user: teacher, body: { setup: SETUP, role: 'admin', unlimited: true } });
   assert.equal(r.status, 429, 'the teacher is still at their cap');
-  assert.equal((await qa.get('SELECT role FROM users WHERE id=?', teacher.id)).role, teacher.role);
+  assert.equal((await q.get('SELECT role FROM users WHERE id=?', teacher.id)).role, teacher.role);
 });
 
 test('no key, or the AI budget resting: the art packs, one calm reason, nothing queued or sent', async () => {
@@ -278,7 +278,7 @@ test('no key, or the AI budget resting: the art packs, one calm reason, nothing 
   assert.equal(ed.draws.on, false); assert.equal(ed.draws.reason, 'nokey');
   let r = await call(`/api/library/make/${id}/draw`, { method: 'POST', user: teacher, body: { target: `page:${ed.book.pages[0].id}` } });
   assert.equal(r.status, 503); assert.equal(r.json.code, 'nokey'); assert.ok(r.json.error);
-  const row = await qa.get('SELECT * FROM made_books WHERE id=?', id);
+  const row = await q.get('SELECT * FROM made_books WHERE id=?', id);
   assert.match(await SB.pictureHtml(row, ed.book, ed.book.pages[0]), /^<svg/);
   // the key is there but the budget rests
   fake = fakeGemini(G); config.aiDailyBudgetUsd = 0;
@@ -293,7 +293,7 @@ test('no key, or the AI budget resting: the art packs, one calm reason, nothing 
 
 test('Redraw: a note goes into the prompt (checked and scrubbed), the new picture replaces the old; a character redrawn marks its pages', async () => {
   const id = await start();
-  const b = SB.bookOf(await qa.get('SELECT * FROM made_books WHERE id=?', id)), p = b.pages[1];
+  const b = SB.bookOf(await q.get('SELECT * FROM made_books WHERE id=?', id)), p = b.pages[1];
   const old = (await draws(id)).find(d => d.target === `page:${p.id}`).pic_id;
   let r = await call(`/api/library/make/${id}/draw`, { method: 'POST', user: teacher, body: { target: `page:${p.id}`, note: 'Mia should be in it' } });
   assert.equal(r.status, 400); assert.equal(r.json.code, 'names');
@@ -303,7 +303,7 @@ test('Redraw: a note goes into the prompt (checked and scrubbed), the new pictur
   assert.match(fake.calls[fake.calls.length - 1].body.contents[0].parts[0].text, /The teacher asks for this change: make it a sunny morning/);
   const d = (await draws(id)).find(x => x.target === `page:${p.id}`);
   assert.equal(d.state, 'done'); assert.notEqual(d.pic_id, old); assert.equal(d.note, '');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM made_book_pics WHERE id=?', old)).n, 0, 'the old picture is gone');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM made_book_pics WHERE id=?', old)).n, 0, 'the old picture is gone');
   // a change from Oomba to the words only: no picture is drawn again (what a picture shows did not change)
   const n0 = fake.calls.length;
   r = await call(`/api/library/make/${id}/chat`, { method: 'POST', user: teacher, body: { text: 'Change page 3 please' } });
@@ -323,7 +323,7 @@ test('Redraw: a note goes into the prompt (checked and scrubbed), the new pictur
 
 test('teachers only: students, kids, grown-ups, other teachers and signed-out visitors are refused', async () => {
   const id = await start();
-  const b = SB.bookOf(await qa.get('SELECT * FROM made_books WHERE id=?', id));
+  const b = SB.bookOf(await q.get('SELECT * FROM made_books WHERE id=?', id));
   for (const who of [mia, kid, mum, teacher2]) {
     assert.equal((await call(`/api/library/make/${id}/draws`, { user: who })).status, 404, who.username);
     assert.equal((await call(`/api/library/make/${id}/draw`, { method: 'POST', user: who, body: { target: `page:${b.pages[0].id}` } })).status, 404, who.username);
@@ -335,7 +335,7 @@ test('teachers only: students, kids, grown-ups, other teachers and signed-out vi
   assert.equal((await call(`/api/library/make/${id}/pic/${pic}/remove`, { method: 'POST', user: teacher })).status, 404);
   // deleting the book takes its queue and pictures
   assert.equal((await call(`/api/library/make/${id}/delete`, { method: 'POST', user: teacher })).status, 200);
-  assert.equal((await draws(id)).length, 0); assert.equal((await qa.get('SELECT COUNT(*) n FROM made_book_pics WHERE book_id=?', id)).n, 0);
+  assert.equal((await draws(id)).length, 0); assert.equal((await q.get('SELECT COUNT(*) n FROM made_book_pics WHERE book_id=?', id)).n, 0);
 });
 
 test('readAnswer: Google\'s shapes (inlineData and inline_data, finish reasons, prompt blocks)', () => {
@@ -353,7 +353,7 @@ test('readAnswer: Google\'s shapes (inlineData and inline_data, finish reasons, 
 
 test('a choose-your-own-adventure is illustrated too: every page, every branch and every ending painted; the reader and the print copy show them', async () => {
   const id = await start(teacher, { ...SETUP, kind: 'cyoa', endings: 3, length: 'medium', about: 'A lost kite finds its way home.' });
-  const row = await qa.get('SELECT * FROM made_books WHERE id=?', id), book = SB.bookOf(row);
+  const row = await q.get('SELECT * FROM made_books WHERE id=?', id), book = SB.bookOf(row);
   const ends = book.pages.filter(p => p.end), branches = book.pages.filter(p => p.choices.length > 1);
   assert.equal(ends.length, 3); assert.ok(branches.length >= 1);
   assert.ok(book.pages.every(p => p.pic && p.pic.scene), 'Oomba wrote a scene for every page');
@@ -373,7 +373,7 @@ test('the Pictures choice: "I\'ll add my own" and "No pictures" never paint or s
   for (const pictures of ['own', 'none']) {
     const n0 = fake.calls.length, u0 = await used(teacher);
     const id = await start(teacher, { ...SETUP, kind: 'cyoa', pictures });
-    const row = await qa.get('SELECT * FROM made_books WHERE id=?', id);
+    const row = await q.get('SELECT * FROM made_books WHERE id=?', id);
     assert.equal(SB.setupOf(row).pictures, pictures);
     assert.equal(fake.calls.length, n0, `${pictures}: nothing painted`); assert.equal(await used(teacher), u0, 'nothing spent');
     assert.equal((await draws(id)).length, 0);
@@ -441,12 +441,12 @@ test('Google keeps saying 429: a picture waits up to the window, then falls back
   assert.ok(fake.calls.length >= rows.length * 2, 'each picture was tried again while it waited');
   assert.equal(await used(teacher), 0);
   const st = (await call(`/api/library/make/${id}/draws`, { user: teacher })).json;
-  const b = SB.bookOf(await qa.get('SELECT * FROM made_books WHERE id=?', id));
+  const b = SB.bookOf(await q.get('SELECT * FROM made_books WHERE id=?', id));
   assert.equal(st.pages[b.pages[0].id].reason, 'busy');
-  assert.match(await SB.pictureHtml(await qa.get('SELECT * FROM made_books WHERE id=?', id), b, b.pages[0]), /^<svg class="sb-art"/, 'the art-pack drawing');
+  assert.match(await SB.pictureHtml(await q.get('SELECT * FROM made_books WHERE id=?', id), b, b.pages[0]), /^<svg class="sb-art"/, 'the art-pack drawing');
   // the next change of the book tries those pictures again (Google may have room by then)
   D._resetPace(); fake.set('ok');
-  assert.ok((await D.queueBook(await qa.get('SELECT * FROM made_books WHERE id=?', id))) > 0);
+  assert.ok((await D.queueBook(await q.get('SELECT * FROM made_books WHERE id=?', id))) > 0);
   await waitFor(() => quiet(id));
   assert.ok((await draws(id)).every(d => d.state === 'done'));
 });
@@ -470,10 +470,10 @@ test('Google says the quota is zero (billing not enabled): the art pack at once 
   assert.ok(Object.values(st.pages).every(x => x.reason === 'notset'));
   // one admin alert a day (the day is remembered; the alert itself is queued when admin alerts are on)
   assert.ok(A.KINDS.service, 'the admin alerts know the kind');
-  assert.equal((await qa.get('SELECT value FROM settings WHERE key=?', D.QUOTA_ALERT_KEY)).value, new Date().toISOString().slice(0, 10));
+  assert.equal((await q.get('SELECT value FROM settings WHERE key=?', D.QUOTA_ALERT_KEY)).value, new Date().toISOString().slice(0, 10));
   // later in the hour (the hold over): Google is asked again, still zero: no second warn line
   D.PACE.quotaHoldMs = 0;
-  const b = SB.bookOf(await qa.get('SELECT * FROM made_books WHERE id=?', id));
+  const b = SB.bookOf(await q.get('SELECT * FROM made_books WHERE id=?', id));
   const n0 = fake.calls.length;
   const r = await call(`/api/library/make/${id}/draw`, { method: 'POST', user: teacher, body: { target: `page:${b.pages[0].id}` } });
   assert.equal(r.status, 200, r.text); await settle();
@@ -566,10 +566,10 @@ test('painted pictures are kept as JPEG; a WebP kept before is served (and kept)
   const j = await D.toJpeg(webp);
   assert.equal(j.mime, 'image/jpeg'); assert.deepEqual([j.width, j.height], [64, 36]); assert.deepEqual(D.jpegSize(j.bytes), { width: 64, height: 36 });
   const id = `oldwebp${Date.now().toString(36)}`.slice(0, 14);
-  await qa.run("INSERT INTO made_book_pics(id, owner_id, book_id, name, width, height, bytes, created_at, kind, mime) VALUES (?,?,NULL,'page.webp',64,36,?,?, 'page','image/webp')", id, teacher.id, webp, Date.now());
-  const row = await qa.get('SELECT * FROM made_book_pics WHERE id=?', id);
+  await q.run("INSERT INTO made_book_pics(id, owner_id, book_id, name, width, height, bytes, created_at, kind, mime) VALUES (?,?,NULL,'page.webp',64,36,?,?, 'page','image/webp')", id, teacher.id, webp, Date.now());
+  const row = await q.get('SELECT * FROM made_book_pics WHERE id=?', id);
   const x = await D.storeAsJpeg(row);
   assert.equal(x.mime, 'image/jpeg'); assert.equal(x.bytes[0], 0xff);
-  assert.equal((await qa.get('SELECT mime FROM made_book_pics WHERE id=?', id)).mime, 'image/jpeg', 'kept as JPEG');
-  await qa.run('DELETE FROM made_book_pics WHERE id=?', id);
+  assert.equal((await q.get('SELECT mime FROM made_book_pics WHERE id=?', id)).mime, 'image/jpeg', 'kept as JPEG');
+  await q.run('DELETE FROM made_book_pics WHERE id=?', id);
 });

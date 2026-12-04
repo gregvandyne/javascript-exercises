@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config, parsePictureBooks } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
@@ -23,7 +23,7 @@ let server, base;
 const old = { on: config.storyBuilder, books: config.storyPictureBooks };
 test.before(async () => { config.storyBuilder = true; server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { config.storyBuilder = old.on; config.storyPictureBooks = old.books; SB.hooks.screen = null; server.close(); });
-test.beforeEach(async () => { RL._reset(); config.storyPictureBooks = ['teacher']; await qa.run('DELETE FROM made_book_ai_days'); SB.hooks.screen = async () => ({ ok: true }); });
+test.beforeEach(async () => { RL._reset(); config.storyPictureBooks = ['teacher']; await q.run('DELETE FROM made_book_ai_days'); SB.hooks.screen = async () => ({ ok: true }); });
 const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body } = {}) => {
   const headers = { cookie: await cookieFor(who.id) };

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ctx as live, publish, official, teacher, cls, mia, leo, cookieFor, call, q, config, RL, qa } from './_live.js';
+import { ctx as live, publish, official, teacher, cls, mia, leo, cookieFor, call, config, RL, q } from './_live.js';
 import * as PS from '../../server/services/proof-steps.js';
 import * as G from '../../server/services/game-sets.js';
 import * as GL from '../../server/services/grammar-lab.js';
@@ -177,7 +177,7 @@ test('K-2 tap-only on a phone: a capital, a comma gap, your / you\'re and an end
   await f.locator('#mh-handin-yes').tap();
   await f.waitForSelector('#mh-gscore');
   assert.equal(await f.textContent('#mh-gscore'), 'You found 4 of 4 mistakes (100%).');
-  const row = await qa.get('SELECT score FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', a.classLesson.id, a.step.id, mia.id);
+  const row = await q.get('SELECT score FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', a.classLesson.id, a.step.id, mia.id);
   assert.equal(row.score, 100, 'the server marked it');
   assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scroll');
   assert.deepEqual(s.errors, []);
@@ -187,7 +187,7 @@ test('K-2 tap-only on a phone: a capital, a comma gap, your / you\'re and an end
 test('a Grammar Lab K-2 room plays tap-only on a phone: commas in a series by their gaps, handed in and passed', { skip, timeout: 120_000 }, async () => {
   config.grammarLab = true; config.grammarLabUsers = ['*'];
   const id = 'commas-in-a-series', p = GL.pathway('commas', 'k-2');
-  for (const tp of p.topics.slice(0, p.topics.indexOf(id))) await qa.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 100, NULL, 1)", leo.id, tp);
+  for (const tp of p.topics.slice(0, p.topics.indexOf(id))) await q.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 100, NULL, 1)", leo.id, tp);
   const s = await open(leo, `/play/mistake-hunt?glroom=${id}&unit=commas`, PHONE);
   const f = await frameOf(s.page);
   await f.waitForSelector('#mh-handin');

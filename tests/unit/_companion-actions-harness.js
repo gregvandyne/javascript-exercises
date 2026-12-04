@@ -20,7 +20,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
@@ -76,7 +76,7 @@ export const act = (x, turnId, a, value) => post('/api/companion/chat/act', { tu
 export const undo = async (x, turnId) => { const r = await post('/api/companion/chat/undo', { turnId }, x.tc); assert.equal(r.status, 200, await r.clone().text()); return r.json(); };
 /** The tool result the AI got for its first call. */
 export const resultOf = (calls, i = 1) => JSON.parse(calls[i].messages.at(-1).content[0].content);
-export const storedTurns = async x => ((await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", x.teacher.id)) || {}).turns || '';
+export const storedTurns = async x => ((await q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", x.teacher.id)) || {}).turns || '';
 export const sentToAi = calls => JSON.stringify(calls);
 /** The stored turns as they can reach the AI: each teacher message as its AI copy (chat audit 7b, "Keep your words": the
  *  teacher's own words are kept as typed, so a name they typed is in storedTurns; assert the AI side here). */

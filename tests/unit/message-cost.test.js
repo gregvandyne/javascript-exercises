@@ -3,7 +3,7 @@
 process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_REQUESTS = '0';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { today, qa } = await import('../../server/db.js');
+const { today, q } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 config.builderFullForAll = false;   // a regular maker's Pro weight and costs (BUILDER_FULL_FOR_ALL: builder-trusted.test.js)
 const { createUser, startSession } = await import('../../server/auth.js');
@@ -30,16 +30,16 @@ async function build(
 ) {
   const r = await turns.create({ gameId: game.id, userId: kid.id, pro });
   if (usd === null) {   // an older build: charged, but from before costs were stored
-    await qa.run("UPDATE builder_turns SET status='done', end_reason='ok', charged_day=?, provider=?, tokens_in=?, tokens_out=?, ended_at=? WHERE id=?", day(ago), provider, tin, tout, Date.now(), r.id);
+    await q.run("UPDATE builder_turns SET status='done', end_reason='ok', charged_day=?, provider=?, tokens_in=?, tokens_out=?, ended_at=? WHERE id=?", day(ago), provider, tin, tout, Date.now(), r.id);
   } else {
     await turns.markRunning(r.id, { chargedDay: day(ago), provider, chargedTo: 'free', weight: pro ? 2 : 1 });
     await turns.addCost(r.id, usd);
     await turns.finish(r.id, { status: 'done', end: 'ok', tokensIn: tin, tokensOut: tout });
   }
-  if (refunded) await qa.run('UPDATE builder_turns SET refunded=1 WHERE id=?', r.id);
+  if (refunded) await q.run('UPDATE builder_turns SET refunded=1 WHERE id=?', r.id);
   // builder_usage holds weighted turns: a Pro message uses PRO_TURN_WEIGHT of them (2 here), a refund gives them back.
   const w = refunded ? 0 : pro ? 2 : 1;
-  await qa.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=turns+excluded.turns', kid.id, day(ago), w);
+  await q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=turns+excluded.turns', kid.id, day(ago), w);
   return r.id;
 }
 
@@ -65,9 +65,9 @@ test('a build\'s cost adds up over attempts (hand-off at a restart, then the res
   await turns.markRunning(r.id, { chargedDay: today(), provider: 'ai' });
   await turns.addCost(r.id, 0.25); await turns.interrupt(r.id, {});
   await turns.addCost(r.id, 0.5); await turns.finish(r.id, { status: 'done', end: 'ok' });
-  const row = await qa.get('SELECT usd, usd_known FROM builder_turns WHERE id=?', r.id);
+  const row = await q.get('SELECT usd, usd_known FROM builder_turns WHERE id=?', r.id);
   near(row.usd, 0.75); assert.equal(row.usd_known, 1);
-  await qa.run('DELETE FROM builder_turns WHERE id=?', r.id);
+  await q.run('DELETE FROM builder_turns WHERE id=?', r.id);
 });
 
 test('recordUsage keeps spend per money pool next to the site total', async () => {
@@ -75,14 +75,14 @@ test('recordUsage keeps spend per money pool next to the site total', async () =
   await aiBudget.recordUsage('claude-sonnet-5-5', { output_tokens: 100000 }, d);            // $1, free by default
   await aiBudget.recordUsage('claude-sonnet-5-5', { output_tokens: 100000 }, d, 'paid');
   await aiBudget.recordUsage('claude-sonnet-5-5', { output_tokens: 100000 }, d, 'nonsense');  // unknown pools pay as free
-  near((await qa.get('SELECT usd FROM ai_spend WHERE day=?', d)).usd, 3);
-  near((await qa.get("SELECT usd FROM ai_spend_pool WHERE day=? AND pool='free'", d)).usd, 2);
-  near((await qa.get("SELECT usd FROM ai_spend_pool WHERE day=? AND pool='paid'", d)).usd, 1);
-  assert.equal((await qa.get("SELECT calls FROM ai_spend_pool WHERE day=? AND pool='free'", d)).calls, 2);
+  near((await q.get('SELECT usd FROM ai_spend WHERE day=?', d)).usd, 3);
+  near((await q.get("SELECT usd FROM ai_spend_pool WHERE day=? AND pool='free'", d)).usd, 2);
+  near((await q.get("SELECT usd FROM ai_spend_pool WHERE day=? AND pool='paid'", d)).usd, 1);
+  assert.equal((await q.get("SELECT calls FROM ai_spend_pool WHERE day=? AND pool='free'", d)).calls, 2);
 });
 
 test('messageCosts: average, median and 90th percentile per quality; older builds estimated; budget maths', async () => {
-  await qa.run('DELETE FROM builder_turns'); await qa.run('DELETE FROM builder_usage'); await qa.run('DELETE FROM ai_spend_pool'); await qa.run('DELETE FROM ai_usage');
+  await q.run('DELETE FROM builder_turns'); await q.run('DELETE FROM builder_usage'); await q.run('DELETE FROM ai_spend_pool'); await q.run('DELETE FROM ai_usage');
   // Normal: 0.05, 0.10, 0.15, 0.20 (one refunded: still a paid message) over the last 4 days.
   await build({ ago: 3, usd: 0.05 }); await build({ ago: 2, usd: 0.10 }); await build({ ago: 1, usd: 0.15, refunded: true }); await build({ ago: 0, usd: 0.20 });
   // Pro: 0.30 and 0.50.
@@ -93,12 +93,12 @@ test('messageCosts: average, median and 90th percentile per quality; older build
   await turns.create({ gameId: (await games.createGame(kid.id, {})).id, userId: kid.id });
   // An older normal build with no stored cost: 1M input tokens, 10k output. The model's real calls in ai_usage over
   // the window paid $0.50 per million input tokens on average (most were cached), so the estimate uses that rate.
-  await qa.run(`INSERT INTO ai_usage(day, model, calls, input, output, cache_read, cache_write, usd) VALUES (?,?,1,?,?,?,?,?)`,
+  await q.run(`INSERT INTO ai_usage(day, model, calls, input, output, cache_read, cache_write, usd) VALUES (?,?,1,?,?,?,?,?)`,
     day(1), config.builderModel, 100000, 0, 900000, 0, 0.5 + 0);
   const outPrice = aiBudget.costOf(config.builderModel, { output_tokens: 10000 });
   await build({ ago: 2, tin: 1e6, tout: 10000 });
   // Free AI spend over the window: $3 (builds $1.30 + estimate, the rest is screening, reviews...).
-  await qa.run("INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?, 'free', 3, 10)", day(1));
+  await q.run("INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?, 'free', 3, 10)", day(1));
 
   const c = await stats.messageCosts(30);
   assert.equal(c.normal.n, 5); assert.equal(c.pro.n, 2); assert.equal(c.all.n, 7);
@@ -121,9 +121,9 @@ test('messageCosts: average, median and 90th percentile per quality; older build
 });
 
 test('messageCosts: other AI use that started before the first Builder message is paced over its own days', async () => {
-  await qa.run('DELETE FROM builder_turns'); await qa.run('DELETE FROM builder_usage'); await qa.run('DELETE FROM ai_spend_pool'); await qa.run('DELETE FROM ai_usage');
+  await q.run('DELETE FROM builder_turns'); await q.run('DELETE FROM builder_usage'); await q.run('DELETE FROM ai_spend_pool'); await q.run('DELETE FROM ai_usage');
   // $1 a day of screening, reviews and photo checks for 30 days; one $0.10 Builder message yesterday.
-  for (let i = 0; i < 30; i++) await qa.run("INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?, 'free', ?, 1)", day(i), i === 1 ? 1.1 : 1);
+  for (let i = 0; i < 30; i++) await q.run("INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?, 'free', ?, 1)", day(i), i === 1 ? 1.1 : 1);
   await build({ ago: 1, usd: 0.10 });
   const c = await stats.messageCosts(30);
   assert.equal(c.activeDays, 2); near(c.perDay, 1 / 2);
@@ -141,12 +141,12 @@ test('a crash mid-build keeps the cost of every model call already paid', async 
   await turns.addCost(r.id, 0.2);                                                         // what agent.js writes per paid call
   // The process dies: no finish, no hand-off. The next boot stops the row.
   await runner.recover();
-  const row = await qa.get('SELECT status, usd, usd_known FROM builder_turns WHERE id=?', r.id);
+  const row = await q.get('SELECT status, usd, usd_known FROM builder_turns WHERE id=?', r.id);
   assert.equal(row.status, 'failed'); near(row.usd, 0.2); assert.equal(row.usd_known, 1);
 });
 
 test('messageCosts with no messages yet: nothing divides by zero', async () => {
-  await qa.run('DELETE FROM builder_turns'); await qa.run('DELETE FROM builder_usage'); await qa.run('DELETE FROM ai_spend_pool');
+  await q.run('DELETE FROM builder_turns'); await q.run('DELETE FROM builder_usage'); await q.run('DELETE FROM ai_spend_pool');
   const c = await stats.messageCosts(30);
   assert.equal(c.all.n, 0); assert.equal(c.all.avg, 0); assert.equal(c.expectedPerMonth, null); assert.equal(c.perDay, 0);
 });

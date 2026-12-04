@@ -3,7 +3,7 @@
 // a teacher's invite (bound to a school email in the school's own Google domains) binds a new Google account, and a
 // grown-up or a teacher who signs up with Google on /signup gets a new account of their own (never a kid: the kid path
 // has no Google button). See docs/decisions.md "Sign in with Google" and "One sign-up".
-import { uid, now, audit, qa, txa } from '../db.js';
+import { uid, now, audit, q, tx } from '../db.js';
 import { createUser, getUser, accountKind } from '../auth.js';
 import * as S from './schools.js';
 import { allow } from './ratelimit.js';
@@ -22,23 +22,23 @@ const fail = (code, extra = {}) => ({ ok: false, code, ...extra });
 const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
 
 // ------------------------------------------------------------------ identities
-export const identityBySub = async sub => (await qa.get('SELECT * FROM google_identities WHERE sub=?', String(sub || ''))) || null;
-export const identityOf = async userId => (userId ? await qa.get('SELECT * FROM google_identities WHERE user_id=?', userId) : null) || null;
+export const identityBySub = async sub => (await q.get('SELECT * FROM google_identities WHERE sub=?', String(sub || ''))) || null;
+export const identityOf = async userId => (userId ? await q.get('SELECT * FROM google_identities WHERE user_id=?', userId) : null) || null;
 /** -> Map userId -> identity row, for a roster. */
 export async function identitiesOf(ids) {
   const m = new Map(); if (!ids.length) return m;
-  for (const r of await qa.all(`SELECT * FROM google_identities WHERE user_id IN (${ids.map(() => '?').join(',')})`, ...ids)) m.set(r.user_id, r);
+  for (const r of await q.all(`SELECT * FROM google_identities WHERE user_id IN (${ids.map(() => '?').join(',')})`, ...ids)) m.set(r.user_id, r);
   return m;
 }
-export async function touchIdentity(sub, { email, hd }) { await qa.run('UPDATE google_identities SET email=?, hd=?, last_used_at=? WHERE sub=?', email, hd, now(), sub); }
+export async function touchIdentity(sub, { email, hd }) { await q.run('UPDATE google_identities SET email=?, hd=?, last_used_at=? WHERE sub=?', email, hd, now(), sub); }
 async function insertIdentity(userId, claims, linkedBy) {
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, linked_by, created_at, last_used_at) VALUES (?,?,?,?,?,?,?)',
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, linked_by, created_at, last_used_at) VALUES (?,?,?,?,?,?,?)',
     claims.sub, userId, claims.email, claims.hd, linkedBy || null, now(), now());
 }
 /** Remove a user's Google sign-in. by: 'self' | 'teacher' | 'admin' | 'platform'. -> true if one was removed. */
 export async function unlink(actorId, userId, by) {
   const ident = await identityOf(userId); if (!ident) return false;
-  await qa.run('DELETE FROM google_identities WHERE user_id=?', userId);
+  await q.run('DELETE FROM google_identities WHERE user_id=?', userId);
   await audit(actorId, 'user.google_unlink', userId, { by, hd: ident.hd });
   return true;
 }
@@ -54,7 +54,7 @@ export const inSchoolDomains = (domains, { email, hd }) =>
   domains.length > 0 && !!hd && domains.includes(hd) && domains.includes(emailDomain(email));
 /** A domain another live school already lists (a Google domain belongs to one school), or null. */
 export async function domainTakenBy(schoolId, domains) {
-  for (const s of await qa.all("SELECT * FROM schools WHERE id<>? AND archived_at IS NULL AND settings LIKE '%googleDomains%'", schoolId)) {
+  for (const s of await q.all("SELECT * FROM schools WHERE id<>? AND archived_at IS NULL AND settings LIKE '%googleDomains%'", schoolId)) {
     const theirs = schoolDomains(s); const hit = domains.find(d => theirs.includes(d));
     if (hit) return hit;
   }
@@ -62,7 +62,7 @@ export async function domainTakenBy(schoolId, domains) {
 }
 /** How many accounts owned by this school sign in with Google but wouldn't match these domains any more. */
 export async function lostWithDomains(schoolId, domains) {
-  return (await qa.all('SELECT g.email, g.hd FROM google_identities g JOIN users u ON u.id=g.user_id WHERE u.managed_school=? AND u.banned=0', schoolId))
+  return (await q.all('SELECT g.email, g.hd FROM google_identities g JOIN users u ON u.id=g.user_id WHERE u.managed_school=? AND u.banned=0', schoolId))
     .filter(r => !inSchoolDomains(domains, r)).length;
 }
 
@@ -130,26 +130,26 @@ export function parseInviteLines(text) {
 }
 
 // ------------------------------------------------------------------ invites: rows and states
-export const getInvite = async id => (await qa.get('SELECT * FROM google_invites WHERE id=?', String(id || ''))) || null;
+export const getInvite = async id => (await q.get('SELECT * FROM google_invites WHERE id=?', String(id || ''))) || null;
 export function inviteState(row, t = now()) {
   if (row.status === 'joined') return 'joined';
   if (row.status === 'revoked') return 'revoked';
   return row.expires_at <= t ? 'expired' : 'waiting';
 }
-const openCount = async (col, v) => (await qa.get(`SELECT COUNT(*) n FROM google_invites WHERE ${col}=? AND status='open'`, v)).n;
+const openCount = async (col, v) => (await q.get(`SELECT COUNT(*) n FROM google_invites WHERE ${col}=? AND status='open'`, v)).n;
 async function upsertInvite(
   by,
   { schoolId, classId = null, role, email, rosterName = '', grade = '', userId = null }
 ) {
-  const old = await qa.get("SELECT * FROM google_invites WHERE school_id=? AND IFNULL(class_id,'')=? AND email=? AND status='open'", schoolId, classId || '', email);
+  const old = await q.get("SELECT * FROM google_invites WHERE school_id=? AND IFNULL(class_id,'')=? AND email=? AND status='open'", schoolId, classId || '', email);
   if (old) {
     // A renew only extends the invite (and takes a new roster name): an open "connect this account" invite stays one,
     // unless this entry is itself a connect for a (new) account.
-    await qa.run('UPDATE google_invites SET expires_at=?, roster_name=CASE WHEN ?<>\'\' THEN ? ELSE roster_name END, user_id=COALESCE(?, user_id), role=CASE WHEN ? IS NULL THEN role ELSE ? END WHERE id=?',
+    await q.run('UPDATE google_invites SET expires_at=?, roster_name=CASE WHEN ?<>\'\' THEN ? ELSE roster_name END, user_id=COALESCE(?, user_id), role=CASE WHEN ? IS NULL THEN role ELSE ? END WHERE id=?',
       now() + INVITE_DAYS * DAY, rosterName, rosterName, userId, userId, role, old.id);
     return 'renewed';
   }
-  await qa.run(`INSERT INTO google_invites(id, school_id, class_id, role, email, roster_name, grade, user_id, status, created_by, created_at, expires_at)
+  await q.run(`INSERT INTO google_invites(id, school_id, class_id, role, email, roster_name, grade, user_id, status, created_by, created_at, expires_at)
     VALUES (?,?,?,?,?,?,?,?,'open',?,?,?)`, uid(12), schoolId, classId, role, email, clip(rosterName, 60), clip(grade, 12), userId, by.id, now(), now() + INVITE_DAYS * DAY);
   return 'invited';
 }
@@ -181,10 +181,10 @@ export async function createClassInvites(by, c, text) {
   const adding = plan.filter(p => p.kind !== 'already').length;
   if ((await openCount('class_id', c.id)) + adding > MAX_OPEN_PER_CLASS || (await openCount('school_id', s.id)) + adding > MAX_OPEN_PER_SCHOOL) return fail('tooManyOpen');
   const counts = { invited: 0, attach: 0, renewed: 0, already: 0 };
-  await txa(async () => {
+  await tx(async () => {
     for (const p of plan) {
       if (p.kind === 'already') { counts.already++; continue; }
-      if (p.kind === 'attach') await qa.run("UPDATE google_invites SET status='revoked', revoked_by=?, revoked_at=? WHERE user_id=? AND status='open' AND email<>?", by.id, now(), p.userId, p.email);
+      if (p.kind === 'attach') await q.run("UPDATE google_invites SET status='revoked', revoked_by=?, revoked_at=? WHERE user_id=? AND status='open' AND email<>?", by.id, now(), p.userId, p.email);
       const r = await upsertInvite(by, { schoolId: s.id, classId: c.id, role: 'student', email: p.email, rosterName: p.name, grade: c.grade || '', userId: p.kind === 'attach' ? p.userId : null });
       if (r === 'renewed') counts.renewed++; else if (p.kind === 'attach') counts.attach++; else counts.invited++;
     }
@@ -203,7 +203,7 @@ export async function createStaffInvite(by, schoolId, { email, rosterName, role 
   if (!['teacher', 'admin'].includes(role)) return fail('badRole');
   if ((await openCount('school_id', s.id)) >= MAX_OPEN_PER_SCHOOL) return fail('tooManyOpen');
   // That address is already waiting to connect an existing account here: a staff invite would turn it into a new one.
-  if (await qa.get("SELECT 1 FROM google_invites WHERE school_id=? AND class_id IS NULL AND email=? AND user_id IS NOT NULL AND status='open'", s.id, e)) return fail('attachWaiting');
+  if (await q.get("SELECT 1 FROM google_invites WHERE school_id=? AND class_id IS NULL AND email=? AND user_id IS NOT NULL AND status='open'", s.id, e)) return fail('attachWaiting');
   const r = await upsertInvite(by, { schoolId: s.id, role, email: e, rosterName: rn });
   await audit(by.id, 'school.google_staff_invite', s.id, { role, renewed: r === 'renewed' });
   return ok({ state: r, name: rn, role });
@@ -217,8 +217,8 @@ export async function attachInvite(by, schoolId, classId, userId, email) {
   if (!u || u.banned || u.managed_school !== s.id || !m) return fail('notSchoolAccount');
   const e = normEmail(email); if (!e) return fail('notEmail');
   if (!domains.includes(emailDomain(e))) return fail('notSchool', { email: e });
-  await txa(async () => {
-    await qa.run("UPDATE google_invites SET status='revoked', revoked_by=?, revoked_at=? WHERE user_id=? AND status='open'", by.id, now(), u.id);
+  await tx(async () => {
+    await q.run("UPDATE google_invites SET status='revoked', revoked_by=?, revoked_at=? WHERE user_id=? AND status='open'", by.id, now(), u.id);
     await upsertInvite(by, { schoolId: s.id, classId, role: m.role, email: e, rosterName: m.roster_name, grade: m.grade, userId: u.id });
   });
   await audit(by.id, 'school.google_attach_invite', s.id, { user: u.id });
@@ -226,26 +226,26 @@ export async function attachInvite(by, schoolId, classId, userId, email) {
 }
 export async function renewInvite(by, inv) {
   if (inv.status !== 'open') return fail('notFound');
-  await qa.run('UPDATE google_invites SET expires_at=? WHERE id=?', now() + INVITE_DAYS * DAY, inv.id);
+  await q.run('UPDATE google_invites SET expires_at=? WHERE id=?', now() + INVITE_DAYS * DAY, inv.id);
   await audit(by.id, 'school.google_invite_renew', inv.school_id, { invite: inv.id });
   return ok();
 }
 export async function revokeInvite(by, inv) {
   if (inv.status !== 'open') return fail('notFound');
-  await qa.run("UPDATE google_invites SET status='revoked', revoked_by=?, revoked_at=? WHERE id=?", by.id, now(), inv.id);
+  await q.run("UPDATE google_invites SET status='revoked', revoked_by=?, revoked_at=? WHERE id=?", by.id, now(), inv.id);
   await audit(by.id, 'school.google_invite_revoke', inv.school_id, { invite: inv.id });
   return ok();
 }
 /** The invites a teacher sees for a class (not revoked), newest first, with the joined/connect-to username. */
-export const invitesOfClass = async classId => await qa.all(`SELECT i.*, uu.username used_username, tu.username target_username FROM google_invites i
+export const invitesOfClass = async classId => await q.all(`SELECT i.*, uu.username used_username, tu.username target_username FROM google_invites i
   LEFT JOIN users uu ON uu.id=i.used_by LEFT JOIN users tu ON tu.id=i.user_id
   WHERE i.class_id=? AND i.status<>'revoked' ORDER BY i.created_at DESC LIMIT 500`, classId);
-export const staffInvitesOf = async schoolId => await qa.all(`SELECT i.*, uu.username used_username FROM google_invites i LEFT JOIN users uu ON uu.id=i.used_by
+export const staffInvitesOf = async schoolId => await q.all(`SELECT i.*, uu.username used_username FROM google_invites i LEFT JOIN users uu ON uu.id=i.used_by
   WHERE i.school_id=? AND i.class_id IS NULL AND i.user_id IS NULL AND i.status<>'revoked' ORDER BY i.created_at DESC LIMIT 200`, schoolId);
 /** Open attach invites for these users -> Map userId -> email (the roster's "Google: waiting" line). */
 export async function pendingAttach(ids) {
   const m = new Map(); if (!ids.length) return m;
-  for (const r of await qa.all(`SELECT user_id, email FROM google_invites WHERE status='open' AND expires_at>? AND user_id IN (${ids.map(() => '?').join(',')})`, now(), ...ids)) m.set(r.user_id, r.email);
+  for (const r of await q.all(`SELECT user_id, email FROM google_invites WHERE status='open' AND expires_at>? AND user_id IN (${ids.map(() => '?').join(',')})`, now(), ...ids)) m.set(r.user_id, r.email);
   return m;
 }
 
@@ -253,7 +253,7 @@ export async function pendingAttach(ids) {
 /** Open, unexpired invites for this verified email whose school (and class) is live and lists the account's domain. */
 async function validInvites(claims) {
   return await filterAsync(
-    await qa.all("SELECT * FROM google_invites WHERE email=? AND status='open' AND expires_at>? ORDER BY created_at", claims.email, now()),
+    await q.all("SELECT * FROM google_invites WHERE email=? AND status='open' AND expires_at>? ORDER BY created_at", claims.email, now()),
     async inv => {
       const s = await S.getSchool(inv.school_id);
       if (!s || s.archived_at || !inSchoolDomains(schoolDomains(s), claims)) return false;
@@ -265,7 +265,7 @@ async function validInvites(claims) {
 }
 const actorOf = inv => ({ id: inv.created_by || null });
 async function markJoined(inv, user) {
-  await qa.run("UPDATE google_invites SET status='joined', used_by=?, used_at=? WHERE id=?", user.id, now(), inv.id);
+  await q.run("UPDATE google_invites SET status='joined', used_by=?, used_at=? WHERE id=?", user.id, now(), inv.id);
   await audit(inv.created_by, 'school.google_invite_joined', inv.school_id, { invite: inv.id, user: user.id });
 }
 const RANK = { student: 0, teacher: 1, admin: 2 };
@@ -293,7 +293,7 @@ export async function applyInvites(user, claims, list) {
       if (!(await S.addMember(actorOf(inv), inv.school_id, user.id, 'student', { rosterName: inv.roster_name, grade: inv.grade })).ok) continue;
     }
     if (!(await S.addToClass(actorOf(inv), inv.class_id, user.id, 'student')).ok) continue;
-    await qa.run("UPDATE join_requests SET status='approved', decided_by=?, decided_at=? WHERE user_id=? AND class_id=? AND status='pending'", inv.created_by, now(), user.id, inv.class_id);
+    await q.run("UPDATE join_requests SET status='approved', decided_by=?, decided_at=? WHERE user_id=? AND class_id=? AND status='pending'", inv.created_by, now(), user.id, inv.class_id);
     await markJoined(inv, user); joined.push(inv.class_id);
   }
   return joined;
@@ -306,7 +306,7 @@ export async function applyInvites(user, claims, list) {
 /** Waiting rows for this Google account whose school and class are live and whose school lists the account's domain. */
 async function classroomPending(claims) {
   return await filterAsync(
-    await qa.all('SELECT * FROM gc_pending WHERE sub=? ORDER BY created_at', String(claims.sub || '')),
+    await q.all('SELECT * FROM gc_pending WHERE sub=? ORDER BY created_at', String(claims.sub || '')),
     async p => {
       const s = await S.getSchool(p.school_id); if (!s || s.archived_at || !inSchoolDomains(schoolDomains(s), claims)) return false;
       const c = await S.getClass(p.class_id); return !!c && !c.archived_at && c.school_id === s.id;
@@ -325,7 +325,7 @@ async function applyClassroomPending(user, claims, list) {
     if (m ? m.role !== 'student' : user.managed_school !== p.school_id) continue;
     if (!m && !(await S.addMember({ id: p.created_by }, p.school_id, user.id, 'student', { rosterName: p.roster_name, grade: p.grade })).ok) continue;
     if ((await S.classMember(p.class_id, user.id)) || (await S.addToClass({ id: p.created_by }, p.class_id, user.id, 'student')).ok) {
-      await qa.run('DELETE FROM gc_pending WHERE class_id=? AND sub=?', p.class_id, p.sub);
+      await q.run('DELETE FROM gc_pending WHERE class_id=? AND sub=?', p.class_id, p.sub);
       await audit(p.created_by, 'school.gclassroom_joined', p.class_id, { user: user.id });
       joined.push(p.class_id);
     }
@@ -338,7 +338,7 @@ async function applyClassroomPending(user, claims, list) {
 export async function newSchoolAccount(actor, schoolId, { role, rosterName, grade = '', claims, via }) {
   const username = await S.newUsername();
   const u = await createUser({ username, displayName: username });
-  await qa.run('UPDATE users SET managed_school=? WHERE id=?', schoolId, u.id);
+  await q.run('UPDATE users SET managed_school=? WHERE id=?', schoolId, u.id);
   const rn = clip(rosterName, 60) || clip(claims.name, 60) || clip(claims.email.split('@')[0], 60);
   await S.addMember(actor, schoolId, u.id, role, { rosterName: rn, grade });
   await insertIdentity(u.id, claims, actor.id);
@@ -348,7 +348,7 @@ export async function newSchoolAccount(actor, schoolId, { role, rosterName, grad
 
 // ------------------------------------------------------------------ class code + school Google account
 export async function setGoogleJoin(by, c, on) {
-  await qa.run('UPDATE classrooms SET google_join=? WHERE id=?', on ? 1 : 0, c.id);
+  await q.run('UPDATE classrooms SET google_join=? WHERE id=?', on ? 1 : 0, c.id);
   await audit(by.id, 'class.google_join_toggle', c.id, { on: !!on });
   return ok();
 }
@@ -377,7 +377,7 @@ export async function joinWithCode(user, code, claims) {
   if (!r.ok) return { jerr: r.code };
   return { landing: r.state === 'pending' ? '/classes' : `/class/${c.id}` };
 }
-const firstTeacher = async classId => ((await qa.get("SELECT user_id FROM class_members WHERE class_id=? AND role='teacher' AND status='active' ORDER BY joined_at LIMIT 1", classId)) || {}).user_id || null;
+const firstTeacher = async classId => ((await q.get("SELECT user_id FROM class_members WHERE class_id=? AND role='teacher' AND status='active' ORDER BY joined_at LIMIT 1", classId)) || {}).user_id || null;
 
 // ------------------------------------------------------------------ deciding a sign-in
 /**
@@ -386,10 +386,10 @@ const firstTeacher = async classId => ((await qa.get("SELECT user_id FROM class_
  * Codes are message keys under google.errors (plus 'paused', 'tooManyJoins').
  */
 export async function resolveSignIn({ claims, flow = {}, currentUser = null, ip = '', signupAs = null }) {
-  try { return await txa(async () => await decide({ claims, flow, currentUser, ip, signupAs })); }
+  try { return await tx(async () => await decide({ claims, flow, currentUser, ip, signupAs })); }
   catch (e) {
     // Two callbacks at once for the same new Google account (a double click): the second finds it known now.
-    if (/UNIQUE constraint failed: google_identities/.test(e.message)) return await txa(async () => await decide({ claims, flow, currentUser, ip, signupAs }));
+    if (/UNIQUE constraint failed: google_identities/.test(e.message)) return await tx(async () => await decide({ claims, flow, currentUser, ip, signupAs }));
     throw e;
   }
 }
@@ -400,7 +400,7 @@ export async function resolveSignIn({ claims, flow = {}, currentUser = null, ip 
 export async function newOwnAccount(claims, as) {
   const username = await S.newUsername();
   const u = await createUser({ username, displayName: username, accountType: as === 'grownup' ? 'grownup' : 'kid' });
-  if (as === 'teacher') await qa.run("UPDATE users SET signup_as='teacher' WHERE id=?", u.id);
+  if (as === 'teacher') await q.run("UPDATE users SET signup_as='teacher' WHERE id=?", u.id);
   await insertIdentity(u.id, claims, u.id);
   await audit(u.id, 'user.signup', u.id, { via: 'google', ...(as === 'grownup' ? { grownup: true } : { teacher: true }) });
   return await getUser(u.id);
@@ -447,7 +447,7 @@ async function decide({ claims, flow, currentUser, ip, signupAs }) {
     if (attach) {
       user = await getUser(attach.user_id);
       const old = await identityOf(user.id);
-      if (old) await qa.run('DELETE FROM google_identities WHERE user_id=?', user.id);
+      if (old) await q.run('DELETE FROM google_identities WHERE user_id=?', user.id);
       await insertIdentity(user.id, claims, attach.created_by);
       await audit(attach.created_by, 'user.google_link', user.id, { replaced: !!old, via: 'attach' });
       via = 'attach';
@@ -494,6 +494,6 @@ export async function auditSignIn(user, via, hd) { await audit(user.id, 'user.go
 /** Joined and removed invites go 90 days after use; open ones 90 days after they expired. */
 export async function sweepInvites(t = now()) {
   const cut = t - 90 * DAY;
-  return (await qa.run("DELETE FROM google_invites WHERE (status='joined' AND used_at<?) OR (status='revoked' AND revoked_at<?) OR (status='open' AND expires_at<?)", cut, cut, cut)).changes;
+  return (await q.run("DELETE FROM google_invites WHERE (status='joined' AND used_at<?) OR (status='revoked' AND revoked_at<?) OR (status='open' AND expires_at<?)", cut, cut, cut)).changes;
 }
 register('google-invites-sweep', 6 * 3600e3, async () => await sweepInvites());

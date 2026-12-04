@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { reset, call, publish, official, kid, teacher, teacher2, mia, mum, boss, q, auth, config, cls, qa } from './_live.js';
+import { reset, call, publish, official, kid, teacher, teacher2, mia, mum, boss, auth, config, cls, q } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import * as D from '../../server/services/crossword-doc.js';
 import * as WP from '../../server/services/word-hunt-print.js';
@@ -109,7 +109,7 @@ const frameInit = async (user = null) => {
 };
 
 test('routes: a teacher saves a word hunt (named after its title), lists, renames, duplicates and deletes their own; nobody else can', async () => {
-  reset(); await qa.run('DELETE FROM game_sets');
+  reset(); await q.run('DELETE FROM game_sets');
   const id = await save();
   assert.equal((await call(base, { method: 'POST', body: { items: [{ ...ITEM, w: ['cat', 'dog', 'shit'] }] }, user: teacher })).json.code, 'bad', 'the text filter');
   const list = (await call(base, { user: teacher })).json.sets;
@@ -243,14 +243,14 @@ test('the page: Crossword\'s look and tools; the save key and its shape; read-al
 });
 
 test('assigning: Word Hunt is still a whole game a teacher may assign without a set, and with one (its set opens)', async () => {
-  await qa.run('DELETE FROM class_lessons WHERE class_id=?', cls.id);
+  await q.run('DELETE FROM class_lessons WHERE class_id=?', cls.id);
   const plain = await call('/api/teach/assign-game', { method: 'POST', body: { gameId: WH.id, classId: cls.id }, user: teacher });
   assert.equal(plain.status, 200, plain.text);
-  await qa.run('DELETE FROM class_lessons WHERE class_id=?', cls.id);
+  await q.run('DELETE FROM class_lessons WHERE class_id=?', cls.id);
   const id = (await G.save(WH.id, teacher.id, [ITEM], null, 'word-hunt')).id;
   const withSet = await call('/api/teach/assign-game', { method: 'POST', body: { gameId: WH.id, classId: cls.id, opts: `chapter=${id}&lock=1` }, user: teacher });
   assert.equal(withSet.status, 200, withSet.text);
-  const l = await qa.get('SELECT l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL', cls.id);
+  const l = await q.get('SELECT l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL', cls.id);
   assert.match(l.title, /Habitats: word hunt, 6 words/);
   assert.equal(G.OPEN_SET_GAMES.has('word-hunt'), true); assert.equal(G.OPEN_SET_GAMES.has('crossword'), false);
 });
