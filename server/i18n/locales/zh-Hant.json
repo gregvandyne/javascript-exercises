@@ -7171,7 +7171,8 @@
           "hand": "發下去",
           "handText": "全班、一個小組或幾張桌子。",
           "keep": "留著稍後用",
-          "keepText": "會放在 Hub 的「我的桌子」上。"
+          "keepText": "會放在 Hub 的「我的桌子」上。",
+          "keepAreaText": "它會在 Hub 的教師區等著，隨時可以發下。"
         },
         "board": {
           "start": "和全班一起開始",

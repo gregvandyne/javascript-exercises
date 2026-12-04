@@ -23,6 +23,7 @@ import { dueLabel } from '/js/homeroom-due.js';
 import { areaCards, searchCards, SEARCH_FROM } from '/js/hub-area-list.js';
 
 const ta = (k, v) => t(`js.homeroom.area.${k}`, v);
+const th = k => t(`js.homeroom.${k}`);
 const KEY = 'hr-area-size';
 const size = { get: () => { try { return localStorage.getItem(KEY) === 'fold' ? 'fold' : 'row'; } catch { return 'row'; } }, set: v => { try { localStorage.setItem(KEY, v); } catch { /* this page only */ } } };
 
@@ -47,7 +48,7 @@ export function teacherArea(ctx) {
 
   function whoHtml(c) {
     if (!c.who) return `<span class="ha-who ha-ready">${esc(ta('ready'))}</span>`;
-    if (c.who.kind === 'all') return `<span class="ha-who">${esc(t('js.homeroom.ho.wholeClass'))}</span>`;
+    if (c.who.kind === 'all') return `<span class="ha-who">${esc(th('ho.wholeClass'))}</span>`;
     if (c.who.kind === 'group') {
       const g = H.groups.find(x => x.id === c.who.groupId);
       return g ? `<span class="ha-who"><span class="rm-dot" style="--c:${esc(g.color)}" aria-hidden="true"></span><bdi>${esc(ctx.groupName(g))}</bdi></span>` : '';
@@ -72,7 +73,7 @@ export function teacherArea(ctx) {
     return f.join('');
   }
   function labelOf(c) {
-    const who = c.who ? (c.who.kind === 'all' ? t('js.homeroom.ho.wholeClass') : c.who.kind === 'group' ? (H.groups.find(x => x.id === c.who.groupId) ? ctx.groupName(H.groups.find(x => x.id === c.who.groupId)) : '') : c.who.ids.map(nameOf).filter(Boolean).join(', ')) : ta('ready');
+    const who = c.who ? (c.who.kind === 'all' ? th('ho.wholeClass') : c.who.kind === 'group' ? (H.groups.find(x => x.id === c.who.groupId) ? ctx.groupName(H.groups.find(x => x.id === c.who.groupId)) : '') : c.who.ids.map(nameOf).filter(Boolean).join(', ')) : ta('ready');
     return [c.title, who, c.due ? dueLabel(c.due, c.dueMin) : '', c.working ? ta('working', { count: c.working }) : '', c.needs ? ta('needs', { count: c.needs }) : '',
       c.state === 'done' ? ta('allDone') : c.state === 'late' ? ta('late') : ''].filter(Boolean).join(', ');
   }
@@ -132,7 +133,7 @@ export function teacherArea(ctx) {
       } else if (c.kind === 'class') {
         acts.push(btn('remove', '🗑️', ta('remove'), `data-asremove="${esc(c.id)}" data-title="${esc(c.title)}"`));
       } else {
-        const who = c.who && c.who.kind === 'all' ? t('js.homeroom.ho.wholeClass') : labelOf(c).split(', ')[1] || '';
+        const who = c.who && c.who.kind === 'all' ? th('ho.wholeClass') : labelOf(c).split(', ')[1] || '';
         acts.push(btn('take', '↩️', ta('takeBack'), `data-astake="${esc(c.id)}" data-title="${esc(c.title)}" data-who="${esc(who)}"${c.kind === 'tool' ? ' data-tool="1"' : ''}`));
       }
     }

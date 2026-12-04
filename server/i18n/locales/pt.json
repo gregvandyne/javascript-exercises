@@ -7172,7 +7172,8 @@
           "hand": "Distribuir",
           "handText": "A turma toda, um grupo ou algumas mesas.",
           "keep": "Guardar para depois",
-          "keepText": "Fica esperando em Minha mesa no Hub."
+          "keepText": "Fica esperando em Minha mesa no Hub.",
+          "keepAreaText": "Fica esperando na Área do professor no Hub, pronto para distribuir."
         },
         "board": {
           "start": "Começar com minha turma",

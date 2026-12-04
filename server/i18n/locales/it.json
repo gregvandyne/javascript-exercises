@@ -7172,7 +7172,8 @@
           "hand": "Distribuisci",
           "handText": "Tutta la classe, un gruppo o alcuni banchi.",
           "keep": "Tienilo per dopo",
-          "keepText": "Aspetta sulla Mia scrivania nel Hub."
+          "keepText": "Aspetta sulla Mia scrivania nel Hub.",
+          "keepAreaText": "Aspetta nell'Area insegnante dell'Hub, pronto da distribuire."
         },
         "board": {
           "start": "Inizia con la mia classe",

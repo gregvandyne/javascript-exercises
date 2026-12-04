@@ -125,6 +125,10 @@ export const seeHtml = c => `<a class="btn btn-sm oc-open oc-asgsee-btn" href="/
 const hubOpen = new Set();   // the cards whose Open in Hub is open (key: turn and job)
 const hubPick = new Map();   // key -> the class picked on its menu
 let hubList = null;          // the teacher's Hub classes ([{ id, name }]), once asked
+let hubArea = false;         // they have the Teacher Area (Hub windows): Keep it for later waits there, not on My desk
+/** Keep it for later's words: the Teacher Area's Ready cards (public/js/hub-area.js), or My desk without Hub windows. */
+const areaOn = () => hubArea || !!document.getElementById('hr-area-panel');
+const hubText = (kind, h) => L(kind === 'sheet' && h === 'keep' && areaOn() ? 'hub.sheet.keepAreaText' : `hub.${kind}.${h}Text`);
 const pageClassOf = () => { try { const p = JSON.parse(document.body.dataset.oc || 'null'); return p && p.classId ? { id: p.classId, name: p.name || '' } : null; } catch { return null; } };
 const HUB_CHOICES = { sheet: ['show', 'hand', 'keep'], board: ['start', 'hand', 'full'], game: ['hand', 'live'] };
 const HUB_ICON = { show: '📺', hand: '🎒', keep: '📌', start: '✦', full: '⤢', live: '📡', screen: '📺' };
@@ -147,11 +151,11 @@ export function hubMenuHtml(key, item) {
   // (a quiet game, a noise meter: Show on my screen only, its id the game's slug)
   const hows = item.screen ? ['screen'] : (item.kind === 'game' && item.live ? ['live', 'hand'] : HUB_CHOICES[item.kind]).filter(h => (h !== 'live' || item.live) && !(h === 'hand' && item.noHand));
   return `<div class="oc-hubmenu" role="group" aria-label="${esc(L('hub.in', { class: cur.name }))}"><p class="oc-hubh">${ic('🏫', 16)} <b dir="auto">${esc(L('hub.in', { class: cur.name }))}</b></p>${menu}
-    ${hows.map(h => `<button type="button" class="oc-hubc" ${h === 'live' && item.turn ? `data-c="act" data-act="hostLiveCard" data-turn="${esc(item.turn)}" data-v="${esc(`${item.liveId || item.id}|${cur.id}|${document.documentElement.lang || 'en'}`)}"` : 'data-hub="go"'} data-key="${esc(key)}" data-kind="${esc(item.kind)}" data-id="${esc(h === 'live' && item.liveId ? item.liveId : item.id)}" data-how="${h}" data-class="${esc(cur.id)}"><span class="oc-hubi" aria-hidden="true">${ic(HUB_ICON[h], 22)}</span><span class="oc-hubt"><b>${esc(L(`hub.${item.kind}.${h}`))}</b><span>${esc(L(`hub.${item.kind}.${h}Text`))}</span></span></button>`).join('')}</div>`;
+    ${hows.map(h => `<button type="button" class="oc-hubc" ${h === 'live' && item.turn ? `data-c="act" data-act="hostLiveCard" data-turn="${esc(item.turn)}" data-v="${esc(`${item.liveId || item.id}|${cur.id}|${document.documentElement.lang || 'en'}`)}"` : 'data-hub="go"'} data-key="${esc(key)}" data-kind="${esc(item.kind)}" data-id="${esc(h === 'live' && item.liveId ? item.liveId : item.id)}" data-how="${h}" data-class="${esc(cur.id)}"><span class="oc-hubi" aria-hidden="true">${ic(HUB_ICON[h], 22)}</span><span class="oc-hubt"><b>${esc(L(`hub.${item.kind}.${h}`))}</b><span>${esc(hubText(item.kind, h))}</span></span></button>`).join('')}</div>`;
 }
 function hubClasses() {
   if (hubList || hubClasses.asked) return; hubClasses.asked = true;
-  api('/api/companion/hub-classes', { background: true }).then(r => { hubList = r.classes || []; redraw(); }).catch(() => { hubList = []; redraw(); });
+  api('/api/companion/hub-classes', { background: true }).then(r => { hubList = r.classes || []; hubArea = !!r.area; redraw(); }).catch(() => { hubList = []; redraw(); });
 }
 /** Go: in place on that class's Hub, else the Hub opened with it. */
 function hubGo(b) {

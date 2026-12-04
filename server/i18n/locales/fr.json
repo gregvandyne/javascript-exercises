@@ -7171,7 +7171,8 @@
           "hand": "Distribuer",
           "handText": "Toute la classe, un groupe ou quelques bureaux.",
           "keep": "Garder pour plus tard",
-          "keepText": "Il attend sur Mon bureau dans le Hub."
+          "keepText": "Il attend sur Mon bureau dans le Hub.",
+          "keepAreaText": "Il attend dans l'Espace enseignant du Hub, prêt à être distribué."
         },
         "board": {
           "start": "Commencer avec ma classe",

@@ -7171,7 +7171,8 @@
           "hand": "Repartir",
           "handText": "Toda la clase, un grupo o algunos pupitres.",
           "keep": "Guardar para después",
-          "keepText": "Espera en Mi escritorio del Hub."
+          "keepText": "Espera en Mi escritorio del Hub.",
+          "keepAreaText": "Espera en el Área del docente del Hub, lista para repartir."
         },
         "board": {
           "start": "Empezar con mi clase",

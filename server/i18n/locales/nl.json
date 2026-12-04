@@ -7172,7 +7172,8 @@
           "hand": "Uitdelen",
           "handText": "De hele klas, een groep of een paar tafels.",
           "keep": "Bewaren voor later",
-          "keepText": "Het wacht op Mijn bureau in de Hub."
+          "keepText": "Het wacht op Mijn bureau in de Hub.",
+          "keepAreaText": "Het wacht in het leerkrachtgedeelte in de Hub, klaar om uit te delen."
         },
         "board": {
           "start": "Starten met mijn klas",

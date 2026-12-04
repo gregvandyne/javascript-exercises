@@ -7172,7 +7172,8 @@
           "hand": "Austeilen",
           "handText": "Die ganze Klasse, eine Gruppe oder einzelne Tische.",
           "keep": "Für später aufheben",
-          "keepText": "Es wartet im Hub auf meinem Tisch."
+          "keepText": "Es wartet im Hub auf meinem Tisch.",
+          "keepAreaText": "Es wartet im Lehrerbereich im Hub, bereit zum Austeilen."
         },
         "board": {
           "start": "Mit meiner Klasse starten",

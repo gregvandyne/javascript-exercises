@@ -8127,7 +8127,8 @@
           "hand": "Hand out",
           "handText": "Pick the whole class, a group or some desks.",
           "keep": "Keep it for later",
-          "keepText": "It waits on My desk in the Hub."
+          "keepText": "It waits on My desk in the Hub.",
+          "keepAreaText": "It waits in the Teacher Area in the Hub, ready to hand out."
         },
         "board": {
           "start": "Start with my class",
