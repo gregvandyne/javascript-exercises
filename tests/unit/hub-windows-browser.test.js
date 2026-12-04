@@ -372,6 +372,7 @@ test('a phone without the Fullscreen API (iPhone Safari): full screen covers the
   if (skip) return t.skip(skip);
   // (the owner on an iPhone, 4 Dec 2026: "I can't escape full screen mode on mobile in the hub". The hidden top bar's
   // blurred backdrop covered the title bar and the tab bar stayed over the window: no way out)
+  await boardWith(0);   // (no board file from the tests above over the Teacher Area's cards on this small board)
   const { ctx, page, errors } = await hubFor({ width: 390, height: 844 });
   await ctx.addInitScript(() => { delete Element.prototype.requestFullscreen; Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }); });
   await page.reload(); await page.waitForSelector('#hr-stage');
