@@ -8433,6 +8433,14 @@
       "page": "Page {page} of {pages}",
       "cover": "The cover",
       "readLabel": "{name} is reading {title}"
+    },
+    "deck-download": {
+      "making": "Making the file…",
+      "failed": "The PowerPoint file could not be made. Please try again.",
+      "done": "PowerPoint file downloaded"
+    },
+    "brand": {
+      "badLogo": "That logo could not be read. Pick a PNG, JPEG, WebP, GIF or SVG picture."
     }
   },
   "favorites": {
@@ -13915,7 +13923,9 @@
       "talk": "Talk about it",
       "complete": "Step done",
       "playToFinish": "Play it to finish this step.",
-      "nextStep": "Next step"
+      "nextStep": "Next step",
+      "downloadPptx": "Download as PowerPoint",
+      "downloadPptxHint": "For teachers: these slides as a PowerPoint file you can change, in your slides brand."
     },
     "check": {
       "h": "Quick check",
@@ -20375,6 +20385,54 @@
       "levelAtLeast": "Estimated level ({scale}): at least {level} (not tested above yet).",
       "levelRange": "Estimated level ({scale}): between {from} and {to}.",
       "levelBelow": "Estimated level ({scale}): below {level} (not tested below yet)."
+    }
+  },
+  "brands": {
+    "heading": "Slides brand",
+    "text": "Download as PowerPoint uses this look for your slides: its colours, its font and your logo.",
+    "usingOwn": "Using your own brand",
+    "usingSchool": "Using your school's brand ({school})",
+    "usingOomba": "Using the Oomba look",
+    "startFromSchool": "Start from my school's brand",
+    "useSchool": "Use my school's brand",
+    "useSchoolConfirm": "Use your school's brand? Your own brand and its logo are removed.",
+    "useOomba": "Use the Oomba look",
+    "useOombaConfirm": "Use the Oomba look? Your own brand and its logo are removed.",
+    "make": "Make my own brand",
+    "change": "Change my brand",
+    "preset": "Start from",
+    "presetHint": "Oomba, Futuristic, Chalkboard, Playful or Minimal: its background, decoration and colours.",
+    "colors": "Colours",
+    "ownColors": "Use my own colours",
+    "color1": "Main colour",
+    "color2": "Second colour",
+    "color3": "Third colour",
+    "colorsHint": "Text in a colour that would be hard to read on the slide is shown in black or white instead.",
+    "font": "Font",
+    "presetFont": "The look's own font",
+    "logo": "Logo",
+    "logoNow": "The logo now",
+    "removeLogo": "Remove the logo",
+    "logoHint": "A PNG, JPEG, WebP, GIF or SVG picture. It is turned into a PNG, at most {max} pixels on its longest side.",
+    "save": "Save the brand",
+    "saved": "Brand saved",
+    "copied": "Your school's brand is now your own, to change",
+    "cleared": "Brand removed",
+    "previewTitle": "Equivalent fractions",
+    "previewBody": "Two fractions can name the same amount.",
+    "previewWord": "numerator",
+    "schoolHeading": "Slides brand",
+    "schoolText": "Your teachers' slides use this look, unless a teacher sets their own brand.",
+    "schoolHas": "Your school has a brand",
+    "schoolNone": "No brand yet: teachers' slides use the Oomba look",
+    "schoolRemove": "Remove the school's brand",
+    "schoolRemoveConfirm": "Remove the school's brand? Teachers who use it go back to the Oomba look.",
+    "errors": {
+      "logoType": "That logo could not be read. Pick a PNG, JPEG, WebP, GIF or SVG picture.",
+      "logoBig": "That logo is too big. Pick a smaller picture.",
+      "noSchoolBrand": "Your school has no brand yet.",
+      "notAllowed": "Only the school's admins can change its brand.",
+      "notFound": "Not found"
     }
   }
 }

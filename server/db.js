@@ -1783,6 +1783,11 @@ export const MIGRATIONS = [
     ALTER TABLE reading_passages ADD COLUMN credits TEXT NOT NULL DEFAULT '';`],
   // Fraction Lab (seed-games/fraction-lab.json) is a Learn game: its own shelf step, as each new Learn game gets.
   ['0163_fraction_lab_shelf', "UPDATE games SET shelf='learn' WHERE source='seed' AND slug='fraction-lab';"],
+  // A teacher's own brand for slides (services/brands.js; docs/decisions.md "Deck themes and brands (4 Dec 2026)"):
+  // JSON { preset, colors, font, logo, logoW, logoH } (deck-theme.js cleanBrand), the logo a blobstore key
+  // (brands/u-<id>/<random>.png). One row per teacher who set one; no row: their school's brand, else Oomba's. A school's
+  // brand is in schools.settings (brand), not here. Goes with the account.
+  ['0164_teacher_brands', `CREATE TABLE IF NOT EXISTS teacher_brands (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, brand TEXT NOT NULL, updated_at INTEGER NOT NULL);`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

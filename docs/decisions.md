@@ -21359,6 +21359,82 @@ how-to is not offered, and the Hub, the desk and the projector are exactly as be
   tests/unit/homeroom-share-browser.test.js (the teacher's Hub, Ada's desk and the projector in three browsers: ask,
   the card, Share, her live picture on the projector, Stop sharing, Not now, Stop showing; look with HUB_WINDOWS on).
 
+
+
+## Course decks as PowerPoint files: a prototype (3 Dec 2026)
+
+A first step toward teachers making and keeping slides: a course step's deck (the slides the course page shows) written
+as an editable .pptx. Nothing on the site offers it yet; `node scripts/deck-pptx.js <course> <step> [out.pptx]` writes
+one (for example `number-quest explorer-1.2`, `cs-quest 1b-0.1`).
+
+- **pptxgenjs** (MIT, 4.0.1, pinned) writes the file. It is plain JavaScript, runs in Node or the browser, and makes
+  real text boxes, tables and speaker notes, so the file opens and edits in PowerPoint, Keynote and Google Slides.
+  Chosen over a Markdown slide tool (Marp exports pictures of slides by default, not editable ones) and over running
+  a separate AI deck service (a second stack, and none of the courses' own rules or diagrams).
+- **Fixed layouts per slide kind** (services/deck-pptx.js): a title slide, then text (words left, picture right, the
+  whole width with no picture), example (numbered steps or a table), words (a two-column table) and mission. The
+  look is the site's (Cream ground, Leaf band, Mint edge). Arial: a .pptx cannot carry the site's font and most
+  teachers' computers do not have it.
+- **Pictures as PNG**, made in headless Chromium by the script: a screenshot cut to the slide's view, a drawn diagram
+  from the page's own SVG (views/courses.js visualSvg) in the site's font, a story stage's cast in a row (the animated
+  scene itself has no picture in the file). PowerPoint, Keynote and Google Slides do not all read WebP.
+- **Speaker notes**: what the course reads aloud (say, else the slide's text), the guided-focus cues in order ("Point
+  to: 1. ... 2. ..."), and the picture's alt (also the picture's description in the file).
+- **Body text sizes are set from the text's length**, not left to "shrink on overflow" (PowerPoint only applies that
+  once the text is edited, and LibreOffice shrinks it far too much).
+- Not yet: a Download button on the course or teacher pages, the check questions, the Oomba chat drafting decks, and
+  decks a teacher makes. The Builder and Oomba chat guidance is unchanged: nothing a teacher or the chat can do changed.
+- Tests: tests/unit/deck-pptx.test.js (every built deck of every course makes a file that opens, with one slide per deck
+  slide after the title slide, each title, every word and example step as text, and speaker notes; pictures, notes,
+  text sizes and picture fitting).
+
+## Deck themes and brands (4 Dec 2026)
+
+Steps 1-3 of docs/plans/slides-and-diagrams.md section 4 on top of the prototype ("Course decks as PowerPoint files: a
+prototype"): themes, which brand applies, and Download as PowerPoint on a course step for teachers.
+
+- **Themes** (services/deck-theme.js): one object every layout in services/deck-pptx.js reads: background, ink, two
+  accents, a third colour (table headers), muted, line, panel, a heading and a body font, a decoration and a logo.
+  Presets: **Oomba** (the prototype's look, unchanged), **Futuristic**, **Chalkboard**, **Playful**, **Minimal**. Fonts
+  only from a safe list (Arial, Verdana, Tahoma, Trebuchet MS, Georgia, Times New Roman, Courier New, Comic Sans MS):
+  a .pptx cannot carry a font; the HTML side gets Arial as the fallback.
+- **Contrast fallback**: every text colour is checked against what it sits on (4.5:1, or 3:1 for big bold text: the
+  course name on the title slide, the words table's word). A brand colour that fails is not used for that text: it
+  switches to the theme's ink or white, whichever reads better.
+- **Diagrams in the theme's colours**: the site's ink, green, mint and cream ground in a diagram's SVG become the
+  theme's (themeSvg). Diagrams sit on a light card in every theme, because their labels are ink on coloured parts; an
+  accent too light for the card is deepened until it reads (3:1), so the drawing keeps the theme's hue.
+- **A brand** is a preset to start from, up to three colours, a font and a logo. **Logos**: the browser turns any
+  picture (PNG, JPEG, WebP, GIF, SVG) into a PNG at most 512 pixels on its longest side; the server takes a PNG and
+  nothing else, at most that size and 400 KB, into the blobstore (brands/u-<user>/..., brands/s-<school>/...). A
+  replaced or removed logo is deleted; logos go with the account or the school. A teacher's logo is served to them only,
+  a school's to its staff.
+- **Which brand applies** (services/brands.js brandFor, plan 1.6, one unit test per case): the teacher's own
+  (teacher_brands, migration 0164), else the school's (schools.settings.brand, set by its school admins through
+  updateSchool, on the school's Settings tab), else Oomba. The school is the class's school when the deck is for a
+  class (only a school they are staff in, or a class they teach), else their first active school by join date. The
+  whole brand, never field by field. Resolved when the deck is made or downloaded, never stored in it.
+- **Settings**: /me/settings has "Slides brand" for teachers: "Using your own brand", "Using your school's brand
+  (school)" or "Using the Oomba look"; "Start from my school's brand" copies the school's brand into theirs (its logo
+  copied as their own file, so the school changing its logo never breaks their copy); "Use my school's brand" clears
+  their own. The school's Settings tab has the school's brand for its admins.
+- **Download as PowerPoint** on a course step, for teachers (school staff and the platform admin): made in the browser,
+  so the server needs no Chromium. /api/courses/:slug/:step/deck sends the deck, the resolved theme (with its logo) and
+  where each picture comes from (a diagram's SVG already in the theme's colours, a screenshot's WebP and crop, a story
+  stage's cast); public/js/deck-download.js draws each as a PNG on a canvas and writes the file with public/js/deck-pptx.js,
+  which scripts/build-deck-pptx.js bundles (esbuild) from deck-pptx.js and deck-theme.js with pptxgenjs and JSZip (both
+  MIT, licences at the top of the file). The same layouts as scripts/deck-pptx.js, which now takes --theme=<preset>. The
+  bundle is committed (esbuild is a devDependency) and a test fails when it is out of date.
+- **Defaults for Greg to change** (plan section 5): free for every teacher (no Teacher plan); the five presets above;
+  no school brand lock (a teacher's own brand always wins); no AI pictures.
+- Not in this step: the chat (makeDiagram, decks the chat drafts), teacher decks and their editor, Mermaid, posters,
+  the deck in the Hub. The logo is not screened by AI (teachers and school admins upload it for their own slides).
+- Builder and Oomba chat guidance: unchanged. Nothing the chat can do changed; the Settings page and the course step
+  never mention Oomba.
+- Tests: tests/unit/deck-theme.test.js, tests/unit/brands.test.js (brandFor case by case, logos, the settings APIs
+  and pages, the deck API), tests/unit/deck-pptx.test.js (every preset, a brand's colours, font and logo),
+  tests/unit/deck-download-browser.test.js (the download in Chromium, and the bundle is current).
+
 ## Zero-downtime deploys: the async database API (3 Dec 2026)
 PR 2b of docs/plans/zero-downtime-deploys.md: the async database API beside the synchronous one, so the codemod (2c,
 2d) has something to move the ~5,000 call sites to. Nothing is moved yet and nothing calls it outside its tests:
