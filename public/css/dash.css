@@ -346,7 +346,13 @@ input.dw-digin::placeholder{color:var(--muted);opacity:.6}
 .dw-noise .dw-note{font-size:.8rem;line-height:1.3}
 .dw-noise-status{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-height:44px;font-weight:800;font-size:clamp(1rem,min(12cqh,5cqi),1.8rem)}
 .dw-micbtn{margin-inline-start:auto}
-.dw-noise-face{font-size:1.5em;line-height:1}
+.dw-noise-face{font-size:1.5em;line-height:1;inline-size:1.2em;text-align:center}
+/* Steady labels (public/js/dash-noise.js steady): every text in one grid cell, only the current one visible, so the
+   label keeps the width of its longest text and the line never rewraps when the state changes. */
+.dw-steady{display:inline-grid}
+.dw-steady>span{grid-area:1/1;visibility:hidden}
+.dw-steady>span[data-on]{visibility:visible}
+.dw-noise-msg{margin:0;color:var(--bad-ink);font-weight:700}
 /* Mic on: the red dot and red words, with no box or fill around them (Greg, 4 Dec 2026) */
 .dw-micchip.is-on{color:var(--bad-ink)}
 .dw-meter{position:relative;height:clamp(22px,18cqh,56px);border-radius:999px;background:var(--card-2);box-shadow:inset 0 0 0 2px var(--line);overflow:hidden}

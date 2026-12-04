@@ -30,14 +30,26 @@ export function levelOf(samples) {
 export const smoothed = (prev, level) => prev + (level - prev) * (level > prev ? 0.45 : 0.08);
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+/** A label that never changes width (Greg, 4 Dec 2026: "Too loud!" and "Nice and calm" made the line rewrap and the
+ *  button jump): every text it can show sits in the same grid cell, the one shown visible and the rest hidden but still
+ *  taking room, so it is always as wide as its longest text. -> set(key) shows that text ('' shows none). */
+function steady(box, texts) {
+  const stack = el('span', 'dw-steady');   // inside box, so a button or chip keeps its own display
+  box.append(stack);
+  const spans = {};
+  for (const [k, v] of Object.entries(texts)) { const sp = el('span', null, v); sp.dataset.k = k; stack.append(sp); spans[k] = sp; }
+  return key => { for (const [k, sp] of Object.entries(spans)) sp.toggleAttribute('data-on', k === key); };
+}
 
 export function noise(body, s, ctx) {
   const W = ctx.type.words, top = ZONES[s.zone] || ZONES.talk;
   body.classList.add('dw-noise');
   const status = el('div', 'dw-noise-status');
-  const chip = el('span', 'chip-s dw-micchip', W.off);
+  const chip = el('span', 'chip-s dw-micchip');
+  const chipSays = steady(chip, { off: W.off, on: `🔴 ${W.on}` }); chipSays('off');
   const face = el('span', 'dw-noise-face'); face.setAttribute('aria-hidden', 'true');
   const word = el('span', 'dw-noise-word');
+  const wordSays = steady(word, { quiet: W.quiet, ok: W.ok, loud: W.loud });
   status.append(chip, face, word);
   const meter = el('div', 'dw-meter');
   meter.setAttribute('role', 'meter'); meter.setAttribute('aria-valuemin', '0'); meter.setAttribute('aria-valuemax', '100'); meter.setAttribute('aria-valuenow', '0');
@@ -45,10 +57,13 @@ export function noise(body, s, ctx) {
   const zone = el('span', 'dw-meter-zone'); zone.style.inlineSize = `${top}%`;
   const fill = el('span', 'dw-meter-fill');
   meter.append(zone, fill);
-  const btn = el('button', 'btn btn-sm btn-primary dw-micbtn', `🎤 ${W.start}`); btn.type = 'button';
+  const btn = el('button', 'btn btn-sm btn-primary dw-micbtn'); btn.type = 'button';
+  const btnSays = steady(btn, { start: `🎤 ${W.start}`, stop: `⏹ ${W.stop}` }); btnSays('start');
   const note = el('p', 'dw-note small muted', W.note);
-  status.append(btn);   // the mic chip, the level in words and the on/off button share one line
-  body.append(status, meter, note);
+  // Why the meter cannot start (the mic is blocked): its own line, so the status line never rewraps for it.
+  const msg = el('p', 'dw-noise-msg small'); msg.hidden = true; msg.setAttribute('role', 'status');
+  status.append(btn);   // the mic chip, the level in words and the on/off button share one line, each a steady width
+  body.append(status, msg, meter, note);
 
   let stream = null, audio = null, raf = 0, smooth = 0, lastSay = '';
   function show(level) {
@@ -59,7 +74,7 @@ export function noise(body, s, ctx) {
     const state = v > top ? 'loud' : v > top * 0.7 ? 'ok' : 'quiet';
     meter.dataset.state = state;
     face.textContent = state === 'loud' ? '🙉' : state === 'ok' ? '🙂' : '😌';
-    word.textContent = W[state];
+    wordSays(state);
     if (state !== lastSay) { lastSay = state; meter.setAttribute('aria-valuetext', `${v} · ${W[state]}`); }
   }
   function stop() {
@@ -68,15 +83,16 @@ export function noise(body, s, ctx) {
     stream = null;
     if (audio) audio.close().catch(() => {});
     audio = null; smooth = 0;
-    chip.textContent = W.off; chip.classList.remove('is-on');
-    btn.textContent = `🎤 ${W.start}`; btn.classList.add('btn-primary');
+    chipSays('off'); chip.classList.remove('is-on');
+    btnSays('start'); btn.classList.add('btn-primary');
     fill.style.inlineSize = '0%'; meter.setAttribute('aria-valuenow', '0'); delete meter.dataset.state;
-    face.textContent = ''; word.textContent = '';
+    face.textContent = ''; wordSays('');
   }
   async function start() {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
-    } catch { word.textContent = W.denied; stream = null; return; }
+    } catch { msg.textContent = W.denied; msg.hidden = false; stream = null; return; }
+    msg.hidden = true;
     audio = new (window.AudioContext || window.webkitAudioContext)();
     const src = audio.createMediaStreamSource(stream);
     const an = audio.createAnalyser(); an.fftSize = 1024;
@@ -84,8 +100,8 @@ export function noise(body, s, ctx) {
     // Float samples where the browser has them (finer than bytes, so a quiet room still reads), else bytes.
     const float = typeof an.getFloatTimeDomainData === 'function';
     const buf = float ? new Float32Array(an.fftSize) : new Uint8Array(an.fftSize);
-    chip.textContent = `🔴 ${W.on}`; chip.classList.add('is-on');
-    btn.textContent = `⏹ ${W.stop}`; btn.classList.remove('btn-primary');
+    chipSays('on'); chip.classList.add('is-on');
+    btnSays('stop'); btn.classList.remove('btn-primary');
     const loop = () => { if (float) an.getFloatTimeDomainData(buf); else an.getByteTimeDomainData(buf); show(levelOf(buf)); raf = requestAnimationFrame(loop); };
     loop();
     ctx.say(W.on);
