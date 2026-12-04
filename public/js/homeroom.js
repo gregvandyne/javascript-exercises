@@ -1509,7 +1509,6 @@ function frameDone(f0) {
     for (const tm of H.teams) teamsApi({ action: 'move', id: tm.id, x: tm.x, y: tm.y });
   }
   renderWorld(); queueSave();
-  toast(th('frame.saved'));
 }
 function togglePick(sid) {
   const list = H.teamPick; if (!list) return;
