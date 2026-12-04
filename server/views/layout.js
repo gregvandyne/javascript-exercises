@@ -411,7 +411,7 @@ export async function layout(
     const cl = oc.classId ? await getClass(oc.classId) : null;
     if (cl && !cl.archived_at && (await teaches(u, cl.id))) oc.name = String(cl.name || '').slice(0, 80);
   }
-  if (oc) { scripts = [...scripts, '/js/companion.js']; i18n = [...i18n, 'js.oomba-chat', 'js.companion-greet', 'js.companion-build', 'js.companion-tools', 'js.companion-assign']; head = `${head}<link rel="stylesheet" href="/css/oomba-chat.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion-build.css?v=${VERSION}">`; }
+  if (oc) { scripts = [...scripts, '/js/companion.js']; i18n = [...i18n, 'js.oomba-chat', 'js.companion-greet', 'js.companion-build', 'js.companion-tools', 'js.companion-assign']; head = `${head}<link rel="stylesheet" href="/css/oomba-chat.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion-build.css?v=${VERSION}"><link rel="stylesheet" href="/css/teacher-decks.css?v=${VERSION}">`; }
   // Scripts a feature adds to every page for some people (onEveryPage: Homeroom's "Your class is in Homeroom" prompt).
   if (u && !u.is_guest && !chromeless) for (const fn of everyPage) { const s = await fn(req); if (s && !scripts.includes(s)) scripts = [...scripts, s]; }
   const prefixes = ['js.app', ...scripts.map(s => (s.match(/^\/js\/([\w-]+)\.js$/) || [])[1]).filter(Boolean).map(n => `js.${n}`), ...i18n];

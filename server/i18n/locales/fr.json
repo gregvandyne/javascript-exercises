@@ -4858,7 +4858,9 @@
         "boardReady": "Un tableau prêt à vérifier",
         "lessonReady": "Un plan de cours prêt à vérifier",
         "passageMade": "{n, plural, one {Texte de lecture écrit (# mot)} other {Texte de lecture écrit (# mots)}}",
-        "passageNo": "Impossible d’écrire ce texte"
+        "passageNo": "Impossible d’écrire ce texte",
+        "deckMade": "{n, plural, one {A créé # diapositive} other {A créé # diapositives}}",
+        "deckNo": "Impossible de créer ces diapositives"
       },
       "stepsSum": "{n, plural, one {# étape} other {# étapes}} · {s} s",
       "prog": {
@@ -5140,17 +5142,24 @@
           "board": "Ouvrir le tableau",
           "sheet": "Ouvrir la fiche",
           "lesson": "Ouvrir le plan de cours",
-          "passage": "Ouvrir dans Fluence en lecture"
+          "passage": "Ouvrir dans Fluence en lecture",
+          "deck": "Ouvrir les diapositives"
         },
         "no": {
           "board": "Le tableau n'a pas été créé. Rien n'a été enregistré.",
           "sheet": "La fiche n'a pas été créée. Rien n'a été enregistré.",
           "lesson": "Le plan de cours n’a pas été fait. Rien n’a été enregistré.",
-          "passage": "Le texte n’a pas été fait. Rien n’a été enregistré."
+          "passage": "Le texte n’a pas été fait. Rien n’a été enregistré.",
+          "deck": "Les diapositives n’ont pas été créées. Rien n’a été enregistré."
         },
         "passageEdit": "Modifier",
         "passagePrivate": "Enregistré dans vos textes de Fluence en lecture. Vous seul pouvez le voir.",
-        "passageOff": "Vous avez demandé {target} ({scale}). Le texte mesure {level}, il est donc enregistré au niveau {level}."
+        "passageOff": "Vous avez demandé {target} ({scale}). Le texte mesure {level}, il est donc enregistré au niveau {level}.",
+        "deck": "{n, plural, one {Créé et vérifié : # diapositive} other {Créé et vérifié : # diapositives}}",
+        "deckEdit": "Modifier",
+        "deckPptx": "Télécharger en PowerPoint",
+        "deckMore": "+{n} de plus",
+        "deckFailed": "Ce téléchargement n’a pas fonctionné. Réessaie."
       },
       "pts": {
         "empty": "{name} n'a pas encore d'élèves, donc aucun point ne peut être donné.",
@@ -7191,6 +7200,10 @@
           "liveText": "Y jouer sur l’écran de la classe avec tout le monde.",
           "screen": "Afficher sur mon écran",
           "screenText": "Il s’ouvre sur votre écran dans le Hub et ne capte que le niveau sonore de la salle. Rien n’est enregistré."
+        },
+        "deck": {
+          "show": "Afficher sur mon écran",
+          "showText": "Le diaporama s’ouvre sur ton écran dans le Hub."
         }
       }
     },

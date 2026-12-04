@@ -33,6 +33,7 @@ import * as CTD from '/js/companion-tools.js';
 import * as CAS from '/js/companion-assign.js';
 import * as CLV from '/js/companion-live.js';
 import { diagramHtml } from '/js/companion-diagram.js';
+import { deckHtml } from '/js/companion-deck.js';
 
 const raw = document.body.dataset.oc;
 const PAGE = raw ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : null;
@@ -568,7 +569,7 @@ function start() {
   /** Made in the chat (services/companion-make.js): what it is, checked, and the button that opens that exact board,
    *  worksheet or lesson. A make that did not land says so (the reply says it too). */
   function madeHtml(m, undone = false) {
-    const ico = { board: '🧮', sheet: '📐', lesson: '📝', diagram: '📊' }[m.kind] || '✨';
+    const ico = { board: '🧮', sheet: '📐', lesson: '📝', diagram: '📊', deck: '🖼️' }[m.kind] || '✨';
     // Undone (a board Oomba made, taken off My boards again): no Open button for a board that is gone.
     if (undone) return `<div class="oc-made" data-made="${esc(m.kind)}"><h4>${ic(ico, 18)} <span dir="auto">${esc(m.title || '')}</span></h4></div>`;
     if (m.failed) return `<div class="oc-made oc-made-no" role="note"><p>${ic('⚠️', 16)} ${esc(L(`made.no.${m.kind}`))}</p></div>`;
@@ -577,6 +578,8 @@ function start() {
     // teacher runs the check. Private: saved to their own passages.
     // A diagram Oomba drew (services/make-diagram.js): the drawing and its downloads (public/js/companion-diagram.js).
     if (m.kind === 'diagram') return diagramHtml(m, ic);
+    // Slides Oomba made (services/companion-deck.js): their first slides and Open, Edit, PowerPoint, Open in Hub.
+    if (m.kind === 'deck') return deckHtml(m, ic);
     if (m.kind === 'passage') return `<div class="oc-made" data-made="passage"><h4>${ic('📖', 18)} <span dir="auto">${esc(m.title || '')}</span></h4><p class="oc-hsub">${ic('✓', 14)} ${esc([m.wordsText, m.levelText].filter(Boolean).join(' · '))}</p>${m.offText ? `<p class="oc-note" data-off>${ic('⚠️', 14)} ${esc(m.offText)}</p>` : ''}<p class="oc-preview" dir="auto" lang="en">${esc(m.preview || '')}</p><p class="oc-note">${esc(L('made.passagePrivate'))}</p><div class="oc-acts"><a class="btn btn-sm btn-primary" href="${esc(m.href)}" data-oc-made="${esc(m.id)}">${esc(L('made.open.passage'))}</a><a class="btn btn-sm" href="${esc(m.editHref)}" data-oc-edit="${esc(m.id)}">${esc(L('made.passageEdit'))}</a></div></div>`;
     return `<div class="oc-made" data-made="${esc(m.kind)}"><h4>${ic(ico, 18)} <span dir="auto">${esc(m.title || '')}</span></h4><p class="oc-hsub">${ic('✓', 14)} ${esc(t(`js.companion.made.${m.kind}`, { n: m.n || 0 }))}</p><div class="oc-acts"><a class="btn btn-sm btn-primary" href="${esc(m.href)}" data-oc-made="${esc(m.id)}">${esc(L(`made.open.${m.kind}`))}</a></div></div>`;
   }

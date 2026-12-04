@@ -79,7 +79,7 @@
       "id": "chat-actions",
       "watch": ["server/services/companion*.js", "server/services/companion-actions/**"],
       "guidance": ["server/services/companion.js (the system prompt and TOOLS)", "server/services/companion-*.js and companion-actions/*.js (each tool's description)"],
-      "note": "Prompt, tools match chat; routes, labels checked Build card: Play, Studio, Open in Hub; /build/new: new chat, card, v1. Hub: dock, drawer, board tools, files, decks, hub-*. Words: activity, set, lesson plan, worksheet. Student-* how-tos. One Assign card, grey till saved. Live setup in chat. Held if unsafe. Lead lines once; flags: fluency; Hub windows, Teacher Area; share: desk, pad; diagrams"
+      "note": "Prompt, tools match chat; routes, labels checked Build card: Play, Studio, Open in Hub; /build/new: new chat, card, v1. Hub: dock, drawer, tools, files, decks, hub-*. Words: activity, set, lesson plan, worksheet. Student-* how-tos. One Assign card, grey till saved. Live setup in chat. Held if unsafe. Leads once; flags: fluency; Hub windows, Teacher Area; share: desk, pad; diagrams; slides"
     },
     {
       "id": "chat-acts-on",
@@ -104,6 +104,12 @@
       "watch": ["server/services/make-diagram.js", "server/services/diagrams.js", "server/services/diagrams-pro.js"],
       "guidance": ["server/services/make-diagram.js (TOOL and KINDS: the types the chat may draw and one checked example each)", "server/services/companion.js (DIAGRAM_LINE)", "server/services/companion-help.js (the diagrams how-to)"],
       "note": "makeDiagram: 14 of the decks' diagram types drawn from data in the teacher's slides brand, each example checked to clean and draw; malformed data goes back to the model; card: Download PNG, SVG, PowerPoint; no photos or free pictures."
+    },
+    {
+      "id": "chat-slides",
+      "watch": ["server/services/deck-format.js", "server/services/deck-layouts.js", "server/services/teacher-decks.js", "server/routes/teacher-decks.js"],
+      "guidance": ["server/services/companion-deck.js (TOOL: the layouts and limits, written from LAYOUTS; checkDeck)", "server/services/companion.js (DECK_LINE)", "server/services/companion-help.js (the make-slides how-to)"],
+      "note": "makeDeck: the decks' nine layouts and limits from LAYOUTS; cleanDeck's error goes back to the model, nothing saved till it passes; no student names; saved to My library (Slides), source chat; card: first slides in the brand, Open the slides, Edit, Download as PowerPoint, Open in Hub (Show on my screen). Teacher plan, staff only."
     }
   ]
 }
