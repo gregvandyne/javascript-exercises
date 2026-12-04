@@ -36,7 +36,7 @@ const boss = createUser({ username: 'HabBoss', password: 'secret123', role: 'adm
 const oak = S.createSchool(boss, { name: 'Assigned Browser Oak' }).school;
 const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
 TOOLS.givePlan(teacher.id);
-IN.setSeen(teacher, 'tour');
+await IN.setSeen(teacher, 'tour');
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
 const empty = S.createClass(boss, oak.id, { name: 'New 3A', teacherId: teacher.id }).class;
 const cls = S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id }).class;

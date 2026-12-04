@@ -21481,3 +21481,24 @@ first). tests/unit/updating-browser.test.js runs Chromium behind a tiny stand-in
 while "deploying": the bar shows on an open page and clears, the GET answers after, the POST was sent once, and a page
 load shows the updating page and comes back to the real page by itself; and the page in Hebrew, dark.
 tests/unit/companion-build-audit4-browser.test.js's failing build is now the app's own 502 (marked), as it meant.
+
+## Zero-downtime deploys: the codemod (4 Dec 2026)
+PR 2c of docs/plans/zero-downtime-deploys.md: `scripts/db-async-codemod.js` (jscodeshift, a dev dependency only) and the
+first 13 services moved to the async database API with it, in two batches, each batch's tests green.
+- **Why a codemod that follows callers.** A function that starts awaiting the database becomes async, and every caller
+  that used its value must await it too, in any file. Done by hand across ~5,000 sites that is where a missed `await`
+  hides (a Promise is truthy, so `if (seen(u))` silently changes meaning). The codemod resolves imports (named,
+  namespace, `await import()`), so it follows a function to its real callers, tests included, until nothing changes.
+- **It never guesses.** Where an `await` can't simply be added (an array callback other than `map`, a callback of
+  something not known to await it, a method, getter or generator, `assert.throws`, a function passed as a value) it
+  writes nothing and prints the place. Those are fixed by hand or the module waits for its callers (2d). Only functions
+  it changed are followed: one that was already async keeps its callers, some of which start it without waiting on
+  purpose.
+- **`.map(cb)` becomes `await Promise.all(list.map(async cb))`**: same order, every item waited for. Reads run
+  concurrently there; on SQLite they still run one at a time.
+- **Read-modify-write is listed, not fixed.** Each batch prints the functions that read then write outside one
+  transaction (within the file, through its own helpers); a cross-module one is added by hand. They are atomic today
+  only because SQLite runs on one connection with sync calls; 2e makes each one an atomic update, an upsert or a `txa`.
+  The list is in the plan.
+- **Express 5** passes a rejected async handler to the error handler, so routes that became async need no wrapper.
+- Behaviour is unchanged: the same SQL on the same connection; `scripts/check-awaits.js` passes.

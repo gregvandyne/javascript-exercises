@@ -260,12 +260,12 @@ test('e. staff screens show the roster name with the name used in games beside i
 // ---------------------------------------------------------------- f. one student's page
 test('f. a student\'s page: work done, score and its items, late, standards, answers and feedback, live results; printable', async () => {
   assert.ok(P.review(ana, cl.id, ask.id, mia.id, 'Clear thinking, Mia.').ok);
-  const rep = studentReport(cls.id, mia.id);
+  const rep = await studentReport(cls.id, mia.id);
   assert.equal(rep.workDone, 100); assert.deepEqual(rep.score, { earned: 25, possible: 31, pct: 81 }); assert.equal(rep.lateCount, 0);
   assert.equal(rep.answers.length, 1); assert.equal(rep.answers[0].feedback, 'Clear thinking, Mia.');
   assert.equal(rep.live.length, 4, 'the four games Mia played');
-  assert.equal(studentReport(cls.id, zed.id), null, 'not a student of this class');
-  assert.equal(studentReport(cls.id, ana.id), null, 'a teacher is not a student');
+  assert.equal(await studentReport(cls.id, zed.id), null, 'not a student of this class');
+  assert.equal(await studentReport(cls.id, ana.id), null, 'a teacher is not a student');
   const page = await req(ana, `/class/${cls.id}/student/${mia.id}`);
   assert.equal(page.status, 200); assert.equal(page.headers.get('cache-control'), 'no-store');
   const m = main(page.text);

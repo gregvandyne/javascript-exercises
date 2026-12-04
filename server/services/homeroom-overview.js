@@ -14,7 +14,7 @@
 //     trend's Needs support) and handouts this month (the calendar month so far, in UTC like the stored dates).
 // Everything is read from what exists: homeroom_handouts for the columns, services/progress.js classProgress for the
 // cells (the same figures as the full gradebook below it). Nothing here is stored and nothing leaves the site.
-import { q, now } from '../db.js';
+import { now, qa } from '../db.js';
 import * as P from './progress.js';
 import * as games from './games.js';
 import * as H from './homeroom.js';
@@ -51,9 +51,9 @@ export const bandOf = pct => (pct >= BANDS.ok ? 'ok' : pct >= BANDS.mid ? 'mid' 
 export const monthStart = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
 
 /** The window's handouts, grouped: a lesson's versions handed out together are one column. Newest first. */
-function columnsOf(c, since) {
+async function columnsOf(c, since) {
   const classId = c.id;
-  const rows = q.all(`SELECT h.class_lesson_id id, h.grade, h.hr_lesson hl, h.batch, h.created_at, h.due_min, h.due_zone, cl.due_at, cl.lesson_id, s.game_id, l.kind lkind FROM homeroom_handouts h
+  const rows = await qa.all(`SELECT h.class_lesson_id id, h.grade, h.hr_lesson hl, h.batch, h.created_at, h.due_min, h.due_zone, cl.due_at, cl.lesson_id, s.game_id, l.kind lkind FROM homeroom_handouts h
       JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL JOIN lessons l ON l.id=cl.lesson_id
       LEFT JOIN lesson_steps s ON s.lesson_id=cl.lesson_id AND s.kind='game'
       WHERE h.class_id=? AND h.created_at>=? ORDER BY h.created_at, h.class_lesson_id`, classId, since);
@@ -71,8 +71,8 @@ function columnsOf(c, since) {
   return [...by.values()].sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1));
 }
 /** The handouts a class got since `since` (merged as columns): how many. */
-export const handoutCount = (classId, since) => new Set(q.all(`SELECT COALESCE(NULLIF(h.batch,''), h.class_lesson_id) k FROM homeroom_handouts h
-  JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_id=? AND h.created_at>=?`, classId, since).map(r => r.k)).size;
+export const handoutCount = async (classId, since) => new Set((await qa.all(`SELECT COALESCE(NULLIF(h.batch,''), h.class_lesson_id) k FROM homeroom_handouts h
+  JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_id=? AND h.created_at>=?`, classId, since)).map(r => r.k)).size;
 
 /** One cell: { state: 'na' | 'locked' | 'score' | 'done' | 'notDone' | 'practice' | 'practiced' | 'none', pct?, band?, clId } */
 function cellOf(col, x, clId) {
@@ -90,8 +90,8 @@ function cellOf(col, x, clId) {
  * The overview for a class. -> { columns: [{ key, id, title, kind, grade, versions, at }], students: [{ id, name, cells,
  * trend }] (alphabetical), summary: { finishedPct | null, support, month }, weeks }
  */
-export function overview(c, { t = now(), locale = 'en' } = {}) {
-  const since = t - WEEKS * 7 * DAY, cols = columnsOf(c, since), excused = new Set(AT.missedPairs(c.id, t));
+export async function overview(c, { t = now(), locale = 'en' } = {}) {
+  const since = t - WEEKS * 7 * DAY, cols = await columnsOf(c, since), excused = new Set(AT.missedPairs(c.id, t));
   const gb = P.classProgress(c.id, t), at = new Map(gb.lessons.map((l, i) => [l.id, i]));
   const title = new Map(gb.lessons.map(l => [l.id, l.title]));
   // Students by their roster name (else their display name: the gradebook's name), in the teacher's language's order.
@@ -121,7 +121,7 @@ export function overview(c, { t = now(), locale = 'en' } = {}) {
   });
   return {
     columns, students, weeks: WEEKS,
-    summary: { finishedPct: cells ? Math.round((100 * finished) / cells) : null, support: students.filter(s => s.trend === 'support').length, month: handoutCount(c.id, monthStart(t)) },
+    summary: { finishedPct: cells ? Math.round((100 * finished) / cells) : null, support: students.filter(s => s.trend === 'support').length, month: await handoutCount(c.id, monthStart(t)) },
   };
 }
 const fullOf = x => !!x && x.total > 0 && x.done >= x.total;

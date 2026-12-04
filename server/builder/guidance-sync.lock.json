@@ -986,7 +986,7 @@
    "server/services/game-folders.js": "987f87fbfbe0c0e9",
    "server/services/game-sets.js": "63d4b4df6d146506",
    "server/services/homeroom-library.js": "45c084a756b6a0ac",
-   "server/services/library-suggest.js": "9d294b38c472424e",
+   "server/services/library-suggest.js": "a5c2bd0b5ddfdbc5",
    "server/services/library.js": "7fd8efae3557c138",
    "server/services/my-library.js": "2f8242ac588a73d2",
    "server/services/set-assign.js": "fc5575c4c442af7c"

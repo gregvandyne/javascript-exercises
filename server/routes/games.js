@@ -82,7 +82,7 @@ function loadViewable(req, res) {
   return games.localizeGame(g, req.locale);
 }
 
-router.get('/g/:slug', (req, res) => {
+router.get('/g/:slug', async (req, res) => {
   // A course game (services/course-catalog.js) has no page of its own: it lives on its course's page.
   const hiddenRow = games.getGameBySlug(req.params.slug);
   if (focus.gameHidden(hiddenRow) && !focus.mayOpenHidden(req.user, hiddenRow)) return unavailable(req, res);
@@ -159,7 +159,7 @@ router.get('/g/:slug', (req, res) => {
     </div>
     <div class="grid2">
       <div class="stack">
-        ${adminVoices(u, g)}
+        ${await adminVoices(u, g)}
         <section class="panel"><h2>${t('game.about.heading')}</h2>
           <p class="ugc" style="white-space:pre-line">${g.description || t('game.about.noDescription')}</p>
           ${learn ? html`<p class="lp-practise"${fbl(`learn.games.${learn.key}`)}><b>${t('learn.practise')}</b> ${t(`learn.games.${learn.key}`)}${band ? ` · ${t('learn.grades', band)}` : ''}${ages ? ` · ${t('learn.ages.line', ages)}` : ''}${hub ? html` · <a href="${lp(req, `/learn/${hub.slug}`)}">${t('learn.seeAll', { name: t(`learn.hubs.${hub.key}.name`) })}</a>` : ''}</p>` : ''}
@@ -214,13 +214,13 @@ function livePanel(req, g, entry) {
   </section>`;
 }
 
-function adminVoices(u, g) {
+async function adminVoices(u, g) {
   if (!u || u.role !== 'admin') return '';
   if (ttsListed(g)) return html`<section class="panel small" id="admin-voices" lang="en" dir="ltr"><h2>${ico('🔊', { size: 28 })} AI voices for this game</h2><p>On: an official game listed for AI voices. Languages: <a href="/admin/voices">AI voices</a>.</p>${ttsGames.silentWhy() ? html`<p id="admin-voices-note"><b>Nothing plays yet.</b> ${ttsGames.silentWhy()}</p>` : ''}</section>`;
   const x = ttsGames.info(g);
   return html`<section class="panel small" id="admin-voices" lang="en" dir="ltr" data-game="${g.id}"><h2>${ico('🔊', { size: 28 })} AI voices for this game</h2>
     <p class="muted">Admin only. Reads this game's own words (from its published version) with AI voices in the languages switched on at <a href="/admin/voices">AI voices</a>; never what a player types. ${x.on && !x.live ? 'It starts once the game is published and not hidden.' : ''}</p>
-    <p id="admin-voices-default"><b>By default:</b> ${ttsBuilt(g) ? 'on. Only the exact lines fixed in the published version (it passed the safety check) are read, in one friendly voice.' : 'off for this game now. A Builder game gets AI voices once it is published, not hidden, and its published version passed the safety check (and TTS_BUILT_GAMES is not 0).'} The switch below goes further for this one game: lines with changing numbers, the game's own names and a few of its sentences read as one.</p>
+    <p id="admin-voices-default"><b>By default:</b> ${(await ttsBuilt(g)) ? 'on. Only the exact lines fixed in the published version (it passed the safety check) are read, in one friendly voice.' : 'off for this game now. A Builder game gets AI voices once it is published, not hidden, and its published version passed the safety check (and TTS_BUILT_GAMES is not 0).'} The switch below goes further for this one game: lines with changing numbers, the game's own names and a few of its sentences read as one.</p>
     ${x.ok || x.on ? html`<label class="row" style="gap:8px"><input type="checkbox" id="admin-voices-on" ${x.on ? raw('checked') : ''}> AI voices for this game</label>` : ''}
     ${x.student ? html`<p id="admin-voices-student"><b>A student's game.</b> ${x.on && !x.stale ? 'On for the version published when you switched it on.' : 'Switching on covers the version published now: play it first.'} If the student publishes a new version, the voices stop until you switch them on again.</p>` : ''}
     ${x.stale ? html`<p id="admin-voices-stale"><b>Paused:</b> the student published a new version. Play it, then switch the voices off and on again to cover it.</p>` : ''}
@@ -272,7 +272,7 @@ function gameSeo(req, g, d, owner) {
   };
 }
 
-router.get('/play/:slug', (req, res) => {
+router.get('/play/:slug', async (req, res) => {
   const t = req.t;
   const g = games.localizeGame(games.getGameBySlug(req.params.slug), req.locale);
   if (!g || !games.canView(req.user, g)) return notFound(req, res, t('game.notShared'));
@@ -383,7 +383,7 @@ router.get('/play/:slug', (req, res) => {
   const grownup = isGrownup(u);   // no Like or Rate for grown-up accounts
   // AI voices (routes/tts.js): official games, a game the admin switched on and Builder games whose published version
   // passed the safety scanner, when TTS is on and a language is switched on; absent otherwise.
-  const ttsData = ttsPlayData(u, g);
+  const ttsData = await ttsPlayData(u, g);
   // The way back (to the lesson, the course step, the course map or the game's page). It appears twice: in the
   // playbar, and again inside the stage (.fsback) — fullscreen paints only the stage's subtree, so the playbar
   // never shows there, and without the second link a player in fullscreen has no way back but the browser's own
@@ -446,7 +446,7 @@ router.get('/shots/:file', async (req, res) => {
   if (!(await blob.send(res.type('jpg'), shotKey(v.id)))) res.status(404).end();
 });
 
-router.get('/frame/:token', (req, res) => {
+router.get('/frame/:token', async (req, res) => {
   const t = req.t;
   const tok = readToken(req.params.token);
   if (!tok) return sendFrameText(res, 403, t('play.frameExpired'));
@@ -554,7 +554,7 @@ router.get('/frame/:token', (req, res) => {
     // AI voices (routes/tts.js): the TTS locales on now, for games that may use them (official games, a game the admin
     // switched on, and a Builder game's published, scanner-passed version); absent otherwise and in every preview (the
     // SDK then speaks with the device's voice exactly as before).
-    ...(!preview && ttsFrameData(u, g, v.id) ? { tts: ttsFrameData(u, g, v.id) } : {}),
+    ...(!preview && (await ttsFrameData(u, g, v.id)) ? { tts: await ttsFrameData(u, g, v.id) } : {}),
     // An online match frame (BRB.match): the seat only; names and moves come from the page over a private port.
     ...(tok.m && u && match.get(tok.m) && match.seatOf(match.get(tok.m), u) >= 0 ? { match: { v: 1, seat: match.seatOf(match.get(tok.m), u) } } : {}),
     // Shown by the SDK, in the game's language: the "newer device" card (can't run 3D) and the "3D picture

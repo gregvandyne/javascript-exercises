@@ -163,7 +163,7 @@ test('the routine: Read, then the quiz (first try, the page for a wrong answer),
 
 test('grading: Completion is done after the notes; Score is the quiz\'s first try, in the overview and to Google Classroom', async () => {
   const comp = byTitle(bookA.title);
-  const ov = OV.overview(cls), col = ov.columns.findIndex(x => x.id === comp.id);
+  const ov = await OV.overview(cls), col = ov.columns.findIndex(x => x.id === comp.id);
   assert.equal(ov.columns[col].kind, 'reading'); assert.equal(ov.columns[col].grade, 'completion');
   assert.equal(ov.students.find(s => s.id === ava.id).cells[col].state, 'done');
   assert.deepEqual(ov.students.find(s => s.id === ava.id).cells[col].quiz, { right: bookA.questions.length - 1, total: bookA.questions.length }, 'the quiz beside a Completion cell');
@@ -195,7 +195,7 @@ test('grading: Completion is done after the notes; Score is the quiz\'s first tr
   assert.equal(saved.status, 200, saved.text); assert.equal(saved.json.page, early.page);
   assert.equal(q.get('SELECT title FROM notebook_pages WHERE id=?', early.page).title, bookB.title);
   const pct = Math.round((100 * (n - 1)) / n);
-  const ov2 = OV.overview(cls), c2 = ov2.columns.findIndex(x => x.id === any.id);
+  const ov2 = await OV.overview(cls), c2 = ov2.columns.findIndex(x => x.id === any.id);
   assert.deepEqual([ov2.students.find(s => s.id === zoe.id).cells[c2].state, ov2.students.find(s => s.id === zoe.id).cells[c2].pct], ['score', pct]);
   assert.equal(GC.gradeBasis(any.id), 'score');
   assert.equal(GC.gradeOf(P.lessonProgress(any.id).students.find(p => p.id === zoe.id), 'score'), pct);

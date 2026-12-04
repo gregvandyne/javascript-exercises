@@ -110,9 +110,9 @@ function framesFor(ep) {
   return out;
 }
 
-router.get('/move', (req, res) => {
+router.get('/move', async (req, res) => {
   const t = req.t, u = req.user;
-  const done = MOVE.completionsFor(u);
+  const done = await MOVE.completionsFor(u);
   const ep = MOVE.EPISODES[0];
   const mins = Math.round(MOVE.episodeSeconds(ep) / 60);
   const body = html`
@@ -140,11 +140,11 @@ router.get('/move', (req, res) => {
   page(req, res, { title: t('move.title'), active: null, body, head: CSS, description: t('move.sub') });
 });
 
-router.get('/move/:episode', (req, res) => {
+router.get('/move/:episode', async (req, res) => {
   const ep = MOVE.episodeById(req.params.episode);
   if (!ep) return notFound(req, res);
   const t = req.t, u = req.user;
-  const done = MOVE.completionsFor(u);
+  const done = await MOVE.completionsFor(u);
   const mins = Math.round(MOVE.episodeSeconds(ep) / 60);
   const calm = [['calm', 'move.calmCalm'], ['okay', 'move.calmOkay'], ['wiggly', 'move.calmWiggly']];
   const body = html`
@@ -222,9 +222,9 @@ router.get('/move/:episode', (req, res) => {
   page(req, res, { title: ep.withHost, active: null, body, head: CSS, scripts: ['/js/move.js'], description: t('move.sub'), back: '/move', backLabel: t('move.title') });
 });
 
-router.post('/api/move/complete', rateLimit('move', 60, 60e3), (req, res) => {
+router.post('/api/move/complete', rateLimit('move', 60, 60e3), async (req, res) => {
   const b = req.body && typeof req.body === 'object' ? req.body : {};
-  const r = MOVE.complete(req.user, b.episode);
+  const r = await MOVE.complete(req.user, b.episode);
   if (!r.ok) return res.status(404).json({ error: 'No such episode.' });
   res.json(r);
 });

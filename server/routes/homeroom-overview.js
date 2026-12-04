@@ -55,9 +55,9 @@ export function dueText(f, due, dueMin) {
 const TREND = { up: ['↗', 'improving'], steady: ['→', 'steady'], support: ['↘', 'support'] };
 
 /** The overview panel for the Progress page, or '' for anyone Homeroom does not let into this class. */
-export function classroomOverview(req, c) {
+export async function classroomOverview(req, c) {
   if (!H.canUseClass(req.user, c)) return '';
-  const t = req.t, ov = OV.overview(c, { locale: req.locale });
+  const t = req.t, ov = await OV.overview(c, { locale: req.locale });
   const s = ov.summary;
   const gradeLabel = g => t(g === 'none' ? 'homeroom.overview.notGraded' : `homeroom.overview.gradedBy.${g}`);
   const head = col => html`<th scope="col" class="hv-col" data-clid="${col.id}">

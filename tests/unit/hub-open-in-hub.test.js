@@ -92,11 +92,11 @@ test('My library as JSON and markup: saved boards and worksheets are picks like 
 test('a worksheet kept on My desk (W:) for its owner only; handed out to some students', async () => {
   const ws = Fig.createWorksheet(teacher, { title: 'Desk sheet', grade: '4' });
   assert.ok(Fig.addItem(teacher, ws.id, Fig.starterItem('rectangle')).ok);
-  const r = HS.stage(teacher, cls, { pick: `W:${ws.id}` });
+  const r = await HS.stage(teacher, cls, { pick: `W:${ws.id}` });
   assert.ok(r.ok, JSON.stringify(r));
-  const v = HS.stagedFor(teacher, cls).find(x => x.kind === 'sheet');
+  const v = (await HS.stagedFor(teacher, cls)).find(x => x.kind === 'sheet');
   assert.equal(v.pick, `W:${ws.id}`); assert.equal(v.title, 'Desk sheet'); assert.match(v.href, /\/figures\/worksheets\//);
-  assert.equal(HS.stage(other, cls, { pick: `W:${ws.id}` }).ok, false, 'not someone else\'s worksheet');
+  assert.equal((await HS.stage(other, cls, { pick: `W:${ws.id}` })).ok, false, 'not someone else\'s worksheet');
   // Hand out to Ada only (the worksheet's Assign, with students)
   const a = await post(`/api/figures/worksheets/${ws.id}/assign`, { classId: cls.id, students: [kids[0].id] });
   assert.equal(a.status, 200, await a.clone().text());

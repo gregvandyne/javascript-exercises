@@ -29,11 +29,11 @@ export const studentHref = (c, p) => `/class/${c.id}/student/${p.id}`;
 const SHORT = { month: 'short', day: 'numeric' };
 const KIND_ICON = { quiz: '🧩', live: '📡', rubric: '📏', marks: '📏', typing: '⌨️', game: '🎮' };
 
-router.get('/class/:id/student/:uid', requireUser, (req, res) => {
+router.get('/class/:id/student/:uid', requireUser, async (req, res) => {
   const t = req.t, f = req.fmt;
   const c = S.getClass(String(req.params.id));
   if (!c || !S.canManageClass(req.user, c)) return notFound(req, res, t('progress.errors.notFound'));
-  const rep = studentReport(c.id, String(req.params.uid));
+  const rep = await studentReport(c.id, String(req.params.uid));
   if (!rep) return notFound(req, res, t('progress.errors.notFound'));
   const p = rep.student, here = studentHref(c, p);
   // The roster name in two parts, so a print shows the first name alone unless the box is ticked. A student with no
@@ -112,7 +112,9 @@ router.get('/class/:id/student/:uid', requireUser, (req, res) => {
         : html`<p class="muted">${t('gradebook.student.noAnswers')}</p>`}</section>
     ${shared.length ? html`<section class="panel noprint" id="sp-flash" aria-labelledby="sp-flash-h"><h2 id="sp-flash-h">${ico('🗂️', { size: 28 })} ${t('flash.shared.title')}</h2>
       <ul class="plain sp-live">${shared.map(x => html`<li><a href="/play/flashcards?chapter=${x.id}&amp;lock=1" dir="auto">${x.title || t('flash.results.title')}</a> <span class="small muted">${t('flash.shared.cards', { count: x.n })}</span>${x.hidden ? html` <span class="chip-s">${t('flash.shared.hidden')}</span>` : ''}</li>`)}</ul></section>` : ''}
-    ${alsoPlayedSection({ t, f, list: (alsoPlayed(c.id, { userId: p.id }).get(p.id) || []).map(x => x.slug === 'time-master' ? { ...x, levels: timeMasterLevels(x.gameId, p.id, req.locale) } : x) })}
+    ${alsoPlayedSection({ t, f, list: await Promise.all(
+    ((await alsoPlayed(c.id, { userId: p.id })).get(p.id) || []).map(async x => x.slug === 'time-master' ? { ...x, levels: await timeMasterLevels(x.gameId, p.id, req.locale) } : x)
+  ) })}
     ${liveOn() || rep.live.length ? html`<section class="panel" aria-labelledby="sp-live-h"><h2 id="sp-live-h">${ico('📡', { size: 28 })} ${t('live.panel.title')}</h2>
       ${rep.live.length ? html`<ul class="plain sp-live">${rep.live.map(({ run, result }) => html`<li><a href="/live/results/${run.id}" dir="auto">${run.title || t('live.results.title')}</a> <span class="small muted">${f.day(run.ended_at, SHORT)}</span>
         ${result ? html`<b class="gb-num" dir="ltr">${result.right}/${result.total}</b>` : html`<span>✓ ${t('gradebook.live.keyPlayed')}</span>`}${run.linked ? html` <span class="chip-s" title="${t('gradebook.live.linked')}">${ico('📚', { size: 18 })}<span class="sr-only"> ${t('gradebook.live.linked')}</span></span>` : ''}</li>`)}</ul>`
