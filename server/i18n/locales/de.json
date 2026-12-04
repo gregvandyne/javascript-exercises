@@ -59,7 +59,12 @@
       "many": "Der Baumeister hat Neuigkeiten zu einigen deiner Aktivitäten. <a href=\"{href}\">Zu „Meine Aktivitäten“</a>",
       "manyForTeachers": "Der Baumeister hat Neuigkeiten zu einigen Ihrer Aktivitäten. <a href=\"{href}\">Zu Meine Bibliothek</a>"
     },
-    "shortPasswordGrownup": "Ihr Passwort ist kürzer als {min} Zeichen. Bitte <a href=\"{href}\">wählen Sie ein längeres</a>."
+    "shortPasswordGrownup": "Ihr Passwort ist kürzer als {min} Zeichen. Bitte <a href=\"{href}\">wählen Sie ein längeres</a>.",
+    "updating": {
+      "bar": "Oomba wird aktualisiert. Gleich wieder da…",
+      "title": "Oomba wird aktualisiert",
+      "text": "Das dauert meist etwa eine Minute. Diese Seite lädt sich von selbst neu."
+    }
   },
   "nav": {
     "stories": "Geschichten",
@@ -1146,7 +1151,7 @@
         "p2": "Wir führen ein kurzes internes Protokoll mancher Aktionen, etwa einer Änderung an den Hilfen eines Schülers, um Konten zu schützen und Fragen zu Änderungen beantworten zu können. Es erkennt Konten an einer internen Nummer, nie am Namen, und hält nie fest, was in einem Heft steht.",
         "s2": "Live-Unterricht und Bildschirme der Schüler",
         "p3": "Während eine Klasse live ist, zeigt die Tafel der Lehrkraft den Status jedes Schülers (etwa Arbeitet, Kommt nicht weiter oder Fertig), seinen Zeiger und was er auf seinem Platz offen hat: ein kleines Bild, das eine Aktivität alle paar Sekunden von sich selbst macht, das Brett eines Mathewerkzeugs, eine Übungsfrage und was er getippt hat, die Seite eines Buchs oder seinen Rechenblock. „Tippt“ heißt nur, dass in den letzten 10 Sekunden eine Taste oder der Bildschirm berührt wurde. Wir zeichnen nie Tastenanschläge auf.",
-        "p4": "Bildschirme werden nur gezeigt, solange eine Klasse live ist, und nur bei Schülern im Raum oder bei Schülern, die Ja gesagt haben. Im Raum ist ein Schüler, der sich an diesem Tag über die eigene Anmeldung der Klasse angemeldet hat (den Klassencode oder QR-Code, dann sein Passwort, Bildpasswort oder Google), oder den die Lehrkraft heute als „Da“ markiert hat. Alle anderen, etwa ein Schüler, der von zu Hause arbeitet, sehen auf ihrem Platz „Deine Lehrkraft möchte deinen Bildschirm sehen.“ und werden erst gezeigt, wenn sie auf „Erlauben“ tippen. Das gilt nur für diese Live-Stunde, und der Schüler kann es jederzeit mit „Teilen beenden“ stoppen. Fragen können nur die Lehrkräfte der Klasse, keine Hilfskräfte. Als „Abwesend“ oder „Zu Hause“ markierte Schüler werden nie gezeigt und nie gefragt. Ob jemand im Raum ist, entscheiden wir nicht anhand eines Netzwerks oder einer IP-Adresse. Immer wenn sein Platz auf der Tafel gezeigt wird, sieht der Schüler „Deine Lehrkraft kann deinen Bildschirm sehen“. Mit dem Ja des Schülers kann eine Lehrkraft oder Assistenzkraft seinen Bildschirm auch auf dem Klassenbildschirm zeigen: Der Schüler tippt an seinem Platz auf „Mit der Klasse teilen“ (jedes Mal, auch im Raum), sieht währenddessen „Deine Klasse kann deinen Bildschirm sehen“ und kann jederzeit aufhören. Der Klassenbildschirm zeigt dazu seinen Vornamen, immer nur einen Schüler, und die Bilder werden nur im Arbeitsspeicher gehalten.",
+        "p4": "Bildschirme werden nur gezeigt, solange eine Klasse live ist, und nur bei Schülern im Raum oder bei Schülern, die Ja gesagt haben. Im Raum ist ein Schüler, der sich an diesem Tag über die eigene Anmeldung der Klasse angemeldet hat (den Klassencode oder QR-Code, dann sein Passwort, Bildpasswort oder Google), oder den die Lehrkraft heute als „Da“ markiert hat. Alle anderen, etwa ein Schüler, der von zu Hause arbeitet, sehen auf ihrem Platz „Deine Lehrkraft möchte deinen Bildschirm sehen.“ und werden erst gezeigt, wenn sie auf „Erlauben“ tippen. Das gilt nur für diese Live-Stunde, und der Schüler kann es jederzeit mit „Teilen beenden“ stoppen. Fragen können nur die Lehrkräfte der Klasse, keine Hilfskräfte. Als „Abwesend“ oder „Zu Hause“ markierte Schüler werden nie gezeigt und nie gefragt. Ob jemand im Raum ist, entscheiden wir nicht anhand eines Netzwerks oder einer IP-Adresse. Immer wenn sein Platz auf der Tafel gezeigt wird, sieht der Schüler „Deine Lehrkraft kann deinen Bildschirm sehen“. Mit dem Ja des Schülers kann eine Lehrkraft oder Assistenzkraft seinen Bildschirm auch auf dem Klassenbildschirm zeigen: Der Schüler tippt an seinem Platz auf „Mit der Klasse teilen“ (jedes Mal, auch im Raum), sieht währenddessen „Deine Klasse kann deinen Bildschirm sehen“ und kann jederzeit aufhören. Der Klassenbildschirm zeigt dazu seinen Vornamen, immer nur einen Schüler, und die Bilder werden nur im Arbeitsspeicher gehalten. Ist der Schüler gerade in keiner Aktivität, zeigt der Klassenbildschirm stattdessen die Karten auf seinem Platz, seinen Notizblock oder die Seite, die er liest, nie sein Heft mit Notizen.",
         "p5": "Die Lehrkraft sieht nur Oomba-Seiten auf dem Platz des Schülers. Nie das Heft, andere Tabs oder Apps, die Kamera oder das Mikrofon. Die Bilder liegen etwa 30 Sekunden im Arbeitsspeicher unseres Servers und werden nie gespeichert, protokolliert oder aufgezeichnet. Nichts wird gesendet, solange die Bildschirme pausiert sind. Bildschirme sehen nur die Lehrkräfte und Hilfskräfte der Klasse und, wenn nötig, die Plattform-Administratoren von Oomba (siehe unten). Nie eine Vertretung, der Beamer, Eltern oder Mitschüler.",
         "s3": "Wer was sieht",
         "li10": "<b>Der Schüler</b> sieht seinen eigenen Platz, seine Arbeit, Ergebnisse, Kommentare und Sticker. Hilfen erscheinen als Werkzeuge auf seinem eigenen Platz, nie als Kennzeichnung.",
@@ -7458,6 +7463,19 @@
       "waiting": "Warten auf den Bildschirm von {name}",
       "live": "Live",
       "picAlt": "Bildschirm von {name}"
+    },
+    "homeroom-shareview": {
+      "desk": "Am Platz",
+      "pad": "Notizblock",
+      "done": "Erledigt",
+      "next": "Als Nächstes",
+      "empty": "Noch nichts auf dem Platz",
+      "onDesk": "{name} ist am Platz",
+      "deskLabel": "Platz von {name}",
+      "padLabel": "Notizblock von {name}",
+      "page": "Seite {page} von {pages}",
+      "cover": "Das Titelbild",
+      "readLabel": "{name} liest {title}"
     }
   },
   "favorites": {

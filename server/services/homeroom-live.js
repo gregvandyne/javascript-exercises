@@ -121,6 +121,9 @@ export function pulse(u, c, body = {}, at = now()) {
   if (where === 'tool' && on) OP.mark(c.id, u.id, on);
   const bk = where === 'reading' && body.book ? LIB.getBook(String(body.book)) : null;
   b.book = bk ? { id: bk.id, page: Math.max(0, Math.min(bk.pages.length, Math.floor(Number(body.page) || 0))) } : null;
+  // (the desk's notebook is open over it: private, so the class screen shows "{name} is on their desk" instead of their
+  // desk; only that it is open, never a word of it: services/homeroom-share.js)
+  b.nb = where === 'desk' && body.nb === true;
   // turning a page counts as moving forward (never time alone)
   if (!fresh && bk && b.book && old && old.book && old.book.id === bk.id && b.book.page > old.book.page) b.progAt = at;
   const row = rowOf(c.id, u.id);
@@ -129,7 +132,7 @@ export function pulse(u, c, body = {}, at = now()) {
   if (cursorsOn(c.id) && !(row && row.hidden) && live && !live.paused && !AT.statusOf(c.id, u.id, at)) {
     const may = HW.mayWatch(c, u.id, at), cur = where === 'desk' && may ? cleanSamples(body.cur, at) : [], pad = where === 'desk' ? cleanSamples(body.pad, at) : [];
     if (cur.length) b.cur = cur; else if (!may) b.cur = [];
-    if (pad.length) b.pad = pad;
+    if (pad.length) { b.pad = pad; b.padAt = at; }
     if (cur.length || pad.length) b.curAt = at;
   } else { b.cur = []; b.pad = []; }
   m.set(u.id, b);
@@ -358,6 +361,27 @@ export function lookAt(u, c, studentId, locale = 'en') {
     hand: d.hand || '', pass: d.pass || '', on: card ? { id: card.id, title: h ? h.title : '', icon: h ? h.icon : '🎮', pct: card.pct, done: card.done, locked: !!card.locked } : null,
     tools, done: cards.filter(x => x.done).length, total: cards.length, team: !!H.teamOf(c.id, sid), see: d.see || HW.seeOf(c, sid), strokes: HW.mayWatch(c, sid) ? H.doodleOf(c.id, sid) : [] });
 }
+
+/**
+ * What the class screen may draw of the student showing their screen (services/homeroom-share.js calls it, only while
+ * their share is on, for that one student): where their desk is (desk, game, reading, tool) by its last pulse, the book
+ * and the page they read (its picture and first words, as watching draws it), the Manipulatives board open in their
+ * player (never a practice set's typed answer or the problem's key), when their pointer was last on the pad, and whether
+ * their notebook is open over the desk (never what is in it). -> { where, on, book?, board?, padAt, nb } | null (not here)
+ */
+export function shareDeskOf(c, sid, at = now()) {
+  const b = rooms.get(c.id)?.get(sid);
+  if (!b || at - b.at > HERE_MS) return null;
+  const out = { where: b.where, on: b.on, padAt: b.padAt || 0, nb: !!b.nb };
+  const bk = b.where === 'reading' && b.book ? LIB.getBook(b.book.id) : null;
+  if (bk) out.book = { id: bk.id, title: bk.title, cover: bk.cover.src, pages: bk.pages.length, page: b.book.page, ...pageOf(bk, b.book.page) };
+  if (b.where === 'tool') {
+    const x = HT.boardsOf(c, [sid], s => beatOf(c.id, s, at)).get(sid);
+    if (x) out.board = { tool: x.tool, state: x.state, v: x.v, space: x.space, on: x.on, title: x.title || '' };
+  }
+  return out;
+}
+SH.onDesk(shareDeskOf);
 
 // ---------------------------------------------------------------- cleaning up
 /** End class (or a new live class): every hand, pass, lock and pulse of the class goes. */

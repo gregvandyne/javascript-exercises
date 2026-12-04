@@ -21283,8 +21283,8 @@ how-to is not offered, and the Hub, the desk and the projector are exactly as be
   classmates will see this activity on the class screen. You can stop anytime.", Share with the class / Not now; a
   dialog, focus moved to it), the activity running beneath. Even a student the teacher may already watch ('room') must
   tap Share: being watched by the teacher is not being shown to classmates. A student not watched may share: their yes
-  covers their picture going to the class's teachers and the projector while it lasts (never their pad or Manipulatives
-  board: those stay under watching's rules). Not now tells the teacher "{name} said Not now." (the board's poll,
+  covers their picture going to the class's teachers and the projector while it lasts (and, since "Hub share: the desk,
+  the doodle pad and reading on the class screen", what their desk, pad, book or Manipulatives board shows). Not now tells the teacher "{name} said Not now." (the board's poll,
   `share.nos`, for 60 s); they may ask again. The teacher's name on the card is their name at the class's school (the
   name on the class list), as students already see it.
 - **One at a time.** A new yes replaces the student on the class screen. It ends at Stop sharing (the student's red bar,
@@ -21297,8 +21297,8 @@ how-to is not offered, and the Hub, the desk and the projector are exactly as be
   board looks. The projector (its own route and access rules: the class's teachers, aides and a sub's link) shows it
   large, titled "{name}'s work" with the activity's title and the class, and a Live pill; it asks for the picture only
   while a share is on (`GET /api/homeroom/:id/share?sv=`, about every 1.2 s, the picture only when it changed). A
-  picture older than STALE_MS (30 s), or none yet (the student is at their desk, not in an activity), shows "Waiting for
-  {name}'s screen". The teacher's board shows the same picture on the desk and in look, with a Sharing badge on the desk.
+  picture older than STALE_MS (30 s), or none yet, shows "Waiting for {name}'s screen" (at their desk, on the pad or
+  reading: drawn from state since the entry below). The teacher's board shows the same picture on the desk and in look, with a Sharing badge on the desk.
 - **The name.** The owner: the student's first name, as the Hub already shows it (the roster name). No anonymous option
   and no teacher drawing over it in this version. Names never go to an AI.
 - **Memory only**, as watching: the requests, the answers and the pictures are never written to the database, a log
@@ -21340,3 +21340,144 @@ one (for example `number-quest explorer-1.2`, `cs-quest 1b-0.1`).
 - Tests: tests/unit/deck-pptx.test.js (every built deck of every course makes a file that opens, with one slide per deck
   slide after the title slide, each title, every word and example step as text, and speaker notes; pictures, notes,
   text sizes and picture fitting).
+
+## Zero-downtime deploys: the async database API (3 Dec 2026)
+PR 2b of docs/plans/zero-downtime-deploys.md: the async database API beside the synchronous one, so the codemod (2c,
+2d) has something to move the ~5,000 call sites to. Nothing is moved yet and nothing calls it outside its tests:
+production behaviour is unchanged.
+- **The API** (`server/db.js` exports it; `server/db/async.js` over the driver adapter `server/db/sqlite.js`, which
+  wraps the existing better-sqlite3 connection and shares the prepared-statement cache): `await qa.get/all/run(sql,
+  ...params)` and `await txa(async () => ...)`. `q`/`tx` keep working unchanged for every existing call site; when 2d
+  removes them, `qa`/`txa` take their names (one rename). The names are new so the two can sit side by side, and so
+  the codemod can move a module at a time.
+- **Transactions**: the context is carried by AsyncLocalStorage, so any `qa`/`txa` call awaited inside the function
+  (however deep, and work it starts while open, such as a timer) uses the transaction; a fire-and-forget left running
+  after it ended runs as if outside any. A throw (or rejection) rolls back and rethrows; `txa` resolves to the
+  function's value. Nested `txa` is a savepoint: its throw undoes only its own work; nested transactions of one parent
+  run one at a time, and the parent's writes wait for a running child.
+- **On SQLite an async transaction can't interleave with other writes**: there is one connection, so top-level async
+  transactions are serialised by a promise-chained lock and open with `BEGIN IMMEDIATE`; an async write outside any
+  transaction waits for the open one, then autocommits; an async read outside one does not wait (on SQLite it may see
+  the open transaction's uncommitted rows). The old sync `q`/`tx` inside an async transaction are part of it (a sync
+  `tx` becomes a savepoint). Outside it, a sync write (or sync `tx`) while an async transaction is open would join it
+  on SQLite, so `q.run`, a writing `q.get/all` and `tx` check first: in development and tests that throws, in
+  production it is logged (`db.sync_write_in_async_tx`) and goes on, as today. With nothing open the check is one
+  variable read. Rule for transaction bodies: database work only; awaiting the network or a timer inside one holds
+  every other async write back.
+- **Postgres mapping** (in the header of `server/db/async.js`, for PR 3): `txa` checks out a pool client,
+  BEGIN/COMMIT/ROLLBACK on it, the context holds it, nested is SAVEPOINT on it; no global lock (rows lock as written),
+  so a read-modify-write needs an atomic update, an upsert or `SELECT ... FOR UPDATE` (the race audit, 2e); `changes`
+  from `rowCount`; the sync check goes with the sync API.
+- **`scripts/check-awaits.js`** (`npm run check-awaits`; `npm test` runs it first, and tests/unit/check-awaits.test.js
+  scans the repository, so the unit suite fails too; the repository has no GitHub workflow for unit tests): an
+  unawaited `qa`/`txa` promise is a failure. Fine: awaited, returned, yielded, an arrow function's body, or in an
+  awaited `Promise.all/allSettled/race/any` (and a test's `assert.rejects`); through parentheses, `?:`, `||`, `&&`,
+  `??` (but `await a || qa.get()` is a find: the await covers only `a`). Only the names a file imports from
+  `server/db.js` or `server/db/*.js` are checked, so unrelated local `qa` variables never trip it;
+  `// check-awaits: ignore` skips a line (say why). No parser dependency (package.json has none, and an AST isn't
+  needed for this): a small tokenizer handles strings, templates, comments and regular expressions (checked against
+  all 1,634 files under server, scripts and tests).
+- Tests: tests/unit/db-async.test.js (get/all/run, commit, rollback on a throw or a failing statement, nested
+  savepoints, nested transactions started together, ten concurrent read-modify-write transactions serialised with no
+  lost update, a deep helper's query inside the transaction, outside async writes wait and reads don't, the sync API
+  beside it in every case, the production warning, the adapter); tests/unit/check-awaits.test.js with good and bad
+  fixtures in tests/fixtures/check-awaits/.
+- No Builder or Oomba chat guidance changes: nothing a teacher or the chat can do changed.
+## Hub share: the desk, the doodle pad and reading on the class screen (3 Dec 2026)
+The owner: while a student shows their screen to the class, the class screen showed a picture only in an activity; at
+their desk, on the doodle pad or reading it said "Waiting for {name}'s screen". Those show now too, drawn the way
+watching desks draws them: from state the server already has, never pixels (services/homeroom-share.js viewOf,
+services/homeroom-live.js shareDeskOf, public/js/homeroom-shareview.js). Behind `CLASS_SHARE` as before.
+- **What shows, by where their desk's last pulse says they are.** In an activity: its picture, as before. At their desk:
+  their cards, large ("Their desk": each card's icon and title, Done, Next up). Drawing: their doodle pad's strokes
+  ("Doodle pad"), while the pad saved in the last 20 s (`PAD_MS`) or their pointer was on it. Reading: the book's page
+  (its picture, its first words, "Page 3 of 12"; the book's title in the bar). In a Manipulatives tool: their board,
+  drawn read-only by the tool's own code from the saved board (the same one watching draws), the tool's title in the bar.
+  Not here lately: "Waiting for {name}'s screen". It switches by itself as they open an activity and come back: the
+  share's poll (about every 1.2 s) carries a version, and the picture or the view comes again only when it changed.
+- **The same consent, the same endings.** Only while the share is on (the student's own yes), only that one student's
+  state, and it ends at every ending the share has (Stop sharing, Stop showing, End class, a new live class, Pause
+  screens, Absent, At home, leaving the class): with the share off or ended, `projView` and `boardView` return nothing.
+  Same access as the share route (the projector's: the class's teachers, aides and a sub's link). The teacher's Hub shows
+  the same drawing (the pulse's `share.see`, for the class's teachers and aides): look draws it large, and the desk's
+  tile shows the pad, the page or the board (the board's desk shows the cards already).
+- **Narrow.** Sent: the cards' title, icon, kind, Done and Next up; the pad's strokes; the book's id, title, cover,
+  page count, the page, its picture and first 160 characters (what watching sends); the tool, its board state, its size
+  and title. Never the teacher's words on a card, feedback or a sticker, a due date, progress, "Missed while you were
+  out", a link, a practice set's typed answer or the problem's key, the notebook, or anything of another student. What
+  watching withholds stays withheld: when the desk's notebook is open over it (the desk's pulse now says only `nb: true`,
+  never a word of it), the class screen shows "{name} is on their desk" instead. A team desk's pad is their teammates'
+  drawing too, so it never shows by one student's yes: drawing on it shows "{name} is on their desk" as well (judgment
+  call). The desk's pulse now also goes within 2 s when what the desk has open changes (the reading layer, its page, a
+  tool, the notebook), so the screen follows quickly; still at most one every 2 s.
+- **Memory only**, as before: nothing new is written; the pad and the board are the student's own saved work as always.
+- **Guidance.** The `hub-share` how-to says that at their desk, on the pad or reading it shows their cards, their
+  drawing or the page, never their notebook; the Hub's privacy page (info.privacy.hub.p4) says the same, in all 12
+  locales. New strings in `js.homeroom-shareview` in all 12 locales (en-GB has nothing that differs).
+- Tests: tests/unit/homeroom-share.test.js (desk, notebook open, pad, reading, an activity's picture and back, a tool;
+  only hers, nothing withheld in any answer; Stop sharing, Stop showing, Pause, End class; a team pad never) and
+  tests/unit/homeroom-share-browser.test.js (the projector shows Ada's desk, then her pad with the stroke she drew,
+  then the page she reads, then her activity's picture; look shows the same).
+
+## Deploys: the Oomba is updating screen (3 Dec 2026)
+
+Why: every deploy stops the one Render instance for about 80 to 100 s (docs/plans/zero-downtime-deploys.md section 1),
+and meanwhile Render's edge answers every request with its own 502 (sometimes 503 or 504). Teachers and students saw
+that raw page, and open pages just broke. The real fix (Postgres, no disk) is weeks away; the owner approved this
+stopgap. The server is not running during the outage, so nothing server-side can answer: it lives in the browser.
+
+What:
+- **Open pages** (`public/js/updating.js`, a classic script loaded on every page before its own scripts:
+  `server/views/layout.js` and the landing shell `server/views/lp-shell.js`). It wraps `window.fetch`: a same-origin
+  request that gets an outage answer (502, 503 or 504 the app did not send, or a network error; an abort is none) shows
+  a calm bar at the top, "Oomba is updating. Back in a moment…" (role=status), and polls `GET /health` after 1 s, 2 s,
+  4 s, then every 8 s until it answers 200, then hides the bar. One loop for any number of failures. A GET or HEAD is
+  sent once more after that, and its caller gets that answer (a caller waits at most 3 minutes, then gets the first
+  answer; its abort signal still works). POST, PUT, PATCH, DELETE and every other method are never sent again: the
+  caller gets the outage answer as before. Cross-origin requests pass through untouched, and game frames (another
+  origin, services/frame.js) never load it. Websockets are not touched (live-common.js and manip-room.js reconnect by
+  themselves). The bar's words are the site's t() (`layout.updating.bar`, every locale; en-GB reads as English), passed
+  on the script tag's `data-msg`, so the landing shell needs no client strings.
+- **"The app did not send"**: the app now marks every answer it sends with `X-Oomba: app` (server/app.js, with the
+  security headers). Without that, `MAINTENANCE_MODE`'s own 503 page (whose /health answers 200) would loop "updating"
+  and reload forever, and an API's own 502/503 (an AI provider down) would be sent twice. Only the edge's answers, which
+  have no app behind them, count as an outage.
+- **New page loads** (`public/sw-updating.js`, scope `/`, registered by updating.js after load). It answers GET
+  navigations only (`request.mode === 'navigate'`), network first, always: cookies, sign-in, redirects and every
+  signed-in page go to the network exactly as before. Only when that load throws (and the device is online: offline,
+  the browser's own page says it better) or gets an unmarked 502/503/504 does it answer with `/updating.html`, saved at
+  install, the one thing it ever caches. It never calls respondWith for anything else (files, APIs, form POSTs, frames)
+  and never stores any other answer. skipWaiting and clients.claim, so the first deploy after a visit is covered.
+  Automated browsers (`navigator.webdriver`) do not register it unless a test sets `window.__oombaUpdatingSW`, so the
+  test suites' request routing keeps seeing every page load.
+- **`/updating.html`** (`server/views/updating.js`): one self-contained page (inline style, the oomba wordmark inline,
+  one inline script allowed by its hash in the page's own CSP: `default-src 'none'`, `connect-src 'self'`), "Oomba is
+  updating" and "This usually takes about a minute. This page will reload by itself." It polls /health and reloads, which
+  goes through the worker to the network again and lands on the real page; the address bar never changes. It cannot ask
+  the server for words, so every locale's `layout.updating.title`/`.text` is inline, picked by the `lang` cookie, then
+  `navigator.languages`, then English; light or dark by the `theme` cookie or the device. Built once per boot from the
+  locale files; the worker names it by its content hash (`/updating.html?v=<hash>`, filled in when `/sw-updating.js`
+  is served), so a new page means a new worker and the saved copy is never stale.
+- Headers: `/sw-updating.js` is `no-cache, no-store` (and registered with `updateViaCache: 'none'`) so a change or the
+  kill switch reaches browsers on their next page load; `/updating.html` is `no-cache`, noindex. The site CSP needs no
+  change: it has no `worker-src`, so `script-src 'self'` allows the worker. `manifest.webmanifest` names no worker.
+
+Kill switch: in `public/sw-updating.js` set `KILL = true` and bump `VERSION`; browsers fetch the file without their cache
+on each check, install the new copy, which deletes its cache, unregisters itself and answers nothing. In
+`public/js/updating.js` set `SW_ON = false` too, so pages stop registering it (and unregister any left). The bar has no
+switch of its own: without the script tag it is gone.
+
+It stays after zero-downtime deploys: plan section 10 keeps "one retry of idempotent GETs on 502/503 with a small
+toast" as cover for the overlap and edge hiccups, which is this bar; the full-page screen then simply never shows.
+
+Not a game, activity or chat feature: the Builder and Oomba chat guidance do not mention deploys or outages (checked:
+nothing in `server/services/companion*.js`, `companion-actions/` or `server/builder/`), so no guidance changes.
+
+Tests: tests/unit/updating.test.js (which requests are retried and which never are, the backoff, the bar's show and hide
+with one loop, the app's own 503 passed through, cross-origin untouched, aborts and the 3-minute cap; the worker in a
+fake scope: only GET navigations, network first, the fallback only on 502/503/504 or a network error, offline, the kill
+switch; the served files' headers, CSP hash and every locale; the page's language choice; every page loads the script
+first). tests/unit/updating-browser.test.js runs Chromium behind a tiny stand-in for Render's edge that answers 502
+while "deploying": the bar shows on an open page and clears, the GET answers after, the POST was sent once, and a page
+load shows the updating page and comes back to the real page by itself; and the page in Hebrew, dark.
+tests/unit/companion-build-audit4-browser.test.js's failing build is now the app's own 502 (marked), as it meant.

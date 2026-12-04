@@ -13,6 +13,7 @@ import { mayOpenGrammarLab, GRAMMAR_LAB_PATH } from './services/grammar-lab-acce
 import { html } from './views/html.js';
 import { log } from './services/log.js';
 import { handler as health, lifecycle } from './services/health.js';
+import { updatingRoute, workerRoute as updatingWorkerRoute, PAGE_PATH as UPDATING_PAGE } from './views/updating.js';
 import { middleware as i18n, tReq, tFor, pickLocale, readCookie, localeInfo, COOKIE as LANG_COOKIE, useTeacherWords } from './i18n/index.js';
 import { isSchoolStaff } from './services/schools.js';
 import { frameSafeHeaders } from './services/frame.js';
@@ -168,11 +169,18 @@ export function createApp() {
   });
   // Security headers for the site (the game frame overrides CSP with its own, stricter one).
   app.use((req, res, next) => {
-    res.set({ 'Content-Security-Policy': SITE_CSP, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()', 'Cross-Origin-Opener-Policy': 'same-origin' });
+    // X-Oomba: app marks every answer the app itself sends, so the browser can tell the edge's 502/503/504 during a
+    // deploy (no app behind it) from the app's own (MAINTENANCE_MODE's 503, an API's error): public/js/updating.js and
+    // public/sw-updating.js show "Oomba is updating" only for the edge's.
+    res.set({ 'X-Oomba': 'app', 'Content-Security-Policy': SITE_CSP, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()', 'Cross-Origin-Opener-Policy': 'same-origin' });
     // Not when PUBLIC_URL says the site is plain http (a test or an internal name): HSTS there would lock browsers out.
     if (config.env === 'production' && !config.publicUrl.startsWith('http:')) res.set('Strict-Transport-Security', 'max-age=31536000');
     next();
   });
+  // "Oomba is updating" (views/updating.js): the worker and the page it shows while a deploy restarts the server.
+  // Before MOVED_TO_URL and maintenance, so they install whatever those say.
+  app.get('/sw-updating.js', updatingWorkerRoute);
+  app.get(UPDATING_PAGE, updatingRoute);
   // Search engines: private areas are never indexed (server/seo.js), whatever answers them.
   app.use(privateNoindex);
   // Moving day (see docs/deploy-aws.md / deploy-azure.md, cut-over): the old host redirects, or says "back soon".

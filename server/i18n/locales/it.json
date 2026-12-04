@@ -59,7 +59,12 @@
       "many": "Il Costruttore ha novità su alcuni delle tue attività. <a href=\"{href}\">Vai a Le mie attività</a>",
       "manyForTeachers": "Il Costruttore ha novità su alcuni delle tue attività. <a href=\"{href}\">Vai alla mia libreria</a>"
     },
-    "shortPasswordGrownup": "La password ha meno di {min} caratteri. È meglio <a href=\"{href}\">sceglierne una più lunga</a>."
+    "shortPasswordGrownup": "La password ha meno di {min} caratteri. È meglio <a href=\"{href}\">sceglierne una più lunga</a>.",
+    "updating": {
+      "bar": "Oomba si sta aggiornando. Torna tra un attimo…",
+      "title": "Oomba si sta aggiornando",
+      "text": "Di solito ci vuole circa un minuto. Questa pagina si ricaricherà da sola."
+    }
   },
   "nav": {
     "stories": "Storie",
@@ -1146,7 +1151,7 @@
         "p2": "Teniamo un breve registro interno di alcune azioni, come una modifica ai supporti di uno studente, per proteggere gli account e rispondere a domande sulle modifiche. Identifica gli account con un numero interno, mai con il nome, e non registra mai ciò che dice un quaderno.",
         "s2": "Lezione dal vivo e schermi degli studenti",
         "p3": "Mentre una classe è dal vivo, la lavagna dell'insegnante mostra lo stato di ogni studente (per esempio Al lavoro, Bloccato o Finito), il suo puntatore e ciò che ha aperto sul banco: una piccola immagine che un'attività fa di se stesso ogni pochi secondi, la tavola di uno strumento di matematica, una domanda di esercizio e ciò che ha scritto, la pagina di un libro o il suo blocco per i calcoli. «Sta scrivendo» significa solo che negli ultimi 10 secondi è stato toccato un tasto o lo schermo. Non registriamo mai i tasti premuti.",
-        "p4": "Gli schermi si vedono solo mentre la classe è dal vivo, e solo per gli studenti in aula o per quelli che hanno detto sì. Uno studente è in aula se quel giorno è entrato con l'accesso proprio della classe (il codice della classe o il codice QR, poi la sua password, la password a immagini o Google), oppure se l'insegnante l'ha segnato Presente oggi. Ogni altro studente, per esempio uno che lavora da casa, vede «Il tuo insegnante vuole vedere il tuo schermo.» sul banco e viene mostrato solo dopo aver toccato Consenti. Vale solo per quella lezione dal vivo, e lo studente può fermarlo in qualsiasi momento con Smetti di condividere. Solo gli insegnanti della classe possono chiederlo, non gli assistenti. Gli studenti segnati Assente o A casa non vengono mai mostrati né interpellati. Non usiamo la rete né l'indirizzo IP per stabilire chi è in aula. Ogni volta che il suo banco è mostrato sulla lavagna, lo studente vede «Il tuo insegnante può vedere il tuo schermo». Con il sì dello studente, un insegnante o un assistente può anche mostrare il suo schermo sullo schermo della classe: lo studente tocca Condividi con la classe sul suo banco (ogni volta, anche in aula), vede \"La tua classe può vedere il tuo schermo\" mentre è mostrato e può smettere in qualsiasi momento. Lo schermo della classe mostra il suo nome, uno studente alla volta, e le immagini restano solo in memoria.",
+        "p4": "Gli schermi si vedono solo mentre la classe è dal vivo, e solo per gli studenti in aula o per quelli che hanno detto sì. Uno studente è in aula se quel giorno è entrato con l'accesso proprio della classe (il codice della classe o il codice QR, poi la sua password, la password a immagini o Google), oppure se l'insegnante l'ha segnato Presente oggi. Ogni altro studente, per esempio uno che lavora da casa, vede «Il tuo insegnante vuole vedere il tuo schermo.» sul banco e viene mostrato solo dopo aver toccato Consenti. Vale solo per quella lezione dal vivo, e lo studente può fermarlo in qualsiasi momento con Smetti di condividere. Solo gli insegnanti della classe possono chiederlo, non gli assistenti. Gli studenti segnati Assente o A casa non vengono mai mostrati né interpellati. Non usiamo la rete né l'indirizzo IP per stabilire chi è in aula. Ogni volta che il suo banco è mostrato sulla lavagna, lo studente vede «Il tuo insegnante può vedere il tuo schermo». Con il sì dello studente, un insegnante o un assistente può anche mostrare il suo schermo sullo schermo della classe: lo studente tocca Condividi con la classe sul suo banco (ogni volta, anche in aula), vede \"La tua classe può vedere il tuo schermo\" mentre è mostrato e può smettere in qualsiasi momento. Lo schermo della classe mostra il suo nome, uno studente alla volta, e le immagini restano solo in memoria. Se non è in un'attività, lo schermo della classe mostra invece le schede sul suo banco, il suo blocco o la pagina che sta leggendo, mai il suo quaderno.",
         "p5": "L'insegnante vede solo le pagine di Oomba aperte sul banco dello studente. Mai il quaderno, altre schede o app, la fotocamera o il microfono. Le immagini restano circa 30 secondi nella memoria del nostro server e non vengono mai salvate, registrate nei log o riprese. Non viene inviato nulla mentre gli schermi sono in pausa. Solo gli insegnanti e gli assistenti della classe vedono gli schermi, e gli amministratori della piattaforma Oomba quando serve (vedi sotto). Mai un supplente, il proiettore, i genitori o i compagni.",
         "s3": "Chi vede che cosa",
         "li10": "<b>Lo studente</b> vede il proprio banco, il proprio lavoro, i risultati, i commenti e gli adesivi. I supporti compaiono come strumenti sul suo banco, mai come un'etichetta.",
@@ -7458,6 +7463,19 @@
       "waiting": "In attesa dello schermo di {name}",
       "live": "Dal vivo",
       "picAlt": "Schermo di {name}"
+    },
+    "homeroom-shareview": {
+      "desk": "Il suo banco",
+      "pad": "Il suo blocco",
+      "done": "Fatto",
+      "next": "Il prossimo",
+      "empty": "Ancora niente sul suo banco",
+      "onDesk": "{name} è al suo banco",
+      "deskLabel": "Banco di {name}",
+      "padLabel": "Blocco di {name}",
+      "page": "Pagina {page} di {pages}",
+      "cover": "La copertina",
+      "readLabel": "{name} sta leggendo {title}"
     }
   },
   "favorites": {

@@ -1,6 +1,6 @@
 # Zero-downtime deploys: move off the persistent disk
 
-Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`), PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") and PR 2a (every file through the blobstore's async API, so `BLOB_BACKEND=r2` works end to end for files; docs/decisions.md "Zero-downtime deploys: every file through the blobstore") are built; production stays on the disk. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
+Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`), PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") PR 2a (every file through the blobstore's async API, so `BLOB_BACKEND=r2` works end to end for files; docs/decisions.md "Zero-downtime deploys: every file through the blobstore") and PR 2b (the async database API `qa`/`txa` beside the sync `q`/`tx`, and `scripts/check-awaits.js`; docs/decisions.md "Zero-downtime deploys: the async database API") are built; production stays on the disk. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
 lighter "Oomba is updating" retry screen is covered only in section 10. Nothing here is built until the owner says go.
 
 
@@ -162,7 +162,8 @@ release later). Recorded in `docs/decisions.md`.
 | **Async rewrite, staged on SQLite first** | **Recommended** |
 
 1. New `q` API: `await q.get/all/run` and `await tx(async () => ...)` over driver adapters (`server/db/sqlite.js`,
-   `server/db/pg.js`); `tx` uses `AsyncLocalStorage` so any `q` call inside a transaction uses its connection.
+   `server/db/pg.js`); `tx` uses `AsyncLocalStorage` so any `q` call inside a transaction uses its connection. Built
+   in PR 2b as `qa`/`txa` (`server/db/async.js`) beside the sync API.
 2. Codemod (jscodeshift): add `await`, mark functions `async`, propagate to callers; module by module with the whole
    suite green on SQLite after each batch.
 3. Race audit: a synchronous read-then-write is atomic today and won't be after; each read-modify-write gets an atomic
@@ -250,8 +251,8 @@ whole unit suite green on SQLite and production unchanged:
 | # | PR | Status |
 |---|---|---|
 | 2a | Files: every remaining disk-only path (`*Sync`, `localPath`) moved to the blobstore's async API: dash pictures and PDFs, Hub files and an image's type, Builder uploads read for a turn, the AI voice cache check and clean-up, stories built in a temporary folder and put, served and deleted through it. Tests run each path on the disk and on R2 over a fake S3 (tests/unit/blob-paths.test.js) | Built |
-| 2b | The async API beside the old one: `server/db/sqlite.js` adapter, `await q.get/all/run`, `await tx(async () => ...)` with AsyncLocalStorage (any `q` inside a transaction uses its connection), and `scripts/check-awaits.js` (an unawaited `q`/`tx` promise fails CI). Nothing moved yet | Next |
-| 2c | The codemod (jscodeshift) and the first batches: leaf services (no callers in other services) and their tests, module by module, the suite green after each batch; each batch's read-modify-write sites listed for 2e | |
+| 2b | The async API beside the old one: `server/db/sqlite.js` adapter, `await q.get/all/run`, `await tx(async () => ...)` with AsyncLocalStorage (any `q` inside a transaction uses its connection), and `scripts/check-awaits.js` (an unawaited `q`/`tx` promise fails CI). Nothing moved yet. Built as `qa`/`txa` (`server/db/async.js`), renamed `q`/`tx` when 2d removes the sync ones; tests/unit/db-async.test.js, tests/unit/check-awaits.test.js | Built |
+| 2c | The codemod (jscodeshift) and the first batches: leaf services (no callers in other services) and their tests, module by module, the suite green after each batch; each batch's read-modify-write sites listed for 2e | Next |
 | 2d | The remaining services, routes, scripts and the boot path (`migrate()` at import, `recover()`s, jobs), then the 25 raw driver calls and the 15 `.pluck/.iterate/.raw`; the sync `q` is removed | |
 | 2e | The race audit: every one of the 231 `tx` blocks and each listed read-modify-write gets an atomic update, an upsert or a `tx` that reads inside it; race tests (100 parallel calls: AI spend, Builder turns, chat usage, login lockout, seat claims) | |
 
@@ -282,6 +283,14 @@ a story. `/health` still checks the data folder (it changes with the database, P
 Keep two cheap pieces regardless: client websocket reconnect with backoff plus one retry of idempotent GETs on 502/503
 with a small "reconnecting" toast (covers the overlap and edge hiccups), and `MAINTENANCE_MODE` for the cutover. A
 full-page "Oomba is updating" screen isn't needed once deploys are zero-downtime.
+
+**Built (3 Dec 2026)**, as the stopgap until then (docs/decisions.md "Deploys: the Oomba is updating screen (3 Dec
+2026)"): `public/js/updating.js` on every page shows "Oomba is updating. Back in a moment…" when a same-origin fetch gets
+the edge's 502/503/504 or a network error, polls `/health` with backoff, then hides it and retries a GET or HEAD once
+(never a POST/PUT/PATCH/DELETE); the app marks its own answers (`X-Oomba: app`) so maintenance mode is never taken for a
+deploy. `public/sw-updating.js` answers only page loads, network first, with the saved `/updating.html` (which reloads by
+itself) when the load fails. It has a kill switch (`KILL`/`SW_ON`). The bar stays after zero-downtime deploys as the
+edge-hiccup cover above; the full-page screen then simply never shows.
 
 ### Critical files
 `server/db.js`, `render.yaml`, `server/index.js`, `server/services/jobs.js`, `server/services/classlive-sessions.js`,

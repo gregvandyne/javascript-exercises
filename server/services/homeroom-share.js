@@ -13,9 +13,16 @@
 //   - while it lasts the student's game page sends a picture at SHARE's rate and size (homeroom-watch.js), and the
 //     projector (its own route and access) shows it with the student's name as the Hub shows it, the activity's title
 //     and the class; a picture older than STALE_MS shows "Waiting for {name}'s screen".
+//   - at their desk, on the doodle pad and reading (and in a Manipulatives tool), there is no picture: like watching, the
+//     class screen draws it from state (docs/decisions.md "Hub share: the desk, the doodle pad and reading on the class
+//     screen (3 Dec 2026)"), the same consent and the same endings: their desk's cards (title, icon, done, Next up only),
+//     their pad's strokes, the book, the page and its picture and first words, the board in their tool. Never their
+//     notebook (open over the desk: "{name} is on their desk" instead), the teacher's words or feedback on a card, a
+//     due date, a practice set's typed answer, a team pad (their teammates drew on it), or anyone else's.
 // Memory only, as watching: the requests, the answer and the pictures are never written to the database (never
 // homeroom_rooms.present: that one is "nothing about a student"), a log line, the audit or a file. Names never go to an
 // AI.
+import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { now } from '../db.js';
 import * as H from './homeroom.js';
@@ -29,8 +36,16 @@ export const shareOn = () => !!config.classShare;
 /** A Not now the board hears about (its toast) for this long. */
 export const NO_MS = 60e3;
 
+/** The pad counts as where they are for this long after they drew on it (it saved) or their pointer was on it. */
+export const PAD_MS = 20e3;
+/** Their desk's cards are read again after this long at most (the share's poll comes about every 1.2 s). */
+const CARDS_MS = 3000;
+/** What their desk's last pulse says (services/homeroom-live.js shareDeskOf registers it): { where, on, book?, board?,
+ *  padAt, nb } | null. */
+let deskHook = null;
+export const onDesk = fn => { deskHook = fn; };
 /** classId -> { since (the live class), asks: Map(sid -> { at, by }), nos: Map(sid -> at), on: { sid, at, by } | null,
- *  title: { on, lang, text } | null } */
+ *  title: { on, lang, text } | null, cards: { sid, lang, at, list } | null } */
 const shares = new Map();
 /** For tests. */
 export const _reset = () => shares.clear();
@@ -50,8 +65,8 @@ function cur(c, at = now(), make = false) {
   if (!live || live.paused) { shares.delete(c.id); return null; }
   let x = shares.get(c.id);
   if (x && x.since !== live.since) { shares.delete(c.id); x = null; }
-  if (!x) { if (!make) return null; x = { since: live.since, asks: new Map(), nos: new Map(), on: null, title: null }; shares.set(c.id, x); }
-  if (x.on && HW.seeOf(c, x.on.sid, at) === 'never') { x.on = null; x.title = null; }
+  if (!x) { if (!make) return null; x = { since: live.since, asks: new Map(), nos: new Map(), on: null, title: null, cards: null }; shares.set(c.id, x); }
+  if (x.on && HW.seeOf(c, x.on.sid, at) === 'never') { x.on = null; x.title = null; x.cards = null; }
   for (const sid of x.asks.keys()) if (HW.seeOf(c, sid, at) === 'never') x.asks.delete(sid);
   for (const [sid, t] of x.nos) if (at - t > NO_MS) x.nos.delete(sid);
   return x;
@@ -80,14 +95,14 @@ export function answer(u, c, yes, at = now()) {
   const x = cur(c, at), a = x && x.asks.get(u.id);
   if (!a) return fail('noShareAsk');
   x.asks.delete(u.id);
-  if (yes) { x.on = { sid: u.id, at, by: a.by }; x.title = null; x.nos.delete(u.id); } else x.nos.set(u.id, at);
+  if (yes) { x.on = { sid: u.id, at, by: a.by }; x.title = null; x.cards = null; x.nos.delete(u.id); } else x.nos.set(u.id, at);
   return ok({ share: deskView(c, u.id, at) });
 }
 /** Stop sharing, on the student's own desk (or their game's page). Always fine: nothing on, nothing to stop. */
 export function stopMine(u, c, at = now()) {
   if (!shareOn() || !H.canUseDesk(u, c)) return fail('notFound');
   const x = cur(c, at);
-  if (x && x.on && x.on.sid === u.id) { x.on = null; x.title = null; }
+  if (x && x.on && x.on.sid === u.id) { x.on = null; x.title = null; x.cards = null; }
   return ok({ share: deskView(c, u.id, at) });
 }
 /** Stop showing, by the class's teachers or aides: the class screen goes back to what it showed. */
@@ -95,7 +110,7 @@ export function stop(u, c, at = now()) {
   if (!shareOn()) return fail('notFound');
   if (!mayRun(u, c)) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound');
   const x = cur(c, at);
-  if (x) { x.on = null; x.title = null; }
+  if (x) { x.on = null; x.title = null; x.cards = null; }
   return ok({ share: teacherView(c, at) });
 }
 
@@ -122,16 +137,70 @@ function titleOf(c, x, on, lang) {
   x.title = { on, lang, text };
   return text;
 }
+/** Their desk's cards as the class screen draws them: the title, the icon, Done and Next up. Never the teacher's words,
+ *  feedback or sticker, a due date, progress, Missed while you were out, or a link. */
+function cardsOf(c, x, sid, lang, at) {
+  const k = x.cards;
+  if (k && k.sid === sid && k.lang === lang && at - k.at < CARDS_MS) return k.list;
+  let list = [];
+  try {
+    list = HO.deskView(c, { id: sid }, lang).map(y => ({ title: String((y.reading && y.reading.book && y.reading.book.title) || y.title || '').slice(0, 120), icon: String(y.icon || '🎮').slice(0, 40),
+      kind: y.reading ? 'read' : y.manip || y.tool ? 'tool' : y.lesson || y.page ? 'lesson' : y.grammar ? 'grammar' : 'activity', done: !!y.done, next: !!y.next && !y.done })).slice(0, 40);
+  } catch { list = []; }
+  x.cards = { sid, lang, at, list };
+  return list;
+}
+/** What the class screen draws of the student when there is no picture (they are not in an activity): from state, as
+ *  watching does. -> { kind: desk, cards } | { kind: pad, strokes } | { kind: read, book } | { kind: tool, board } |
+ *  { kind: private } ("{name} is on their desk": their notebook is open, or a team's pad) | null (not here: waiting) */
+function viewOf(c, x, sid, d, lang, at) {
+  if (!d) return null;
+  if (d.where === 'reading') return d.book ? { kind: 'read', book: d.book } : null;
+  if (d.where === 'tool') return d.board ? { kind: 'tool', board: d.board } : null;
+  if (d.where !== 'desk') return null;
+  if (d.nb) return { kind: 'private' };
+  // (a team's pad is their teammates' drawing too: never on the class screen by one student's yes)
+  const team = !!H.teamOf(c.id, sid), pv = team ? 0 : H.padVersion(c.id, sid);
+  if ((pv && at - pv < PAD_MS) || (d.padAt && at - d.padAt < PAD_MS)) return team ? { kind: 'private' } : { kind: 'pad', strokes: H.doodleOf(c.id, sid) };
+  return { kind: 'desk', cards: cardsOf(c, x, sid, lang, at) };
+}
+const keyOf = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('base64url').slice(0, 12);
+/** The shared student's screen now: { sid, s (a fresh picture of an activity) | null, view (else: from state) | null,
+ *  v (changes whenever what shows changes) }. */
+function screenOf(c, x, lang, at) {
+  const sid = x.on.sid, s0 = HW.snapOf(c.id, sid, at), d = deskHook ? deskHook(c, sid, at) : null;
+  // (a picture is of the activity open now: back at the desk, reading or in a tool, the desk's own view)
+  const s = s0 && (!d || d.where === 'game') ? s0 : null;
+  const view = s ? null : viewOf(c, x, sid, d, lang, at);
+  return { sid, s, view, v: `${x.on.at}:${s ? s.v : 0}:${view ? keyOf(view) : '-'}` };
+}
+/** Its subtitle's data: the activity's title (the student's own card of it), the book's, the tool's; '' for the desk and
+ *  the pad (the page says "Their desk", "Doodle pad"). */
+const subOf = (c, x, sc, lang) => (sc.s ? titleOf(c, x, sc.s.on, lang) : sc.view && sc.view.kind === 'read' ? sc.view.book.title : sc.view && sc.view.kind === 'tool' ? sc.view.board.title : '');
 /**
- * What the projector shows: null, or { name, title, v, waiting, every, img?, w?, h? }. have: the version the page has
- * (then no picture comes again). waiting: no fresh picture (not sent yet, the activity closed, or older than STALE_MS).
+ * What the projector shows: null, or { name, title, kind, v, waiting, every, img?, w?, h?, view? }. kind: 'pic' (an
+ * activity's picture) or the view's (desk, pad, read, tool, private), '' while waiting. have: the version the page has
+ * (then the picture or the view does not come again). waiting: nothing to show (no fresh picture of an activity and the
+ * desk not seen lately).
  */
 export function projView(c, have = null, { lang = 'en' } = {}, at = now()) {
   const x = cur(c, at); if (!x || !x.on) return null;
-  const sid = x.on.sid, s = HW.snapOf(c.id, sid, at), v = `${x.on.at}:${s ? s.v : 0}`;
-  const out = { name: nameOf(c, sid), title: s ? titleOf(c, x, s.on, lang) : '', v, waiting: !s, every: HW.SHARE.every };
-  if (s && (have === null || String(have) !== v)) Object.assign(out, { img: s.img, w: s.w, h: s.h });
+  const sc = screenOf(c, x, lang, at), s = sc.s;
+  const out = { name: nameOf(c, sc.sid), title: subOf(c, x, sc, lang), kind: s ? 'pic' : sc.view ? sc.view.kind : '', v: sc.v, waiting: !s && !sc.view, every: HW.SHARE.every };
+  if (have === null || String(have) !== sc.v) {
+    if (s) Object.assign(out, { img: s.img, w: s.w, h: s.h });
+    else if (sc.view) out.view = sc.view;
+  }
   return out;
+}
+/** The board's part (its pulse, the class's teachers and aides): the same view of the shared student while there is no
+ *  picture, so look and their desk show what the class screen shows. -> { sid, vv, kind, view? } | null. have: the
+ *  version the board has. */
+export function boardView(c, have = null, { lang = 'en' } = {}, at = now()) {
+  const x = cur(c, at); if (!x || !x.on) return null;
+  const sc = screenOf(c, x, lang, at);
+  if (!sc.view) return null;
+  return { sid: sc.sid, vv: sc.v, kind: sc.view.kind, ...(have !== null && String(have) === sc.v ? {} : { view: sc.view }), ...(sc.view.kind === 'read' || sc.view.kind === 'tool' ? { title: subOf(c, x, sc, lang) } : {}) };
 }
 
 HW.onShared((c, sid, at) => !!sid && sharedSid(c, at) === sid);
@@ -143,5 +212,5 @@ S.onClassLeave(({ classId, userId = null } = {}) => {
   const x = shares.get(classId); if (!x) return;
   if (!userId) { shares.delete(classId); return; }
   x.asks.delete(userId); x.nos.delete(userId);
-  if (x.on && x.on.sid === userId) { x.on = null; x.title = null; }
+  if (x.on && x.on.sid === userId) { x.on = null; x.title = null; x.cards = null; }
 });
