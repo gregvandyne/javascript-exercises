@@ -6,8 +6,19 @@ export function allow(key, max, windowMs) {
   if (!b || b.reset < t) { b = { n: 0, reset: t + windowMs }; buckets.set(key, b); }
   b.n++; return b.n <= max;
 }
-/** Current count in a window without incrementing it (for "check, then only penalise failures" flows like login). */
-export function count(key) { const b = buckets.get(key); return b && b.reset > Date.now() ? b.n : 0; }
+/** Current count in a window without incrementing it (for "check, then only penalise failures" flows like login),
+ *  tries still being checked (hold) included. */
+export function count(key) { const b = buckets.get(key); return (b && b.reset > Date.now() ? b.n : 0) + (holds.get(key) || 0); }
+/** A try being checked, counted by count() until released (race audit, docs/plans/db-async-rmw.md): a check-then-count
+ *  flow that awaits between the two (the sign-in reads the account) can't let many tries at once pass the same count.
+ *  -> release() (call it once the try is counted or turned out right). */
+const holds = new Map();
+export function hold(key) {
+  if (!key) return () => {};
+  holds.set(key, (holds.get(key) || 0) + 1);
+  let done = false;
+  return () => { if (done) return; done = true; const n = (holds.get(key) || 1) - 1; if (n > 0) holds.set(key, n); else holds.delete(key); };
+}
 /** Forget a bucket (e.g. a teacher reset a locked-out child's password). */
 export const clear = key => { buckets.delete(key); };
 /** The bucket of failed sign-ins for one username (routes/auth.js counts it; a password reset clears it). */
@@ -41,4 +52,4 @@ export function rateLimit(name, max, windowMs, msgKey = 'errors.api.slowDown', {
   };
 }
 setInterval(() => { const t = Date.now(); for (const [k, b] of buckets) if (b.reset < t) buckets.delete(k); }, 60e3).unref();
-export const _reset = () => buckets.clear();
+export const _reset = () => { buckets.clear(); holds.clear(); };

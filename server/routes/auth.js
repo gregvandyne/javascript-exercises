@@ -17,7 +17,7 @@ import { characterPanel } from '../views/character.js';
 import { isSchoolStaff, isPlatformAdmin, schoolToSetUp, soloSchoolAdmin, invitesFor, staffName, noFriendsAccount, classesOf, setOwnStaffName, teacherToBe, adminSchools } from '../services/schools.js';
 import { cleanRealName, REAL_NAME_MAX, cleanName } from '../services/textfilter.js';
 import { navBadges, unreadHref } from '../services/badges.js';
-import { rateLimit, allow, count, ipOf, loginLockKey, GUESTS_PER_IP_HOUR, SIGNUP } from '../services/ratelimit.js';
+import { rateLimit, allow, count, hold, ipOf, loginLockKey, GUESTS_PER_IP_HOUR, SIGNUP } from '../services/ratelimit.js';
 import { availableLocales, normalizeCode, tHtml, setLangCookie, saveUserLang } from '../i18n/index.js';
 import { THEMES, THEME_ICONS, normalizeTheme, setThemeCookie, saveUserTheme } from '../theme.js';
 import { buildStatus } from '../builder/turns.js';
@@ -184,15 +184,23 @@ router.post('/api/auth/login', async (req, res) => {
   const tooMany = () => res.status(429).json({ error: req.t('auth.api.tooManyTries') });
   if (count(failKey) >= LOGIN.ipFails || (lockKey && count(lockKey) >= LOGIN.userFails)) return tooMany();
   if (!allow(`login-ip:${ip}`, LOGIN.ipTries, LOGIN.window)) return tooMany();
-  const u = username ? await auth.getUserByName(username) : null;
+  // The try is held (counted by count()) from the check until it is counted as a failure or turns out right: reading
+  // the account awaits, and tries at once must not all pass the same count (docs/plans/db-async-rmw.md).
+  const releases = [hold(failKey), hold(lockKey)];
+  try { return await login(req, res, { password, username, u: username ? await auth.getUserByName(username) : null, failKey, lockKey, releases }); }
+  finally { for (const r of releases) r(); }
+});
+async function login(req, res, { password, username, u, failKey, lockKey, releases }) {
   // Always run the password check (against a dummy hash for an unknown name), so the response time doesn't reveal
-  // which names exist. It is synchronous, so the check-then-count above can't race with other tries.
+  // which names exist. It is synchronous; the try was held from the check, so tries at once can't race past the count.
   // A login card's password typed with spaces for its little lines ("compass crab willow 16"): a school account's card
   // passwords are words joined by dashes, so spaces count as dashes there (one try, not two).
   // (the second check runs, against the dummy hash, for any name: the time taken never says which accounts exist)
   const card = typeof password === 'string' && /\s/.test(password.trim()) ? password.trim().replace(/\s+/g, '-') : null;
   const asTyped = auth.verifyPassword(u, password);
-  if (!asTyped && !(card && auth.verifyPassword(u && u.managed_school ? u : null, card) && u && u.managed_school)) {
+  const right = asTyped || (card && auth.verifyPassword(u && u.managed_school ? u : null, card) && u && u.managed_school);
+  for (const r of releases) r();
+  if (!right) {
     allow(failKey, LOGIN.ipFails, LOGIN.window); if (lockKey) allow(lockKey, LOGIN.userFails, LOGIN.window);
     return res.status(400).json({ error: req.t('auth.api.wrongLogin'), field: 'password' });
   }
@@ -210,7 +218,7 @@ router.post('/api/auth/login', async (req, res) => {
   // A grown-up only goes back to a grown-up page, and a child never to one (server/routes/family.js).
   const next = was === null || was === u.id ? nextFor(u, wantedNext((req.body || {}).next)) : null;
   res.json({ ok: true, user: auth.publicUser(u), redirect: next || (await homeFor(u)) });
-});
+}
 // next: where to go afterwards ("Not you? Sign out" goes to the sign-in page).
 router.post('/api/auth/logout', async (req, res) => { await auth.endSession(req, res); res.json({ ok: true, redirect: wantedNext((req.body || {}).next) || '/' }); });
 // Sign out everywhere ends every session, this one too: one clear promise for a lost device or a shared password
@@ -234,7 +242,11 @@ router.post('/api/me/password', auth.requireAnyAccount, rateLimit('me-password',
   const failKey = `pw-change-fail:${u.id}`, lockKey = loginLockKey(u.username);
   if (count(failKey) >= PASSWORD_CHANGE.fails || count(lockKey) >= LOGIN.userFails) return res.status(429).json({ error: t('auth.api.tooManyTries') });
   if (!current) return bad('current', t('me.password.needCurrent'));
-  const long = await auth.longPasswordKind(u), n = String(password || '').length;
+  // Held from the check to the count, as at sign-in: changes sent at once can't all pass the same count.
+  const releases = [hold(failKey), hold(lockKey)];
+  let long;
+  try { long = await auth.longPasswordKind(u); } finally { for (const r of releases) r(); }
+  const n = String(password || '').length;
   const rule = auth.checkPassword(password, u.username, t) || (long && n < auth.STAFF_PASSWORD_MIN ? t('me.password.staffShort', { n, min: auth.STAFF_PASSWORD_MIN }) : null);
   if (rule) return bad('password', rule);
   if (String(confirm || '') !== String(password)) return bad('confirm', t('me.password.mismatch'));

@@ -7,6 +7,26 @@
 //   await q.run(sql, ...params)    { changes, lastInsertRowid }
 //   await tx(async () => { ... })  a transaction: commits when the function's promise resolves, rolls back and
 //                                  rethrows when it rejects (or throws); resolves to the function's value
+//   await q.getForUpdate(sql, ...p) inside a transaction only: a read whose rows the transaction then writes (a
+//   await q.allForUpdate(sql, ...p) read-modify-write). Postgres appends FOR UPDATE: the rows stay locked to the
+//                                  end of the transaction, so a second transaction's same read waits for this one's
+//                                  commit and sees its write. SQLite runs it plain (BEGIN IMMEDIATE already serialises
+//                                  every transaction). One table's rows only: no aggregate, GROUP BY, DISTINCT or
+//                                  UNION (Postgres refuses FOR UPDATE on those; lock the rows, then count in code).
+//   await q.lock(key)             inside a transaction only: a named lock held to the end of the transaction, for a
+//                                  check-then-insert where no row exists yet to lock (a limit counted over many rows,
+//                                  a first-time insert). Postgres: pg_advisory_xact_lock(hashtextextended(key, 0)).
+//                                  SQLite: nothing (BEGIN IMMEDIATE). Keys name what they guard: 'builder-turn',
+//                                  `chat-send:${userId}`.
+//
+// Read-modify-write (PR 2e, docs/plans/db-async-rmw.md): a read, then a write that depends on it, is atomic only in one
+// of these forms (in order of preference):
+//   1. one statement: UPDATE t SET n=n+1, INSERT ... ON CONFLICT DO UPDATE SET n=n+excluded.n, INSERT ... ON CONFLICT
+//      DO NOTHING, each with RETURNING when the caller needs the new value (SQLite 3.35+, Postgres);
+//   2. a claim: UPDATE t SET state='taken' WHERE id=? AND state='open', then `changes` says whether this call won
+//      (a job, a digest, a seat, a "first time");
+//   3. a tx that reads with getForUpdate/allForUpdate (or takes q.lock) before it writes.
+// Never hold a transaction across the network or the AI: claim first (form 2), call out, then write the result.
 //
 // Every promise must be awaited (or returned, or handed to Promise.all/allSettled/race/any that is): an unawaited one
 // can fail unseen, or run after its transaction ended. scripts/check-awaits.js fails `npm test` when one isn't.
@@ -31,7 +51,9 @@
 //   BEGIN (READ COMMITTED), the context holds that client, COMMIT/ROLLBACK and release it; nested is SAVEPOINT on the
 //   same client. No global lock: concurrent transactions run in parallel and rows lock as they're written, so a
 //   read-modify-write needs an atomic UPDATE, an upsert or SELECT ... FOR UPDATE inside the transaction (the race audit,
-//   PR 2e: docs/plans/db-async-rmw.md). BEGIN IMMEDIATE has no equivalent and isn't needed. `run` returns
+//   PR 2e: getForUpdate/allForUpdate/lock above; docs/plans/db-async-rmw.md). BEGIN IMMEDIATE has no equivalent and
+//   isn't needed. A single pg client runs one query at a time, so the writes of one transaction are sequential (no
+//   Promise.all of writes inside a tx: server/db/each.js mapAsync runs a list one item at a time). `run` returns
 //   { changes: rowCount }; `?` placeholders become $1..$n in the adapter.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -92,11 +114,29 @@ export function asyncDb(adapter) {
     } finally { ctx.done = true; if (open === ctx) open = null; release(); }
   }
 
+  /** A locked read or a named lock needs a transaction (FOR UPDATE outside one locks nothing on Postgres). */
+  function needTx(what) {
+    if (!live()) throw new Error(`${what} is only for inside tx: outside a transaction it locks nothing (server/db/async.js).`);
+  }
+  const AGGREGATE = /\b(GROUP\s+BY|DISTINCT|UNION|COUNT\s*\(|SUM\s*\(|MAX\s*\(|MIN\s*\(|AVG\s*\(|TOTAL\s*\()/i;
+  async function forUpdate(kind, sql, params) {
+    needTx(kind === 'get' ? 'q.getForUpdate' : 'q.allForUpdate');
+    if (AGGREGATE.test(sql)) throw new Error('FOR UPDATE locks rows: no aggregate, GROUP BY, DISTINCT or UNION (Postgres refuses it). Lock the rows, then count in code.');
+    return exec(kind, adapter.forUpdate ? adapter.forUpdate(sql) : sql, params);
+  }
+
   return {
     q: {
       get: (sql, ...p) => exec('get', sql, p),
       all: (sql, ...p) => exec('all', sql, p),
       run: (sql, ...p) => exec('run', sql, p),
+      getForUpdate: (sql, ...p) => forUpdate('get', sql, p),
+      allForUpdate: (sql, ...p) => forUpdate('all', sql, p),
+      lock: async key => {
+        needTx('q.lock');
+        if (typeof key !== 'string' || !key) throw new Error('q.lock needs a key');
+        if (adapter.lockKey) await adapter.lockKey(key);
+      },
     },
     tx,
     /** True inside a live async transaction (for tests and asserts). */

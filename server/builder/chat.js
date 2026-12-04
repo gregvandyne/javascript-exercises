@@ -8,6 +8,11 @@ import { uid, now, q, tx } from '../db.js';
 const MAX_MESSAGES = 300;
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 
+// A game's changes (race audit, docs/plans/db-async-rmw.md): each transaction takes the game's chat lock before it reads,
+// so on Postgres no change is lost to another instance's. Their order is the order the transactions start on SQLite
+// (one FIFO lock), as the runner expects; on Postgres it is the order they get the lock (PR 3 checks the runner there).
+const chatLock = gameId => `builder-chat:${gameId}`;
+
 export async function loadChat(gameId) {
   const r = await q.get('SELECT * FROM builder_chats WHERE game_id=?', gameId);
   if (!r) return { id: null, messages: [], state: {}, tokensIn: 0, tokensOut: 0 };
@@ -15,9 +20,10 @@ export async function loadChat(gameId) {
 }
 export async function saveChat(gameId, userId, { messages, state, tokensIn = 0, tokensOut = 0 }) {
   const t = now(); const msgs = JSON.stringify((messages || []).slice(-MAX_MESSAGES)); const st = JSON.stringify(state || {});
-  const r = await q.get('SELECT id FROM builder_chats WHERE game_id=?', gameId);
-  if (r) await q.run('UPDATE builder_chats SET messages=?, state=?, tokens_in=tokens_in+?, tokens_out=tokens_out+?, updated_at=? WHERE id=?', msgs, st, tokensIn, tokensOut, t, r.id);
-  else await q.run('INSERT INTO builder_chats(id, game_id, user_id, messages, state, tokens_in, tokens_out, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)', uid(), gameId, userId, msgs, st, tokensIn, tokensOut, t, t);
+  // One upsert (race audit): two first saves at once never both insert.
+  await q.run(`INSERT INTO builder_chats(id, game_id, user_id, messages, state, tokens_in, tokens_out, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(game_id) DO UPDATE SET messages=excluded.messages, state=excluded.state, tokens_in=tokens_in+excluded.tokens_in, tokens_out=tokens_out+excluded.tokens_out, updated_at=excluded.updated_at`,
+  uid(), gameId, userId, msgs, st, tokensIn, tokensOut, t, t);
 }
 
 /** Append entries in one transaction, always to the fresh row (others may have written during the build). Inserts the
@@ -30,6 +36,7 @@ export async function appendChat(
   { state, tokensIn = 0, tokensOut = 0, before = null } = {}
 ) {
   await tx(async () => {
+    await q.lock(chatLock(gameId));
     const chat = await loadChat(gameId); const messages = [...chat.messages];
     const k = before ? messages.findIndex(m => m.id === before) : -1;
     messages.splice(k < 0 ? messages.length : k, 0, ...(entries || []));
@@ -39,6 +46,7 @@ export async function appendChat(
 /** Change entries in place (e.g. statuses), in one transaction, on the fresh row. fn(messages) mutates the list. */
 export async function updateChat(gameId, fn) {
   await tx(async () => {
+    await q.lock(chatLock(gameId));
     const r = await q.get('SELECT id, messages FROM builder_chats WHERE game_id=?', gameId); if (!r) return;
     const messages = parse(r.messages, []); fn(messages);
     await q.run('UPDATE builder_chats SET messages=?, updated_at=? WHERE id=?', JSON.stringify(messages.slice(-MAX_MESSAGES)), now(), r.id);

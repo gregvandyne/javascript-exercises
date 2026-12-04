@@ -25,7 +25,7 @@
 //   Notices: customer.subscription.trial_will_end (Stripe sends it 3 days before the end; Stripe's own reminder email
 //          is a Dashboard setting) puts a notice on the teacher's My classes and a Team inbox message with the link to
 //          add a card. A trial that ends without a card, and one that turns into a paid plan, are told the same way.
-import { now, audit, uid, today, q } from '../db.js';
+import { now, audit, uid, today, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { log } from './log.js';
 import * as S from './stripe.js';
@@ -110,14 +110,20 @@ export async function ownPaid(userId, t = now()) {
 export async function assignSeat(by, schoolId, userId, { confirm = false } = {}) {
   const m = await q.get("SELECT role FROM school_members WHERE school_id=? AND user_id=? AND status='active'", schoolId, String(userId || ''));
   if (!m || m.role === 'student') return fail('notStaff');
-  const st = await seatState(schoolId);
-  if (!st.teacherSeats) return fail('noSeats');
-  if (st.assigned.some(a => a.user_id === userId)) return { ok: true, did: 'already' };
-  if (st.assigned.length >= st.seats) return fail('full');
-  if (!confirm && (await ownPaid(userId))) return fail('ownPaid');
-  await q.run('INSERT OR REPLACE INTO teacher_seats(school_id, user_id, assigned_by, assigned_at) VALUES (?,?,?,?)', schoolId, userId, by.id, now());
-  await audit(by.id, 'billing.seat.give', `school:${schoolId}`, { user: userId });
-  return { ok: true, did: 'given' };
+  // Counted and given in one transaction under the school's seat lock: seats given at once (two admins, two tabs,
+  // two instances) never pass the number bought (docs/plans/db-async-rmw.md).
+  const r = await tx(async () => {
+    await q.lock(`teacher-seats:${schoolId}`);
+    const st = await seatState(schoolId);
+    if (!st.teacherSeats) return fail('noSeats');
+    if (st.assigned.some(a => a.user_id === userId)) return { ok: true, did: 'already' };
+    if (st.assigned.length >= st.seats) return fail('full');
+    if (!confirm && (await ownPaid(userId))) return fail('ownPaid');
+    await q.run('INSERT OR REPLACE INTO teacher_seats(school_id, user_id, assigned_by, assigned_at) VALUES (?,?,?,?)', schoolId, userId, by.id, now());
+    return { ok: true, did: 'given' };
+  });
+  if (r.did === 'given') await audit(by.id, 'billing.seat.give', `school:${schoolId}`, { user: userId });
+  return r;
 }
 export async function unassignSeat(by, schoolId, userId) {
   if (!(await q.run('DELETE FROM teacher_seats WHERE school_id=? AND user_id=?', schoolId, String(userId || ''))).changes) return fail('noSeat');

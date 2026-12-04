@@ -17,9 +17,9 @@ export async function complete(u, episodeId) {
   const e = episodeById(String(episodeId || ''));
   if (!e) return { ok: false, code: 'notFound' };
   if (!canStore(u)) return { ok: true, stored: false, already: false };
-  const had = await q.get('SELECT user_id FROM move_completions WHERE user_id=? AND episode=?', u.id, e.id);
-  await q.run('INSERT OR IGNORE INTO move_completions (user_id, episode, completed_at) VALUES (?, ?, ?)', u.id, e.id, now());
-  return { ok: true, stored: true, already: !!had };
+  // One statement: the insert that happened is the first time, so two at once never both say "first time" (race audit).
+  const made = (await q.run('INSERT INTO move_completions (user_id, episode, completed_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', u.id, e.id, now())).changes;
+  return { ok: true, stored: true, already: !made };
 }
 
 /** This user's finished episodes: { <episodeId>: completed_at }. */
