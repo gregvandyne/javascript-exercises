@@ -56,6 +56,16 @@ const DEFAULT_LIMITS = { ...LIMITS };
 export const life = { draining: false };
 
 const jobs = new Map();       // gameId -> Job
+// One start at a time per game: whether a build runs and the new build's start (begin awaits the database before
+// jobs.set) happen under this gate, so two messages at once start one build and the second joins it as a follow-up
+// (race audit, docs/plans/db-async-rmw.md). In process only: across instances the unfinished-row unique index refuses
+// a second build (builderWorking), and builds are handed between instances by PR 4.
+const starting = new Map();   // gameId -> promise that settles when the start in progress has
+async function gate(gameId) {
+  while (starting.has(gameId)) await starting.get(gameId);
+  let open; starting.set(gameId, new Promise(r => { open = r; }));
+  return () => { starting.delete(gameId); open(); };
+}
 const channels = new Map();   // gameId -> Set of subscribers
 const CID = /^[A-Za-z0-9_-]{8,64}$/;
 const CARDS = new Set(['ask', 'version', 'meta', 'notes', 'playtest']);
@@ -127,8 +137,8 @@ const wake = job => { const w = job.waiters.splice(0); for (const f of w) f(); }
  * save adds it, later saves of the same build replace it: builder/tools.js), kept on the row as request.one.
  * A plan only ever starts a game's first build: it is dropped when the game already has a version or is building.
  * -> { status, body, code?, job? }: 202 with the job when a build started. compat: the streamed POST of old pages and
- * runTurn, which answers builder.errors.busy while the game is building. Steps 3-6 never await, so two requests at
- * once can never start two builds: the second one sees the first job.
+ * runTurn, which answers builder.errors.busy while the game is building. Steps 3-6 run under the game's start gate, so
+ * two requests at once can never start two builds: the second one sees the first job.
  */
 export async function submit({ user, game, text = '', pro = false, uploadIds = [], cid = null, continueOf = null, t = tEn, provider = null, compat = false, plan = null, one = false }) {
   const err = (status, key, code, vars) => fail(t, status, key, code, vars);
@@ -164,15 +174,19 @@ export async function submit({ user, game, text = '', pro = false, uploadIds = [
   if (life.draining) return err(503, 'studio.api.restarting', 'restarting');
   // 3. One build per game. A retried first message (its reply was lost) gets that build, not a copy of itself; any other
   //    message while it runs is a follow-up (the streamed POST of old pages still answers "busy").
-  const cur = jobs.get(game.id);
-  if (cur) {
-    if (cid && cid === cur.cid && !compat) return { status: 202, body: { ok: true, turn: { id: cur.id, status: cur.phase === 'screening' ? 'queued' : 'running' } }, job: cur, retried: true };
-    if (compat) return err(409, 'builder.errors.busy', 'busy');
-    return followUp(cur, { user, game, text, cid, wanted, pro, t, provider, one });
-  }
-  // A follow-up sent again after its build ended (its answer was lost): it was stored then, so it gets that answer.
-  const had = cid && !compat && (await sent(game.id, cid, user.id)); if (had) return had;
-  return await begin({ user, game, text, pro, wanted, cid, continueOf, t, provider, compat, plan, one });
+  const release = await gate(game.id);
+  let cur;
+  try {
+    cur = jobs.get(game.id);
+    if (!cur) {
+      // A follow-up sent again after its build ended (its answer was lost): it was stored then, so it gets that answer.
+      const had = cid && !compat && (await sent(game.id, cid, user.id)); if (had) return had;
+      return await begin({ user, game, text, pro, wanted, cid, continueOf, t, provider, compat, plan, one });
+    }
+  } finally { release(); }
+  if (cid && cid === cur.cid && !compat) return { status: 202, body: { ok: true, turn: { id: cur.id, status: cur.phase === 'screening' ? 'queued' : 'running' } }, job: cur, retried: true };
+  if (compat) return err(409, 'builder.errors.busy', 'busy');
+  return followUp(cur, { user, game, text, cid, wanted, pro, t, provider, one });
 }
 /** submit steps 3b-8: a new build for an idle game. prescreened: a follow-up's screening, when its build ended meanwhile. */
 async function begin(
@@ -233,8 +247,12 @@ async function accept(job, o) {
   const s = o.screened || (await hooks.screen(o.text, { t: o.t }));
   // The build may have ended, been handed off or carried on into a new build during the two awaits.
   if (life.draining) return fail(o.t, 503, 'studio.api.restarting', 'restarting');
-  const cur = jobs.get(o.game.id);
-  if (!cur) return await begin({ ...o, continueOf: null, compat: false, prescreened: s });   // it ended: this message is the next build
+  const release = await gate(o.game.id);
+  let cur;
+  try {
+    cur = jobs.get(o.game.id);
+    if (!cur) return await begin({ ...o, continueOf: null, compat: false, prescreened: s });   // it ended: this message is the next build
+  } finally { release(); }
   // A newer build (carried on, or started by another message, maybe still screening): join it like any follow-up, after
   // its screening. If it ends before that, this message is the next build (above), screened only once.
   if (cur !== job) return followUp(cur, { ...o, screened: s });
@@ -806,6 +824,6 @@ export function startRunner() {
 /** Tests: forget every job, stream and setting. */
 export function _reset() {
   for (const job of jobs.values()) { clearTimers(job); job.handedOff = true; if (!job.ac.signal.aborted) job.ac.abort('stopped'); job.resolveScreened(false); job.resolveDone(null); }
-  jobs.clear(); channels.clear(); life.draining = false;
+  jobs.clear(); starting.clear(); channels.clear(); life.draining = false;
   Object.assign(LIMITS, DEFAULT_LIMITS);
 }

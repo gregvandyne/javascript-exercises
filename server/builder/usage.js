@@ -29,7 +29,7 @@
 // Class contexts (an active student of any school, or anyone building from a school's pool) see only "{left} left
 // today", never a total, and their limit message names the class: children in a class are never compared by plan.
 // builder_turns.charged_to records who paid each message; a refund gives it back to the same source (turns.refund).
-import { today, q } from '../db.js';
+import { today, q, tx } from '../db.js';
 import { config } from '../config.js';
 import * as aiBudget from '../services/ai-budget.js';
 import { ownerPlan, planLimits } from '../services/billing.js';
@@ -193,7 +193,17 @@ export const turnsLeft = async (user, day = today()) => (await allowanceFor(user
  *  count shown never goes below 0). Runs inside the charge transaction (agent.js), so the family's month is read and
  *  charged at once. turnId: the build's row id (Spark Pack credits are recorded against it). */
 export async function takeTurn(user, day = today(), { pro = false, turnId = null } = {}) {
-  const a = await allowanceFor(user, day);
+  // The check and the charge in one transaction (a savepoint inside the callers' charge transaction), under the
+  // builder's lock and then, for a pool several builders share, the pool's: two messages at once (two tabs, two
+  // instances) can't both take the last turn (docs/plans/db-async-rmw.md). Locks are always taken in that order.
+  return await tx(async () => {
+    await q.lock(`builder-turn:${idOf(user)}`);
+    let a = await allowanceFor(user, day);
+    if (a.left > 0 && a.source !== 'free') { await q.lock(`builder-pool:${a.source}`); a = await allowanceFor(user, day); }
+    return await chargeTurn(user, day, a, { pro, turnId });
+  });
+}
+async function chargeTurn(user, day, a, { pro, turnId }) {
   if (a.left <= 0) return false;
   const weight = pro ? a.proWeight : 1;   // a trusted maker's Pro message is one message
   // A Spark Pack message takes its credits now, in the same transaction (never more than are left; turnId: the build,

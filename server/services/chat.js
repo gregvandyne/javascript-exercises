@@ -12,7 +12,7 @@
 import { photoUrl } from './photos.js';
 import { accountRules, noFriendsAccount } from './schools.js';
 const schoolChatOff = async u => { const r = await accountRules(u); return !!r && r.chat === 'off'; };
-import { uid, now, today, migrate, audit, q } from '../db.js';
+import { uid, now, today, migrate, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { hasProfanity, personalInfo, foldDigits } from './textfilter.js';
 import { tEn } from '../i18n/index.js';
@@ -87,8 +87,8 @@ export async function pausedUntil(userId) {
   return t > now() ? t : 0;
 }
 async function recordBlocked(userId) {
-  await bump(userId, 'blocked');
-  const u = await usage(userId);
+  // The count this refusal made (RETURNING): two at once each see their own, so the pause starts once.
+  const u = await q.get("INSERT INTO chat_usage(user_id, day, blocked) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET blocked=blocked+1 RETURNING blocked", userId, today());
   if (u.blocked >= PAUSE_AFTER && u.blocked % PAUSE_AFTER === 0) {
     await q.run('UPDATE chat_usage SET paused_until=? WHERE user_id=? AND day=?', now() + PAUSE_MS, userId, today());
     await audit(userId, 'chat.paused', userId, { blocked: u.blocked });
@@ -130,6 +130,12 @@ export async function send(me, other, { kind = 'text', body = '' } = {}, tr = tE
   const c = await canChat(me, other, tr);
   if (!c.ok) return { ok: false, code: c.code, error: c.reason };
   if (!['text', 'quick', 'game'].includes(kind)) return { ok: false, code: 'kind', error: tr('chat.errors.kind') };
+  // The limits are checked and the message counted in one transaction, under the sender's lock: messages sent at once
+  // (two tabs, two instances) can't all pass the same count (docs/plans/db-async-rmw.md).
+  const r = await tx(async () => { await q.lock(`chat-send:${me.id}`); return await sendChecked(me, other, kind, body, tr); });
+  return r.row ? { ok: true, message: await present(r.row, me, tr) } : r;
+}
+async function sendChecked(me, other, kind, body, tr) {
   const t = now();
   const recent = (await q.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND created_at>?', me.id, t - RATE_WINDOW)).n;
   if (recent >= RATE_MAX) return { ok: false, code: 'rate', error: tr('chat.errors.rate') };
@@ -159,7 +165,7 @@ export async function send(me, other, { kind = 'text', body = '' } = {}, tr = tE
   const id = uid(14);
   await q.run('INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES (?,?,?,?,?,?,?)', id, me.id, other.id, text, kind, 'ok', t);
   await bump(me.id, 'sent');
-  return { ok: true, message: await present(await q.get('SELECT * FROM chat_messages WHERE id=?', id), me, tr) };
+  return { row: await q.get('SELECT * FROM chat_messages WHERE id=?', id) };
 }
 
 /** A quick message's text for a reader (stored as an id; older rows hold the English text). */

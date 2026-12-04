@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fails when a promise of the async database API isn't awaited (docs/plans/zero-downtime-deploys.md section 7, PR 2b;
-// docs/decisions.md "Zero-downtime deploys: the async database API"). An unawaited `q.get/all/run(...)` or
-// `tx(...)` can fail unseen, or run after the transaction it was meant for has ended.
+// docs/decisions.md "Zero-downtime deploys: the async database API"). An unawaited `q.get/all/run(...)` (or
+// getForUpdate/allForUpdate/lock) or `tx(...)` can fail unseen, or run after the transaction it was meant for has ended.
 //
 //   node scripts/check-awaits.js [path ...]     default: server, scripts, tests (not tests/fixtures); exit 1 on a find
 //
@@ -201,7 +201,7 @@ export function checkSource(src) {
     const tk = toks[i];
     if (tk.t !== 'name' || toks[i - 1]?.v === '.' || toks[i - 1]?.v === '?.') continue;
     let call = null;
-    if (names.q.has(tk.v) && toks[i + 1]?.v === '.' && ['get', 'all', 'run'].includes(toks[i + 2]?.v) && toks[i + 3]?.v === '(') call = `${tk.v}.${toks[i + 2].v}`;
+    if (names.q.has(tk.v) && toks[i + 1]?.v === '.' && ['get', 'all', 'run', 'getForUpdate', 'allForUpdate', 'lock'].includes(toks[i + 2]?.v) && toks[i + 3]?.v === '(') call = `${tk.v}.${toks[i + 2].v}`;
     else if (names.tx.has(tk.v) && toks[i + 1]?.v === '(') call = tk.v;
     if (!call) continue;
     if (/\/\/\s*check-awaits:\s*ignore\b/.test(lines[tk.line - 1] || '')) continue;

@@ -261,12 +261,15 @@ export function poolFor({ plan, sub, li, quantity, periodStart, prev }) {
   return { quantity: carried, periodStart: prev?.pool_period_start ?? periodStart };
 }
 
-/** Writes one fetched subscription. Synchronous: runs inside tx(). risk: { flag, paymentIntent, cancelled } from
+/** Writes one fetched subscription. Runs inside tx(). risk: { flag, paymentIntent, cancelled } from
  *  riskAction or a duplicate Checkout (the flag wins over the others). -> { result, row? } */
 async function applySubscription(
   sub,
   { event = null, session = null, openInvoices = [], productPlans = null, risk = null } = {}
 ) {
+  // One subscription's row is written by one transaction at a time on every instance (serialize() is per process):
+  // the claim of the event (insertEvent) and the read of the previous row stay whole (docs/plans/db-async-rmw.md).
+  await q.lock(`billing-sub:${sub.id}`);
   const t = now();
   const livemode = sub.livemode ? 1 : 0;
   const customerId = idOf(sub.customer);

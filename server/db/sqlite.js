@@ -12,6 +12,10 @@
 //   begin/commit/rollback      BEGIN IMMEDIATE takes SQLite's write lock at the start, not at the first write
 //   savepoint/release/rollbackTo(name)   nested transactions
 //   inTransaction()            whether the connection has a transaction open
+//   forUpdate(sql)             the statement for a locked read (q.getForUpdate): unchanged here, BEGIN IMMEDIATE has
+//                              already taken the database's one write lock; pg.js appends ' FOR UPDATE'
+//   lockKey(key)               a named lock to the end of the transaction (q.lock): nothing here, for the same reason;
+//                              pg.js runs SELECT pg_advisory_xact_lock(hashtextextended($1, 0))
 
 /** An adapter over an open better-sqlite3 connection. `prepare` (optional) is the caller's cached prepare. */
 export function sqliteAdapter(conn, { prepare } = {}) {
@@ -30,5 +34,7 @@ export function sqliteAdapter(conn, { prepare } = {}) {
     release: name => conn.exec(`RELEASE ${name}`),
     rollbackTo: name => { if (conn.inTransaction) conn.exec(`ROLLBACK TO ${name}; RELEASE ${name}`); },
     inTransaction: () => conn.inTransaction,
+    forUpdate: sql => sql,
+    lockKey: () => {},
   };
 }

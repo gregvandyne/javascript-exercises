@@ -63,7 +63,7 @@ export const setContinue = async (id, on) => await q.run('UPDATE builder_turns S
  *  the daily count always, and a Spark Pack's credits too). -> true when it gave them back now. */
 export async function refund(id) {
   return await tx(async () => {
-    const r = await q.get('SELECT user_id, charged_day, refunded, weight, charged_to FROM builder_turns WHERE id=?', id);
+    const r = await q.getForUpdate('SELECT user_id, charged_day, refunded, weight, charged_to FROM builder_turns WHERE id=?', id);
     if (!r || r.refunded || !r.charged_day) return false;
     await refundTurn(r.user_id, r.charged_day, r.weight);
     // A Spark Pack message: its credits go back to the packs it took them from (services/sparks.js).

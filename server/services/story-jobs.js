@@ -71,14 +71,21 @@ const OPTION_COLS = ['style', 'tone', 'voice', 'music', 'characters', 'lesson'];
  */
 export async function create(u, { idea, ageBand = 'all', seconds = 60, locale = 'en', ...opts }) {
   if (!u || u.is_guest) return { ok: false, code: 'guest' };
-  if ((await usedToday(u)) >= (await dailyLimit(u))) return { ok: false, code: 'limit' };
-  if ((await queueLength()) >= config.storyQueueMax) return { ok: false, code: 'busy' };
-  const id = uid(10), t = now();
-  const o = Object.fromEntries(Object.entries({ ...optionsOf({}), characters: '', lesson: '', ...opts }).filter(([k]) => OPTION_COLS.includes(k)));
-  await q.run(`INSERT INTO stories(id, owner_id, idea, age_band, seconds, locale, status, created_at, updated_at, ${OPTION_COLS.join(', ')})
-    VALUES (?,?,?,?,?,?,?,?,?,${OPTION_COLS.map(() => '?').join(',')})`,
-  id, u.id, String(idea), ageBand, seconds, locale, 'queued', t, t, ...OPTION_COLS.map(k => String(o[k] ?? '')));
-  return { ok: true, story: await get(id) };
+  // The limits are counted and the story queued in one transaction under the queue's lock: stories asked for at once
+  // never pass the daily limit or the queue's size (docs/plans/db-async-rmw.md).
+  const id = await tx(async () => {
+    await q.lock('story-queue');
+    if ((await usedToday(u)) >= (await dailyLimit(u))) return 'limit';
+    if ((await queueLength()) >= config.storyQueueMax) return 'busy';
+    const id = uid(10), t = now();
+    const o = Object.fromEntries(Object.entries({ ...optionsOf({}), characters: '', lesson: '', ...opts }).filter(([k]) => OPTION_COLS.includes(k)));
+    await q.run(`INSERT INTO stories(id, owner_id, idea, age_band, seconds, locale, status, created_at, updated_at, ${OPTION_COLS.join(', ')})
+      VALUES (?,?,?,?,?,?,?,?,?,${OPTION_COLS.map(() => '?').join(',')})`,
+    id, u.id, String(idea), ageBand, seconds, locale, 'queued', t, t, ...OPTION_COLS.map(k => String(o[k] ?? '')));
+    return { id };
+  });
+  if (typeof id === 'string') return { ok: false, code: id };
+  return { ok: true, story: await get(id.id) };
 }
 
 // ---------------------------------------------------------------- the state machine
@@ -180,11 +187,13 @@ export async function requestRemake(u, s, change) {
   if (s.status !== 'done') return { ok: false, code: 'notDone' };
   if (remaking(s)) return { ok: false, code: 'busyEdit' };
   const kind = change.kind === 'rewrite' ? 'rewrite' : 'remake';
-  if (kind === 'rewrite' ? (await usedToday(u)) >= (await dailyLimit(u)) : (await remakesToday(u)) >= (await remakeLimit(u))) return { ok: false, code: kind === 'rewrite' ? 'limit' : 'remakeLimit' };
-  if ((await queueLength()) >= config.storyQueueMax) return { ok: false, code: 'busy' };
   const t = now();
   const body = { kind, options: change.options || {}, ...(change.script ? { script: change.script } : {}), ...(change.note ? { note: change.note } : {}), tries: 0, at: t };
+  // Counted and queued in one transaction under the queue's lock, as create does.
   return await tx(async () => {
+    await q.lock('story-queue');
+    if (kind === 'rewrite' ? (await usedToday(u)) >= (await dailyLimit(u)) : (await remakesToday(u)) >= (await remakeLimit(u))) return { ok: false, code: kind === 'rewrite' ? 'limit' : 'remakeLimit' };
+    if ((await queueLength()) >= config.storyQueueMax) return { ok: false, code: 'busy' };
     const moved = (await q.run("UPDATE stories SET remake=?, remake_status='queued', remake_progress=0, remake_error='', remake_at=?, updated_at=? WHERE id=? AND status='done' AND remake_status NOT IN ('queued', 'working')",
       JSON.stringify(body), t, t, s.id)).changes;
     if (!moved) return { ok: false, code: 'busyEdit' };

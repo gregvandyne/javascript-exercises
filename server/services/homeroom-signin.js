@@ -30,7 +30,7 @@ import { getUser, accountKind, BCRYPT_COST, sign } from '../auth.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 
-import { filterAsync } from '../db/each.js';
+import { filterAsync, mapAsync } from '../db/each.js';
 
 const ok = (x = {}) => ({ ok: true, ...x });
 const fail = (code, x = {}) => ({ ok: false, code, ...x });
@@ -179,15 +179,26 @@ export const studentForKey = async (c, code, k) => (await signinStudents(c)).fin
 /** Check a picture password, counting wrong tries per student (the wait and the lock). Always runs one bcrypt check,
  *  so the time never says whether the student has one. -> { ok } | { ok: false, code: 'wrongPictures'|'wait'|'locked', wait } */
 export async function checkPictures(c, u, pics) {
-  const row = await settingRow(c.id, u.id), h = await howOf(c, u, row), clean = cleanPics(pics);
-  if (h.locked) { bcrypt.compareSync('x', DUMMY); return fail('locked'); }
-  if (h.wait) { bcrypt.compareSync('x', DUMMY); return fail('wait', { wait: h.wait }); }
+  const clean = cleanPics(pics);
+  // The try is counted before the pictures are checked, in one transaction that reads the row locked: tries sent at
+  // once (two tabs, two instances) each see the ones before them, so the wait and the lock come as they would one at a
+  // time (docs/plans/db-async-rmw.md). A right try then forgets the wrong ones.
+  const seen = await tx(async () => {
+    const row = await q.getForUpdate('SELECT * FROM homeroom_signins WHERE class_id=? AND user_id=?', c.id, u.id) || null;
+    const h = await howOf(c, u, row);
+    if (h.locked) return { refuse: fail('locked') };
+    if (h.wait) return { refuse: fail('wait', { wait: h.wait }) };
+    if (!row || !row.pic_hash) return { row, h };
+    const fails = row.fails + 1;
+    const wait = fails >= PIC_SOFT && fails < PIC_HARD ? Math.min(PIC_WAIT_MAX_MS, PIC_WAIT_MS * 2 ** (fails - PIC_SOFT)) : 0;
+    await q.run('UPDATE homeroom_signins SET fails=?, locked_until=? WHERE class_id=? AND user_id=?', fails, wait ? now() + wait : null, c.id, u.id);
+    return { row, h, fails, wait };
+  });
+  if (seen.refuse) { bcrypt.compareSync('x', DUMMY); return seen.refuse; }
+  const { row, h, fails, wait } = seen;
   const good = bcrypt.compareSync(clean ? picText(clean) : 'x', (row && row.pic_hash) || DUMMY) && !!clean && h.mode === 'picture' && !!(row && row.pic_hash);
-  if (good) { if (row.fails || row.locked_until) await q.run('UPDATE homeroom_signins SET fails=0, locked_until=NULL WHERE class_id=? AND user_id=?', c.id, u.id); return ok(); }
+  if (good) { await q.run('UPDATE homeroom_signins SET fails=0, locked_until=NULL WHERE class_id=? AND user_id=?', c.id, u.id); return ok(); }
   if (!row || !row.pic_hash) return fail('wrongPictures');
-  const fails = row.fails + 1;
-  const wait = fails >= PIC_SOFT && fails < PIC_HARD ? Math.min(PIC_WAIT_MAX_MS, PIC_WAIT_MS * 2 ** (fails - PIC_SOFT)) : 0;
-  await q.run('UPDATE homeroom_signins SET fails=?, locked_until=? WHERE class_id=? AND user_id=?', fails, wait ? now() + wait : null, c.id, u.id);
   if (fails >= PIC_HARD) return fail('locked');
   return wait ? fail('wait', { wait }) : fail('wrongPictures');
 }
@@ -268,8 +279,9 @@ export async function unlock(by, c, userId) {
  *  "Uses your password" for the rest. -> { ok, cards: [{ name, shows, pics? }] } */
 export async function classCards(by, c) {
   if (!(await H.canUseClass(by, c))) return fail('notFound');
-  return await tx(async () => ok({ cards: await Promise.all(
-    (await teacherRows(c)).map(async r => (r.mode === 'picture' ? { name: r.name, shows: r.shows, pics: (await newPicture(by, c, r.id)).pics } : { name: r.name, shows: r.shows, google: !r.hasPassword }))
+  // One student at a time inside the transaction (race audit): its writes run in order on its one connection.
+  return await tx(async () => ok({ cards: await mapAsync(
+    await teacherRows(c), async r => (r.mode === 'picture' ? { name: r.name, shows: r.shows, pics: (await newPicture(by, c, r.id)).pics } : { name: r.name, shows: r.shows, google: !r.hasPassword })
   ) }));
 }
 

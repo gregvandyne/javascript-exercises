@@ -9,6 +9,7 @@ import Database from 'better-sqlite3';
 
 const { db, q, tx, inTx } = await import('../../server/db.js');
 const { sqliteAdapter } = await import('../../server/db/sqlite.js');
+const { asyncDb } = await import('../../server/db/async.js');
 
 await q.run('CREATE TABLE IF NOT EXISTS async_t (id INTEGER PRIMARY KEY, v TEXT NOT NULL)');
 await q.run('CREATE TABLE IF NOT EXISTS async_n (k TEXT PRIMARY KEY, n INTEGER NOT NULL)');
@@ -154,4 +155,52 @@ test('the adapter: BEGIN IMMEDIATE takes the write lock at the start; readonly t
   assert.deepEqual(ad.all('SELECT v FROM t', []), [{ v: 'y' }]);
   ad.rollback(); // nothing open: a no-op, not an error
   conn.close();
+});
+
+// The race audit's helpers (PR 2e; docs/plans/db-async-rmw.md): a locked read and a named lock, only inside a
+// transaction; the forms that keep a read-modify-write whole under 100 parallel calls.
+test('getForUpdate/allForUpdate and lock: only inside tx, never on an aggregate; plain on SQLite', async () => {
+  await reset();
+  await q.run('INSERT INTO async_n(k, n) VALUES (?, ?)', 'a', 1);
+  await assert.rejects(q.getForUpdate('SELECT n FROM async_n WHERE k=?', 'a'), /only for inside tx/);
+  await assert.rejects(q.allForUpdate('SELECT n FROM async_n'), /only for inside tx/);
+  await assert.rejects(q.lock('k'), /only for inside tx/);
+  await tx(async () => {
+    assert.deepEqual(await q.getForUpdate('SELECT n FROM async_n WHERE k=?', 'a'), { n: 1 });
+    assert.deepEqual(await q.allForUpdate('SELECT k FROM async_n'), [{ k: 'a' }]);
+    await assert.rejects(q.allForUpdate('SELECT COUNT(*) n FROM async_n'), /no aggregate/);
+    await assert.rejects(q.getForUpdate('SELECT DISTINCT k FROM async_n'), /no aggregate/);
+    await assert.rejects(q.lock(''), /needs a key/);
+    await q.lock('async-test');
+  });
+});
+
+test('a driver that locks (the Postgres mapping) gets FOR UPDATE and the named lock', async () => {
+  const conn = new Database(':memory:');
+  const base = sqliteAdapter(conn);
+  const seen = [], locks = [];
+  const pgLike = { ...base, forUpdate: sql => `${sql} FOR UPDATE`, get: (sql, p) => { seen.push(sql); return base.get(sql.replace(/ FOR UPDATE$/, ''), p); }, lockKey: k => { locks.push(k); } };
+  const a = asyncDb(pgLike);
+  await a.q.run('CREATE TABLE t (k TEXT PRIMARY KEY, n INTEGER)');
+  await a.q.run('INSERT INTO t VALUES (?, ?)', 'x', 1);
+  await a.tx(async () => { await a.q.lock('builder-turn'); await a.q.getForUpdate('SELECT n FROM t WHERE k=?', 'x'); });
+  assert.deepEqual(seen, ['SELECT n FROM t WHERE k=? FOR UPDATE']);
+  assert.deepEqual(locks, ['builder-turn']);
+  conn.close();
+});
+
+test('100 parallel read-modify-writes: a read then a write outside a transaction loses updates; tx with a locked read, an atomic UPDATE and an upsert RETURNING keep every one', async () => {
+  await reset();
+  await q.run('INSERT INTO async_n(k, n) VALUES (?, 0), (?, 0), (?, 0)', 'loose', 'locked', 'atomic');
+  const N = 100, many = fn => Promise.all(Array.from({ length: N }, (_, i) => fn(i)));
+  await many(async () => { const r = await q.get('SELECT n FROM async_n WHERE k=?', 'loose'); await later(1); await q.run('UPDATE async_n SET n=? WHERE k=?', r.n + 1, 'loose'); });
+  await many(() => tx(async () => { const r = await q.getForUpdate('SELECT n FROM async_n WHERE k=?', 'locked'); await q.run('UPDATE async_n SET n=? WHERE k=?', r.n + 1, 'locked'); }));
+  await many(() => q.run('UPDATE async_n SET n=n+1 WHERE k=?', 'atomic'));
+  const got = await many(() => q.get('INSERT INTO async_n(k, n) VALUES (?, 1) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n', 'upsert'));
+  const n = async k => (await q.get('SELECT n FROM async_n WHERE k=?', k)).n;
+  assert.ok((await n('loose')) < N, 'the loose read-then-write loses updates (the race this audit removes)');
+  assert.equal(await n('locked'), N);
+  assert.equal(await n('atomic'), N);
+  assert.equal(await n('upsert'), N);
+  assert.deepEqual(got.map(r => r.n).sort((x, y) => x - y), Array.from({ length: N }, (_, i) => i + 1), 'RETURNING gives each call its own count');
 });
