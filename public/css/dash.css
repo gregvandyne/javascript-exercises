@@ -2273,7 +2273,8 @@ button.dw5-clbox:focus-visible{outline:3px solid var(--focus);outline-offset:2px
 .dash-stkbtn[aria-pressed="true"]{background:var(--current);border-color:var(--current);color:var(--on-current)}
 .dash-stkghost{position:fixed;z-index:1000;width:96px;height:96px;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none;opacity:.9;filter:drop-shadow(0 6px 12px rgba(20,20,20,.25))}
 /* The panel: a drawer at the side of the board (the board makes room for it), a sheet at the bottom on a phone. */
-.dash-stkpanel{position:fixed;z-index:60;top:var(--s4);bottom:var(--s4);inset-inline-end:var(--s4);width:360px;display:flex;flex-direction:column;gap:var(--s2);background:var(--card);color:var(--text);border-radius:var(--r);padding:var(--s4);box-shadow:var(--shadow-lg)}
+/* (--stk-top and --stk-bottom: the dashboard's own top and bottom, set by public/js/dash-stickers.js placePanel) */
+.dash-stkpanel{position:fixed;z-index:60;top:var(--stk-top,var(--s4));bottom:var(--stk-bottom,var(--s4));inset-inline-end:var(--s4);width:360px;display:flex;flex-direction:column;gap:var(--s2);background:var(--card);color:var(--text);border-radius:var(--r);padding:var(--s4);box-shadow:var(--shadow-lg)}
 .dash-stkpanel[hidden]{display:none}
 .dash-stk-open .dash{padding-inline-end:calc(360px + 2 * var(--s4))}
 .dash-stkhead{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
