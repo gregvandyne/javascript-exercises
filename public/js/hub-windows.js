@@ -80,7 +80,10 @@ export function hubWindows(ctx) {
       const r = oc.getBoundingClientRect();
       if (r.width && r.right > s.left && r.left < s.right) chat = { left: r.left - s.left, right: r.right - s.left };
     }
-    return L.workArea({ width: s.width, height: s.height }, { dockTop: dr && dr.top > s.top ? dr.top - s.top : null, chat });
+    // (the Teacher Area across the top: windows open under it; its See all covers the stage and leaves them be)
+    const ta = document.getElementById('hr-area-panel');
+    const tb = ta && !ta.classList.contains('ha-all') && ta.getClientRects().length ? ta.getBoundingClientRect().bottom - s.top : null;
+    return L.workArea({ width: s.width, height: s.height }, { dockTop: dr && dr.top > s.top ? dr.top - s.top : null, chat, areaBottom: tb });
   }
   const placeOf = (w, a = area()) => (w.state === 'normal' ? L.clampRect(w.rect, a) : L.snapRect(w.state, a));
 
@@ -374,6 +377,8 @@ export function hubWindows(ctx) {
   // ---------------------------------------------------------------- the room changes: the stage, the chat, a phone
   addEventListener('resize', reflow);
   if (window.ResizeObserver) new ResizeObserver(() => reflow()).observe(stage);
+  // (the Teacher Area folded or unfolded: the room under it changed)
+  const taEl = document.getElementById('hr-area-panel'); if (taEl && window.ResizeObserver) new ResizeObserver(() => reflow()).observe(taEl);
   let ocSeen = null;
   const watchChat = () => {
     const oc = document.getElementById('oc');
