@@ -320,7 +320,7 @@ test('the "You finished" card: a small star in the line, no focus ring, a compac
   for (const [name, opts] of [['phone', { ...devices['iPhone 13'] }], ['laptop', LAPTOP]]) {
     const { ctx, page, errors } = await open(null, '/library/sw-0001/read?p=12', opts);
     await page.waitForTimeout(300);
-    const m = await page.$eval('#rd-end-h', h => ({ star: h.querySelector('img').getBoundingClientRect().height, h: h.getBoundingClientRect().height,
+    const m = await page.$eval('#rd-end-h', h => ({ star: h.querySelector('img, svg').getBoundingClientRect().height, h: h.getBoundingClientRect().height,
       outline: getComputedStyle(h).outlineStyle, focused: document.activeElement === h, cover: h.parentElement.querySelector(':scope > img').getBoundingClientRect(),
       q1: document.querySelector('.rd-q').getBoundingClientRect().top, vh: innerHeight }));
     assert.ok(m.star < 40, `${name}: the star is icon-sized (${m.star}px)`);

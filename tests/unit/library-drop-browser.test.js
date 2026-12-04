@@ -175,7 +175,8 @@ test('desktop 1280: a shared collection never takes a drop; a pen drags too; Bui
   if (skip) return t.skip(skip);
   empty(reading);
   const { ctx, page, errors, adds, mouse, pen } = await open(DESKTOP);
-  await page.goto(`${base}/build`);
+  // (a teacher's Build is in Teaching tools now: /build?view=library opens its My library, routes/studio.js)
+  await page.goto(`${base}/build?view=library`);
   await page.waitForSelector('#shelf-main .ml-list[data-ml-drag]');
   assert.equal(await page.locator('.shelf-item[data-shelf-key="all"]').count(), 0, 'no All my lessons on Build');
   const shared = `.shelf-item[data-shelf-key="f-${benShared.id}"]`;
