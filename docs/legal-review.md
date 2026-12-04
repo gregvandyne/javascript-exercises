@@ -964,3 +964,25 @@ Questions for the lawyer:
    should the school data agreement list it too?
 3. Generated pictures: who owns them, and does the Gemini API's generated-content policy (including the invisible
    SynthID watermark Google adds) need a line for teachers who print or share the books?
+
+### Cloudflare (R2) as a processor: DPA signed (2026-12-04; owner; LAWYER REVIEW PENDING)
+
+The owner signed Cloudflare's data processing agreement on 4 Dec 2026, for Cloudflare R2 object storage
+(docs/plans/zero-downtime-deploys.md, sections 0 and 9). R2 will hold the files that today sit on the Render disk:
+teachers' pictures and PDFs, Hub board files, Builder uploads, AI voice clips, stories, game screenshots and avatars,
+in a private bucket per environment (no public access, no `r2.dev` address) in western North America, plus an
+object-locked backup bucket kept 30 days.
+
+Not yet true: no file is in R2. Production stays on the disk until `BLOB_BACKEND=r2` is switched on there. Before that
+switch, in the same change:
+- /privacy and /compliance "Who else receives data" name Cloudflare (R2) for stored files, in every locale, and
+  LEGAL_UPDATED / TRUST_UPDATED move to that date;
+- the deletion policy says deleted accounts leave the backups within 30 days.
+
+The Render Postgres databases created the same day add no processor: Render already hosts the service and its data.
+
+Questions for the lawyer:
+
+1. Does the school data agreement (and any signed school DPA) need Cloudflare added as a subprocessor, and with how
+   much notice to schools before student files move?
+2. Is "files kept in the United States (western North America)" the right wording for the privacy page?

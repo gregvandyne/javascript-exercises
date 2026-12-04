@@ -18,6 +18,23 @@ Owner to-dos before the PRs that need them: create the Cloudflare account and R2
 sign Cloudflare's DPA (before any student file goes to R2, PR 1 in production), and approve creating the Render
 Postgres databases (PR 3 staging, PR 6 production).
 
+Done (4 Dec 2026):
+- **Cloudflare's DPA is signed** (the owner; recorded in docs/legal-review.md "Cloudflare (R2) as a processor"). The
+  privacy page and /compliance "Who else receives data" still have to name Cloudflare before `BLOB_BACKEND=r2` is
+  switched on in production (section 9); production is still on the disk.
+- **The Render Postgres databases are approved and created**, both Postgres 17 in Oregon on Basic-256mb, with no
+  outside IP allowed (internal URL only), in the same workspace as the web services:
+
+  | Environment | Name | Id | Disk |
+  | --- | --- | --- | --- |
+  | Staging | `oomba-staging-db` | `dpg-dc951kflk1mc73dqu5ig-a` | 1 GB |
+  | Production | `oomba-prod-db` | `dpg-dc951knlk1mc73dqu6dg-a` | 5 GB (the SQLite file is 191 MB; a disk can grow, never shrink) |
+
+  Nothing connects to them yet: the app reads `DATABASE_URL` only from PR 3 on, and production moves at the cutover
+  (PR 7). Their connection strings are Render secrets, set on the services when those PRs need them, never in
+  `render.yaml` or the repository. Check point-in-time recovery and the backup window on each in the Render dashboard
+  before the cutover (section 9).
+
 ## 1. Why we get 502s (evidence)
 
 - `render.yaml` declares one web service (plan `starter`, `healthCheckPath: /health`) with a 2 GB disk `brb-data` at
