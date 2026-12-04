@@ -89,9 +89,10 @@ function frame(pptx, th, title) {
 /**
  * -> Promise<Buffer | Blob>: the .pptx for one step. step: { title, topic, slides, talk } (services/courses.js);
  * course: { title } or null; picture(slide) -> Promise<{ data: 'image/png;base64,...', w, h } | null>; theme: a theme
- * from deck-theme.js themeFor (the Oomba preset when left out); outputType: 'nodebuffer' (Node) or 'blob' (browser).
+ * from deck-theme.js themeFor (the Oomba preset when left out); outputType: 'nodebuffer' (Node) or 'blob' (browser);
+ * titleSlide: false leaves out the title slide (a diagram from the chat is one slide on its own).
  */
-export async function deckPptx(step, { course = null, picture = async () => null, theme = null, outputType = 'nodebuffer' } = {}) {
+export async function deckPptx(step, { course = null, picture = async () => null, theme = null, outputType = 'nodebuffer', titleSlide = true } = {}) {
   const th = theme || themeFor(null);
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE';
@@ -102,13 +103,15 @@ export async function deckPptx(step, { course = null, picture = async () => null
   const body = { fontFace: th.fonts.body, color: th.text.body };
 
   // The title slide.
-  const first = pptx.addSlide({ masterName: 'DECK' });
-  decorate(pptx, first, th, true);
-  addLogo(first, th, true);
-  if (course && course.title) first.addText(course.title, { x: 1.1, y: 1.6, w: W - 2.2, h: 0.6, fontFace: th.fonts.heading, fontSize: 20, bold: true, color: th.text.kicker, margin: 0 });
-  first.addText(step.title || '', { x: 1.1, y: 2.3, w: W - 2.2, h: 1.9, fontFace: th.fonts.heading, fontSize: 54, bold: true, color: th.text.title, valign: 'top', margin: 0, fit: 'shrink' });
-  if (step.topic && step.topic !== step.title) first.addText(step.topic, { x: 1.1, y: 4.4, w: W - 2.2 - (th.logo ? LOGO_TITLE.w + 0.3 : 0), h: 0.8, fontFace: th.fonts.body, fontSize: 26, color: th.text.muted, margin: 0 });
-  if (step.talk) first.addNotes(step.talk);
+  if (titleSlide) {
+    const first = pptx.addSlide({ masterName: 'DECK' });
+    decorate(pptx, first, th, true);
+    addLogo(first, th, true);
+    if (course && course.title) first.addText(course.title, { x: 1.1, y: 1.6, w: W - 2.2, h: 0.6, fontFace: th.fonts.heading, fontSize: 20, bold: true, color: th.text.kicker, margin: 0 });
+    first.addText(step.title || '', { x: 1.1, y: 2.3, w: W - 2.2, h: 1.9, fontFace: th.fonts.heading, fontSize: 54, bold: true, color: th.text.title, valign: 'top', margin: 0, fit: 'shrink' });
+    if (step.topic && step.topic !== step.title) first.addText(step.topic, { x: 1.1, y: 4.4, w: W - 2.2 - (th.logo ? LOGO_TITLE.w + 0.3 : 0), h: 0.8, fontFace: th.fonts.body, fontSize: 26, color: th.text.muted, margin: 0 });
+    if (step.talk) first.addNotes(step.talk);
+  }
 
   const table = { fontFace: th.fonts.body, color: th.text.cell, border: { type: 'solid', pt: 1, color: th.line }, fill: { color: th.panel } };
   for (const s of step.slides || []) {
@@ -144,7 +147,8 @@ export async function deckPptx(step, { course = null, picture = async () => null
         { x: M, y: top + textH + 0.15, w: colW, fontSize: 18, ...table, margin: 0.08 });
     }
     if (pic) {
-      const box = { x: M + colW + 0.4, y: top, w: W - M - (M + colW + 0.4), h: hAll };
+      // No words at all (a diagram on its own): the picture takes the whole width.
+      const box = runs.length || rows ? { x: M + colW + 0.4, y: top, w: W - M - (M + colW + 0.4), h: hAll } : { x: M, y: top, w: W - 2 * M, h: hAll };
       const at = fitIn(box, pic.w, pic.h);
       slide.addImage({ data: pic.data, ...at, altText: s.alt || (s.visual && s.visual.label) || s.title || '' });
     }

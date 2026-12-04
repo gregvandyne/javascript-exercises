@@ -3,7 +3,8 @@
 // theme (the brand that applies now, with its logo) and where each picture comes from arrive from
 // /api/courses/:slug/:step/deck (routes/decks.js); each picture is drawn on a canvas as a PNG (PowerPoint, Keynote and
 // Google Slides do not all read WebP or SVG); then /js/deck-pptx.js (the same layouts as scripts/deck-pptx.js, built by
-// scripts/build-deck-pptx.js) writes the .pptx, and the browser saves it.
+// scripts/build-deck-pptx.js) writes the .pptx, and the browser saves it. Its helpers (raster, fontStyle, deckLib,
+// saveBlob) also serve the chat's diagram card (public/js/companion-diagram.js).
 import { api, $, t, toast } from '/js/app.js';
 
 const MAX_W = 1800;
@@ -14,7 +15,7 @@ const pngOf = c => ({ data: c.toDataURL('image/png').replace(/^data:/, ''), w: c
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
 /** An image drawn to a canvas, cut to crop (in % of the image, or null), at most MAX_W wide -> PNG. */
-async function raster(src, crop, width) {
+export async function raster(src, crop, width) {
   const img = await loadImage(src);
   const nw = img.naturalWidth, nh = img.naturalHeight;
   const [vx, vy, vw, vh] = crop || [0, 0, 100, 100];
@@ -35,7 +36,7 @@ async function castRow(srcs) {
 }
 let fontCss = null;
 /** The site's font inside a diagram's SVG (an SVG drawn as a picture cannot use the page's fonts). */
-async function fontStyle() {
+export async function fontStyle() {
   if (fontCss === null) {
     try {
       const buf = new Uint8Array(await (await fetch(FONT)).arrayBuffer());
@@ -59,10 +60,20 @@ async function picture(p) {
   return null;
 }
 
+/** The PowerPoint writer (public/js/deck-pptx.js, built by scripts/build-deck-pptx.js), loaded when first needed. */
+export const deckLib = () => import(new URL(`/js/deck-pptx.js${new URL(import.meta.url).search}`, location.href).href);
+/** Save a Blob as a file. */
+export function saveBlob(blob, file) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = file;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+}
+
 /** The whole file: fetch, draw, write. -> { blob, file }. Exported for the browser test. */
 export async function makeDeck(url) {
   const d = await api(url);
-  const lib = await import(new URL(`/js/deck-pptx.js${new URL(import.meta.url).search}`, location.href).href);
+  const lib = await deckLib();
   const pics = new Map();
   for (const [i, s] of d.step.slides.entries()) pics.set(s, await picture(d.pictures[i]));
   const blob = await lib.deckPptx(d.step, { course: d.course, theme: d.theme, picture: async s => pics.get(s) || null, outputType: 'blob' });
@@ -76,10 +87,7 @@ if (btn) btn.addEventListener('click', async () => {
   btn.disabled = true; btn.dataset.busy = '1'; btn.textContent = t('js.deck-download.making');
   try {
     const { blob, file } = await makeDeck(btn.dataset.api);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = file;
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+    saveBlob(blob, file);
     toast(t('js.deck-download.done'));
   } catch (e) {
     toast(e && e.status ? e.message : t('js.deck-download.failed'), { bad: true });
