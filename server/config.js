@@ -186,6 +186,10 @@ const sessionSecret = process.env.SESSION_SECRET || '';
 /** SQLite journal modes that keep data safe after a crash (MEMORY and OFF don't). */
 export const JOURNAL_MODES = ['WAL', 'DELETE', 'TRUNCATE', 'PERSIST'];
 const journalMode = (process.env.BRB_JOURNAL_MODE || 'WAL').toUpperCase();
+/** DB_BACKEND: sqlite (default, production today) or pg (Postgres at DATABASE_URL; zero-downtime plan PR 3). */
+export const DB_BACKENDS = ['sqlite', 'pg'];
+const dbBackend = (process.env.DB_BACKEND || 'sqlite').trim().toLowerCase();
+const databaseUrl = (process.env.DATABASE_URL || '').trim();
 
 const GOOGLE_ID_RE = /^[0-9a-z-]+\.apps\.googleusercontent\.com$/i;
 const googleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
@@ -261,6 +265,10 @@ export const config = {
   env: process.env.NODE_ENV || 'development',
   dataDir: process.env.BRB_DATA_DIR || path.resolve(process.cwd(), 'data'),
   db: process.env.BRB_DB || '', // ':memory:' for tests; default <dataDir>/brb.db
+  // DB_BACKEND=pg runs on Postgres at DATABASE_URL (server/db/pg.js); with BRB_DB=:memory: (the tests) each process
+  // gets a fresh database of its own there (server/db/pg-scratch.js). Never printed: the URL holds a password.
+  dbBackend,
+  databaseUrl,
   sessionSecret,
   // REQUIRE_SESSION_SECRET=1: refuse to start without SESSION_SECRET (instead of falling back to one stored in the DB).
   requireSessionSecret: requireSecret.on,
@@ -298,6 +306,8 @@ export const config = {
     ttsProvider === 'mock' && (process.env.NODE_ENV || 'development') === 'production' && "TTS_PROVIDER=mock is for tests and can't be used in production",
     !/^[A-Za-z0-9._-]{1,60}$/.test(ttsModel) && 'TTS_MODEL must be a model name like gpt-4o-mini-tts, tts-1 or tts-1-hd',
     !JOURNAL_MODES.includes(journalMode) && `BRB_JOURNAL_MODE must be one of ${JOURNAL_MODES.join(', ')}`,
+    !DB_BACKENDS.includes(dbBackend) && `DB_BACKEND must be one of ${DB_BACKENDS.join(', ')}`,
+    dbBackend === 'pg' && !databaseUrl && 'DB_BACKEND=pg needs DATABASE_URL',
     requireSecret.on && sessionSecret && sessionSecret.length < MIN_SECRET_LENGTH
       && `SESSION_SECRET is shorter than ${MIN_SECRET_LENGTH} characters, which REQUIRE_SESSION_SECRET=1 refuses (make one with: openssl rand -hex 32)`,
   ].filter(Boolean),
