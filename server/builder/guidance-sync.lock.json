@@ -1061,7 +1061,7 @@
   "chat-acts-on": {
    "server/routes/game-folders.js": "58756dbdb752f3b0",
    "server/routes/library-suggest.js": "41fcaf3432309c32",
-   "server/routes/library.js": "da7e32dd46e7c866",
+   "server/routes/library.js": "d141b4abbf19e410",
    "server/services/canvas-print.js": "7945dead8bac42a2",
    "server/services/classlive-sets.js": "01d1440b36976271",
    "server/services/figures.js": "2ebbb58a49a2cfbb",
