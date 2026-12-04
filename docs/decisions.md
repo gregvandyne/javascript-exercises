@@ -21852,3 +21852,20 @@ first 13 services moved to the async database API with it, in two batches, each 
   activity cards do. Its words in every language (toolsHome.cards.fractionLab). A HIDDEN_GAMES env list that names it
   would still hide it and its card.
 - Tests: tests/unit/tools-home.test.js (the card, its words in every language).
+
+## Hub: the Teacher Area's cards on the board (4 Dec 2026)
+
+- The owner, seeing the panel across the top of the Hub: "I don't like the placement and look of the teacher area", and
+  where it should live: "Inside the teacher area as cards. It doesn't matter if students can see what is in their
+  teacher area." This supersedes the placement in "Hub: the Teacher Area (4 Dec 2026)" (the plan's decisions 1 and 2).
+- The cards (public/js/hub-area.js, ctx.band) are drawn inside the yellow area on the teacher's board (`.hr-area`),
+  as part of the board: they zoom and pan with it, at 1.5x the board's units so they read at the usual zoom. When there
+  are more than fit, the area scrolls; the teacher can pull its edges to make it bigger. The panel is put back after the
+  board is drawn again (renderWorld calls TA.mount()).
+- The yellow band's label is "Teacher Area" again (not "Front board (the class sees this)"). The class screen and
+  students' desks draw their own board and are unchanged.
+- No separate top panel, no fold and no See all: the rail's Assigned (and ?drawer=assigned, ?area=all) zoom the board to
+  the area. Windows open over the board like anything else (no areaBottom), the cards included.
+- The count reads "3 assigned" once (no second number).
+- Tests: tests/unit/hub-teacher-area-browser.test.js (the cards inside the band, Assigned zooms to them, still there
+  after a reload).

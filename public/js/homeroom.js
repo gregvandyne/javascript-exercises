@@ -307,12 +307,13 @@ function renderWorld() {
   // (homeroom-seats.js frameOf): they may sit anywhere on the board, inside it or around the desks. The teacher pulls
   // its edges and corners to resize it (frameHandles).
   worldEl.innerHTML = `<section class="rm-area teach${AIDE ? '' : ' editable'} hr-area${H.mode !== 'move' && MODES.includes(H.mode) ? ' drawing' : ''}" data-key="t" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px" aria-label="${esc(tm('teacherArea'))}">
-      <header class="rm-label">✦ ${AREA_ON ? esc(th('area.frontBoard')) : `${esc(tm('teacherArea'))} · ${esc(tm('teacherAreaNote'))}`}</header><div class="hr-areabody" style="left:${AREA.x - f.x}px;top:${AREA.y - f.y}px;width:${AREA.w}px;height:${AREA.h}px">${areaInner()}</div>${frameHandles()}</section>
+      <header class="rm-label">✦ ${AREA_ON ? esc(th('area.title')) : `${esc(tm('teacherArea'))} · ${esc(tm('teacherAreaNote'))}`}</header><div class="hr-areabody" style="left:${AREA.x - f.x}px;top:${AREA.y - f.y}px;width:${AREA.w}px;height:${AREA.h}px">${areaInner()}</div>${frameHandles()}</section>
     <div class="hr-tdesk" id="hr-tdesk"${AIDE || AREA_ON ? ' hidden' : ''} role="group" aria-label="${esc(th('my.label'))}" style="left:${td.x}px;top:${td.y}px;width:${td.w}px;height:${td.h}px">${tdeskInner()}</div>
     ${soloStudents().map(deskHtml).join('')}${H.teams.map(teamHtml).join('')}
     ${H.students.length ? '' : AIDE ? `<p class="hr-nostudents" style="left:${f.x}px;top:${td.y + td.h + 46}px;width:${f.w}px">${esc(th('noStudents'))}</p>` : `<p class="hr-nostudents" style="left:${f.x}px;top:${td.y + td.h + 46}px;width:${f.w}px">${esc(th('noStudents'))} <a href="/class/${esc(D.classId)}?tab=students">${esc(th('addStudents'))}</a></p>`}
     <svg class="hr-ink" id="hr-ink" aria-hidden="true" focusable="false"></svg><svg class="hr-ink hr-smarks" id="hr-smarks" aria-hidden="true" focusable="false"></svg>`;
   board.classList.toggle('hr-seating', H.seatsOpen);
+  if (TA) TA.mount();   // (the Teacher Area's cards live in the band: drawn again with it)
   renderInk();
   applyView();
   LV.paint();
@@ -1713,7 +1714,9 @@ function mountArea() {
     takeOff: c => stagedApi({ action: 'remove', id: c.id }),
     takeBack: b => (AS ? AS.takeBack(b) : Promise.resolve()), removeClass: b => (AS ? AS.removeClass(b) : Promise.resolve()),
     activities: () => { if (HUB) HUB.set('lessons', { focus: true }); },
-    onSize: h => stage.style.setProperty('--ha-h', `${h}px`) });
+    // (the cards sit in the board's yellow Teacher Area; See all zooms the board to it)
+    band: () => worldEl.querySelector('.hr-area'),
+    focus: () => { const f = H.frame, s = size(), z = Math.min(Z_MAX, Math.max(0.05, Math.min(s.w / (f.w + 80), s.h / (f.h + 80)))); H.view = { x: s.w / 2 - (f.x + f.w / 2) * z, y: s.h / 2 - (f.y + f.h / 2) * z, z }; applyView(); } });
   // the rail's Assigned: the area's whole list instead of the drawer (and a drawer left open from before is shut)
   $('hr-rail')?.addEventListener('click', e => {
     if (!e.target.closest('[data-hrrail="assigned"]')) return;

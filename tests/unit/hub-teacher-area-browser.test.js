@@ -74,7 +74,7 @@ async function open(c, viewport = { width: 1280, height: 820 }, { touch = false,
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   page.on('dialog', d => { errors.push(`browser dialog: ${d.message()}`); d.dismiss(); });
   await page.goto(`${BASE}/class/${c.id}/hub${query}`);
-  await page.waitForSelector('#hr-area-panel .ha-h');
+  await page.waitForSelector('#hr-area-panel .ha-head');
   return { ctx, page, errors };
 }
 const card = (page, title) => page.locator('#hr-area-panel .ha-card', { hasText: title }).first();
@@ -83,10 +83,10 @@ const noSideways = page => page.evaluate(() => document.documentElement.scrollWi
 test('the empty state, and no My desk on the board', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const { ctx, page, errors } = await open(empty);
-  assert.match(await page.locator('#hr-area-panel .ha-h').innerText(), /Teacher Area/);
   assert.match(await page.locator('#hr-area-panel .ha-empty').innerText(), /Nothing assigned yet/);
   assert.equal(await page.locator('#hr-tdesk').isHidden(), true, 'My desk is not drawn');
-  assert.match(await page.locator('.hr-area .rm-label').innerText(), /Front board \(the class sees this\)/);
+  assert.match(await page.locator('.hr-area .rm-label').innerText(), /Teacher Area/);
+  assert.equal(await page.locator('.hr-area #hr-area-panel').count(), 1, 'the cards are inside the board\'s Teacher Area');
   await page.click('#hr-area-panel [data-haact="activities"]');
   await page.waitForSelector('#hr-panel:not([hidden])');
   await shot(page, 'area-empty-1280');
@@ -131,9 +131,12 @@ test('cards: who, progress, after due, Ready last; a tap opens the preview in a 
   assert.doesNotMatch(src, /lesson=|step=/);
   assert.match(await win.innerText(), /Clock Match/);
   await shot(page, 'area-window-1280');
+  // (windows sit over the board, the Teacher Area's cards too: close it first)
+  await win.locator('[data-hwa="close"]').first().click();
   // a Ready game opens there too
   await card(page, 'Number Hop').locator('.ha-open').click();
   await page.waitForFunction(() => [...document.querySelectorAll('.hw-win iframe')].some(f => /number-hop-hta/.test(f.src) && /hpv=1/.test(f.src)));
+  await page.locator('.hw-win', { hasText: 'Number Hop' }).locator('.hw-bar [data-hwa="close"]').click();
 
   // ⋯ Take back: asks first, then the card is gone (and off the server)
   await card(page, 'Word Ladder').locator('.ha-more').click();
@@ -145,38 +148,30 @@ test('cards: who, progress, after due, Ready last; a tap opens the preview in a 
   await page.waitForFunction(() => ![...document.querySelectorAll('#hr-area-panel .ha-t')].some(x => x.textContent === 'Word Ladder'));
   assert.ok(!HO.boardView(cls).handouts.some(h => h.title === 'Word Ladder'));
 
-  // the rail's Assigned: See all over the board; Esc closes it
+  // the rail's Assigned: the board zooms to the Teacher Area (its cards are on the board)
+  await page.evaluate(() => { const v = document.querySelector('#hr-world'); v.dataset.before = v.style.transform; });
   await page.click('#hr-rail [data-hrrail="assigned"]');
-  await page.waitForSelector('#hr-area-panel.ha-all');
   assert.equal(await page.locator('#hr-dr-assigned').isHidden(), true, 'no drawer');
+  await page.waitForFunction(() => { const v = document.querySelector('#hr-world'); return v.style.transform !== v.dataset.before; });
   await shot(page, 'area-all-1280');
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#hr-area-panel:not(.ha-all)');
-
-  // fold, remembered after a reload
-  await page.click('#hr-area-panel [data-haact="fold"]');
-  assert.equal(await page.locator('#hr-area-panel .ha-cards').isHidden(), true);
-  await page.reload(); await page.waitForSelector('#hr-area-panel .ha-h');
-  assert.equal(await page.locator('#hr-area-panel .ha-cards').isHidden(), true, 'still folded');
-  await page.click('#hr-area-panel [data-haact="fold"]');
-  assert.equal(await page.locator('#hr-area-panel .ha-cards').isVisible(), true);
+  // the cards stay after the board is drawn again (a reload)
+  await page.reload(); await page.waitForSelector('#hr-area-panel .ha-card');
+  assert.ok(await page.locator('.hr-area #hr-area-panel .ha-card').count() >= 3);
   assert.deepEqual(errors, []);
   await ctx.close();
 
-  // ?drawer=assigned (the chat's link) opens See all
+  // ?drawer=assigned (the chat's link): the Hub opens with the cards in view
   const r2 = await open(cls, undefined, { query: '?drawer=assigned' });
-  await r2.page.waitForSelector('#hr-area-panel.ha-all');
+  await r2.page.waitForSelector('#hr-area-panel .ha-card');
   assert.deepEqual(r2.errors, []);
   await r2.ctx.close();
 });
 
-test('a phone at 390: one row that scrolls, no sideways page scroll', { timeout: 120000 }, async t => {
+test('a phone at 390: the cards on the board, no sideways page scroll', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const { ctx, page, errors } = await open(cls, { width: 390, height: 780 }, { touch: true });
   assert.ok(await page.locator('#hr-area-panel .ha-card').count() >= 2);
   assert.ok(await noSideways(page));
-  const panel = await page.locator('#hr-area-panel').boundingBox();
-  assert.ok(panel.width <= 390 && panel.height < 260, `the panel fits (${panel.width}x${panel.height})`);
   await shot(page, 'area-390');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -215,6 +210,7 @@ test('a worksheet card opens the lesson in a window; a tool card opens the tool 
   await pop.close();
   assert.equal(await fr.locator('body.lv-inhr').count(), 1);
   await shot(page, 'area-lesson-window-1280');
+  await win.locator('.hw-bar [data-hwa="close"]').click();
 
   await card(page, 'Base Ten Blocks').locator('.ha-open').click();
   await page.waitForFunction(() => [...document.querySelectorAll('.hw-win iframe')].some(f => /\/manipulatives\?in=hr#base-ten-blocks$/.test(f.getAttribute('src'))));

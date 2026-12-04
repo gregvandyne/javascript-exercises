@@ -2193,4 +2193,12 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
   .ha-line .ha-meta{display:none}
   .ha.ha-all .ha-card{width:100%}
 }
+/* On the board: inside the yellow Teacher Area, part of the board (it zooms with it); the cards wrap in rows */
+.ha.ha-band{position:absolute;top:28px;left:12px;right:12px;bottom:8px;z-index:4;padding:0 4px 4px;gap:6px;background:transparent;border:0;zoom:1.5;overflow-y:auto;overscroll-behavior:contain}
+.ha-band .ha-head{gap:6px}
+.ha-band .ha-n{display:none}
+.ha-band .ha-bandt{font-size:13px;font-weight:700;color:var(--text-2)}
+.ha-band .ha-cards{flex-wrap:wrap;overflow:visible;scroll-snap-type:none;padding:0}
+.ha-band .ha-card{width:250px}
+.ha-band .ha-empty{padding:10px 12px;border:1px dashed var(--line);border-radius:12px;background:var(--card)}
 @media print{.ha{display:none}}
