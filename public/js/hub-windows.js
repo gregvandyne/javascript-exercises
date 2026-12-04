@@ -196,19 +196,27 @@ export function hubWindows(ctx) {
   // ---------------------------------------------------------------- full screen (decision 11)
   const fsApi = () => !!(document.fullscreenEnabled && Element.prototype.requestFullscreen);
   async function fullOn(w) {
-    for (const x of W.values()) if (x !== w && x.full) await fullOff(x);   // (one at a time: another swaps it)
+    for (const x of W.values()) if (x !== w && x.full) await fullOff(x, true);   // (one at a time: another swaps it, the history step kept)
     if (w.minimized) show(w, { focus: false });
     endMode(w, true); menu(w, false);
     if (fsApi()) {
       try { await w.el.requestFullscreen({ navigationUI: 'hide' }); return; } catch { /* refused: the full-window mode */ }
     }
     setFull(w, 'css');
+    // (the full-window mode has no Esc on a phone: the browser's Back, or a swipe back, leaves it too. A step in the
+    // history at the same address, so nothing else in the Hub hears a change; Exit full screen takes it back out)
+    if (!(history.state && history.state.hwfull)) history.pushState({ ...(history.state || {}), hwfull: 1 }, '', location.href);
   }
-  async function fullOff(w) {
+  async function fullOff(w, swap = false) {
     if (!w.full) return;
     if (w.full === 'api' && document.fullscreenElement === w.el) { try { await document.exitFullscreen(); } catch { setFull(w, null); } return; }
     setFull(w, null);
+    if (!swap && history.state && history.state.hwfull && ![...W.values()].some(x => x.full === 'css')) history.back();
   }
+  addEventListener('popstate', () => {
+    if (history.state && history.state.hwfull) return;
+    for (const x of W.values()) if (x.full === 'css') setFull(x, null);
+  });
   function setFull(w, mode) {
     const was = w.full;
     w.full = mode;

@@ -5,8 +5,9 @@
 .tls-title{flex:1 1 320px;min-width:0}
 .tls-title h1{margin:0;font-size:2.4rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}
 .tls-lead{margin:6px 0 0;font-size:1.06rem;color:var(--text-2)}
-.tls-tabs{background:var(--card);border-width:1px;padding:4px}
-.tls-tabs>a{font-size:1rem;padding:0 18px}
+/* (three tabs of one width, evenly spread: the owner, 4 Dec 2026. On a phone they fill the row) */
+.tls-tabs{display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--card);border-width:1px;padding:4px}
+.tls-tabs>a{font-size:1rem;padding:0 18px;justify-content:center;text-align:center}
 
 .tls-make{margin-bottom:20px}
 .tls-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
@@ -50,7 +51,7 @@
 @media (max-width:1100px){.tls-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){
   .tls-title h1{font-size:1.9rem}
-  .tls-tabs{max-width:100%}
+  .tls-tabs{display:grid;width:100%;max-width:100%}
   .tls-grid{grid-template-columns:minmax(0,1fr);gap:14px}
   .tls-build{grid-column:auto;padding:18px;gap:14px}
   .tls-build-plus{width:56px;height:56px}

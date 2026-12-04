@@ -368,6 +368,44 @@ const dataOfFrame = async (page, re) => {
   return f.evaluate(() => JSON.parse(document.getElementById('page-data').textContent));
 };
 
+test('a phone without the Fullscreen API (iPhone Safari): full screen covers the tab bar, Exit full screen is on top, and Back leaves it too', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  // (the owner on an iPhone, 4 Dec 2026: "I can't escape full screen mode on mobile in the hub". The hidden top bar's
+  // blurred backdrop covered the title bar and the tab bar stayed over the window: no way out)
+  const { ctx, page, errors } = await hubFor({ width: 390, height: 844 });
+  await ctx.addInitScript(() => { delete Element.prototype.requestFullscreen; Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }); });
+  await page.reload(); await page.waitForSelector('#hr-stage');
+  await page.waitForFunction(() => !!document.getElementById('hw-layer'));
+  assert.ok(await page.locator('.tabbar').isVisible(), 'the phone has its tab bar');
+  await playSudoku(page);
+  await page.waitForSelector('.hw-win iframe.hr-playframe');
+  const url = page.url();
+  for (const how of ['button', 'back']) {
+    await page.click('.hw-win .hw-acts [data-hwa="full"]');
+    await page.waitForFunction(() => document.body.classList.contains('hw-fullpage'));
+    const r = await page.evaluate(() => {
+      const on = el => { const R = el.getBoundingClientRect(), h = document.elementFromPoint(R.left + R.width / 2, R.top + R.height / 2); return !!h && el.contains(h); };
+      const bars = ['.topbar', '.tabbar', '.cv-bar', '.hr-rail', '.hr-dock'].filter(s => [...document.querySelectorAll(s)].some(el => getComputedStyle(el).display !== 'none'));
+      const fr = document.querySelector('.hw-win iframe').getBoundingClientRect();
+      return { exit: on(document.querySelector('.hw-win .hw-acts [data-hwa="full"]')), bars, frameBottom: Math.round(fr.bottom), vh: innerHeight, frameOnTop: !!document.elementFromPoint(195, innerHeight - 30)?.closest('.hw-win') };
+    });
+    assert.equal(r.exit, true, `${how}: Exit full screen is on top`);
+    assert.deepEqual(r.bars, [], `${how}: the page's bars are out of the way`);
+    assert.equal(r.frameOnTop, true, `${how}: the window, not the tab bar, at the bottom`);
+    await shot(page, `phone-full-${how}`);
+    if (how === 'button') await page.click('.hw-win .hw-acts [data-hwa="full"]');
+    else await page.goBack();
+    await page.waitForFunction(() => !document.body.classList.contains('hw-fullpage') && !document.querySelector('.hw-win').classList.contains('hw-isfull'));
+    assert.ok(await page.locator('.tabbar').isVisible(), `${how}: the tab bar is back`);
+    assert.equal(await page.locator('.hw-win iframe.hr-playframe').count(), 1, `${how}: the window is still open`);
+    assert.equal(page.url(), url, `${how}: still the Hub`);
+  }
+  // Back once more is the browser's own again: full screen left no step behind
+  assert.equal(await page.evaluate(() => !!(history.state && history.state.hwfull)), false);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('a My desk game opens in a window: a preview that never saves, See it as a student; a quiet game keeps the microphone', { timeout: 150000 }, async t => {
   if (skip) return t.skip(skip);
   const { ctx, page, errors } = await hubFor();
