@@ -236,3 +236,27 @@ test('a PDF kept in My library opens at once on a fresh page (pdf.js is ready be
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('a file on the board: tap it and press Delete, and it goes (typing elsewhere never takes it off)', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const { ctx, page, errors } = await pageFor();
+  const before = await page.locator('.hr-bf').count();
+  await dropFile(page, PNG, 'delete me.png', 'image/png');
+  await page.waitForFunction(n => document.querySelectorAll('.hr-bf').length === n + 1, before, { timeout: 15000 });
+  const bf = page.locator('.hr-bf').last();
+  // Delete with nothing chosen does nothing
+  await page.click('#hr-stage', { position: { x: 5, y: 5 } }).catch(() => {});
+  await page.keyboard.press('Delete');
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('.hr-bf').count(), before + 1, 'nothing chosen: still there');
+  // chosen, then Delete: off the board, and the board's own list says so
+  const b = await bf.boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForFunction(() => document.querySelector('.hr-bf.on'));
+  await page.keyboard.press('Delete');
+  await page.waitForFunction(n => document.querySelectorAll('.hr-bf').length === n, before, { timeout: 10000 });
+  await page.reload(); await page.waitForSelector('#hr-stage'); await page.waitForTimeout(500);
+  assert.equal(await page.locator('.hr-bf').count(), before, 'gone after a reload too');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
