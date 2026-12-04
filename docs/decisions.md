@@ -21580,3 +21580,27 @@ word on the lists; no run of 5 digits) let them through.
   person for what they catch), renaming existing junk names (the platform admin can).
 - Builder and Oomba chat guidance: unchanged (nothing the Builder or the chat does changed).
 - Tests: tests/unit/username-rules.test.js.
+
+## Sign-up: bot checks (4 Dec 2026)
+
+Until now the only thing between a script and a new account was the per-address cap (services/ratelimit.js SIGNUP:
+30 accounts an hour, high on purpose because a whole school signs up from one address), and every sign-up API took a
+plain POST. Two checks a person never notices (services/signup-guard.js):
+
+- **A signed form token** on every sign-up form (kids, grown-ups, teachers, Host a game, the school request's "make my
+  account"): a hidden "sg", the time the page was made, signed with the session secret. A sign-up with no token, a
+  forged one, one older than a day, or one sent under 3 seconds after the page was made is refused. Scripts posting
+  straight to the API have none; bots that fill a form at once are too fast. A person whose page sat open for a day
+  is told to reload it.
+- **A honeypot**: a "website" field hidden from people and from Tab (class sr-hp), as the school request form has
+  had from the start. Filled: refused.
+- The old /api/trial/signup (its form is gone) takes the same check, so only a page that had a token reaches it.
+- Each refusal is logged as signup.refused with the check (honeypot, token, fast) and the form, never the address or
+  what was typed: the logs show how many bots there are before anything stronger is chosen.
+- **SIGNUP_GUARD**: on in production unless set to 0 (an emergency switch); off in development, the unit tests and
+  the end-to-end tests unless set to 1 (many post straight to the sign-up APIs, or fill a form in under 3 seconds).
+  tests/unit/signup-guard.test.js turns it on.
+- Not here: Google sign-up (Google's sign-in is the check); a CAPTCHA (Cloudflare Turnstile would be next if the logs
+  show bots getting through, but it is a third party on pages children use: Greg's decision); the junk usernames
+  people type (docs/decisions.md "Usernames: no junk names (4 Dec 2026)").
+- Builder and Oomba chat guidance: unchanged.
