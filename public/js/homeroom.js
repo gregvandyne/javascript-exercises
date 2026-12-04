@@ -1691,6 +1691,20 @@ document.addEventListener('click', e => {
   PL.open(`door:${b.dataset.hrdoor}`);
 }, true);
 
+// A deck's card in My library (docs/decisions.md "Teacher decks (4 Dec 2026)"): with Hub windows, its slideshow opens in
+// one (the page framed: routes/teacher-decks.js hrFrame); without, the link opens the slideshow's page as before.
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-hrdeck]');
+  if (!a || !WIN || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); e.stopPropagation();
+  if (a.closest('.hr-cselecting')) { toast(th('liveNotSelect')); return; }
+  a.closest('.sheet-bg')?.querySelector('.close')?.click();
+  if (HUB && HUB.overlay() && HUB.cur()) HUB.set('', { save: false });
+  const id = a.dataset.hrdeck, title = a.querySelector('.hr-itemt')?.textContent || '';
+  WIN.open({ key: `deck:${id}`, title, iconHtml: iconHtml('🖼️', { size: 20 }), frame: true, size: { w: 960, h: 600 },
+    mount: body => { body.innerHTML = `<iframe class="hr-playframe" src="/decks/${encodeURIComponent(id)}?in=hr" title="${esc(title)}" allow="fullscreen" allowfullscreen></iframe>`; } });
+}, true);
+
 // Several at once from Find lessons (public/js/homeroom-multi.js): one sheet, then each on the desks in the order picked.
 const MS = multiSelect({ api2: path => api2(path), setPick: p => setPick(p), whoLabel: to => whoLabel(to), putLabel, emptyNote, gcField, gcPicked,
   room: () => (H.ho && H.ho.room ? { ...H.ho.room, title: H.ho.room.title || '' } : null),

@@ -21935,3 +21935,37 @@ database's own calls.
   `err(promise, code)` (the photo test would throw before checking), and the two Builder sends of the "two sends at
   once" race test awaited one after the other (they run at once again).
 - No Builder or Oomba chat guidance change.
+
+## Teacher decks (4 Dec 2026)
+
+The owner asked the Oomba chat for "a PowerPoint for multiplying fractions, a step by step guide", and it could only
+make one diagram. Asked "Shouldn't we already be able to build this?", then "Yes build steps 4 and 5" (the plan's 1.3,
+teacher decks, and 1.4, the chat drafting one). This entry is 1.3; the chat's `makeDeck` is its own PR.
+
+- A deck is a title and up to 20 slides, each one of nine fixed layouts (services/deck-layouts.js): Title, Big idea, Two
+  columns, Diagram, Worked example, Your turn, Key words, Summary, Exit check. Nobody draws freely, the teacher or the
+  chat: the layout decides where everything goes and Oomba's code draws it, on the page (views/teacher-decks.js,
+  public/css/teacher-decks.css) and in the PowerPoint file (services/deck-pptx.js, the course decks' writer), in the
+  brand that applies ("Deck themes and brands (4 Dec 2026)"). A diagram slide's picture is a `makeDiagram` diagram.
+- Each field has a limit (the reading load a slide can carry at a size the back of a room can read). The limits are set
+  so a slide full to every limit still fits: tests/unit/teacher-decks-browser.test.js fills every layout to its limits
+  and checks nothing leaves the slide, on a laptop and a phone. As a slide fills, its words go a step smaller, the same
+  step on the page and in the file (densityOf). Over a limit is an error that says what to change, never a silent cut
+  (services/deck-format.js cleanDeck; its English words are for the chat's model).
+- The editor (/decks/:id/edit) saves work in progress as you type, even with problems; each problem is listed above
+  the slides in the page's language and marks the slide's number. Slides down the side (a row on a phone), the chosen
+  slide large, its fields under it with their counts; add, duplicate, move, delete, change a slide's layout (its title
+  and notes come along). A diagram slide has a kind to pick and its numbers to change.
+- The slideshow (/decks/:id): one slide at a time, arrow keys (swapped on a right-to-left page), swipe, Home/End, F for
+  full screen, the slide's number in the address.
+- Download as PowerPoint: the editor's button, the same browser-made file as a course step's (public/js/deck-download.js):
+  one slide per deck slide (a leading Title slide is the file's title slide), real text, notes in the notes.
+- Who: free for every teacher (school staff and the platform admin), like Download as PowerPoint. A deck is its owner's
+  alone: anyone else gets a 404. Nothing here goes to an AI. Deleting the account deletes the decks.
+- Where: a Slides card on Teaching tools (Make slides: /decks/new opens the teacher's blank deck, the same one again
+  until it is used, so clicks never pile up empty decks; a browser prefetch makes nothing); a Slides kind in My library
+  with Open, Edit, Duplicate and Delete; and in the Hub's My library, where a deck opens its slideshow in a Hub window
+  (HUB_WINDOWS; framed with ?in=hr) or its page without windows. Search finds decks by "slides".
+- Words: "slides" for the thing a teacher makes (en: "Slides", "Make slides"); a deck is not an activity and is never
+  assigned. The chat guidance is unchanged by this entry (the chat does not list or change decks yet); 1.4 adds it.
+

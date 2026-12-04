@@ -49,22 +49,23 @@ import { liveOn } from './classlive-sessions.js';
 import { gameHidden, mayListHidden, unlisted } from './game-focus.js';
 import { liveGameOf } from '../live/live-games.js';
 import { TOOLS } from '../../public/js/manip-data.js';
+import * as TD from './teacher-decks.js';
 
 import { filterAsync } from '../db/each.js';
 
 /** The kinds, in the order the filters show them. */
-export const KINDS = ['game', 'activity', 'board', 'worksheet', 'plan', 'book', 'quiz', 'rubric'];
+export const KINDS = ['game', 'activity', 'board', 'worksheet', 'plan', 'book', 'quiz', 'rubric', 'deck'];
 /** The type filters (the chips): All, then one per kind. */
 export const FILTERS = [{ key: 'all', kinds: KINDS }, { key: 'games', kinds: ['game'] }, { key: 'activities', kinds: ['activity'] },
   { key: 'boards', kinds: ['board'] }, { key: 'worksheets', kinds: ['worksheet'] }, { key: 'plans', kinds: ['plan'] },
-  { key: 'books', kinds: ['book'] }, { key: 'quizzes', kinds: ['quiz'] }, { key: 'rubrics', kinds: ['rubric'] }];
+  { key: 'books', kinds: ['book'] }, { key: 'quizzes', kinds: ['quiz'] }, { key: 'rubrics', kinds: ['rubric'] }, { key: 'decks', kinds: ['deck'] }];
 /** A filter key or a kind -> the filter ('all' for anything else). */
 export const filterOf = type => FILTERS.find(f => f.key === type) || FILTERS.find(f => f.kinds.length === 1 && f.kinds[0] === type) || FILTERS[0];
 export const MAX_LIMIT = 200;
 /** The most rows read of one kind when the list is searched (the words are matched here, in any language). */
 const SEARCH_CAP = 500;
 /** An emoji per kind (a Builder game shows its own). */
-export const ICONS = { game: '🎮', activity: '🧩', board: '🧮', worksheet: '📐', test: '📝', plan: '📚', book: '📖', quiz: '📡', rubric: '📏' };
+export const ICONS = { game: '🎮', activity: '🧩', board: '🧮', worksheet: '📐', test: '📝', plan: '📚', book: '📖', quiz: '📡', rubric: '📏', deck: '🖼️' };
 
 /** A grown-up's or a teacher's account has a library (the same people as Build's "All my games" shelf with Find Oomba
  *  games: services/game-shelf.js shelfOn). Students, kids and guests never do. */
@@ -77,7 +78,7 @@ export async function kindsFor(u) {
   return await filterAsync(
     KINDS,
     async k => (k === 'board' ? await M.canHost(u) : k === 'worksheet' ? await Fig.canMake(u) : k === 'book' ? await SB.canMake(u)
-      : k === 'quiz' ? liveOn() && (await liveCanHost(u)) : k === 'plan' || k === 'rubric' ? staff : true)
+      : k === 'quiz' ? liveOn() && (await liveCanHost(u)) : k === 'plan' || k === 'rubric' ? staff : k === 'deck' ? await TD.canMake(u) : true)
   );
 }
 
@@ -300,6 +301,21 @@ const SPECS = {
         readOnly: !mine, owner: mine ? null : r.owner_name || '',
         actions: mine ? { duplicate: { api: `/api/rubrics/${r.id}/copy`, method: 'POST' }, delete: { api: `/api/rubrics/${r.id}/delete`, method: 'POST' } }
           : { duplicate: { api: `/api/rubrics/${r.id}/copy`, method: 'POST' } },
+      });
+    },
+  },
+  // Slide decks (services/teacher-decks.js; docs/decisions.md "Teacher decks (4 Dec 2026)"): open is the slideshow.
+  deck: {
+    can: async u => await TD.canMake(u),
+    async rows(u, { ids, cur, limit }) {
+      return await TD.rowsOf(u, { ids, after: afterSql('deck', cur, 'updated_at', 'id'), limit });
+    },
+    item(u, r, { t }) {
+      const d = json(r.deck, { slides: [] }), n = Array.isArray(d.slides) ? d.slides.length : 0;
+      return base('deck', r, {
+        title: r.title || t('decks.untitled'), subtitle: t('myLibrary.sub.deck', { count: n }),
+        openHref: `/decks/${r.id}`, editHref: `/decks/${r.id}/edit`,
+        actions: { duplicate: { api: `/api/decks/${r.id}/duplicate`, method: 'POST' }, delete: { api: `/api/decks/${r.id}/delete`, method: 'POST' } },
       });
     },
   },

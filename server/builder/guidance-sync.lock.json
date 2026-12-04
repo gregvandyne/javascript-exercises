@@ -1067,10 +1067,10 @@
    "server/services/figures.js": "c4d45afc8c0189d3",
    "server/services/game-folders.js": "a61a4a5453c2f0b8",
    "server/services/game-sets.js": "ebaec4c92a1792d7",
-   "server/services/homeroom-library.js": "c27e060032313382",
+   "server/services/homeroom-library.js": "8c79148609140e91",
    "server/services/library-suggest.js": "1cf5e7f9bab7c6f1",
    "server/services/library.js": "cd198e3ae2c4b8a7",
-   "server/services/my-library.js": "0fb914a7412aaebf",
+   "server/services/my-library.js": "3fd36df2f68fb083",
    "server/services/set-assign.js": "eca5ba18e9ec8969"
   },
   "manipulatives": {

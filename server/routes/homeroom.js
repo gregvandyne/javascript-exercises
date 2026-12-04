@@ -389,7 +389,8 @@ const row = (t, x, k, kindLine = '') => {
   if (x.file) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-opencard" data-hrfile="${x.file.id}" data-kind="${x.file.kind}" data-title="${x.title}">${inner}<span class="hr-ctag">${t('myLibrary.act.open')}</span></button></li>`;
   // a card that opens its own page (My library's saved boards and worksheets). A saved board's tool and id are on it
   // (data-board, data-tool) for a later "Start on my board" beside Open.
-  if (x.href) return html`<li${data}><a class="hr-item hr-ccard hr-opencard" href="${x.href}"${x.kind === 'board' ? raw(` data-board="${esc(x.ref)}" data-tool="${esc(x.tool || '')}"`) : ''}>${inner}<span class="hr-ctag">${t('myLibrary.act.open')}</span></a></li>`;
+  // (a deck: data-hrdeck, its slideshow in a Hub window when the Hub has them: public/js/homeroom.js)
+  if (x.href) return html`<li${data}><a class="hr-item hr-ccard hr-opencard" href="${x.href}"${x.kind === 'board' ? raw(` data-board="${esc(x.ref)}" data-tool="${esc(x.tool || '')}"`) : x.kind === 'deck' ? raw(` data-hrdeck="${esc(x.ref)}"`) : ''}>${inner}<span class="hr-ctag">${t('myLibrary.act.open')}</span></a></li>`;
   return html`<li${data}><button type="button" class="hr-item hr-give hr-ccard" data-hritem="${x.id}" data-icon="${x.icon}"${x.tool && x.kind === 'board' ? raw(` data-tool="${esc(x.tool)}"`) : ''}${x.full ? raw(` data-full="${esc(x.full)}"`) : ''} aria-pressed="false">${inner}${x.mineOnly ? html`<span class="hr-ctag">${t('homeroom.catalog.myDeskOnly')}</span>` : ''}<span class="hr-ccheck" aria-hidden="true"></span></button></li>`;
 };
 /** A row of the panel's own short lists (Reading, Class flow): an item that hands out, or one that is used right away. */

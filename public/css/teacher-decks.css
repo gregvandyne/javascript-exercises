@@ -1,0 +1,114 @@
+/* Teacher decks (server/views/teacher-decks.js, routes/teacher-decks.js; docs/decisions.md "Teacher decks (4 Dec 2026)").
+   A slide is a 16:9 box sized by its container: every length below is in cqw (1% of the slide's width), so the slide
+   looks the same as a thumbnail, in the editor and full screen. The places match the PowerPoint file's
+   (services/deck-pptx.js, 13.333 x 7.5 in: 1 in = 7.5cqw; 1 pt = 0.104cqw). */
+
+/* ---- one slide */
+.tds{container-type:inline-size;position:relative;aspect-ratio:16/9;width:100%;overflow:hidden;background:var(--tds-bg);color:var(--tds-body);
+  font-family:var(--tds-bfont);line-height:1.25;border-radius:6px;box-shadow:0 0 0 1px var(--tds-line)}
+.tds{--z:1}
+.tds-z1{--z:.86}
+.tds-z2{--z:.74}
+.tds-in{position:absolute;inset:3.4cqw 4.5cqw 4.2cqw;display:flex;flex-direction:column;gap:1.6cqw;min-height:0;overflow-wrap:break-word}
+.tds-h{margin:0;font-family:var(--tds-hfont);font-weight:700;font-size:3.5cqw;line-height:1.15;color:var(--tds-title);padding-inline-end:15cqw}
+.tds-ph{color:var(--tds-muted);opacity:.75;font-style:italic;font-weight:400}
+.tds-list{margin:0;padding-inline-start:1.2em;font-size:calc(2.7cqw * var(--z));display:flex;flex-direction:column;gap:.7cqw}
+.tds-list li{padding-inline-start:.2em;min-width:0}
+.tds-list li::marker{color:var(--tds-kicker);font-weight:700}
+.tds-logo{position:absolute;top:3.6cqw;inset-inline-end:4.5cqw;max-width:12.7cqw;max-height:5.6cqw;object-fit:contain}
+.tds-first .tds-logo{top:auto;bottom:5cqw;max-width:22cqw;max-height:9.7cqw}
+
+/* title */
+.tds-titlebox{margin:auto 0;padding-inline-start:4cqw;display:flex;flex-direction:column;gap:2cqw}
+.tds-big{margin:0;font-family:var(--tds-hfont);font-size:5.6cqw;line-height:1.08;font-weight:700;color:var(--tds-title)}
+.tds-sub{margin:0;font-size:2.7cqw;color:var(--tds-muted)}
+/* big idea */
+.tds-idea{margin:auto 0;font-family:var(--tds-hfont);font-size:calc(4.2cqw * var(--z));line-height:1.2;font-weight:700;color:var(--tds-title);max-width:80cqw}
+/* two columns */
+.tds-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3cqw;flex:1;min-height:0}
+.tds-col{background:var(--tds-panel);border:.15cqw solid var(--tds-line);border-radius:1.2cqw;padding:2cqw;color:var(--tds-cell);min-height:0}
+.tds-col .tds-list{font-size:calc(2.4cqw * var(--z))}
+.tds-col .tds-list li::marker{color:var(--tds-cell)}
+.tds-colh{margin:0 0 1.2cqw;font-family:var(--tds-hfont);font-size:calc(2.6cqw * var(--z));color:var(--tds-cell)}
+/* diagram */
+.tds-fig{margin:0;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:1cqw}
+.tds-svg{flex:1;min-height:0;width:100%;display:flex;justify-content:center}
+.tds-svg svg{height:100%;width:auto;max-width:100%;border-radius:1cqw}
+.tds-fig figcaption{font-size:calc(2.3cqw * var(--z));color:var(--tds-muted);text-align:center}
+/* worked example */
+.tds-problem{margin:0;font-size:calc(3cqw * var(--z));font-weight:700;color:var(--tds-kicker)}
+.tds-example .tds-list{font-size:calc(2.5cqw * var(--z))}
+.tds-answer{margin:auto 0 0;align-self:flex-start;font-size:calc(2.6cqw * var(--z));font-weight:700;padding:.8cqw 1.6cqw;border-radius:1cqw;background:var(--tds-soft);color:var(--tds-header)}
+/* your turn */
+.tds-prompt{margin:0;font-size:calc(2.6cqw * var(--z));color:var(--tds-muted)}
+.tds-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4cqw 4cqw;font-size:calc(2.9cqw * var(--z))}
+/* words */
+.tds-wl{margin:0;display:flex;flex-direction:column;border:.15cqw solid var(--tds-line);border-radius:1cqw;overflow:hidden;background:var(--tds-panel)}
+.tds-wl>div{display:grid;grid-template-columns:25cqw 1fr;gap:2cqw;padding:1.1cqw 1.6cqw;align-items:center}
+.tds-wl>div+div{border-top:.15cqw solid var(--tds-line)}
+.tds-wl dt{font-weight:700;font-size:calc(2.6cqw * var(--z));color:var(--tds-word)}
+.tds-wl dd{margin:0;font-size:calc(2.2cqw * var(--z));color:var(--tds-cell)}
+/* exit check */
+.tds-check .tds-list{font-size:calc(2.9cqw * var(--z));gap:1.6cqw}
+
+/* ---- the theme's decoration (as deck-pptx.js decorate) */
+.tds-deco{position:absolute;inset:0;pointer-events:none}
+.tds-d-band .tds-deco{border-bottom:1.35cqw solid var(--tds-accent)}
+.tds-d-band.tds-first .tds-deco{border-inline-start:2.6cqw solid var(--tds-accent2)}
+.tds-d-grid .tds-deco{border-bottom:.6cqw solid var(--tds-accent)}
+.tds-d-grid.tds-first .tds-deco{border-inline-start:1cqw solid var(--tds-accent)}
+.tds-d-frame .tds-deco{inset:.9cqw;border:.3cqw solid var(--tds-line)}
+.tds-d-dots .tds-deco{background:radial-gradient(circle at 3.7cqw calc(100% - 3.1cqw),var(--tds-accent) 1cqw,transparent 1.05cqw),radial-gradient(circle at 6.9cqw calc(100% - 3.1cqw),var(--tds-accent2) 1cqw,transparent 1.05cqw),radial-gradient(circle at 10cqw calc(100% - 3.1cqw),var(--tds-soft) 1cqw,transparent 1.05cqw)}
+.tds-d-rule:not(.tds-first) .tds-deco{inset:10.9cqw 4.5cqw auto;height:.15cqw;background:var(--tds-line)}
+
+/* ---- the slideshow (/decks/:id) */
+body.tdp-page{background:#111}
+.tdp{position:fixed;inset:0;display:flex;flex-direction:column;background:#111;color:#fff;z-index:1}
+.tdp-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px}
+.tdp-frame{width:min(100%,calc((100dvh - 80px) * 16 / 9))}
+.tdp-frame .tds{border-radius:4px;box-shadow:none}
+.tdp-frame .tds[hidden]{display:none}
+.tdp-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#000}
+.tdp-bar .btn{min-height:44px}
+.tdp-count{margin-inline:auto;font-weight:700;font-variant-numeric:tabular-nums}
+.tdp-bar a.btn,.tdp-bar button.btn{background:#222;color:#fff;border-color:#444;box-shadow:none}
+.tdp-bar .tdp-title{font-weight:800;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdp:fullscreen .tdp-bar{opacity:0;transition:opacity .2s}
+.tdp:fullscreen:hover .tdp-bar,.tdp:fullscreen .tdp-bar:focus-within{opacity:1}
+@media (max-width:640px){.tdp-bar .tdp-title,.tdp-bar .tdp-bt{display:none}}
+
+/* ---- the editor (/decks/:id/edit) */
+.tde{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start}
+.tde-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px}
+.tde-head .tde-title{flex:1 1 280px;font-size:1.35rem;font-weight:800}
+.tde-head .tde-save{font-size:.9rem;color:var(--muted);min-width:6em}
+.tde-rail{position:sticky;top:calc(var(--top) + 12px);display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - var(--top) - 24px);overflow:auto;padding:2px}
+.tde-thumbs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.tde-thumb{position:relative;display:flex;gap:6px;align-items:flex-start;padding:4px;border:2px solid transparent;border-radius:10px}
+.tde-thumb[aria-current="true"]{border-color:var(--link);background:var(--accent-soft)}
+.tde-pick{flex:none;width:1.6em;padding:2px 0 0;border:0;background:none;color:var(--text);font-weight:800;font-size:.85rem;text-align:start;cursor:pointer}
+.tde-pick::after{content:"";position:absolute;inset:0;border-radius:8px}
+.tde-pick:focus-visible{outline:none}
+.tde-pick:focus-visible::after{outline:3px solid var(--link);outline-offset:2px}
+.tde-mini{flex:1;min-width:0;pointer-events:none}
+.tde-bad .tde-n{color:var(--bad,#b42318)}
+.tde-bad .tde-n::after{content:" !"}
+.tde-main{display:flex;flex-direction:column;gap:16px;min-width:0}
+.tde-preview{max-width:900px}
+.tde-form{display:grid;gap:12px;max-width:900px}
+.tde-form .field{display:flex;flex-direction:column;gap:4px}
+.tde-form .hint{font-size:.85rem;color:var(--muted)}
+.tde-form textarea{min-height:5.5em}
+.tde-form .tde-count{font-size:.8rem;color:var(--muted);text-align:end}
+.tde-form .tde-count.over{color:var(--bad,#b42318);font-weight:700}
+.tde-tools{display:flex;flex-wrap:wrap;gap:8px}
+.tde-problem{margin:0}
+.tde-words{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px}
+.tde-add{display:flex;flex-wrap:wrap;gap:6px}
+.tde-add .btn{min-height:40px}
+@media (max-width:820px){
+  .tde{grid-template-columns:1fr}
+  .tde-rail{position:static;max-height:none}
+  .tde-thumbs{flex-direction:row;overflow-x:auto;padding-bottom:4px}
+  .tde-thumbs>li{flex:none;width:150px}
+}

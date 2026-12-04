@@ -7520,6 +7520,17 @@
       "page": "{page} / {pages} ページ",
       "cover": "表紙",
       "readLabel": "{name}さんが「{title}」を読んでいます"
+    },
+    "deck-editor": {
+      "goTo": "スライド {n}：{layout}",
+      "hasProblem": "直すところがあります",
+      "upTo": "{max}個まで、それぞれ{each}文字まで。",
+      "editing": "編集中…",
+      "saving": "保存中…",
+      "saved": "保存しました",
+      "notSaved": "保存されていません。接続を確かめてください。",
+      "badJson": "まだ正しくありません。カンマと引用符を確かめてください。",
+      "deleteAsk": "スライド {n} を削除しますか？"
     }
   },
   "favorites": {
@@ -18488,7 +18499,8 @@
       "plans": "授業プラン",
       "books": "本",
       "quizzes": "クイズセット",
-      "rubrics": "ルーブリック"
+      "rubrics": "ルーブリック",
+      "decks": "スライド"
     },
     "changed": "{when}に変更",
     "more": "もっと見る",
@@ -18508,7 +18520,8 @@
       "book": "本",
       "bookCyoa": "本 · 道を選ぶ物語",
       "quiz": "クイズセット · {count, plural, other {#問}}",
-      "rubric": "ルーブリック · {count, plural, other {#項目}}"
+      "rubric": "ルーブリック · {count, plural, other {#項目}}",
+      "deck": "スライド · {count, plural, other {#枚}}"
     },
     "size": {
       "problems": "{count, plural, other {#問}}",
@@ -18569,7 +18582,10 @@
       "rubricsText": "作品の評価に使うルーブリックがここに表示されます。",
       "rubricsGo": "ルーブリックを作る",
       "search": "「{q}」に合うものはありません",
-      "searchText": "ほかのことばで探すか、すべてを表示してください。"
+      "searchText": "ほかのことばで探すか、すべてを表示してください。",
+      "decks": "スライドはまだありません",
+      "decksText": "作ったスライドがここに表示されます。発表したり、PowerPointでダウンロードしたりできます。",
+      "decksGo": "スライドを作る"
     },
     "drop": {
       "added": "{folder} に追加しました",
@@ -18627,6 +18643,11 @@
       "fractionLab": {
         "desc": "見てわかる分数：実験サンプルを同じ数ずつに分け、とうめいシートで分数のかけ算。",
         "go": "分数の活動を作る"
+      },
+      "slides": {
+        "name": "スライド",
+        "desc": "図の入った授業用スライド。発表したり、PowerPointでダウンロードしたりできます。",
+        "go": "スライドを作る"
       }
     },
     "recent": {
@@ -18806,6 +18827,119 @@
       "levelAtLeast": "推定レベル（{scale}）：{level}以上（それより上はまだ試していません）。",
       "levelRange": "推定レベル（{scale}）：{from}から{to}の間。",
       "levelBelow": "推定レベル（{scale}）：{level}未満（それより下はまだ試していません）。"
+    }
+  },
+  "decks": {
+    "untitled": "無題のスライド",
+    "deckTitle": "タイトル",
+    "deckTitlePh": "スライドに名前をつける",
+    "present": "発表する",
+    "downloadPptx": "PowerPointでダウンロード",
+    "slides": "スライド",
+    "addSlide": "スライドを追加",
+    "moveUp": "上へ",
+    "moveDown": "下へ",
+    "duplicateSlide": "スライドを複製",
+    "deleteSlide": "スライドを削除",
+    "slideOf": "スライド {n} / {count}",
+    "prev": "もどる",
+    "next": "次へ",
+    "fullScreen": "全画面",
+    "edit": "編集",
+    "copyWord": "コピー",
+    "deleteAsk": "「{title}」を削除しますか？元に戻せません。",
+    "layout": {
+      "title": "タイトル",
+      "idea": "大事な考え",
+      "two": "2列",
+      "diagram": "図",
+      "example": "例題",
+      "turn": "やってみよう",
+      "words": "キーワード",
+      "summary": "まとめ",
+      "check": "ふりかえり"
+    },
+    "layoutWhat": {
+      "title": "タイトルとその下の1行",
+      "idea": "大きな文字で1文",
+      "two": "2つのリストを横に並べる（前と後など）",
+      "diagram": "数から描く図：分数のテープ、数直線、グラフ",
+      "example": "問題、その手順、答え",
+      "turn": "クラスで取り組む問題",
+      "words": "言葉とその意味",
+      "summary": "覚えておきたい大事な点",
+      "check": "授業の終わりの短い問題"
+    },
+    "field": {
+      "title": "タイトル",
+      "subtitle": "サブタイトル",
+      "text": "大事な考え",
+      "leftHead": "左の見出し",
+      "rightHead": "右の見出し",
+      "left": "左のリスト",
+      "right": "右のリスト",
+      "caption": "キャプション",
+      "problem": "問題",
+      "answer": "答え",
+      "steps": "手順",
+      "prompt": "指示",
+      "items": "問題",
+      "points": "ポイント",
+      "words": "キーワード",
+      "word": "言葉",
+      "means": "意味",
+      "notes": "発表者のメモ",
+      "layout": "レイアウト",
+      "diagram": "図",
+      "diagramKind": "図の種類",
+      "diagramData": "図の数値"
+    },
+    "hint": {
+      "title": "タイトルを追加",
+      "subtitle": "タイトルの下に1行追加",
+      "text": "このスライドの考えを1つ書く",
+      "left": "左のリストを追加",
+      "right": "右のリストを追加",
+      "diagram": "図の種類を選ぶ",
+      "caption": "キャプションを追加",
+      "problem": "問題を書く",
+      "steps": "手順を追加",
+      "items": "問題を追加",
+      "words": "言葉と意味を追加",
+      "points": "ポイントを追加",
+      "oneALine": "1行に1つ。",
+      "diagramData": "ここで数や言葉を変えると、スライドが図を描き直します。",
+      "notes": "あなただけに見えます。PowerPointではスライドの下に出ます。"
+    },
+    "diagram": {
+      "numberline": "数直線",
+      "bars": "テープ図",
+      "fraction": "分数のテープ",
+      "places": "位取り",
+      "array": "アレイ図",
+      "shapes": "図形",
+      "chart": "グラフ",
+      "table": "表",
+      "tally": "正の字の表",
+      "plane": "座標平面",
+      "boxplot": "箱ひげ図",
+      "angles": "角",
+      "righttriangle": "直角三角形",
+      "flow": "フローチャート"
+    },
+    "errors": {
+      "at": "スライド {slide}、{field}：{msg}",
+      "noTitle": "スライドにタイトルをつけてください。",
+      "titleLong": "タイトルが長すぎます。{n}文字までです。",
+      "noSlides": "スライドを1枚以上追加してください。",
+      "tooMany": "スライドは{n}枚までです。2つに分けてください。",
+      "layout": "レイアウトを選んでください。",
+      "missing": "空です。入力するか、別のレイアウトを選んでください。",
+      "tooLong": "スライドに入りきりません。{n}文字までです。",
+      "fewItems": "1つ以上追加してください。",
+      "manyItems": "このスライドには{n}個までです。いくつか次のスライドに移してください。",
+      "notesLong": "発表者のメモは{n}文字までです。",
+      "diagram": "図を描けませんでした。数値を確かめてください。"
     }
   }
 }

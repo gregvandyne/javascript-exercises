@@ -7521,6 +7521,17 @@
       "page": "Bladzijde {page} van {pages}",
       "cover": "De voorkant",
       "readLabel": "{name} leest {title}"
+    },
+    "deck-editor": {
+      "goTo": "Dia {n}: {layout}",
+      "hasProblem": "moet worden verbeterd",
+      "upTo": "Tot {max}, elk tot {each} tekens.",
+      "editing": "Bewerken…",
+      "saving": "Opslaan…",
+      "saved": "Opgeslagen",
+      "notSaved": "Niet opgeslagen. Controleer je verbinding.",
+      "badJson": "Dit is nog niet geldig. Controleer de komma's en aanhalingstekens.",
+      "deleteAsk": "Dia {n} verwijderen?"
     }
   },
   "favorites": {
@@ -18489,7 +18500,8 @@
       "plans": "Lesplannen",
       "books": "Boeken",
       "quizzes": "Quizsets",
-      "rubrics": "Rubrics"
+      "rubrics": "Rubrics",
+      "decks": "Dia's"
     },
     "changed": "Gewijzigd {when}",
     "more": "Meer tonen",
@@ -18509,7 +18521,8 @@
       "book": "Boek",
       "bookCyoa": "Boek · Kies je eigen weg",
       "quiz": "Quizset · {count, plural, one {# vraag} other {# vragen}}",
-      "rubric": "Rubric · {count, plural, one {# criterium} other {# criteria}}"
+      "rubric": "Rubric · {count, plural, one {# criterium} other {# criteria}}",
+      "deck": "Dia's · {count, plural, one {# dia} other {# dia's}}"
     },
     "size": {
       "problems": "{count, plural, one {# som} other {# sommen}}",
@@ -18570,7 +18583,10 @@
       "rubricsText": "Rubrics die je maakt om werk te beoordelen, verschijnen hier.",
       "rubricsGo": "Een rubric maken",
       "search": "Niets past bij ‘{q}’",
-      "searchText": "Probeer andere woorden, of toon Alles."
+      "searchText": "Probeer andere woorden, of toon Alles.",
+      "decks": "Nog geen dia's",
+      "decksText": "Dia's die je maakt, verschijnen hier. Presenteer ze of download ze als PowerPoint.",
+      "decksGo": "Dia's maken"
     },
     "drop": {
       "added": "Toegevoegd aan {folder}",
@@ -18628,6 +18644,11 @@
       "fractionLab": {
         "desc": "Breuken die je ziet: labmonsters in gelijke groepen en doorzichtige vellen om breuken te vermenigvuldigen.",
         "go": "Maak een breukenactiviteit"
+      },
+      "slides": {
+        "name": "Dia's",
+        "desc": "Dia's voor een les, met diagrammen. Presenteer ze of download ze als PowerPoint.",
+        "go": "Dia's maken"
       }
     },
     "recent": {
@@ -18807,6 +18828,119 @@
       "levelAtLeast": "Geschat niveau ({scale}): minstens {level} (hoger nog niet getest).",
       "levelRange": "Geschat niveau ({scale}): tussen {from} en {to}.",
       "levelBelow": "Geschat niveau ({scale}): onder {level} (lager nog niet getest)."
+    }
+  },
+  "decks": {
+    "untitled": "Dia's zonder titel",
+    "deckTitle": "Titel",
+    "deckTitlePh": "Geef deze dia's een naam",
+    "present": "Presenteren",
+    "downloadPptx": "Downloaden als PowerPoint",
+    "slides": "Dia's",
+    "addSlide": "Dia toevoegen",
+    "moveUp": "Omhoog",
+    "moveDown": "Omlaag",
+    "duplicateSlide": "Dia dupliceren",
+    "deleteSlide": "Dia verwijderen",
+    "slideOf": "Dia {n} van {count}",
+    "prev": "Terug",
+    "next": "Volgende",
+    "fullScreen": "Volledig scherm",
+    "edit": "Bewerken",
+    "copyWord": "kopie",
+    "deleteAsk": "\"{title}\" verwijderen? Dit kan niet ongedaan worden gemaakt.",
+    "layout": {
+      "title": "Titel",
+      "idea": "Kernidee",
+      "two": "Twee kolommen",
+      "diagram": "Diagram",
+      "example": "Uitgewerkt voorbeeld",
+      "turn": "Nu jullie",
+      "words": "Kernwoorden",
+      "summary": "Samenvatting",
+      "check": "Exitticket"
+    },
+    "layoutWhat": {
+      "title": "De titel en een regel eronder",
+      "idea": "Eén zin, groot",
+      "two": "Twee lijsten naast elkaar, zoals voor en na",
+      "diagram": "Een tekening op basis van getallen: breukstroken, een getallenlijn, een grafiek",
+      "example": "Een opgave, de stappen en het antwoord",
+      "turn": "Opgaven die de klas zelf probeert",
+      "words": "Woorden en wat ze betekenen",
+      "summary": "De belangrijkste punten om te onthouden",
+      "check": "Een paar vragen voordat de klas weggaat"
+    },
+    "field": {
+      "title": "Titel",
+      "subtitle": "Ondertitel",
+      "text": "Het kernidee",
+      "leftHead": "Kop links",
+      "rightHead": "Kop rechts",
+      "left": "Lijst links",
+      "right": "Lijst rechts",
+      "caption": "Bijschrift",
+      "problem": "Opgave",
+      "answer": "Antwoord",
+      "steps": "Stappen",
+      "prompt": "Instructie",
+      "items": "Vragen",
+      "points": "Punten",
+      "words": "Kernwoorden",
+      "word": "Woord",
+      "means": "Betekenis",
+      "notes": "Notities voor de spreker",
+      "layout": "Indeling",
+      "diagram": "Diagram",
+      "diagramKind": "Soort diagram",
+      "diagramData": "De getallen van het diagram"
+    },
+    "hint": {
+      "title": "Voeg een titel toe",
+      "subtitle": "Voeg een regel onder de titel toe",
+      "text": "Schrijf het ene idee voor deze dia",
+      "left": "Voeg de linkerlijst toe",
+      "right": "Voeg de rechterlijst toe",
+      "diagram": "Kies een soort diagram",
+      "caption": "Voeg een bijschrift toe",
+      "problem": "Schrijf de opgave",
+      "steps": "Voeg de stappen toe",
+      "items": "Voeg de vragen toe",
+      "words": "Voeg woorden en hun betekenis toe",
+      "points": "Voeg de punten toe",
+      "oneALine": "Eén per regel.",
+      "diagramData": "Verander hier de getallen en woorden; de dia tekent het diagram opnieuw.",
+      "notes": "Alleen jij ziet ze, onder de dia in PowerPoint."
+    },
+    "diagram": {
+      "numberline": "Getallenlijn",
+      "bars": "Strookmodel",
+      "fraction": "Breukstroken",
+      "places": "Plaatswaarde",
+      "array": "Rooster",
+      "shapes": "Vormen",
+      "chart": "Grafiek",
+      "table": "Tabel",
+      "tally": "Turftabel",
+      "plane": "Assenstelsel",
+      "boxplot": "Boxplot",
+      "angles": "Hoeken",
+      "righttriangle": "Rechthoekige driehoek",
+      "flow": "Stroomdiagram"
+    },
+    "errors": {
+      "at": "Dia {slide}, {field}: {msg}",
+      "noTitle": "Geef deze dia's een titel.",
+      "titleLong": "De titel is te lang: hoogstens {n} tekens.",
+      "noSlides": "Voeg minstens één dia toe.",
+      "tooMany": "Hoogstens {n} dia's: verdeel ze over twee sets.",
+      "layout": "Kies een indeling.",
+      "missing": "Dit is leeg. Vul het in of kies een andere indeling.",
+      "tooLong": "Te lang voor de dia: hoogstens {n} tekens.",
+      "fewItems": "Voeg er minstens één toe.",
+      "manyItems": "Er passen hoogstens {n} op deze dia. Zet er een paar op de volgende dia.",
+      "notesLong": "Notities voor de spreker zijn hoogstens {n} tekens.",
+      "diagram": "Het diagram kon niet worden getekend. Controleer de getallen."
     }
   }
 }
