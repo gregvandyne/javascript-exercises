@@ -21,9 +21,6 @@ if (process.env.PUBLIC_GAMES === undefined) process.env.PUBLIC_GAMES = '1';
 // Homeroom's first-run guide and the student's intro card (HOMEROOM_ONBOARDING; config.homeroomOnboarding) would sit over
 // the board and the desk in the older browser tests: off here unless a test turns it on (homeroom-onboarding tests).
 if (process.env.HOMEROOM_ONBOARDING === undefined) process.env.HOMEROOM_ONBOARDING = '0';
-// The sign-up forms' bot checks (SIGNUP_GUARD; services/signup-guard.js) would refuse the many tests that post straight to
-// a sign-up API: off here unless a test turns them on (tests/unit/signup-guard.test.js).
-if (process.env.SIGNUP_GUARD === undefined) process.env.SIGNUP_GUARD = '0';
 // Billing off unless a test turns it on against the fake Stripe: exported STRIPE_* settings never reach a test.
 for (const k of Object.keys(NO_STRIPE_ENV)) delete process.env[k];
 // Email off unless a test turns it on with a fake Resend (services/email.js _hooks): exported keys never reach a test.

@@ -1,7 +1,7 @@
 // Sign-up bot checks (services/signup-guard.js; docs/decisions.md "Sign-up: bot checks (4 Dec 2026)"): every sign-up
 // form carries a signed token and a honeypot; a sign-up with no token, a forged or stale one, one sent too fast after
 // the page was made, or the honeypot filled is refused with "reload the page" and logged; a person who waits a few
-// seconds signs up as before. On here (the other unit tests run with SIGNUP_GUARD=0).
+// seconds signs up as before. Turned on here (SIGNUP_GUARD=1): it is on by default only in production.
 process.env.SIGNUP_GUARD = '1';
 import './_setup.js';
 import test from 'node:test';

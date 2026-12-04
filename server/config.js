@@ -105,7 +105,8 @@ const requireSecret = parseFlag(process.env.REQUIRE_SESSION_SECRET, 'REQUIRE_SES
 const maintenance = parseFlag(process.env.MAINTENANCE_MODE, 'MAINTENANCE_MODE');
 const billingPublic = parseFlag(process.env.BILLING_PUBLIC, 'BILLING_PUBLIC');
 const parentMade = parseFlag(process.env.PARENT_MADE_CHILDREN, 'PARENT_MADE_CHILDREN');
-const signupGuard = parseFlag(process.env.SIGNUP_GUARD, 'SIGNUP_GUARD', true);
+// On in production unless SIGNUP_GUARD=0; off elsewhere (development, the tests) unless SIGNUP_GUARD=1.
+const signupGuard = parseFlag(process.env.SIGNUP_GUARD, 'SIGNUP_GUARD', (process.env.NODE_ENV || 'development') === 'production');
 /** Account kinds STORY_PICTURE_BOOKS may name (docs/story-builder.md "Picture books"). 'parent' is the family grown-up
  *  account (users.account_type 'grownup'); kids and students are never on the list. */
 export const PICTURE_BOOK_KINDS = ['teacher', 'parent'];
@@ -577,7 +578,7 @@ export const config = {
   // the owner's sign-off on docs/legal-review.md item 30 (start-up warns while it is on in production).
   parentMadeChildren: parentMade.on,
   // The sign-up forms' bot checks (services/signup-guard.js; docs/decisions.md "Sign-up: bot checks (4 Dec 2026)"):
-  // on unless SIGNUP_GUARD=0.
+  // on in production unless SIGNUP_GUARD=0, elsewhere only with SIGNUP_GUARD=1.
   signupGuard: signupGuard.on,
   billingPreviewToken: (process.env.BILLING_PREVIEW_TOKEN || '').length >= 24 ? process.env.BILLING_PREVIEW_TOKEN : '',
   familyMaxChildren: Math.max(1, num(process.env.FAMILY_MAX_CHILDREN, 4)),

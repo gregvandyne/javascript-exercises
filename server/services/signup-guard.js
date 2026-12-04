@@ -8,8 +8,8 @@
 //     since it began). A bot that fills every field fills it too.
 // Every refusal is logged (signup.refused, with which check and which form, never the address or what was typed), so
 // how many bots there are can be read from the logs. The per-address caps (services/ratelimit.js SIGNUP) stay as they
-// were. SIGNUP_GUARD=0 turns the checks off (the unit tests do, unless a test turns them on). Google sign-up is not
-// here: Google's own sign-in is the check.
+// were. On in production unless SIGNUP_GUARD=0 (an emergency switch); off in development and the tests unless
+// SIGNUP_GUARD=1 (tests/unit/signup-guard.test.js). Google sign-up is not here: Google's own sign-in is the check.
 import { html } from '../views/html.js';
 import { config } from '../config.js';
 import { sign } from '../auth.js';

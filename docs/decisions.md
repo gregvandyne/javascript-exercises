@@ -21550,8 +21550,9 @@ plain POST. Two checks a person never notices (services/signup-guard.js):
 - The old /api/trial/signup (its form is gone) takes the same check, so only a page that had a token reaches it.
 - Each refusal is logged as signup.refused with the check (honeypot, token, fast) and the form, never the address or
   what was typed: the logs show how many bots there are before anything stronger is chosen.
-- **SIGNUP_GUARD** (on unless set to 0) turns both off in an emergency. The unit tests run with it off (many post
-  straight to the sign-up APIs); tests/unit/signup-guard.test.js turns it on.
+- **SIGNUP_GUARD**: on in production unless set to 0 (an emergency switch); off in development, the unit tests and
+  the end-to-end tests unless set to 1 (many post straight to the sign-up APIs, or fill a form in under 3 seconds).
+  tests/unit/signup-guard.test.js turns it on.
 - Not here: Google sign-up (Google's sign-in is the check); a CAPTCHA (Cloudflare Turnstile would be next if the logs
   show bots getting through, but it is a third party on pages children use: Greg's decision); the junk usernames
   people type (docs/decisions.md "Usernames: no junk names (4 Dec 2026)").
