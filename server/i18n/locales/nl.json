@@ -7161,7 +7161,9 @@
       "label": "Je bestand",
       "dropHere": "Loslaten om het hier te openen",
       "dropKinds": "PDF's, afbeeldingen en Word-bestanden. Sla PowerPoint of Keynote eerst op als PDF.",
+      "dropKindsSlides": "PDF's, PowerPoint-dia's, afbeeldingen en Word-bestanden. Sla Keynote eerst op als PDF.",
       "opening": "{name} wordt geopend…",
+      "converting": "{name} wordt omgezet in pagina's…",
       "failed": "Dat bestand ging niet open. Probeer het opnieuw.",
       "tooBig": "Dat bestand is te groot. Bestanden mogen tot 10 MB zijn.",
       "loading": "Laden…",
@@ -18136,10 +18138,13 @@
         "tooMany": "Mijn bibliotheek is vol. Verwijder een bestand dat je niet meer nodig hebt en probeer het opnieuw.",
         "keynote": "Sla het in Keynote op als PDF (Archief → Exporteer naar → PDF) en sleep het daarna hierheen. Elke dia blijft er hetzelfde uitzien.",
         "odf": "Sla het eerst op als PDF (in LibreOffice: Bestand → Exporteren als PDF) en sleep het daarna hierheen.",
+        "busy": "Er worden nu andere dia's geopend. Probeer het over een minuut opnieuw.",
+        "convert": "Dat bestand opent hier niet. Sla het op als PDF (Bestand, Opslaan als, PDF) en sleep de PDF hierheen.",
         "boardFull": "Er staan al zoveel bestanden op het bord als erop passen. Haal er eerst een af."
       },
       "upload": "Uploaden vanaf je computer",
       "uploadHint": "Of sleep een bestand naar de Hub: PDF's, afbeeldingen en Word-bestanden openen hier.",
+      "uploadHintSlides": "Of sleep een bestand naar de Hub: PDF's, PowerPoint-dia's, afbeeldingen en Word-bestanden openen hier.",
       "kind": {
         "pdf": "PDF",
         "image": "Afbeelding",

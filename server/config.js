@@ -314,6 +314,9 @@ export const config = {
   builderModel: process.env.BUILDER_MODEL || 'claude-sonnet-5-5',
   builderProModel: process.env.BUILDER_PRO_MODEL || 'claude-opus-5-5',
   builderDailyTurns: num(process.env.BUILDER_DAILY_TURNS, 60),
+  // Hub: PowerPoint slides open (services/office-pdf.js): a dropped deck becomes a PDF here with LibreOffice. On when
+  // LibreOffice is installed (the Docker image has it); SLIDES_TO_PDF=0 turns it off (the Hub then asks for a PDF).
+  slidesToPdf: parseFlag(process.env.SLIDES_TO_PDF, 'SLIDES_TO_PDF', true).on,
   // Story Builder (docs/story-builder.md): STORY_BUILDER=1 opens /stories (off by default: it needs a story worker,
   // scripts/story-worker.js, running beside the site). STORY_DAILY_LIMIT: new stories a day per kid account (grown-ups
   // and staff get twice as many); STORY_QUEUE_MAX: stories waiting site-wide before new ones are turned away.

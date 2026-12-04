@@ -1743,7 +1743,7 @@ function start() {
       focus: r => { const s = size(), z = Math.min(Z_MAX, Math.max(0.05, Math.min(s.w / (r.w + 80), s.h / (r.h + 80)))); H.view = { x: s.w / 2 - (r.x + r.w / 2) * z, y: s.h / 2 - (r.y + r.h / 2) * z, z }; applyView(); },
       // (HUB_WINDOWS: in a Hub window instead, public/js/homeroom-files.js fileWindow)
       openBig: (f, page) => (WIN ? fileWindow(WIN, { classId: D.classId, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })) }, f, page) : HFI && HFI.open(f, page)) });
-    HFI = hubFiles({ stage: $('hr-stage'), root: $('homeroom'), classId: D.classId, present: D.present && D.present.file && !BF.has(D.present.file) ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })),
+    HFI = hubFiles({ stage: $('hr-stage'), root: $('homeroom'), classId: D.classId, slides: !!D.slides, present: D.present && D.present.file && !BF.has(D.present.file) ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })),
       place: (f, at) => BF.place(f, at), onRemoved: fid => BF.dropFile(fid) });
   }
   // the Assigned drawer (public/js/homeroom-assigned.js): what students have now, with Take back; its count on the rail
