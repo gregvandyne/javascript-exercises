@@ -18625,6 +18625,10 @@
         "name": "Fluência de leitura",
         "desc": "Um aluno lê um texto em voz alta. Receba palavras corretas por minuto, precisão e um nível de leitura estimado.",
         "go": "Fazer uma leitura"
+      },
+      "fractionLab": {
+        "desc": "Frações que dá para ver: amostras de laboratório em grupos iguais e lâminas para multiplicar frações.",
+        "go": "Criar uma atividade de frações"
       }
     },
     "recent": {
