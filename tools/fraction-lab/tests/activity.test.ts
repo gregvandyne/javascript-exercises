@@ -74,15 +74,15 @@ describe('making problems from the settings', () => {
 
 describe('items', () => {
   it('uses one item for every problem, or each in turn for Mixed', () => {
-    expect([0, 1, 7].map((i) => itemFor('pizza', i))).toEqual(['pizza', 'pizza', 'pizza'])
+    expect([0, 1, 7].map((i) => itemFor('scope', i))).toEqual(['scope', 'scope', 'scope'])
     expect([0, 1, 2, 3, 4, 5, 6].map((i) => itemFor('mixed', i))).toEqual([
-      'donut',
-      'pizza',
-      'cookie',
-      'cake',
-      'watermelon',
-      'cheese',
-      'donut',
+      'petri',
+      'scope',
+      'colony',
+      'crystal',
+      'beaker',
+      'seeds',
+      'petri',
     ])
   })
 })
@@ -123,13 +123,21 @@ describe('the stored form', () => {
 
 describe('the question set item', () => {
   it('round-trips through toItem, without the title', () => {
-    const a = activity({ title: 'Quarters', item: 'cheese' })
+    const a = activity({ title: 'Quarters', item: 'seeds' })
     const item = toItem(a)
     expect('n' in item).toBe(false)
     const back = fromItem(JSON.parse(JSON.stringify(item)))
     expect(back?.problems).toEqual(a.problems)
     expect(back?.title).toBe('')
-    expect(back?.kind === 'fractionOfWhole' && back.item).toBe('cheese')
+    expect(back?.kind === 'fractionOfWhole' && back.item).toBe('seeds')
+  })
+
+  it('opens a set saved with a food as the lab sample that replaced it', () => {
+    const back = fromItem({ p: [[1, 4, 20]], i: 'pizza' })
+    expect(back?.kind === 'fractionOfWhole' && back.item).toBe('scope')
+    const plain = fromItem({ p: [[1, 4, 20]] })
+    expect(plain?.kind === 'fractionOfWhole' && plain.item).toBe('petri')
+    expect(toItem(plain!).i).toBe(undefined)
   })
 
   it('carries the settings only with Randomize per student', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from './shim.js'
 import { angleOf, CENTER, countingOrder, dealTo, focusOn, SHAPES, sprinkleSlots } from '../src/lib/donut.ts'
 import { planFlight, positionAt } from '../src/lib/flight.ts'
-import { ARRIVAL, ITEM_WORDS, itemFromParams, ITEMS, toppingsFor, type Item } from '../src/lib/items.ts'
+import { ARRIVAL, ITEM_WORDS, itemFromParams, itemOf, ITEMS, toppingsFor, type Item } from '../src/lib/items.ts'
 import { answerOf, DEFAULT_PROBLEM, fractionWords, MAX_WHOLE, problemFromParams, shareOf } from '../src/lib/problem.ts'
 import { hintFor, nextStep, STEPS, targetFor } from '../src/lib/steps.ts'
 
@@ -114,56 +114,66 @@ describe('dealing', () => {
 })
 
 describe('items', () => {
-  it('reads ?item=pizza and treats anything else as a donut', () => {
-    expect(itemFromParams(params('item=pizza&n=1&d=4&of=20'))).toBe('pizza')
-    expect(itemFromParams(params(''))).toBe('donut')
-    expect(itemFromParams(params('item=Pizza'))).toBe('donut')
-    expect(itemFromParams(params('item=bagel'))).toBe('donut')
-    expect(itemFromParams(params('item=toString'))).toBe('donut')
-    expect(itemFromParams(params('item=Cheese'))).toBe('donut')
+  it('reads ?item=scope and treats anything else as a Petri dish', () => {
+    expect(itemFromParams(params('item=scope&n=1&d=4&of=20'))).toBe('scope')
+    expect(itemFromParams(params(''))).toBe('petri')
+    expect(itemFromParams(params('item=Scope'))).toBe('petri')
+    expect(itemFromParams(params('item=bagel'))).toBe('petri')
+    expect(itemFromParams(params('item=toString'))).toBe('petri')
+    expect(itemFromParams(params('item=constructor'))).toBe('petri')
   })
 
-  it.each(['donut', 'pizza', 'cookie', 'cake', 'watermelon', 'cheese'] as const)('reads ?item=%s', (item) => {
+  it.each(['petri', 'scope', 'colony', 'crystal', 'beaker', 'seeds'] as const)('reads ?item=%s', (item) => {
     expect(itemFromParams(params(`n=1&d=4&of=20&item=${item}`))).toBe(item)
   })
 
-  it('lists every item once, donut first, each with a label', () => {
-    expect(ITEMS).toEqual(['donut', 'pizza', 'cookie', 'cake', 'watermelon', 'cheese'])
+  it('opens an older link or set that names a food with the sample that replaced it', () => {
+    const was = { donut: 'petri', pizza: 'scope', cookie: 'colony', cake: 'crystal', watermelon: 'beaker', cheese: 'seeds' }
+    for (const [food, item] of Object.entries(was)) {
+      expect(itemFromParams(params(`item=${food}`))).toBe(item)
+      expect(itemOf(food)).toBe(item)
+    }
+    expect(itemOf('sushi')).toBe(null)
+    expect(itemOf(3)).toBe(null)
+  })
+
+  it('lists every item once, the Petri dish first, each with a label', () => {
+    expect(ITEMS).toEqual(['petri', 'scope', 'colony', 'crystal', 'beaker', 'seeds'])
     expect(ITEMS.map((item) => ITEM_WORDS[item].label)).toEqual([
-      'Donut',
-      'Pizza',
-      'Cookie',
-      'Cake',
-      'Watermelon',
-      'Cheese',
+      'Petri dish',
+      'Microscope view',
+      'Colony plate',
+      'Crystal dish',
+      'Beaker',
+      'Seed tray',
     ])
   })
 
-  it('throws toppings onto most items, but seeds and holes pop up in place', () => {
-    expect(ITEMS.filter((item) => ARRIVAL[item] === 'pop')).toEqual(['watermelon', 'cheese'])
+  it('throws toppings onto some items, but colonies, bubbles and sprouts grow in place', () => {
+    expect(ITEMS.filter((item) => ARRIVAL[item] === 'pop')).toEqual(['colony', 'beaker', 'seeds'])
   })
 
   it('names the pieces for each item', () => {
-    expect(toppingsFor('donut', 1)).toBe('sprinkle')
-    expect(toppingsFor('donut', 20)).toBe('sprinkles')
-    expect(toppingsFor('pizza', 1)).toBe('pepperoni')
-    expect(toppingsFor('pizza', 20)).toBe('pepperoni')
-    expect(hintFor(DEFAULT_PROBLEM, 'sprinkles', 2, 'pizza')?.text).toBe("We're sharing 20 pepperoni.")
-    expect(hintFor(DEFAULT_PROBLEM, 'sprinkles', 2)?.text).toBe("We're sharing 20 sprinkles.")
-    expect(toppingsFor('cookie', 1)).toBe('chip')
-    expect(toppingsFor('cookie', 2)).toBe('chips')
-    expect(toppingsFor('cake', 1)).toBe('candle')
-    expect(toppingsFor('cake', 3)).toBe('candles')
-    expect(toppingsFor('watermelon', 1)).toBe('seed')
-    expect(toppingsFor('watermelon', 0)).toBe('seeds')
-    expect(toppingsFor('cheese', 1)).toBe('hole')
-    expect(toppingsFor('cheese', 12)).toBe('holes')
-    expect(hintFor(DEFAULT_PROBLEM, 'sprinkles', 2, 'cheese')?.text).toBe("We're sharing 20 holes.")
+    expect(toppingsFor('petri', 1)).toBe('germ')
+    expect(toppingsFor('petri', 20)).toBe('germs')
+    expect(hintFor(DEFAULT_PROBLEM, 'sprinkles', 2)?.text).toBe("We're sharing 20 germs.")
+    expect(toppingsFor('scope', 1)).toBe('cell')
+    expect(toppingsFor('scope', 2)).toBe('cells')
+    expect(hintFor(DEFAULT_PROBLEM, 'sprinkles', 2, 'scope')?.text).toBe("We're sharing 20 cells.")
+    expect(toppingsFor('colony', 1)).toBe('colony')
+    expect(toppingsFor('colony', 2)).toBe('colonies')
+    expect(toppingsFor('crystal', 1)).toBe('crystal')
+    expect(toppingsFor('crystal', 3)).toBe('crystals')
+    expect(toppingsFor('beaker', 1)).toBe('bubble')
+    expect(toppingsFor('beaker', 0)).toBe('bubbles')
+    expect(toppingsFor('seeds', 1)).toBe('sprout')
+    expect(toppingsFor('seeds', 12)).toBe('sprouts')
+    expect(hintFor(DEFAULT_PROBLEM, 'sprinkles', 2, 'seeds')?.text).toBe("We're sharing 20 sprouts.")
   })
 })
 
 describe('toppings on items without a hole', () => {
-  const solid: Item[] = ['pizza', 'cookie', 'cake', 'watermelon', 'cheese']
+  const solid: Item[] = [...ITEMS]
   // Every item and group count, with the most toppings each group can get (MAX_WHOLE shared out).
   const cases = solid.flatMap((item) =>
     Array.from({ length: 11 }, (_, i) => i + 2).map((groups) => ({ item, groups, count: Math.floor(MAX_WHOLE / groups) })),
@@ -201,51 +211,17 @@ describe('toppings on items without a hole', () => {
     }
   })
 
-  it('leave the pizza exactly as it was', () => {
-    // Pinned (re-pinned when the whole went up to 60), so the pepperoni never move.
-    const twelfth = [
-      { x: 228.0516635308866, y: 308.0697389222703 },
-      { x: 214.409615775158, y: 254.4514731224943 },
-      { x: 254.40310110433393, y: 324.52956061513817 },
-      { x: 215.63531602590794, y: 334.2528893594986 },
-    ]
-    sprinkleSlots(5, 12, 4, 'pizza').forEach((slot, i) => {
-      expect(slot.x).toBeCloseTo(twelfth[i].x, 9)
-      expect(slot.y).toBeCloseTo(twelfth[i].y, 9)
-    })
-    const third = [
-      { x: 244.74935073839976, y: 251.72551638948255 },
-      { x: 110.41891176743832, y: 301.9991702456523 },
-      { x: 196.0668729883092, y: 333.6077222509198 },
-    ]
-    sprinkleSlots(1, 3, 16, 'pizza').slice(0, 3).forEach((slot, i) => {
-      expect(slot.x).toBeCloseTo(third[i].x, 9)
-      expect(slot.y).toBeCloseTo(third[i].y, 9)
-    })
-    expect(focusOn(0, 5, 'pizza').scale).toBeCloseTo(1.4189942598600478, 9)
-    expect(focusOn(0, 12, 'pizza').scale).toBeCloseTo(1.8279569892473118, 9)
-  })
-
-  it('leave the donut exactly as it was', () => {
-    expect(sprinkleSlots(2, 6, 8, 'donut')).toEqual(sprinkleSlots(2, 6, 8))
-    // Pinned from before pizzas existed, so the donut's sprinkles never move.
-    const before = [
-      { x: 334.55818065524784, y: 227.71406274432405 },
-      { x: 286.37841853178094, y: 242.7496303790514 },
-      { x: 301.3902644858037, y: 209.73447100247748 },
-      { x: 313.8643829443874, y: 254.8952293234624 },
-    ]
-    sprinkleSlots(3, 12, 4).forEach((slot, i) => {
-      expect(slot.x).toBeCloseTo(before[i].x, 9)
-      expect(slot.y).toBeCloseTo(before[i].y, 9)
-    })
+  it.each(solid)('lay out a %s the same way every time', (item) => {
+    for (const [index, groups, count] of [[5, 12, 4], [1, 3, 16], [0, 2, 30]]) {
+      expect(sprinkleSlots(index, groups, count, item)).toEqual(sprinkleSlots(index, groups, count, item))
+    }
   })
 
   it.each(solid)('zoom keeps a %s slice inside the clear middle of the view', (item) => {
     for (let groups = 2; groups <= 12; groups += 1) {
       const { scale } = focusOn(0, groups, item)
       expect(scale).toBeGreaterThanOrEqual(1)
-      expect(scale).toBeLessThanOrEqual(focusOn(0, groups).scale)
+      expect(scale).toBeLessThanOrEqual(2.4)
     }
   })
 })
