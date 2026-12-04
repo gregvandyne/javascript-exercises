@@ -59,7 +59,12 @@
       "many": "De Bouwer heeft nieuws over een paar van je activiteiten. <a href=\"{href}\">Bekijk Mijn activiteiten</a>",
       "manyForTeachers": "De Bouwer heeft nieuws over een paar van je activiteiten. <a href=\"{href}\">Bekijk Mijn bibliotheek</a>"
     },
-    "shortPasswordGrownup": "Het wachtwoord is korter dan {min} tekens. <a href=\"{href}\">Kies een langer wachtwoord</a>."
+    "shortPasswordGrownup": "Het wachtwoord is korter dan {min} tekens. <a href=\"{href}\">Kies een langer wachtwoord</a>.",
+    "updating": {
+      "bar": "Oomba wordt bijgewerkt. Zo terug…",
+      "title": "Oomba wordt bijgewerkt",
+      "text": "Dit duurt meestal ongeveer een minuut. Deze pagina laadt vanzelf opnieuw."
+    }
   },
   "nav": {
     "stories": "Verhalen",
@@ -1146,7 +1151,7 @@
         "p2": "We houden een kort intern overzicht bij van sommige handelingen, zoals een wijziging in de ondersteuning van een leerling, om accounts te beveiligen en vragen over wijzigingen te beantwoorden. Het herkent accounts aan een intern nummer, nooit aan een naam, en legt nooit vast wat er in een schrift staat.",
         "s2": "Live les en schermen van leerlingen",
         "p3": "Terwijl een klas live is, toont het bord van de leerkracht van elke leerling de status (zoals Aan het werk, Zit vast of Klaar), de aanwijzer en wat de leerling op de tafel open heeft: een klein plaatje die een activiteit om de paar seconden van zichzelf maakt, het bord van een rekenhulpmiddel, een oefenvraag en wat de leerling typte, de pagina van een boek of het kladblok. \"Typt\" betekent alleen dat er in de laatste 10 seconden een toets of het scherm is aangeraakt. We leggen nooit toetsaanslagen vast.",
-        "p4": "Schermen zijn alleen te zien terwijl een klas live is, en alleen van leerlingen in het lokaal of leerlingen die ja hebben gezegd. Een leerling is in het lokaal als die die dag heeft ingelogd via de eigen inlog van de klas (de klascode of QR-code, daarna het wachtwoord, het plaatjeswachtwoord of Google), of als de leerkracht de leerling vandaag als Hier heeft gemarkeerd. Elke andere leerling, bijvoorbeeld een leerling die thuis werkt, krijgt \"Je leerkracht wil je scherm zien.\" op de tafel en wordt pas getoond na een tik op Toestaan. Dat geldt alleen voor die live les, en de leerling kan het op elk moment stoppen met Stoppen met delen. Alleen de leerkrachten van de klas kunnen het vragen, geen assistenten. Leerlingen die als Afwezig of Thuis zijn gemarkeerd, worden nooit getoond en nooit gevraagd. We gebruiken geen netwerk of IP-adres om te bepalen wie in het lokaal is. Telkens als de tafel op het bord wordt getoond, ziet de leerling \"Je leerkracht kan je scherm zien\". Met het ja van de leerling kan een leerkracht of assistent het scherm van die leerling ook op het klasscherm tonen: de leerling tikt op Delen met de klas op het eigen bureau (elke keer, ook in de klas), ziet \"Je klas kan je scherm zien\" zolang het getoond wordt en kan altijd stoppen. Het klasscherm toont de voornaam erbij, één leerling tegelijk, en de beelden worden alleen in het geheugen bewaard.",
+        "p4": "Schermen zijn alleen te zien terwijl een klas live is, en alleen van leerlingen in het lokaal of leerlingen die ja hebben gezegd. Een leerling is in het lokaal als die die dag heeft ingelogd via de eigen inlog van de klas (de klascode of QR-code, daarna het wachtwoord, het plaatjeswachtwoord of Google), of als de leerkracht de leerling vandaag als Hier heeft gemarkeerd. Elke andere leerling, bijvoorbeeld een leerling die thuis werkt, krijgt \"Je leerkracht wil je scherm zien.\" op de tafel en wordt pas getoond na een tik op Toestaan. Dat geldt alleen voor die live les, en de leerling kan het op elk moment stoppen met Stoppen met delen. Alleen de leerkrachten van de klas kunnen het vragen, geen assistenten. Leerlingen die als Afwezig of Thuis zijn gemarkeerd, worden nooit getoond en nooit gevraagd. We gebruiken geen netwerk of IP-adres om te bepalen wie in het lokaal is. Telkens als de tafel op het bord wordt getoond, ziet de leerling \"Je leerkracht kan je scherm zien\". Met het ja van de leerling kan een leerkracht of assistent het scherm van die leerling ook op het klasscherm tonen: de leerling tikt op Delen met de klas op het eigen bureau (elke keer, ook in de klas), ziet \"Je klas kan je scherm zien\" zolang het getoond wordt en kan altijd stoppen. Het klasscherm toont de voornaam erbij, één leerling tegelijk, en de beelden worden alleen in het geheugen bewaard. Zit de leerling niet in een activiteit, dan toont het klasscherm in plaats daarvan de kaarten op de tafel, het kladblok of de bladzijde die de leerling leest, nooit het notitieboek.",
         "p5": "De leerkracht ziet alleen Oomba-pagina's op de tafel van de leerling. Nooit het schrift, andere tabbladen of apps, de camera of de microfoon. De plaatjes blijven ongeveer 30 seconden in het geheugen van onze server en worden nooit opgeslagen, gelogd of opgenomen. Er wordt niets verstuurd zolang de schermen gepauzeerd zijn. Alleen de leerkrachten en assistenten van de klas zien schermen, en de platformbeheerders van Oomba als dat nodig is (zie hieronder). Nooit een invaller, het digibord, ouders of klasgenoten.",
         "s3": "Wie wat ziet",
         "li10": "<b>De leerling</b> ziet de eigen tafel, het eigen werk, resultaten, opmerkingen en stickers. Ondersteuning verschijnt als hulpmiddelen op de eigen tafel, nooit als label.",
@@ -7458,6 +7463,19 @@
       "waiting": "Wachten op het scherm van {name}",
       "live": "Live",
       "picAlt": "Scherm van {name}"
+    },
+    "homeroom-shareview": {
+      "desk": "De tafel",
+      "pad": "Kladblok",
+      "done": "Klaar",
+      "next": "Nu aan de beurt",
+      "empty": "Nog niets op de tafel",
+      "onDesk": "{name} is aan de tafel",
+      "deskLabel": "Tafel van {name}",
+      "padLabel": "Kladblok van {name}",
+      "page": "Bladzijde {page} van {pages}",
+      "cover": "De voorkant",
+      "readLabel": "{name} leest {title}"
     }
   },
   "favorites": {

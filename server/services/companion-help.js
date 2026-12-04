@@ -372,9 +372,9 @@ export const HELP = Object.freeze({
   'hub-share': { title: 'Show a student\'s screen to the class from the Hub', need: 'class', when: 'share', steps: [
     step('Open {link} and start class ({b:js.homeroom.hub.startClass} in the dock).', 'hub', 'your class\'s Hub'),
     step('Tap the student\'s desk to open their screen large, then {b:js.homeroom-live.share.ask}. Nothing shows until they say yes: their desk asks them, and even a student in the room taps {b:js.homeroom-desk.share.yes} themselves. If they tap {b:js.homeroom-desk.share.no}, you see that, and you can ask again.'),
-    step('With their yes, the class screen (Projector in the dock) shows their activity live with their first name, the activity and the class. One student at a time: a new yes replaces the one shown. Their desk shows a red bar, Your class can see your screen, with {b:js.homeroom-desk.share.stop}.'),
+    step('With their yes, the class screen (Projector in the dock) shows their activity live with their first name, the activity and the class. At their desk, on their doodle pad or reading, it shows that instead: their desk\'s cards, their drawing or the page they are on, never their notebook. One student at a time: a new yes replaces the one shown. Their desk shows a red bar, Your class can see your screen, with {b:js.homeroom-desk.share.stop}.'),
     step('To end it, tap {b:js.homeroom-live.share.stop} (in their large view, or on the bar over the board). It also ends when they stop, at End class, Pause screens, or when they are marked Absent or At home. Your aide can ask and stop too; a sub\'s link cannot. Students marked Absent or At home are never asked.'),
-    step('Nothing is recorded: the pictures are kept in memory only while they show.'),
+    step('Nothing is recorded: what shows is kept in memory only while they show.'),
   ] },
   'find-books': { title: 'Find a book for the class', steps: [
     step('Open {link}.', 'library', 'the Story Library'),

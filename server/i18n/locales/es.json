@@ -58,7 +58,12 @@
       "many": "Algunos de tus actividades tienen noticias del Constructor. <a href=\"{href}\">Ver Mis actividades</a>",
       "manyForTeachers": "El Constructor tiene noticias de algunos de tus actividades. <a href=\"{href}\">Ver Mi biblioteca</a>"
     },
-    "shortPasswordGrownup": "Su contraseña tiene menos de {min} caracteres. Por favor, <a href=\"{href}\">elija una más larga</a>."
+    "shortPasswordGrownup": "Su contraseña tiene menos de {min} caracteres. Por favor, <a href=\"{href}\">elija una más larga</a>.",
+    "updating": {
+      "bar": "Oomba se está actualizando. Vuelve en un momento…",
+      "title": "Oomba se está actualizando",
+      "text": "Suele tardar alrededor de un minuto. Esta página se volverá a cargar sola."
+    }
   },
   "nav": {
     "stories": "Cuentos",
@@ -1145,7 +1150,7 @@
         "p2": "Guardamos un breve registro interno de algunas acciones, como un cambio en los apoyos de un estudiante, para proteger las cuentas y responder preguntas sobre los cambios. Identifica las cuentas con un número interno, nunca por el nombre, y nunca registra lo que dice un cuaderno.",
         "s2": "Clase en vivo y pantallas de los estudiantes",
         "p3": "Mientras una clase está en vivo, el tablero del docente muestra el estado de cada estudiante (por ejemplo Trabajando, Atascado o Listo), su puntero y lo que tiene abierto en su pupitre: una imagen pequeña que una actividad hace de sí mismo cada pocos segundos, el tablero de una herramienta de matemáticas, una pregunta de práctica y lo que escribió, la página de un libro o su bloc de cálculos. «Escribiendo» solo significa que se tocó una tecla o la pantalla en los últimos 10 segundos. Nunca registramos lo que se teclea.",
-        "p4": "Las pantallas se ven solo mientras la clase está en vivo, y solo las de los estudiantes que están en el salón o que dijeron que sí. Un estudiante está en el salón si ese día inició sesión con el acceso propio de la clase (el código de la clase o el código QR, y luego su contraseña, su contraseña con imágenes o Google), o si el docente lo marcó hoy como Presente. Cualquier otro estudiante, por ejemplo uno que trabaja desde casa, ve «Tu docente quiere ver tu pantalla.» en su pupitre y solo se muestra después de tocar Permitir. Eso vale solo para esa clase en vivo, y el estudiante puede detenerlo en cualquier momento con Dejar de compartir. Solo los docentes de la clase pueden pedirlo, no los ayudantes. Los estudiantes marcados como Ausente o En casa nunca se ven ni reciben la solicitud. No usamos la red ni la dirección IP para saber quién está en el salón. Siempre que su pupitre se muestra en el tablero, el estudiante ve «Tu docente puede ver tu pantalla». Si el estudiante dice que sí, un maestro o asistente también puede mostrar su pantalla en la pantalla de la clase: el estudiante toca Compartir con la clase en su escritorio (cada vez, también en el aula), ve \"Tu clase puede ver tu pantalla\" mientras se muestra y puede pararlo en cualquier momento. La pantalla de la clase muestra su nombre de pila, un estudiante a la vez, y las imágenes se guardan solo en la memoria.",
+        "p4": "Las pantallas se ven solo mientras la clase está en vivo, y solo las de los estudiantes que están en el salón o que dijeron que sí. Un estudiante está en el salón si ese día inició sesión con el acceso propio de la clase (el código de la clase o el código QR, y luego su contraseña, su contraseña con imágenes o Google), o si el docente lo marcó hoy como Presente. Cualquier otro estudiante, por ejemplo uno que trabaja desde casa, ve «Tu docente quiere ver tu pantalla.» en su pupitre y solo se muestra después de tocar Permitir. Eso vale solo para esa clase en vivo, y el estudiante puede detenerlo en cualquier momento con Dejar de compartir. Solo los docentes de la clase pueden pedirlo, no los ayudantes. Los estudiantes marcados como Ausente o En casa nunca se ven ni reciben la solicitud. No usamos la red ni la dirección IP para saber quién está en el salón. Siempre que su pupitre se muestra en el tablero, el estudiante ve «Tu docente puede ver tu pantalla». Si el estudiante dice que sí, un maestro o asistente también puede mostrar su pantalla en la pantalla de la clase: el estudiante toca Compartir con la clase en su escritorio (cada vez, también en el aula), ve \"Tu clase puede ver tu pantalla\" mientras se muestra y puede pararlo en cualquier momento. La pantalla de la clase muestra su nombre de pila, un estudiante a la vez, y las imágenes se guardan solo en la memoria. Si no está en una actividad, la pantalla de la clase muestra en su lugar las tarjetas de su pupitre, su libreta o la página que está leyendo, nunca su cuaderno.",
         "p5": "El docente solo ve las páginas de Oomba abiertas en el pupitre del estudiante. Nunca el cuaderno, otras pestañas o aplicaciones, la cámara ni el micrófono. Las imágenes se guardan unos 30 segundos en la memoria de nuestro servidor y nunca se almacenan, se registran ni se graban. No se envía nada mientras las pantallas están en pausa. Solo los docentes y los ayudantes de la clase ven las pantallas, y los administradores de la plataforma de Oomba cuando hace falta (vea más abajo). Nunca un suplente, el proyector, los padres ni los compañeros.",
         "s3": "Quién ve qué",
         "li10": "<b>El estudiante</b> ve su propio pupitre, su trabajo, sus resultados, los comentarios y las calcomanías. Los apoyos aparecen como herramientas en su propio pupitre, nunca como una etiqueta.",
@@ -7457,6 +7462,19 @@
       "waiting": "Esperando la pantalla de {name}",
       "live": "En vivo",
       "picAlt": "Pantalla de {name}"
+    },
+    "homeroom-shareview": {
+      "desk": "Su pupitre",
+      "pad": "Libreta",
+      "done": "Hecho",
+      "next": "Lo siguiente",
+      "empty": "Todavía no hay nada en su pupitre",
+      "onDesk": "{name} está en su pupitre",
+      "deskLabel": "Pupitre de {name}",
+      "padLabel": "Libreta de {name}",
+      "page": "Página {page} de {pages}",
+      "cover": "La portada",
+      "readLabel": "{name} está leyendo {title}"
     }
   },
   "favorites": {

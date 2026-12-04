@@ -59,7 +59,12 @@
       "many": "Some of your activities have news from the Builder. <a href=\"{href}\">See My activities</a>",
       "manyForTeachers": "Some of your activities have news from the Builder. <a href=\"{href}\">See My library</a>"
     },
-    "shortPasswordGrownup": "Your password is shorter than {min} characters. Please <a href=\"{href}\">choose a longer one</a>."
+    "shortPasswordGrownup": "Your password is shorter than {min} characters. Please <a href=\"{href}\">choose a longer one</a>.",
+    "updating": {
+      "bar": "Oomba is updating. Back in a moment…",
+      "title": "Oomba is updating",
+      "text": "This usually takes about a minute. This page will reload by itself."
+    }
   },
   "nav": {
     "stories": "Stories",
@@ -1146,7 +1151,7 @@
         "p2": "We keep a short internal record of some actions, such as a change to a student's supports, to keep accounts safe and answer questions about changes. It identifies accounts by an internal number, never by name, and never records what a notebook says.",
         "s2": "Live class and students' screens",
         "p3": "While a class is live, the teacher's board shows each student's status (such as Working, Stuck or Done), their pointer and what they have open on their desk: a small picture an activity draws of itself every few seconds, a math tool's board, a practice question and what they typed, the page of a book, or their working-out pad. \"Typing\" only means a key or the screen was touched in the last 10 seconds. We never record keystrokes.",
-        "p4": "Screens are seen only while a class is live, and only for students in the room or students who said yes. A student is in the room when they signed in that day through the class's own sign-in (the class code or QR code, then their password, picture password or Google), or when the teacher marked them Here today. Anyone else, such as a student working from home, gets \"Your teacher wants to see your screen\" on their desk and is shown only after they tap Allow. That lasts for that live class only, and the student can stop it at any time with Stop sharing. Only the class's teachers can ask, not aides. Students marked Absent or At home are never watched and never asked. We don't use a network or IP address to decide who is in the room. Whenever their desk is shown on the board, the student sees \"Your teacher can see your screen\". With a student's yes, a teacher or aide can also show that student's screen on the class screen: the student taps Share with the class on their desk (every time, in the room too), sees \"Your class can see your screen\" while it shows, and can stop it at any time. The class screen shows their first name with it, one student at a time, and the pictures are kept in memory only.",
+        "p4": "Screens are seen only while a class is live, and only for students in the room or students who said yes. A student is in the room when they signed in that day through the class's own sign-in (the class code or QR code, then their password, picture password or Google), or when the teacher marked them Here today. Anyone else, such as a student working from home, gets \"Your teacher wants to see your screen\" on their desk and is shown only after they tap Allow. That lasts for that live class only, and the student can stop it at any time with Stop sharing. Only the class's teachers can ask, not aides. Students marked Absent or At home are never watched and never asked. We don't use a network or IP address to decide who is in the room. Whenever their desk is shown on the board, the student sees \"Your teacher can see your screen\". With a student's yes, a teacher or aide can also show that student's screen on the class screen: the student taps Share with the class on their desk (every time, in the room too), sees \"Your class can see your screen\" while it shows, and can stop it at any time. The class screen shows their first name with it, one student at a time, and the pictures are kept in memory only. When they are not in an activity, it shows their desk's cards, their doodle pad or the page they are reading instead, never their notebook.",
         "p5": "The teacher sees only Oomba pages on the student's desk. Never the notebook, other tabs or apps, the camera or the microphone. The pictures are held in our server's memory for about 30 seconds and are never stored, logged or recorded. Nothing is sent while screens are paused. Only the class's teachers and aides see screens, and Oomba's platform administrators when needed (see below). Never a sub, the projector, parents or classmates.",
         "s3": "Who sees what",
         "li10": "<b>The student</b> sees their own desk, work, results, comments and stickers. Supports show up as tools on their own desk, never as a label.",
@@ -8407,6 +8412,19 @@
       "waiting": "Waiting for {name}'s screen",
       "live": "Live",
       "picAlt": "{name}'s screen"
+    },
+    "homeroom-shareview": {
+      "desk": "Their desk",
+      "pad": "Doodle pad",
+      "done": "Done",
+      "next": "Next up",
+      "empty": "Nothing on their desk yet",
+      "onDesk": "{name} is on their desk",
+      "deskLabel": "{name}'s desk",
+      "padLabel": "{name}'s doodle pad",
+      "page": "Page {page} of {pages}",
+      "cover": "The cover",
+      "readLabel": "{name} is reading {title}"
     }
   },
   "favorites": {

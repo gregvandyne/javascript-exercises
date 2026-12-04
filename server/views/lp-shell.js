@@ -13,7 +13,7 @@ import { html, raw, esc, jsonData } from './html.js';
 import { appMark, wordmark, ICONS_V } from './brand.js';
 import { VERSION, signedOut, legalReader } from './layout.js';
 import { BAR_COLORS } from '../theme.js';
-import { localeInfo, availableLocales, clientStrings, DEFAULT_LOCALE } from '../i18n/index.js';
+import { localeInfo, availableLocales, clientStrings, DEFAULT_LOCALE, tReq } from '../i18n/index.js';
 import * as seo from '../seo.js';
 import { liveOn } from '../services/classlive-sessions.js';
 import { plansOn } from '../services/teacher-tools.js';
@@ -191,6 +191,7 @@ ${head}
 <body class="lp">
 ${header}<main id="lp-main">${main}</main>${footer}
 ${appScripts}
+<script defer src="/js/updating.js?v=${VERSION}" data-msg="${esc(tReq(req)('layout.updating.bar'))}"></script>
 <script defer src="/sdk/shade-ring.js?v=${VERSION}"></script>
 <script type="module" src="/js/landing.js?v=${VERSION}"></script>
 </body>

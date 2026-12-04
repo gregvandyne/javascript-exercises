@@ -227,7 +227,7 @@ test('clicks are counted by the page\'s beacon: daily totals, people on this sit
 
 test('the page works without JavaScript and loads nothing from elsewhere', async () => {
   const s = (await call(null, '/')).text;
-  assert.deepEqual([...s.matchAll(/<script\b(?![^>]*application\/ld\+json)[^>]*>/g)].map(m => m[0].replace(/\?v=\w+/, '')), ['<script defer src="/sdk/shade-ring.js">', '<script type="module" src="/js/landing.js">']);   // the even focus ring (decisions.md "Focus ring around raised buttons"), then the page's own
+  assert.deepEqual([...s.matchAll(/<script\b(?![^>]*application\/ld\+json)[^>]*>/g)].map(m => m[0].replace(/\?v=\w+/, '')), ['<script defer src="/js/updating.js" data-msg="Oomba is updating. Back in a moment…">', '<script defer src="/sdk/shade-ring.js">', '<script type="module" src="/js/landing.js">']);   // "Oomba is updating" (decisions.md "Deploys: the Oomba is updating screen"), the even focus ring (decisions.md "Focus ring around raised buttons"), then the page's own
   assert.doesNotMatch(s, /\bsrc="https?:|srcset="https?:|<link rel="(?:stylesheet|preload)" href="https?:/, 'no outside scripts, styles, fonts or pictures');
   for (const m of s.matchAll(/<img\b[^>]*>/g)) {
     assert.match(m[0], /\bwidth="\d+"/, m[0]); assert.match(m[0], /\bheight="\d+"/, m[0]);

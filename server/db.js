@@ -8,6 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config, JOURNAL_MODES } from './config.js';
+import { log } from './services/log.js';
+import { sqliteAdapter } from './db/sqlite.js';
+import { asyncDb } from './db/async.js';
 
 fs.mkdirSync(config.dataDir, { recursive: true });
 export const DB_PATH = config.db === ':memory:' ? ':memory:' : (config.db || path.join(config.dataDir, 'brb.db'));
@@ -1860,12 +1863,20 @@ migrate();
 
 const cache = new Map();
 const prep = sql => { let s = cache.get(sql); if (!s) { s = db.prepare(sql); if (cache.size < 500) cache.set(sql, s); } return s; };
+// The async API beside the sync one (server/db/async.js; plan PR 2b): `await qa.get/all/run(...)` and
+// `await txa(async () => ...)`. The sync `q`/`tx` ask it first before a write, so one can't join an open async
+// transaction from outside it (it throws in development and tests, and logs in production).
+const adb = asyncDb(sqliteAdapter(db, { prepare: prep }), { strict: config.env !== 'production', warn: msg => log('warn', 'db.sync_write_in_async_tx', { msg }) });
+export const qa = adb.q;
+export const txa = adb.tx;
+export const inAsyncTx = adb.inTx;
+const w = s => { adb.syncWrite(s); return s; };
 export const q = {
-  get: (sql, ...p) => prep(sql).get(...p),
-  all: (sql, ...p) => prep(sql).all(...p),
-  run: (sql, ...p) => prep(sql).run(...p),
+  get: (sql, ...p) => w(prep(sql)).get(...p),
+  all: (sql, ...p) => w(prep(sql)).all(...p),
+  run: (sql, ...p) => w(prep(sql)).run(...p),
 };
-export const tx = fn => db.transaction(fn)();
+export const tx = fn => { adb.syncWrite(null); return db.transaction(fn)(); };
 export function audit(actorId, action, target = '', details = '') {
   q.run('INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES (?,?,?,?,?,?)', uid(), actorId || null, action, target, typeof details === 'string' ? details : JSON.stringify(details), now());
 }

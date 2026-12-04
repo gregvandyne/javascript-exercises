@@ -789,7 +789,10 @@ function start() {
     if (e.key === 'Escape' && S.askMenu) { S.askMenu = false; renderHand(); root.querySelector('[data-hd="ask"]')?.focus(); return; }
     if (e.key === 'Escape' && S.view !== 'desk') { S.view = 'desk'; renderOver(); }
   });
-  PULSE = startPulse({ classId: D.classId, where: 'desk', on: () => '', extra: () => (S.tool ? { where: 'tool', on: S.tool } : RL.pulse()), deskEl: () => root.querySelector('.hd-desk'), padEl: () => $('hd-svg'),
+  // (the notebook open over the desk: the pulse says only that, nb, so a class screen showing this desk shows "{name} is
+  // on their desk" instead of it, never a word of it; services/homeroom-share.js)
+  const nbOpen = () => document.body.classList.contains('nb-on');
+  PULSE = startPulse({ classId: D.classId, where: 'desk', on: () => '', extra: () => (S.tool ? { where: 'tool', on: S.tool } : RL.pulse() || (nbOpen() ? { nb: true } : null)), deskEl: () => root.querySelector('.hd-desk'), padEl: () => $('hd-svg'),
     onAnswer: r => liveDesk({ live: r.live, me: r.me, mates: r.mates }) });
   PULSE.setLive(S.live, S.me);
   setInterval(() => { tick(); if (S.plan && S.plan.mine) renderNow(); }, 1000);
