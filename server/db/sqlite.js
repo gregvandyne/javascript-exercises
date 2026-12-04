@@ -1,8 +1,9 @@
 // The SQLite driver adapter for the async database API (server/db/async.js; docs/plans/zero-downtime-deploys.md section
-// 4, PR 2b). It wraps the one better-sqlite3 connection server/db.js opens, sharing its prepared-statement cache, so the
-// sync `q` and the async `qa` run the same statements on the same connection. Every method here is synchronous: the
-// async layer adds the promises, the transaction context and the locking. server/db/pg.js (PR 3) implements the same
-// shape over a `pg` pool, where `connect()` checks a client out for a transaction instead of reusing one connection.
+// 4, PR 2b). It wraps the one better-sqlite3 connection server/db.js opens, sharing its prepared-statement cache, so
+// the async `q` and the raw handle (migrate(), at import) run the same statements on the same connection. Every method
+// here is synchronous: the async layer adds the promises, the transaction context and the locking. server/db/pg.js (PR
+// 3) implements the same shape over a `pg` pool, where `connect()` checks a client out for a transaction instead of
+// reusing one connection.
 //
 //   get/all/run(sql, params)   one statement; run returns { changes, lastInsertRowid } (lastInsertRowid is SQLite only:
 //                              Postgres code uses RETURNING)

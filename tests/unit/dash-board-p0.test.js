@@ -13,8 +13,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const {
-  q,
-  qa
+  q
 } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -183,13 +182,13 @@ test('PDF: PDF files only, at most 10 MB; the newest 12 per teacher per class ar
   assert.equal(PD.PDF_MAX_BYTES, D.PDF_MAX_BYTES, 'the browser checks the same cap before it uploads');
   const ids = [];
   for (let i = 0; i < D.PDFS_KEPT + 2; i++) ids.push((await D.savePdf(w.T, w.A, samplePdf())).id);
-  const kept = (await qa.all("SELECT id FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='pdf'", w.T.id, w.A.id)).map(r => r.id);
+  const kept = (await q.all("SELECT id FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='pdf'", w.T.id, w.A.id)).map(r => r.id);
   assert.equal(kept.length, D.PDFS_KEPT);
   assert.ok(!fs.existsSync(onDisk(D.pdfKey(ids[0]))) && !fs.existsSync(onDisk(D.pdfKey(ids[1]))));
   assert.ok(fs.existsSync(onDisk(D.pdfKey(ids.at(-1)))));
   await D.forgetUser(w.T.id);
   assert.ok(ids.every(id => !fs.existsSync(onDisk(D.pdfKey(id)))));
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=?", w.T.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=?", w.T.id)).n, 0);
 });
 
 test('PDF widget helpers: a page fits inside the widget; paging stays between the first and last page', () => {

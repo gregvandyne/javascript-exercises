@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reset, open, hostSocket, player, publish, official, liveHtml, teacher, kid, mum, q, call, sleep, LS, qa } from './_live.js';
+import { reset, open, hostSocket, player, publish, official, liveHtml, teacher, kid, mum, call, sleep, LS, q } from './_live.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const WYR_DIR = path.join(ROOT, 'scripts/data/would-you-rather');
@@ -238,5 +238,5 @@ test('the landing offers both, with their own options; a form makes the right qu
   const sw = LS.get(w.json.sid);
   assert.equal(sw.items.length, 5); assert.ok(sw.items.every(it => it.wyr.startsWith('animals-') && it.secs === 10));
   // "Play the missed questions" makes no sense for a vote or a map
-  await qa.run('SELECT 1');
+  await q.run('SELECT 1');
 });

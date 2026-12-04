@@ -3,7 +3,7 @@
 // staff, or when a grown-up's "Set up my school" request is done), each once per person and audience, only for new
 // accounts; a teacher signing up on a teacher's way never gets the kids' text; the admin's three on/off + text panels.
 // The kids' welcome itself is in admin-review.test.js.
-import { auth, db, q, PW, KID_PW, call, as, kid, grownup, fresh, qa } from './_made.js';
+import { auth, db, PW, KID_PW, call, as, kid, grownup, fresh, q } from './_made.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const team = await import('../../server/services/team.js');
@@ -13,7 +13,7 @@ const admin = await auth.createUser({ username: `WelBoss${fresh()}`, password: P
 const RES = { setHeader() {}, getHeader() { return undefined; }, append() {} };
 const signIn = (u, opts) => auth.startSession(RES, u.id, 'test', opts);
 /** The team's messages to this person (all kinds, sent or unsent), oldest first. */
-const msgs = async id => await qa.all('SELECT m.* FROM chat_messages m JOIN users u ON u.id=m.from_id WHERE m.to_id=? AND u.username=? ORDER BY m.created_at, m.rowid', id, auth.OFFICIAL);
+const msgs = async id => await q.all('SELECT m.* FROM chat_messages m JOIN users u ON u.id=m.from_id WHERE m.to_id=? AND u.username=? ORDER BY m.created_at, m.rowid', id, auth.OFFICIAL);
 const welcomes = async id => (await msgs(id)).filter(m => m.kind === 'team' && !m.sent_by && m.status === 'ok');
 const KID = /Here are a few fun things to try/, PARENT = /A few things your family can try/, TEACHER = /Here's what to do first/;
 const newSchool = async () => (await S.createSchool(admin, { name: `Welcome School ${fresh()}` })).school;
@@ -24,7 +24,7 @@ const grownupSignup = async (cookie = null, extra = {}) => {
   return { user: await auth.getUserByName(name), cookie: r.cookie };
 };
 const teacherCookie = setCookies => (setCookies.map(c => c.split(';')[0]).find(c => c.startsWith(`${auth.TEACHER_WAY}=`) && c !== `${auth.TEACHER_WAY}=`) || null);
-const clean = async () => { for (const k of Object.values(team.WELCOME_KEYS)) await qa.run('DELETE FROM settings WHERE key=?', k); };
+const clean = async () => { for (const k of Object.values(team.WELCOME_KEYS)) await q.run('DELETE FROM settings WHERE key=?', k); };
 test.beforeEach(clean);
 
 test('parents: a new grown-up gets the parents\' welcome at their first sign-in, once, with their first name; they read it at /chat/OombaAcademy and see the badge on /family', async () => {
@@ -34,7 +34,7 @@ test('parents: a new grown-up gets the parents\' welcome at their first sign-in,
   assert.match(w[0].body, new RegExp(`^Hi ${g.display_name.split(' ')[0]}! 👋\\n\\nWelcome to Oomba Academy!`));
   assert.match(w[0].body, PARENT); assert.doesNotMatch(w[0].body, KID); assert.doesNotMatch(w[0].body, TEACHER);
   assert.match(w[0].body, /Family page/); assert.match(w[0].body, /\n• Play: /); assert.doesNotMatch(w[0].body, /Number Quest|CS Quest|Cyber Defenders|course/);
-  const a = await qa.get("SELECT * FROM audit_log WHERE action='team.welcome' AND target=?", g.id);
+  const a = await q.get("SELECT * FROM audit_log WHERE action='team.welcome' AND target=?", g.id);
   assert.equal(JSON.parse(a.details).audience, 'grownup');
   // Signing in again: no second one.
   await signIn(g); await signIn(g);
@@ -56,13 +56,13 @@ test('parents: a new grown-up gets the parents\' welcome at their first sign-in,
 test('teachers: becoming a teacher or school admin sends the teachers\' welcome once (People tab, staff login card, role change); old accounts get nothing', async () => {
   const s = await newSchool();
   // An existing account added as a teacher on the People tab (the real API, as the platform admin).
-  const t1 = await kid(`Teach${fresh()}`); await qa.run('UPDATE users SET last_login_at=1 WHERE id=?', t1.id);   // signed in before, long ago
+  const t1 = await kid(`Teach${fresh()}`); await q.run('UPDATE users SET last_login_at=1 WHERE id=?', t1.id);   // signed in before, long ago
   const r = await as(admin)(`/api/schools/${s.id}/staff`, { method: 'POST', body: { account: 'existing', username: t1.username, rosterName: 'Ms Owl', role: 'teacher' } });
   assert.equal(r.status, 200, r.text);
   let w = await welcomes(t1.id);
   assert.equal(w.length, 1); assert.match(w[0].body, TEACHER);
   assert.match(w[0].body, /Greg@oomba\.ai/); assert.match(w[0].body, /demo or a training session/);
-  assert.equal(JSON.parse((await qa.get("SELECT details FROM audit_log WHERE action='team.welcome' AND target=?", t1.id)).details).audience, 'teacher');
+  assert.equal(JSON.parse((await q.get("SELECT details FROM audit_log WHERE action='team.welcome' AND target=?", t1.id)).details).audience, 'teacher');
   // Made school admin as well: still one.
   await S.updateMember(admin, s.id, t1.id, { role: 'admin' }); await S.addMember(admin, s.id, t1.id, 'admin');
   assert.equal((await welcomes(t1.id)).length, 1);
@@ -81,7 +81,7 @@ test('teachers: becoming a teacher or school admin sends the teachers\' welcome 
   assert.ok(inbox.json.threads.some(x => x.team && x.unread >= 1));
   assert.match((await as(t1)(`/chat/${auth.OFFICIAL}`)).text, /what to do first/);
   // An account made 40 days ago becoming a teacher: nothing. A platform admin: nothing.
-  const old = await kid(`OldTeach${fresh()}`); await qa.run('UPDATE users SET created_at=? WHERE id=?', Date.now() - 40 * 86400e3, old.id);
+  const old = await kid(`OldTeach${fresh()}`); await q.run('UPDATE users SET created_at=? WHERE id=?', Date.now() - 40 * 86400e3, old.id);
   await S.addMember(admin, s.id, old.id, 'teacher');
   assert.equal((await welcomes(old.id)).length, 0);
   await S.addMember(admin, s.id, admin.id, 'admin');
@@ -105,7 +105,7 @@ test('a grown-up who later has a school set up gets both welcomes: the parents\'
   const sent = await call(cookie, '/api/teachers/school-request', { method: 'POST', body: { school: 'Hill Primary', role: 'teacher', email: 'me@hill.sch.uk', students: 120, country: 'UK' } });
   assert.equal(sent.status, 200, sent.text);
   assert.equal((await welcomes(g.id)).length, 1, 'not on sending the request');
-  const rq = await qa.get('SELECT id FROM school_requests WHERE user_id=?', g.id);
+  const rq = await q.get('SELECT id FROM school_requests WHERE user_id=?', g.id);
   assert.equal((await as(admin)('/api/admin/schools', { method: 'POST', body: { name: 'Hill Primary', request: rq.id } })).status, 200);
   const w = await welcomes(g.id);
   assert.equal(w.length, 2);
@@ -131,22 +131,22 @@ test('the teacher sign-up way: "I\'m a teacher" or "Set up my school" marks this
   assert.ok(su.setCookies.some(c => c.startsWith(`${auth.TEACHER_WAY}=;`)), 'cleared');
   const t = await auth.getUserByName(name);
   assert.equal((await msgs(t.id)).length, 0);
-  assert.equal((await qa.get("SELECT state FROM team_welcomes WHERE user_id=? AND audience='kid'", t.id)).state, 'wait');
+  assert.equal((await q.get("SELECT state FROM team_welcomes WHERE user_id=? AND audience='kid'", t.id)).state, 'wait');
   await signIn(t);   // signing in again within the wait: still nothing
   assert.equal((await msgs(t.id)).length, 0);
   // Their school adds them as a teacher: the teachers' welcome only, and the kids' one never comes.
   const s = await newSchool(); await S.addMember(admin, s.id, t.id, 'teacher');
   let w = await welcomes(t.id); assert.equal(w.length, 1); assert.match(w[0].body, TEACHER);
-  await qa.run("UPDATE team_welcomes SET at=? WHERE user_id=? AND audience='kid'", Date.now() - 10 * 86400e3, t.id);
+  await q.run("UPDATE team_welcomes SET at=? WHERE user_id=? AND audience='kid'", Date.now() - 10 * 86400e3, t.id);
   await signIn(t);
   assert.ok((await msgs(t.id)).every(m => !KID.test(m.body)));
-  assert.equal((await qa.get("SELECT state FROM team_welcomes WHERE user_id=? AND audience='kid'", t.id)).state, 'skipped');
+  assert.equal((await q.get("SELECT state FROM team_welcomes WHERE user_id=? AND audience='kid'", t.id)).state, 'skipped');
   // Someone who came that way but turned out to be a kid: the kids' welcome at a sign-in after the wait.
   const name2 = `Maybe${fresh()}`;
   assert.equal((await call(tc, '/api/auth/signup', { method: 'POST', body: { username: name2, password: KID_PW } })).status, 200);
   const k = await auth.getUserByName(name2);
   assert.equal((await msgs(k.id)).length, 0);
-  await qa.run("UPDATE team_welcomes SET at=? WHERE user_id=? AND audience='kid'", Date.now() - (team.TEACHER_WAIT_DAYS + 1) * 86400e3, k.id);
+  await q.run("UPDATE team_welcomes SET at=? WHERE user_id=? AND audience='kid'", Date.now() - (team.TEACHER_WAIT_DAYS + 1) * 86400e3, k.id);
   await signIn(k);
   assert.equal((await welcomes(k.id)).length, 1); assert.match((await welcomes(k.id))[0].body, KID);
 });
@@ -157,8 +157,8 @@ test('a teacher whose account got the kids\' welcome before becoming staff: it i
   const s = await newSchool(); await S.addMember(admin, s.id, t.id, 'admin');
   const w = await welcomes(t.id);
   assert.equal(w.length, 1); assert.match(w[0].body, TEACHER);
-  assert.equal((await qa.get('SELECT status FROM chat_messages WHERE id=?', kw[0].id)).status, 'unsent');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='team.welcome.withdraw' AND target=?", t.id));
+  assert.equal((await q.get('SELECT status FROM chat_messages WHERE id=?', kw[0].id)).status, 'unsent');
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='team.welcome.withdraw' AND target=?", t.id));
   // A kid who wrote back keeps it (the conversation stays as it was).
   const t2 = await kid(`Wrote${fresh()}`); await signIn(t2);
   assert.equal((await team.reply(await auth.getUser(t2.id), { kind: 'text', body: 'Hi Greg' })).ok, true);
@@ -173,7 +173,7 @@ test('grown-ups on a teacher\'s way get the teachers\' welcome instead of the pa
   const { user: g2 } = await grownupSignup(null, { next: '/live' });
   assert.equal((await welcomes(g2.id)).length, 1); assert.match((await welcomes(g2.id))[0].body, TEACHER);
   // An old grown-up's first sign-in: nothing.
-  const old = await grownup(); await qa.run('UPDATE users SET created_at=? WHERE id=?', Date.now() - 40 * 86400e3, old.id);
+  const old = await grownup(); await q.run('UPDATE users SET created_at=? WHERE id=?', Date.now() - 40 * 86400e3, old.id);
   await signIn(old);
   assert.equal((await msgs(old.id)).length, 0);
 });
@@ -189,10 +189,10 @@ test('admin: three panels, each with its own on/off and text (line breaks kept);
   assert.equal((await save({ audience: 'grownup', on: '1', text: 'Hi {name}!\n\nParents line.' })).status, 200);
   assert.equal((await save({ audience: 'teacher', text: 'Teachers line.' })).status, 200);
   assert.equal((await save({ on: '1', text: 'Kids line.' })).status, 200);   // no audience: the kids' (as before)
-  assert.deepEqual(JSON.parse((await qa.get("SELECT value FROM settings WHERE key='team.welcome'")).value), { on: true, text: 'Kids line.' });
+  assert.deepEqual(JSON.parse((await q.get("SELECT value FROM settings WHERE key='team.welcome'")).value), { on: true, text: 'Kids line.' });
   assert.equal((await team.welcomeSettings('grownup')).text, 'Hi {name}!\n\nParents line.');
   assert.equal((await team.welcomeSettings('teacher')).on, false);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.team.welcome' AND target='team.welcome.grownup'"));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.team.welcome' AND target='team.welcome.grownup'"));
   assert.equal((await save({ audience: 'nobody', on: '1', text: 'x' })).status, 400);
   // Off means off; the parents' text with {name} and its blank line.
   const { user: g } = await grownupSignup();
@@ -208,10 +208,10 @@ test('admin: three panels, each with its own on/off and text (line breaks kept);
 
 test('the backfill: kids welcomed before this change (audit team.welcome) are not welcomed again', async () => {
   const k = await kid(`Back${fresh()}`);
-  await qa.run("INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES ('wb1', NULL, 'team.welcome', ?, ?, ?)", k.id, JSON.stringify({ message: 'm-old', child: true }), Date.now());
+  await q.run("INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES ('wb1', NULL, 'team.welcome', ?, ?, ?)", k.id, JSON.stringify({ message: 'm-old', child: true }), Date.now());
   const sql = db.MIGRATIONS.find(m => m[0] === '0057_team_welcomes')[1];
   db.db.exec(sql);
-  assert.deepEqual({ ...(await qa.get("SELECT state, message_id FROM team_welcomes WHERE user_id=? AND audience='kid'", k.id)) }, { state: 'sent', message_id: 'm-old' });
+  assert.deepEqual({ ...(await q.get("SELECT state, message_id FROM team_welcomes WHERE user_id=? AND audience='kid'", k.id)) }, { state: 'sent', message_id: 'm-old' });
   await signIn(k);
   assert.equal((await msgs(k.id)).length, 0);
 });
@@ -235,7 +235,7 @@ test('welcome refresh (Nov 2026): each default text matches the product today, f
   assert.match(tt, /Greg@oomba\.ai/); assert.match(tt, /demo or a training session/);
   // Their own school: the name they typed is in place before the teachers' welcome goes ("Hi Ms Rivera!", not the username).
   const u = await auth.createUser({ username: `RivT${fresh()}`, password: PW });
-  await qa.run("UPDATE users SET signup_as='teacher' WHERE id=?", u.id);
+  await q.run("UPDATE users SET signup_as='teacher' WHERE id=?", u.id);
   assert.equal((await S.setUpOwnSchool(await auth.getUser(u.id), { name: 'Ms Rivera', school: `Maple ${fresh()}` })).ok, true);
   const w = await welcomes(u.id); assert.equal(w.length, 1); assert.match(w[0].body, /^Hi Ms Rivera! 👋/); assert.match(w[0].body, TEACHER);
 });
@@ -243,7 +243,7 @@ test('welcome refresh (Nov 2026): each default text matches the product today, f
 test('a saved default follows the new one (2 Dec 2026): the first kids\' text saved by a Save gives way to today\'s; the admin\'s own words stay; Use the default text', async () => {
   // The kids' text of 8 Nov, as the Team inbox's Save stored it (a student got it on 2 Dec).
   const OLD_KID = "Hi {name}! 👋\n\nWelcome to Oomba Academy! I'm Greg from the Oomba team, and I wanted to say hi.\n\nHere are a few fun things to try:\n• Play: lots of free games, from math racing to geography and chess.\n• Build: tap Build, tell the AI your game idea, and it makes it for you to play and share with friends.\n• Learn: try a course like Number Quest (math), CS Quest (coding) or Cyber Defenders (staying safe online).\n\nGot a question, or something that felt confusing? Just write back here. I read every message!\n\nGreg & the Oomba team";
-  await qa.run("INSERT INTO settings(key, value) VALUES ('team.welcome', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", JSON.stringify({ on: true, text: OLD_KID.replace(/\n/g, '\r\n') }));
+  await q.run("INSERT INTO settings(key, value) VALUES ('team.welcome', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", JSON.stringify({ on: true, text: OLD_KID.replace(/\n/g, '\r\n') }));
   let s = await team.welcomeSettings('kid');
   assert.equal(s.on, true); assert.equal(s.custom, false); assert.equal(s.text, team.DEFAULT_WELCOME);
   const k = await kid(`Fresh${fresh()}`); await signIn(k);
@@ -252,7 +252,7 @@ test('a saved default follows the new one (2 Dec 2026): the first kids\' text sa
   // Saving the default (switching it off and on) stores no text, so the next default reaches it too.
   const save = body => as(admin)('/api/admin/team/welcome', { method: 'POST', body });
   assert.equal((await save({ audience: 'teacher', text: team.DEFAULT_WELCOME_TEACHER })).status, 200);
-  assert.deepEqual(JSON.parse((await qa.get("SELECT value FROM settings WHERE key='team.welcome.teacher'")).value), { on: false });
+  assert.deepEqual(JSON.parse((await q.get("SELECT value FROM settings WHERE key='team.welcome.teacher'")).value), { on: false });
   let page = (await as(admin)('/admin?tab=messages')).text;
   assert.match(page, /data-wel-text="default"/); assert.doesNotMatch(page, /Use the default text/);
   // The admin's own words are kept, marked as theirs, with Use the default text.

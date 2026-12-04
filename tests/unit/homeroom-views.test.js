@@ -170,11 +170,11 @@ test('everyone else: the pages as before, the header ignored', async () => {
 });
 
 test('a game page may be framed by Homeroom\'s layer only when asked (?in=hr, in a frame); never otherwise', async () => {
-  const { qa } = await import('../../server/db.js');
+  const { q } = await import('../../server/db.js');
   const games = await import('../../server/services/games.js');
   const g = await games.createGame(boss.id, { title: 'Embed Pizza' });
   const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, slug='embed-pizza-hv' WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, slug='embed-pizza-hv' WHERE id=?", v.id, g.id);
   const plainPage = await get(lane, '/play/embed-pizza-hv');
   assert.equal(plainPage.h.get('x-frame-options'), 'DENY'); assert.match(plainPage.h.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.doesNotMatch(plainPage.text, /play-embed/);

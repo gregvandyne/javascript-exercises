@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const { smokeSeed, productionReason, SMOKE_SCHOOL } = await import('../../server/services/smoke-seed.js');
@@ -16,7 +16,7 @@ const admin = await auth.createUser({ username: 'seedadmin', password: pw(), dis
 const T_PASS = pw(), S_PASS = pw();
 const STAGING = { SMOKE_SEED: '1', PUBLIC_URL: 'https://oomba-staging.onrender.com', SMOKE_TEACHER_PASS: T_PASS, SMOKE_STUDENT_PASS: S_PASS,
   SMOKE_TEACHER_USER: 'smoke_teacher', SMOKE_STUDENT_USER: 'smoke_student', SMOKE_CLASS: 'Smoke Test Class' };
-const schoolsNamed = async () => await qa.all('SELECT id FROM schools WHERE name=?', SMOKE_SCHOOL);
+const schoolsNamed = async () => await q.all('SELECT id FROM schools WHERE name=?', SMOKE_SCHOOL);
 
 /** Run fn with every way of writing out (stdout, stderr, console) captured and logging switched on. -> [result, text] */
 async function captured(fn) {
@@ -83,9 +83,9 @@ test('makes the school, teacher, class and student on staging; idempotent; the p
   // Again: the same rows, nothing new; a new password from env is applied.
   const counts = async () => ({
     schools: (await schoolsNamed()).length,
-    classes: (await qa.get('SELECT COUNT(*) n FROM classrooms WHERE school_id=?', r.school.id)).n,
-    users: (await qa.get('SELECT COUNT(*) n FROM users')).n,
-    members: (await qa.get('SELECT COUNT(*) n FROM class_members WHERE class_id=?', r.cls.id)).n
+    classes: (await q.get('SELECT COUNT(*) n FROM classrooms WHERE school_id=?', r.school.id)).n,
+    users: (await q.get('SELECT COUNT(*) n FROM users')).n,
+    members: (await q.get('SELECT COUNT(*) n FROM class_members WHERE class_id=?', r.cls.id)).n
   });
   const before = await counts();
   const T2 = pw();

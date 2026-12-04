@@ -25,7 +25,7 @@ process.env.CLASSROOM_API_BASE = room.url;
 const { config, parseTokenKey } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -80,7 +80,7 @@ async function linked({ dropScope } = {}) {
   const id = room.addCourse({ name: `Course ${n}`, students: [{ userId: subA, fullName: 'Ada Apple' }, { userId: subB, fullName: 'Ben Birch' }] });
   await connect(x.tc, x.c.id, { dropScope });
   assert.equal((await post(`/api/classes/${x.c.id}/google-classroom/link`, { courseId: id }, x.tc)).status, 200);
-  for (const [sub, u] of [[subA, x.a], [subB, x.b]]) await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', sub, u.id, `${sub}@dwes.test`, 'dwes.test', Date.now());
+  for (const [sub, u] of [[subA, x.a], [subB, x.b]]) await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', sub, u.id, `${sub}@dwes.test`, 'dwes.test', Date.now());
   assert.equal((await post(`/api/classes/${x.c.id}/google-classroom/roster`, {}, x.tc)).status, 200);
   return { ...x, id, subA, subB };
 }
@@ -90,10 +90,10 @@ test('migration 0109 (after 0108): the awards and the class\'s own points; both 
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names[names.indexOf('0108_teacher_companion') + 1], '0109_dash_point_awards');
   for (const tb of ['dash_point_awards', 'dash_class_points']) {
-    assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
+    assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
     assert.ok(SD.BY_CLASS.includes(tb), `${tb} goes with the school`);
   }
-  assert.ok((await qa.all('PRAGMA table_info(dash_class)')).some(c => c.name === 'points_gc'));
+  assert.ok((await q.all('PRAGMA table_info(dash_class)')).some(c => c.name === 'points_gc'));
 });
 
 test('reasons: a fixed, positive list of at most 12 with the owner\'s examples, the first version\'s keys kept, aliases read, every locale', () => {
@@ -121,7 +121,7 @@ test('reasons: a fixed, positive list of at most 12 with the owner\'s examples, 
 test('old stored points read the same: the first version\'s keys and its "everyone" rows (one per student)', async () => {
   const x = await school();
   // As the first version left them: a count per (class, student, reason), no awards remembered.
-  for (const [u, r, k] of [[x.a, 'creative', 2], [x.a, 'brave', 1], [x.b, 'teamwork', 1], [x.cy, 'teamwork', 1]]) await qa.run('INSERT INTO dash_points(class_id, user_id, reason, n, at) VALUES (?,?,?,?,?)', x.c.id, u.id, r, k, Date.now());
+  for (const [u, r, k] of [[x.a, 'creative', 2], [x.a, 'brave', 1], [x.b, 'teamwork', 1], [x.cy, 'teamwork', 1]]) await q.run('INSERT INTO dash_points(class_id, user_id, reason, n, at) VALUES (?,?,?,?,?)', x.c.id, u.id, r, k, Date.now());
   let p = await D.pointsAll(x.c, x.teacher);
   assert.deepEqual(p.list.find(k => k.id === x.a.id).r, { creative: 2, brave: 1 });
   assert.equal(p.total, 5); assert.deepEqual(p.cls, { n: 0, r: {} });
@@ -140,16 +140,16 @@ test('a whole-class point is stored once, as the class\'s own (never one per stu
   assert.equal(r.status, 200); let j = await r.json();
   assert.deepEqual(j.cls, { n: 1, r: { teamwork: 1 } });
   assert.equal(j.total, 0, 'no student got a point');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_points WHERE class_id=?', x.c.id)).n, 0);
-  assert.deepEqual(await qa.all('SELECT reason, n FROM dash_class_points WHERE class_id=?', x.c.id), [{ reason: 'teamwork', n: 1 }]);
-  const aw = await qa.all('SELECT user_id, reason, by_id FROM dash_point_awards WHERE class_id=?', x.c.id);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_points WHERE class_id=?', x.c.id)).n, 0);
+  assert.deepEqual(await q.all('SELECT reason, n FROM dash_class_points WHERE class_id=?', x.c.id), [{ reason: 'teamwork', n: 1 }]);
+  const aw = await q.all('SELECT user_id, reason, by_id FROM dash_point_awards WHERE class_id=?', x.c.id);
   assert.deepEqual(aw, [{ user_id: null, reason: 'teamwork', by_id: x.teacher.id }]);
   // "all", what the first version sent for everyone, is the class's point now.
   await pts(x, { action: 'award', user: 'all', reason: 'teamwork' });
   await pts(x, { action: 'award', user: 'class', reason: 'focus' });
   j = await (await pts(x, { action: 'award', user: x.a.id, reason: 'kind' })).json();
   assert.deepEqual(j.cls, { n: 3, r: { teamwork: 2, focus: 1 } });
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_class_points WHERE class_id=?', x.c.id)).n, 2, 'one row per reason');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_class_points WHERE class_id=?', x.c.id)).n, 2, 'one row per reason');
   // The Recent list: the newest first; the class's awards have no name.
   assert.deepEqual(j.recent.map(a => [a.user, a.name, a.reason]), [[x.a.id, x.a.display_name, 'kind'], [null, null, 'focus'], [null, null, 'teamwork'], [null, null, 'teamwork']]);
   // The teacher's list stays in name order however many points anyone has (never ranked).
@@ -163,7 +163,7 @@ test('a whole-class point is stored once, as the class\'s own (never one per stu
 test('history and undo: Undo takes back the latest matching award; Start again clears the counts and the history', async () => {
   const x = await school();
   for (const [user, reason] of [[x.a.id, 'teamwork'], [x.a.id, 'kind'], [x.a.id, 'teamwork'], ['class', 'teamwork'], ['class', 'leadership']]) await pts(x, { action: 'award', user, reason });
-  const ids = async () => await qa.all('SELECT id, user_id, reason FROM dash_point_awards WHERE class_id=? ORDER BY at, rowid', x.c.id);
+  const ids = async () => await q.all('SELECT id, user_id, reason FROM dash_point_awards WHERE class_id=? ORDER BY at, rowid', x.c.id);
   const before = await ids();
   assert.equal(before.length, 5);
   // Undo Ada's teamwork: the second (latest) teamwork award goes, the first stays.
@@ -176,11 +176,11 @@ test('history and undo: Undo takes back the latest matching award; Start again c
   assert.equal((await ids()).length, 3);
   for (let i = 0; i < 3; i++) await pts(x, { action: 'undo', user: 'class', reason: 'teamwork' });
   assert.deepEqual(await D.classPoints(x.c), { n: 1, r: { leadership: 1 } }, 'never below zero');
-  assert.ok((await qa.all('SELECT n FROM dash_class_points')).every(r => r.n > 0));
+  assert.ok((await q.all('SELECT n FROM dash_class_points')).every(r => r.n > 0));
   // Start again: counts and remembered awards all go (a fresh start for everyone).
   j = await (await pts(x, { action: 'reset' })).json();
   assert.equal(j.total, 0); assert.deepEqual(j.cls, { n: 0, r: {} }); assert.deepEqual(j.recent, []);
-  for (const tb of ['dash_points', 'dash_class_points', 'dash_point_awards']) assert.equal((await qa.get(`SELECT COUNT(*) n FROM ${tb} WHERE class_id=?`, x.c.id)).n, 0, tb);
+  for (const tb of ['dash_points', 'dash_class_points', 'dash_point_awards']) assert.equal((await q.get(`SELECT COUNT(*) n FROM ${tb} WHERE class_id=?`, x.c.id)).n, 0, tb);
   assert.equal(await D.hasPoints(x.c), false);
 });
 
@@ -255,7 +255,7 @@ test('Google Classroom: off by default; a whole-class point goes to the stream w
   // The Recent list marks what went.
   assert.deepEqual((await D.pointsAll(x.c, x.teacher)).recent.slice(0, 2).map(r => r.gc), ['posted', 'posted']);
   // Undo takes the announcement back in Classroom too.
-  const posted = (await qa.get("SELECT gc_id FROM dash_point_awards WHERE class_id=? AND user_id=? AND gc='posted'", x.c.id, x.a.id)).gc_id;
+  const posted = (await q.get("SELECT gc_id FROM dash_point_awards WHERE class_id=? AND user_id=? AND gc='posted'", x.c.id, x.a.id)).gc_id;
   assert.ok(room.announcements.has(posted));
   assert.equal((await pts(x, { action: 'undo', user: x.a.id, reason: 'example' })).status, 200);
   assert.ok(!room.announcements.has(posted), 'gone from Classroom');
@@ -273,7 +273,7 @@ test('Google Classroom: off by default; a whole-class point goes to the stream w
   await pts(x, { action: 'award', user: 'class', reason: 'kind' });
   assert.equal(announcements().length, n0);
   // Logged without the words or the student.
-  const logs = await qa.all("SELECT counts FROM gc_syncs WHERE class_id=? AND kind='pointPost'", x.c.id);
+  const logs = await q.all("SELECT counts FROM gc_syncs WHERE class_id=? AND kind='pointPost'", x.c.id);
   assert.ok(logs.length >= 2); assert.doesNotMatch(JSON.stringify(logs), new RegExp(`${x.subA}|teamwork|example`));
 });
 
@@ -286,7 +286,7 @@ test('Google Classroom failures never block the point: Google down, the hourly l
   assert.equal(r.status, 200); let j = await r.json();
   assert.equal(j.gcPost.ok, false); assert.equal(j.gcPost.code, 'googleDown');
   assert.deepEqual(j.cls, { n: 1, r: { participation: 1 } });
-  assert.equal((await qa.get("SELECT gc FROM dash_point_awards WHERE class_id=? ORDER BY at DESC, rowid DESC LIMIT 1", x.c.id)).gc, 'failed:googleDown');
+  assert.equal((await q.get("SELECT gc FROM dash_point_awards WHERE class_id=? ORDER BY at DESC, rowid DESC LIMIT 1", x.c.id)).gc, 'failed:googleDown');
   // The class's 10 announcements an hour are shared with the Classroom page's own; past them, points still count.
   let ok = 0, paused = 0;
   for (let i = 0; i < 12; i++) { j = await (await pts(x, { action: 'award', user: 'class', reason: 'focus' })).json(); if (j.gcPost.ok) ok++; else { assert.equal(j.gcPost.code, 'tooManyAnnouncements'); paused++; } }
@@ -334,8 +334,8 @@ test('deleting an account: the awards for that student go; the ones a teacher ga
   await pts(x, { action: 'award', user: x.a.id, reason: 'kind' });
   await pts(x, { action: 'award', user: 'class', reason: 'kind' });
   await D.forgetUser(x.a.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_point_awards WHERE user_id=?', x.a.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_point_awards WHERE user_id=?', x.a.id)).n, 0);
   await D.forgetUser(x.teacher.id);
-  assert.deepEqual(await qa.all('SELECT user_id, by_id FROM dash_point_awards WHERE class_id=?', x.c.id), [{ user_id: null, by_id: null }]);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_point_awards WHERE by_id=?', x.teacher.id)).n, 0);
+  assert.deepEqual(await q.all('SELECT user_id, by_id FROM dash_point_awards WHERE class_id=?', x.c.id), [{ user_id: null, by_id: null }]);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_point_awards WHERE by_id=?', x.teacher.id)).n, 0);
 });

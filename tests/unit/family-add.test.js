@@ -2,7 +2,7 @@
 // what /family's Children panel opens. Make my child's account (only while PARENT_MADE_CHILDREN is on, with the direct
 // notice and both boxes exactly as on /family/children/new) or Link my child's existing account (the code form), each
 // through the existing APIs, back to the step; Done / "I'll do this later"; FAMILY_MAX_CHILDREN; the fence.
-import { config, auth, F, q, uid, PW, KID_PW, call, as, kid, grownup, famOf, linkByCode, fresh, LEGAL_UPDATED, qa } from './_made.js';
+import { config, auth, F, uid, PW, KID_PW, call, as, kid, grownup, famOf, linkByCode, fresh, LEGAL_UPDATED, q } from './_made.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { grownupMay, ADD_AFTER } = await import('../../server/routes/family.js');
@@ -11,7 +11,7 @@ const main = s => (s.match(/<main[\s\S]*<\/main>/) || [''])[0];
 const decode = s => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const step = async (g, qs = '') => { const r = await as(g)(`/family/add${qs}`); assert.equal(r.status, 200, r.text); return decode(main(r.text)); };
 const madeBody = (over = {}) => ({ username: `Sprout${fresh()}`, newPassword: KID_PW, newConfirm: KID_PW, ack: '1', guardian: '1', password: PW, then: 'add', ...over });
-const grant = async (g, plan = 'family') => await qa.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', (await famOf(g)).id, plan, Date.now() + 86400e3, Date.now());
+const grant = async (g, plan = 'family') => await q.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', (await famOf(g)).id, plan, Date.now() + 86400e3, Date.now());
 
 test('sign-up lands on "Add your kids" (a plan picked on /plans still goes to paying first; a grown-up ?next= still wins)', async () => {
   const name = `Signup${fresh()}`;
@@ -101,7 +101,7 @@ test('skip: "I\'ll do this later" goes to /family, which never sends the grown-u
 
 test('link path: the code from the step comes back to the step; waiting, then the child\'s display name (never to anyone else)', async () => {
   const g = await grownup(), child = await kid(`Linky${fresh()}`);
-  await qa.run('UPDATE users SET display_name=? WHERE id=?', 'Linky Star', child.id);
+  await q.run('UPDATE users SET display_name=? WHERE id=?', 'Linky Star', child.id);
   const c = await as(child)('/api/me/family/code', { method: 'POST', body: {} });
   const r = await as(g)('/api/family/link', { method: 'POST', body: { code: c.json.code, then: 'add' } });
   assert.equal(r.status, 200, r.text);
@@ -145,7 +145,7 @@ test('make path: the account made from the step comes back to the step, with the
     const other = await step(bad === tok ? await grownup() : g, `?made=${bad}`);
     assert.doesNotMatch(other, /famkid-ready|made-switch/, bad);
   }
-  const ack = await qa.get('SELECT * FROM family_notice_acks WHERE child_id=?', child.id);
+  const ack = await q.get('SELECT * FROM family_notice_acks WHERE child_id=?', child.id);
   assert.equal(ack.notice_version, LEGAL_UPDATED); assert.equal(ack.method, F.NOTICE_METHOD); assert.equal(ack.guardian_statement, 1);
   assert.match(await step(g), new RegExp(`<b><bdi>${child.display_name}</bdi></b>`));
   // The step's form refuses what the page refuses: both boxes, the step-up.
@@ -197,7 +197,7 @@ test('the fence: grown-ups only; signed out -> grown-up sign-in; families off ->
 
 test('translated: the step in German, with no English left; and the English marked as English only while a language lacks it', async () => {
   const g = await grownup();
-  await qa.run("UPDATE users SET lang='de' WHERE id=?", g.id);
+  await q.run("UPDATE users SET lang='de' WHERE id=?", g.id);
   const de = (await import('../../server/i18n/index.js')).dictionary('de');
   const page = main((await as(await auth.getUser(g.id))('/family/add?from=signup&how=make')).text);
   for (const k of ['heading', 'intro', 'accountReady', 'pick', 'later']) assert.ok(page.includes(de[`family.add.${k}`].replace(/'/g, '&#39;')) || page.includes(de[`family.add.${k}`]), k);

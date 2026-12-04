@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { findAsync } from '../../server/db/each.js';
 const H = await import('./_companion-actions-harness.js');
 const { config } = await import('../../server/config.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const LS = await import('../../server/services/classlive-sessions.js');
 const D = await import('../../server/services/dash.js');
 const games = await import('../../server/services/games.js');
@@ -162,7 +162,7 @@ test('eyesUp: on and off on Do it (students\' screens); Undo puts it back', asyn
 
 test('quickCheck and endCheck: sent on Do it, Undo ends it; a choice needs options; no student names', async () => {
   const x = await H.world();
-  const open = async () => (await qa.get('SELECT COUNT(*) n FROM dash_checks WHERE class_id=? AND ended_at IS NULL', x.A.id)).n;
+  const open = async () => (await q.get('SELECT COUNT(*) n FROM dash_checks WHERE class_id=? AND ended_at IS NULL', x.A.id)).n;
   let c = await H.ask(x, 'quickCheck', { checkKind: 'thumbs', question: 'Did that make sense?' });
   assert.match(c.card.warn, /on their screens/);
   assert.ok(c.card.lines.includes('Did that make sense?')); assert.ok(c.card.lines.some(l => /Thumbs up/.test(l)));
@@ -214,7 +214,7 @@ test('pushToScreens and endPush: an official game that is not hidden, or an appr
     async y => (await isOfficial(y)) && !gameHidden(y) && (await D.pushableGame(x.A, y))
   );
   assert.ok(g, 'an official game the class can open');
-  const on = async () => (await qa.get('SELECT COUNT(*) n FROM dash_pushes WHERE class_id=? AND ended_at IS NULL', x.A.id)).n;
+  const on = async () => (await q.get('SELECT COUNT(*) n FROM dash_pushes WHERE class_id=? AND ended_at IS NULL', x.A.id)).n;
   let c = await H.ask(x, 'pushToScreens', { send: 'game', title: g.title });
   assert.equal(c.r.waitingForTeacher, true, JSON.stringify(c.r));
   assert.match(c.card.warn, /on their screens/); assert.ok(c.card.title.includes(g.title));

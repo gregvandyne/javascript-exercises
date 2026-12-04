@@ -13,7 +13,7 @@ import path from 'node:path';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.liveClassroom = true; config.liveTeams = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
@@ -32,7 +32,7 @@ await seed({ quiet: true });
 const boss = await createUser({ username: 'LiveChatBoss', password: 'secret123', role: 'admin' });
 const school = (await S.createSchool(boss, { name: 'Oomba Academy Demo School' })).school;
 const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Demo Teacher', role: 'teacher' })).user.id);
-await qa.run("UPDATE users SET display_name='Demo Teacher' WHERE id=?", teacher.id);
+await q.run("UPDATE users SET display_name='Demo Teacher' WHERE id=?", teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], manipulativesUsers: [teacher.username.toLowerCase()] });
 const cls = (await S.createClass(boss, school.id, { name: 'Demo Class', grade: '4', teacherId: teacher.id })).class;
 for (const n of ['Bouncy Owl', 'Jolly Dolphin']) { const u = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }

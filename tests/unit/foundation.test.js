@@ -1,14 +1,14 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const { cleanName, cleanText, hasProfanity, personalInfo } = await import('../../server/services/textfilter.js');
 const presence = await import('../../server/services/presence.js');
 
 test('schema has every table from the brief plus chat', async () => {
-  const names = (await qa.all("SELECT name FROM sqlite_master WHERE type='table'")).map(r => r.name);
+  const names = (await q.all("SELECT name FROM sqlite_master WHERE type='table'")).map(r => r.name);
   for (const t of ['users', 'sessions', 'games', 'game_versions', 'friends', 'plays', 'saves', 'scores', 'ratings', 'likes', 'reports', 'builder_chats', 'builder_usage', 'audit_log', 'settings', 'chat_messages', 'chat_blocks', 'chat_reports'])
     assert.ok(names.includes(t), t);
 });
@@ -121,7 +121,7 @@ test('search finds by title and by builder name', async () => {
   const o = await auth.createUser({ username: 'ZebraMaker', password: 'secret1', displayName: 'Zebra Maker' });
   const g = await games.createGame(o.id, { title: 'Moon Hopper', tags: 'space,jump' });
   const v = await games.addVersion(g.id, '<title>x</title><div>x</div>');
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
   assert.ok((await games.search(null, { text: 'moon' })).some(x => x.id === g.id));
   assert.ok((await games.search(null, { text: 'zebra' })).some(x => x.id === g.id), 'by builder username');
   assert.ok((await games.search(null, { text: 'space' })).some(x => x.id === g.id), 'by tag');

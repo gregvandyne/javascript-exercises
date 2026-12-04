@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -65,7 +65,7 @@ const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: rive
 const PW = {};
 const kidIn = async (rosterName, display) => {
   const r = await S.createSchoolAccount(boss, oak.id, { rosterName }); await S.addToClass(boss, cls.id, r.user.id);
-  await qa.run('UPDATE users SET display_name=? WHERE id=?', display, r.user.id); PW[r.user.id] = r.password; return await getUser(r.user.id);
+  await q.run('UPDATE users SET display_name=? WHERE id=?', display, r.user.id); PW[r.user.id] = r.password; return await getUser(r.user.id);
 };
 const [ava, ben, cleo, dev, eve] = await Promise.all(
   [['Ava Stone', 'Ava S'], ['Ben Hill', 'Ben H'], ['Cleo Park', 'Cleo P'], ['Dev Rao', 'Dev R'], ['Eve Lund', 'Eve L']].map(async ([r, d]) => await kidIn(r, d))
@@ -115,7 +115,7 @@ test('Look: a sign-in through /hr (password, picture password, Google) is in the
   assert.equal(board.json.desks[dev.id].see, 'none');
   assert.deepEqual([...(await HW.classSignIns(cls))].sort(), [ava.id, ben.id, cleo.id, eve.id].sort());
   // a class sign-in from another day, or one that ended, does not count
-  await qa.run('UPDATE sessions SET created_at=? WHERE user_id=? AND class_device=?', now() - 86400e3, ava.id, cls.id);
+  await q.run('UPDATE sessions SET created_at=? WHERE user_id=? AND class_device=?', now() - 86400e3, ava.id, cls.id);
   assert.equal(await HW.seeOf(cls, ava.id), 'none');
   // End class signs every shared device out
   await call(`/api/homeroom/${cls.id}/live`, { body: { action: 'end' }, cookie: teacher });

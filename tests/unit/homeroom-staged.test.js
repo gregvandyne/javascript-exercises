@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -60,13 +60,13 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=? WHERE id=?", v.id, slug, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=? WHERE id=?", v.id, slug, g.id);
   return await games.getGame(g.id);
 }
 const pizza = await made('Fraction Pizza', 'fraction-pizza'), ladder = await made('Word Ladder', 'word-ladder'), LAB = await made('Arithmetic Lab', 'arithmetic-lab');
 const lesson = await HL.getMine(rivera, (await HL.saveLesson(rivera, { slug: 'arithmetic-lab', title: 'Long division warm-up', base: M.defaults('arithmetic-lab', 7), versions: [] })).lesson.id);
 const stagedApi = (who, c, b) => as(who)(`/api/homeroom/${c.id}/staged`, b ? { body: b } : {});
-const classLessons = async c => (await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', c.id)).n;
+const classLessons = async c => (await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', c.id)).n;
 
 let gameItem, lessonItem;
 test('a game, a lesson and a tool on the teacher\'s desk in a class with no students: staged, never assigned', async () => {
@@ -115,9 +115,9 @@ test('kept per class and between visits; take it off; a full desk', async () => 
   assert.equal((await stagedApi(rivera, empty, { action: 'remove', id: tool.id })).json.code, 'notStaged');
   // a full desk
   const list = await HS.storedOf(second.id);
-  await qa.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', JSON.stringify([...list, ...Array.from({ length: HS.STAGED_MAX - 1 }, (_, i) => ({ id: `dx${i}`, kind: 'tool', ref: 'figures', by: rivera.id, at: 1 }))]), second.id);
+  await q.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', JSON.stringify([...list, ...Array.from({ length: HS.STAGED_MAX - 1 }, (_, i) => ({ id: `dx${i}`, kind: 'tool', ref: 'figures', by: rivera.id, at: 1 }))]), second.id);
   assert.equal((await HS.stage(rivera, second, { pick: pizza.id })).code, 'deskFull');
-  await qa.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', JSON.stringify(list), second.id);
+  await q.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', JSON.stringify(list), second.id);
   // staging leaves the teacher's area's version alone (desks and the projector use it)
   const v = (await H.boardState(second.id)).v;
   assert.ok((await HS.stage(rivera, second, { pick: pizza.id })).ok);
@@ -197,6 +197,6 @@ test('a teacher\'s account deleted takes their items off every teacher\'s desk; 
   // the class goes: its room row (and the desk with it) goes too
   const tmp = (await S.createClass(boss, oak.id, { name: 'Tmp', teacherId: rivera.id })).class;
   assert.ok((await HS.stage(rivera, tmp, { pick: pizza.id })).ok);
-  await qa.run('DELETE FROM classrooms WHERE id=?', tmp.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_rooms WHERE class_id=?', tmp.id)).n, 0);
+  await q.run('DELETE FROM classrooms WHERE id=?', tmp.id);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_rooms WHERE class_id=?', tmp.id)).n, 0);
 });

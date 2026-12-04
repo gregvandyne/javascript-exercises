@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -42,7 +42,7 @@ const [me, ben] = kids;
 const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 const g = await games.createGame(official.id, { title: 'Fraction Pizza' });
 const v = await games.addVersion(g.id, '<title>x</title><p>x</p>', { createdBy: official.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-nbb' WHERE id=?", v.id, g.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-nbb' WHERE id=?", v.id, g.id);
 const handout = await HO.handOut(teacher, cls, { gameId: g.id, to: { kind: 'all' }, instructions: 'Slice the pizza into equal parts.', order: 'any', grade: 'completion' });
 // Ben's notebook, for his teacher's read-only view
 {
@@ -127,8 +127,8 @@ test('the corner button on a normal page, then the notebook: tabs, typing, bold,
       await page.keyboard.press('Enter'); await page.keyboard.type('Finish the pizza game');
       await page.waitForSelector('#nb-status[data-k="saved"]', { timeout: 5000 });
       await page.waitForTimeout(900);
-      const tab = await qa.get("SELECT id FROM notebook_tabs WHERE user_id=? AND name='Fractions'", me.id);
-      const body = (await qa.get('SELECT body FROM notebook_pages WHERE tab_id=?', tab.id)).body;
+      const tab = await q.get("SELECT id FROM notebook_tabs WHERE user_id=? AND name='Fractions'", me.id);
+      const body = (await q.get('SELECT body FROM notebook_pages WHERE tab_id=?', tab.id)).body;
       assert.match(body, /<mark class="hl-y">equal<\/mark>/, body);
       assert.match(body, /<b>Quarters<\/b>/, body);
       assert.match(body, /<ul class="nb-check"><li>Ask about thirds<\/li><li>Finish the pizza game<\/li><\/ul>/, body);
@@ -136,7 +136,7 @@ test('the corner button on a normal page, then the notebook: tabs, typing, bold,
       const li = page.locator('#nb ul.nb-check li').first(), lb = await li.boundingBox();
       await page.mouse.click(lb.x + 10, lb.y + lb.height / 2);
       await page.waitForTimeout(1300);
-      assert.match((await qa.get('SELECT body FROM notebook_pages WHERE tab_id=?', tab.id)).body, /<li class="done">Ask about thirds<\/li>/);
+      assert.match((await q.get('SELECT body FROM notebook_pages WHERE tab_id=?', tab.id)).body, /<li class="done">Ask about thirds<\/li>/);
     } else {
       await page.click('#nb .nb-tab:has-text("Fractions")');
     }
@@ -184,7 +184,7 @@ test('the desk: Notebook in the dock, Notes on a handout opens its page in the c
     if (name === 'phone') {
       await page.keyboard.type('Each slice is one eighth.');
       await page.waitForTimeout(1400);
-      const p = await qa.get('SELECT * FROM notebook_pages WHERE user_id=? AND class_lesson_id=?', me.id, handout.classLesson.id);
+      const p = await q.get('SELECT * FROM notebook_pages WHERE user_id=? AND class_lesson_id=?', me.id, handout.classLesson.id);
       assert.equal(p.title, 'Fraction Pizza'); assert.match(p.body, /one eighth/);
     }
     await shot(page, `desk-handout-${name}`);

@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -75,7 +75,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 200 - title.length, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 200 - title.length, g.id);
   return await games.getGame(g.id);
 }
 const pizza = await made('Fraction Pizza', 'fraction-pizza-hw');
@@ -103,7 +103,7 @@ const say = async (who, text, pg) => { const r = await as(who)('/api/companion/c
 const lastBot = async who => (await as(who)('/api/companion/chat')).json.chat.turns.filter(x => x.role === 'oomba').at(-1);
 const act = (who, turnId, a, value) => as(who)('/api/companion/chat/act', { body: { turnId, act: a, ...(value !== undefined ? { value } : {}) } });
 const resultOf = (calls, i) => JSON.parse(calls[i].messages.at(-1).content.find(c => c.type === 'tool_result').content);
-const clearAll = async c => { await qa.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", c.id); await qa.run('DELETE FROM homeroom_week_days WHERE class_id=?', c.id); for (const h of (await HO.boardView(c)).handouts) await HO.removeHandout(rivera, c, h.id); };
+const clearAll = async c => { await q.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", c.id); await q.run('DELETE FROM homeroom_week_days WHERE class_id=?', c.id); for (const h of (await HO.boardView(c)).handouts) await HO.removeHandout(rivera, c, h.id); };
 // Next school week in the class's zone (Los Angeles, UTC-8 in winter); a day of it at a local hour.
 const NEXT = await HW.weekOf(A, realNow(), 1);
 const localAt = (iso, hour) => Date.parse(`${iso}T00:00:00Z`) + (hour + 8) * 3600e3;
@@ -171,13 +171,13 @@ test('in the chat: a week card, nothing personal sent; Use this week saves five 
   assert.deepEqual(card.days.map(d => d.date), NEXT.days);
   assert.equal(card.days[4].parts[3].title, 'Quiz');
   assert.deepEqual(card.copy.map(c => c.name), ['Room 5C']);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE class_id=?', A.id)).n, 0, 'nothing saved before Use this week');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE class_id=?', A.id)).n, 0, 'nothing saved before Use this week');
 
   // Use this week: five dated day plans, nothing on desks
   const used = await act(rivera, bot.id, 'planWeekUse');
   assert.equal(used.status, 200, used.text);
   assert.match(used.json.toast, /5 days saved/);
-  assert.deepEqual((await qa.all('SELECT day FROM homeroom_week_days WHERE class_id=? ORDER BY day', A.id)).map(r => r.day), NEXT.days);
+  assert.deepEqual((await q.all('SELECT day FROM homeroom_week_days WHERE class_id=? ORDER BY day', A.id)).map(r => r.day), NEXT.days);
   assert.equal((await HO.boardView(A)).handouts.length, 0, 'nothing on desks yet');
   assert.equal((await lastBot(rivera)).note.week.state, 'used');
 
@@ -282,7 +282,7 @@ test('due dates: a day and a time, checked, shown on the board and the desk, sor
     // a lesson with a due time too
     const ls = await HL.handOutLesson(rivera, A, { lessonId: warmup.id, to: { kind: 'all' }, dueAt: NEXT.days[2], dueTime: '08:30' });
     assert.ok(ls.ok, ls.code);
-    assert.equal((await qa.get('SELECT due_min FROM homeroom_handouts WHERE class_lesson_id=?', ls.classLessons[0].id)).due_min, 510);
+    assert.equal((await q.get('SELECT due_min FROM homeroom_handouts WHERE class_lesson_id=?', ls.classLessons[0].id)).due_min, 510);
   });
   // In order cards keep their places; the any-order ones around them still go by due
   assert.deepEqual(HO.byDue([{ id: 'a', inOrder: true }, { id: 'b', dueBy: 5 }, { id: 'c', inOrder: true }, { id: 'd', dueBy: 2 }]).map(x => x.id), ['a', 'd', 'c', 'b']);
@@ -323,7 +323,7 @@ test('Google Classroom: a handout\'s due time is the coursework\'s due date and 
     assert.deepEqual(end.dueTime, { hours: 7, minutes: 59 }, 'the end of the day there');
     // a school without a zone: the zone of the teacher who set the time
     const noZone = { ...(await L.getClassLesson(a.classLesson.id)), tz: '' };
-    await qa.run("UPDATE homeroom_handouts SET due_zone='America/New_York' WHERE class_lesson_id=?", a.classLesson.id);
+    await q.run("UPDATE homeroom_handouts SET due_zone='America/New_York' WHERE class_lesson_id=?", a.classLesson.id);
     assert.deepEqual((await GC.classroomDue(noZone, now0)).dueTime, { hours: 20, minutes: 0 }, '3 pm in New York');
     // past due: left off (Classroom refuses it)
     assert.equal(await GC.classroomDue(await cl(a.classLesson.id), localAt(NEXT.days[4], 16)), null);
@@ -366,7 +366,7 @@ test('copying a plan: the preview first (groups by name or key, a missing group 
   assert.equal(wp.kind, 'week'); assert.equal(wp.days.length, 5);
   assert.deepEqual(wp.days[0].parts[0].give.map(g => [g.who, g.everyone]), [['', true]]);
   assert.deepEqual(wp.missing.map(m => [m.group, m.to]), [['Stretch', 'everyone']]);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE class_id=?', B.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE class_id=?', B.id)).n, 0);
   assert.equal((await act(rivera, wb.id, 'planWeekCopy', B.id)).status, 200);
   assert.equal((await lastBot(rivera)).note.week.className, 'Room 5C');
   assert.equal((await act(rivera, wb.id, 'planWeekNext')).status, 200);
@@ -382,11 +382,11 @@ test('the account goes: the dated plans it made go too; a class deleted takes it
   const c = (await S.createClass(boss, oak.id, { name: 'Room 3', teacherId: t.id })).class;
   const w = (await HW.cleanWeek(t, c, { week: 'next', days: [{ day: 'Monday', parts: [{ kind: 'slides', minutes: 5 }] }] })).week;
   assert.ok((await HW.useWeek(t, c, w)).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE created_by=?', t.id)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE created_by=?', t.id)).n, 1);
   assert.ok((await deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true })).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE created_by=?', t.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE created_by=?', t.id)).n, 0);
   const c2 = (await S.createClass(boss, oak.id, { name: 'Room 4', teacherId: rivera.id })).class;
   assert.ok((await HW.useWeek(rivera, c2, (await HW.cleanWeek(rivera, c2, { week: 'next', days: [{ day: 'Monday', parts: [{ kind: 'slides', minutes: 5 }] }] })).week)).ok);
   await S.classDeleted(c2.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE class_id=?', c2.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE class_id=?', c2.id)).n, 0);
 });

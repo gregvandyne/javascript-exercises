@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession } = await import('../../server/auth.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const games = await import('../../server/services/games.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 
@@ -41,12 +41,12 @@ test('no stars, plays or favorite counts on cards, the game page or the play pag
   // ratings, plays and favorites from other players
   for (let i = 0; i < 6; i++) {
     const u = await createUser({ username: `nocnt${i}x${Date.now() % 1000}`, password: 'correct-horse-12' });
-    await qa.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', `p-nocnt-${i}-${Date.now()}`, g.id, u.id, now());
+    await q.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', `p-nocnt-${i}-${Date.now()}`, g.id, u.id, now());
     const c = await cookieFor(u.id);
     assert.equal((await post(`/api/games/${g.id}/rate`, { stars: 5 }, c)).status, 200);
     assert.equal((await post(`/api/games/${g.id}/like`, {}, c)).status, 200);
   }
-  await qa.run('UPDATE games SET plays=plays+1234 WHERE id=?', g.id);
+  await q.run('UPDATE games SET plays=plays+1234 WHERE id=?', g.id);
   const kid = await createUser({ username: `nocntK${Date.now() % 1000}`, password: 'correct-horse-12' });
   const kc = await cookieFor(kid.id);
   // favoriting: toggles, its label says so with no count, and it lands in My favorites

@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -80,8 +80,8 @@ test('the desk: a student of a Homeroom class gets it; another class, a class wi
   try { assert.equal((await as(kids[0])(`/class/${cls.id}/desk`)).status, 404); } finally { gateOn(); }
   config.homeroom = false;
   try { assert.equal((await as(kids[0])(`/class/${cls.id}/desk`)).status, 404); assert.doesNotMatch((await as(kids[0])(`/class/${cls.id}`)).text, /\/desk"/); } finally { gateOn(); }
-  await qa.run('UPDATE classrooms SET archived_at=1 WHERE id=?', cls.id);
-  try { assert.equal((await as(kids[0])(`/class/${cls.id}/desk`)).status, 404); } finally { await qa.run('UPDATE classrooms SET archived_at=NULL WHERE id=?', cls.id); }
+  await q.run('UPDATE classrooms SET archived_at=1 WHERE id=?', cls.id);
+  try { assert.equal((await as(kids[0])(`/class/${cls.id}/desk`)).status, 404); } finally { await q.run('UPDATE classrooms SET archived_at=NULL WHERE id=?', cls.id); }
   // A second teacher with the plan is enough when the first has none.
   await S.addToClass(boss, plainCls.id, other.id, 'teacher');
   try { assert.equal((await as(plainKid)(`/class/${plainCls.id}/desk`)).status, 200); } finally { await S.removeFromClass(boss, plainCls.id, other.id); }
@@ -121,7 +121,7 @@ test('live class: only the class\'s teachers change it; students only read it; i
 
   // Left live: it ends by itself after LIVE_MAX_MS.
   await live(rivera, cls, 'start');
-  await qa.run('UPDATE homeroom_rooms SET live_at=? WHERE class_id=?', Date.now() - H.LIVE_MAX_MS - 1000, cls.id);
+  await q.run('UPDATE homeroom_rooms SET live_at=? WHERE class_id=?', Date.now() - H.LIVE_MAX_MS - 1000, cls.id);
   assert.equal(await H.liveOf(cls.id), null);
   assert.deepEqual((await as(kids[0])('/api/homeroom-live')).json.live, []);
   await live(rivera, cls, 'end');
@@ -168,13 +168,13 @@ test('the doodle pad: saved and loaded per student, cleaned and limited, only by
   // Gone when they leave the class; gone with their account.
   await pad(kids[1], cls, [line(5)]);
   await S.removeFromClass(boss, cls.id, kids[1].id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', kids[1].id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', kids[1].id)).n, 0);
   await S.addToClass(boss, cls.id, kids[1].id);
   const gone = await kidIn(cls, 'Gus Gone');
   await pad(gone, cls, [line(5)]);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', gone.id)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', gone.id)).n, 1);
   assert.equal((await deleteAccount(gone.id, boss, { by: 'admin', leaveSchools: true })).ok, true);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', gone.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', gone.id)).n, 0);
 });
 
 test('the projector view: the class\'s teachers only; the teacher\'s area and the class, never a student\'s name or desk', async () => {

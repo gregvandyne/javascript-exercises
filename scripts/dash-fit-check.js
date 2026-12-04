@@ -50,8 +50,7 @@ const { chromium } = await import('@playwright/test');
 const { config } = await import('../server/config.js');
 config.anthropicKey = '';
 const {
-  q,
-  qa
+  q
 } = await import('../server/db.js');
 const { createUser, startSession, getUser } = await import('../server/auth.js');
 const S = await import('../server/services/schools.js');
@@ -75,17 +74,17 @@ const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterNa
 const C = (await S.createClass(T, school.id, { name: 'Klasse 4B Ahornbaum' })).class;
 const NAMES = ['WunderbarerOtter42', 'QuietPanda88', 'SuperSchnellerFuchs7', 'ZippyKoala31', 'MapleOwl55', 'CosmoTiger23', 'PixelHare64', 'LuckyWren19', 'BraveFox17', 'SunnyOtter12'];
 const kids = await Promise.all(
-  NAMES.map(async (n, i) => { const u = (await S.createSchoolAccount(T, school.id, { rosterName: `Real ${i}` })).user; await S.addToClass(boss, C.id, u.id); await qa.run('UPDATE users SET display_name=? WHERE id=?', n, u.id); return await getUser(u.id); })
+  NAMES.map(async (n, i) => { const u = (await S.createSchoolAccount(T, school.id, { rosterName: `Real ${i}` })).user; await S.addToClass(boss, C.id, u.id); await q.run('UPDATE users SET display_name=? WHERE id=?', n, u.id); return await getUser(u.id); })
 );
-const game = async n => { const g = await games.createGame(T.id, { title: n, icon: '🎮' }); const v = await games.addVersion(g.id, '<title>G</title><canvas></canvas>'); await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id || v, g.id); return g; };
+const game = async n => { const g = await games.createGame(T.id, { title: n, icon: '🎮' }); const v = await games.addVersion(g.id, '<title>G</title><canvas></canvas>'); await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id || v, g.id); return g; };
 const g1 = await game('Bruchrechnen-Pizzabäckerei'), g2 = await game('Number Line Hop'), g3 = await game('Word Garden');
 // Stage 4: the official games "Practice it" links to (long titles, so the links are checked at their widest).
 {
-  const off = (await qa.get("SELECT * FROM users WHERE username='OombaAcademy'")) || (await createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' }));
+  const off = (await q.get("SELECT * FROM users WHERE username='OombaAcademy'")) || (await createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' }));
   for (const slug of new Set(Object.values(D.PRACTICE).flat())) {
     const g = await games.createGame(off.id, { title: `${slug.replace(/-/g, ' ')} Abenteuerspielplatz`, icon: '🎮' }); const v = await games.addVersion(g.id, '<title>G</title><canvas></canvas>');
-    await qa.run('DELETE FROM games WHERE slug=? AND id<>?', slug, g.id);
-    await qa.run("UPDATE games SET slug=?, source='seed', status='published', visibility='public', published_version_id=? WHERE id=?", slug, v.id || v, g.id);
+    await q.run('DELETE FROM games WHERE slug=? AND id<>?', slug, g.id);
+    await q.run("UPDATE games SET slug=?, source='seed', status='published', visibility='public', published_version_id=? WHERE id=?", slug, v.id || v, g.id);
   }
 }
 const lesson = (await L.createLesson(T, school.id, { title: 'Vergleichen von Brüchen mit ungleichen Nennern' })).lesson;await L.assign(T, C.id, lesson.id);
@@ -356,16 +355,16 @@ D.weatherFor(SETTINGS.weather.place);
 let siteOk = true;
 DM._setSiteProbe(async url => ({ frame: siteOk ? 'ok' : 'blocked', origins: [new URL(url).origin] }));
 async function seed5() {
-  await qa.run('DELETE FROM dash_passes WHERE class_id=?', C.id);
+  await q.run('DELETE FROM dash_passes WHERE class_id=?', C.id);
   const t0 = Date.now(), day = await D.dayOf(C);
-  const pass = async (k, place, state, ago) => await qa.run('INSERT INTO dash_passes(id, class_id, user_id, place, day, state, asked_at, out_at) VALUES (?,?,?,?,?,?,?,?)', `p${k.id.slice(0, 8)}`, C.id, k.id, place, day, state, t0 - ago - 5e3, state === 'out' ? t0 - ago : null);
+  const pass = async (k, place, state, ago) => await q.run('INSERT INTO dash_passes(id, class_id, user_id, place, day, state, asked_at, out_at) VALUES (?,?,?,?,?,?,?,?)', `p${k.id.slice(0, 8)}`, C.id, k.id, place, day, state, t0 - ago - 5e3, state === 'out' ? t0 - ago : null);
   await pass(kids[0], 'nurse', 'out', 11 * 60e3); await pass(kids[1], 'bathroom', 'out', 95e3); await pass(kids[2], 'library', 'asked', 30e3); await pass(kids[3], 'office', 'asked', 20e3); await pass(kids[4], 'water', 'asked', 10e3);
   await forEachAsync(
     kids,
     async (k, i) => { for (let j = 0; j <= i % 4; j++) await D.pointsAction(T, C, { action: 'award', user: k.id, reason: D.POINT_REASONS[(i + j) % D.POINT_REASONS.length] }); }
   );
   // Whole-class points with the longest reasons (their chips sit over the list).
-  await qa.run('DELETE FROM dash_class_points WHERE class_id=?', C.id);
+  await q.run('DELETE FROM dash_class_points WHERE class_id=?', C.id);
   for (const r of ['example', 'participation', 'brave', 'leadership']) await D.pointsAction(T, C, { action: 'award', user: 'class', reason: r });
   // A class goal with a long reward (the scoreboard's goal and its Change goal button take room on every screen).
   await D.goalAction(T, C, { action: 'set', name: 'Popcorn und ein Film am Freitagnachmittag', target: 40 });
@@ -698,7 +697,7 @@ for (const L of RUN) {
  const builds = [];
  if (L.buildit) {
    for (const p of (await D.todaysPushes(C)).filter(x => x.kind === 'build')) await D.endPush(T, C, p.id);
-   await qa.run("DELETE FROM dash_pushes WHERE class_id=? AND kind='build' AND ended_at IS NOT NULL", C.id);
+   await q.run("DELETE FROM dash_pushes WHERE class_id=? AND kind='build' AND ended_at IS NOT NULL", C.id);
    for (const w of L.widgets.filter(x => x.id.startsWith('wb-'))) {
      const mode = w.id.slice(3), st = (w.s.state && w.s.state[mode]) || (w.s.state && !w.s.state.tab ? w.s.state : {}), b = BLD.baseFor(mode, DT.cleanToolState(mode, st), 'en');
      const gen = BLD.gensFor(mode, b).slice(-1)[0];

@@ -12,7 +12,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
@@ -95,7 +95,7 @@ test('the level on screen: a banner under the title names it (grades, units, its
 test('completion is per level: finishing Explorer shows Explorer done, and Pro and Launchpad not started, on every count that names it', async () => {
   const kid = await finishExplorer(await newKid()); const ck = await cookieFor(kid.id);
   // The records themselves were always per level: the Explorer steps only, under their own keys.
-  const stored = await qa.all('SELECT step, band FROM course_progress WHERE user_id=? AND course=?', kid.id, 'number-quest');
+  const stored = await q.all('SELECT step, band FROM course_progress WHERE user_id=? AND course=?', kid.id, 'number-quest');
   assert.equal(stored.length, 23); assert.ok(stored.every(r => r.band === 'explorer' && r.step.startsWith('explorer-')));
   assert.equal((await C.overview(kid, course, 'explorer')).done, 23);
   assert.equal((await C.overview(kid, course, 'pro')).done, 0);

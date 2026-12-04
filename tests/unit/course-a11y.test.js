@@ -16,7 +16,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 
 let server, base;
@@ -46,7 +46,7 @@ test('play page: header landmark, h1 title, labelled orient dialog', async () =>
   const owner = await auth.createUser({ username: `a11yplay${Date.now() % 1e6}x${++n}`, password: 'secret123' });
   const g = await games.createGame(owner.id, { title: 'A11y Play' });
   const v = await games.addVersion(g.id, '<div>hi</div>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET visibility='public', status='published', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET visibility='public', status='published', published_version_id=? WHERE id=?", v.id, g.id);
   const r = await fetch(`${base}/play/${(await games.getGame(g.id)).slug}`);
   const body = await r.text();
   assert.equal(r.status, 200);

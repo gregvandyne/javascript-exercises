@@ -251,7 +251,7 @@ test('Manipulatives changeBoard: the result is the board read back, with what th
 test('verify-change: dryRun keeps nothing, kept() says what landed after filtering, correction() only when the write differs', async () => {
   const boss = await teacher();
   const id = (await F.createWorksheet(boss, { items: [area(6, 4)] })).id;
-  const seen = await VC.dryRunAsync(async () => { await F.deleteItem(boss, id, (await F.itemsOf(id))[0].id); return (await F.itemsOf(id)).length; });
+  const seen = await VC.dryRun(async () => { await F.deleteItem(boss, id, (await F.itemsOf(id))[0].id); return (await F.itemsOf(id)).length; });
   assert.equal(seen, 0); assert.equal((await F.itemsOf(id)).length, 1, 'rolled back');
   assert.equal(VC.kept({ asked: 15, kept: 12, removed: { 'removed by the filter': 3 }, noun: 'words' }).text, '12 of 15 words kept, 3 removed by the filter');
   assert.equal(VC.kept({ asked: 5, kept: 5, noun: 'words' }).text, '5 words kept');

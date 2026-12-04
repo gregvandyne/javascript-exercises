@@ -12,7 +12,7 @@
 import './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { call, publish, official, teacher, teacher2, cls, mia, leo, zed, kid, q, RL, L, qa } from './_live.js';
+import { call, publish, official, teacher, teacher2, cls, mia, leo, zed, kid, RL, L, q } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import * as PS from '../../server/services/proof-steps.js';
 import * as P from '../../server/services/progress.js';
@@ -21,7 +21,7 @@ import * as CC from '../../server/services/standards-ccss.js';
 import { proofCore } from '../../server/services/proof-core.js';
 
 const C = proofCore();
-const MH = (await qa.get("SELECT * FROM games WHERE slug='mistake-hunt'")) || (await publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' }));
+const MH = (await q.get("SELECT * FROM games WHERE slug='mistake-hunt'")) || (await publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' }));
 const X1 = "A volcano is an opening in Earth's crust. Hot melted rock, called magma, rises from deep underground. When magma reaches the surface, it is called lava. Some volcanoes erupt with a loud boom, while others ooze lava slowly.";
 const X2 = 'On Monday, our class went to the library. Your library card is important, so don\'t lose it. The children found books about wolves, geese, and mice.';
 const WHY = 'Secret why line for the class.';
@@ -177,7 +177,7 @@ test('answers: only with the switch on, the due date over, and handed in; the te
   let r = await call(api, { user: mia });
   assert.equal(r.json.revealed, false); assert.equal(r.json.later, true); noSecrets(r.text, 'before the due date');
   // the due date is over
-  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.now() - 2 * DAY, cl.id);
+  await q.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.now() - 2 * DAY, cl.id);
   r = await call(api, { user: mia });
   assert.equal(r.json.revealed, true);
   assert.equal(r.json.key[0].x, X1); assert.equal(r.json.key[0].m[0].y, WHY); assert.deepEqual(r.json.key[0].found, [0, 1, 2, 3]);
@@ -273,7 +273,7 @@ test('hints: off by default; allowed on the Assign page, answered and counted by
   assert.equal((await P.get(cl.id, step.id, mia.id)).hints, 2, 'the page cannot set the count');
   // a small integer: never above PS.HINTS_MAX, whatever the row holds
   await call(api, { method: 'POST', body: { edits: [[{ a: 0, b: 1, s: 'A' }], []] }, user: leo });
-  await qa.run('UPDATE step_progress SET hints=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', PS.HINTS_MAX, cl.id, step.id, leo.id);
+  await q.run('UPDATE step_progress SET hints=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', PS.HINTS_MAX, cl.id, step.id, leo.id);
   await call(api, { method: 'POST', body: { edits: [[], []], hint: 1 }, user: leo });
   assert.equal((await P.get(cl.id, step.id, leo.id)).hints, PS.HINTS_MAX);
   assert.equal(PS.hintsOf({ hints: 5000 }), PS.HINTS_MAX); assert.equal(PS.hintsOf({ hints: -3 }), 0); assert.equal(PS.hintsOf(null), 0);

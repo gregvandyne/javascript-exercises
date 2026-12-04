@@ -23,7 +23,7 @@
 // members' names, and a handout dropped on it goes to every member (services/homeroom-handouts.js studentsFor). Members
 // keep their own seats (hidden while they are in a team, so a split puts them back) and share one doodle pad
 // (homeroom_doodles, user_id 'team:<id>'): any member draws on it.
-import { now, audit, qa } from '../db.js';
+import { now, audit, q } from '../db.js';
 import { config } from '../config.js';
 import { isGrownup, getUser } from '../auth.js';
 import * as S from './schools.js';
@@ -77,7 +77,7 @@ export async function helperRole(u, c) {
 export const canHelp = async (u, c, roles = ['aide', 'sub']) => (await canUseClass(u, c)) || roles.includes(await helperRole(u, c));
 
 // ---------------------------------------------------------------- the room
-const rowOf = async classId => (await qa.get('SELECT * FROM homeroom_rooms WHERE class_id=?', classId)) || null;
+const rowOf = async classId => (await q.get('SELECT * FROM homeroom_rooms WHERE class_id=?', classId)) || null;
 /** The class's students in roster order: [{ id, name }]. */
 export const studentsOf = async classId => (await S.roster(classId)).filter(p => p.role === 'student').map(p => ({ id: p.id, name: nameOf(p) }));
 /** The room as the page draws it: every current student seated, the groups (defaults for a new class), who is in which
@@ -112,9 +112,9 @@ export const teamOf = async (classId, userId) => (await roomOf(classId)).teams.f
 export const teamPadKey = teamId => `team:${teamId}`;
 async function save(u, classId, fields) {
   const t = now(), r = await rowOf(classId);
-  if (!r) await qa.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?)', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
+  if (!r) await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?)', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
   const cols = Object.keys(fields);
-  await qa.run(`UPDATE homeroom_rooms SET ${cols.map(c => `${c}=?`).join(', ')}, updated_by=?, updated_at=? WHERE class_id=?`, ...cols.map(c => fields[c]), u.id, t, classId);
+  await q.run(`UPDATE homeroom_rooms SET ${cols.map(c => `${c}=?`).join(', ')}, updated_by=?, updated_at=? WHERE class_id=?`, ...cols.map(c => fields[c]), u.id, t, classId);
 }
 
 /** Arrange seats: the preset picked and every desk's place. Places for anyone not in the class are dropped; a student
@@ -194,7 +194,7 @@ export async function saveTeams(u, c, { action, id = '', members = [], x, y } = 
   if (action === 'split') {
     const rest = teams.filter(z => z !== t);
     await save(u, c.id, { teams: JSON.stringify(rest) });
-    await qa.run('DELETE FROM homeroom_doodles WHERE class_id=? AND user_id=?', c.id, teamPadKey(t.id));
+    await q.run('DELETE FROM homeroom_doodles WHERE class_id=? AND user_id=?', c.id, teamPadKey(t.id));
     await audit(u.id, 'homeroom.team', c.id, { action, members: t.members.length });
     return ok({ teams: rest });
   }
@@ -257,7 +257,7 @@ export const switchable = async u => (await S.classesOf(u.id, 'teacher')).filter
 // A class has Homeroom for its students when the flag is on, the class isn't archived, and at least one of its own
 // teachers may use Homeroom (canUse: school staff on the list, or the platform admin). Students never see why not:
 // anyone else gets the site's 404. A desk is only for the class's own active students.
-const teacherIds = async classId => (await qa.all("SELECT user_id FROM class_members WHERE class_id=? AND role='teacher' AND status='active'", classId)).map(r => r.user_id);
+const teacherIds = async classId => (await q.all("SELECT user_id FROM class_members WHERE class_id=? AND role='teacher' AND status='active'", classId)).map(r => r.user_id);
 /** Does this class have Homeroom (for its students)? */
 export async function classHasHomeroom(c) {
   if (!on() || !c || c.archived_at) return false;
@@ -315,7 +315,7 @@ export async function boardState(classId, v = null) {
 /** The live classes this student is in that have Homeroom: [{ id, name, since }] (the "Your class is in Homeroom" prompt). */
 export async function liveDesksFor(u) {
   if (!on() || !u || u.is_guest) return [];
-  const rows = await qa.all(`SELECT c.* FROM class_members m JOIN classrooms c ON c.id=m.class_id JOIN homeroom_rooms h ON h.class_id=c.id
+  const rows = await q.all(`SELECT c.* FROM class_members m JOIN classrooms c ON c.id=m.class_id JOIN homeroom_rooms h ON h.class_id=c.id
     WHERE m.user_id=? AND m.role='student' AND m.status='active' AND h.live_at IS NOT NULL AND h.live_at>?`, u.id, now() - LIVE_MAX_MS);
   return await Promise.all(
     (await filterAsync(rows, async c => await canUseDesk(u, c))).map(async c => ({
@@ -327,7 +327,7 @@ export async function liveDesksFor(u) {
 }
 /** Might this student ever get the prompt (one cheap query: a class of theirs has a Homeroom room)? Pages load the
  *  prompt's script only then. */
-export const mayGetPrompt = async u => on() && !!u && !u.is_guest && !!(await qa.get(`SELECT 1 FROM class_members m JOIN homeroom_rooms h ON h.class_id=m.class_id
+export const mayGetPrompt = async u => on() && !!u && !u.is_guest && !!(await q.get(`SELECT 1 FROM class_members m JOIN homeroom_rooms h ON h.class_id=m.class_id
   WHERE m.user_id=? AND m.role='student' AND m.status='active' LIMIT 1`, u.id));
 
 /** See the room, for a student: every desk where the teacher seated it, with the name classmates see on the class page
@@ -346,7 +346,7 @@ export async function roomForStudent(c, u) {
 /** The doodle and working-out pad: pen strokes in fractions of a DOODLE.w x DOODLE.h page, a pen color each. */
 export const DOODLE = { w: 900, h: 600, strokes: 150, points: 400, total: 15000, bytes: 400000 };
 export const DOODLE_COLORS = ['#141414', '#1E88E5', '#1F9D63', '#FF6B4A', '#8C6BD1'];
-const padRow = async (classId, key) => (await qa.get('SELECT strokes, updated_at FROM homeroom_doodles WHERE class_id=? AND user_id=?', classId, key)) || null;
+const padRow = async (classId, key) => (await q.get('SELECT strokes, updated_at FROM homeroom_doodles WHERE class_id=? AND user_id=?', classId, key)) || null;
 /** Whose pad a student draws on: their team's (step 2c: shared by every member) or their own. */
 export const padKeyFor = async (classId, userId) => { const t = await teamOf(classId, userId); return t ? teamPadKey(t.id) : userId; };
 export const doodleOf = async (classId, userId) => json(((await padRow(classId, await padKeyFor(classId, userId))) || {}).strokes, []);
@@ -382,7 +382,7 @@ export async function saveDoodle(u, c, strokes, { base = null } = {}) {
   if (team && base !== null && cur && String(base) !== String(cur.updated_at)) return { ok: false, code: 'padChanged', strokes: json(cur.strokes, []), pv: cur.updated_at };
   // A version that always moves on (two saves in one millisecond still differ).
   const t = Math.max(now(), cur ? cur.updated_at + 1 : 0);
-  await qa.run(`INSERT INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)
+  await q.run(`INSERT INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)
     ON CONFLICT(class_id, user_id) DO UPDATE SET strokes=excluded.strokes, updated_at=excluded.updated_at`, c.id, key, text, t);
   return ok({ strokes: out, pv: t });
 }
@@ -390,9 +390,9 @@ export async function saveDoodle(u, c, strokes, { base = null } = {}) {
 // A student leaves a class (or the class goes): their desk, group and pad go with them.
 S.onClassLeave(async ({ classId, userId = null } = {}) => {
   if (!classId) return;
-  if (!userId) { await qa.run('DELETE FROM homeroom_doodles WHERE class_id=?', classId); await qa.run('DELETE FROM homeroom_feedback WHERE class_id=?', classId); return; }
-  await qa.run('DELETE FROM homeroom_doodles WHERE class_id=? AND user_id=?', classId, userId);
-  await qa.run('DELETE FROM homeroom_feedback WHERE class_id=? AND user_id=?', classId, userId);
+  if (!userId) { await q.run('DELETE FROM homeroom_doodles WHERE class_id=?', classId); await q.run('DELETE FROM homeroom_feedback WHERE class_id=?', classId); return; }
+  await q.run('DELETE FROM homeroom_doodles WHERE class_id=? AND user_id=?', classId, userId);
+  await q.run('DELETE FROM homeroom_feedback WHERE class_id=? AND user_id=?', classId, userId);
   const r = await rowOf(classId); if (!r) return;
   const seats = json(r.seats, {}), members = json(r.members, {}), teams = json(r.teams, []);
   // Their team loses them; a team left with one member is split (its shared pad goes).
@@ -403,21 +403,21 @@ S.onClassLeave(async ({ classId, userId = null } = {}) => {
   for (const t of teams) {
     if (!t || !Array.isArray(t.members)) continue;
     const m = t.members.filter(id => id !== userId);
-    if (m.length >= 2) left.push({ ...t, members: m }); else await qa.run('DELETE FROM homeroom_doodles WHERE class_id=? AND user_id=?', classId, teamPadKey(t.id));
+    if (m.length >= 2) left.push({ ...t, members: m }); else await q.run('DELETE FROM homeroom_doodles WHERE class_id=? AND user_id=?', classId, teamPadKey(t.id));
   }
-  await qa.run('UPDATE homeroom_rooms SET seats=?, members=?, teams=? WHERE class_id=?', JSON.stringify(seats), JSON.stringify(members), JSON.stringify(left), classId);
+  await q.run('UPDATE homeroom_rooms SET seats=?, members=?, teams=? WHERE class_id=?', JSON.stringify(seats), JSON.stringify(members), JSON.stringify(left), classId);
 });
 
 // A school account merged into the student's own account: their pad moves with the class membership.
 S.onAccountMerge(async ({ from, into } = {}) => {
   if (!from || !into) return;
-  await qa.run('UPDATE OR IGNORE homeroom_doodles SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM homeroom_doodles WHERE user_id=?', from);
-  await qa.run('UPDATE OR IGNORE homeroom_feedback SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM homeroom_feedback WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE homeroom_doodles SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM homeroom_doodles WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE homeroom_feedback SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM homeroom_feedback WHERE user_id=?', from);
   // their place on team desks
-  for (const r of await qa.all("SELECT class_id, teams FROM homeroom_rooms WHERE teams LIKE ?", `%${from}%`)) {
+  for (const r of await q.all("SELECT class_id, teams FROM homeroom_rooms WHERE teams LIKE ?", `%${from}%`)) {
     const teams = json(r.teams, []).map(t => (t && Array.isArray(t.members) ? { ...t, members: [...new Set(t.members.map(m => (m === from ? into : m)))] } : t));
-    await qa.run('UPDATE homeroom_rooms SET teams=? WHERE class_id=?', JSON.stringify(teams), r.class_id);
+    await q.run('UPDATE homeroom_rooms SET teams=? WHERE class_id=?', JSON.stringify(teams), r.class_id);
   }
 });

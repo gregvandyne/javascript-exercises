@@ -18,7 +18,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { uid, today, qa, txa } = await import('../../server/db.js');
+const { uid, today, q, tx } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const B = await import('../../server/services/billing.js');
@@ -60,12 +60,12 @@ const kid = async () => await auth.createUser({ username: `Pl${++n}${uid(4)}`, p
 async function grownup({ tester = true } = {}) {
   const u = await auth.createUser({ username: `Gp${++n}${uid(4)}`, password: PW, accountType: 'grownup' });
   await F.ensureFamily(u);
-  if (tester) await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
+  if (tester) await q.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
   return await auth.getUser(u.id);
 }
 /** Links a child to a family the way the child's Yes does (linked_at in order). */
 async function link(fam, child, at = Date.now()) {
-  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, at, at);
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, at, at);
 }
 /** A grown-up with no child yet, signed in, password typed again. */
 async function parent(opts) {
@@ -85,14 +85,14 @@ async function paying(plan = 'family', interval = 'month') {
   return { ...p, subId: op.subscription.stripe_subscription_id };
 }
 async function build(user) {
-  return await txa(async () => {
+  return await tx(async () => {
     const c = await usage.takeTurn(user, today());
     if (!c) return false;
     await turns.create({ gameId: uid(10), userId: user.id, status: 'done', chargedDay: today(), chargedTo: c.source, weight: c.weight });
     return c;
   });
 }
-const audits = async (action, target) => await qa.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
+const audits = async (action, target) => await q.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
 const main = html => html.slice(html.indexOf('<main'), html.indexOf('</main>'));
 const decode = s => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const boss = await auth.createUser({ username: `PBoss${uid(4)}`, password: 'boss-password-12', role: 'admin' });
@@ -284,7 +284,7 @@ test('signed out → pick a plan → grown-up sign-up keeps it → /family asks 
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.redirect, '/family?plan=family&interval=year');
   const g = await auth.getUserByName(name);
-  await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', g.id);
+  await q.run('UPDATE users SET billing_tester=1 WHERE id=?', g.id);
   const who = await signIn(await auth.getUser(g.id));
   // The picked plan first on /family: the yearly button first and primary, the password field, no child needed.
   const page = decode((await call(who, '/family?plan=family&interval=year')).text);
@@ -374,7 +374,7 @@ test('Basic: one child, BASIC_EXTRA_MESSAGES a month, its own AI backstop; a sec
   const g2 = await paying('basic'); const c = await kid(); await link(g2.fam, c);
   for (let i = 0; i < 3; i++) await build(c);
   assert.equal((await build(c)).source, `family:${g2.fam.id}`);
-  await qa.run('UPDATE builder_turns SET usd=2.6 WHERE user_id=? AND charged_to=?', c.id, `family:${g2.fam.id}`);
+  await q.run('UPDATE builder_turns SET usd=2.6 WHERE user_id=? AND charged_to=?', c.id, `family:${g2.fam.id}`);
   assert.equal((await usage.allowanceFor(c)).extraLeft, 0, 'past $2.50 this month: no more extras');
   config.basicMonthlyAiUsd = 5;
   assert.equal((await usage.allowanceFor(c)).extraLeft, 1);
@@ -400,7 +400,7 @@ test('Family → Basic in the Portal (same subscription, new price): the plan ch
   fake.switchPrice(f.subId, 'oomba_basic_monthly');
   const r = await fake.emit('customer.subscription.updated', f.subId);
   assert.equal(r.status, 200);
-  const row = await qa.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', f.subId);
+  const row = await q.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', f.subId);
   assert.equal(row.plan, 'basic'); assert.equal(row.price_lookup_key, 'oomba_basic_monthly');
   assert.equal((await B.ownerPlan('family', f.fam.id)).plan, 'basic');
   assert.equal((await B.ownerPlan('family', f.fam.id)).entitled, true);
@@ -439,7 +439,7 @@ test('one plan per family: a Basic and a Family plan both paid → the second is
   const sub = fake.subscription({ customer: s.customer, lookupKey: 'oomba_basic_monthly', metadata: s.metadata });
   Object.assign(s, { status: 'complete', payment_status: 'paid', subscription: sub.id });
   await fake.emit('checkout.session.completed', sid);
-  const row = await qa.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', sub.id);
+  const row = await q.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', sub.id);
   assert.equal(row.flag, 'duplicate');
   assert.equal(fake.st.subscriptions.get(sub.id).status, 'canceled');
   assert.equal((await B.ownerPlan('family', p.fam.id)).plan, 'family');
@@ -503,7 +503,7 @@ test('/plans without the "Family" payment method configuration: Basic and Family
 
 test('a plan we gave (a grant, no Stripe customer): no "Switch to this plan" that ends at a missing Manage billing', async () => {
   const p = await parent();
-  await qa.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', p.fam.id, 'family', Date.now() + 86400e3, Date.now());
+  await q.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', p.fam.id, 'family', Date.now() + 86400e3, Date.now());
   const m = main(decode((await call(p.who, '/plans')).text));
   assert.match(m, /id="plan-family"[\s\S]*plan-yours/);
   assert.doesNotMatch(m, /Switch to this plan/);

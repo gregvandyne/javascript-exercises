@@ -17,7 +17,7 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const HP = await import('../../server/services/hub-preview.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
@@ -35,7 +35,7 @@ Object.assign(config, { homeroom: true, homeroomUsers: [teacher, other].map(u =>
 // a published game anyone may open
 const g0 = await games.createGame(boss.id, { title: 'Try Me', source: 'studio' });
 const v0 = await games.addVersion(g0.id, '<!doctype html><html><body><canvas></canvas><script>BRB.ready && BRB.ready();</script></body></html>', { createdBy: boss.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v0.id, v0.id, g0.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v0.id, v0.id, g0.id);
 const game = await games.getGame(g0.id);
 
 const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };

@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -28,7 +28,7 @@ const as = who => async (path, { method = 'GET', body } = {}) => {
 async function liveGame(owner, visibility, title = 'G') {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id, g.id);
   return await games.getGame(g.id);
 }
 
@@ -122,7 +122,7 @@ test('gradebook and lesson progress: counts, late, answers to review; removing k
   const tmp = (await L.assign(ana, cls.id, extra.id)).classLesson;
   await P.markDone(mia, tmp.id, extraStep.id);
   await L.unassign(ana, tmp.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM step_progress WHERE class_lesson_id=?', tmp.id)).n, 1, 'work kept');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM step_progress WHERE class_lesson_id=?', tmp.id)).n, 1, 'work kept');
   assert.equal(await L.getClassLesson(tmp.id), null, 'removed from the class');
   assert.ok(!(await P.classProgress(cls.id)).lessons.some(l => l.id === tmp.id));
   assert.equal((await P.markDone(mia, tmp.id, extraStep.id)).code, 'notFound', 'no more work on a removed lesson');
@@ -290,7 +290,7 @@ test('review fixes: merged accounts keep their work, removed lessons stay out of
   const rid = (await S.pendingRequests(cls.id)).find(r => r.user_id === own.id).id;
   assert.ok((await S.approveRequest(ana, rid, { sameAs: card.id })).ok);
   assert.equal((await P.forStudent(cl.id, own.id))[ask.id].answer, 'Two quarters make a half.');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM step_progress WHERE user_id=?', card.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM step_progress WHERE user_id=?', card.id)).n, 0);
 
   // A removed lesson leaves every count: the tab badge and My classes, the gradebook, the review list, the library, the editor.
   const rm = (await L.createLesson(ana, oak.id, { title: 'Removed later' })).lesson;

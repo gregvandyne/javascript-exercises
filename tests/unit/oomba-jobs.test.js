@@ -20,7 +20,7 @@ config.companionTools = false;
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
@@ -74,7 +74,7 @@ const chatOf = async cookie => (await (await get('/api/companion/chat', cookie))
 const lastBot = async cookie => (await chatOf(cookie)).turns.filter(t => t.role === 'oomba').at(-1);
 const act = async (cookie, turnId, a, value) => (await post('/api/companion/chat/act', { turnId, act: a, ...(value !== undefined ? { value } : {}) }, cookie)).json();
 const lastResults = calls => { for (let i = calls.length - 1; i >= 0; i--) { const m = calls[i].messages.at(-1); if (Array.isArray(m.content) && m.content[0] && m.content[0].type === 'tool_result') return m.content; } return null; };
-const jobRows = async u => await qa.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
+const jobRows = async u => await q.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
 const tick = () => new Promise(r => setImmediate(r));
 
 /** A gate holding every job before its work; release(i) or releaseAll() lets them go. */
@@ -118,7 +118,7 @@ test('three makes in one answer: the worksheets start jobs, the lesson plan wait
   await J.idle();
   bot = await lastBot(x.tc);
   assert.deepEqual(bot.note.jobs.map(j => j.state), ['done', 'done']);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id)).n, 0, 'no lesson plan without the tap');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id)).n, 0, 'no lesson plan without the tap');
   const [sheet] = bot.note.jobs.map(j => j.made);
   assert.equal(sheet.kind, 'sheet'); assert.equal(sheet.href, `/figures/worksheets/${sheet.id}`); assert.equal(sheet.n, 3);
   // Make it on the lesson plan's card: made then
@@ -292,7 +292,7 @@ test('read-only tools of one response run side by side; tools that write stay in
 
 test('nothing that changes a class is ever a job: an assign in the same answer stays a card for the teacher\'s tap', async () => {
   const x = await world(), g = gate();
-  const open = async () => (await qa.all('SELECT cl.id FROM class_lessons cl WHERE cl.class_id=? AND cl.removed_at IS NULL', x.A.id)).length;
+  const open = async () => (await q.all('SELECT cl.id FROM class_lessons cl WHERE cl.class_id=? AND cl.removed_at IS NULL', x.A.id)).length;
   const before = await open();
   standIn((p, i) => (i === 0 ? uses(['makeWorksheet', SHEET], ['makeWorksheet', { ...SHEET, title: 'Second sheet' }], ['assign', { kind: 'game', id: 'word-hunt', classRef: x.A.id }]) : 'Making them; tap Assign to hand out the game.'));
   await say(x, 'Make two fractions worksheets, and assign Word Hunt to 4b math');

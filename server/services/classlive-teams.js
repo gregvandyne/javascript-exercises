@@ -10,7 +10,7 @@
 //   team a seat counts for is taken when a question opens (teamAt), so a move counts from the next question.
 // - The host ranks by the average per player (default: fair for uneven teams) or the total.
 import crypto from 'node:crypto';
-import { qa, txa } from '../db.js';
+import { q, tx } from '../db.js';
 
 export const TEAM_MAX = 6, TEAM_MIN = 2;
 /** The 8 presets. The single source of truth: pages get it in their JSON data, frames in INIT.live.teamPresets. */
@@ -314,10 +314,10 @@ export function uneven(s) {
 // ---------------------------------------------------------------- saved class teams (inside the school)
 /** A class's saved teams: { cfg: { n, presets, scoring }, plan: Map(userId -> k) } with active students only, or null. */
 export async function loadClassTeams(classId) {
-  const cfg = await qa.get('SELECT * FROM live_class_team_cfg WHERE class_id=?', String(classId || ''));
+  const cfg = await q.get('SELECT * FROM live_class_team_cfg WHERE class_id=?', String(classId || ''));
   if (!cfg) return null;
   let presets = []; try { presets = JSON.parse(cfg.presets); } catch { /* none */ }
-  const rows = await qa.all(`SELECT t.user_id, t.team FROM live_class_teams t JOIN class_members m ON m.class_id=t.class_id AND m.user_id=t.user_id
+  const rows = await q.all(`SELECT t.user_id, t.team FROM live_class_teams t JOIN class_members m ON m.class_id=t.class_id AND m.user_id=t.user_id
     WHERE t.class_id=? AND m.status='active' AND m.role='student'`, cfg.class_id);
   return { cfg: { n: cfg.n, presets, scoring: cfg.scoring }, plan: new Map(rows.filter(r => r.team >= 1 && r.team <= cfg.n).map(r => [r.user_id, r.team])), savedAt: cfg.saved_at };
 }
@@ -328,13 +328,13 @@ export async function saveClassPlan(classId, cfg, plan, by = null, { merge = fal
   if (!n) return false;
   const presets = [...new Set((cfg.presets || []).filter(x => Number.isInteger(x) && x >= 0 && x < PRESET_COUNT))].slice(0, n);
   for (const x of [...DEFAULT_ORDER, 6, 7]) if (presets.length < n && !presets.includes(x)) presets.push(x);
-  const students = new Set((await qa.all("SELECT user_id FROM class_members WHERE class_id=? AND status='active' AND role='student'", classId)).map(r => r.user_id));
-  await txa(async () => {
+  const students = new Set((await q.all("SELECT user_id FROM class_members WHERE class_id=? AND status='active' AND role='student'", classId)).map(r => r.user_id));
+  await tx(async () => {
     // merge (the end of a run): students who did not play keep their saved team
-    if (merge) await qa.run('DELETE FROM live_class_teams WHERE class_id=? AND team>?', classId, n);
-    else await qa.run('DELETE FROM live_class_teams WHERE class_id=?', classId);
-    for (const [userId, k] of plan) if (students.has(userId) && Number.isInteger(k) && k >= 1 && k <= n) await qa.run('INSERT OR REPLACE INTO live_class_teams(class_id, user_id, team) VALUES (?,?,?)', classId, userId, k);
-    await qa.run(`INSERT INTO live_class_team_cfg(class_id, n, presets, scoring, saved_by, saved_at) VALUES (?,?,?,?,?,?)
+    if (merge) await q.run('DELETE FROM live_class_teams WHERE class_id=? AND team>?', classId, n);
+    else await q.run('DELETE FROM live_class_teams WHERE class_id=?', classId);
+    for (const [userId, k] of plan) if (students.has(userId) && Number.isInteger(k) && k >= 1 && k <= n) await q.run('INSERT OR REPLACE INTO live_class_teams(class_id, user_id, team) VALUES (?,?,?)', classId, userId, k);
+    await q.run(`INSERT INTO live_class_team_cfg(class_id, n, presets, scoring, saved_by, saved_at) VALUES (?,?,?,?,?,?)
       ON CONFLICT(class_id) DO UPDATE SET n=excluded.n, presets=excluded.presets, scoring=excluded.scoring, saved_by=excluded.saved_by, saved_at=excluded.saved_at`,
     classId, n, JSON.stringify(presets), SCORING.includes(cfg.scoring) ? cfg.scoring : 'avg', by, Date.now());
   });
@@ -354,6 +354,6 @@ export async function saveClassTeams(s) {
   return await saveClassPlan(s.classId, cfg, plan, s.owner || s.host.userId, { merge: !!had && had.cfg.n === cfg.n });
 }
 export async function forgetClassTeams(classId) {
-  await txa(async () => { await qa.run('DELETE FROM live_class_teams WHERE class_id=?', classId); await qa.run('DELETE FROM live_class_team_cfg WHERE class_id=?', classId); });
+  await tx(async () => { await q.run('DELETE FROM live_class_teams WHERE class_id=?', classId); await q.run('DELETE FROM live_class_team_cfg WHERE class_id=?', classId); });
   return true;
 }

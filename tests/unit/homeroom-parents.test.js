@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
@@ -78,7 +78,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon='🍕' WHERE id=?", v.id, slug, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon='🍕' WHERE id=?", v.id, slug, g.id);
   return await games.getGame(g.id);
 }
 const pizza = await made('Fraction Pizza', 'fraction-pizza-pv'), bees = await made('Counting Bees', 'counting-bees-pv'), secret = await made('Ben Only Puzzle', 'ben-only-pv'), late = await made('Shape Hunt', 'shape-hunt-pv');
@@ -98,7 +98,7 @@ const rd = await HR.handOutReading(rivera, cls, { bookId: book.id, to: { kind: '
 assert.ok(rd.ok, JSON.stringify(rd));
 {
   const t = now();
-  await qa.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
+  await q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, rd.classLesson.id, cls.id, mia.id, book.id, book.pages.length, book.pages.length, t, 'library', '101', '111', t, t, t);
   const r = await HR.saveNotes(mia, cls, rd.classLesson.id, { happened: 'The fox ran home.', word: 'burrow', think: 'It was funny.' }, { happened: 'Something that happened', word: 'A new word', think: 'What I think' });
   assert.ok(r.ok, JSON.stringify(r));
@@ -141,7 +141,7 @@ test('a linked grown-up sees the child\'s handouts, comments, reading, missed wo
   const two = await as(mom)(`${P_}?class=${cls2.id}`);
   assert.equal(two.status, 200); assert.match(two.text, /No handouts yet/);
   // audited, with ids only
-  const a = await qa.get("SELECT * FROM audit_log WHERE action='homeroom.parents.read' AND actor_id=? ORDER BY rowid DESC", mom.id);
+  const a = await q.get("SELECT * FROM audit_log WHERE action='homeroom.parents.read' AND actor_id=? ORDER BY rowid DESC", mom.id);
   assert.ok(a && a.target === mia.id, 'the read is audited');
 });
 

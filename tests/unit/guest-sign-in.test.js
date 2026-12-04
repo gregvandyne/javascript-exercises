@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const { deicon } = await import('../support/deicon.js');
@@ -88,7 +88,7 @@ test('a guest\'s own pages: "Guest on this device" on Me, the sign-in and sign-u
 });
 
 test('an activity is told "Guest" for a guest (never the made-up name); a kid keeps their name; saves still work', async () => {
-  const g = await qa.get("SELECT slug FROM games WHERE source='seed' AND category='arcade' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug LIMIT 1");
+  const g = await q.get("SELECT slug FROM games WHERE source='seed' AND category='arcade' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug LIMIT 1");
   assert.ok(g, 'a published game to play');
   const frameInit = async u => {
     const play = await get(u, `/play/${g.slug}`);

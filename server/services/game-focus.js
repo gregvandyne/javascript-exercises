@@ -10,7 +10,7 @@
 // of a class that has the game (or, for courses, a course lesson) assigned. For hidden games the admin's exception is
 // opening only (by its address): the lists a teacher browses or searches show one only when a class has it assigned
 // (mayListHidden), the admin's own included.
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { config } from '../config.js';
 import { canonicalSlug } from './slug-aliases.js';
 
@@ -61,7 +61,7 @@ const MINE = `(cl.assigned_by=? OR (cl.class_id IN (SELECT class_id FROM class_m
       OR EXISTS (SELECT 1 FROM class_lesson_students x WHERE x.class_lesson_id=cl.id AND x.user_id=?)
       OR cl.class_id IN (SELECT class_id FROM class_members WHERE user_id=? AND status='active' AND role!='student'))))`;
 const mine = user => [user.id, user.id, user.id, user.id];
-export const assignedToMe = async (user, gameId) => !!(user && gameId && (await qa.get(`SELECT 1 FROM class_lessons cl
+export const assignedToMe = async (user, gameId) => !!(user && gameId && (await q.get(`SELECT 1 FROM class_lessons cl
   JOIN lesson_steps s ON s.lesson_id=cl.lesson_id AND s.game_id=?
   WHERE cl.removed_at IS NULL AND ${MINE} LIMIT 1`,
   gameId, ...mine(user))));
@@ -77,7 +77,7 @@ export const unlisted = async (user, g) => gameHidden(g) && !(await mayListHidde
 
 /** Has one of this person's classes a ready-made course lesson assigned (lessons.kind='course'), or did they assign
  *  one? Those classes keep their course pages while COURSES is off. */
-export const hasCourseLesson = async user => !!(user && (await qa.get(`SELECT 1 FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='course'
+export const hasCourseLesson = async user => !!(user && (await q.get(`SELECT 1 FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='course'
   WHERE cl.removed_at IS NULL AND ${MINE} LIMIT 1`,
   ...mine(user))));
 /** May this person see the courses? Everyone while COURSES is on; else the platform admin and course-lesson classes. */

@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
@@ -40,7 +40,7 @@ const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { roste
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
 const maths = (await S.createClass(boss, oak.id, { name: 'Maths 4B', grade: '4', teacherId: teacher.id })).class;
 const reading = (await S.createClass(boss, oak.id, { name: 'Reading Club', grade: '4', teacherId: teacher.id })).class;
-const mk = async (roster, shown, avatar = '🦊') => { const r = await S.createSchoolAccount(boss, oak.id, { rosterName: roster }); await qa.run('UPDATE users SET display_name=?, avatar=?, color=? WHERE id=?', shown, avatar, '#2f6bff', r.user.id); return await getUser(r.user.id); };
+const mk = async (roster, shown, avatar = '🦊') => { const r = await S.createSchoolAccount(boss, oak.id, { rosterName: roster }); await q.run('UPDATE users SET display_name=?, avatar=?, color=? WHERE id=?', shown, avatar, '#2f6bff', r.user.id); return await getUser(r.user.id); };
 const maya = await mk('Maya Test', 'Maya'), sam = await mk('Sam Test', 'Sam', '🐢');
 for (const c of [maths, reading]) await S.addToClass(boss, c.id, maya.id, 'student');
 await S.addToClass(boss, maths.id, sam.id, 'student');
@@ -54,7 +54,7 @@ await give(maths, 'fraction-factory', 0); await give(reading, 'word-hunt', 3); a
 const done = (await L.classPlan(maths.id)).flatMap(g => g.lessons).find(cl => /Garden/.test(cl.title));
 const step = (await L.steps(done.lesson_id))[0];
 await P.gameScore(maya, done.id, step.id, 9, '', false, 10);
-await qa.run("UPDATE step_progress SET status='done' WHERE class_lesson_id=? AND user_id=?", done.id, maya.id);
+await q.run("UPDATE step_progress SET status='done' WHERE class_lesson_id=? AND user_id=?", done.id, maya.id);
 // Points and the class goal.
 for (const [user, reason] of [[maya.id, 'teamwork'], ['class', 'effort'], [maya.id, 'creative'], ['class', 'kind']]) await D.pointsAction(teacher, await S.getClass(maths.id), { action: 'award', user, reason });
 await D.goalAction(teacher, await S.getClass(maths.id), { action: 'set', name: 'a movie afternoon', target: 20 });
@@ -141,7 +141,7 @@ test('All done, a kid with no class, Study tools, My activities, Me, Edit my cha
   const calm = await mk('Calm Test', 'Leo', '🦁');
   await S.addToClass(boss, reading.id, calm.id, 'student');
   const wh = (await L.classPlan(reading.id)).flatMap(g => g.lessons)[0];
-  for (const s of await L.steps(wh.lesson_id)) await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?,'done',?,?) ON CONFLICT DO NOTHING", wh.id, s.id, calm.id, Date.now(), Date.now());   // nothing open for Leo
+  for (const s of await L.steps(wh.lesson_id)) await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?,'done',?,?) ON CONFLICT DO NOTHING", wh.id, s.id, calm.id, Date.now(), Date.now());   // nothing open for Leo
   const pages = [[calm, '/home', 'home-empty'], [kid, '/home', 'home-kid'], [maya, '/study', 'study'], [maya, '/study/mine', 'study-mine'], [maya, '/me', 'me'], [maya, '/me/character', 'me-character'], [maya, '/hr', 'hr-picker']];
   for (const [who, path, name] of pages) for (const size of ['desktop', 'phone']) {
     const { ctx, page, status } = await open(who, path, size);

@@ -2,7 +2,7 @@
 // routes/family.js): the gate (PARENT_MADE_CHILDREN and families), the fence for every other role, POST and same-origin
 // only, the step-up, the kid name and password rules, both boxes, every creation limit, the transaction, the audits and
 // the notice record, and the identity matrix: a parent-made child is treated exactly like a self-signed-up kid.
-import { config, auth, F, RL, LEGAL_UPDATED, q, uid, PW, KID_PW, call, as, cookieFor, kid, grownup, famOf, make, linkByCode, audits, next, fresh, qa } from './_made.js';
+import { config, auth, F, RL, LEGAL_UPDATED, uid, PW, KID_PW, call, as, cookieFor, kid, grownup, famOf, make, linkByCode, audits, next, fresh, q } from './_made.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const S = await import('../../server/services/schools.js');
@@ -31,7 +31,7 @@ test('the gate: with PARENT_MADE_CHILDREN off, or families off, every page and A
   assert.doesNotMatch(fam.text, /children\/new|Make their account|Add your child/);
   assert.match(fam.text, /Link your child/, 'the checklist keeps its Week 2 step');
   for (const p of ['/privacy', '/parents', '/privacy?for=grownups']) assert.doesNotMatch((await call(null, p)).text, /id="made"|Accounts a grown-up makes|If you make your child/, p);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM users WHERE made_by IS NOT NULL AND username LIKE 'Pip%'")).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM users WHERE made_by IS NOT NULL AND username LIKE 'Pip%'")).n, 0);
   // On: the doors appear.
   config.parentMadeChildren = true;
   const on = await as(g)('/family');
@@ -120,7 +120,7 @@ test('the password follows kid rules, typed twice, and is not the grown-up\'s ow
   const { child, res } = await make(g);
   assert.doesNotMatch(res.text, new RegExp(KID_PW));
   assert.ok(auth.verifyPassword(child, KID_PW));
-  for (const a of await qa.all('SELECT * FROM audit_log WHERE target IN (?,?)', child.id, (await famOf(g)).id)) assert.doesNotMatch(a.details, new RegExp(`${KID_PW}|${child.username}`), a.action);
+  for (const a of await q.all('SELECT * FROM audit_log WHERE target IN (?,?)', child.id, (await famOf(g)).id)) assert.doesNotMatch(a.details, new RegExp(`${KID_PW}|${child.username}`), a.action);
 });
 
 test('both boxes are required, each with its own field error', async () => {
@@ -135,20 +135,20 @@ test('both boxes are required, each with its own field error', async () => {
 
 test('one transaction: an ordinary kid account, linked, the notice record, three audits with ids only, the funnel count', async () => {
   const g = await grownup();
-  const before = (await qa.get("SELECT COALESCE(SUM(n), 0) n FROM funnel_counts WHERE step='parent.child'")).n;
+  const before = (await q.get("SELECT COALESCE(SUM(n), 0) n FROM funnel_counts WHERE step='parent.child'")).n;
   const { child, token, res } = await make(g);
   assert.equal(res.json.redirect, `/family?made=${encodeURIComponent(token)}`);
   assert.equal(child.account_type, 'kid'); assert.equal(child.role, 'player'); assert.equal(child.is_guest, 0);
   assert.ok(child.friend_code); assert.equal(child.display_name, child.username); assert.equal(child.chat_enabled, 1);
   assert.equal(child.made_by, g.id); assert.equal(child.made_by_family, (await famOf(g)).id); assert.ok(child.made_at);
   assert.equal((await F.linkOf(child.id)).family_id, (await famOf(g)).id);
-  const ack = await qa.get('SELECT * FROM family_notice_acks WHERE child_id=?', child.id);
+  const ack = await q.get('SELECT * FROM family_notice_acks WHERE child_id=?', child.id);
   assert.equal(ack.notice_version, LEGAL_UPDATED); assert.equal(ack.method, 'notice-ack'); assert.equal(ack.guardian_statement, 1);
   assert.equal(ack.grownup_id, g.id); assert.equal(ack.family_id, (await famOf(g)).id);
   assert.deepEqual(JSON.parse((await audits('user.signup', child.id))[0].details), { by_grownup: g.id, family: (await famOf(g)).id, parentMade: true });
   assert.deepEqual(JSON.parse((await audits('family.child.create', (await famOf(g)).id)).at(-1).details), { child: child.id });
   assert.deepEqual(JSON.parse((await audits('family.link', (await famOf(g)).id)).at(-1).details), { child: child.id, by: 'create' });
-  assert.equal((await qa.get("SELECT COALESCE(SUM(n), 0) n FROM funnel_counts WHERE step='parent.child'")).n, before + 1);
+  assert.equal((await q.get("SELECT COALESCE(SUM(n), 0) n FROM funnel_counts WHERE step='parent.child'")).n, before + 1);
   // /family: the row says the grown-up made it, with Switch open and "ready"; no Remove (Delete instead).
   const page = await call(await cookieFor(g.id), `/family?made=${encodeURIComponent(token)}`);
   assert.match(page.text, /You made this account/);
@@ -162,14 +162,14 @@ test('one transaction: an ordinary kid account, linked, the notice record, three
 test('a clash inside the transaction rolls everything back: no orphan account, link or record', async () => {
   const g = await grownup();
   const name = `Clash${fresh()}`;
-  await qa.run("CREATE TEMP TRIGGER made_clash BEFORE INSERT ON family_notice_acks BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: test'); END;");
+  await q.run("CREATE TEMP TRIGGER made_clash BEFORE INSERT ON family_notice_acks BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: test'); END;");
   try {
     const r = await post(g, '/api/family/children/new', body({ username: name }));
     assert.equal(r.status, 400); assert.equal(r.json.field, 'username');
-  } finally { await qa.run('DROP TRIGGER made_clash'); }
+  } finally { await q.run('DROP TRIGGER made_clash'); }
   assert.equal(await auth.getUserByName(name), null);
   assert.equal((await F.childrenOf((await famOf(g)).id)).length, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users WHERE made_by_family=?', (await famOf(g)).id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users WHERE made_by_family=?', (await famOf(g)).id)).n, 0);
 });
 
 test('limits: 2 a day; FAMILY_MAX_CHILDREN a rolling year, counting unlinked and deleted accounts; the live cap (Basic = 1)', async () => {
@@ -178,19 +178,19 @@ test('limits: 2 a day; FAMILY_MAX_CHILDREN a rolling year, counting unlinked and
   let r = await post(g, '/api/family/children/new', body());
   assert.equal(r.status, 409); assert.match(r.json.error, /2 accounts today/);
   // Yesterday's accounts don't count toward today's 2, but do count toward the year.
-  await qa.run('UPDATE users SET made_at=? WHERE made_by_family=?', Date.now() - 2 * DAY, fam.id);
+  await q.run('UPDATE users SET made_at=? WHERE made_by_family=?', Date.now() - 2 * DAY, fam.id);
   const { child: c3 } = await make(g);
   // Unlink one and tombstone another: both still count.
-  await qa.run('UPDATE family_children SET unlinked_at=? WHERE child_id=?', Date.now(), c3.id);
-  await qa.run('UPDATE users SET made_at=? WHERE made_by_family=?', Date.now() - 2 * DAY, fam.id);
+  await q.run('UPDATE family_children SET unlinked_at=? WHERE child_id=?', Date.now(), c3.id);
+  await q.run('UPDATE users SET made_at=? WHERE made_by_family=?', Date.now() - 2 * DAY, fam.id);
   await make(g);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users WHERE made_by_family=?', fam.id)).n, config.familyMaxChildren);
-  await qa.run('UPDATE users SET made_at=? WHERE made_by_family=?', Date.now() - 2 * DAY, fam.id);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users WHERE made_by_family=?', fam.id)).n, config.familyMaxChildren);
+  await q.run('UPDATE users SET made_at=? WHERE made_by_family=?', Date.now() - 2 * DAY, fam.id);
   r = await post(g, '/api/family/children/new', body());
   assert.equal(r.status, 409); assert.match(r.json.error, /made 4 accounts in the last 12 months/);
   assert.match((await as(g)('/family/children/new')).text, /made 4 accounts in the last 12 months/, 'the page says so instead of the form');
   // A year later the slots come back.
-  await qa.run('UPDATE users SET made_at=? WHERE made_by_family=?', Date.now() - 366 * DAY, fam.id);
+  await q.run('UPDATE users SET made_at=? WHERE made_by_family=?', Date.now() - 366 * DAY, fam.id);
   assert.equal(await F.madeLimit(fam), null, '3 still linked, under the live cap of 4');
   // The live cap counts code-linked children too: a 4th child (by code) fills the family.
   await linkByCode(g, await kid());
@@ -199,7 +199,7 @@ test('limits: 2 a day; FAMILY_MAX_CHILDREN a rolling year, counting unlinked and
   assert.equal(r.status, 409); assert.match(r.json.error, /up to 4 children/);
   // The live cap: a Basic plan covers 1 child, and code-linked children count too.
   const g2 = await grownup(), fam2 = await famOf(g2);
-  await qa.run("INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,'family',?,'basic',?,?)", uid(10), fam2.id, Date.now() + DAY, Date.now());
+  await q.run("INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,'family',?,'basic',?,?)", uid(10), fam2.id, Date.now() + DAY, Date.now());
   assert.equal(await F.maxChildrenFor(fam2.id), 1);
   await linkByCode(g2, await kid());
   r = await post(g2, '/api/family/children/new', body());
@@ -226,10 +226,10 @@ test('limits: the kid sign-up\'s per-address buckets are shared (counted only fo
   assert.equal((await post(g2, '/api/family/children/new', body())).status, 429);
   // An open report against the family: a neutral refusal.
   const g3 = await grownup();
-  await qa.run("INSERT INTO link_reports(id, child_id, family_id, created_at) VALUES (?,?,?,?)", uid(), (await kid()).id, (await famOf(g3)).id, Date.now());
+  await q.run("INSERT INTO link_reports(id, child_id, family_id, created_at) VALUES (?,?,?,?)", uid(), (await kid()).id, (await famOf(g3)).id, Date.now());
   const r = await post(g3, '/api/family/children/new', body());
   assert.equal(r.status, 409); assert.equal(r.json.error, "We can't make a new account right now.");
-  await qa.run("UPDATE link_reports SET status='resolved', resolved_at=? WHERE family_id=?", Date.now(), (await famOf(g3)).id);
+  await q.run("UPDATE link_reports SET status='resolved', resolved_at=? WHERE family_id=?", Date.now(), (await famOf(g3)).id);
   assert.equal((await post(g3, '/api/family/children/new', body())).status, 200);
 });
 
@@ -246,7 +246,7 @@ test('the identity matrix: a parent-made child is treated exactly like a self-si
   for (const k of Object.keys(auth.publicUser(made))) assert.doesNotMatch(k, /made/);
   assert.equal(JSON.stringify(auth.publicUser(made)).includes(g.id), false);
   // Sessions: the kid rule (60 days), no reauth.
-  const life = async u => { const c = await cookieFor(u.id); const s = await qa.get('SELECT * FROM sessions WHERE id=?', decodeURIComponent(c.split('=')[1]).split('.')[0]); return s.expires_at - s.created_at; };
+  const life = async u => { const c = await cookieFor(u.id); const s = await q.get('SELECT * FROM sessions WHERE id=?', decodeURIComponent(c.split('=')[1]).split('.')[0]); return s.expires_at - s.created_at; };
   assert.equal(await life(made), await life(self));
   assert.equal(await life(made), auth.SESSION_RULES.standard.max);
   // The same pages and APIs answer the same way.
@@ -274,7 +274,7 @@ test('no page uses "verified", "COPPA-compliant", "consent given" or the like in
 
 test('translated: the made texts on a German page are German, and marked as English (lang="en" dir="ltr") only until a language has them', async () => {
   const g = await grownup();
-  await qa.run("UPDATE users SET lang='de' WHERE id=?", g.id);
+  await q.run("UPDATE users SET lang='de' WHERE id=?", g.id);
   const main = s => (s.match(/<main[\s\S]*<\/main>/) || [''])[0];
   const de = (await import('../../server/i18n/index.js')).dictionary('de');
   const page = await as(await auth.getUser(g.id))('/family/children/new');

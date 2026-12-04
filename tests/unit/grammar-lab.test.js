@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -34,7 +34,7 @@ const post = async (p, u, body) => {
 };
 let n = 0;
 const newKid = async (name = 'kid') => await auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const admin = await (async () => { const u = await newKid('boss'); await qa.run("UPDATE users SET role='admin' WHERE id=?", u.id); return auth.getUserByName ? await auth.getUserByName(u.username) : { ...u, role: 'admin' }; })();
+const admin = await (async () => { const u = await newKid('boss'); await q.run("UPDATE users SET role='admin' WHERE id=?", u.id); return auth.getUserByName ? await auth.getUserByName(u.username) : { ...u, role: 'admin' }; })();
 const TOPIC = 'identifying-adjectives', UNIT = 'adjectives-and-adverbs';
 const PAGES = ['/courses/grammar-lab', `/courses/grammar-lab/k-2/${UNIT}`, `/courses/grammar-lab/k-2/${UNIT}/${TOPIC}`, `/courses/grammar-lab/k-2/${UNIT}/${TOPIC}/card`, `/courses/grammar-lab/k-2/${UNIT}/${TOPIC}/review`];
 const API = `/api/courses/grammar-lab/topic/${TOPIC}`;
@@ -327,7 +327,7 @@ test('grading on the server: the page gets words and the ask, never an answer; r
   assert.deepEqual(last.closing, { answered: 13, firstTry: 12, of: 13, base: 12, added: 1, misses: 1, extra: 0, also: ['Kinds of Words'],
     next: { title: 'Identifying Adverbs', href: '/courses/grammar-lab/k-2/adjectives-and-adverbs/identifying-adverbs' }, win: 'mastered' });
   assert.ok((await GL.masteredSet(kid)).has(TOPIC));
-  assert.ok((await qa.get("SELECT completed_at FROM course_progress WHERE user_id=? AND course='grammar-lab' AND step=?", kid.id, TOPIC)).completed_at);
+  assert.ok((await q.get("SELECT completed_at FROM course_progress WHERE user_id=? AND course='grammar-lab' AND step=?", kid.id, TOPIC)).completed_at);
   // The unit shows the green check; the menu's three choices are open; look back lists the questions.
   const unit = await get(`/courses/grammar-lab/k-2/${UNIT}`, kid);
   assert.match(unit.text, /class="gl-tile gl-mastered" id="gl-topic-identifying-adjectives"/);
@@ -361,8 +361,8 @@ test('a guest plays to mastery: nothing is stored as progress, a sign-in prompt,
   let qn = r.question, last = null;
   for (let i = 0; i < 20 && !(last && last.mastered); i++) { last = await gp(`${API}/answer`, { unit: UNIT, id: qn.id, marked: rightFor(qn) }); qn = last.question; }
   assert.equal(last.mastered, true); assert.equal(last.closing.win, 'pending'); assert.equal(last.closing.answered, 12);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM course_progress WHERE user_id=? AND course='grammar-lab'", guestId)).n, 0, 'no progress for a guest');
-  assert.ok(await qa.get("SELECT 1 FROM course_pending_wins WHERE user_id=? AND course='grammar-lab' AND step=? AND kind='win'", guestId, TOPIC));
+  assert.equal((await q.get("SELECT COUNT(*) n FROM course_progress WHERE user_id=? AND course='grammar-lab'", guestId)).n, 0, 'no progress for a guest');
+  assert.ok(await q.get("SELECT 1 FROM course_pending_wins WHERE user_id=? AND course='grammar-lab' AND step=? AND kind='win'", guestId, TOPIC));
   const unit = await (await fetch(`${base}/courses/grammar-lab/k-2/${UNIT}`, { headers: { ...H, cookie } })).text();
   assert.match(unit, /class="gl-guest"/); assert.match(unit, /href="\/signup\?next=/); assert.match(unit, /gl-tile gl-pending/);
   assert.doesNotMatch(unit, /gl-tile gl-mastered/);
@@ -374,11 +374,11 @@ test('a guest plays to mastery: nothing is stored as progress, a sign-in prompt,
   const after = await get(`/courses/grammar-lab/k-2/${UNIT}`, kid);
   assert.match(after.text, /gl-tile gl-mastered/);
   assert.ok((await GL.masteredSet(kid)).has(TOPIC));
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM course_pending_wins WHERE user_id=?", kid.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM course_pending_wins WHERE user_id=?", kid.id)).n, 0);
   // A guest who signs up keeps the same row: their win is honored the same way.
   const g2 = await auth.createGuest();
   await C.stashPendingFact(g2, { slug: 'grammar-lab' }, { key: TOPIC }, 'win');
-  await qa.run('UPDATE users SET is_guest=0 WHERE id=?', g2.id);
+  await q.run('UPDATE users SET is_guest=0 WHERE id=?', g2.id);
   assert.deepEqual(await C.applyPendingWins({ ...g2, is_guest: 0 }), [{ course: 'grammar-lab', step: TOPIC, via: 'win' }]);
   assert.ok((await GL.masteredSet({ ...g2, is_guest: 0 })).has(TOPIC));
 });

@@ -19,7 +19,7 @@
 // keeps a card that opens an ended room. End class takes every tool off the desks and ends its room (docs/decisions.md
 // "Homeroom: QA fixes for Manipulatives in Homeroom"). Only the class's own teachers (who may host Manipulatives) hand
 // out or take off a tool; a student sees only the cards on their own desk.
-import { now, audit, qa } from '../db.js';
+import { now, audit, q } from '../db.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
 import * as M from './manipulatives.js';
@@ -44,26 +44,26 @@ export const endedByItself = s => !!s && s.status !== 'active' && (s.ended_at ||
 /** What is stored for the class, tidied: a handout whose room is gone or was ended by someone (not by itself) is taken
  *  off every desk (written back), so the class can hand out another tool and students lose its card. */
 export async function storedOf(classId) {
-  const r = await qa.get('SELECT tools FROM homeroom_rooms WHERE class_id=?', classId);
+  const r = await q.get('SELECT tools FROM homeroom_rooms WHERE class_id=?', classId);
   const all = (r ? json(r.tools, []) : []).filter(x => x && typeof x === 'object' && ID_RE.test(x.id) && toolOf(x.tool) && x.session);
   const keep = await filterAsync(
     all,
     async x => { const s = await M.getSession(x.session); return s && (s.status === 'active' || endedByItself(s)); }
   );
-  if (keep.length !== all.length) await qa.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(keep), classId);
+  if (keep.length !== all.length) await q.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(keep), classId);
   return keep;
 }
 async function write(classId, list) {
   const t = now();
-  await qa.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
-  await qa.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(list.slice(0, TOOLS_MAX)), classId);
+  await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
+  await q.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(list.slice(0, TOOLS_MAX)), classId);
 }
 /** May this teacher hand out Manipulatives in this class? The class's teacher who may host a live room for it. */
 export const canGive = async (u, c) => (await H.canUseClass(u, c)) && (await M.canHostClass(u, c));
 /** Is this handout on this student's desk? (students [] means the whole class.) */
 const forStudent = (x, sid) => !x.students.length || x.students.includes(sid);
 const sessionOf = async x => await M.getSession(x.session);
-const activeOf = async classId => (await qa.get("SELECT * FROM manip_sessions WHERE class_id=? AND status='active' ORDER BY opened_at DESC", classId)) || null;
+const activeOf = async classId => (await q.get("SELECT * FROM manip_sessions WHERE class_id=? AND status='active' ORDER BY opened_at DESC", classId)) || null;
 
 /**
  * Hand out a Manipulatives tool: { tool (a Manipulatives tool's slug), to (as a game's handout), instructions,
@@ -163,7 +163,7 @@ export async function takeAllOff(by, c) {
   const t = now();
   for (const id of new Set(list.map(x => x.session))) {
     const s = await M.getSession(id);
-    if (s && s.status === 'active') { await qa.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE id=? AND status='active'", t, s.id); LIVE.forget(s.id); }
+    if (s && s.status === 'active') { await q.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE id=? AND status='active'", t, s.id); LIVE.forget(s.id); }
   }
   await audit(by ? by.id : null, 'homeroom.toolsOff', c.id, { tools: list.map(x => x.tool), why: 'endClass' });
   return list.length;
@@ -232,7 +232,7 @@ export async function boardsOf(c, sids, beatOf = null) {
   for (const x of list) {
     const s = await sessionOf(x); if (!s) continue;
     const want = sids.filter(id => forStudent(x, id) && !out.has(id) && openOn(id, x.id)); if (!want.length) continue;
-    const rows = await qa.all(`SELECT user_id, state, slot, updated_at FROM manip_work WHERE session_id=? AND user_id IN (${want.map(() => '?').join(',')})`, s.id, ...want);
+    const rows = await q.all(`SELECT user_id, state, slot, updated_at FROM manip_work WHERE session_id=? AND user_id IN (${want.map(() => '?').join(',')})`, s.id, ...want);
     const curs = s.status === 'active' ? LIVE.cursorsOf(s.id) : [];
     for (const w of rows) {
       const sq = squareOf(s, w.slot), cc = curs.find(k => k.k === w.user_id);
@@ -247,7 +247,7 @@ export async function boardsOf(c, sids, beatOf = null) {
 export async function versionsOf(c) {
   const out = new Map();
   for (const [sid, e] of MT.liveOf(c.id, (await H.studentsOf(c.id)).map(s => s.id))) out.set(sid, e.v);
-  for (const x of await storedOf(c.id)) for (const w of await qa.all('SELECT user_id, updated_at FROM manip_work WHERE session_id=?', x.session)) if (forStudent(x, w.user_id) && !out.has(w.user_id)) out.set(w.user_id, w.updated_at);
+  for (const x of await storedOf(c.id)) for (const w of await q.all('SELECT user_id, updated_at FROM manip_work WHERE session_id=?', x.session)) if (forStudent(x, w.user_id) && !out.has(w.user_id)) out.set(w.user_id, w.updated_at);
   return out;
 }
 

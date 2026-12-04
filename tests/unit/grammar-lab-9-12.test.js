@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -40,7 +40,7 @@ const post = async (p, u, body) => {
 };
 let n = 0;
 const newKid = async () => await auth.createUser({ username: `g912${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '9-12', 1, 1, 0, NULL, 1)", u.id, id);
+const master = async (u, id) => await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '9-12', 1, 1, 0, NULL, 1)", u.id, id);
 const T = id => GL.topic(id);
 const item = id => T(id.replace(/-\d+$/, '')).items.find(it => it.id === id);
 const API = id => `/api/courses/grammar-lab/topic/${id}`;
@@ -261,7 +261,7 @@ test('playing 9-12 topics over the API: one wrong answer each, mastery shared wi
   }
   // a topic mastered in 6-8 is mastered in the 9-12 units that use it, and the 9-12 unit's ring counts it
   const k2 = await newKid();
-  await qa.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', 'conj-adverbs-identify', '6-8', 1, 1, 0, NULL, 1)", k2.id);
+  await q.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', 'conj-adverbs-identify', '6-8', 1, 1, 0, NULL, 1)", k2.id);
   for (const unit of ['conjunctive-adverbs', 'conjunctions-all', 'compound-and-complex', 'parts-of-a-sentence-2']) {
     assert.ok((await GL.unitStates(k2, GL.pathway(unit, '9-12'))).find(s => s.topic.id === 'conj-adverbs-identify').mastered, unit);
   }

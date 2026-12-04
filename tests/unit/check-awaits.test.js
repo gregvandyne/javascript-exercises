@@ -1,4 +1,4 @@
-// scripts/check-awaits.js: an unawaited promise of the async database API (qa/txa) fails `npm test`; awaited, returned
+// scripts/check-awaits.js: an unawaited promise of the async database API (q/tx) fails `npm test`; awaited, returned
 // and Promise.all'd calls pass; only names imported from server/db.js count (docs/decisions.md "Zero-downtime deploys:
 // the async database API (3 Dec 2026)"). Fixtures: tests/fixtures/check-awaits/.
 import './_setup.js';
@@ -26,17 +26,17 @@ test('the bad fixture: every line marked BAD is found, and nothing else', () => 
 });
 
 test('only names imported from server/db.js are checked, under their local names', () => {
-  assert.deepEqual([...apiNames("import { q, qa as aq, txa } from '../db.js';").q], ['aq']);
-  assert.deepEqual([...apiNames("const { qa: x, txa: t } = await import('../../server/db.js');").tx], ['t']);
-  assert.deepEqual([...apiNames("import { qa } from './questions.js';").q], []);
-  assert.deepEqual(checkSource("const qa = { run() {} };\nqa.run('x');"), []);
-  assert.deepEqual(checkSource("import { qa as aq } from '../db.js';\naq.run('x');\nexport const f = async () => { await aq.run('y'); };").map(f => f.line), [2]);
+  assert.deepEqual([...apiNames("import { db, q as aq, tx } from '../db.js';").q], ['aq']);
+  assert.deepEqual([...apiNames("const { q: x, tx: t } = await import('../../server/db.js');").tx], ['t']);
+  assert.deepEqual([...apiNames("import { q } from './questions.js';").q], []);
+  assert.deepEqual(checkSource("const q = { run() {} };\nq.run('x');"), []);
+  assert.deepEqual(checkSource("import { q as aq } from '../db.js';\naq.run('x');\nexport const f = async () => { await aq.run('y'); };").map(f => f.line), [2]);
 });
 
 test('the CLI exits 1 with file:line on a find, 0 on clean code; the repository is clean', () => {
   const bad = spawnSync(process.execPath, ['scripts/check-awaits.js', path.join(FIX, 'bad.js')], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /tests\/fixtures\/check-awaits\/bad\.js:5: qa\.run\(\.\.\.\) is not awaited/);
+  assert.match(bad.stderr, /tests\/fixtures\/check-awaits\/bad\.js:5: q\.run\(\.\.\.\) is not awaited/);
   assert.match(execFileSync(process.execPath, ['scripts/check-awaits.js', path.join(FIX, 'good.js')], { cwd: ROOT, encoding: 'utf8' }), /every async database call is awaited/);
   assert.deepEqual(checkPaths(), [], 'server, scripts and tests have no unawaited async database call (the fixtures are skipped)');
 });

@@ -7,7 +7,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const P = await import('../../server/services/number-quest-placement.js');
 const T = await import('../../server/services/number-quest-tiers.js');
@@ -17,7 +17,7 @@ let n = 0;
 const newKid = async () => await auth.createUser({ username: `nqp${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
 /** The full form of the item currently on a run's screen, regenerated the way the server grades it. */
 async function currentFull(runId, kid) {
-  const row = await qa.get('SELECT current_item FROM nq_sort_runs WHERE id=? AND user_id=?', runId, kid.id);
+  const row = await q.get('SELECT current_item FROM nq_sort_runs WHERE id=? AND user_id=?', runId, kid.id);
   const c = JSON.parse(row.current_item);
   return { cur: c, full: generateItem(TEMPLATES.find(x => x.id === c.templateId), c.itemSeed) };
 }
@@ -26,7 +26,7 @@ const answerFor = (full, wantCorrect) => (full.responseType === 'pick'
   : { value: wantCorrect ? String(full.answer) : String(Number(full.answer) + 7) });
 
 test('migration 0049 made the placement tables', async () => {
-  const tables = (await qa.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'nq_%' ORDER BY name")).map(r => r.name);
+  const tables = (await q.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'nq_%' ORDER BY name")).map(r => r.name);
   assert.ok(tables.includes('nq_placement') && tables.includes('nq_sort_runs') && tables.includes('nq_testout'));
 });
 
@@ -270,7 +270,7 @@ test('test-out: 5 items at unit depth, pass at 4, tested out — and never a sto
   assert.ok(res); assert.equal(res.passed, true); assert.equal(res.stoneEarned, false);
   assert.equal(res.marks.awarded, true); // Tally Marks for doing (progress layer), 20 for a passed test-out
   assert.deepEqual(await P.testedOutUnits(kid), [2]);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=?', kid.id)).n, 0); // no step done, no stone
+  assert.equal((await q.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=?', kid.id)).n, 0); // no step done, no stone
   // A failed test-out records nothing and can be retried another day.
   const kid2 = await newKid();
   const out2 = await P.startRun(kid2, { kind: 'testout', unit: 1 });
@@ -317,7 +317,7 @@ test('repair round 3: no verbatim repeats inside one run, and hands-on items rea
 
 test('Phase 2: a stored explorer-5.1 start node reads as itself now that Unit 5 is built', async () => {
   const kid = await newKid();
-  await qa.run(`INSERT INTO nq_placement(user_id, course, grade, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,0,NULL,?)`,
+  await q.run(`INSERT INTO nq_placement(user_id, course, grade, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,0,NULL,?)`,
     kid.id, 'number-quest', 4, '{}', 'explorer-5.1', 'sorting-game', Date.now());
   assert.equal((await P.getPlacement(kid)).startNode, 'explorer-5.1'); // the door those runs always aimed at
   // The "very beginning" door for grades 6-8 is the Pro welcome since Pro opened (2026-11-15); read as building

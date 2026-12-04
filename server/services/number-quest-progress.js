@@ -23,7 +23,7 @@
 //   recordActivity and completeLap write nothing for a guest account. A win a guest earns is kept as a
 //   pending fact by the course layer (services/courses.js) and honoured — marks and lap included —
 //   when the student signs in.
-import { uid, now, today, qa } from '../db.js';
+import { uid, now, today, q } from '../db.js';
 import { onAccountMerge } from './schools.js';
 
 /** The one course this layer serves. */
@@ -67,7 +67,7 @@ const isUnit = unit => Number.isInteger(unit) && unit >= 1 && unit <= UNITS_PER_
 export async function recordActivity(user, course, ref, at = now()) {
   if (!ok(user, course) || user.is_guest) return false;
   const r = cleanRef(ref); if (!r) return false;
-  const res = await qa.run('INSERT OR IGNORE INTO nq_daily_activity(user_id, course, day, ref, created_at) VALUES (?,?,?,?,?)',
+  const res = await q.run('INSERT OR IGNORE INTO nq_daily_activity(user_id, course, day, ref, created_at) VALUES (?,?,?,?,?)',
     user.id, COURSE_SLUG, today(at), r, at);
   return res.changes > 0;
 }
@@ -79,7 +79,7 @@ export async function award(user, course, kind, ref, at = now()) {
   const total = async () => await totalMarks(user, course);
   if (!ok(user, course) || user.is_guest || !MARK_KINDS.includes(kind)) return { awarded: false, marks: 0, total: await total() };
   const r = cleanRef(ref); if (!r) return { awarded: false, marks: 0, total: await total() };
-  const res = await qa.run('INSERT OR IGNORE INTO nq_xp_events(id, user_id, course, kind, ref, marks, day, created_at) VALUES (?,?,?,?,?,?,?,?)',
+  const res = await q.run('INSERT OR IGNORE INTO nq_xp_events(id, user_id, course, kind, ref, marks, day, created_at) VALUES (?,?,?,?,?,?,?,?)',
     uid(), user.id, COURSE_SLUG, kind, r, MARKS[kind], today(at), at);
   if (res.changes > 0) await recordActivity(user, course, `${kind}:${r}`, at);
   return { awarded: res.changes > 0, marks: res.changes > 0 ? MARKS[kind] : 0, total: await total() };
@@ -95,13 +95,13 @@ export const awardTestOutPassed = async (user, course, tier, unit, at) => (TIERS
 /** The player's Tally Marks total for Number Quest (0 for anyone else, any other course, or no player). */
 export async function totalMarks(user, course) {
   if (!ok(user, course)) return 0;
-  const r = await qa.get('SELECT COALESCE(SUM(marks), 0) AS total FROM nq_xp_events WHERE user_id=? AND course=?', user.id, COURSE_SLUG);
+  const r = await q.get('SELECT COALESCE(SUM(marks), 0) AS total FROM nq_xp_events WHERE user_id=? AND course=?', user.id, COURSE_SLUG);
   return r ? r.total : 0;
 }
 /** The player's ledger, oldest first: [{ kind, ref, marks, day, created_at }] — the profile's "what I did". */
 export async function markEvents(user, course) {
   if (!ok(user, course)) return [];
-  return await qa.all('SELECT kind, ref, marks, day, created_at FROM nq_xp_events WHERE user_id=? AND course=? ORDER BY created_at, rowid', user.id, COURSE_SLUG);
+  return await q.all('SELECT kind, ref, marks, day, created_at FROM nq_xp_events WHERE user_id=? AND course=? ORDER BY created_at, rowid', user.id, COURSE_SLUG);
 }
 
 // ------------------------------------------------------------------------------------------------- the daily goal
@@ -112,13 +112,13 @@ export const DAILY_GOAL_CHOICES = Object.freeze([1, 2, 3]);
 /** The student's chosen daily goal: 1, 2 or 3 activities (DEFAULT_DAILY_GOAL until they choose). */
 export async function getDailyGoal(user, course) {
   if (!ok(user, course)) return null;
-  const r = await qa.get('SELECT goal FROM nq_daily_goals WHERE user_id=? AND course=?', user.id, COURSE_SLUG);
+  const r = await q.get('SELECT goal FROM nq_daily_goals WHERE user_id=? AND course=?', user.id, COURSE_SLUG);
   return r && DAILY_GOAL_CHOICES.includes(r.goal) ? r.goal : DEFAULT_DAILY_GOAL;
 }
 /** Choose the daily goal. Anything but the whole numbers 1, 2 or 3 is refused and the old goal stands. */
 export async function setDailyGoal(user, course, goal) {
   if (!ok(user, course) || !DAILY_GOAL_CHOICES.includes(goal)) return false;
-  await qa.run('INSERT INTO nq_daily_goals(user_id, course, goal, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, course) DO UPDATE SET goal=excluded.goal, updated_at=excluded.updated_at',
+  await q.run('INSERT INTO nq_daily_goals(user_id, course, goal, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, course) DO UPDATE SET goal=excluded.goal, updated_at=excluded.updated_at',
     user.id, COURSE_SLUG, goal, now());
   return true;
 }
@@ -127,7 +127,7 @@ export async function setDailyGoal(user, course, goal) {
  *  all that is ever true about it; nothing anywhere records it as a failure or a broken streak. */
 export async function dailyStatus(user, course, day = today()) {
   if (!ok(user, course) || !/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) return null;
-  const activities = (await qa.all('SELECT ref FROM nq_daily_activity WHERE user_id=? AND course=? AND day=? ORDER BY created_at, ref', user.id, COURSE_SLUG, day))
+  const activities = (await q.all('SELECT ref FROM nq_daily_activity WHERE user_id=? AND course=? AND day=? ORDER BY created_at, ref', user.id, COURSE_SLUG, day))
     .map(r => r.ref);
   const goal = await getDailyGoal(user, course);
   return { day, goal, done: activities.length, met: activities.length >= goal, activities };
@@ -139,7 +139,7 @@ export async function dailyStatus(user, course, day = today()) {
  *  or unit the course does not have. */
 export async function lapState(user, course, tier, unit) {
   if (!ok(user, course) || !TIERS.includes(tier) || !isUnit(unit)) return null;
-  const completed = (await qa.all('SELECT lap FROM nq_laps WHERE user_id=? AND course=? AND tier=? AND unit=? ORDER BY lap', user.id, COURSE_SLUG, tier, unit))
+  const completed = (await q.all('SELECT lap FROM nq_laps WHERE user_id=? AND course=? AND tier=? AND unit=? ORDER BY lap', user.id, COURSE_SLUG, tier, unit))
     .map(r => r.lap);
   const rings = completed.length ? Math.max(...completed) : 0;
   return { tier, unit, completed, rings, current: rings < 3 ? rings + 1 : null, defs: LAP_DEFS };
@@ -162,7 +162,7 @@ export async function completeLap(user, course, tier, unit, lap, at = now()) {
   if (!before) return { recorded: false, state: null, marks: { awarded: false, marks: 0, total: 0 } };
   if (before.completed.includes(lap)) return { recorded: false, state: before, marks: { awarded: false, marks: 0, total: await totalMarks(user, course) } };
   if (lap > 1 && !before.completed.includes(lap - 1)) return { recorded: false, state: before, marks: { awarded: false, marks: 0, total: await totalMarks(user, course) } };
-  await qa.run('INSERT INTO nq_laps(user_id, course, tier, unit, lap, completed_at) VALUES (?,?,?,?,?,?)', user.id, COURSE_SLUG, tier, unit, lap, at);
+  await q.run('INSERT INTO nq_laps(user_id, course, tier, unit, lap, completed_at) VALUES (?,?,?,?,?,?)', user.id, COURSE_SLUG, tier, unit, lap, at);
   const marks = await award(user, course, 'lap', `${tier}:${unit}:lap${lap}`, at);
   return { recorded: true, state: await state(), marks };
 }
@@ -170,12 +170,12 @@ export async function completeLap(user, course, tier, unit, lap, at = now()) {
 // A school account merged into a student's own account brings its Number Quest layer (the student's own
 // rows win, as with course_progress in services/courses.js).
 onAccountMerge(async ({ from, into }) => {
-  await qa.run('UPDATE OR IGNORE nq_xp_events SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM nq_xp_events WHERE user_id=?', from);
-  await qa.run('UPDATE OR IGNORE nq_daily_goals SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM nq_daily_goals WHERE user_id=?', from);
-  await qa.run('UPDATE OR IGNORE nq_daily_activity SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM nq_daily_activity WHERE user_id=?', from);
-  await qa.run('UPDATE OR IGNORE nq_laps SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM nq_laps WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE nq_xp_events SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM nq_xp_events WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE nq_daily_goals SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM nq_daily_goals WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE nq_daily_activity SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM nq_daily_activity WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE nq_laps SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM nq_laps WHERE user_id=?', from);
 });

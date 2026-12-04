@@ -18,7 +18,7 @@
 //     Algebra Builder has no printer, so its sheet is made here on the same paper (the cwp page frame).
 // Who: only a teacher Homeroom lets in (services/homeroom.js canUse) has lessons, and only their own: anyone else's
 // lesson reads exactly as one that isn't there. Nothing here knows a student: a set is numbers and the teacher's words.
-import { now, uid, audit, qa } from '../db.js';
+import { now, uid, audit, q } from '../db.js';
 import { getUserByName, OFFICIAL } from '../auth.js';
 import * as games from './games.js';
 import * as gameSets from './game-sets.js';
@@ -115,7 +115,7 @@ function cleanVersions(slug, list, title) {
 }
 
 // ---------------------------------------------------------------- reading
-const rowOf = async id => (await qa.get('SELECT * FROM homeroom_lessons WHERE id=?', String(id || ''))) || null;
+const rowOf = async id => (await q.get('SELECT * FROM homeroom_lessons WHERE id=?', String(id || ''))) || null;
 /** The teacher's own lesson as stored ({ ...row, base: { s, set }, versions: [{ key, label, s, set }] }), or null. */
 export async function getMine(u, id) {
   const r = await rowOf(id);
@@ -132,14 +132,14 @@ async function view(l, locale) {
 /** The teacher's lessons, newest first. */
 export async function listMine(u, locale = 'en') {
   return await Promise.all(
-    (await qa.all('SELECT * FROM homeroom_lessons WHERE owner_id=? ORDER BY updated_at DESC, id LIMIT ?', u.id, LESSONS_MAX))
+    (await q.all('SELECT * FROM homeroom_lessons WHERE owner_id=? ORDER BY updated_at DESC, id LIMIT ?', u.id, LESSONS_MAX))
       .map(async r => await view({ ...r, base: json(r.base, {}), versions: json(r.versions, []) }, locale))
   );
 }
 
 // ---------------------------------------------------------------- saving
 /** Is this set still opened by an assignment (a step's options name it)? Then it stays when its lesson changes. */
-const setInUse = async (gameId, set) => !!(await qa.get("SELECT 1 FROM lesson_steps WHERE game_id=? AND kind='game' AND options LIKE ?", gameId, `%chapter=${set}%`));
+const setInUse = async (gameId, set) => !!(await q.get("SELECT 1 FROM lesson_steps WHERE game_id=? AND kind='game' AND options LIKE ?", gameId, `%chapter=${set}%`));
 async function dropSet(u, gameId, set) { if (set && !(await setInUse(gameId, set))) await gameSets.remove(gameId, u.id, set); }
 /** Save a set for a version (the one it had, changed; a new one when it had none or it is gone). -> { id } | { error } */
 async function saveSet(u, g, items, was, title) {
@@ -162,7 +162,7 @@ export async function saveLesson(u, { id = null, slug, title, instructions = '',
   const ins = cleanInstr(instructions); if (!ins.ok) return ins;
   const b = cleanSettings(g.slug, base, tt.value); if (!b.ok) return b;
   const vs = cleanVersions(g.slug, versions, tt.value); if (!vs.ok) return vs;
-  if (!was && (await qa.get('SELECT COUNT(*) n FROM homeroom_lessons WHERE owner_id=?', u.id)).n >= LESSONS_MAX) return fail('tooManyLessons');
+  if (!was && (await q.get('SELECT COUNT(*) n FROM homeroom_lessons WHERE owner_id=?', u.id)).n >= LESSONS_MAX) return fail('tooManyLessons');
   // the sets: the base, then each version (its own set kept when it had one, matched by its group)
   const made = [];
   const undo = async () => { for (const s of made) await gameSets.remove(g.id, u.id, s); };
@@ -188,8 +188,8 @@ export async function saveLesson(u, { id = null, slug, title, instructions = '',
   }
   const t = now(), lid = was ? was.id : uid(12);
   const row = [g.id, g.slug, tt.value, ins.value, JSON.stringify({ s: b.s, set: rb.id }), JSON.stringify(outVersions)];
-  if (was) await qa.run('UPDATE homeroom_lessons SET game_id=?, slug=?, title=?, instructions=?, base=?, versions=?, updated_at=? WHERE id=?', ...row, t, lid);
-  else await qa.run('INSERT INTO homeroom_lessons(id, owner_id, game_id, slug, title, instructions, base, versions, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)', lid, u.id, ...row, t, t);
+  if (was) await q.run('UPDATE homeroom_lessons SET game_id=?, slug=?, title=?, instructions=?, base=?, versions=?, updated_at=? WHERE id=?', ...row, t, lid);
+  else await q.run('INSERT INTO homeroom_lessons(id, owner_id, game_id, slug, title, instructions, base, versions, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)', lid, u.id, ...row, t, t);
   await audit(u.id, was ? 'homeroom.lessonEdit' : 'homeroom.lessonNew', lid, { game: g.slug, versions: outVersions.length });
   return ok({ lesson: await getMine(u, lid) });
 }
@@ -202,12 +202,12 @@ export async function duplicateLesson(u, id, title) {
 export async function deleteLesson(u, id) {
   const l = await getMine(u, id); if (!l) return fail('noLesson');
   for (const s of [l.base.set, ...l.versions.map(v => v.set)]) await dropSet(u, l.game_id, s);
-  await qa.run('DELETE FROM homeroom_lessons WHERE id=? AND owner_id=?', l.id, u.id);
+  await q.run('DELETE FROM homeroom_lessons WHERE id=? AND owner_id=?', l.id, u.id);
   await audit(u.id, 'homeroom.lessonDelete', l.id, { game: l.slug });
   return ok();
 }
 /** An account's lessons go with it (their sets go with services/game-sets.js forgetUser). */
-export async function forgetUser(userId) { await qa.run('DELETE FROM homeroom_lessons WHERE owner_id=?', userId); }
+export async function forgetUser(userId) { await q.run('DELETE FROM homeroom_lessons WHERE owner_id=?', userId); }
 
 // ---------------------------------------------------------------- the worksheet (preview and Print)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -276,7 +276,7 @@ export async function handOutLesson(
   if (!(await HO.handable(u, g))) return fail('pickGame');
   const who = await HO.studentsFor(c, to); if (!who.ok) return who;
   if ((await HO.openCount(c.id)) >= HO.HANDOUTS_MAX) return fail('tooManyHandouts');
-  const open = await qa.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
+  const open = await q.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
     WHERE h.class_id=? AND h.hr_lesson=?`, c.id, l.id), picks = await L.picksIn(c.id);
   const have = who.all.filter(id => open.some(r => !picks.has(r.id) || picks.get(r.id).has(id)));
   if (have.length) return fail('lessonOnDesk', { count: have.length });

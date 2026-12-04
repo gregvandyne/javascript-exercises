@@ -11,7 +11,7 @@ const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { AGES, PARENT_GUIDES, HUBS, HOME_TIPS } = await import('../../server/learn.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const { withoutKeys } = await import('../support/i18n-gaps.js');
@@ -21,9 +21,9 @@ await seed({ quiet: true });
 const kid = await auth.createUser({ username: 'ParentPageKid', password: 'a-long-password-1', displayName: 'Mia Kidname' });
 const kg = await games.createGame(kid.id, { title: 'Mia Secret Game', slug: 'mia-secret-game', description: 'A game a child made.', category: 'learning' });
 const v = await games.addVersion(kg.id, '<p>hi</p>', { createdBy: kid.id });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, published_at=? WHERE id=?", v.id, now(), kg.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, published_at=? WHERE id=?", v.id, now(), kg.id);
 const sum = await games.getGameBySlug('sum-racer');
-await qa.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', 'p-par-1', sum.id, kid.id, now());
+await q.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', 'p-par-1', sum.id, kid.id, now());
 await games.submitScore(sum.id, kid.id, 777, '');
 
 let server, base;
@@ -209,10 +209,10 @@ test('calls to action and links: sign up, try a game, teachers; menu, footer, ho
 
 test('hidden games drop out of the parent pages', async () => {
   const wh = await games.getGameBySlug('word-hunt');
-  await qa.run("UPDATE games SET hidden_reason='reports' WHERE id=?", wh.id);
+  await q.run("UPDATE games SET hidden_reason='reports' WHERE id=?", wh.id);
   try {
     for (const p of ['/parents', '/learn/games-for-8-and-9-year-olds']) assert.ok(!(await get(p)).text.includes('href="/g/word-hunt"'), p);
-  } finally { await qa.run("UPDATE games SET hidden_reason='' WHERE id=?", wh.id); }
+  } finally { await q.run("UPDATE games SET hidden_reason='' WHERE id=?", wh.id); }
 });
 
 test('a grown-up account can open every page /parents and the guides link to', async () => {

@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -64,7 +64,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon = '🎮', owner = official, seed = true) {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, ${seed ? "source='seed', shelf='learn'," : ''} slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
+  await q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, ${seed ? "source='seed', shelf='learn'," : ''} slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
   return await games.getGame(g.id);
 }
 // Find Oomba lessons' list is the official Learn games with a subject (learn.js SHELF_INFO): a few of them
@@ -112,8 +112,8 @@ test('pictures: only while live and watched, within the size and rate caps; memo
   r = await snap(ava, HW.TILE.bytes + 5000, { w: 600, h: 380 }); assert.equal(r.status, 200, r.text); assert.equal(r.json.watch, 'look');
   assert.equal((await snap(ava, HW.LOOK.bytes + 10)).status, 413);
   // nothing written anywhere: no table holds it
-  const tables = (await qa.all("SELECT name FROM sqlite_master WHERE type='table'")).map(x => x.name);
-  for (const tb of tables) { const cols = (await qa.all(`PRAGMA table_info(${tb})`)).map(c => c.name); for (const c of cols) assert.ok(!(await qa.get(`SELECT 1 FROM "${tb}" WHERE CAST("${c}" AS TEXT) LIKE 'data:image/webp;base64,AAAA%' LIMIT 1`)), `${tb}.${c}`); }
+  const tables = (await q.all("SELECT name FROM sqlite_master WHERE type='table'")).map(x => x.name);
+  for (const tb of tables) { const cols = (await q.all(`PRAGMA table_info(${tb})`)).map(c => c.name); for (const c of cols) assert.ok(!(await q.get(`SELECT 1 FROM "${tb}" WHERE CAST("${c}" AS TEXT) LIKE 'data:image/webp;base64,AAAA%' LIMIT 1`)), `${tb}.${c}`); }
   // Pause screens: nobody is watched, pictures go
   await H.setLive(rivera, cls, 'pause');
   assert.equal((await HV.pulse(ava, cls, { where: 'game', idle: 1 })).watch, '');
@@ -200,7 +200,7 @@ test('a Manipulatives tool: its live room, cards on the targeted desks, the boar
   assert.ok(!lv.json.boards[ben.id], 'Ben has no tool');
   // her live-room cursor reaches the board as a place on her square
   const L = (await import('../../public/js/manip-data.js')).roomLayout('base-ten-blocks', {});
-  const slot = (await qa.get('SELECT slot FROM manip_work WHERE session_id=? AND user_id=?', s.id, ava.id)).slot, rect = L.slot(slot);
+  const slot = (await q.get('SELECT slot FROM manip_work WHERE session_id=? AND user_id=?', s.id, ava.id)).slot, rect = L.slot(slot);
   (await import('../../server/services/manip-live.js')).setCursor(s.id, ava.id, { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
   const lv2 = await boardPoll(rivera, `w=${ava.id}&mv=${ava.id}:${b.v}`);
   assert.ok(!lv2.json.boards[ava.id], 'the same board: not sent again');
@@ -226,7 +226,7 @@ test('a Manipulatives tool: its live room, cards on the targeted desks, the boar
   assert.ok((await HT.handOutTool(rivera, cls, { tool: 'color-tiles', to: { kind: 'all' } })).ok);
   // a room that ended by itself (its 12 hours ran out) opens again when the teacher opens Homeroom
   const it2 = (await HT.storedOf(cls.id))[0];
-  await qa.run("UPDATE manip_sessions SET status='ended', opened_at=?, ended_at=? WHERE id=?", Date.now() - 13 * 3600e3, Date.now(), it2.session);
+  await q.run("UPDATE manip_sessions SET status='ended', opened_at=?, ended_at=? WHERE id=?", Date.now() - 13 * 3600e3, Date.now(), it2.session);
   assert.ok(!(await as(cleo)(`/api/desk/${cls.id}/state`)).json.cards.find(x => x.tool).ready);
   assert.equal((await as(rivera)(`/class/${cls.id}/hub`)).status, 200);
   assert.equal((await M.getSession(it2.session)).status, 'active');
@@ -241,7 +241,7 @@ test('the catalog: every Find Oomba lesson, each Manipulatives tool, Figures, ow
   const sf = await F.createFolder(other, 'Grade 5 team'); assert.ok(sf.ok);
   assert.ok((await F.addGame(other, sf.folder.id, colleague.id)).ok);
   assert.ok((await F.shareFolder(other, sf.folder.id, oak.id)).ok);
-  await qa.run('INSERT INTO likes(user_id, game_id, created_at) VALUES (?,?,?)', rivera.id, wordHunt.id, Date.now());
+  await q.run('INSERT INTO likes(user_id, game_id, created_at) VALUES (?,?,?)', rivera.id, wordHunt.id, Date.now());
   const pg = await as(rivera)(`/class/${cls.id}/hub`);
   assert.equal(pg.status, 200);
   const has = (id, label) => assert.ok(pg.text.includes(`data-hritem="${id}"`), label);

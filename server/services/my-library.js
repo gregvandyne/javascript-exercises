@@ -32,7 +32,7 @@
 //   assignedIn(classId) -> Map('kind:id' -> { classLessonId }): what a class has, every kind, in two queries.
 //   itemOf(user, kind, id, opts) -> Item | null: one of the user's things (or one shared with them).
 //   hasLibrary(user): whether this person has a library at all.
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { tEn } from '../i18n/index.js';
 import { accountKind } from '../auth.js';
 import { config } from '../config.js';
@@ -122,11 +122,11 @@ const SPECS = {
     async rows(u, { ids, cur, limit }) {
       const a = afterSql('game', cur, 'g.updated_at', 'g.id');
       if (ids) return await filterAsync(
-        await qa.all(`SELECT g.*, g.updated_at at FROM games g WHERE g.id IN (${placeholders(ids)}) AND g.status!='deleted'`, ...ids),
+        await q.all(`SELECT g.*, g.updated_at at FROM games g WHERE g.id IN (${placeholders(ids)}) AND g.status!='deleted'`, ...ids),
         async g => (await games.canView(u, g)) && !(await unlisted(u, g))
       );
       // A game nothing was built in yet is not a draft to list (Build's rule: games.myGames started).
-      return await qa.all(`SELECT g.*, g.updated_at at FROM games g WHERE g.owner_id=? AND g.status!='deleted' AND g.source!='seed'
+      return await q.all(`SELECT g.*, g.updated_at at FROM games g WHERE g.owner_id=? AND g.status!='deleted' AND g.source!='seed'
         AND (g.current_version_id IS NOT NULL OR EXISTS (SELECT 1 FROM builder_turns bt WHERE bt.game_id=g.id))${a.sql} ORDER BY g.updated_at DESC, g.id DESC LIMIT ?`, u.id, ...a.params, limit);
     },
     item(u, r, { t, locale }) {
@@ -149,12 +149,12 @@ const SPECS = {
       const a = afterSql('activity', cur, 's.updated_at', 's.id');
       const sql = `SELECT s.id, s.game_id, s.owner_id, s.items, s.title, s.updated_at at, g.slug, g.title game_title, g.icon, g.cover, g.source, g.l10n, g.status
         FROM game_sets s JOIN games g ON g.id=s.game_id WHERE g.source='seed' AND g.slug IN (${placeholders(slugs)})`;
-      const rows = ids ? await qa.all(`${sql} AND s.id IN (${placeholders(ids)}) AND s.owner_id=?`, ...slugs, ...ids, u.id)
-        : await qa.all(`${sql} AND s.owner_id=?${a.sql} ORDER BY s.updated_at DESC, s.id DESC LIMIT ?`, ...slugs, u.id, ...a.params, limit);
+      const rows = ids ? await q.all(`${sql} AND s.id IN (${placeholders(ids)}) AND s.owner_id=?`, ...slugs, ...ids, u.id)
+        : await q.all(`${sql} AND s.owner_id=?${a.sql} ORDER BY s.updated_at DESC, s.id DESC LIMIT ?`, ...slugs, u.id, ...a.params, limit);
       // A Homeroom lesson keeps its versions as sets of its own (services/homeroom-lessons.js): those are the lesson's,
       // not activities the teacher made, so they are left out (one query for all of the teacher's lessons).
       const hr = new Set();
-      for (const h of await qa.all('SELECT base, versions FROM homeroom_lessons WHERE owner_id=?', u.id)) {
+      for (const h of await q.all('SELECT base, versions FROM homeroom_lessons WHERE owner_id=?', u.id)) {
         const b = json(h.base, {}); if (b && b.set) hr.add(b.set);
         for (const v of json(h.versions, [])) if (v && v.set) hr.add(v.set);
       }
@@ -180,8 +180,8 @@ const SPECS = {
     can: async u => await M.canHost(u),
     async rows(u, { ids, cur, limit }) {
       const at = 'MAX(b.created_at, b.updated_at)', a = afterSql('board', cur, at, 'b.id');
-      if (ids) return await qa.all(`SELECT b.id, b.tool, b.title, b.kind bkind, ${at} at FROM manip_boards b WHERE b.id IN (${placeholders(ids)}) AND b.owner_id=?`, ...ids, u.id);
-      return await qa.all(`SELECT b.id, b.tool, b.title, b.kind bkind, ${at} at FROM manip_boards b WHERE b.owner_id=?${a.sql} ORDER BY at DESC, b.id DESC LIMIT ?`, u.id, ...a.params, limit);
+      if (ids) return await q.all(`SELECT b.id, b.tool, b.title, b.kind bkind, ${at} at FROM manip_boards b WHERE b.id IN (${placeholders(ids)}) AND b.owner_id=?`, ...ids, u.id);
+      return await q.all(`SELECT b.id, b.tool, b.title, b.kind bkind, ${at} at FROM manip_boards b WHERE b.owner_id=?${a.sql} ORDER BY at DESC, b.id DESC LIMIT ?`, u.id, ...a.params, limit);
     },
     item(u, r, { t }) {
       return base('board', r, {
@@ -197,8 +197,8 @@ const SPECS = {
       const a = afterSql('worksheet', cur, 's.updated_at', 's.id');
       const sql = `SELECT s.id, s.title, s.grade, s.purpose, s.updated_at at, (SELECT COUNT(*) FROM question_set_items i WHERE i.set_id=s.id) n FROM question_sets s
         WHERE s.owner_id=? AND s.purpose IN ('worksheet','test')`;
-      if (ids) return await qa.all(`${sql} AND s.id IN (${placeholders(ids)})`, u.id, ...ids);
-      return await qa.all(`${sql}${a.sql} ORDER BY s.updated_at DESC, s.id DESC LIMIT ?`, u.id, ...a.params, limit);
+      if (ids) return await q.all(`${sql} AND s.id IN (${placeholders(ids)})`, u.id, ...ids);
+      return await q.all(`${sql}${a.sql} ORDER BY s.updated_at DESC, s.id DESC LIMIT ?`, u.id, ...a.params, limit);
     },
     item(u, r, { t }) {
       const test = r.purpose === 'test';
@@ -219,11 +219,11 @@ const SPECS = {
       const sharedSql = sch.length ? `SELECT ${cols}, ${ownerName} FROM lessons l JOIN users us ON us.id=l.owner_id LEFT JOIN school_members m ON m.school_id=l.school_id AND m.user_id=l.owner_id
         WHERE l.kind='lesson' AND l.archived_at IS NULL AND l.shared=1 AND l.owner_id!=? AND l.school_id IN (${placeholders(sch)})` : '';
       if (ids) {
-        const own = await qa.all(`SELECT ${cols}, '' owner_name FROM lessons l WHERE l.id IN (${placeholders(ids)}) AND l.owner_id=? AND l.kind='lesson' AND l.archived_at IS NULL`, ...ids, u.id);
-        return sharedSql ? [...own, ...(await qa.all(`${sharedSql} AND l.id IN (${placeholders(ids)})`, u.id, ...sch, ...ids))] : own;
+        const own = await q.all(`SELECT ${cols}, '' owner_name FROM lessons l WHERE l.id IN (${placeholders(ids)}) AND l.owner_id=? AND l.kind='lesson' AND l.archived_at IS NULL`, ...ids, u.id);
+        return sharedSql ? [...own, ...(await q.all(`${sharedSql} AND l.id IN (${placeholders(ids)})`, u.id, ...sch, ...ids))] : own;
       }
-      const own = await qa.all(`SELECT ${cols}, '' owner_name FROM lessons l WHERE l.owner_id=? AND l.kind='lesson' AND l.archived_at IS NULL${a.sql} ORDER BY l.updated_at DESC, l.id DESC LIMIT ?`, u.id, ...a.params, limit);
-      return shared && sharedSql ? [...own, ...(await qa.all(`${sharedSql}${a.sql} ORDER BY l.updated_at DESC, l.id DESC LIMIT ?`, u.id, ...sch, ...a.params, limit))] : own;
+      const own = await q.all(`SELECT ${cols}, '' owner_name FROM lessons l WHERE l.owner_id=? AND l.kind='lesson' AND l.archived_at IS NULL${a.sql} ORDER BY l.updated_at DESC, l.id DESC LIMIT ?`, u.id, ...a.params, limit);
+      return shared && sharedSql ? [...own, ...(await q.all(`${sharedSql}${a.sql} ORDER BY l.updated_at DESC, l.id DESC LIMIT ?`, u.id, ...sch, ...a.params, limit))] : own;
     },
     item(u, r, { t }) {
       const mine = r.owner_id === u.id;
@@ -241,8 +241,8 @@ const SPECS = {
     can: async u => await SB.canMake(u),
     async rows(u, { ids, cur, limit }) {
       const a = afterSql('book', cur, 'b.updated_at', 'b.id');
-      if (ids) return await qa.all(`SELECT b.id, b.title, b.kind bkind, b.updated_at at FROM made_books b WHERE b.id IN (${placeholders(ids)}) AND b.owner_id=?`, ...ids, u.id);
-      return await qa.all(`SELECT b.id, b.title, b.kind bkind, b.updated_at at FROM made_books b WHERE b.owner_id=?${a.sql} ORDER BY b.updated_at DESC, b.id DESC LIMIT ?`, u.id, ...a.params, limit);
+      if (ids) return await q.all(`SELECT b.id, b.title, b.kind bkind, b.updated_at at FROM made_books b WHERE b.id IN (${placeholders(ids)}) AND b.owner_id=?`, ...ids, u.id);
+      return await q.all(`SELECT b.id, b.title, b.kind bkind, b.updated_at at FROM made_books b WHERE b.owner_id=?${a.sql} ORDER BY b.updated_at DESC, b.id DESC LIMIT ?`, u.id, ...a.params, limit);
     },
     async item(u, r, { t }) {
       return base('book', r, {
@@ -261,11 +261,11 @@ const SPECS = {
       const sharedSql = sch.length ? `SELECT ${cols}, ${ownerName} FROM live_sets l JOIN users us ON us.id=l.owner_id LEFT JOIN school_members m ON m.school_id=l.school_id AND m.user_id=l.owner_id
         WHERE l.archived_at IS NULL AND l.shared=1 AND l.owner_id!=? AND l.school_id IN (${placeholders(sch)})` : '';
       if (ids) {
-        const own = await qa.all(`SELECT ${cols}, '' owner_name FROM live_sets l WHERE l.id IN (${placeholders(ids)}) AND l.owner_id=? AND l.archived_at IS NULL`, ...ids, u.id);
-        return sharedSql ? [...own, ...(await qa.all(`${sharedSql} AND l.id IN (${placeholders(ids)})`, u.id, ...sch, ...ids))] : own;
+        const own = await q.all(`SELECT ${cols}, '' owner_name FROM live_sets l WHERE l.id IN (${placeholders(ids)}) AND l.owner_id=? AND l.archived_at IS NULL`, ...ids, u.id);
+        return sharedSql ? [...own, ...(await q.all(`${sharedSql} AND l.id IN (${placeholders(ids)})`, u.id, ...sch, ...ids))] : own;
       }
-      const own = await qa.all(`SELECT ${cols}, '' owner_name FROM live_sets l WHERE l.owner_id=? AND l.archived_at IS NULL${a.sql} ORDER BY l.updated_at DESC, l.id DESC LIMIT ?`, u.id, ...a.params, limit);
-      return shared && sharedSql ? [...own, ...(await qa.all(`${sharedSql}${a.sql} ORDER BY l.updated_at DESC, l.id DESC LIMIT ?`, u.id, ...sch, ...a.params, limit))] : own;
+      const own = await q.all(`SELECT ${cols}, '' owner_name FROM live_sets l WHERE l.owner_id=? AND l.archived_at IS NULL${a.sql} ORDER BY l.updated_at DESC, l.id DESC LIMIT ?`, u.id, ...a.params, limit);
+      return shared && sharedSql ? [...own, ...(await q.all(`${sharedSql}${a.sql} ORDER BY l.updated_at DESC, l.id DESC LIMIT ?`, u.id, ...sch, ...a.params, limit))] : own;
     },
     async item(u, r, { t }) {
       const mine = r.owner_id === u.id;
@@ -288,11 +288,11 @@ const SPECS = {
       const sharedSql = sch.length ? `SELECT ${cols}, ${ownerName} FROM rubrics r JOIN users us ON us.id=r.owner_id LEFT JOIN school_members m ON m.school_id=r.school_id AND m.user_id=r.owner_id
         WHERE r.shared=1 AND r.owner_id!=? AND r.school_id IN (${placeholders(sch)})` : '';
       if (ids) {
-        const own = await qa.all(`SELECT ${cols}, '' owner_name FROM rubrics r WHERE r.id IN (${placeholders(ids)}) AND r.owner_id=?`, ...ids, u.id);
-        return sharedSql ? [...own, ...(await qa.all(`${sharedSql} AND r.id IN (${placeholders(ids)})`, u.id, ...sch, ...ids))] : own;
+        const own = await q.all(`SELECT ${cols}, '' owner_name FROM rubrics r WHERE r.id IN (${placeholders(ids)}) AND r.owner_id=?`, ...ids, u.id);
+        return sharedSql ? [...own, ...(await q.all(`${sharedSql} AND r.id IN (${placeholders(ids)})`, u.id, ...sch, ...ids))] : own;
       }
-      const own = await qa.all(`SELECT ${cols}, '' owner_name FROM rubrics r WHERE r.owner_id=?${a.sql} ORDER BY r.updated_at DESC, r.id DESC LIMIT ?`, u.id, ...a.params, limit);
-      return shared && sharedSql ? [...own, ...(await qa.all(`${sharedSql}${a.sql} ORDER BY r.updated_at DESC, r.id DESC LIMIT ?`, u.id, ...sch, ...a.params, limit))] : own;
+      const own = await q.all(`SELECT ${cols}, '' owner_name FROM rubrics r WHERE r.owner_id=?${a.sql} ORDER BY r.updated_at DESC, r.id DESC LIMIT ?`, u.id, ...a.params, limit);
+      return shared && sharedSql ? [...own, ...(await q.all(`${sharedSql}${a.sql} ORDER BY r.updated_at DESC, r.id DESC LIMIT ?`, u.id, ...sch, ...a.params, limit))] : own;
     },
     item(u, r, { t }) {
       const mine = r.owner_id === u.id;
@@ -328,7 +328,7 @@ export async function assignedIn(classId) {
   const out = new Map();
   if (!classId) return out;
   const put = (key, clid) => { if (!out.has(key)) out.set(key, { classLessonId: clid }); };
-  for (const r of await qa.all(`SELECT cl.id clid, cl.lesson_id, l.kind lkind, s.kind skind, s.game_id, s.options, s.set_id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id
+  for (const r of await q.all(`SELECT cl.id clid, cl.lesson_id, l.kind lkind, s.kind skind, s.game_id, s.options, s.set_id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id
     LEFT JOIN lesson_steps s ON s.lesson_id=l.id WHERE cl.class_id=? AND cl.removed_at IS NULL ORDER BY cl.position, cl.assigned_at`, String(classId))) {
     if (r.lkind === 'game' && r.skind === 'game' && r.game_id) {
       const ch = new URLSearchParams(r.options || '').get('chapter');
@@ -339,7 +339,7 @@ export async function assignedIn(classId) {
     else if (r.lkind === 'homework' && r.skind === 'quiz' && r.set_id) put(`quiz:${r.set_id}`, r.clid);
     else if (r.lkind === 'lesson') put(`plan:${r.lesson_id}`, r.clid);
   }
-  for (const r of await qa.all('SELECT book_id FROM made_book_classes WHERE class_id=?', String(classId))) put(`book:${r.book_id}`, null);
+  for (const r of await q.all('SELECT book_id FROM made_book_classes WHERE class_id=?', String(classId))) put(`book:${r.book_id}`, null);
   return out;
 }
 /** The classes each of these books is shared with: Map(bookId -> [classId]) (one query). */
@@ -347,7 +347,7 @@ export async function bookClassesOf(ids) {
   const out = new Map(); if (!ids.length) return out;
   for (let i = 0; i < ids.length; i += 400) {
     const part = ids.slice(i, i + 400);
-    for (const r of await qa.all(`SELECT book_id, class_id FROM made_book_classes WHERE book_id IN (${placeholders(part)})`, ...part)) { if (!out.has(r.book_id)) out.set(r.book_id, []); out.get(r.book_id).push(r.class_id); }
+    for (const r of await q.all(`SELECT book_id, class_id FROM made_book_classes WHERE book_id IN (${placeholders(part)})`, ...part)) { if (!out.has(r.book_id)) out.set(r.book_id, []); out.get(r.book_id).push(r.class_id); }
   }
   return out;
 }
@@ -356,7 +356,7 @@ export async function planClassCounts(ids) {
   const out = new Map(); if (!ids.length) return out;
   for (let i = 0; i < ids.length; i += 400) {
     const part = ids.slice(i, i + 400);
-    for (const r of await qa.all(`SELECT lesson_id, COUNT(*) n FROM class_lessons WHERE removed_at IS NULL AND lesson_id IN (${placeholders(part)}) GROUP BY lesson_id`, ...part)) out.set(r.lesson_id, r.n);
+    for (const r of await q.all(`SELECT lesson_id, COUNT(*) n FROM class_lessons WHERE removed_at IS NULL AND lesson_id IN (${placeholders(part)}) GROUP BY lesson_id`, ...part)) out.set(r.lesson_id, r.n);
   }
   return out;
 }

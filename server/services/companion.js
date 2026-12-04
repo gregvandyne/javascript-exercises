@@ -28,7 +28,7 @@
 // - Uploads (oomba_files, migration 0108): a document's text (the Builder's lesson reader, scrubbed and screened, at most
 //   10,000 characters; the file itself is never kept) stays with the conversation; a picture (a cleaned JPEG, no
 //   metadata, no people) is kept only until the answer that reads it is done, at most a day.
-import { q, uid, now, audit, qa, txa } from '../db.js';
+import { uid, now, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
@@ -250,12 +250,12 @@ export async function pageOf(u, raw) {
 }
 
 // ---------------------------------------------------------------- the conversation row
-const chatRow = async u => (await qa.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key=?', u.id, SURFACE, KEY)) || null;
+const chatRow = async u => (await q.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key=?', u.id, SURFACE, KEY)) || null;
 /** The conversation, made when there is none yet (an upload before the first message). */
 export async function ensureChat(u) {
   let row = await chatRow(u);
   if (!row) {
-    try { await qa.run("INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,'[]',?)", uid(14), u.id, SURFACE, KEY, now()); } catch { /* made meanwhile */ }
+    try { await q.run("INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,'[]',?)", uid(14), u.id, SURFACE, KEY, now()); } catch { /* made meanwhile */ }
     row = await chatRow(u);
   }
   return row;
@@ -270,7 +270,7 @@ export const webOn = async (u, row) => {
 };
 export async function setWeb(u, on) {
   const row = await ensureChat(u);
-  await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), web: !!on }), row.id);
+  await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), web: !!on }), row.id);
   return { ok: true, web: await webOn(u) };
 }
 
@@ -297,24 +297,24 @@ export async function answerText(u, text, lang = 'en', names = null) {
 // ---------------------------------------------------------------- files
 export const IMAGE_KEEP_MS = DAY;
 // Only the open conversation's files (a past chat's come back with it when it is opened again).
-export const fileOf = async (u, id) => (typeof id === 'string' && ID.test(id) ? (await qa.get('SELECT f.* FROM oomba_files f JOIN oomba_chats c ON c.id=f.chat_id WHERE f.id=? AND f.owner_id=? AND c.surface=? AND c.ctx_key=?', id, u.id, SURFACE, KEY)) || null : null);
+export const fileOf = async (u, id) => (typeof id === 'string' && ID.test(id) ? (await q.get('SELECT f.* FROM oomba_files f JOIN oomba_chats c ON c.id=f.chat_id WHERE f.id=? AND f.owner_id=? AND c.surface=? AND c.ctx_key=?', id, u.id, SURFACE, KEY)) || null : null);
 /** What a message (and the page) says about a file: never its text or bytes. */
 export const fileRef = f => (f ? { id: f.id, kind: f.kind, name: f.name, ...parse(f.meta, {}) } : null);
 /** A document's text, read on upload (routes/companion.js through builder/lesson.js readLessonFile), kept with the chat. */
 export async function addDoc(u, { name, kind, pages, words, cut, text }) {
   const row = await ensureChat(u), id = uid(12);
-  await qa.run('INSERT INTO oomba_files(id, chat_id, owner_id, kind, name, meta, text, created_at) VALUES (?,?,?,?,?,?,?,?)', id, row.id, u.id, 'doc', clip(name, 120), JSON.stringify({ type: kind, pages, words, cut: !!cut }), text, now());
+  await q.run('INSERT INTO oomba_files(id, chat_id, owner_id, kind, name, meta, text, created_at) VALUES (?,?,?,?,?,?,?,?)', id, row.id, u.id, 'doc', clip(name, 120), JSON.stringify({ type: kind, pages, words, cut: !!cut }), text, now());
   await audit(u.id, 'companion.upload', id, { kind, pages, words });
   return fileRef(await fileOf(u, id));
 }
 /** A picture that passed the checks (routes/companion.js): kept until its answer is done, at most a day. */
 export async function addImage(u, { name, bytes, width, height }) {
   const row = await ensureChat(u), id = uid(12);
-  await qa.run('INSERT INTO oomba_files(id, chat_id, owner_id, kind, name, meta, bytes, created_at) VALUES (?,?,?,?,?,?,?,?)', id, row.id, u.id, 'image', clip(name, 120), JSON.stringify({ type: 'jpeg', width, height, size: bytes.length }), bytes, now());
+  await q.run('INSERT INTO oomba_files(id, chat_id, owner_id, kind, name, meta, bytes, created_at) VALUES (?,?,?,?,?,?,?,?)', id, row.id, u.id, 'image', clip(name, 120), JSON.stringify({ type: 'jpeg', width, height, size: bytes.length }), bytes, now());
   await audit(u.id, 'companion.image', id, { size: bytes.length });
   return fileRef(await fileOf(u, id));
 }
-const dropBytes = async id => await qa.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE id=?', now(), id);
+const dropBytes = async id => await q.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE id=?', now(), id);
 
 // ---------------------------------------------------------------- the picture check
 const IMAGE_SCHEMA = { type: 'object', additionalProperties: false, required: ['verdict'], properties: { verdict: { type: 'string', enum: ['allow', 'person', 'personal_info', 'unsafe'] } } };
@@ -709,7 +709,7 @@ export async function awardPoints(u, items, lang = 'en') {
     const gc = (await D.pointsGcOn(c)) && (await D.gcState(u, c)).show;
     done.push({ classId: c.id, user: award.user || null, reason: award.reason, gc });
     await audit(u.id, 'companion.point', c.id, { to: award.user ? 'student' : 'class', reason: award.reason, award: award.id });
-    if (gc) later(async () => ((await qa.get('SELECT 1 FROM dash_point_awards WHERE id=?', award.id)) ? D.postPoint(u, c, award, tFor(lang)) : null));
+    if (gc) later(async () => ((await q.get('SELECT 1 FROM dash_point_awards WHERE id=?', award.id)) ? D.postPoint(u, c, award, tFor(lang)) : null));
   }
   if (!done.length) return null;
   return { change: { kind: 'point', items: done }, undo: { kind: 'point', items: done.map(({ classId, user, reason }) => ({ classId, user, reason })) } };
@@ -1101,7 +1101,7 @@ export async function assignPlan(u, ctx, i) {
   const plan = { id: uid(10), kind, itemId: item.id, title: clip(item.title, 200), ...(item.opts ? { opts: item.opts, optTitle: item.title, summary: item.summary || '' } : {}), classId: c.id, className: clip(c.name, 80), students, due, state: 'open', ...(gl ? { gl: { what: gl.what, unit: gl.unit, band: gl.band, topic: gl.topic || null } } : {}) };
   // A draft the teacher built in the chat: the card's Assign shares it with this class first (companion-build.js).
   if (kind === 'game' && (await CB.needsShare(u, item.id, c.id))) return { plan: { ...plan, share: true, lang: ctx.lang || 'en' } };
-  const tried = await VC.dryRunAsync(async () => await runAssign(u, plan));
+  const tried = await VC.dryRun(async () => await runAssign(u, plan));
   if (!tried.ok) return { error: assignWhy(tried.code), code: tried.code };
   return { plan };
 }
@@ -1225,7 +1225,7 @@ async function assignAct(u, row, turn, a, value = '', shared = false) {
     const who = await CA.checkTap(c, tap); if (!who.ok) return { ok: false, code: who.code };
     if (p0.kind === 'book' && who.students.length) return { ok: false, code: 'someStudents' };
     p = { ...p0, classId: c.id, className: clip(c.name, 80), students: who.students, due: who.due || '', who: whoOf(who, who.due).to, ...(p0.share !== undefined || p0.kind === 'game' ? { share: await CB.needsShare(u, p0.itemId, c.id) } : {}) };
-    if (!p.share) { const tried = await VC.dryRunAsync(async () => await runAssign(u, p)); if (!tried.ok) return { ok: false, code: ['alreadyAssigned', 'someStudents', 'badDate', 'publishFirst'].includes(tried.code) ? tried.code : 'notAssigned' }; }
+    if (!p.share) { const tried = await VC.dryRun(async () => await runAssign(u, p)); if (!tried.ok) return { ok: false, code: ['alreadyAssigned', 'someStudents', 'badDate', 'publishFirst'].includes(tried.code) ? tried.code : 'notAssigned' }; }
     if (!allow(`asg-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
   }
   // A game built in the chat, not shared with the class yet: shared with it first (publish.js's checks), or the plain
@@ -1239,8 +1239,8 @@ async function assignAct(u, row, turn, a, value = '', shared = false) {
       const r = await runAssign(u, p);
       if (!r.ok) return { code: r.code === 'notFound' ? 'notFound' : 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'gone' }] } };
       // Checked work: the assignment read back as saved (open, in this class, for the students asked for).
-      const cl = await qa.get('SELECT id, class_id, due_at, removed_at FROM class_lessons WHERE id=?', r.classLesson.id);
-      const who = (await qa.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', r.classLesson.id)).map(x => x.user_id);
+      const cl = await q.get('SELECT id, class_id, due_at, removed_at FROM class_lessons WHERE id=?', r.classLesson.id);
+      const who = (await q.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', r.classLesson.id)).map(x => x.user_id);
       const landed = !!cl && !cl.removed_at && cl.class_id === p.classId && who.length === p.students.length && p.students.every(x => who.includes(x));
       await audit(u.id, 'companion.assign', p.classId, { kind: p.kind, item: p.itemId, students: p.students.length, due: !!p.due });
       if (!landed) return { code: 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'other' }] } };
@@ -1305,7 +1305,7 @@ async function hostLiveCard(u, row, turn, value) {
 }
 /** Undo: the assignment comes off the class (lessons.js unassign; students' work is kept). */
 async function undoAssign(u, data) {
-  const cl = await qa.get('SELECT removed_at FROM class_lessons WHERE id=?', String(data.clId || ''));
+  const cl = await q.get('SELECT removed_at FROM class_lessons WHERE id=?', String(data.clId || ''));
   if (!cl || cl.removed_at) return { ok: true, skipped: 1 };
   const r = await LES.unassign(u, data.clId);
   return r.ok ? { ok: true, skipped: 0 } : { ok: false, code: 'notFound' };
@@ -1547,7 +1547,7 @@ export async function runTool(name, input, ctx) {
       // Checked before the AI answers (verify-change.js): the award written in a dry run and read back. A point that
       // could not be given now is never reported as given; the real award is written with the answer and counted again.
       const pc = await S.getClass(r.give.classId);
-      const dry = await VC.dryRunAsync(async () => ((await mayPoint(u, pc)) ? await D.pointsAction(u, pc, { action: 'award', user: r.give.user || 'class', reason: r.give.reason }) : { error: 'notAllowed' }));
+      const dry = await VC.dryRun(async () => ((await mayPoint(u, pc)) ? await D.pointsAction(u, pc, { action: 'award', user: r.give.user || 'class', reason: r.give.reason }) : { error: 'notAllowed' }));
       if (!dry || dry.error || !dry.award) return { result: { landed: [], notLanded: [{ why: dry && dry.error === 'nobody' ? 'the class has no students yet' : 'the class or student is not there for points' }], note: `Nothing was given. ${VC.NOTE}` }, step: { k: 'pointNo' } };
       (ctx.out.points ||= []).push(r.give);
       const note = r.give.user === 'class' ? 'The whole class gets one point (checked: it can be given), saved with your answer.' : 'One student (not the whole class) gets the point (checked: it can be given), saved with your answer: speak of one student, not of everyone.';
@@ -1649,7 +1649,7 @@ export async function runTool(name, input, ctx) {
       const calls = prev ? prev.calls + 1 : 1;
       const gate = formatGate(ctx);
       if (gate.out) return gate.out;
-      const r = await VC.dryRunAsync(async () => {
+      const r = await VC.dryRun(async () => {
         if (prev) await FC.applyPlan(u, w, prev.plan, { first: prev.first });
         const items = await F.itemsOf(w.id), before = await FC.readBack(u, w);
         let plan;
@@ -1672,7 +1672,7 @@ export async function runTool(name, input, ctx) {
         return { result: { ...FC.verifyResult(r.v, r.back), ...tellOf(r.v, ctx.lang), note: `Nothing on the worksheet changed. ${VC.NOTE} Say each reason under tellTeacher in one line, and offer what can be drawn (or call editWorksheet again now with data that can be drawn). Never put another question in its place.` }, step: { k: 'editNo' } };
       }
       // What the AI is told landed for the whole answer (every call so far), to compare with the real write.
-      const told = await VC.dryRunAsync(async () => { const before = await FC.readBack(u, w); const a = await FC.applyPlan(u, w, merged, { first }); return FC.verifyPlan(merged, a, before, await FC.readBack(u, w)); });
+      const told = await VC.dryRun(async () => { const before = await FC.readBack(u, w); const a = await FC.applyPlan(u, w, merged, { first }); return FC.verifyPlan(merged, a, before, await FC.readBack(u, w)); });
       ctx.out.figures = { sheetId: w.id, plan: merged, first, calls, told };
       return { result: { ...FC.verifyResult(r.v, r.back), ...tellOf(r.v, ctx.lang), note: `${VC.NOTE} It is saved with your answer; the teacher can Undo it.` }, step: { k: 'edit', n: r.v.landed.length } };
     }
@@ -1749,7 +1749,7 @@ export async function runTool(name, input, ctx) {
       // Checked work (verify-change.js): run in a dry run and read back for the AI; the real change is made with the
       // answer, in the engine's transaction, and read back again (laterRun below).
       const args = { title, lang: ctx.lang, all: i.all === true }, bookId = w.row.id;
-      const r = await VC.dryRunAsync(async () => await BK.runOp(u, op, bookId, args));
+      const r = await VC.dryRun(async () => await BK.runOp(u, op, bookId, args));
       if (r.error) return { result: { error: r.error }, step: { k: 'bookNo' } };
       ctx.out.bookOp = true; ctx.out.bookRef = op === 'duplicate' ? null : r.ref;
       ctx.out.later = { told: r.result, land: async () => await BK.runOp(u, op, bookId, args), ref: true };
@@ -1760,7 +1760,7 @@ export async function runTool(name, input, ctx) {
       const id = i.bookId ? String(i.bookId) : ctx.page.type === 'book' ? ctx.page.bookId : '';
       const rn = clip(await cleanText(u, String(i.note || ''), ctx.names), 200);
       if (ctx.out.later) return { result: { error: 'One change of this kind per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'bookNo' } };
-      const r = await VC.dryRunAsync(async () => await BK.redrawPage(u, id, i.page, rn));
+      const r = await VC.dryRun(async () => await BK.redrawPage(u, id, i.page, rn));
       if (r.error) return { result: { error: r.error }, step: { k: 'bookNo' } };
       ctx.out.bookRef = id;
       ctx.out.later = { told: r, land: async () => await BK.redrawPage(u, id, i.page, rn) };
@@ -1813,7 +1813,7 @@ export async function runTool(name, input, ctx) {
       if (ctx.out.later) return { result: { error: 'One change of this kind per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'simplerNo' } };
       const hid = String(i.handoutId || ''), words = await cleanText(u, String(i.text || '').slice(0, SUP.SIMPLE_MAX), ctx.names);
       // Checked work: written in a dry run and read back; saved for real with the answer (laterRun) and read back again.
-      const r = await VC.dryRunAsync(async () => await SUP.setSimple(u, c, hid, words, { by: 'oomba' }));
+      const r = await VC.dryRun(async () => await SUP.setSimple(u, c, hid, words, { by: 'oomba' }));
       if (!r.ok) return { result: { error: r.code === 'notFound' ? 'No handout of this class has that id.' : 'That wording could not be saved.' }, step: { k: 'simplerNo' } };
       ctx.out.later = { told: { text: r.text }, land: async () => { const x = await SUP.setSimple(u, await S.getClass(c.id), hid, words, { by: 'oomba' }); return x.ok ? { result: { text: x.text } } : { error: x.code }; }, wrap: true };
       return { result: { landed: [{ text: r.text }], note: 'Checked: this is the wording as it will be saved, with your answer. Students with Simpler wording see this on their desk and over the activity. Say so in one sentence.' }, step: { k: 'simpler' } };
@@ -1838,7 +1838,7 @@ export async function runTool(name, input, ctx) {
       const r = await CM.boardPlan(u, i);
       if (r.error) { ctx.out.manipMiss = true; return { result: { made: false, error: r.error, ...(r.help ? { thisTool: r.help } : {}) }, step: { k: 'boardNo' } }; }
       // Checked work: saved in a dry run and read back; saved for real on the tap and read back again.
-      const dry = await VC.dryRunAsync(async () => await CM.saveBoard(u, r.plan));
+      const dry = await VC.dryRun(async () => await CM.saveBoard(u, r.plan));
       if (!dry || !dry.ok) return { result: { made: false, error: 'The board could not be saved. Nothing was made.' }, step: { k: 'boardNo' } };
       ctx.out.makeAsk = { id: uid(10), kind: 'board', title: r.plan.title, n: r.plan.n, plan: r.plan, lang: ctx.lang, state: 'open' };
       return { result: { made: false, waitingForTeacher: true, checked: true, title: await titleText(u, r.plan.title, ctx.names), willHave: { board: r.back, items: r.plan.n }, notLanded: r.plan.dropped ? [{ items: r.plan.dropped, why: 'they failed this tool\'s checks (a setting it does not have, a number out of range, or a repeat)' }] : [], note: 'Checked: this board can be made. Nothing is made or saved yet: the teacher sees Make it and Not now on a card, and the board goes in My library (Boards) only when they tap Make it. Say in one or two sentences what it will show, from willHave, and that they tap Make it; never that it is made or saved.' }, step: { k: 'boardReady', n: r.plan.n } };
@@ -2031,7 +2031,7 @@ export async function ownSetsFor(u, ctx, slugs, range = null) {
 export async function classAssignedFor(u, ctx, slugs, cid = ctx.page && ctx.page.classId) {
   const c = cid ? await S.getClass(cid) : null;
   if (!c || !slugs.length || !((await (S.canManageClass(u, c))))) return [];
-  const rows = await qa.all(`SELECT cl.id, l.title, g.id gid, g.slug, s.options FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id
+  const rows = await q.all(`SELECT cl.id, l.title, g.id gid, g.slug, s.options FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id
     JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind='game' JOIN games g ON g.id=s.game_id
     WHERE cl.class_id=? AND cl.removed_at IS NULL ORDER BY cl.assigned_at DESC LIMIT 200`, c.id);
   const out = [], seen = new Set();
@@ -2131,7 +2131,7 @@ async function fluencyTool(i, ctx) {
   if (ctx.out.made || ctx.out.makeAsk) return { result: { error: 'One thing made per answer: ask the teacher to send the next one in a new message. Nothing was made.' }, step: { k: 'passageNo' } };
   const r = await FL.writePassage(u, i, { names: ctx.names });
   if (!r.ok) return { result: { made: false, error: FL.toolResult(r.why) }, step: { k: 'passageNo' } };
-  const dry = await VC.dryRunAsync(async () => (await FL.savePlan(u, r.plan, tFor(ctx.lang))) || { ok: false });
+  const dry = await VC.dryRun(async () => (await FL.savePlan(u, r.plan, tFor(ctx.lang))) || { ok: false });
   if (!dry || dry.ok === false) return { result: { made: false, error: FL.toolResult('tooMany') }, step: { k: 'passageNo' } };
   ctx.out.made = { kind: 'passage', plan: r.plan };
   const p = r.plan;
@@ -2189,7 +2189,7 @@ async function lessonTool(i, ctx) {
   // Make it on its card (makeAct), never a background job (a job would save it without a tap).
   let d;
   try { d = await LD.draft(u, school.id, { ...args, locale: ctx.lang, t: tFor(ctx.lang) }); } catch { return { result: { error: 'The lesson could not be drafted right now. Nothing was made.' }, step: { k: 'lessonNo' } }; }
-  const dry = await VC.dryRunAsync(async () => await LD.save(u, school.id, d, { ...args, lang: ctx.lang }));
+  const dry = await VC.dryRun(async () => await LD.save(u, school.id, d, { ...args, lang: ctx.lang }));
   if (!dry || !dry.ok) return { result: { error: 'The lesson could not be saved. Nothing was made.' }, step: { k: 'lessonNo' } };
   const title = d.draft.title || topic;
   ctx.out.makeAsk = { id: uid(10), kind: 'lesson', title: clip(title, 120), n: dry.saved, plan: { schoolId: school.id, d, args }, lang: ctx.lang, state: 'open' };
@@ -2251,7 +2251,7 @@ export async function openDraft(u, row) {
   for (let k = turns.length - 1; k >= 0; k--) { const d = turns[k].note && turns[k].note.book; if (d && d.id === id) return BK.isOpen(d) ? { turn: turns[k], d } : null; }
   return null;
 }
-const setOpen = async (u, id) => { const row = await ensureChat(u); await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), book: id ? { id } : null }), row.id); };
+const setOpen = async (u, id) => { const row = await ensureChat(u); await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), book: id ? { id } : null }), row.id); };
 
 // ---------------------------------------------------------------- the answer: the tool-use loop
 async function system(u, lang, page, settings) {
@@ -2711,7 +2711,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   page.rules = await pageRules(user, page);
   const names = await studentNames(user);
   const row = await chatRow(user);
-  const files = row ? await qa.all('SELECT * FROM oomba_files WHERE chat_id=? ORDER BY created_at', row.id) : [];
+  const files = row ? await q.all('SELECT * FROM oomba_files WHERE chat_id=? ORDER BY created_at', row.id) : [];
   const file = meta && meta.file ? files.find(f => f.id === meta.file.id) : null;
   const image = file && file.kind === 'image' && file.bytes ? Buffer.from(file.bytes) : null;
   const ctx = { user, page, lang, names, files, seen: new Map(), out: {}, lastList: null, meta: meta || {}, who: await chatWho(user, row), text, said: said || text, links: new Set(), history: history || [], jobs: true };
@@ -2945,8 +2945,8 @@ async function makeAct(u, row, turn, a) {
 }
 /** A lesson plan's state for Undo: it and its steps as they are now. */
 async function lessonStamp(id) {
-  const l = (await qa.get('SELECT title, summary, grade, subject, updated_at FROM lessons WHERE id=?', id)) || {};
-  const st = await qa.all('SELECT kind, title, minutes, game_id, length(body) b FROM lesson_steps WHERE lesson_id=? ORDER BY position, rowid', id);
+  const l = (await q.get('SELECT title, summary, grade, subject, updated_at FROM lessons WHERE id=?', id)) || {};
+  const st = await q.all('SELECT kind, title, minutes, game_id, length(body) b FROM lesson_steps WHERE lesson_id=? ORDER BY position, rowid', id);
   return JSON.stringify([l.title, l.summary, l.grade, l.subject, l.updated_at, st]);
 }
 /** Undo a lesson plan Oomba made on Make it: deleted (lessons.js deleteLesson, the page's own Delete) while it is still
@@ -2954,7 +2954,7 @@ async function lessonStamp(id) {
 async function undoLesson(u, data) {
   const l = await LES.getLesson(data.id);
   if (!l || l.owner_id !== u.id) return { ok: true, skipped: 1 };
-  if ((await lessonStamp(l.id)) !== data.at || (await qa.get('SELECT 1 FROM class_lessons WHERE lesson_id=? AND removed_at IS NULL', l.id))) return { ok: true, skipped: 1 };
+  if ((await lessonStamp(l.id)) !== data.at || (await q.get('SELECT 1 FROM class_lessons WHERE lesson_id=? AND removed_at IS NULL', l.id))) return { ok: true, skipped: 1 };
   const r = await LES.deleteLesson(u, l.id);
   if (!r || r.ok === false) return { ok: false, code: 'notFound' };
   await audit(u.id, 'companion.lesson.undo', l.id, {});
@@ -3058,16 +3058,16 @@ export const surface = C.defineSurface({
 
 /** Conversations left longer than their teacher's school keeps them go (with their files); pictures go after a day. */
 export async function prune(t = now()) {
-  await qa.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE bytes IS NOT NULL AND created_at<?', t, t - IMAGE_KEEP_MS);
-  const stale = await qa.all(`SELECT c.id, c.owner_id, c.updated_at FROM oomba_chats c WHERE c.surface=? AND c.updated_at<? AND c.id NOT IN (SELECT chat_id FROM oomba_turns WHERE status IN ('queued','running','interrupted'))`, SURFACE, t - CS.BOUNDS.retentionDays[0] * DAY);
+  await q.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE bytes IS NOT NULL AND created_at<?', t, t - IMAGE_KEEP_MS);
+  const stale = await q.all(`SELECT c.id, c.owner_id, c.updated_at FROM oomba_chats c WHERE c.surface=? AND c.updated_at<? AND c.id NOT IN (SELECT chat_id FROM oomba_turns WHERE status IN ('queued','running','interrupted'))`, SURFACE, t - CS.BOUNDS.retentionDays[0] * DAY);
   let n = 0;
   for (const r of stale) {
     const days = (await CS.settingsFor({ id: r.owner_id })).retentionDays;
-    if (r.updated_at < t - days * DAY) n += (await qa.run('DELETE FROM oomba_chats WHERE id=?', r.id)).changes;
+    if (r.updated_at < t - days * DAY) n += (await q.run('DELETE FROM oomba_chats WHERE id=?', r.id)).changes;
   }
   // The old per-worksheet Figures chats and per-board Manipulatives chats (before one chat everywhere): no longer
   // written, kept readable in the database until their own 60 days.
-  await qa.run("DELETE FROM oomba_chats WHERE surface=? AND updated_at<? AND id NOT IN (SELECT chat_id FROM oomba_turns WHERE status IN ('queued','running','interrupted'))", FC.SURFACE, t - 60 * DAY);
+  await q.run("DELETE FROM oomba_chats WHERE surface=? AND updated_at<? AND id NOT IN (SELECT chat_id FROM oomba_turns WHERE status IN ('queued','running','interrupted'))", FC.SURFACE, t - 60 * DAY);
   await MC.prune(null, t);
   return n;
 }
@@ -3087,7 +3087,7 @@ export async function send(u, body) {
   if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
   if (typeof body.book === 'string' && body.book) { const r = await bookWords(u, body); if (r) return r; }
   const per = (await limitsOf(u)).perHour;
-  const n = (await qa.get("SELECT COUNT(*) n FROM oomba_turns WHERE owner_id=? AND surface=? AND created_at>?", u.id, SURFACE, now() - 3600e3)).n;
+  const n = (await q.get("SELECT COUNT(*) n FROM oomba_turns WHERE owner_id=? AND surface=? AND created_at>?", u.id, SURFACE, now() - 3600e3)).n;
   if (n >= per && !S.unlimitedAi(u)) return { ok: false, code: 'slow' };
   return await C.send(u, SURFACE, KEY, body);
 }
@@ -3099,30 +3099,30 @@ export const undo = async (u, turnId) => await C.undo(u, SURFACE, KEY, turnId);
 // Delete takes one for good. A chat with nothing said in it is not kept.
 export const HISTORY_PREFIX = 'h:';
 export const HISTORY_MAX = 50;
-const busyChat = async id => !!(await qa.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", id));
-const histRow = async (u, id) => (typeof id === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(id) ? (await qa.get('SELECT * FROM oomba_chats WHERE id=? AND owner_id=? AND surface=? AND ctx_key LIKE ?', id, u.id, SURFACE, `${HISTORY_PREFIX}%`)) || null : null);
+const busyChat = async id => !!(await q.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", id));
+const histRow = async (u, id) => (typeof id === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(id) ? (await q.get('SELECT * FROM oomba_chats WHERE id=? AND owner_id=? AND surface=? AND ctx_key LIKE ?', id, u.id, SURFACE, `${HISTORY_PREFIX}%`)) || null : null);
 const saidIn = row => (parse(row && row.turns, []) || []).some(x => x.role === 'me' && String(x.text || '').trim());
 /** The open conversation into the history (or gone, when nothing was said in it). Inside a transaction. */
 async function shelve(row) {
-  if (!saidIn(row)) { await qa.run('DELETE FROM oomba_chats WHERE id=?', row.id); return; }
+  if (!saidIn(row)) { await q.run('DELETE FROM oomba_chats WHERE id=?', row.id); return; }
   const o = optsOf(row);
-  await qa.run('UPDATE oomba_chats SET ctx_key=?, opts=? WHERE id=?', HISTORY_PREFIX + row.id, JSON.stringify({ ...o, pending: null }), row.id);
-  await qa.run('UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND seen_at IS NULL', now(), row.id);   // no "new answer" dot for it
+  await q.run('UPDATE oomba_chats SET ctx_key=?, opts=? WHERE id=?', HISTORY_PREFIX + row.id, JSON.stringify({ ...o, pending: null }), row.id);
+  await q.run('UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND seen_at IS NULL', now(), row.id);   // no "new answer" dot for it
 }
 /** More than HISTORY_MAX past chats: the ones used longest ago go. */
 async function trimHistory(u) {
-  const old = await qa.all('SELECT id FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key LIKE ? ORDER BY updated_at DESC LIMIT -1 OFFSET ?', u.id, SURFACE, `${HISTORY_PREFIX}%`, HISTORY_MAX);
-  for (const r of old) if (!(await busyChat(r.id))) await qa.run('DELETE FROM oomba_chats WHERE id=?', r.id);
+  const old = await q.all('SELECT id FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key LIKE ? ORDER BY updated_at DESC LIMIT -1 OFFSET ?', u.id, SURFACE, `${HISTORY_PREFIX}%`, HISTORY_MAX);
+  for (const r of old) if (!(await busyChat(r.id))) await q.run('DELETE FROM oomba_chats WHERE id=?', r.id);
 }
 /** New chat: the conversation goes to the chat history (never while Oomba is answering). */
 export async function reset(u) {
   const row = await chatRow(u); if (!row) return { ok: true };
   if (await busyChat(row.id)) return { ok: false, code: 'chatBusy' };
   const o = optsOf(row);
-  await txa(async () => {
+  await tx(async () => {
     await shelve(row);
     // The web search switch stays as the teacher left it.
-    if (o.web === false) { await ensureChat(u); await qa.run('UPDATE oomba_chats SET opts=? WHERE owner_id=? AND surface=? AND ctx_key=?', JSON.stringify({ web: false }), u.id, SURFACE, KEY); }
+    if (o.web === false) { await ensureChat(u); await q.run('UPDATE oomba_chats SET opts=? WHERE owner_id=? AND surface=? AND ctx_key=?', JSON.stringify({ web: false }), u.id, SURFACE, KEY); }
     await trimHistory(u);
   });
   await audit(u.id, 'companion.reset', '', {});
@@ -3131,7 +3131,7 @@ export async function reset(u) {
 /** The teacher's past chats, newest first: { id, title, at, n } (the title is their first message, names as they wrote them). */
 export async function history(u) {
   if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
-  const rows = await qa.all('SELECT id, turns, updated_at FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key LIKE ? ORDER BY updated_at DESC LIMIT ?', u.id, SURFACE, `${HISTORY_PREFIX}%`, HISTORY_MAX);
+  const rows = await q.all('SELECT id, turns, updated_at FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key LIKE ? ORDER BY updated_at DESC LIMIT ?', u.id, SURFACE, `${HISTORY_PREFIX}%`, HISTORY_MAX);
   let own = null;
   const chats = await Promise.all(rows.map(async r => {
     const turns = parse(r.turns, []) || [];
@@ -3149,9 +3149,9 @@ export async function openPast(u, id) {
   const past = await histRow(u, id); if (!past) return { ok: false, code: 'notFound' };
   const row = await chatRow(u);
   if (row && (await busyChat(row.id))) return { ok: false, code: 'chatBusy' };
-  await txa(async () => {
+  await tx(async () => {
     if (row) await shelve(row);
-    await qa.run('UPDATE oomba_chats SET ctx_key=? WHERE id=?', KEY, past.id);
+    await q.run('UPDATE oomba_chats SET ctx_key=? WHERE id=?', KEY, past.id);
     await trimHistory(u);
   });
   await audit(u.id, 'companion.history.open', past.id, {});
@@ -3162,7 +3162,7 @@ export async function deletePast(u, id) {
   if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
   const past = await histRow(u, id); if (!past) return { ok: false, code: 'notFound' };
   if (await busyChat(past.id)) return { ok: false, code: 'chatBusy' };
-  await qa.run('DELETE FROM oomba_chats WHERE id=?', past.id);
+  await q.run('DELETE FROM oomba_chats WHERE id=?', past.id);
   await audit(u.id, 'companion.history.delete', past.id, {});
   return { ok: true };
 }
@@ -3207,11 +3207,11 @@ export async function act(u, turnId, a, value = '', lang = '') {
   if (a === 'manipFailed') {
     const m = note.manip; if (!m || m.applied || m.failed) return { ok: false, code: 'notFound' };
     const fix = 'That board change did not go on your board after all, so the board is as it was. Please try again.';
-    await txa(async () => {
-      const turns = parse((await qa.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+    await tx(async () => {
+      const turns = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
       const t = turns.find(x => x.id === turn.id);
       if (t) { t.note = { ...note, manip: { ...m, failed: true, failedAt: Date.now() } }; if (!String(t.text || '').includes(fix)) t.text = `${String(t.text || '').trim()}\n\n${fix}`.trim(); }
-      await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+      await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
     });
     return await C.current(u, SURFACE, KEY);
   }
@@ -3349,13 +3349,13 @@ async function navAct(u, row, turn, a) {
   if (!n || n.state !== 'open') return { ok: false, code: 'notFound' };
   const t = await navTarget(u, n.pageType, n.targetId);   // still theirs
   if (a === 'notNow' || !t) {
-    await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), pending: null }), row.id);
+    await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), pending: null }), row.id);
     return await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: t ? 'declined' : 'gone' } });
   }
   if (now() - n.at > NAV_KEEP_MS && !n.open) return await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'expired' } });
   // Only opening a page (a class just made): nothing to carry there.
   if (!n.request) { await audit(u.id, 'companion.nav', t.id, { pageType: t.pageType }); return { ...(await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'going' } })), href: t.href }; }
-  await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), pending: { nav: n.id, turn: turn.id, page: t.page, request: n.request, at: now() } }), row.id);
+  await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), pending: { nav: n.id, turn: turn.id, page: t.page, request: n.request, at: now() } }), row.id);
   await audit(u.id, 'companion.nav', t.id, { pageType: t.pageType });
   const r = await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'going' } });
   return { ...r, href: t.href };
@@ -3380,7 +3380,7 @@ async function askPick(u, row, turn, value) {
       }) });
     }
     if (!BK.BOOK_OPS.includes(k.op)) return { ok: false, code: 'notFound' };
-    if (await qa.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id)) return { ok: false, code: 'chatBusy' };
+    if (await q.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id)) return { ok: false, code: 'chatBusy' };
     const r = await BK.runOp(u, k.op, o.book, { title: k.title || '', lang: k.lang || 'en' });
     return await C.addTurn(u, SURFACE, KEY, { mark, text: r.error ? tFor(k.lang || 'en')('storybook.chat.opFailed') : r.text, apply: () => ({ note: { bookRef: r.ref || o.book } }) });
   }
@@ -3500,7 +3500,7 @@ export async function resume(u, body = {}) {
   if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
   const row = await chatRow(u); const p = row && optsOf(row).pending;
   if (!p) return { ok: true, resumed: false };
-  const clear = async () => await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(await chatRow(u)), pending: null }), row.id);
+  const clear = async () => await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(await chatRow(u)), pending: null }), row.id);
   if (now() - p.at > NAV_KEEP_MS) { await clear(); return { ok: true, resumed: false, expired: true }; }
   const here = await pageOf(u, body.page);
   if (!samePage(here, p.page)) return { ok: true, resumed: false };
@@ -3525,7 +3525,7 @@ async function starter(u, turns, turnId) {
 }
 /** Worksheets whose answer ended while the teacher was away (the Figures menu's "finished while you were away"). */
 export async function readySheets(u) {
-  const rows = await qa.all(`SELECT t.id, t.me_id, t.status, t.error, c.turns FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id
+  const rows = await q.all(`SELECT t.id, t.me_id, t.status, t.error, c.turns FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id
     WHERE t.owner_id=? AND t.surface=? AND t.status IN ('done','failed') AND t.seen_at IS NULL AND t.ended_at>? ORDER BY t.ended_at DESC LIMIT 6`, u.id, SURFACE, now() - 7 * DAY);
   const out = [];
   for (const r of rows) {
@@ -3538,11 +3538,11 @@ export async function readySheets(u) {
 }
 /** The teacher dismissed a worksheet's "finished while you were away". */
 export async function dismissSheet(u, sheetId) {
-  for (const r of await readySheets(u)) if (r.id === String(sheetId || '')) await qa.run('UPDATE oomba_turns SET seen_at=? WHERE id=?', now(), r.job);
+  for (const r of await readySheets(u)) if (r.id === String(sheetId || '')) await q.run('UPDATE oomba_turns SET seen_at=? WHERE id=?', now(), r.job);
   return { ok: true };
 }
 /** Unseen endings (the bubble's dot when the teacher comes back). */
-export const unseen = async u => (await qa.get("SELECT COUNT(*) n FROM oomba_turns WHERE owner_id=? AND surface=? AND status IN ('done','failed') AND seen_at IS NULL AND ended_at>?", u.id, SURFACE, now() - 7 * DAY)).n;
+export const unseen = async u => (await q.get("SELECT COUNT(*) n FROM oomba_turns WHERE owner_id=? AND surface=? AND status IN ('done','failed') AND seen_at IS NULL AND ended_at>?", u.id, SURFACE, now() - 7 * DAY)).n;
 // (The Figures menu's "Describe what you need" used to start a worksheet here with the chat's first turn on it; it puts the
 // request in the chat with the draft card now: services/companion-tools.js startFromPage.)
 // ---------------------------------------------------------------- the book maker's card (companion-book.js)
@@ -3579,7 +3579,7 @@ async function bookAct(u, row, turn, a, value) {
   }
   if (a === 'bookStart') {
     if (d.state !== 'check' || !d.check || !d.check.ok) return { ok: false, code: 'notFound' };
-    if (await qa.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id)) return { ok: false, code: 'chatBusy' };
+    if (await q.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id)) return { ok: false, code: 'chatBusy' };
     const r = await BK.start(u, d);
     if (r.error) return await save({ ...d, v: (d.v || 1) + 1, error: r.error });
     await setOpen(u, null);
@@ -3663,16 +3663,16 @@ async function moveCard(u, turnId) {
   const turns = parse(row.turns, []), x = turns.find(y => y.id === turnId);
   if (!x || !x.note || !x.note.book) return;
   x.note = { ...x.note, book: { ...x.note.book, state: 'moved' } };
-  await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+  await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
 }
 async function markNote(u, row, turnId, note) {
-  await txa(async () => {
-    const turns = parse((await qa.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+  await tx(async () => {
+    const turns = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
     const t = turns.find(x => x.id === turnId); if (t) t.note = note;
-    await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+    await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
   });
   return await C.current(u, SURFACE, KEY);
 }
 /** The account is deleted: the engine's forgetUser and the foreign keys take the rest (files go with their chats). */
-export async function forgetUser(userId) { await qa.run('DELETE FROM oomba_files WHERE owner_id=?', userId); await J.forgetUser(userId); await C.forgetUser(userId); }
+export async function forgetUser(userId) { await q.run('DELETE FROM oomba_files WHERE owner_id=?', userId); await J.forgetUser(userId); await C.forgetUser(userId); }
 export { C as engine };

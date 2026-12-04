@@ -4,7 +4,7 @@ import { reset, call, open, config, teacher, mum, kid, mia, cls, L, S, LS, publi
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const traffic = await import('../../server/services/traffic.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const SOLD = /plans|price|€|\$|upgrade|checkout|subscribe/i;
 const visible = html => html.replace(/<script type="application\/json"[\s\S]*?<\/script>/g, '');
 
@@ -84,7 +84,7 @@ test('reports: fixed reasons, never who sent them; the host hears about it', asy
   assert.equal((await call('/api/live/report', { method: 'POST', body: { tok: j.json.tok, reason: 'rude words here' } })).status, 400);
   const r = await call('/api/live/report', { method: 'POST', body: { tok: j.json.tok, reason: 'scary' } });
   assert.equal(r.status, 200);
-  const row = await qa.get('SELECT * FROM live_reports ORDER BY created_at DESC LIMIT 1');
+  const row = await q.get('SELECT * FROM live_reports ORDER BY created_at DESC LIMIT 1');
   assert.equal(row.reason, 'scary'); assert.equal(row.host_id, teacher.id);
   assert.ok(!JSON.stringify(row).includes(j.json.tok.slice(0, 16)));
   assert.deepEqual(Object.keys(row).sort(), ['created_at', 'game_id', 'host_id', 'id', 'items', 'reason', 'resolved_at', 'resolved_by', 'set_id', 'version_id']);

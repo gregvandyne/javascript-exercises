@@ -16,7 +16,7 @@ const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
 const F = await import('../../server/services/figures.js');
 const FS = await import('../../server/services/figures-steps.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -99,7 +99,7 @@ test('assign from the builder, answer and hand in as a student, answers after th
   assert.match(await s.page.textContent('.fs-score'), /You got 2 of 3 right \(67%\)/);
   assert.equal(await s.page.locator('.fs-mark.ok').count(), 2);
   // After the due date, with Show answers on: answers and worked lines.
-  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * 24 * 3600e3)}T00:00:00Z`), cl.id);
+  await q.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * 24 * 3600e3)}T00:00:00Z`), cl.id);
   await s.page.reload();
   await s.page.waitForSelector('.fs-key');
   assert.equal(await s.page.locator('.fs-key').count(), 3);

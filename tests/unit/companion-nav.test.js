@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -109,7 +109,7 @@ test('navigate-then-do: one dashboard fits: a Go there card; the request runs on
     const go = await as(u)('/api/companion/chat/act', { body: { turnId: turn.id, act: 'go' } });
     assert.equal(go.status, 200); assert.equal(go.json.href, `/class/${cs[0].id}/dashboard`);
     assert.equal(go.json.chat.turns.find(x => x.id === turn.id).note.nav.state, 'going');
-    assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.nav' AND target=?", cs[0].id));
+    assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='companion.nav' AND target=?", cs[0].id));
     assert.equal((await as(u)('/api/companion/chat?peek=1')).json.pending, true);
     // Another page: nothing runs, and it stays pending.
     const n0 = calls.length;
@@ -127,8 +127,8 @@ test('navigate-then-do: one dashboard fits: a Go there card; the request runs on
     await as(u)('/api/companion/chat', { body: { text: DASH_ASK, page: { type: 'school' } } }); await C.allSettled();
     const t2 = (await chatOf(u)).turns.at(-1);
     await as(u)('/api/companion/chat/act', { body: { turnId: t2.id, act: 'go' } });
-    const row = await qa.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion'", u.id), opts = JSON.parse(row.opts);
-    opts.pending.at = now() - CO.NAV_KEEP_MS - 1000; await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify(opts), row.id);
+    const row = await q.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion'", u.id), opts = JSON.parse(row.opts);
+    opts.pending.at = now() - CO.NAV_KEEP_MS - 1000; await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify(opts), row.id);
     const late = await as(u)('/api/companion/resume', { body: { page: { type: 'dashboard', classId: cs[0].id } } });
     assert.equal(late.json.resumed, false); assert.equal((await as(u)('/api/companion/chat?peek=1')).json.pending, false);
   } finally { await reset(u); }
@@ -146,8 +146,8 @@ test('Not now leaves nothing pending; a card older than 10 minutes opens nothing
     assert.equal((await as(u)('/api/companion/chat/act', { body: { turnId: turn.id, act: 'go' } })).status, 404, 'a declined card stays declined');
     await as(u)('/api/companion/chat', { body: { text: DASH_ASK, page: { type: 'school' } } }); await C.allSettled();
     const t2 = (await chatOf(u)).turns.at(-1);
-    const row = await qa.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion'", u.id), turns = JSON.parse(row.turns);
-    turns.find(x => x.id === t2.id).note.nav.at = now() - CO.NAV_KEEP_MS - 1000; await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+    const row = await q.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion'", u.id), turns = JSON.parse(row.turns);
+    turns.find(x => x.id === t2.id).note.nav.at = now() - CO.NAV_KEEP_MS - 1000; await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
     const old = await as(u)('/api/companion/chat/act', { body: { turnId: t2.id, act: 'go' } });
     assert.equal(old.json.href, undefined); assert.equal(old.json.chat.turns.find(x => x.id === t2.id).note.nav.state, 'expired');
   } finally { await reset(u); }

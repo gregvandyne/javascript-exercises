@@ -13,7 +13,7 @@ process.env.BRB_DATA_DIR = fs.mkdtempSync(`${os.tmpdir()}/brb-dashtimeredit-`);
 const W = await import('../../public/js/dash-widgets.js');
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -54,7 +54,7 @@ const WIDGETS = [
   { id: 'tdig', type: 'timer', x: 4, y: 0, w: 4, h: 4, s: { mode: 'timer', minutes: 5, view: 'digits', bar: true } },
   { id: 'tsw', type: 'timer', x: 8, y: 0, w: 4, h: 4, s: { mode: 'stopwatch', minutes: 5 } },
 ];
-const reset = async () => { await D.updateLayout(T, C, first.id, { name: 'Test', widgets: structuredClone(WIDGETS) }); await qa.run('UPDATE dash_class SET timers=? WHERE class_id=?', '{}', C.id); };
+const reset = async () => { await D.updateLayout(T, C, first.id, { name: 'Test', widgets: structuredClone(WIDGETS) }); await q.run('UPDATE dash_class SET timers=? WHERE class_id=?', '{}', C.id); };
 await reset(); await D.useLayout(T, C, first.id);
 const runs = async () => JSON.parse((await D.classState(C.id)).timers || '{}');
 const wOf = async id => (await D.getLayout(first.id)).widgets.find(w => w.id === id);
@@ -78,7 +78,7 @@ test('server: new Starting minutes take over a run that has been used (stopped o
   assert.equal((await runs()).tdig.dur, 3 * 60e3);
   assert.equal((await runs()).tdig.on, true);
   // An old run saved before "m" was kept: still retimed when the minutes change (the layout says what changed).
-  const all = await runs(); delete all.tring.m; all.tring.dur = 60e3; await qa.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify(all), C.id);
+  const all = await runs(); delete all.tring.m; all.tring.dur = 60e3; await q.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify(all), C.id);
   await D.updateLayout(T, C, first.id, { widgets: await withMinutes('tring', 9) });
   assert.equal((await runs()).tring.dur, 9 * 60e3);
   // The same minutes saved again: nothing changes (a preset run stays).

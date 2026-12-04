@@ -14,7 +14,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -53,7 +53,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon) {
   const g = await games.createGame(official.id, { title, icon });
   const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
   return await games.getGame(g.id);
 }
 const pizza = await made('Fraction Pizza', 'fraction-pizza-pl', '🍕');
@@ -105,10 +105,10 @@ const settle = async page => { await page.waitForTimeout(400); await page.evalua
 const noSideways = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 /** The running part started this many minutes ago (as if class had gone on): written where the server keeps it. */
 async function partStartedAgo(c, min) {
-  const r = await qa.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', c.id), p = JSON.parse(r.day_plan);
+  const r = await q.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', c.id), p = JSON.parse(r.day_plan);
   const shift = min * 60e3 - (Date.now() - p.run.partAt);
   p.run.partAt -= shift; p.run.startedAt -= shift; p.usedAt -= shift;
-  await qa.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', JSON.stringify(p), c.id);
+  await q.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', JSON.stringify(p), c.id);
 }
 /** The pill and its buttons sit inside the shared bar, whole. */
 async function pillFits(page) {
@@ -281,7 +281,7 @@ test('a tablet, 820 wide: the card, the pill, Time\'s up and the summary fit, no
 
 test('a phone, 390 wide, a live class: the pill is its clock, its menu has the rest; every button whole, nothing sideways', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  await qa.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", T.id);
+  await q.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", T.id);
   assert.ok((await HP.usePlan(teacher, T, (await HP.cleanPlan(teacher, T, draft(20))).plan)).ok);
   assert.ok((await HP.runAction(teacher, T, 'start')).ok);
   await H.setLive(teacher, T, 'start');

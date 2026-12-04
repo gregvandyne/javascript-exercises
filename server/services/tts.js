@@ -12,7 +12,7 @@
 import crypto from 'node:crypto';
 import * as blob from './blobstore.js';
 import { config } from '../config.js';
-import { now, qa } from '../db.js';
+import { now, q } from '../db.js';
 import { register } from './jobs.js';
 import { log } from './log.js';
 import { hasProfanity, personalInfo, looksLikeLinkCode, normalise as foldName } from './textfilter.js';
@@ -151,17 +151,17 @@ export function cacheKey({ provider, model, voice, instructions = '', speed = nu
 /** The cache row of a hash whose file is still there, or null (a row whose file went is dropped). -> Promise */
 export async function cached(hash) {
   if (!HASH_RE.test(String(hash || ''))) return null;
-  const r = await qa.get('SELECT * FROM tts_cache WHERE hash=?', hash);
+  const r = await q.get('SELECT * FROM tts_cache WHERE hash=?', hash);
   if (!r) return null;
-  if (!(await blob.exists(keyOf(hash)))) { await qa.run('DELETE FROM tts_cache WHERE hash=?', hash); return null; }
+  if (!(await blob.exists(keyOf(hash)))) { await q.run('DELETE FROM tts_cache WHERE hash=?', hash); return null; }
   return r;
 }
 async function touch(r, pin) {
   const t = now();
-  if (pin && !r.pinned) await qa.run('UPDATE tts_cache SET pinned=1 WHERE hash=?', r.hash);
+  if (pin && !r.pinned) await q.run('UPDATE tts_cache SET pinned=1 WHERE hash=?', r.hash);
   // last_used at most once an hour per line (a class of 30 on one question writes once).
-  if (t - r.last_used > 3600e3) await qa.run('UPDATE tts_cache SET last_used=?, hits=hits+1 WHERE hash=?', t, r.hash);
-  else await qa.run('UPDATE tts_cache SET hits=hits+1 WHERE hash=?', r.hash);
+  if (t - r.last_used > 3600e3) await q.run('UPDATE tts_cache SET last_used=?, hits=hits+1 WHERE hash=?', t, r.hash);
+  else await q.run('UPDATE tts_cache SET hits=hits+1 WHERE hash=?', r.hash);
 }
 
 const inflight = new Map();
@@ -187,7 +187,7 @@ export async function synthesize({ text, locale, role = 'narrator', rate = 'norm
     return { hash: p.hash, url: urlOf(p.hash), cached: true };
   }
   const running = inflight.get(p.hash);
-  if (running) { const r = await running; if (pin) await qa.run('UPDATE tts_cache SET pinned=1 WHERE hash=?', p.hash); return { ...r, cached: true }; }
+  if (running) { const r = await running; if (pin) await q.run('UPDATE tts_cache SET pinned=1 WHERE hash=?', p.hash); return { ...r, cached: true }; }
   const why = gate ? gate(p) : null;
   if (why) throw new TtsError(why);
   // Claimed before anything is awaited, so identical requests arriving meanwhile join this one (single flight); the
@@ -218,7 +218,7 @@ async function generate(p, { ctx, pin, signal }) {
   }
   await blob.put(keyOf(p.hash), buf, { type: 'audio/mpeg' });   // on the disk: a .tmp beside it, then renamed
   const t = now();
-  await qa.run(`INSERT INTO tts_cache(hash, bytes, chars, provider, model, voice, locale, role, pinned, hits, created_at, last_used) VALUES (?,?,?,?,?,?,?,?,?,0,?,?)
+  await q.run(`INSERT INTO tts_cache(hash, bytes, chars, provider, model, voice, locale, role, pinned, hits, created_at, last_used) VALUES (?,?,?,?,?,?,?,?,?,0,?,?)
     ON CONFLICT(hash) DO UPDATE SET bytes=excluded.bytes, pinned=MAX(pinned, excluded.pinned), last_used=excluded.last_used`,
   p.hash, buf.length, p.text.length, p.provider, p.model, p.voice, p.locale, p.role, pin ? 1 : 0, t, t);
   hooks.log('info', 'tts', { h: p.hash.slice(0, 8), chars: p.text.length, bytes: buf.length, locale: p.locale, role: p.role, ctx, provider: p.provider, ms: Date.now() - t0, cached: false });
@@ -227,8 +227,8 @@ async function generate(p, { ctx, pin, signal }) {
 }
 
 export const capBytes = () => config.ttsCacheMb * 1024 * 1024;
-export const cacheBytes = async () => (await qa.get('SELECT COALESCE(SUM(bytes),0) b FROM tts_cache')).b;
-export const cacheStats = async () => await qa.get('SELECT COUNT(*) n, COALESCE(SUM(bytes),0) bytes, COALESCE(SUM(pinned),0) pinned FROM tts_cache');
+export const cacheBytes = async () => (await q.get('SELECT COALESCE(SUM(bytes),0) b FROM tts_cache')).b;
+export const cacheStats = async () => await q.get('SELECT COUNT(*) n, COALESCE(SUM(bytes),0) bytes, COALESCE(SUM(pinned),0) pinned FROM tts_cache');
 
 /**
  * Keep the cache under TTS_CACHE_MB: rows whose file went and files with no row are removed; then, over the cap, the
@@ -240,9 +240,9 @@ export async function cleanup() {
   const listed = await blob.list('tts');
   const there = new Set(listed.map(o => o.key));
   // Rows whose file is not there (one missing from the listing is asked about again: it may be newer than the listing).
-  for (const r of await qa.all('SELECT hash FROM tts_cache')) {
+  for (const r of await q.all('SELECT hash FROM tts_cache')) {
     if (there.has(keyOf(r.hash)) || (await blob.exists(keyOf(r.hash)))) continue;
-    await qa.run('DELETE FROM tts_cache WHERE hash=?', r.hash); orphans++;
+    await q.run('DELETE FROM tts_cache WHERE hash=?', r.hash); orphans++;
   }
   for (const o of listed) {
     const [, sub, f, more] = o.key.split('/');
@@ -250,16 +250,16 @@ export async function cleanup() {
     const m = /^([0-9a-f]{64})\.mp3$/.exec(f);
     // Temporary files from a write that never finished (older than a minute) and files with no row.
     if (!m) { if (f.endsWith('.tmp') && Date.now() - o.mtimeMs > 60e3) { blob.discard(o.key); orphans++; } continue; }
-    if (!(await qa.get('SELECT 1 FROM tts_cache WHERE hash=?', m[1])) && !inflight.has(m[1])) { blob.discard(o.key); orphans++; }
+    if (!(await q.get('SELECT 1 FROM tts_cache WHERE hash=?', m[1])) && !inflight.has(m[1])) { blob.discard(o.key); orphans++; }
   }
   let bytes = await cacheBytes();
   const cap = capBytes();
   if (bytes > cap) {
     const target = cap * 0.9;
     for (const pinned of [0, 1]) {
-      for (const r of await qa.all('SELECT hash, bytes FROM tts_cache WHERE pinned=? ORDER BY last_used, created_at', pinned)) {
+      for (const r of await q.all('SELECT hash, bytes FROM tts_cache WHERE pinned=? ORDER BY last_used, created_at', pinned)) {
         if (bytes <= target) break;
-        blob.discard(keyOf(r.hash)); await qa.run('DELETE FROM tts_cache WHERE hash=?', r.hash); bytes -= r.bytes; removed++;
+        blob.discard(keyOf(r.hash)); await q.run('DELETE FROM tts_cache WHERE hash=?', r.hash); bytes -= r.bytes; removed++;
       }
       if (bytes <= target) break;
     }

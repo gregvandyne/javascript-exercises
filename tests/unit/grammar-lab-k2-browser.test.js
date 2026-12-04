@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
 const { config } = await import('../../server/config.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -27,11 +27,11 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
 // The official Mistake Hunt game, from its seed page (the rooms open in it).
-if (!(await qa.get("SELECT 1 FROM games WHERE slug='mistake-hunt'"))) {
+if (!(await q.get("SELECT 1 FROM games WHERE slug='mistake-hunt'"))) {
   const official = (await auth.getUserByName('OombaAcademy')) || (await auth.createUser({ username: 'OombaAcademy', password: 'secret123' }));
   const g = await games.createGame(official.id, { title: 'Mistake Hunt', source: 'seed', slug: 'mistake-hunt' });
   const v = await games.addVersion(g.id, fs.readFileSync(path.join(ROOT, 'seed-games/mistake-hunt.html'), 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
 }
 
 let browser = null, server = null, base = '', skip = !pw ? 'needs Playwright' : false;
@@ -232,7 +232,7 @@ test('the other K-2 formats on a phone, dark: the title choice in italics and th
   if (skip) return t.skip(skip);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
   const kid = await newKid();
-  for (const id of ['capitalizing-names-and-dates', 'commas-in-a-series', 'identifying-action-verbs']) await qa.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", kid.id, id);
+  for (const id of ['capitalizing-names-and-dates', 'commas-in-a-series', 'identifying-action-verbs']) await q.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", kid.id, id);
   await ctx.addCookies([await sessionCookie(kid.id)]);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));

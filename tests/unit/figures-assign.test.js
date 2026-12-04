@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -64,7 +64,7 @@ test('migration 0096: once, after 0095, adds of_version and show_answers to less
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.filter(n => n.startsWith('0096')).length, 1);
   assert.ok(names.indexOf('0096_figures_steps') > names.indexOf('0095_figures_question_sets'));
-  const cols = (await qa.all('PRAGMA table_info(lesson_steps)')).map(c => c.name);
+  const cols = (await q.all('PRAGMA table_info(lesson_steps)')).map(c => c.name);
   assert.ok(cols.includes('of_version') && cols.includes('show_answers'));
 });
 
@@ -236,7 +236,7 @@ test('answers and worked lines: only with the switch on, the due date over, and 
   let page = await as(kid)(`/class/${A.id}/lessons/${cl.id}`); noSecrets(page.text, items, 'page before the due date');
   assert.match(page.text, /Your teacher will show the answers after the due date/);
   // The due date is over: the student who handed in sees the answers, worked lines and the full figure.
-  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${past}T00:00:00Z`), cl.id);
+  await q.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${past}T00:00:00Z`), cl.id);
   r = await as(kid)(api);
   assert.equal(r.json.revealed, true);
   assert.deepEqual(r.json.items.map(x => x.answer), items.map(it => it.answer));

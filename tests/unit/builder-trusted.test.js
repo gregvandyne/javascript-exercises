@@ -92,7 +92,7 @@ test('TRU-4 a student is unchanged: not Pro unless asked, and a Pro message uses
 
 test('TRU-5 the Studio shows trusted makers an "included" badge instead of the Pro switch; others keep the switch', async () => {
   const { createApp } = await import('../../server/app.js');
-  const { qa } = await import('../../server/db.js');
+  const { q } = await import('../../server/db.js');
   const server = createApp().listen(0); server.keepAliveTimeout = 0;
   await new Promise(r => server.once('listening', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;
@@ -100,8 +100,8 @@ test('TRU-5 the Studio shows trusted makers an "included" badge instead of the P
     const res = await fetch(BASE + '/api/auth/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: name, password: 'secret12' }) });
     assert.equal(res.status, 200);
     const cookie = res.headers.getSetCookie().find(c => c.startsWith('brb_session=')).split(';')[0];
-    const me = await qa.get('SELECT id FROM users WHERE username=?', name);
-    if (makeAdmin) await qa.run("UPDATE users SET role='admin' WHERE id=?", me.id);
+    const me = await q.get('SELECT id FROM users WHERE username=?', name);
+    if (makeAdmin) await q.run("UPDATE users SET role='admin' WHERE id=?", me.id);
     const g = await games.createGame(me.id, { title: 'Untitled' });
     const r = await fetch(`${BASE}/studio/${g.id}`, { headers: { cookie } });
     assert.equal(r.status, 200);

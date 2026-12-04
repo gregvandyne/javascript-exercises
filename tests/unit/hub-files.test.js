@@ -10,7 +10,7 @@ import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const HF = await import('../../server/services/hub-files.js');
 const D = await import('../../server/services/dash.js');
@@ -128,7 +128,7 @@ test('a Word file and a picture open; My library keeps a file, lists it in any c
   assert.equal((await post(other, `/api/homeroom/${B.id}/files/${d.file.id}`, { action: 'remove' })).status, 404);
   // the newest few not kept stay; older ones go (a kept one never)
   for (let i = 0; i < HF.UNKEPT_MAX + 2; i++) await upload(lane, A, PDF, `p${i}.pdf`);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=0", lane.id)).n, HF.UNKEPT_MAX);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=0", lane.id)).n, HF.UNKEPT_MAX);
   assert.ok(await HF.fileOf(d.file.id), 'kept: never pruned');
   // Remove: the file and its row go
   assert.equal((await post(lane, `/api/homeroom/${A.id}/files/${d.file.id}`, { action: 'remove' })).status, 200);
@@ -158,7 +158,7 @@ test('shown on the class screen: the class\'s projector fetches it while it show
   assert.equal((await (await get(lane, `/api/homeroom/${A.id}/state`)).json()).present.file, again.file.id);
   assert.equal((await post(lane, `/api/homeroom/${A.id}/files/${again.file.id}`, { action: 'remove' })).status, 200);
   assert.equal((await (await get(lane, `/api/homeroom/${A.id}/state`)).json()).present, null, 'off the class screen');
-  assert.equal((await qa.get('SELECT present FROM homeroom_rooms WHERE class_id=?', A.id)).present, '');
+  assert.equal((await q.get('SELECT present FROM homeroom_rooms WHERE class_id=?', A.id)).present, '');
 });
 
 test('deleting the account takes the teacher\'s files with it', async () => {
@@ -169,7 +169,7 @@ test('deleting the account takes the teacher\'s files with it', async () => {
   assert.ok(fs.existsSync(onDisk(D.hubKey(a.file.id))));
   const del = await deleteAccount(t.id, null, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.equal(del.ok, true, JSON.stringify(del));
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=?", t.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=?", t.id)).n, 0);
   assert.equal(fs.existsSync(onDisk(D.hubKey(a.file.id))), false);
 });
 

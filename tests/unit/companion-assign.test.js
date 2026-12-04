@@ -14,7 +14,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -64,7 +64,7 @@ const chatOf = async cookie => (await (await get('/api/companion/chat', cookie))
 const lastBot = async cookie => (await chatOf(cookie)).turns.filter(x => x.role === 'oomba').at(-1);
 const act = (cookie, turnId, a) => post('/api/companion/chat/act', { turnId, act: a }, cookie);
 const resultOf = (calls, i = 1) => JSON.parse(calls[i].messages.at(-1).content[0].content);
-const openAssignments = async c => await qa.all('SELECT cl.id FROM class_lessons cl WHERE cl.class_id=? AND cl.removed_at IS NULL', c.id);
+const openAssignments = async c => await q.all('SELECT cl.id FROM class_lessons cl WHERE cl.class_id=? AND cl.removed_at IS NULL', c.id);
 const wordHunt = async () => await G.getGameBySlug('word-hunt');
 
 test('"assign Word Hunt to Room 12, due Friday": a card, nothing assigned until Assign; the tap assigns it (read back), Undo takes it off', async () => {
@@ -88,7 +88,7 @@ test('"assign Word Hunt to Room 12, due Friday": a card, nothing assigned until 
   assert.deepEqual(done.verify, { ok: true, landed: 1, notLanded: [] });
   assert.equal((await chatOf(x.tc)).turns.find(t => t.id === bot.id).note.assign.state, 'assigned');
   // The class's games list shows it, the same as the Assign page's.
-  const step = await qa.get("SELECT s.game_id FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?", rows[0].id);
+  const step = await q.get("SELECT s.game_id FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?", rows[0].id);
   assert.equal(step.game_id, (await wordHunt()).id);
   // Undo
   const u = await post('/api/companion/chat/undo', { turnId: done.id }, x.tc);
@@ -105,7 +105,7 @@ test('some students; several classes and none named: the app asks which; Cancel 
   assert.deepEqual(bot.note.assign.students, [x.maya.id]);
   await act(x.tc, bot.id, 'assign'); await C.allSettled();
   const cl = (await openAssignments(x.A))[0];
-  assert.deepEqual((await qa.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', cl.id)).map(r => r.user_id), [x.maya.id]);
+  assert.deepEqual((await q.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', cl.id)).map(r => r.user_id), [x.maya.id]);
   // The same game again: refused before any card.
   const calls = standIn((p, i) => (i === 0 ? toolUse('assign', { kind: 'game', id: 'word-hunt', classRef: x.A.id }) : 'It is already there.'));
   await say(x, 'Assign Word Hunt again', { type: 'dashboard', classId: x.A.id });

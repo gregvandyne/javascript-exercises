@@ -13,7 +13,7 @@
 //   - live boards for Homeroom's watching desks (memory only, as the live room's cursors): a student doing an assigned
 //     set inside the desk's player sends their board and the problem now and then; the teacher's board draws it with the
 //     tool's own code (services/homeroom-tools.js boardsOf).
-import { now, audit, qa, txa } from '../db.js';
+import { now, audit, q, tx } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as M from './manipulatives.js';
@@ -53,11 +53,11 @@ export function cleanWork(raw) {
 }
 
 // ---------------------------------------------------------------- solo practice
-const rowOf = async (uid, task) => (await qa.get('SELECT * FROM manip_practice WHERE user_id=? AND task=?', uid, task)) || null;
+const rowOf = async (uid, task) => (await q.get('SELECT * FROM manip_practice WHERE user_id=? AND task=?', uid, task)) || null;
 /** Everything this person has practiced: { taskId: { solved, tries, streak, best } }. */
 export async function progressOf(u) {
   if (!u) return {};
-  return Object.fromEntries((await qa.all('SELECT task, solved, tries, streak, best FROM manip_practice WHERE user_id=?', u.id)).map(r => [r.task, { solved: r.solved, tries: r.tries, streak: r.streak, best: r.best }]));
+  return Object.fromEntries((await q.all('SELECT task, solved, tries, streak, best FROM manip_practice WHERE user_id=?', u.id)).map(r => [r.task, { solved: r.solved, tries: r.tries, streak: r.streak, best: r.best }]));
 }
 /**
  * A check on solo practice: { task (id), seed, work, first (the first check of this variation) }. The server makes the
@@ -71,13 +71,13 @@ export async function practiceCheck(u, { task, seed, work, first = false } = {})
   const v = variation(task, s), r = check(v, cleanWork(work)), t = now(), old = await rowOf(u.id, task);
   const streak = first ? (r.correct ? ((old && old.streak) || 0) + 1 : 0) : (old ? old.streak : 0);
   const row = { solved: ((old && old.solved) || 0) + (r.correct ? 1 : 0), tries: ((old && old.tries) || 0) + 1, streak, best: Math.max((old && old.best) || 0, streak) };
-  await qa.run(`INSERT INTO manip_practice(user_id, task, solved, tries, streak, best, updated_at) VALUES (?,?,?,?,?,?,?)
+  await q.run(`INSERT INTO manip_practice(user_id, task, solved, tries, streak, best, updated_at) VALUES (?,?,?,?,?,?,?)
     ON CONFLICT(user_id, task) DO UPDATE SET solved=excluded.solved, tries=excluded.tries, streak=excluded.streak, best=excluded.best, updated_at=excluded.updated_at`,
   u.id, task, row.solved, row.tries, row.streak, row.best, t);
   return ok({ correct: r.correct, partial: r.partial, parts: r.parts, feedback: r.feedback, progress: row });
 }
 /** Account delete. */
-export const forgetUser = async userId => await qa.run('DELETE FROM manip_practice WHERE user_id=?', userId);
+export const forgetUser = async userId => await q.run('DELETE FROM manip_practice WHERE user_id=?', userId);
 
 // ---------------------------------------------------------------- an assigned set
 /** A step's snapshot: { tasks: [id], n } (only practice tasks that still exist), or null. */
@@ -127,7 +127,7 @@ export async function makeAssignment(
 ) {
   const p = cleanPick({ tasks, count }); if (!p.ok) return p;
   const first = taskOf(p.tasks[0]), title = titleOf(p.tasks);
-  try { return await txa(async () => {
+  try { return await tx(async () => {
     // The same practice (tasks and count) given to the class before and removed (taken back in the Hub, Remove from
     // class) comes back with its students' tries (lessons.js assignAgain) instead of a fresh lesson.
     const back = await L.assignAgain(u, c.id, { kind: 'manip', stepKind: L.MANIP_KIND, items: JSON.stringify({ v: 1, tasks: p.tasks, n: p.n }) }, { title, body, dueAt, opensAt, students });
@@ -179,7 +179,7 @@ export async function putLive(u, clId, { state, space, i, n, prompt, box } = {})
   const cl = await L.getClassLesson(String(clId || '')); if (!cl || !u) return fail('notFound');
   const c = await S.getClass(cl.class_id), m = c && (await S.classMember(c.id, u.id));
   if (!m || m.role !== 'student' || !(await L.assignedTo(cl.id, u.id)) || !L.isOpen(cl)) return fail('notFound');
-  const step = await qa.get('SELECT * FROM lesson_steps WHERE lesson_id=? AND kind=? ORDER BY position LIMIT 1', cl.lesson_id, L.MANIP_KIND); if (!step) return fail('notFound');
+  const step = await q.get('SELECT * FROM lesson_steps WHERE lesson_id=? AND kind=? ORDER BY position LIMIT 1', cl.lesson_id, L.MANIP_KIND); if (!step) return fail('notFound');
   let json = ''; try { json = JSON.stringify(state && typeof state === 'object' ? state : {}); } catch { json = ''; }
   if (!json || json.length > WORK_MAX) return fail('tooBig');
   const qs = setFor(step, u.id), k = Math.max(0, Math.min(qs.length - 1, Math.floor(Number(i)) || 0)), x = qs[k] && taskOf(qs[k].id);
@@ -198,6 +198,6 @@ export function liveOf(classId, sids) {
   return out;
 }
 /** Is this student's set finished (its step_progress done)? A finished set's board is not shown. */
-export const setDone = async (clId, userId) => !!(await qa.get("SELECT 1 FROM step_progress WHERE class_lesson_id=? AND user_id=? AND status='done' LIMIT 1", String(clId || ''), String(userId || '')));
+export const setDone = async (clId, userId) => !!(await q.get("SELECT 1 FROM step_progress WHERE class_lesson_id=? AND user_id=? AND status='done' LIMIT 1", String(clId || ''), String(userId || '')));
 export const forgetLive = (classId, sid = null) => { if (!sid) live.delete(classId); else { const r = live.get(classId); if (r) r.delete(sid); } };
 S.onClassLeave(({ classId, userId = null } = {}) => { if (classId) forgetLive(classId, userId); });

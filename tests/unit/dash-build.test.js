@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, MIGRATIONS, qa } = await import('../../server/db.js');
+const { now, MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -50,7 +50,7 @@ async function world() {
   const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user.id);
   const A = (await S.createClass(T, oak.id, { name: '3B' })).class;
   const B2 = (await S.createClass(T, oak.id, { name: '3C' })).class;
-  const kid = async (name, c = A) => { const u = (await S.createSchoolAccount(T, oak.id, { rosterName: name })).user; await S.addToClass(boss, c.id, u.id); await qa.run('UPDATE users SET display_name=? WHERE id=?', `Oomba${name.replace(/\W/g, '')}`, u.id); return await getUser(u.id); };
+  const kid = async (name, c = A) => { const u = (await S.createSchoolAccount(T, oak.id, { rosterName: name })).user; await S.addToClass(boss, c.id, u.id); await q.run('UPDATE users SET display_name=? WHERE id=?', `Oomba${name.replace(/\W/g, '')}`, u.id); return await getUser(u.id); };
   const T2 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Other Teacher', role: 'teacher' })).user.id);
   return { oak, T, T2, A, B2, a1: await kid('Ada Apple'), a2: await kid('Abe Acorn'), b1: await kid('Bea Birch', B2) };
 }
@@ -291,7 +291,7 @@ test('fractions, equations: a set is sent, a student\'s answer bar is checked on
   const E = (op, a, b, c, d) => ({ op, a: { n: a, d: b }, b: { n: c, d } });
   const r = await T(`/api/dash/${w.A.id}/pushes`, POST({ kind: 'build', ref: 'fr', build: { mode: 'fractions', base: { task: 'eq', ops: 'all' }, targets: [E('add', 1, 2, 1, 4), E('add', 3, 4, 1, 2), E('sub', 1, 4, 1, 2), E('mul', 2, 3, 3, 4)], say: '' } }));
   assert.equal(r.status, 200, r.text);
-  const pid = r.json.push, data = JSON.parse((await qa.get('SELECT data FROM dash_pushes WHERE id=?', pid)).data);
+  const pid = r.json.push, data = JSON.parse((await q.get('SELECT data FROM dash_pushes WHERE id=?', pid)).data);
   assert.deepEqual(data.targets, [E('add', 1, 2, 1, 4), E('add', 3, 4, 1, 2), E('mul', 2, 3, 3, 4)], 'below zero is left out');
   assert.equal(data.base.task, undefined, 'the base is the tool\'s own state');
   const chk = (item, state) => A1(`/api/dash/${w.A.id}/builds/${pid}/check`, POST({ item, state }));
@@ -306,9 +306,9 @@ test('fractions, equations: a set is sent, a student\'s answer bar is checked on
   assert.deepEqual(prog.targets, data.targets);
   // A set of plain fractions (as sent before equations) is stored and checked as it always was.
   const old = (await D.push(w.T, w.A, { kind: 'build', ref: 'fr', build: { mode: 'fractions', base: {}, targets: [{ n: 3, d: 4 }] } })).push;
-  assert.deepEqual(JSON.parse((await qa.get('SELECT data FROM dash_pushes WHERE id=?', old)).data).targets, [{ n: 3, d: 4 }]);
+  assert.deepEqual(JSON.parse((await q.get('SELECT data FROM dash_pushes WHERE id=?', old)).data).targets, [{ n: 3, d: 4 }]);
   assert.equal((await D.buildCheck(w.a1, w.A, old, { item: 0, state: { bars: [{ n: 6, d: 8 }] } })).right, true);
-  assert.doesNotMatch(JSON.stringify(await qa.all('SELECT * FROM dash_builds')), /bars/);
+  assert.doesNotMatch(JSON.stringify(await q.all('SELECT * FROM dash_builds')), /bars/);
 });
 
 // ---------------------------------------------------------------- place value: the number typed in
@@ -360,7 +360,7 @@ test('Make a question hides the answer on the teacher\'s screen until Show the a
 test('migration 0084: dash_builds holds only right / not yet per target, and is in every cleanup list', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names[names.indexOf('0083_staff_email_invites') + 1], '0084_dash_builds');
-  assert.deepEqual((await qa.all('PRAGMA table_info(dash_builds)')).map(c => c.name), ['push_id', 'class_id', 'user_id', 'item', 'ok', 'tries', 'at']);
+  assert.deepEqual((await q.all('PRAGMA table_info(dash_builds)')).map(c => c.name), ['push_id', 'class_id', 'user_id', 'item', 'ok', 'tries', 'at']);
   assert.ok(SD.BY_CLASS.includes('dash_builds'));
   assert.match(fs.readFileSync('server/services/dash.js', 'utf8'), /DELETE FROM dash_builds WHERE user_id=\?/);
 });
@@ -379,7 +379,7 @@ test('Build it: the teacher sends a set; each student checks their own copy; the
   const r = await send(T, { build: { mode: 'base10', base: { h: 9, t: 9, o: 9 }, targets: [347, 58, 347, 1205, 206], say: 'Build <b>these</b>‮ numbers' } });
   assert.equal(r.status, 200, r.text);
   const pid = r.json.push;
-  const data = JSON.parse((await qa.get('SELECT data FROM dash_pushes WHERE id=?', pid)).data);
+  const data = JSON.parse((await q.get('SELECT data FROM dash_pushes WHERE id=?', pid)).data);
   assert.deepEqual(data.targets, [347, 58, 206], 'cleaned: no repeats, nothing it cannot build');
   assert.equal(data.mode, 'base10'); assert.equal(data.type, 'placeval'); assert.doesNotMatch(data.say, /‮/);
   // A student's tray: the set, with their own results.
@@ -397,7 +397,7 @@ test('Build it: the teacher sends a set; each student checks their own copy; the
   assert.equal((await chk(T, 0, { h: 3, t: 4, o: 7 })).status, 404, 'the teacher does not check');
   assert.equal((await chk(as(w.b1), 0, { h: 3, t: 4, o: 7 }, w.B2)).status, 400, 'not a set of their class');
   assert.equal((await chk(as(w.b1), 0, { h: 3, t: 4, o: 7 })).status, 404, 'not their class');
-  assert.deepEqual(await qa.all('SELECT item, ok, tries FROM dash_builds WHERE push_id=? AND user_id=? ORDER BY item', pid, w.a1.id), [{ item: 0, ok: 1, tries: 3 }, { item: 1, ok: 0, tries: 1 }]);
+  assert.deepEqual(await q.all('SELECT item, ok, tries FROM dash_builds WHERE push_id=? AND user_id=? ORDER BY item', pid, w.a1.id), [{ item: 0, ok: 1, tries: 3 }, { item: 1, ok: 0, tries: 1 }]);
   // The teacher's progress: Oomba names (never roster names), done, right, which are not right yet; per target.
   const prog = (await T(`/api/dash/${w.A.id}/builds/${pid}`)).json;
   assert.equal(prog.ref, 'pv');
@@ -417,7 +417,7 @@ test('Build it: the teacher sends a set; each student checks their own copy; the
   assert.equal((await chk(A1, 1, { h: 0, t: 5, o: 8 })).status, 400);
   assert.equal((await T(`/api/dash/${w.A.id}/builds/${pid}`)).json.students.length, 2);
   // Nothing a student built is stored anywhere.
-  assert.doesNotMatch(JSON.stringify(await qa.all('SELECT * FROM dash_builds')), /"h"|state/);
+  assert.doesNotMatch(JSON.stringify(await q.all('SELECT * FROM dash_builds')), /"h"|state/);
 });
 
 test('cleanup: a student\'s rows go with their account, a set\'s with its push after two weeks, and all of them with the school', async () => {
@@ -428,18 +428,18 @@ test('cleanup: a student\'s rows go with their account, a set\'s with its push a
   assert.equal((await D.buildCheck(w.a1, w.A, pid, { item: 0, state: { t: 225 } })).right, true);
   assert.equal((await D.buildCheck(w.a2, w.A, pid, { item: 1, state: { t: 10 } })).right, false);
   await D.forgetUser(w.a1.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_builds WHERE user_id=?', w.a1.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_builds WHERE push_id=?', pid)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_builds WHERE user_id=?', w.a1.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_builds WHERE push_id=?', pid)).n, 1);
   // Two weeks on, the next push of the class takes old pushes and their rows away.
-  await qa.run('UPDATE dash_pushes SET created_at=? WHERE id=?', now() - 15 * 86400e3, pid);
+  await q.run('UPDATE dash_pushes SET created_at=? WHERE id=?', now() - 15 * 86400e3, pid);
   await D.push(w.T, w.A, { kind: 'build', ref: 'ck', build: { mode: 'tclock', base: {}, targets: [60] } });
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_builds WHERE push_id=?', pid)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_builds WHERE push_id=?', pid)).n, 0);
   // The school delete takes the rest.
   const p2 = (await D.todaysPushes(w.A))[0].id;
   await D.buildCheck(w.a2, w.A, p2, { item: 0, state: { t: 60 } });
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_builds WHERE class_id=?', w.A.id)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_builds WHERE class_id=?', w.A.id)).n, 1);
   assert.equal((await SD.deleteSchool(boss, w.oak.id)).ok, true);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_builds WHERE class_id=?', w.A.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_builds WHERE class_id=?', w.A.id)).n, 0);
 });
 
 test('safety: the Build it module is pure, no AI, no free text between students; strings in every locale', () => {
@@ -547,7 +547,7 @@ test('in Chromium: Make a question hides Base-ten blocks\' answer until Show the
     assert.match(deicon(await sp.locator('.dash-bfb').innerHTML()), /Yes!/);
     await sp.click('[data-bnext]'); await sp.click('[data-bnext]'); await sp.waitForTimeout(200);
     assert.match(await sp.locator('.dash-bdone').textContent(), /All done!.*1 of 2 right.*58/s);
-    assert.deepEqual(await qa.all('SELECT item, ok FROM dash_builds WHERE push_id=? AND user_id=?', pid, w.a1.id), [{ item: 0, ok: 1 }]);
+    assert.deepEqual(await q.all('SELECT item, ok FROM dash_builds WHERE push_id=? AND user_id=?', pid, w.a1.id), [{ item: 0, ok: 1 }]);
     // The teacher's live view picks it up, and shows a target on the board.
     await tp.waitForTimeout(4500);
     assert.match(await tp.locator('.dash-bslist').textContent(), /OombaAdaApple.*1 of 2 done · 1 right/s);
@@ -649,7 +649,7 @@ test('in Chromium: fractions, equations: the sheet\'s dropdowns, a student shade
     assert.equal(await sh.locator('.dt-feqa').getAttribute('aria-valuenow'), '10');
     await sp.click('[data-bcheck]'); await sp.waitForTimeout(400);
     assert.match(deicon(await sp.locator('.dash-bfb').innerHTML()), /^🎉 Yes! .*5\/4 = 1 1\/4\.$/);
-    assert.deepEqual(await qa.all('SELECT item, ok FROM dash_builds WHERE push_id=? AND user_id=? ORDER BY item', pid, w.a1.id), [{ item: 0, ok: 1 }, { item: 1, ok: 1 }]);
+    assert.deepEqual(await q.all('SELECT item, ok FROM dash_builds WHERE push_id=? AND user_id=? ORDER BY item', pid, w.a1.id), [{ item: 0, ok: 1 }, { item: 1, ok: 1 }]);
     // ---- the teacher shows 3/4 + 1/2 on the board: Add, those fractions, the answer shown.
     await tp.waitForTimeout(4500);
     await tp.locator('[data-board="1"]').click(); await tp.waitForTimeout(300);

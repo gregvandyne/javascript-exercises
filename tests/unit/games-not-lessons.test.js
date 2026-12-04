@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { db, retireLessons, audit, qa } = await import('../../server/db.js');
+const { db, retireLessons, audit, q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -41,8 +41,8 @@ async function made(
 ) {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  if (publish) await qa.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id, g.id);
-  if (seed) await qa.run("UPDATE games SET source='seed' WHERE id=?", g.id);
+  if (publish) await q.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id, g.id);
+  if (seed) await q.run("UPDATE games SET source='seed' WHERE id=?", g.id);
   return await games.getGame(g.id);
 }
 const oomba = await made(boss, { title: 'Fraction Fun', seed: true });
@@ -65,18 +65,18 @@ test('0085 backfill: a lesson with games becomes a folder; its assignments leave
   const gameCl = (await L.assign(ana, cls.id, game.id)).classLesson; await audit(ana.id, 'lesson.assignGame', game.id, {});
   const course = (await L.createLesson(ana, oak.id, { title: 'CS 1.2', templateKey: 'csq-1b-1.2', templateVersion: 1 })).lesson;
   const courseCl = (await L.assign(ana, cls.id, course.id)).classLesson;
-  await qa.run("UPDATE lessons SET kind='lesson'");   // as before 0085
+  await q.run("UPDATE lessons SET kind='lesson'");   // as before 0085
   retireLessons(db);
-  const kinds = Object.fromEntries((await qa.all('SELECT id, kind FROM lessons')).map(r => [r.id, r.kind]));
+  const kinds = Object.fromEntries((await q.all('SELECT id, kind FROM lessons')).map(r => [r.id, r.kind]));
   assert.deepEqual([kinds[lesson.id], kinds[textOnly.id], kinds[game.id], kinds[course.id]], ['lesson', 'lesson', 'game', 'course']);
   const fs = await F.foldersOf(ana.id);
   assert.deepEqual(fs.map(f => [f.name, f.from_lesson, f.games]), [['Space week', lesson.id, 2]], 'one folder, its two games once each');
   assert.deepEqual((await F.gamesIn(ana, fs[0].id)).map(g => g.title), ['Planet Race', 'Fraction Fun'], 'in step order');
   // the lesson's assignment is gone from the class, kept and listed; the game and the course stay
   assert.deepEqual((await L.classLessons(cls.id)).map(x => x.id).sort(), [gameCl.id, courseCl.id].sort());
-  assert.ok(await qa.get('SELECT 1 FROM lessons_retired WHERE class_lesson_id=?', cl.id));
-  assert.ok((await qa.get('SELECT removed_at FROM class_lessons WHERE id=?', cl.id)).removed_at, 'soft-removed');
-  assert.equal((await qa.get('SELECT score FROM step_progress WHERE class_lesson_id=? AND user_id=?', cl.id, kid.id)).score, 9, "the student's work is kept");
+  assert.ok(await q.get('SELECT 1 FROM lessons_retired WHERE class_lesson_id=?', cl.id));
+  assert.ok((await q.get('SELECT removed_at FROM class_lessons WHERE id=?', cl.id)).removed_at, 'soft-removed');
+  assert.equal((await q.get('SELECT score FROM step_progress WHERE class_lesson_id=? AND user_id=?', cl.id, kid.id)).score, 9, "the student's work is kept");
   assert.ok(await L.getLesson(lesson.id), 'the lesson itself is kept');
   retireLessons(db);
   assert.equal((await F.foldersOf(ana.id)).length, 1, 'running it again makes no second folder');

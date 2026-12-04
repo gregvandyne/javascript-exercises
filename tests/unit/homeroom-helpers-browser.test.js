@@ -18,7 +18,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -56,7 +56,7 @@ await H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up: 3/
 const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 const g = await games.createGame(official.id, { title: 'Fraction Pizza' });
 const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-3c', icon='🍕' WHERE id=?", v.id, g.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-3c', icon='🍕' WHERE id=?", v.id, g.id);
 const ho = await HO.handOut(teacher, cls, { gameId: g.id, to: { kind: 'all' }, instructions: 'Make each pizza show the same amount in two ways.' });
 await SUP.setSimple(teacher, cls, ho.classLesson.id, 'Show the same amount two ways.');
 assert.ok((await HA.addStaff(teacher, cls, aide.id)).ok);
@@ -122,7 +122,7 @@ test('supports from a desk\'s menu, the student\'s desk with Bigger text and Rea
     await A.ctx.close();
   }
   // the game's page (opened from Ada's card): Bigger text and Read to me on the teacher's note over the game
-  const step = (await qa.get("SELECT id FROM lesson_steps WHERE lesson_id=(SELECT lesson_id FROM class_lessons WHERE id=?) AND kind='game'", ho.classLesson.id)).id;
+  const step = (await q.get("SELECT id FROM lesson_steps WHERE lesson_id=(SELECT lesson_id FROM class_lessons WHERE id=?) AND kind='game'", ho.classLesson.id)).id;
   const G = await open(ada, `/play/fraction-pizza-3c?lesson=${ho.classLesson.id}&step=${step}`, WIDE, true);
   await G.page.waitForSelector('body.hr-big .playnote summary .hr-readbtn');
   assert.match(await G.page.textContent('.playnote'), /Show the same amount two ways/);
@@ -140,7 +140,7 @@ test('supports from a desk\'s menu, the student\'s desk with Bigger text and Rea
 test('an aide\'s Homeroom: the Aide chip, the board and Hands, nothing that changes the class', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
   await H.setLive(teacher, cls, 'start');
-  await qa.run("INSERT INTO homeroom_live(class_id, user_id, hand, hand_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_id,user_id) DO UPDATE SET hand=excluded.hand, hand_at=excluded.hand_at", cls.id, cleo.id, 'help', now(), now());
+  await q.run("INSERT INTO homeroom_live(class_id, user_id, hand, hand_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_id,user_id) DO UPDATE SET hand=excluded.hand, hand_at=excluded.hand_at", cls.id, cleo.id, 'help', now(), now());
   for (const [vp, w] of [[WIDE, 1366], [TAB, 820]]) {
     const A = await open(aide, `/class/${cls.id}/hub`, vp);
     await A.page.waitForSelector('.hr-aidechip');
@@ -160,7 +160,7 @@ test('an aide\'s Homeroom: the Aide chip, the board and Hands, nothing that chan
     assert.deepEqual(A.errors, []);
     await A.ctx.close();
   }
-  await qa.run('DELETE FROM homeroom_live WHERE class_id=?', cls.id);
+  await q.run('DELETE FROM homeroom_live WHERE class_id=?', cls.id);
 });
 
 test('Sub link for today, the sub\'s page, and "While you were out"', { timeout: 240000 }, async t => {
@@ -185,7 +185,7 @@ test('Sub link for today, the sub\'s page, and "While you were out"', { timeout:
     await T.ctx.close();
   }
   assert.match(url, /\/sub\/[A-Za-z0-9_-]{30,}$/);
-  const raise = async () => await qa.run("INSERT INTO homeroom_live(class_id, user_id, hand, hand_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_id,user_id) DO UPDATE SET hand=excluded.hand, hand_at=excluded.hand_at", cls.id, cleo.id, 'question', now(), now());
+  const raise = async () => await q.run("INSERT INTO homeroom_live(class_id, user_id, hand, hand_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_id,user_id) DO UPDATE SET hand=excluded.hand, hand_at=excluded.hand_at", cls.id, cleo.id, 'question', now(), now());
   for (const [vp, w] of [[WIDE, 1366], [TAB, 820]]) {
     const U = await open(null, new URL(url).pathname, vp);
     await U.page.waitForSelector('.hr-sdesk');

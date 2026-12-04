@@ -10,7 +10,7 @@ const { createApp } = await import('../../server/app.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const RL = await import('../../server/services/ratelimit.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const DF = await import('../../server/services/deck-format.js');
 const TD = await import('../../server/services/teacher-decks.js');
 const ML = await import('../../server/services/my-library.js');
@@ -147,16 +147,16 @@ test('who has decks: school staff; never a student, a kid or the signed-out', as
 });
 
 test('Make slides: a blank deck\'s editor, the same blank one again until it is used; a prefetch makes nothing', async () => {
-  const before = (await qa.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id)).n;
+  const before = (await q.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id)).n;
   const pre = await call(ana, '/decks/new', { headers: { 'sec-purpose': 'prefetch' } });
   assert.equal(pre.status, 204);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id)).n, before);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id)).n, before);
   const a = await call(ana, '/decks/new');
   assert.equal(a.status, 303);
   assert.match(a.location, /^\/decks\/[A-Za-z0-9]+\/edit$/);
   const b = await call(ana, '/decks/new');
   assert.equal(b.location, a.location, 'still blank: the same deck');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id)).n, before + 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id)).n, before + 1);
   for (const u of [pupil, kid]) assert.equal((await call(u, '/decks/new')).status, 404);
   assert.equal((await call(null, '/decks/new')).status, 302, 'signed out: sign in first');
 });
@@ -236,7 +236,7 @@ test('My library lists decks (Slides), with Open, Edit, Duplicate and Delete; th
   // Duplicate, then Delete the copy
   const dup = await call(ana, it.actions.duplicate.api, { method: 'POST', body: {} });
   assert.equal(dup.status, 200);
-  const copy = await qa.get("SELECT id, title FROM teacher_decks WHERE owner_id=? AND title='Library slides (copy)'", ana.id);
+  const copy = await q.get("SELECT id, title FROM teacher_decks WHERE owner_id=? AND title='Library slides (copy)'", ana.id);
   assert.ok(copy);
   assert.equal((await call(ana, `/api/decks/${copy.id}/delete`, { method: 'POST', body: {} })).status, 200);
   assert.equal(await TD.deckOf(ana, copy.id), null);

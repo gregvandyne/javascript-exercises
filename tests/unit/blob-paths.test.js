@@ -20,7 +20,7 @@ for (const k of ['BLOB_BACKEND', 'BLOB_BUCKET', 'BLOB_ENDPOINT', 'BLOB_ACCESS_KE
 const { config, TTS_ALL_LOCALES } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { uid, qa } = await import('../../server/db.js');
+const { uid, q } = await import('../../server/db.js');
 const blob = await import('../../server/services/blobstore.js');
 const { r2Backend } = await import('../../server/services/blobstore-r2.js');
 const { R2_ENV, fakeS3 } = await import('./_fake-s3.js');
@@ -150,7 +150,7 @@ for (const name of ['disk', 'r2']) {
 
   test(`${name}: the AI voice cache: a miss makes audio, a hit serves it, a row whose file went is dropped, clean-up`, async () => {
     const b = backend(name);
-    await qa.run('DELETE FROM tts_cache');
+    await q.run('DELETE FROM tts_cache');
     Object.assign(config, { ttsEnabled: true, ttsProvider: 'mock', ttsApiKey: '', ttsLocales: [...TTS_ALL_LOCALES], ttsCacheMb: 512 });
     const miss = await tts.synthesize({ text: `Seven times eight, ${name}.`, locale: 'en' });
     assert.equal(miss.cached, false); assert.ok(b.stored(tts.keyOf(miss.hash)));
@@ -164,7 +164,7 @@ for (const name of ['disk', 'r2']) {
     const other = await tts.synthesize({ text: `Nine times six, ${name}.`, locale: 'en' });
     await blob.remove(tts.keyOf(other.hash));
     assert.equal(await tts.cached(other.hash), null);
-    assert.equal(await qa.get('SELECT 1 FROM tts_cache WHERE hash=?', other.hash), undefined);
+    assert.equal(await q.get('SELECT 1 FROM tts_cache WHERE hash=?', other.hash), undefined);
     assert.equal((await call(null, `/tts/${other.hash}.mp3`)).status, 404);
     assert.equal((await tts.synthesize({ text: `Nine times six, ${name}.`, locale: 'en' })).cached, false);
     // Clean-up: a file with no row goes, a row whose file went goes, an unfinished write older than a minute goes
@@ -174,13 +174,13 @@ for (const name of ['disk', 'r2']) {
     const gone = await tts.synthesize({ text: `Gone line, ${name}.`, locale: 'en' });
     await blob.remove(tts.keyOf(gone.hash));
     const old = await tts.synthesize({ text: `Old line, ${name}.`, locale: 'en' });
-    await qa.run('UPDATE tts_cache SET bytes=?, last_used=1 WHERE hash=?', 600 * 1048576, old.hash);
+    await q.run('UPDATE tts_cache SET bytes=?, last_used=1 WHERE hash=?', 600 * 1048576, old.hash);
     const r = await tts.cleanup();
     await blob._settle();
     assert.ok(r.orphans >= 2 && r.removed >= 1, JSON.stringify(r));
     assert.equal(b.stored(orphan), false);
-    assert.equal(await qa.get('SELECT 1 FROM tts_cache WHERE hash=?', gone.hash), undefined);
-    assert.equal(b.stored(tts.keyOf(old.hash)), false); assert.equal(await qa.get('SELECT 1 FROM tts_cache WHERE hash=?', old.hash), undefined);
+    assert.equal(await q.get('SELECT 1 FROM tts_cache WHERE hash=?', gone.hash), undefined);
+    assert.equal(b.stored(tts.keyOf(old.hash)), false); assert.equal(await q.get('SELECT 1 FROM tts_cache WHERE hash=?', old.hash), undefined);
     assert.ok(b.stored(tts.keyOf(miss.hash)), 'a line in use stays');
     onlyInR2(b, [tts.keyOf(miss.hash)]);
     config.ttsEnabled = false;

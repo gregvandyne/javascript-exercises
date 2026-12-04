@@ -5,7 +5,7 @@
 // The server fetches the file (https only, never a private address, at most MAX_BYTES, three redirects), keeps it for
 // FEED_MS, and a screen gets today's timed events (in the school's time zone) with its live state. No AI here.
 import https from 'node:https';
-import { now, uid, audit, qa } from '../db.js';
+import { now, uid, audit, q } from '../db.js';
 import { safeLookup } from './dash-media.js';
 import { readIcs, icsDay } from '../../public/js/agenda.js';
 
@@ -59,17 +59,17 @@ export async function fetchCalendar(url, cleanUrl, timeoutMs = 8000) {
 export const calendarName = text => ((/^X-WR-CALNAME:(.*)$/im.exec(text) || [])[1] || '').replace(/\\([,;\\])/g, '$1').trim().slice(0, 60);
 
 // ---------------------------------------------------------------- the class's connected calendars
-export const getFeed = async id => (FEED_ID.test(String(id || '')) ? await qa.get('SELECT * FROM dash_feeds WHERE id=?', String(id)) : null);
+export const getFeed = async id => (FEED_ID.test(String(id || '')) ? await q.get('SELECT * FROM dash_feeds WHERE id=?', String(id)) : null);
 /** A teacher connects a calendar to a class: checked by fetching it once. -> { feed: { id, name }, events: n } or { error }. */
 export async function connectFeed(u, c, raw, cleanUrl) {
   const url = feedAddress(raw, cleanUrl);
   if (!url) return { error: 'feedAddress', status: 400 };
-  if ((await qa.get('SELECT COUNT(*) n FROM dash_feeds WHERE class_id=?', c.id)).n >= MAX_FEEDS_PER_CLASS) return { error: 'feedTooMany', status: 400 };
+  if ((await q.get('SELECT COUNT(*) n FROM dash_feeds WHERE class_id=?', c.id)).n >= MAX_FEEDS_PER_CLASS) return { error: 'feedTooMany', status: 400 };
   let text;
   try { text = await fetchCalendar(url, cleanUrl); } catch (e) { return { error: e.code === 'notCalendar' ? 'feedNotCalendar' : 'feedUnreachable', status: 400 }; }
   const events = readIcs(text);
   const id = uid(), name = calendarName(text) || new URL(url).hostname.replace(/^www\./, '').slice(0, 60);
-  await qa.run('INSERT INTO dash_feeds(id, class_id, owner_id, url, name, created_at) VALUES (?,?,?,?,?,?)', id, c.id, u.id, url, name, now());
+  await q.run('INSERT INTO dash_feeds(id, class_id, owner_id, url, name, created_at) VALUES (?,?,?,?,?,?)', id, c.id, u.id, url, name, now());
   feedCache.set(id, { events, until: now() + FEED_MS, at: now() });
   await audit(u.id, 'dash.calendar_connected', c.id, { feed: id });
   return { feed: { id, name }, events: events.length };
@@ -78,12 +78,12 @@ export async function connectFeed(u, c, raw, cleanUrl) {
 export async function dropFeed(u, c, id) {
   const f = await getFeed(id);
   if (!f || f.class_id !== c.id || f.owner_id !== u.id) return { error: 'notFound', status: 404 };
-  await qa.run('DELETE FROM dash_feeds WHERE id=?', f.id); feedCache.delete(f.id);
+  await q.run('DELETE FROM dash_feeds WHERE id=?', f.id); feedCache.delete(f.id);
   await audit(u.id, 'dash.calendar_removed', c.id, { feed: f.id });
   return { ok: true };
 }
 /** A teacher's account goes: the calendars they connected go with it. */
-export async function forgetFeedsOf(userId) { for (const r of await qa.all('SELECT id FROM dash_feeds WHERE owner_id=?', userId)) feedCache.delete(r.id); await qa.run('DELETE FROM dash_feeds WHERE owner_id=?', userId); }
+export async function forgetFeedsOf(userId) { for (const r of await q.all('SELECT id FROM dash_feeds WHERE owner_id=?', userId)) feedCache.delete(r.id); await q.run('DELETE FROM dash_feeds WHERE owner_id=?', userId); }
 
 // ---------------------------------------------------------------- what a screen shows
 export const feedCache = new Map();

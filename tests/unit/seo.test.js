@@ -10,7 +10,7 @@ const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { HUBS } = await import('../../server/learn.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const seo = await import('../../server/seo.js');
@@ -21,7 +21,7 @@ const kid = await auth.createUser({ username: 'KidBuilder7', password: 'a-long-p
 async function kidGame(slug, visibility) {
   const g = await games.createGame(kid.id, { title: `Kid game ${slug}`, slug, description: 'A game a child made.', category: 'arcade' });
   const v = await games.addVersion(g.id, '<p>hi</p>', { createdBy: kid.id });
-  await qa.run("UPDATE games SET status='published', visibility=?, published_version_id=?, published_at=? WHERE id=?", visibility, v.id, now(), g.id);
+  await q.run("UPDATE games SET status='published', visibility=?, published_version_id=?, published_at=? WHERE id=?", visibility, v.id, now(), g.id);
   return await games.getGame(g.id);
 }
 const kidPublic = await kidGame('kid-public-game', 'public');
@@ -30,7 +30,7 @@ await kidGame('kid-class-game', 'class');
 const guest = await auth.createGuest();
 // A kid's score on Sum Racer (there is no leaderboard: it must never put their name anywhere).
 const sum = await games.getGameBySlug('sum-racer');
-await qa.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', 'p-seo-1', sum.id, kid.id, now());
+await q.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', 'p-seo-1', sum.id, kid.id, now());
 await games.submitScore(sum.id, kid.id, 999, '');
 
 let server, base;
@@ -236,11 +236,11 @@ test('teacher and subject pages: one H1, real launch games only, links in the me
   assert.doesNotMatch(kidHome.text, /class="navlink" href="\/teachers"/, 'not in a child\'s menu');
   // Hidden games drop out of the pages.
   const wh = await games.getGameBySlug('word-hunt');
-  await qa.run("UPDATE games SET hidden_reason='reports' WHERE id=?", wh.id);
+  await q.run("UPDATE games SET hidden_reason='reports' WHERE id=?", wh.id);
   try {
     assert.ok(!(await get('/learn/word-games')).text.includes('href="/g/word-hunt"'));
     assert.ok(!(await get('/sitemap.xml')).text.includes('/g/word-hunt<'));
-  } finally { await qa.run("UPDATE games SET hidden_reason='' WHERE id=?", wh.id); }
+  } finally { await q.run("UPDATE games SET hidden_reason='' WHERE id=?", wh.id); }
   assert.equal((await get('/learn/nope')).status, 404);
   // The home page's H1 is about the site, not the featured game.
   const home = await get('/');
@@ -269,15 +269,15 @@ test('speed: signed-out pages compressed, signed-in ones not; versioned CSS and 
 });
 
 test('no guest account for search-engine robots on /play', async () => {
-  const before = (await qa.get('SELECT COUNT(*) n FROM users WHERE is_guest=1')).n;
+  const before = (await q.get('SELECT COUNT(*) n FROM users WHERE is_guest=1')).n;
   const r = await get('/play/sum-racer', { 'sec-fetch-mode': 'navigate', 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' });
   assert.equal(r.status, 200);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users WHERE is_guest=1')).n, before);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users WHERE is_guest=1')).n, before);
   assert.equal(r.headers.get('x-robots-tag'), 'noindex, nofollow');
 });
 
 test('every launch game has a real search title in English and en-GB (never a raw locale key)', async () => {
-  const slugs = (await qa.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND hidden_reason=''")).map(r => r.slug);
+  const slugs = (await q.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND hidden_reason=''")).map(r => r.slug);
   assert.ok(slugs.length >= 10, `launch games: ${slugs.length}`);
   for (const slug of slugs) {
     for (const p of [`/g/${slug}`, `/en-gb/g/${slug}`]) {
@@ -317,7 +317,7 @@ test('the old leaderboard API is empty; launch-game "More like this" lists launc
   const inn = await (await fetch(`${base}/api/games/${sum.id}/leaderboard`, { headers: { cookie: await cookieOf(kid) } })).json();
   assert.deepEqual(inn.rows, [], 'signed in, nothing either');
   // The kid's public game is an arcade game: it would be a candidate on an arcade launch game's page.
-  const arcade = await qa.get("SELECT slug FROM games WHERE source='seed' AND category='arcade' AND status='published' AND visibility='public' LIMIT 1");
+  const arcade = await q.get("SELECT slug FROM games WHERE source='seed' AND category='arcade' AND status='published' AND visibility='public' LIMIT 1");
   if (arcade) {
     assert.ok(!(await get(`/g/${arcade.slug}`)).text.includes(kidPublic.title), 'signed out: no child-made title');
     assert.ok((await get(`/g/${arcade.slug}`, { cookie: await cookieOf(kid) })).text.includes(kidPublic.title), 'signed in: as before');

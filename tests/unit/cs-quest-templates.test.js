@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -46,7 +46,7 @@ const outsider = await createUser({ username: 'CsqOutsider', password: 'secret12
 async function seedGame(slug, title) {
   const g = await games.createGame(official.id, { title, slug, source: 'seed', category: 'learning' });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
   return await games.getGame(g.id);
 }
 const GAME = Object.fromEntries(await Promise.all(
@@ -133,12 +133,12 @@ test('derived sets: warm-up (5 items, 15 s), exit ticket (3 items, cat kept) and
   assert.ok(review.every(it => !/^(1B|2)-/.test(it.cat)), 'review items carry the topic, never a code'); assert.ok(review.some(it => it.cat === 'Loops'));
   assert.ok((await SETS.listFor(ana)).mine.some(s => s.id === r.sets.review.id && s.ready), 'ready to host from My sets');
   // the unit review is one set per unit and band: 1.2 made it, 1.3 refreshed it
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM live_sets WHERE owner_id=? AND title=? AND archived_at IS NULL", ana.id, 'CSQ Unit 1 review (3-5)')).n, 1);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM live_sets WHERE owner_id=? AND title=? AND archived_at IS NULL", ana.id, 'CSQ Unit 1 review (3-5)')).n, 1);
   // a set a teacher archived comes back fresh; one they still have is reused (no clutter)
   await SETS.archiveSet(ana, r.sets.exit.id);
   const again = await T.materialise(ana, oak.id, 'csq-1b-1.3', { again: true });
   assert.notEqual(again.sets.exit.id, r.sets.exit.id); assert.equal(again.sets.warmup.id, r.sets.warmup.id); assert.equal(again.sets.review.id, r.sets.review.id);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM live_sets WHERE owner_id=? AND subject='cs-quest' AND archived_at IS NULL", ana.id)).n, 3 + 2, '1.2: warm-up, exit, review; 1.3: warm-up, exit');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM live_sets WHERE owner_id=? AND subject='cs-quest' AND archived_at IS NULL", ana.id)).n, 3 + 2, '1.2: warm-up, exit, review; 1.3: warm-up, exit');
 });
 
 test('every lesson file present materialises: kinds, 45 minutes, canonical options, standards, rubrics, templates, quest codes in bodies', async () => {
@@ -202,7 +202,7 @@ test('idempotent: the same key answers the existing copy at this version; again 
   assert.equal(await T.status(ana, oak.id, 'csq-9-1.1'), null);
   assert.equal((await T.status(ben, oak.id, key)).inLibrary, false, 'per teacher');
   // an older copy (the catalogue moved on): Update available, and materialise makes the new version instead of answering it
-  await qa.run('UPDATE lessons SET template_version=0 WHERE owner_id=? AND template_key=?', ana.id, key);
+  await q.run('UPDATE lessons SET template_version=0 WHERE owner_id=? AND template_key=?', ana.id, key);
   st = await T.status(ana, oak.id, key); assert.equal(st.updateAvailable, true);
   const lib = await T.libraryStatus(ana, oak.id);
   assert.equal(lib.size, present.length, 'one status per lesson file present');
@@ -228,7 +228,7 @@ test('QUIZ_STEPS off: the exit ticket is a text step "Exit ticket (paper or live
 });
 
 test('a game that is not published becomes a text step "game not available yet" (never silently skipped); hosted-live warm-ups too', async () => {
-  await qa.run("UPDATE games SET status='draft' WHERE slug IN ('data-detective', 'quest-race')");
+  await q.run("UPDATE games SET status='draft' WHERE slug IN ('data-detective', 'quest-race')");
   try {
     assert.equal(await T.publishedGame('data-detective'), null); assert.ok(await T.publishedGame('robo-route'));
     const r = await T.materialise(ana, oak.id, 'csq-1b-3.1');
@@ -240,16 +240,16 @@ test('a game that is not published becomes a text step "game not available yet" 
     assert.equal(play.kind, 'text'); assert.equal(play.title, 'Play: Sort & Group'); assert.match(play.body, /Goal: /); assert.match(play.body, /not available yet/); assert.equal(play.game_id, null); assert.equal(play.options, '');
     assert.deepEqual(r.notes.map(n => [n.code, n.step, n.slug]), [['gameNotPublished', 'Warm-up (live)', 'quest-race'], ['gameNotPublished', 'Play: Sort & Group', 'data-detective']]);
     assert.equal(minutes(steps), 45);
-  } finally { await qa.run("UPDATE games SET status='published' WHERE slug IN ('data-detective', 'quest-race')"); }
+  } finally { await q.run("UPDATE games SET status='published' WHERE slug IN ('data-detective', 'quest-race')"); }
 });
 
 test('a copy made while its game was unpublished: once the game is out, Switch on the activity turns those text steps into game steps in place', async () => {
-  await qa.run("UPDATE games SET status='draft' WHERE slug IN ('packet-post', 'quest-race')");
+  await q.run("UPDATE games SET status='draft' WHERE slug IN ('packet-post', 'quest-race')");
   let lesson;
   try {
     lesson = (await T.materialise(ana, oak.id, 'csq-1b-4.1')).lesson;
     assert.equal((await T.pendingGames(lesson)).length, 0, 'nothing to switch on while the games are unpublished');
-  } finally { await qa.run("UPDATE games SET status='published' WHERE slug IN ('packet-post', 'quest-race')"); }
+  } finally { await q.run("UPDATE games SET status='published' WHERE slug IN ('packet-post', 'quest-race')"); }
   assert.equal((await T.status(ana, oak.id, 'csq-1b-4.1')).gamesReady, 2, 'the plan page sees both steps');
   const before = (await L.steps(lesson.id)).map(s => s.id);
   const r = await T.switchOnGames(ana, lesson.id);
@@ -278,7 +278,7 @@ test('reset to the CS Quest version (P21): a fresh copy takes the old copy\'s cl
   const now = (await L.classLessons(cls.id)).find(x => x.lesson_id === r.lesson.id);
   assert.ok(now, 'the fresh copy is in the class'); assert.equal(now.unit_id, unit.id); assert.equal(now.opens_at, day('2026-03-02')); assert.equal(now.due_at, day('2026-03-06'));
   assert.ok(!(await L.classLessons(cls.id)).some(x => x.lesson_id === old.id), 'the old copy left the class');
-  assert.ok((await qa.get('SELECT removed_at FROM class_lessons WHERE id=?', cl.id)).removed_at, 'unassigned, not deleted');
+  assert.ok((await q.get('SELECT removed_at FROM class_lessons WHERE id=?', cl.id)).removed_at, 'unassigned, not deleted');
   assert.ok(await P.get(cl.id, text.id, mia.id), 'the student work stays with the removed row');
   assert.ok(await L.getLesson(old.id), 'the old copy stays in the library');
   assert.equal((await T.resetLesson(ben, old.id)).code, 'notFound', 'not their lesson');
@@ -374,7 +374,7 @@ test('routes: assign-unit with a cadence (P17): keys are materialised first, a c
   // refusals
   r = await api(`/api/classes/${c2.id}/assign-unit`, { method: 'POST', body: { unit: 1, band: '2', start: 'not a day' } }); assert.equal(r.status, 400); assert.equal(r.json.code, 'badDate');
   r = await api(`/api/classes/${c2.id}/assign-unit`, { method: 'POST', body: { unit: 1, band: '2', cadence: 'monthly' } }); assert.equal(r.status, 400); assert.equal(r.json.code, 'badCadence');
-  { const n = async () => (await qa.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND template_key LIKE 'csq-2-3.%'", ana.id)).n, n0 = await n();
+  { const n = async () => (await q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND template_key LIKE 'csq-2-3.%'", ana.id)).n, n0 = await n();
     r = await api(`/api/classes/${c2.id}/assign-unit`, { method: 'POST', body: { unit: 3, band: '2', cadence: 'nope' } }); assert.equal(r.json.code, 'badCadence');
     r = await api(`/api/classes/${c2.id}/assign-unit`, { method: 'POST', body: { unit: 3, band: '2', dueDays: -1 } }); assert.equal(r.json.code, 'badDate');
     assert.equal(await n(), n0, 'a refused request materialises nothing'); }

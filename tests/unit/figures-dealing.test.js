@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser } = await import('../../server/auth.js');
 const F = await import('../../server/services/figures.js');
 const FS = await import('../../server/services/figures-steps.js');
@@ -64,7 +64,7 @@ test('dollar generators: the key, the reveal and the results say $125, the blank
 test('answers saved as "125 $" before the change show as "$125" (worksheets and assigned steps)', async () => {
   const id = await sheet([{ kind: 'supplyDemand', gen: 'supplyDemand', seed: 4242 }]), [it] = await itemsOfSheet(id);
   const old = it.answer.replace(/^\$(.*)$/, '$1 $');
-  await qa.run('UPDATE question_set_items SET answer=? WHERE id=?', old, it.id);
+  await q.run('UPDATE question_set_items SET answer=? WHERE id=?', old, it.id);
   const [again] = await itemsOfSheet(id);
   assert.equal(again.answer, it.answer);
   assert.ok(F.printHtml({ title: 'D' }, [again], { key: true, sheet: false }).includes(`>${it.answer}<`));

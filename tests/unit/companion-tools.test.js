@@ -17,7 +17,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
@@ -82,8 +82,8 @@ const say = async (x, words, page = { type: 'teach' }) => { const r = await post
 const chatOf = async cookie => (await (await get('/api/companion/chat', cookie)).json()).chat;
 const lastBot = async cookie => (await chatOf(cookie)).turns.filter(t => t.role === 'oomba').at(-1);
 const tap = async (x, turnId, a, value = '') => post('/api/companion/tools/act', { turnId, act: a, value }, x.tc);
-const jobsOf = async u => await qa.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
-const boardsOf = async u => await qa.all("SELECT * FROM manip_boards WHERE owner_id=? AND kind='recent'", u.id);
+const jobsOf = async u => await q.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
+const boardsOf = async u => await q.all("SELECT * FROM manip_boards WHERE owner_id=? AND kind='recent'", u.id);
 const sheetsOf = async u => await F.listWorksheets(u);
 const deferred = () => { let resolve; const p = new Promise(r => { resolve = r; }); p.resolve = resolve; return p; };
 /** The done job card of the newest turn that has one of these jobs. */
@@ -288,7 +288,7 @@ test('the old endpoints are retired: plain 410 answers, nothing drafted; an old 
     const r = await post(p, b, x.tc);
     assert.equal(r.status, 410, p); assert.equal((await r.json()).code, 'moved');
   }
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', x.teacher.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', x.teacher.id)).n, 0);
   assert.equal((await get('/api/manipulatives/draft', x.tc)).status, 200, 'an old draft is still readable until it ends');
   // An old link to a worksheet with Oomba open still opens the worksheet.
   assert.equal((await get(`/figures/worksheets/${w.id}?ai=1`, x.tc)).status, 200);
@@ -297,8 +297,8 @@ test('the old endpoints are retired: plain 410 answers, nothing drafted; an old 
 test('no board or worksheet row exists until Make it: a free question, an old-style make with items, two makes in one answer', async () => {
   const x = await world(); aiCalls = []; drafts = [];
   const rows = async () => ({
-    boards: (await qa.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', x.teacher.id)).n,
-    sheets: (await qa.get('SELECT COUNT(*) n FROM question_sets WHERE owner_id=?', x.teacher.id)).n,
+    boards: (await q.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', x.teacher.id)).n,
+    sheets: (await q.get('SELECT COUNT(*) n FROM question_sets WHERE owner_id=?', x.teacher.id)).n,
     jobs: (await jobsOf(x.teacher)).length
   });
   const none = { boards: 0, sheets: 0, jobs: 0 };
@@ -363,5 +363,5 @@ test('My library (#749) lists what the chat makes; its Duplicate and Delete work
   assert.equal((await post(bItem.actions.delete.api, {}, x.tc)).status, 200);
   assert.equal((await post(`/api/figures/worksheets/${w.id}/delete`, {}, x.tc)).status, 200);
   assert.equal(await CT.versionOf('board', b.id), 0); assert.equal(await CT.versionOf('sheet', w.id), 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM chat_item_versions WHERE item_id IN (?, ?)', b.id, w.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM chat_item_versions WHERE item_id IN (?, ?)', b.id, w.id)).n, 0);
 });

@@ -6,7 +6,7 @@
 // Privacy: students are only "[student N]" placeholders (or everyone), Needs a look's students only its "Student A"
 // placeholders (homeroom-look.js forAi). The AI is told counts and what was asked, never a name, never a student's work,
 // their supports as they are now, why they are on Needs a look or who is absent; names are on the card only (view()).
-import { qa } from '../../db.js';
+import { q } from '../../db.js';
 import * as S from '../schools.js';
 import * as L from '../lessons.js';
 import * as G from '../games.js';
@@ -136,12 +136,12 @@ async function handoutIn(ctx, c, ref) {
 /** The class lessons a handout is (a lesson's versions handed out together), each with who it is for now. */
 async function partsOf(c, clId) {
   const h = await HO.handoutOf(c, clId); if (!h) return [];
-  const ids = h.batch ? (await qa.all('SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_id=? AND h.batch=?', c.id, h.batch)).map(x => x.id) : [h.class_lesson_id];
+  const ids = h.batch ? (await q.all('SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_id=? AND h.batch=?', c.id, h.batch)).map(x => x.id) : [h.class_lesson_id];
   return await Promise.all(
     ids.map(async id => { const cl = await L.getClassLesson(id); return { clId: id, lessonId: cl.lesson_id, students: await L.studentsOfLesson(id) }; })
   );
 }
-const openNow = async id => !!(await qa.get('SELECT 1 FROM class_lessons WHERE id=? AND removed_at IS NULL', String(id || '')));
+const openNow = async id => !!(await q.get('SELECT 1 FROM class_lessons WHERE id=? AND removed_at IS NULL', String(id || '')));
 
 // ---------------------------------------------------------------- Needs a look (NL.mark)
 /** "Student A" -> its place in the list (homeroom-look.js placeholder, the other way round), or -1. */
@@ -162,7 +162,7 @@ async function needsItem(u, ctx, c, p) {
   return { item: items[i] };
 }
 /** What homeroom_look holds for a student now (to put back with Undo). */
-const lookRows = async (classId, sid) => await qa.all('SELECT rule, key, state, day FROM homeroom_look WHERE class_id=? AND user_id=?', classId, sid);
+const lookRows = async (classId, sid) => await q.all('SELECT rule, key, state, day FROM homeroom_look WHERE class_id=? AND user_id=?', classId, sid);
 const todayOf = async c => new Date(AT.localDay(await AT.zoneFor(c), Date.now())).toISOString().slice(0, 10);
 async function putBackLook(u, c, sid, rows) {
   await NL.mark(u, c, { studentId: sid, state: '' });
@@ -333,7 +333,7 @@ export default [
         const g = await officialGame(u, ctx, p.game); if (!g.g) return g;
         data = { classId: w.c.id, gameId: g.g.id, title: G.localizeGame(g.g, ctx.lang || 'en').title, to: tg.to, ...(due ? { due } : {}) };
       }
-      const tried = await VC.dryRunAsync(async () => await giveOut(u, await S.getClass(w.c.id), data));
+      const tried = await VC.dryRun(async () => await giveOut(u, await S.getClass(w.c.id), data));
       if (!tried || !tried.ok) return no(HAND_WHY[tried && tried.code] || 'It could not be handed out.');
       const who = tg.to.kind === 'all' ? 'every desk' : tg.to.kind === 'group' ? 'a group' : clean(ctx, p.to, 20);
       return { data, ai: `Hand out "${clean(ctx, data.title)}" to ${who} in ${clean(ctx, w.c.name)}${due ? `, due ${due}` : ''}.` };

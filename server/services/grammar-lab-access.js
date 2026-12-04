@@ -8,7 +8,7 @@
 //     only that (reachOf: the units, topics and proofread rooms of their open assignments), never the whole course.
 // Grammar Lab sits under /courses/grammar-lab, so the COURSES gate in app.js lets it through for whoever this allows.
 import { config } from '../config.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import * as L from './lessons.js';
 
 /** Is the Grammar Lab flag on? */
@@ -30,7 +30,7 @@ const NONE = Object.freeze({ all: false, units: new Set(), topics: new Set(), ro
 /** The open Grammar Lab assignments of this student, from allowed teachers: [{ cl (the class lesson), items }]. */
 export async function assignmentsOf(u) {
   if (!u || u.is_guest || !grammarLabOn()) return [];
-  const rows = await qa.all(`SELECT cl.id, s.items, u.role trole, u.username tname FROM class_members m
+  const rows = await q.all(`SELECT cl.id, s.items, u.role trole, u.username tname FROM class_members m
       JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL
       JOIN class_lessons cl ON cl.class_id=c.id AND cl.removed_at IS NULL
       JOIN lessons l ON l.id=cl.lesson_id AND l.kind='grammar'

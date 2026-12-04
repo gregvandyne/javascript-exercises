@@ -18,8 +18,7 @@ const { createApp } = await import('../../server/app.js');
 const games = await import('../../server/services/games.js');
 const turns = await import('../../server/builder/turns.js');
 const {
-  q,
-  qa
+  q
 } = await import('../../server/db.js');
 const { canvasTag, canvasVersion, activityData, withActivityData } = await import('../../server/services/canvaskit.js');
 const { figTag } = await import('../../server/services/figlibs.js');
@@ -45,7 +44,7 @@ function client() {
   };
   return c;
 }
-async function signup(name) { const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text); c.user = await qa.get('SELECT * FROM users WHERE username=?', name); return c; }
+async function signup(name) { const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text); c.user = await q.get('SELECT * FROM users WHERE username=?', name); return c; }
 
 const DATA = {
   config: { lang: 'en', support: 'guided', supports: ['count', 'guided', 'own'], count: 3, fresh: false, board: false, purpose: ['screen', 'worksheet'] },
@@ -98,7 +97,7 @@ test('activity-data: only the data block changes, problems are cleaned by the ki
 // ---------------------------------------------------------------- the route
 test('save: a new version labelled with the change, no Builder turn, only the data block rewritten; the owner only', async () => {
   const { g, ver } = await activityGame(owner);
-  const before = (await qa.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', g.id)).n;
+  const before = (await q.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', g.id)).n;
   const r = await owner(`/api/studio/${g.id}/activity`, { method: 'POST', body: body(ver.id, move3up(DATA), [{ k: 'moved', n: 3, up: true }]) });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.joined, false);
@@ -106,7 +105,7 @@ test('save: a new version labelled with the change, no Builder turn, only the da
   assert.equal(v.number, ver.number + 1); assert.equal(v.notes, 'Activity panel: problem 3 moved up');
   assert.equal(activityData(v.html).data.problems[1].tool, 'fractions.compare');
   assert.equal(v.safety_status, 'pass');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', g.id)).n, before, 'no AI turn');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', g.id)).n, before, 'no AI turn');
   assert.equal((await games.getGame(g.id)).current_version_id, v.id);
   assert.equal(r.json.state.activity.base, v.id, 'the panel carries on from the new version');
   const s = await stranger(`/api/studio/${g.id}/activity`, { method: 'POST', body: body(v.id, DATA) });
@@ -126,7 +125,7 @@ test('saves within a minute by the same person join one version; after that, a n
   const c = await owner(`/api/studio/${g.id}/activity`, { method: 'POST', body: body(a.json.version.id, d3, [{ k: 'count', n: 3 }]) });
   assert.equal(c.json.joined, false); assert.notEqual(c.json.version.id, a.json.version.id);
   // a live version is never rewritten
-  await qa.run("UPDATE games SET status='published', published_version_id=? WHERE id=?", c.json.version.id, g.id);
+  await q.run("UPDATE games SET status='published', published_version_id=? WHERE id=?", c.json.version.id, g.id);
   const e = await owner(`/api/studio/${g.id}/activity`, { method: 'POST', body: body(c.json.version.id, DATA, [{ k: 'list' }]) });
   assert.equal(e.json.joined, false, 'the live version stays as it is');
 });
@@ -183,7 +182,7 @@ test('INIT.teach: the maker\'s preview has it, "As a student" and a student play
   assert.equal(mine.status, 200); assert.equal(initOf(mine.text).teach, true, 'the maker');
   const asStudent = await owner(previewUrl(ver, g, owner.user.id, 'en', true));
   assert.equal(initOf(asStudent.text).teach, undefined, '"As a student"'); assert.equal(initOf(asStudent.text).printKey, undefined, 'no answer key either');
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", ver.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", ver.id, g.id);
   const kid = await signup('PanelStudent');
   const play = await kid(`/frame/${signToken({ v: ver.id, g: g.id, u: kid.user.id })}`);
   assert.equal(play.status, 200, play.text.slice(0, 200));

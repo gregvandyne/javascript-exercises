@@ -19,7 +19,7 @@
 // default) is kept in the snapshot (hints: true). A hint needs the key, which never reaches the student's page, so the
 // server answers it (hintFor): the sentence with a mistake the student has not fixed yet, and its kind. Each hint is
 // counted here (step_progress.hints, at most HINTS_MAX) and the teacher sees the plain count per student, never a ranking.
-import { audit, txa } from '../db.js';
+import { audit, tx } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as FS from './figures-steps.js';
@@ -82,7 +82,7 @@ export async function assignSet(
   const snap = snapshotOf(s.items, { hints: hints === true });
   const title = (s.title || s.items[0].t || tEn('proof.assign.untitled')).slice(0, 100);
   const grade = Number.isInteger(s.items[0].g) ? (s.items[0].g === 0 ? 'K' : String(s.items[0].g)) : '';
-  try { return await txa(async () => {
+  try { return await tx(async () => {
     const made = await L.createLesson(u, c.school_id, { title, kind: PROOF_KIND, subject: '', grade });
     if (!made.ok) throw Object.assign(new Error('lesson'), { r: made });
     const step = await L.addProofStep(u, made.lesson.id, { title, setId: s.id, items: snap, showAnswers });

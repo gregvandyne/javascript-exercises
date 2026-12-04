@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -56,7 +56,7 @@ test('migration 0078 is there once and its tables exist (stage 2 adds 0079, test
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.includes('0078_class_dashboards'));
   assert.equal(names.filter(n => n.startsWith('0078')).length, 1);
-  for (const tb of ['dash_layouts', 'dash_class', 'dash_students', 'dash_links', 'dash_pushes', 'dash_push_hidden', 'dash_pictures']) assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
+  for (const tb of ['dash_layouts', 'dash_class', 'dash_students', 'dash_links', 'dash_pushes', 'dash_push_hidden', 'dash_pictures']) assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
 });
 
 test('the registry: every type has a renderer, labels in English, and layouts are rebuilt from the schema', () => {
@@ -243,9 +243,9 @@ test('approved links, pushes and the tray: today only, hide and bring back, ende
   // A game: only one the class's students can open.
   const g = await games.createGame(w.T.id, { title: 'Fraction Face-off' });
   const v = await games.addVersion(g.id, '<title>F</title><canvas></canvas>');
-  await qa.run("UPDATE games SET status='published', visibility='private', published_version_id=? WHERE id=?", v.id || v, g.id);
+  await q.run("UPDATE games SET status='published', visibility='private', published_version_id=? WHERE id=?", v.id || v, g.id);
   assert.equal((await T(`/api/dash/${w.A.id}/pushes`, { method: 'POST', body: { kind: 'game', ref: g.id } })).status, 400, 'a private game');
-  await qa.run("UPDATE games SET visibility='public' WHERE id=?", g.id);
+  await q.run("UPDATE games SET visibility='public' WHERE id=?", g.id);
   const p2 = (await T(`/api/dash/${w.A.id}/pushes`, { method: 'POST', body: { kind: 'game', ref: g.id } })).json.push;
   // A lesson: only one open in this class.
   const lesson = (await L.createLesson(w.T, w.oak.id, { title: 'Comparing fractions' })).lesson;
@@ -279,7 +279,7 @@ test('approved links, pushes and the tray: today only, hide and bring back, ende
   assert.deepEqual((await A1(`/api/dash/${w.A.id}/live`)).json.pushes.map(p => p.id), [p3]);
   assert.equal((await A1(`/class/${w.A.id}/dashboard/link/${link.id}`)).status, 404);
   // A new day: yesterday's pushes are gone from the tray.
-  await qa.run("UPDATE dash_pushes SET day='2000-01-01' WHERE class_id=?", w.A.id);
+  await q.run("UPDATE dash_pushes SET day='2000-01-01' WHERE class_id=?", w.A.id);
   assert.deepEqual((await A1(`/api/dash/${w.A.id}/live`)).json.pushes, []);
   // Students can't push or end.
   assert.equal((await A1(`/api/dash/${w.A.id}/pushes/${p3}/end`, { method: 'POST', body: {} })).status, 404);
@@ -295,7 +295,7 @@ test('Eyes up: on for every student screen, ends when the teacher ends it or by 
   await T(`/api/dash/${w.A.id}/eyes`, { method: 'POST', body: { on: false } });
   assert.equal((await as(w.a1)(`/api/dash/${w.A.id}/live`)).json.eyes, null);
   await T(`/api/dash/${w.A.id}/eyes`, { method: 'POST', body: { on: true } });
-  await qa.run('UPDATE dash_class SET eyes_until=? WHERE class_id=?', Date.now() - 1, w.A.id);
+  await q.run('UPDATE dash_class SET eyes_until=? WHERE class_id=?', Date.now() - 1, w.A.id);
   assert.equal((await as(w.a1)(`/api/dash/${w.A.id}/live`)).json.eyes, null, 'ends by itself');
 });
 
@@ -355,8 +355,8 @@ test('safety: no prices or plan names on student screens, no chat or text box to
   assert.doesNotMatch(src, /\/api\/chat|\/api\/friends|friend_code/);
   // Everything teachers and students did here made no friendships or messages.
   const people = [w.T.id, w.a1.id, w.a2.id], marks = people.map(() => '?').join(',');
-  assert.equal((await qa.get(`SELECT COUNT(*) n FROM friends WHERE user_id IN (${marks}) AND friend_id IN (${marks})`, ...people, ...people)).n, 0);
-  assert.equal((await qa.get(`SELECT COUNT(*) n FROM chat_messages WHERE from_id IN (${marks}) AND to_id IN (${marks})`, ...people, ...people)).n, 0);
+  assert.equal((await q.get(`SELECT COUNT(*) n FROM friends WHERE user_id IN (${marks}) AND friend_id IN (${marks})`, ...people, ...people)).n, 0);
+  assert.equal((await q.get(`SELECT COUNT(*) n FROM chat_messages WHERE from_id IN (${marks}) AND to_id IN (${marks})`, ...people, ...people)).n, 0);
   assert.equal((await getUser(w.T.id)).friend_code, null, 'the teacher still has no friend code');
   // The registry offers students nothing that sends text to others: their types are clock, their own goal, and (stage
   // 2) a timer (which is also a stopwatch), dice and a random number that run in their own browser.
@@ -371,7 +371,7 @@ test('account deletion forgets a person\'s screens and pictures', async () => {
   const pic = await D.savePicture(w.a1, w.A, jpeg());
   await D.saveStudent(w.a1, w.A, { bg: { kind: 'pic', id: pic.id } });
   await D.forgetUser(w.a1.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_students WHERE user_id=?', w.a1.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_students WHERE user_id=?', w.a1.id)).n, 0);
   assert.equal(await D.getPicture(pic.id), null);
   assert.equal(fs.existsSync(onDisk(D.picKey(pic.id))), false);
 });

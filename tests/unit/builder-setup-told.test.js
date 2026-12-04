@@ -19,7 +19,7 @@ config.builderFullForAll = false; config.anthropicKey = 'test-key-not-real';
 const { createApp } = await import('../../server/app.js');
 const S = await import('../../server/services/schools.js');
 const auth = await import('../../server/auth.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const runner = await import('../../server/builder/runner.js');
 const agent = await import('../../server/builder/agent.js');
 const plan = await import('../../server/builder/plan.js');
@@ -55,7 +55,7 @@ const c = client2();
 assert.equal((await c('/api/auth/signup', { method: 'POST', body: { username: 'ToldTeacher', password: 'secret12' } })).status, 200);
 const me = await auth.getUserByName('ToldTeacher');
 const school = (await S.createSchool(me, { name: 'Told School' })).school;
-await qa.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, me.id, 'teacher', now());
+await q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, me.id, 'teacher', now());
 const cls = (await S.createClass(me, school.id, { name: '5A', grade: '5', teacherId: me.id })).class;
 await S.addToClass(me, cls.id, (await S.createSchoolAccount(me, school.id, { rosterName: 'Zelda Quimby' })).user.id);
 

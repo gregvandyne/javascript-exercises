@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { call, publish, official, teacher, teacher2, mia, leo, zed, kid, boss, cls, cls2, auth, q, RL, S, qa } from './_live.js';
+import { call, publish, official, teacher, teacher2, mia, leo, zed, kid, boss, cls, cls2, auth, RL, S, q } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import * as FS from '../../server/services/flash-share.js';
 
@@ -33,7 +33,7 @@ const share = (u, set, classId, on = true) => call(`${base}/flash-share/${set}`,
 const hide = (u, set, classId, hidden = true) => call(`${base}/flash-share/${set}/hide`, { method: 'POST', user: u, body: { classId, hidden } });
 const ids = r => (r.json.sets || []).map(x => x.id);
 const newSet = async (u = mia, items = ITEMS) => (await G.save(GAME.id, u.id, items, null, 'flashcards', { max: G.FLASH.ownSets })).id;
-test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM flash_shares'); });
+test.beforeEach(async () => { RL._reset(); await q.run('DELETE FROM flash_shares'); });
 
 test('the switch: a student in a class gets their classes; a child, a guest and a teacher get no switch; off by default', async () => {
   const fi = await init(mia);
@@ -120,7 +120,7 @@ test('leaving the class takes the share away for that class; coming back does no
   assert.deepEqual(ids(await list(leo)), [id]);
   await S.removeFromClass(teacher, cls.id, mia.id);
   try {
-    assert.equal((await qa.get('SELECT COUNT(*) n FROM flash_shares WHERE owner_id=?', mia.id)).n, 0);
+    assert.equal((await q.get('SELECT COUNT(*) n FROM flash_shares WHERE owner_id=?', mia.id)).n, 0);
     assert.deepEqual(ids(await list(leo)), []); assert.deepEqual(ids(await list(teacher)), []);
     assert.equal((await init(leo, `?chapter=${id}&lock=1`)).set.missing, true);
     assert.equal((await init(mia)).flashShare, undefined, 'no class, no switch');
@@ -128,7 +128,7 @@ test('leaving the class takes the share away for that class; coming back does no
   } finally { await S.addToClass(teacher, cls.id, mia.id); }
   assert.deepEqual(ids(await list(leo)), [], 'back in the class: still not shared');
   // the read path checks membership too (a row left behind by anything else is never shown)
-  await qa.run('INSERT INTO flash_shares(set_id, class_id, owner_id, shared_at) VALUES (?,?,?,?)', id, cls.id, zed.id, Date.now());
+  await q.run('INSERT INTO flash_shares(set_id, class_id, owner_id, shared_at) VALUES (?,?,?,?)', id, cls.id, zed.id, Date.now());
   assert.deepEqual(ids(await list(leo)), [], 'a row whose owner is not the set\'s owner and not in the class');
 });
 
@@ -137,7 +137,7 @@ test('deleting the set takes the share away at once', async () => {
   assert.equal((await share(mia, id, cls.id)).status, 200);
   assert.equal((await call(`${base}/sets/${id}`, { method: 'DELETE', user: mia })).status, 200);
   assert.deepEqual(ids(await list(leo)), []);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM flash_shares WHERE set_id=?', id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM flash_shares WHERE set_id=?', id)).n, 0);
 });
 
 test('a teacher hides a shared set from the class: it stays the student\'s; the student sees it was hidden; shown again', async () => {
@@ -164,21 +164,21 @@ test('a teacher hides a shared set from the class: it stays the student\'s; the 
 test('safety: sharing runs the text filter again, leaves pictures and links off, and nothing names the student to the AI', async () => {
   // a set saved before a filter change (written straight into the table): sharing checks it again
   const bad = await newSet();
-  await qa.run('UPDATE game_sets SET items=? WHERE id=?', JSON.stringify([{ t: 'Mine', c: [['shit', 'a bad word', ''], ['ok', 'fine', '']], a: 't' }]), bad);
+  await q.run('UPDATE game_sets SET items=? WHERE id=?', JSON.stringify([{ t: 'Mine', c: [['shit', 'a bad word', ''], ['ok', 'fine', '']], a: 't' }]), bad);
   const r = await share(mia, bad, cls.id);
   assert.equal(r.status, 400); assert.equal(r.json.code, 'bad');
   const link = await newSet();
-  await qa.run('UPDATE game_sets SET items=? WHERE id=?', JSON.stringify([{ t: 'Mine', c: [['site', 'go to www.example.com', ''], ['ok', 'fine', '']], a: 't' }]), link);
+  await q.run('UPDATE game_sets SET items=? WHERE id=?', JSON.stringify([{ t: 'Mine', c: [['site', 'go to www.example.com', ''], ['ok', 'fine', '']], a: 't' }]), link);
   assert.equal((await share(mia, link, cls.id)).status, 400, 'no links');
   // pictures: a student has none; even a ref in the table is left off what others see
   const pic = await newSet();
-  await qa.run('UPDATE game_sets SET items=? WHERE id=?', JSON.stringify([{ t: 'Pets', c: [['cat', 'a pet', 'img:Abc123def456ghi7'], ['dog', 'a pet', '🐶', 'img:Abc123def456ghi8']], a: 't' }]), pic);
+  await q.run('UPDATE game_sets SET items=? WHERE id=?', JSON.stringify([{ t: 'Pets', c: [['cat', 'a pet', 'img:Abc123def456ghi7'], ['dog', 'a pet', '🐶', 'img:Abc123def456ghi8']], a: 't' }]), pic);
   assert.equal((await share(mia, pic, cls.id)).status, 200);
   const seen = (await list(leo)).json.sets.find(x => x.id === pic);
   assert.deepEqual(seen.items[0].c, [['cat', 'a pet', ''], ['dog', 'a pet', '']], 'an old emoji is dropped too: cards are words');
   assert.doesNotMatch(JSON.stringify((await init(leo, `?chapter=${pic}&lock=1`)).set), /img:/);
   // a set that stops passing the filter later is not shown
-  await qa.run('UPDATE game_sets SET items=? WHERE id=?', JSON.stringify([{ t: 'Pets', c: [['shit', 'a pet', ''], ['dog', 'a pet', '']], a: 't' }]), pic);
+  await q.run('UPDATE game_sets SET items=? WHERE id=?', JSON.stringify([{ t: 'Pets', c: [['shit', 'a pet', ''], ['dog', 'a pet', '']], a: 't' }]), pic);
   assert.deepEqual(ids(await list(leo)), []);
   // the copy a classmate saves carries no name: the title is the set's own
   assert.equal(FS.sharedItems(ITEMS)[0].t, 'Volcano words');

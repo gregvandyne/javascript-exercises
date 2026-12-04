@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { q, qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const C = await import('../../server/services/courses.js');
 
@@ -135,7 +135,7 @@ test('the intro page renders the stages: dim Spark, the team with its sprites an
 
 test('a beat page renders the handoff: the outgoing character, the flown piece, the progress row', async () => {
   C.useDeckDir('seed-lessons/cs-quest/course');
-  const admin = await qa.get("SELECT * FROM users WHERE role='admin' LIMIT 1");
+  const admin = await q.get("SELECT * FROM users WHERE role='admin' LIMIT 1");
   const page = await get('/courses/cs-quest/1b-3.3', admin);
   assert.equal(page.status, 200);
   assert.match(page.text, /data-scene="handoff" data-lit="2"/, 'the 3.3 beat: two pieces lit after it');
@@ -183,7 +183,7 @@ test('the Pro-only 3.4 step assigns Fair Data and completes only through the win
   const kid = await auth.createUser({ username: `fairkid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
   await C.setBand(kid, course, '2');
   const { now } = await import('../../server/db.js');
-  for (const s of list.slice(0, list.indexOf(step))) await qa.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cs-quest', s.key, '2', now(), now(), now(), now());
+  for (const s of list.slice(0, list.indexOf(step))) await q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cs-quest', s.key, '2', now(), now(), now(), now());
   assert.ok((await C.stateOf(kid, course, '2-3.4')).open, '3.4 opens after 3.3');
   assert.equal((await C.stateOf(kid, course, '2-4.1')).open, false, '4.1 waits for 3.4');
   const right = Object.fromEntries(step.check.map(id => [id, C.item(id).answer]));

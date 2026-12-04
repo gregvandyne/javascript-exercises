@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { startSession, getUser } = await import('../../server/auth.js');
 const { createUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -35,8 +35,8 @@ test.after(() => server.close());
 async function session(u, { device = null, at = null } = {}) {
   let cookie = '';
   const sid = await startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, u.id);
-  if (device) await qa.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
-  if (at) await qa.run('UPDATE sessions SET created_at=? WHERE id=?', at, sid);
+  if (device) await q.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
+  if (at) await q.run('UPDATE sessions SET created_at=? WHERE id=?', at, sid);
   return { cookie, sid };
 }
 async function call(p, { body, cookie = '' } = {}) {
@@ -61,7 +61,7 @@ const teacher = (await session(rivera)).cookie, aide = (await session(kim)).cook
 const C = `/api/homeroom/${cls.id}`, DK = `/api/desk/${cls.id}`;
 const deskState = s => call(`${DK}/state`, { cookie: s.cookie });
 const board = (ids, extra = '') => call(`${C}/pulse?hv=&w=${ids.map(u => u.id).join(',')}${extra}`, { cookie: teacher });
-const pad = async u => await qa.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, u.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
+const pad = async u => await q.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, u.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
 const PIC = 'data:image/webp;base64,' + 'A'.repeat(2000);
 const snap = s => call(`${DK}/snap`, { cookie: s.cookie, body: { img: PIC, w: 240, h: 150, cur: [0.5, 0.5], on: '' } });
 for (const u of [ava, ben, cleo, dev]) await pad(u);
@@ -74,7 +74,7 @@ test('in the room: the class sign-in today, or marked Here; everyone else shows 
   const devHome = await session(dev);
   for (const s of [avaRoom, benHome, devHome]) assert.equal((await deskState(s)).status, 200);
   // (a student's sign-in lasts 10 hours at most, so the site itself ends that one; the watch check refuses it anyway)
-  await qa.run('UPDATE sessions SET expires_at=? WHERE id=?', now() + 3600e3, cleoOld.sid);
+  await q.run('UPDATE sessions SET expires_at=? WHERE id=?', now() + 3600e3, cleoOld.sid);
   assert.equal(await HW.noteDesk(cls, cleo.id, cleoOld.sid), false);
   assert.ok((await AT.mark(rivera, cls, dev.id, 'present')).ok, 'the teacher marks Dev Here in the room');
   assert.equal(await HW.seeOf(cls, ava.id), 'room');
@@ -104,7 +104,7 @@ test('in the room: the class sign-in today, or marked Here; everyone else shows 
   assert.equal(await HW.seeOf(cls, ava.id), 'none');
   assert.equal((await snap(avaRoom)).json.code, 'notWatched');
   assert.ok(!((await board([ava])).json.pads || {})[ava.id]);
-  await qa.run('DELETE FROM sessions WHERE id=?', avaPhone.sid);
+  await q.run('DELETE FROM sessions WHERE id=?', avaPhone.sid);
   await H.setLive(rivera, cls, 'end');
 });
 

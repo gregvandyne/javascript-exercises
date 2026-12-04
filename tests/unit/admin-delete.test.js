@@ -13,7 +13,7 @@ process.env.GOOGLE_OIDC_BASE = fake.url;
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { uid, db, qa } = await import('../../server/db.js');
+const { uid, db, q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/family.js');
@@ -49,19 +49,19 @@ async function school(name, domains = []) {
   const student = (await S.createSchoolAccount(teacher, s.id, { rosterName: 'Kid One' })).user;
   await S.addToClass(teacher, c.id, student.id);
   const ownKid = await createUser({ username: uname('Own'), password: 'own-pass-123' });
-  await qa.run('INSERT INTO join_requests(id, class_id, user_id, created_at) VALUES (?,?,?,?)', uid(), c.id, ownKid.id, t0);
+  await q.run('INSERT INTO join_requests(id, class_id, user_id, created_at) VALUES (?,?,?,?)', uid(), c.id, ownKid.id, t0);
   const lessonId = uid(), clId = uid();
-  await qa.run('INSERT INTO lessons(id, school_id, owner_id, title, created_at, updated_at) VALUES (?,?,?,?,?,?)', lessonId, s.id, teacher.id, 'Fractions', t0, t0);
-  await qa.run("INSERT INTO lesson_steps(id, lesson_id, position, kind, title, created_at) VALUES (?,?,0,'read','Step',?)", uid(), lessonId, t0);
-  await qa.run('INSERT INTO class_lessons(id, class_id, lesson_id, position, assigned_by, assigned_at) VALUES (?,?,?,0,?,?)', clId, c.id, lessonId, teacher.id, t0);
-  await qa.run('INSERT INTO step_progress(class_lesson_id, step_id, user_id, started_at, updated_at) VALUES (?,?,?,?,?)', clId, 's1', student.id, t0, t0);
-  await qa.run("INSERT INTO google_invites(id, school_id, class_id, email, created_at, expires_at) VALUES (?,?,?,'kid@x.test',?,?)", uid(), s.id, c.id, t0, t0 + 86400e3);
-  await qa.run("INSERT INTO dash_layouts(id, class_id, owner_id, name, created_at, updated_at) VALUES (?,?,?,'Main',?,?)", uid(), c.id, teacher.id, t0, t0);
-  await qa.run("INSERT INTO dash_class(class_id, pins) VALUES (?, '[]')", c.id);
+  await q.run('INSERT INTO lessons(id, school_id, owner_id, title, created_at, updated_at) VALUES (?,?,?,?,?,?)', lessonId, s.id, teacher.id, 'Fractions', t0, t0);
+  await q.run("INSERT INTO lesson_steps(id, lesson_id, position, kind, title, created_at) VALUES (?,?,0,'read','Step',?)", uid(), lessonId, t0);
+  await q.run('INSERT INTO class_lessons(id, class_id, lesson_id, position, assigned_by, assigned_at) VALUES (?,?,?,0,?,?)', clId, c.id, lessonId, teacher.id, t0);
+  await q.run('INSERT INTO step_progress(class_lesson_id, step_id, user_id, started_at, updated_at) VALUES (?,?,?,?,?)', clId, 's1', student.id, t0, t0);
+  await q.run("INSERT INTO google_invites(id, school_id, class_id, email, created_at, expires_at) VALUES (?,?,?,'kid@x.test',?,?)", uid(), s.id, c.id, t0, t0 + 86400e3);
+  await q.run("INSERT INTO dash_layouts(id, class_id, owner_id, name, created_at, updated_at) VALUES (?,?,?,'Main',?,?)", uid(), c.id, teacher.id, t0, t0);
+  await q.run("INSERT INTO dash_class(class_id, pins) VALUES (?, '[]')", c.id);
   if (domains.length) await S.updateSchool({ id: admin.id }, s.id, { settings: { googleDomains: domains } });
   return { s: await S.getSchool(s.id), admin, teacher, student, ownKid, c, lessonId, clId };
 }
-const sub = async (kind, id, over = {}) => await qa.run(`INSERT INTO billing_subscriptions(stripe_subscription_id, stripe_customer_id, owner_kind, owner_id, plan, status,
+const sub = async (kind, id, over = {}) => await q.run(`INSERT INTO billing_subscriptions(stripe_subscription_id, stripe_customer_id, owner_kind, owner_id, plan, status,
   livemode, created_at, updated_at, cancel_at_period_end) VALUES (?,?,?,?,?,?,?,?,?,?)`, over.id || `sub_${uid()}`, 'cus_x', kind, id, over.plan || 'school',
   over.status || 'active', over.livemode ?? 0, t0, t0, over.cancel ? 1 : 0);
 
@@ -94,7 +94,7 @@ test('deleting a school frees its Google domain for another school; members surv
   assert.equal(r.status, 200, r.text); assert.equal(r.json.redirect, '/admin/schools?deleted=1');
   // Gone: the school, its class and everything hanging off it.
   assert.equal(await S.getSchool(test1.s.id), null); assert.equal(await S.getClass(test1.c.id), null);
-  const left = async (tbl, col, id) => (await qa.get(`SELECT COUNT(*) n FROM ${tbl} WHERE ${col}=?`, id)).n;
+  const left = async (tbl, col, id) => (await q.get(`SELECT COUNT(*) n FROM ${tbl} WHERE ${col}=?`, id)).n;
   for (const [tbl, col, id] of [['school_members', 'school_id', test1.s.id], ['class_members', 'class_id', test1.c.id], ['join_requests', 'class_id', test1.c.id],
     ['class_lessons', 'class_id', test1.c.id], ['step_progress', 'class_lesson_id', test1.clId], ['lessons', 'school_id', test1.s.id], ['lesson_steps', 'lesson_id', test1.lessonId],
     ['google_invites', 'school_id', test1.s.id], ['dash_layouts', 'class_id', test1.c.id], ['dash_class', 'class_id', test1.c.id]]) assert.equal(await left(tbl, col, id), 0, tbl);
@@ -107,7 +107,7 @@ test('deleting a school frees its Google domain for another school; members surv
   assert.equal(r.status, 200, r.text);
   assert.deepEqual(S.settingsOf(await S.getSchool(real.s.id)).googleDomains, ['nvusd.test']);
   // One audit entry, ids and counts only.
-  const a = await qa.all("SELECT * FROM audit_log WHERE action='school.delete' AND target=?", test1.s.id);
+  const a = await q.all("SELECT * FROM audit_log WHERE action='school.delete' AND target=?", test1.s.id);
   assert.equal(a.length, 1); assert.equal(a[0].actor_id, boss.id); assert.doesNotMatch(a[0].details, /Sister|nvusd/);
 });
 
@@ -119,10 +119,10 @@ test('a school with a paid subscription that will still charge is refused; an en
   r = await as(boss)(`/api/admin/schools/${x.s.id}/delete`, { method: 'POST', body: { confirm: 'Paying School' } });
   assert.equal(r.status, 409); assert.match(r.json.error, /sub_paying/); assert.ok(await S.getSchool(x.s.id));
   assert.equal((await SD.deleteSchool(boss, x.s.id)).code, 'billing');
-  await qa.run("UPDATE billing_subscriptions SET status='canceled' WHERE stripe_subscription_id='sub_paying'");
+  await q.run("UPDATE billing_subscriptions SET status='canceled' WHERE stripe_subscription_id='sub_paying'");
   r = await as(boss)(`/api/admin/schools/${x.s.id}/delete`, { method: 'POST', body: { confirm: 'Paying School' } });
   assert.equal(r.status, 200, r.text); assert.equal(await S.getSchool(x.s.id), null);
-  assert.ok(await qa.get("SELECT 1 FROM billing_subscriptions WHERE stripe_subscription_id='sub_paying'"), "Stripe's record of the ended subscription stays");
+  assert.ok(await q.get("SELECT 1 FROM billing_subscriptions WHERE stripe_subscription_id='sub_paying'"), "Stripe's record of the ended subscription stays");
 });
 
 test('nobody but the platform admin can see or use either delete (the admin area answers 404)', async () => {
@@ -157,11 +157,11 @@ test('deleting a teacher: memberships end first, schools they made stay (listed)
   assert.equal(r.status, 200, r.text);
   const u = await getUser(target.id);
   assert.equal(u.username, `deleted_${target.id}`); assert.equal(u.password_hash, null); assert.equal(u.banned, 1);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM school_members WHERE user_id=? AND status='active'", target.id)).n, 0);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM school_members WHERE user_id=? AND roster_name!=''", target.id)).n, 0, 'their real name is blanked');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM school_members WHERE user_id=? AND status='active'", target.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM school_members WHERE user_id=? AND roster_name!=''", target.id)).n, 0, 'their real name is blanked');
   assert.ok(await S.getSchool(x.s.id), 'the school they made is not deleted'); assert.ok(await S.getClass(x.c.id));
   assert.ok(await S.membership(other.s.id, other.teacher.id));
-  const a = await qa.all("SELECT * FROM audit_log WHERE action='user.delete' AND target=?", target.id);
+  const a = await q.all("SELECT * FROM audit_log WHERE action='user.delete' AND target=?", target.id);
   assert.equal(a.length, 1); assert.equal(JSON.parse(a[0].details).kind, 'admin'); assert.doesNotMatch(a[0].details, new RegExp(target.username));
 });
 
@@ -169,7 +169,7 @@ test('deleting a grown-up ends their family links (the child stays); refusals: s
   const g = await createUser({ username: uname('Mum'), password: 'mum-pass-123456', accountType: 'grownup' });
   const fam = (await F.ensureFamily(g)) || (await F.familyOfOwner(g.id));
   const child = await createUser({ username: uname('Kid'), password: 'kid-pass-123' });
-  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, t0, t0);
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, t0, t0);
   // Refusals.
   const other = await createUser({ username: uname('Boss'), password: 'boss-pass-12345', role: 'admin' });
   for (const [who, code, status] of [[boss, 'self', 403], [other, 'platformAdmin', 403], [child, 'notAdult', 403]]) {
@@ -183,18 +183,18 @@ test('deleting a grown-up ends their family links (the child stays); refusals: s
   await sub('family', fam.id, { id: 'sub_family', plan: 'family' });
   r = await as(boss)(`/api/admin/users/${g.id}/delete`, { method: 'POST', body: { confirm: g.username } });
   assert.equal(r.status, 409); assert.ok((await getUser(g.id)).password_hash);
-  await qa.run("UPDATE billing_subscriptions SET cancel_at_period_end=1 WHERE stripe_subscription_id='sub_family'");
+  await q.run("UPDATE billing_subscriptions SET cancel_at_period_end=1 WHERE stripe_subscription_id='sub_family'");
   // Now it goes.
   r = await as(boss)(`/admin/users/${g.id}/delete`);
   assert.match(r.text, /links to 1 child end/);
   r = await as(boss)(`/api/admin/users/${g.id}/delete`, { method: 'POST', body: { confirm: g.username.toUpperCase() } });
   assert.equal(r.status, 200, r.text);
   assert.equal((await getUser(g.id)).password_hash, null);
-  assert.ok((await qa.get('SELECT unlinked_at FROM family_children WHERE family_id=? AND child_id=?', fam.id, child.id)).unlinked_at, 'the link ended');
+  assert.ok((await q.get('SELECT unlinked_at FROM family_children WHERE family_id=? AND child_id=?', fam.id, child.id)).unlinked_at, 'the link ended');
   assert.ok((await getUser(child.id)).password_hash, 'the child account stays');
   // A teacher with a Teacher plan that will still charge is refused too.
   const tch = await createUser({ username: uname('Tch'), password: 'teach-pass-12345', signupAs: 'teacher' });
-  await qa.run("UPDATE users SET signup_as='teacher' WHERE id=?", tch.id);
+  await q.run("UPDATE users SET signup_as='teacher' WHERE id=?", tch.id);
   await sub('teacher', tch.id, { plan: 'teacher', status: 'trialing' });
   assert.equal((await AD.adminDeleteAccount(boss, tch.id)).code, 'billing');
 });

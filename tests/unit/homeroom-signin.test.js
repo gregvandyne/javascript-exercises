@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -52,7 +52,7 @@ const otherCls = (await S.createClass(boss, oak.id, { name: 'Room 5C', teacherId
 const PW = {};
 const kidIn = async (c, rosterName, display) => {
   const r = await S.createSchoolAccount(boss, oak.id, { rosterName }); await S.addToClass(boss, c.id, r.user.id);
-  await qa.run('UPDATE users SET display_name=? WHERE id=?', display, r.user.id); PW[r.user.id] = r.password; return await getUser(r.user.id);
+  await q.run('UPDATE users SET display_name=? WHERE id=?', display, r.user.id); PW[r.user.id] = r.password; return await getUser(r.user.id);
 };
 const ava = await kidIn(cls, 'Ava Stone', 'Ava S'), ben = await kidIn(cls, 'Ben Hill', 'Ben H'), cleo = await kidIn(cls, 'Cleo Park', 'Cleo P');
 const own = await createUser({ username: 'OwnKid42', password: 'ownpass99', displayName: 'Dana' });
@@ -73,7 +73,7 @@ test('the code: only the class\'s teachers open, extend and close it; live class
   assert.equal(s.open, true); assert.match(s.code, /^[A-HJ-NP-Z2-9]{6}$/); assert.match(s.url, new RegExp(`/hr#${s.code}$`)); assert.match(s.shown, /\/hr$/);
   assert.match(s.qr, /^<svg/); assert.ok(s.until - now() > 89 * 60e3 && s.until - now() <= 90 * 60e3);
   // Open again: the same code, kept open longer.
-  await qa.run('UPDATE homeroom_rooms SET signin_until=? WHERE class_id=?', now() + 60e3, cls.id);
+  await q.run('UPDATE homeroom_rooms SET signin_until=? WHERE class_id=?', now() + 60e3, cls.id);
   const again = (await signin(rivera, cls, 'open')).json.signin;
   assert.equal(again.code, s.code); assert.ok(again.until - now() > 89 * 60e3);
   // Students, another class's teacher, the platform admin's own students... nobody else.
@@ -91,7 +91,7 @@ test('the code: only the class\'s teachers open, extend and close it; live class
   assert.equal((await grid(s.code)).status, 400);
   // Expired.
   const c2 = await openCode(cls);
-  await qa.run('UPDATE homeroom_rooms SET signin_until=? WHERE class_id=?', now() - 1, cls.id);
+  await q.run('UPDATE homeroom_rooms SET signin_until=? WHERE class_id=?', now() - 1, cls.id);
   assert.equal(await SI.classForCode(c2), null); assert.equal((await grid(c2)).json.code, 'badCode');
   // Starting live class opens it (a new code); End class closes it.
   assert.equal((await live(rivera, cls, 'start')).status, 200);
@@ -151,9 +151,9 @@ test('a typed password: right gets a class-device session and the desk; wrong is
   assert.equal(ok.status, 200, ok.text); assert.equal(ok.json.redirect, `/class/${cls.id}/desk`); assert.ok(ok.cookie);
   const desk = await call(`/class/${cls.id}/desk`, { cookie: ok.cookie });
   assert.equal(desk.status, 200); assert.match(desk.text, /data-hd="switch"/, 'Not you? Switch on a shared device');
-  const sid = await qa.get("SELECT id FROM sessions WHERE user_id=? AND class_device IS NOT NULL", ava.id);
+  const sid = await q.get("SELECT id FROM sessions WHERE user_id=? AND class_device IS NOT NULL", ava.id);
   assert.ok(sid, 'marked as a class-device session');
-  const row = await qa.get('SELECT * FROM sessions WHERE id=?', sid.id);
+  const row = await q.get('SELECT * FROM sessions WHERE id=?', sid.id);
   assert.ok(row.expires_at <= (await SI.signinOf(cls.id)).until + SI.GRACE_MS + 5, 'ends with the sign-in window plus the grace');
   // A normal sign-in: no Switch, not marked.
   assert.doesNotMatch((await as(ava)(`/class/${cls.id}/desk`)).text, /data-hd="switch"/);
@@ -185,9 +185,9 @@ test('picture passwords: set by the teacher, right pictures sign in, wrong ones 
   const card = await as(rivera)(set.json.redirect);
   assert.equal(card.status, 200); assert.match(card.text, /Cleo Park/); assert.match(card.text, /Your button: Cleo P/);
   assert.equal((await as(other)(set.json.redirect)).status, 404, 'cards only for the teacher who made them');
-  const row = await qa.get('SELECT * FROM homeroom_signins WHERE class_id=? AND user_id=?', cls.id, cleo.id);
+  const row = await q.get('SELECT * FROM homeroom_signins WHERE class_id=? AND user_id=?', cls.id, cleo.id);
   assert.match(row.pic_hash, /^\$2[aby]\$/, 'stored as a bcrypt hash');
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM audit_log WHERE action='homeroom.picture_reset' AND target=?", cls.id)).n, 1, 'the reset is in the audit log');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM audit_log WHERE action='homeroom.picture_reset' AND target=?", cls.id)).n, 1, 'the reset is in the audit log');
   // The pictures (known here only from the card's page: in order).
   const pics = [...card.text.matchAll(/hs-cardpicname">([^<]+)</g)].map(m => m[1].toLowerCase());
   assert.equal(pics.length, 3);
@@ -200,8 +200,8 @@ test('picture passwords: set by the teacher, right pictures sign in, wrong ones 
   const w = await tryPics(wrong);
   assert.equal(w.status, 429); assert.equal(w.json.code, 'wait'); assert.ok(w.json.wait >= 59 && w.json.wait <= 60);
   assert.equal((await tryPics(pics)).json.code, 'wait', 'even the right pictures wait');
-  for (let i = SI.PIC_SOFT; i < SI.PIC_HARD; i++) { await qa.run('UPDATE homeroom_signins SET locked_until=NULL WHERE user_id=?', cleo.id); await tryPics(wrong); }
-  await qa.run('UPDATE homeroom_signins SET locked_until=NULL WHERE user_id=?', cleo.id);
+  for (let i = SI.PIC_SOFT; i < SI.PIC_HARD; i++) { await q.run('UPDATE homeroom_signins SET locked_until=NULL WHERE user_id=?', cleo.id); await tryPics(wrong); }
+  await q.run('UPDATE homeroom_signins SET locked_until=NULL WHERE user_id=?', cleo.id);
   const locked = await tryPics(pics);
   assert.equal(locked.status, 423); assert.equal(locked.json.code, 'locked');
   assert.match((await as(rivera)(`/class/${cls.id}/hub/signin`)).text, /Locked after too many tries/);
@@ -209,7 +209,7 @@ test('picture passwords: set by the teacher, right pictures sign in, wrong ones 
   assert.equal((await tryPics(['bear'])).status, 400, 'not three pictures');
   const good = await tryPics(pics);
   assert.equal(good.status, 200, good.text); assert.equal(good.json.redirect, `/class/${cls.id}/desk`); assert.ok(good.cookie);
-  assert.equal((await qa.get('SELECT fails FROM homeroom_signins WHERE user_id=?', cleo.id)).fails, 0, 'a right try forgets the wrong ones');
+  assert.equal((await q.get('SELECT fails FROM homeroom_signins WHERE user_id=?', cleo.id)).fails, 0, 'a right try forgets the wrong ones');
   // A new picture password: the old pictures stop working and its class-device sign-in ends.
   const again = await as(rivera)(`/api/homeroom/${cls.id}/signin/students/${cleo.id}/picture`, { body: {} });
   assert.equal(again.status, 200);
@@ -265,7 +265,7 @@ test('class-device sessions: End class signs them out (normal sign-ins stay); No
   // The window's end: a class-device session ends with it (plus the grace).
   const code3 = await openCode(cls);
   const dev3 = (await call('/api/hr/signin', { body: { code: code3, k: await keyFor(code3, 'Ava S'), password: PW[ava.id] } })).cookie;
-  await qa.run('UPDATE sessions SET expires_at=? WHERE class_device=?', now() - 1, cls.id);
+  await q.run('UPDATE sessions SET expires_at=? WHERE class_device=?', now() - 1, cls.id);
   assert.equal((await call(`/class/${cls.id}/desk`, { cookie: dev3 })).location, '/hr?ended=1');
   await signin(rivera, cls, 'close');
 });
@@ -302,13 +302,13 @@ test('the projector shows the code and its QR while open; a desk never gets the 
 test('leaving the class, deleting the account, merging and deleting the school take the sign-in rows', async () => {
   const gone = await kidIn(cls, 'Gus Gone', 'Gus G'), left = await kidIn(cls, 'Lee Left', 'Lee L');
   for (const u of [gone, left]) await SI.setMode(rivera, cls, u.id, 'picture');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_signins WHERE user_id IN (?,?)', gone.id, left.id)).n, 2);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_signins WHERE user_id IN (?,?)', gone.id, left.id)).n, 2);
   const code = await openCode(cls);
   const dev = (await call('/api/hr/signin', { body: { code, k: await keyFor(code, 'Ava S'), password: PW[ava.id] } })).cookie;
   await S.removeFromClass(boss, cls.id, left.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_signins WHERE user_id=?', left.id)).n, 0, 'left the class');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_signins WHERE user_id=?', left.id)).n, 0, 'left the class');
   assert.equal((await deleteAccount(gone.id, boss, { by: 'admin', leaveSchools: true })).ok, true);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_signins WHERE user_id=?', gone.id)).n, 0, 'account deleted');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_signins WHERE user_id=?', gone.id)).n, 0, 'account deleted');
   const SD = await import('../../server/services/school-delete.js');
   assert.ok(SD.BY_CLASS.includes('homeroom_signins'), 'goes with the class and the school');
   // The class going (archived and deleted the way the school deletes its classes) ends its shared devices.
@@ -316,5 +316,5 @@ test('leaving the class, deleting the account, merging and deleting the school t
   // (signed out: a reload of the shared device's desk goes to the class sign-in, audit 7c; with the class row itself
   // gone it is the site's 404)
   assert.equal((await call(`/class/${cls.id}/desk`, { cookie: dev })).location, '/hr?ended=1');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_signins WHERE class_id=?', cls.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_signins WHERE class_id=?', cls.id)).n, 0);
 });

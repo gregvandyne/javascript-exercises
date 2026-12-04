@@ -47,14 +47,14 @@ function nextSchoolDay(h, m) {
 async function seedClass() {
   const { config } = await import('../server/config.js');
   config.anthropicKey = '';
-  const { q, qa } = await import('../server/db.js');
+  const { q } = await import('../server/db.js');
   const { createUser, getUser } = await import('../server/auth.js');
   const S = await import('../server/services/schools.js');
   const games = await import('../server/services/games.js');
   const boss = await createUser({ username: 'VideoBoss', password: 'video-secret-1', role: 'admin' });
   const school = (await S.createSchool(boss, { name: 'Maple Grove Demo School' })).school;
   const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Haberle', role: 'teacher' })).user.id);
-  await qa.run("UPDATE users SET display_name='Ms. Haberle', avatar='🍎', color='#ec4899' WHERE id=?", T.id);
+  await q.run("UPDATE users SET display_name='Ms. Haberle', avatar='🍎', color='#ec4899' WHERE id=?", T.id);
   const C = (await S.createClass(T, school.id, { name: "Ms. Haberle's Class", grade: '4' })).class;
   // Oomba names only: a dashboard never shows a student's real name (the roster names here are placeholders).
   const NAMES = ['CosmicPanda21', 'SwiftOtter34', 'BrightFox57', 'CozyKoala18', 'ShinyNewt62', 'MightyMaple45', 'ZippyLynx12', 'SunnyHeron73',
@@ -65,13 +65,13 @@ async function seedClass() {
   const kids = await Promise.all(NAMES.map(async (n, i) => {
     const u = (await S.createSchoolAccount(T, school.id, { rosterName: `Student ${i + 1}`, grade: '4' })).user;
     await S.addToClass(T, C.id, u.id);
-    await qa.run('UPDATE users SET username=?, display_name=?, avatar=?, color=? WHERE id=?', n, n, AVATARS[i], COLORS[i % COLORS.length], u.id);
+    await q.run('UPDATE users SET username=?, display_name=?, avatar=?, color=? WHERE id=?', n, n, AVATARS[i], COLORS[i % COLORS.length], u.id);
     return await getUser(u.id);
   }));
   // A game to send to the class (public and published, so every student can open it).
   const g = await games.createGame(T.id, { title: 'Fraction Factory', icon: '🍕' });
   const v = await games.addVersion(g.id, '<title>Fraction Factory</title><canvas></canvas>');
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id || v, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id || v, g.id);
   return { T, C, kids, game: g };
 }
 
@@ -343,8 +343,8 @@ async function main() {
     }
     function widget(type) { return F.locator(`.dash-w[data-id^="${type}"]`).first(); }
     async function openCheck() {
-      const { q, qa } = await import('../server/db.js');
-      return ((await qa.get("SELECT id FROM dash_checks WHERE class_id=? ORDER BY created_at DESC LIMIT 1", C.id)) || {}).id || null;
+      const { q } = await import('../server/db.js');
+      return ((await q.get("SELECT id FROM dash_checks WHERE class_id=? ORDER BY created_at DESC LIMIT 1", C.id)) || {}).id || null;
     }
     await ctx.close();
     // The lesson's quick check is over before the phone scene (else it sits on top of the student's screen).

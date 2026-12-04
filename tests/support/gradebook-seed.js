@@ -2,7 +2,7 @@
 // class of six with roster names, lessons with a quiz, a rubric-scored question and a live-hosted game step, a due date
 // in the past with work on time, late and missing, and saved live games. Prints { classId, students, ... } as JSON.
 // Test data only: every password here is a throwaway for a database that is deleted after the run.
-import { uid, qa } from '../../server/db.js';
+import { uid, q } from '../../server/db.js';
 import { createUser } from '../../server/auth.js';
 import * as S from '../../server/services/schools.js';
 import * as L from '../../server/services/lessons.js';
@@ -23,7 +23,7 @@ const other = await createUser({ username: 'GbOtherTeacher', password: PW, displ
 await S.addMember(admin, school.id, other.id, 'teacher', { rosterName: 'Chidi Okafor' });
 const cls = (await S.createClass(teacher, school.id, { name: 'Room 12', grade: '4' })).class;
 const student = await createUser({ username: 'GbStudent', password: PW, displayName: 'GbStudent', avatar: '🐙', color: '#e0457b' });
-await qa.run('UPDATE users SET managed_school=? WHERE id=?', school.id, student.id);
+await q.run('UPDATE users SET managed_school=? WHERE id=?', school.id, student.id);
 await S.addMember(teacher, school.id, student.id, 'student', { rosterName: 'Priya Natarajan-Whitfield', grade: '4' });
 await S.addToClass(teacher, cls.id, student.id);
 const kids = [student, ...(await Promise.all(
@@ -32,7 +32,7 @@ const kids = [student, ...(await Promise.all(
 
 const g = await games.createGame(admin.id, { title: 'Fraction Quest' });
 const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: admin.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
 
 const levels = [{ label: 'Beginning', points: 1 }, { label: 'Developing', points: 2 }, { label: 'Secure', points: 3 }, { label: 'Excellent', points: 4 }];
 const rubric = (await R.createRubric(teacher, school.id, { title: 'Explain your thinking', levels, criteria: [{ name: 'Ideas' }, { name: 'Reasons' }, { name: 'Words' }] })).rubric;
@@ -54,7 +54,7 @@ await L.addStep(teacher, later.id, { kind: 'text', body: 'Tenths.' });
 await L.assign(teacher, cls.id, later.id, { opensAt: '2999-01-01' });
 
 const doQuiz = async (u, clId, step, picks) => await forEachAsync(picks, async (c, i) => await P.quizAnswer(u, clId, step.id, i, c));
-const when = async (clId, stepIds, userId, t) => { for (const sid of stepIds) await qa.run('UPDATE step_progress SET done_at=?, updated_at=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', t, t, clId, sid, userId); };
+const when = async (clId, stepIds, userId, t) => { for (const sid of stepIds) await q.run('UPDATE step_progress SET done_at=?, updated_at=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', t, t, clId, sid, userId); };
 const lateFrom = L.lateFrom(await L.getClassLesson(cl.id));
 const all = [read.id, quiz.id, ask.id, play.id];
 const [priya, ava, noah, mia, leo] = kids;
@@ -76,11 +76,11 @@ for (const [u, picks] of [[priya, [0, 0, 0, 0]], [ava, [0, 1, 1, 0]], [mia, [0, 
 
 async function liveRun(title, daysAgo, scores, link = false, mode = 'battle') {
   const id = uid(12), ended = Date.now() - daysAgo * DAY;
-  await qa.run(`INSERT INTO live_runs(id, host_id, class_id, class_lesson_id, step_id, audience, mode, title, started_at, ended_at, players, guests, items, scored_by)
+  await q.run(`INSERT INTO live_runs(id, host_id, class_id, class_lesson_id, step_id, audience, mode, title, started_at, ended_at, players, guests, items, scored_by)
     VALUES (?,?,?,?,?,'class',?,?,?,?,?,0,'[]','server')`, id, teacher.id, cls.id, link ? cl.id : null, link ? play.id : null, mode, title, ended - 600e3, ended, scores.length);
   await forEachAsync(
     scores,
-    async ([u, marks], i) => await qa.run('INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,0,0,?)', id, u.id,
+    async ([u, marks], i) => await q.run('INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,0,0,?)', id, u.id,
       [...marks].filter(c => c === '1').length * 100, i + 1, [...marks].filter(c => c === '1').length, [...marks].filter(c => c !== '-').length, marks)
   );
   return id;

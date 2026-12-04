@@ -6,7 +6,7 @@
 // changes who can play it. Assigning a game to a class is a one-game assignment underneath (a lesson of kind 'game'
 // with one game step, assigned with services/lessons.js), so students' scores, due dates, the gradebook and Google
 // Classroom all work as they did for lessons.
-import { uid, now, audit, qa, txa } from '../db.js';
+import { uid, now, audit, q, tx } from '../db.js';
 import * as S from './schools.js';
 import * as games from './games.js';
 import { unlisted } from './game-focus.js';
@@ -20,7 +20,7 @@ export const MAX_FOLDERS = 100;
 export const MAX_IN_FOLDER = 200;
 const clean = name => String(name || '').replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
-export const getFolder = async id => (id ? await qa.get('SELECT * FROM game_folders WHERE id=?', String(id)) : null) || null;
+export const getFolder = async id => (id ? await q.get('SELECT * FROM game_folders WHERE id=?', String(id)) : null) || null;
 const owns = (u, f) => !!u && !!f && f.owner_id === u.id;
 // ---------------------------------------------------------------- what a folder (a collection) can hold
 // docs/decisions.md "One My library (29 Nov)": a collection holds any kind of thing its owner made (services/my-library.js
@@ -48,35 +48,35 @@ export function refOf(key) {
 /** A folder item's key as the page sends it back: the bare id for a game, else "kind:id". */
 export const keyOf = (kind, id) => (kind === 'game' ? id : `${kind}:${id}`);
 /** Forget an item that was deleted, in every folder that held it (the services that delete things call this). */
-export const forgetItem = async (kind, id) => await qa.run('DELETE FROM game_folder_items WHERE kind=? AND game_id=?', kind, String(id || ''));
+export const forgetItem = async (kind, id) => await q.run('DELETE FROM game_folder_items WHERE kind=? AND game_id=?', kind, String(id || ''));
 
 /** A person's folders, in order, each with how many items it holds (`games`, the name it always had; deleted games and
  *  items that are gone are not counted). */
-export const foldersOf = async userId => (userId ? await qa.all(`SELECT f.*, (SELECT COUNT(*) FROM game_folder_items i
+export const foldersOf = async userId => (userId ? await q.all(`SELECT f.*, (SELECT COUNT(*) FROM game_folder_items i
   WHERE i.folder_id=f.id AND ${ITEM_EXISTS}) games FROM game_folders f WHERE f.owner_id=? ORDER BY f.position, f.created_at`, userId) : []);
 /** The folders of this person that hold this game (ids), or this item (kind given). */
-export const foldersWith = async (userId, gameId, kind = 'game') => new Set((await qa.all('SELECT i.folder_id FROM game_folder_items i JOIN game_folders f ON f.id=i.folder_id WHERE f.owner_id=? AND i.kind=? AND i.game_id=?', userId, kind, gameId)).map(r => r.folder_id));
+export const foldersWith = async (userId, gameId, kind = 'game') => new Set((await q.all('SELECT i.folder_id FROM game_folder_items i JOIN game_folders f ON f.id=i.folder_id WHERE f.owner_id=? AND i.kind=? AND i.game_id=?', userId, kind, gameId)).map(r => r.folder_id));
 
 export async function createFolder(u, name) {
   if (!u) return fail('notFound');
   const n = clean(name); if (!n) return fail('folderName');
   if ((await foldersOf(u.id)).length >= MAX_FOLDERS) return fail('tooManyFolders');
   const id = uid(12), t = now();
-  const pos = ((await qa.get('SELECT COALESCE(MAX(position),-1) m FROM game_folders WHERE owner_id=?', u.id)).m) + 1;
-  await qa.run('INSERT INTO game_folders(id, owner_id, name, position, created_at, updated_at) VALUES (?,?,?,?,?,?)', id, u.id, n, pos, t, t);
+  const pos = ((await q.get('SELECT COALESCE(MAX(position),-1) m FROM game_folders WHERE owner_id=?', u.id)).m) + 1;
+  await q.run('INSERT INTO game_folders(id, owner_id, name, position, created_at, updated_at) VALUES (?,?,?,?,?,?)', id, u.id, n, pos, t, t);
   await audit(u.id, 'gameFolder.create', id);
   return ok({ folder: await getFolder(id) });
 }
 export async function renameFolder(u, id, name) {
   const f = await getFolder(id); if (!owns(u, f)) return fail('notFound');
   const n = clean(name); if (!n) return fail('folderName');
-  await qa.run('UPDATE game_folders SET name=?, updated_at=? WHERE id=?', n, now(), f.id);
+  await q.run('UPDATE game_folders SET name=?, updated_at=? WHERE id=?', n, now(), f.id);
   return ok({ folder: await getFolder(f.id) });
 }
 /** Deletes the folder only: its games stay where they are (in My games, on Oomba, in other folders). */
 export async function deleteFolder(u, id) {
   const f = await getFolder(id); if (!owns(u, f)) return fail('notFound');
-  await txa(async () => { await qa.run('DELETE FROM game_folder_items WHERE folder_id=?', f.id); await qa.run('DELETE FROM game_folders WHERE id=?', f.id); });
+  await tx(async () => { await q.run('DELETE FROM game_folder_items WHERE folder_id=?', f.id); await q.run('DELETE FROM game_folders WHERE id=?', f.id); });
   await audit(u.id, 'gameFolder.delete', f.id);
   return ok();
 }
@@ -85,9 +85,9 @@ export async function moveFolder(u, id, dir) {
   const list = await foldersOf(u.id), i = list.findIndex(x => x.id === f.id), j = i + (dir < 0 ? -1 : 1);
   if (j < 0 || j >= list.length) return ok();
   [list[i], list[j]] = [list[j], list[i]];
-  await txa(async () => await forEachAsync(
+  await tx(async () => await forEachAsync(
     list,
-    async (x, k) => await qa.run('UPDATE game_folders SET position=? WHERE id=?', k, x.id)
+    async (x, k) => await q.run('UPDATE game_folders SET position=? WHERE id=?', k, x.id)
   ));
   return ok();
 }
@@ -99,9 +99,9 @@ export async function orderFolders(u, ids) {
   const list = await foldersOf(u.id), byId = new Map(list.map(x => [x.id, x]));
   const given = [...new Set(ids.map(String))].filter(id => byId.has(id));
   const order = [...given, ...list.map(x => x.id).filter(id => !given.includes(id))];
-  await txa(async () => await forEachAsync(
+  await tx(async () => await forEachAsync(
     order,
-    async (id, k) => await qa.run('UPDATE game_folders SET position=? WHERE id=?', k, id)
+    async (id, k) => await q.run('UPDATE game_folders SET position=? WHERE id=?', k, id)
   ));
   return ok();
 }
@@ -109,12 +109,12 @@ export async function orderFolders(u, ids) {
  *  anything else); the same rules. */
 export async function orderGames(u, folderId, ids) {
   const f = await getFolder(folderId); if (!owns(u, f) || !Array.isArray(ids)) return fail('notFound');
-  const have = (await qa.all('SELECT kind, game_id FROM game_folder_items WHERE folder_id=? ORDER BY position, added_at', f.id)).map(r => keyOf(r.kind, r.game_id));
+  const have = (await q.all('SELECT kind, game_id FROM game_folder_items WHERE folder_id=? ORDER BY position, added_at', f.id)).map(r => keyOf(r.kind, r.game_id));
   const set = new Set(have), given = [...new Set(ids.map(String))].filter(id => set.has(id));
   const order = [...given, ...have.filter(id => !given.includes(id))];
-  await txa(async () => await forEachAsync(
+  await tx(async () => await forEachAsync(
     order,
-    async (key, k) => { const r = refOf(key); await qa.run('UPDATE game_folder_items SET position=? WHERE folder_id=? AND kind=? AND game_id=?', k, f.id, r.kind, r.id); }
+    async (key, k) => { const r = refOf(key); await q.run('UPDATE game_folder_items SET position=? WHERE folder_id=? AND kind=? AND game_id=?', k, f.id, r.kind, r.id); }
   ));
   return ok({ folder: f });
 }
@@ -128,9 +128,9 @@ export const canSee = async (u, f) => owns(u, f) || (!!u && !!f && !!f.school_id
 export async function shareFolder(u, id, schoolId) {
   const f = await getFolder(id); if (!owns(u, f)) return fail('notFound');
   const sid = String(schoolId || '');
-  if (!sid) { await qa.run('UPDATE game_folders SET school_id=NULL, shared_at=NULL WHERE id=?', f.id); await audit(u.id, 'gameFolder.unshare', f.id); return ok({ folder: await getFolder(f.id) }); }
+  if (!sid) { await q.run('UPDATE game_folders SET school_id=NULL, shared_at=NULL WHERE id=?', f.id); await audit(u.id, 'gameFolder.unshare', f.id); return ok({ folder: await getFolder(f.id) }); }
   if (!(await staffSchools(u)).some(s => s.id === sid)) return fail('notFound');
-  await qa.run('UPDATE game_folders SET school_id=?, shared_at=? WHERE id=?', sid, now(), f.id);
+  await q.run('UPDATE game_folders SET school_id=?, shared_at=? WHERE id=?', sid, now(), f.id);
   await audit(u.id, 'gameFolder.share', f.id, { school: sid });
   return ok({ folder: await getFolder(f.id) });
 }
@@ -138,7 +138,7 @@ export async function shareFolder(u, id, schoolId) {
  *  many of the games this person can open. */
 export async function sharedWith(u) {
   const ids = (await staffSchools(u)).map(s => s.id); if (!ids.length) return [];
-  const rows = await qa.all(`SELECT f.*, s.name school_name, COALESCE(NULLIF(m.roster_name,''), us.display_name, us.username) owner_name FROM game_folders f
+  const rows = await q.all(`SELECT f.*, s.name school_name, COALESCE(NULLIF(m.roster_name,''), us.display_name, us.username) owner_name FROM game_folders f
     JOIN schools s ON s.id=f.school_id JOIN users us ON us.id=f.owner_id LEFT JOIN school_members m ON m.school_id=f.school_id AND m.user_id=f.owner_id
     WHERE f.school_id IN (${ids.map(() => '?').join(',')}) AND f.owner_id!=? AND f.shared_at IS NOT NULL ORDER BY f.shared_at DESC LIMIT 200`, ...ids, u.id);
   return await Promise.all(rows.map(async f => ({
@@ -164,17 +164,17 @@ const saveable = async (u, g) => !!g && g.status !== 'deleted' && (await games.c
 export async function addGame(u, folderId, gameId) {
   const f = await getFolder(folderId); if (!owns(u, f)) return fail('notFound');
   const g = await games.getGame(String(gameId || '')); if (!(await saveable(u, g))) return fail('pickGame');
-  if (await qa.get("SELECT 1 FROM game_folder_items WHERE folder_id=? AND kind='game' AND game_id=?", f.id, g.id)) return ok({ already: true, folder: f, game: g });
-  const n = (await qa.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', f.id)).n;
+  if (await q.get("SELECT 1 FROM game_folder_items WHERE folder_id=? AND kind='game' AND game_id=?", f.id, g.id)) return ok({ already: true, folder: f, game: g });
+  const n = (await q.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', f.id)).n;
   if (n >= MAX_IN_FOLDER) return fail('folderFull');
-  const p = ((await qa.get('SELECT COALESCE(MAX(position), -1) m FROM game_folder_items WHERE folder_id=?', f.id)).m) + 1;
-  await qa.run("INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,'game',?,?,?)", f.id, g.id, Math.max(n, p), now());
-  await qa.run('UPDATE game_folders SET updated_at=? WHERE id=?', now(), f.id);
+  const p = ((await q.get('SELECT COALESCE(MAX(position), -1) m FROM game_folder_items WHERE folder_id=?', f.id)).m) + 1;
+  await q.run("INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,'game',?,?,?)", f.id, g.id, Math.max(n, p), now());
+  await q.run('UPDATE game_folders SET updated_at=? WHERE id=?', now(), f.id);
   return ok({ folder: f, game: g });
 }
 export async function removeGame(u, folderId, gameId) {
   const f = await getFolder(folderId); if (!owns(u, f)) return fail('notFound');
-  await qa.run("DELETE FROM game_folder_items WHERE folder_id=? AND kind='game' AND game_id=?", f.id, String(gameId || ''));
+  await q.run("DELETE FROM game_folder_items WHERE folder_id=? AND kind='game' AND game_id=?", f.id, String(gameId || ''));
   return ok({ folder: f });
 }
 /** The games in a folder (its owner's, or one shared with them), in the order they were added, that this person can open.
@@ -183,7 +183,7 @@ export async function removeGame(u, folderId, gameId) {
 export async function gamesIn(u, folderId) {
   const f = await getFolder(folderId); if (!(await canSee(u, f))) return [];
   return await filterAsync(
-    await qa.all(`SELECT g.* FROM game_folder_items i JOIN games g ON g.id=i.game_id WHERE i.folder_id=? AND i.kind='game' AND g.status!='deleted' ORDER BY i.position, i.added_at`, f.id),
+    await q.all(`SELECT g.* FROM game_folder_items i JOIN games g ON g.id=i.game_id WHERE i.folder_id=? AND i.kind='game' AND g.status!='deleted' ORDER BY i.position, i.added_at`, f.id),
     async g => (await games.canView(u, g)) && !(await unlisted(u, g))
   );
 }
@@ -195,20 +195,20 @@ export async function gamesIn(u, folderId) {
 export async function canOpenItem(u, kind, id) {
   if (!u || !ITEM_KINDS.includes(kind) || kind === 'game') return false;
   const sid = String(id || '');
-  if (kind === 'activity') return !!(await qa.get('SELECT 1 FROM game_sets WHERE id=? AND owner_id=?', sid, u.id));
-  if (kind === 'board') return !!(await qa.get('SELECT 1 FROM manip_boards WHERE id=? AND owner_id=?', sid, u.id));
-  if (kind === 'worksheet') return !!(await qa.get("SELECT 1 FROM question_sets WHERE id=? AND owner_id=? AND purpose IN ('worksheet','test')", sid, u.id));
-  if (kind === 'book') return !!(await qa.get('SELECT 1 FROM made_books WHERE id=? AND owner_id=?', sid, u.id));
-  const r = kind === 'plan' ? await qa.get("SELECT owner_id, school_id, shared FROM lessons WHERE id=? AND kind='lesson' AND archived_at IS NULL", sid)
-    : kind === 'quiz' ? await qa.get('SELECT owner_id, school_id, shared FROM live_sets WHERE id=? AND archived_at IS NULL', sid)
-      : await qa.get('SELECT owner_id, school_id, shared FROM rubrics WHERE id=?', sid);
+  if (kind === 'activity') return !!(await q.get('SELECT 1 FROM game_sets WHERE id=? AND owner_id=?', sid, u.id));
+  if (kind === 'board') return !!(await q.get('SELECT 1 FROM manip_boards WHERE id=? AND owner_id=?', sid, u.id));
+  if (kind === 'worksheet') return !!(await q.get("SELECT 1 FROM question_sets WHERE id=? AND owner_id=? AND purpose IN ('worksheet','test')", sid, u.id));
+  if (kind === 'book') return !!(await q.get('SELECT 1 FROM made_books WHERE id=? AND owner_id=?', sid, u.id));
+  const r = kind === 'plan' ? await q.get("SELECT owner_id, school_id, shared FROM lessons WHERE id=? AND kind='lesson' AND archived_at IS NULL", sid)
+    : kind === 'quiz' ? await q.get('SELECT owner_id, school_id, shared FROM live_sets WHERE id=? AND archived_at IS NULL', sid)
+      : await q.get('SELECT owner_id, school_id, shared FROM rubrics WHERE id=?', sid);
   return !!r && (r.owner_id === u.id || (!!r.shared && !!r.school_id && (await staffSchools(u)).some(s => s.id === r.school_id)));
 }
 /** The items in a folder that are not games, in its order, that this person can open: [{ kind, id, position }]. */
 export async function othersIn(u, folderId) {
   const f = await getFolder(folderId); if (!(await canSee(u, f))) return [];
   return await filterAsync(
-    await qa.all(`SELECT i.kind, i.game_id id, i.position FROM game_folder_items i WHERE i.folder_id=? AND i.kind!='game' AND ${ITEM_EXISTS} ORDER BY i.position, i.added_at`, f.id),
+    await q.all(`SELECT i.kind, i.game_id id, i.position FROM game_folder_items i WHERE i.folder_id=? AND i.kind!='game' AND ${ITEM_EXISTS} ORDER BY i.position, i.added_at`, f.id),
     async r => await canOpenItem(u, r.kind, r.id)
   );
 }
@@ -216,7 +216,7 @@ export async function othersIn(u, folderId) {
 export async function itemsIn(u, folderId) {
   const f = await getFolder(folderId); if (!(await canSee(u, f))) return [];
   const gameIds = new Set((await gamesIn(u, f.id)).map(g => g.id)), others = new Set((await othersIn(u, f.id)).map(r => `${r.kind}:${r.id}`));
-  return (await qa.all('SELECT kind, game_id id FROM game_folder_items WHERE folder_id=? ORDER BY position, added_at', f.id))
+  return (await q.all('SELECT kind, game_id id FROM game_folder_items WHERE folder_id=? ORDER BY position, added_at', f.id))
     .filter(r => (r.kind === 'game' ? gameIds.has(r.id) : others.has(`${r.kind}:${r.id}`)));
 }
 /** Put one of one's things (any kind; a game goes through addGame) in one of one's folders, at the end. */
@@ -225,18 +225,18 @@ export async function addItem(u, folderId, kind, id) {
   const f = await getFolder(folderId); if (!owns(u, f)) return fail('notFound');
   if (!(await canOpenItem(u, kind, id))) return fail('pickGame');
   const sid = String(id);
-  if (await qa.get('SELECT 1 FROM game_folder_items WHERE folder_id=? AND kind=? AND game_id=?', f.id, kind, sid)) return ok({ already: true, folder: f });
-  if ((await qa.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', f.id)).n >= MAX_IN_FOLDER) return fail('folderFull');
-  const p = ((await qa.get('SELECT COALESCE(MAX(position), -1) m FROM game_folder_items WHERE folder_id=?', f.id)).m) + 1;
-  await qa.run('INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,?,?,?,?)', f.id, kind, sid, p, now());
-  await qa.run('UPDATE game_folders SET updated_at=? WHERE id=?', now(), f.id);
+  if (await q.get('SELECT 1 FROM game_folder_items WHERE folder_id=? AND kind=? AND game_id=?', f.id, kind, sid)) return ok({ already: true, folder: f });
+  if ((await q.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', f.id)).n >= MAX_IN_FOLDER) return fail('folderFull');
+  const p = ((await q.get('SELECT COALESCE(MAX(position), -1) m FROM game_folder_items WHERE folder_id=?', f.id)).m) + 1;
+  await q.run('INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,?,?,?,?)', f.id, kind, sid, p, now());
+  await q.run('UPDATE game_folders SET updated_at=? WHERE id=?', now(), f.id);
   return ok({ folder: f });
 }
 /** Take an item out of one of one's folders (the item itself stays). */
 export async function removeItem(u, folderId, kind, id) {
   if (kind === 'game') return await removeGame(u, folderId, id);
   const f = await getFolder(folderId); if (!owns(u, f) || !ITEM_KINDS.includes(kind)) return fail('notFound');
-  await qa.run('DELETE FROM game_folder_items WHERE folder_id=? AND kind=? AND game_id=?', f.id, kind, String(id || ''));
+  await q.run('DELETE FROM game_folder_items WHERE folder_id=? AND kind=? AND game_id=?', f.id, kind, String(id || ''));
   return ok({ folder: f });
 }
 
@@ -263,7 +263,7 @@ export async function assignable(u, g, c) {
   return fail('publishFirst');
 }
 /** The open assignment of this game in this class, if there is one. */
-export const assignmentOf = async (classId, gameId, options = null) => (await qa.get(`SELECT cl.* FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id JOIN lesson_steps s ON s.lesson_id=l.id
+export const assignmentOf = async (classId, gameId, options = null) => (await q.get(`SELECT cl.* FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id JOIN lesson_steps s ON s.lesson_id=l.id
   WHERE cl.class_id=? AND cl.removed_at IS NULL AND l.kind='game' AND s.kind='game' AND s.game_id=?${options === null ? '' : ' AND s.options=?'} LIMIT 1`, classId, gameId, ...(options === null ? [] : [options]))) || null;
 /** Assign one game to a class (optionally due on a day): a 'game' lesson with the game as its one step. Assigning the same
  *  game to the same class again is refused (alreadyAssigned), so a class never has it twice. students: [] (the whole
@@ -295,7 +295,7 @@ export async function assignGame(
     { title, summary: String(summary || ''), body, dueAt, opensAt, students, ...(typeof restore === 'function' ? { restore } : {}) }) : null;
   if (back && !back.ok) return back;
   if (back) {
-    if (a.share) await S.setGameClasses(g.id, [...new Set([...(await qa.all('SELECT class_id FROM game_classes WHERE game_id=? AND removed_at IS NULL', g.id)).map(x => x.class_id), c.id])], u.id);
+    if (a.share) await S.setGameClasses(g.id, [...new Set([...(await q.all('SELECT class_id FROM game_classes WHERE game_id=? AND removed_at IS NULL', g.id)).map(x => x.class_id), c.id])], u.id);
     await audit(u.id, 'lesson.assignGame', back.classLesson.lesson_id, { game: g.slug || g.id, class: c.id, restored: true });
     return ok({ classLesson: back.classLesson, game: g, class: c, restored: true, workBack: back.workBack });
   }
@@ -305,7 +305,7 @@ export async function assignGame(
   if (!step.ok) { await L.deleteLesson(u, made.lesson.id); return step; }
   const r = await L.assign(u, c.id, made.lesson.id, { dueAt, opensAt, students });
   if (!r.ok) { await L.deleteLesson(u, made.lesson.id); return r; }
-  if (a.share) await S.setGameClasses(g.id, [...new Set([...(await qa.all('SELECT class_id FROM game_classes WHERE game_id=? AND removed_at IS NULL', g.id)).map(x => x.class_id), c.id])], u.id);
+  if (a.share) await S.setGameClasses(g.id, [...new Set([...(await q.all('SELECT class_id FROM game_classes WHERE game_id=? AND removed_at IS NULL', g.id)).map(x => x.class_id), c.id])], u.id);
   await audit(u.id, 'lesson.assignGame', made.lesson.id, { game: g.slug || g.id, class: c.id });
   return ok({ classLesson: r.classLesson, game: g, class: c });
 }

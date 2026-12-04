@@ -10,7 +10,7 @@ process.env.BRB_SNAPSHOTS = '1'; if (exe) process.env.BRB_CHROMIUM = exe;
 process.env.BRB_DATA_DIR = fs.mkdtempSync(os.tmpdir() + '/brb-shots-');
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const shots = await import('../../server/services/shots.js');
@@ -48,7 +48,7 @@ test('a Studio version gets a cover picture; strangers only ever see the live on
   assert.doesNotMatch(String(await coverArt(row)), /\/shots\//, 'not live yet');
   assert.match(String(await coverArt(row, '', { draft: true })), /\/shots\//);
   // live and public: everyone, cacheable
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
   row = await games.getGame(g.id);
   assert.match(String(await coverArt(row)), new RegExp(`/shots/${v.id}`));
   const r = await get(url); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.match(r.headers.get('cache-control'), /public/);
@@ -67,11 +67,11 @@ test('a Studio version gets a cover picture; strangers only ever see the live on
 test('the sweeper finds live versions without a picture; seed and failed versions are skipped', { skip }, async () => {
   const g = await games.createGame(owner.id, { title: 'Swept' });
   const v = await games.addVersion(g.id, '<title>x</title><p>hi</p>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
   const s = await games.createGame(owner.id, { title: 'Seedy', source: 'seed' });
   const sv = await games.addVersion(s.id, '<title>x</title>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", sv.id, s.id);
-  const rows = (await qa.all('SELECT id FROM game_versions WHERE shot_at=0')).map(r => r.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", sv.id, s.id);
+  const rows = (await q.all('SELECT id FROM game_versions WHERE shot_at=0')).map(r => r.id);
   assert.ok(rows.includes(v.id));
   assert.ok((await shots.sweep(50)) >= 1);
 });
@@ -119,7 +119,7 @@ test('screenshot worker down, busy or refusing the token: no try is used up (cov
   const saved = { url: config.snapshotUrl, token: config.shotsToken };
   const g = await games.createGame(owner.id, { title: 'Waits' });
   const v = await games.addVersion(g.id, '<title>w</title><p>hi</p>', { createdBy: owner.id, safetyStatus: 'pass' });
-  const tries = async () => (await qa.get('SELECT shot_tries FROM game_versions WHERE id=?', v.id)).shot_tries;
+  const tries = async () => (await q.get('SELECT shot_tries FROM game_versions WHERE id=?', v.id)).shot_tries;
   try {
     config.snapshotUrl = `http://127.0.0.1:${fake.address().port}`; config.shotsToken = 'not-the-workers';
     await assert.rejects(snapshot.runGame('<p>x</p>'), e => e.workerDown === true && /refused SHOTS_TOKEN \(401\)/.test(e.message));

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reset, call, publish, official, kid, teacher, auth, q, qa } from './_live.js';
+import { reset, call, publish, official, kid, teacher, auth, q } from './_live.js';
 import * as gameSets from '../../server/services/game-sets.js';
 import { deleteAccount } from '../../server/services/account-delete.js';
 import { createGuest } from '../../server/auth.js';
@@ -155,7 +155,7 @@ test('question sets: a teacher saves a set, its link opens it in the frame, and 
   assert.ok(await gameSets.get(SET_GAME.id, mine));
   assert.equal((await deleteAccount(owner.id, null, { by: 'self', parentMade: false })).ok, true);
   assert.equal(await gameSets.get(SET_GAME.id, mine), null);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id=?', owner.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id=?', owner.id)).n, 0);
   assert.ok(await gameSets.get(SET_GAME.id, id), "another teacher's set stays");
 });
 

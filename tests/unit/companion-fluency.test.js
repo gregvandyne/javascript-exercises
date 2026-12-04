@@ -16,7 +16,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const RF = await import('../../server/services/reading-fluency.js');
@@ -54,7 +54,7 @@ const maya = await kid('Maya Quill');
 await kid('Ziggy Pemberly');
 {
   const r = await AIDES.addStaff(teacher, await S.getClass(cls.id), aide.id);
-  if (!r.ok) await qa.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at, expires_at) VALUES ('flaide',?,?,'active',?,?,?,?)", cls.id, aide.id, teacher.id, Date.now(), Date.now(), Date.now() + 864e5);
+  if (!r.ok) await q.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at, expires_at) VALUES ('flaide',?,?,'active',?,?,?,?)", cls.id, aide.id, teacher.id, Date.now(), Date.now(), Date.now() + 864e5);
 }
 const tc = await cookieFor(teacher.id);
 config.manipulativesUsers = [...(config.manipulativesUsers || []), teacher.username.toLowerCase()];   // the chat (a tester)
@@ -122,7 +122,7 @@ test('the chat writes a passage at the level asked, measured from the text, save
   assert.equal(m.offText, undefined);
   assert.deepEqual(bot.verify, { ok: true, landed: 1, notLanded: [] });
   // the row: the teacher's own, source oomba, levels from the text (never the writer's "Z")
-  const row = await qa.get('SELECT * FROM reading_passages WHERE id=?', m.id);
+  const row = await q.get('SELECT * FROM reading_passages WHERE id=?', m.id);
   assert.equal(row.owner_id, teacher.id); assert.equal(row.source, 'oomba'); assert.equal(row.body, RF.tidyText(K_TEXT)); assert.equal(row.title, 'Naughty Pup');
   const lv = JSON.parse(row.levels);
   assert.deepEqual({ grade: lv.grade, fp: lv.fp, lexile: lv.lexile }, { grade: ST.levelsOf(K_TEXT).grade, fp: 'K', lexile: ST.levelsOf(K_TEXT).lexile });
@@ -147,18 +147,18 @@ test('names: a student\'s name never reaches the writer, the passage, its title 
   assert.equal(w.length, 2, 'the passage with a student\'s name was written again');
   const bot = await lastBot();
   assert.equal(bot.note.made.title, 'The Big Dinosaur Day');
-  const row = await qa.get('SELECT * FROM reading_passages WHERE id=?', bot.note.made.id);
+  const row = await q.get('SELECT * FROM reading_passages WHERE id=?', bot.note.made.id);
   assert.doesNotMatch(`${row.title} ${row.body}`, /Maya|Quill/);
   assert.doesNotMatch(JSON.stringify(lastResult(calls)), /Maya|Quill/);
   // a topic that is only "for" a name is no topic at all; a title with a student's name loses it
   assert.equal(FL.cleanTopic('for [student 2]', []), '');
   assert.equal(FL.cleanTopic('frogs for Maya Quill', [{ name: 'maya quill' }, { name: 'maya', part: true }]), 'frogs');
   // both tries name a student: nothing is saved
-  const before = (await qa.get("SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND source='oomba'", teacher.id)).n;
+  const before = (await q.get("SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND source='oomba'", teacher.id)).n;
   writer({ title: 'Ziggy', text: `Ziggy Pemberly ran. ${K_TEXT}` });
   const r = await FL.writePassage(teacher, { grade: '2' });
   assert.equal(r.ok, false);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND source='oomba'", teacher.id)).n, before);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND source='oomba'", teacher.id)).n, before);
 });
 
 test('the level is measured, not trusted: off by more than one level, written once more; still off, saved at its level and said so', async () => {
@@ -181,7 +181,7 @@ test('the level is measured, not trusted: off by more than one level, written on
   assert.equal(res.made, true); assert.equal(res.off, true); assert.equal(res.level, 'Z'); assert.match(res.note, /measured level/);
   const m = (await lastBot()).note.made;
   assert.match(m.offText, /You asked for K \(Guided Reading \(F&P\)\)\. The text measured Z, so it is saved at Z\./);
-  assert.equal(JSON.parse((await qa.get('SELECT levels FROM reading_passages WHERE id=?', m.id)).levels).fp, 'Z');
+  assert.equal(JSON.parse((await q.get('SELECT levels FROM reading_passages WHERE id=?', m.id)).levels).fp, 'Z');
   // a level on another scale, or a grade: the target on that scale
   assert.deepEqual(FL.targetOf({ level: '650L' }, 'fp'), { scale: 'lexile', level: '650L', grade: 3 });
   assert.deepEqual(FL.targetOf({ level: '28' }, 'fp'), { scale: 'dra', level: '28', grade: 2.8 });

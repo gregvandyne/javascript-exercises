@@ -16,7 +16,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
 const J = await import('../../server/services/oomba-jobs.js');
@@ -154,12 +154,12 @@ test('make a board and a worksheet in the chat, then open and assign them: phone
     const acts = await count(page, '.oc-act [data-act="actionDo"]');
     await done.locator('[data-act="mkAssign"]').click();
     await more(page, '.oc-act [data-act="actionDo"]', acts);
-    const before = (await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n;
+    const before = (await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n;
     await show(page, '.oc-act'); await fits(page, `${tag} assign`); await shot(page, `board-assign-${tag}`);
     await page.locator('.oc-act [data-act="actionDo"]').last().click();
     await page.waitForFunction(() => document.querySelectorAll('.oc-act [data-act="actionDo"]').length === 0 || [...document.querySelectorAll('.oc-act')].at(-1).classList.contains('done'), null, { timeout: 20000 }).catch(() => {});
-    await new Promise(async r => { const t0 = Date.now(); const tick = async () => ((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n > before || Date.now() - t0 > 15000 ? r() : setTimeout(tick, 50)); await tick(); });
-    assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n, before + 1, 'assigned to the class on Do it');
+    await new Promise(async r => { const t0 = Date.now(); const tick = async () => ((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n > before || Date.now() - t0 > 15000 ? r() : setTimeout(tick, 50)); await tick(); });
+    assert.equal((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n, before + 1, 'assigned to the class on Do it');
     // A worksheet: asked the grade, how many and the units.
     done = await makeOne(page, 'sheet', tag, { words: 'a worksheet on area of rectangles', picks: [['grade', '4'], ['count', '4'], ['units', 'cm']] });
     assert.equal(await done.locator('.mk-sq').count(), 3, 'the preview: its questions with figures');
@@ -168,10 +168,10 @@ test('make a board and a worksheet in the chat, then open and assign them: phone
     const acts2 = await count(page, '.oc-act [data-act="actionDo"]');
     await done.locator('[data-act="mkAssign"]').click();
     await more(page, '.oc-act [data-act="actionDo"]', acts2);
-    const b2 = (await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n;
+    const b2 = (await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n;
     await page.locator('.oc-act [data-act="actionDo"]').last().click();
-    await new Promise(async r => { const t0 = Date.now(); const tick = async () => ((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n > b2 || Date.now() - t0 > 15000 ? r() : setTimeout(tick, 50)); await tick(); });
-    assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n, b2 + 1, 'the worksheet assigned too');
+    await new Promise(async r => { const t0 = Date.now(); const tick = async () => ((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n > b2 || Date.now() - t0 > 15000 ? r() : setTimeout(tick, 50)); await tick(); });
+    assert.equal((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n, b2 + 1, 'the worksheet assigned too');
     // Open them: the board on its page with its tasks; the worksheet with its questions.
     const board = (await M.listRecent(t))[0];
     await page.goto(`${BASE}/manipulatives#board/${board.id}`);

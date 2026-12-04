@@ -13,7 +13,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.liveClassroom = true;
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
@@ -44,7 +44,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 {
   const g = await games.createGame(official.id, { title: 'Would You Rather Live' });
   const v = await games.addVersion(g.id, fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
+  await q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
 }
 const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 

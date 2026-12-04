@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -41,7 +41,7 @@ const award = (x, user, reason = 'teamwork') => post(`/api/dash/${x.c.id}/points
 test('migration 0155 adds the goal to dash_class, after 0154', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0155_dash_class_goal') > names.indexOf('0154_chat_item_versions'));
-  assert.ok((await qa.all('PRAGMA table_info(dash_class)')).some(c => c.name === 'goal'));
+  assert.ok((await q.all('PRAGMA table_info(dash_class)')).some(c => c.name === 'goal'));
 });
 
 test('a new goal starts at 0 and counts whole-class points since it was set; change keeps the count, a new one restarts; students and the projector read it', async () => {
@@ -143,15 +143,15 @@ test('points by period: This week from Monday, This month, This school year from
   assert.equal(D.periodStart('year', '2027-03-02'), '2026-08-01');
   const now = Date.UTC(2026, 10, 30, 17);   // Monday 30 Nov, noon in New York
   const at = (y, m, d) => Date.UTC(y, m - 1, d, 17);
-  const add = async (user, when, reason = 'teamwork') => await qa.run('INSERT INTO dash_point_awards(id, class_id, user_id, reason, by_id, at) VALUES (?,?,?,?,?,?)', `aw${++n}`, x.c.id, user, reason, x.teacher.id, when);
+  const add = async (user, when, reason = 'teamwork') => await q.run('INSERT INTO dash_point_awards(id, class_id, user_id, reason, by_id, at) VALUES (?,?,?,?,?,?)', `aw${++n}`, x.c.id, user, reason, x.teacher.id, when);
   await add(x.a.id, at(2026, 11, 30), 'kind');      // this week
   await add(null, at(2026, 11, 30), 'teamwork');    // the class, this week
   await add(x.a.id, at(2026, 11, 29), 'focus');     // Sunday: last week, this month
   await add(x.a.id, at(2026, 9, 10), 'effort');     // this school year
   await add(x.a.id, at(2026, 7, 20), 'brave');      // last school year
   await add(x.b.id, at(2026, 11, 30), 'helpful');   // another student: never counted
-  await qa.run('INSERT INTO dash_points(class_id, user_id, reason, n, at) VALUES (?,?,?,?,?)', x.c.id, x.a.id, 'kind', 7, now);
-  await qa.run('INSERT INTO dash_class_points(class_id, reason, n, at) VALUES (?,?,?,?)', x.c.id, 'teamwork', 2, now);
+  await q.run('INSERT INTO dash_points(class_id, user_id, reason, n, at) VALUES (?,?,?,?,?)', x.c.id, x.a.id, 'kind', 7, now);
+  await q.run('INSERT INTO dash_class_points(class_id, reason, n, at) VALUES (?,?,?,?)', x.c.id, 'teamwork', 2, now);
   await add(x.a.id, at(2026, 11, 30), 'kind'); await add(x.a.id, at(2026, 11, 30), 'kind');   // the same reason three times today
   const wk = await D.pointsPeriod(x.c, x.a.id, 'week', now);
   assert.equal(wk.n, 3, 'their own points only');

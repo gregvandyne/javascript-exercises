@@ -10,7 +10,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const H = await import('./_companion-actions-harness.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
 const SA = await import('../../server/services/set-assign.js');
@@ -25,8 +25,8 @@ const tm = async () => await games.getGameBySlug('time-master');
 const TM_35 = { b: '35', p: ['l2', 'l4'], n: 4, s: 12 };
 const TM_K2 = { b: 'k2', p: ['k1', 'k2'], n: 4, s: 12 };
 const LANGS = ['en', 'en-GB', 'ar', 'de', 'es', 'fr', 'he', 'it', 'ja', 'nl', 'pt', 'ru', 'zh-Hant'];
-const rowOf = async x => await qa.get("SELECT id, turns FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", x.teacher.id);
-const putTurns = async (x, turns) => await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), (await rowOf(x)).id);
+const rowOf = async x => await q.get("SELECT id, turns FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", x.teacher.id);
+const putTurns = async (x, turns) => await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), (await rowOf(x)).id);
 
 /** Room 4R (grade 4) with two 3-5 sets, "Recheck clocks set" assigned to it, "Recheck KR clocks" not; a K-2 set too. */
 async function room4R() {

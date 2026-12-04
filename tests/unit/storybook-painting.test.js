@@ -18,7 +18,7 @@ import path from 'node:path';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -61,7 +61,7 @@ test.before(async () => {
   D.hooks.screenImage = async () => 'allow'; SB.hooks.classify = async () => null;
 });
 test.after(async () => { G.hooks.generate = null; D.hooks.screenImage = null; SB.hooks.classify = null; if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
-test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); });
+test.beforeEach(async () => { RL._reset(); await q.run('DELETE FROM made_book_ai_days'); });
 
 const settle = async () => { await C.allSettled(); await D.settle(); await new Promise(r => setTimeout(r, 30)); await D.settle(); };
 /** A book with its first draft; its pictures are queued (and wait while Google is held back). */
@@ -123,7 +123,7 @@ test('while painting: the reader (a student), the print copy and the card show t
   // a picture that fell back is a real fallback: the art pack, and the card no longer says painting once nothing waits
   const one = bk.pages[0].id;
   let_(); await settle();
-  await qa.run("UPDATE made_book_draws SET state='fallback', reason='busy', pic_id=NULL WHERE book_id=? AND target=?", id, `page:${one}`);
+  await q.run("UPDATE made_book_draws SET state='fallback', reason='busy', pic_id=NULL WHERE book_id=? AND target=?", id, `page:${one}`);
   assert.equal(await D.painting(id, one), false);
   assert.match(await SB.pictureHtml(row, bk, bk.pages[0]), ART_PACK);
   const c = cardOf((await get('/library/make')).text, id);
@@ -142,7 +142,7 @@ test('a restart leaves pictures queued: the queue is kicked again soon after sta
   const j = job('storybook-picture-queue'); assert.ok(j, 'registered'); assert.ok(j.firstAfterMs <= 10e3);
   const id = await draft('Left Queued');
   await settle();
-  await qa.run("UPDATE made_book_draws SET state='queued', pic_id=NULL WHERE book_id=?", id);
+  await q.run("UPDATE made_book_draws SET state='queued', pic_id=NULL WHERE book_id=?", id);
   await j.fn(); await settle();
   assert.equal((await SB.paintingOf(await SB.ownBook(teach, id))).busy, 0, 'drawn after the kick');
 });
@@ -216,7 +216,7 @@ test('editor: a real fallback shows the art-pack drawing with its reason and Pai
   const id = await draft('The Fallback Book');
   await settle();
   const bk = SB.bookOf(await SB.ownBook(teach, id));
-  await qa.run("UPDATE made_book_draws SET state='fallback', reason='busy', pic_id=NULL WHERE book_id=? AND target=?", id, `page:${bk.pages[0].id}`);
+  await q.run("UPDATE made_book_draws SET state='fallback', reason='busy', pic_id=NULL WHERE book_id=? AND target=?", id, `page:${bk.pages[0].id}`);
   const { ctx, page, errors } = await open(teach, `/library/make/${id}`, LAPTOP);
   try {
     await page.locator('.sb-fig svg.sb-art').waitFor();
@@ -235,7 +235,7 @@ test('editor: a real fallback shows the art-pack drawing with its reason and Pai
 test('editor: out of pictures, Redraw is greyed out and says why (hover and tap); "Upload a picture"; no "Drawn picture" section', { skip }, async () => {
   const id = await draft('The Out Of Pictures Book');
   await settle();
-  await qa.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET n=excluded.n', teach.id, `${new Date().toISOString().slice(0, 10)}:draw`, await D.capOf(teach));
+  await q.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET n=excluded.n', teach.id, `${new Date().toISOString().slice(0, 10)}:draw`, await D.capOf(teach));
   const { ctx, page, errors } = await open(teach, `/library/make/${id}`, LAPTOP);
   try {
     const redraw = page.locator('#sb-dst [data-act="redraw"]');
@@ -250,7 +250,7 @@ test('editor: out of pictures, Redraw is greyed out and says why (hover and tap)
     assert.equal(await page.locator('#sb-world').count(), 0);
     await shot(page, 'pp-out-of-pictures');
     // a new day: Redraw works again
-    await qa.run('DELETE FROM made_book_ai_days');
+    await q.run('DELETE FROM made_book_ai_days');
     await page.reload();
     await page.locator('#sb-dst [data-act="redraw"]').waitFor();
     assert.equal(await page.locator('#sb-dst [data-act="redraw"]').getAttribute('aria-disabled'), null);

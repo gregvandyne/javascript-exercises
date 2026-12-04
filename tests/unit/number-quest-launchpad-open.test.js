@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { forEachAsync } from '../../server/db/each.js';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
@@ -58,11 +58,11 @@ const finish = async (kid, key) => {
 };
 /** Everything the platform stores about one learner's Number Quest, as rows: what "untouched" is compared on. */
 const snapshot = async kid => JSON.stringify({
-  progress: await qa.all('SELECT * FROM course_progress WHERE user_id=? AND course=? ORDER BY step', kid.id, 'number-quest'),
-  band: await qa.all('SELECT * FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'),
-  placement: await qa.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id),
-  laps: await qa.all('SELECT * FROM nq_laps WHERE user_id=? ORDER BY tier, unit, lap', kid.id),
-  testout: await qa.all('SELECT * FROM nq_testout WHERE user_id=? ORDER BY tier, unit', kid.id),
+  progress: await q.all('SELECT * FROM course_progress WHERE user_id=? AND course=? ORDER BY step', kid.id, 'number-quest'),
+  band: await q.all('SELECT * FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'),
+  placement: await q.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id),
+  laps: await q.all('SELECT * FROM nq_laps WHERE user_id=? ORDER BY tier, unit, lap', kid.id),
+  testout: await q.all('SELECT * FROM nq_testout WHERE user_id=? ORDER BY tier, unit', kid.id),
   marks: await NQ.totalMarks(kid, course),
 });
 
@@ -273,7 +273,7 @@ test('a brand-new K-2 learner: Just Play starts at the Launchpad welcome; the sh
   // A whole stored run, answered through the service as the page does: a grade 1 learner who gets everything
   // right climbs out of the gardens or lands high in them; one who gets everything wrong starts at the welcome.
   const answer = async (kid, runId, right) => {
-    const cur = JSON.parse((await qa.get('SELECT current_item FROM nq_sort_runs WHERE id=?', runId)).current_item);
+    const cur = JSON.parse((await q.get('SELECT current_item FROM nq_sort_runs WHERE id=?', runId)).current_item);
     const full = generateItem(TEMPLATES.find(t => t.id === cur.templateId), cur.itemSeed);
     const a = full.responseType === 'pick' ? { choice: right ? full.answerIndex : (full.answerIndex + 1) % full.choices.length } : { value: right ? String(full.answer) : 'zzz' };
     return await P.answerRun(kid, runId, a);
@@ -287,7 +287,7 @@ test('a brand-new K-2 learner: Just Play starts at the Launchpad welcome; the sh
   assert.ok(['launchpad-4.1', 'launchpad-5.1', 'launchpad-6.1', 'launchpad-7.1'].includes(hi.res.startNode), hi.res.startNode);
   assert.equal((await P.getPlacement(hi.kid)).startNode, hi.res.startNode);
   // No column was added for any of this: placement stores what it always stored.
-  assert.deepEqual((await qa.all("SELECT name FROM pragma_table_info('nq_placement')")).map(r => r.name).sort(),
+  assert.deepEqual((await q.all("SELECT name FROM pragma_table_info('nq_placement')")).map(r => r.name).sort(),
     ['course', 'disabled', 'grade', 'grade_declared_at', 'rungs', 'soft_land_node', 'source', 'start_fails', 'start_node', 'updated_at', 'user_id']);
 });
 
@@ -314,9 +314,9 @@ test('an existing Explorer learner is not moved: band, progress, stones, marks a
     async k => await finish(kid, k)
   );
   await NQ.completeLap(kid, course, 'explorer', 1, 1);
-  await qa.run(`INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)`,
+  await q.run(`INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)`,
     kid.id, 'number-quest', 3, now(), JSON.stringify(all(2.5)), 'explorer-2.1', 'sorting-game', now());
-  await qa.run('INSERT INTO nq_testout(user_id, course, tier, unit, passed_at) VALUES (?,?,?,?,?)', kid.id, 'number-quest', 'explorer', 2, now());
+  await q.run('INSERT INTO nq_testout(user_id, course, tier, unit, passed_at) VALUES (?,?,?,?,?)', kid.id, 'number-quest', 'explorer', 2, now());
   const before = await snapshot(kid);
   // Reading every surface a learner and their grown-ups open changes nothing.
   const home = await get('/courses/number-quest', cookie);
@@ -348,7 +348,7 @@ test('a learner placed at the Explorer welcome before the gardens opened stays t
   // Before 2026-11-13 a run with a strand under the Explorer line started at explorer-0.1 with the gap flagged.
   const kid = await newKid(), cookie = await cookieFor(kid.id);
   const rungs = { number: 1, algebra: 1, 'shape-measure': 1.5, 'data-chance': 1 };
-  await qa.run(`INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)`,
+  await q.run(`INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)`,
     kid.id, 'number-quest', 3, now(), JSON.stringify(rungs), 'explorer-0.1', 'sorting-game', now());
   await finish(kid, 'explorer-0.1'); await finish(kid, 'explorer-1.1');
   const before = await snapshot(kid);

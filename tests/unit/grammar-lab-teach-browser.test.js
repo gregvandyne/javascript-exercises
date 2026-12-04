@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { createApp } = await import('../../server/app.js');
 const { config } = await import('../../server/config.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -110,7 +110,7 @@ for (const width of [390, 1366]) {
     assert.equal(await T.page.inputValue('#glt-who'), 'all');
     await shot(T.page, `${tag}-02-assign-dialog`);
     await Promise.all([T.page.waitForEvent('load'), T.page.click('#glt-ok')]);
-    const cl = await qa.get("SELECT cl.id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='grammar' WHERE cl.class_id=?", c.id);
+    const cl = await q.get("SELECT cl.id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='grammar' WHERE cl.class_id=?", c.id);
     assert.ok(cl, 'assigned');
     // 2. The student sees it on the class page and on their desk, and masters Identifying Common Nouns.
     const K = await pageAs(kid, { width });
@@ -238,7 +238,7 @@ for (const width of [320, 390]) {
       const kid = await auth.createUser({ username: `gltbp${width}${++n}`, password: 'correct-horse-12' });
       // the topics before it mastered, so it is open
       const [band, uid] = unit.split('/'), p = GL.pathway(uid, band);
-      for (const id of p.topics.slice(0, p.topics.indexOf(topic))) await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, ?, 1, 1, 0, NULL, 1)", kid.id, id, band);
+      for (const id of p.topics.slice(0, p.topics.indexOf(topic))) await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, ?, 1, 1, 0, NULL, 1)", kid.id, id, band);
       const P = await pageAs(kid, { width });
       await P.page.goto(`${base}/courses/grammar-lab/${unit}/${topic}`);
       await P.page.waitForSelector('#gl-welcome:not([hidden])');

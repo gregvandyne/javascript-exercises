@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reset, call, publish, official, kid, teacher, teacher2, mia, mum, boss, q, RL, qa } from './_live.js';
+import { reset, call, publish, official, kid, teacher, teacher2, mia, mum, boss, RL, q } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import { createGuest } from '../../server/auth.js';
 
@@ -26,7 +26,7 @@ const save = async (g, items, user = teacher, extra = {}) => {
   assert.equal(r.status, 200, JSON.stringify(r.json));
   return r.json.id;
 };
-const clear = async () => await qa.run('DELETE FROM game_sets');
+const clear = async () => await q.run('DELETE FROM game_sets');
 const frameInit = async (slug, user = null) => {
   const page = await call(`/play/${slug}`, { user });
   assert.equal(page.status, 200);
@@ -37,7 +37,7 @@ const frameInit = async (slug, user = null) => {
 test('the list: the signed-in teacher\'s own sets in that game, newest first, with code, name, label, size and items', async () => {
   reset(); await clear();
   const a = await save(AB, AB_ITEMS);
-  await qa.run('UPDATE game_sets SET updated_at=updated_at-5000 WHERE id=?', a);
+  await q.run('UPDATE game_sets SET updated_at=updated_at-5000 WHERE id=?', a);
   const b = await save(AB, AB_ITEMS.slice(0, 1));
   await save(AB, AB_ITEMS, teacher2);
   await save(BB, BB_ITEMS);
@@ -148,8 +148,8 @@ test('duplicate: a copy under a new code, "Copy of" in the teacher\'s language, 
   assert.match(es.json.set.title, /^(Copia de|Copy of) Unit 2$/);
   // the limit
   const now = Date.now();
-  for (let i = (await qa.get('SELECT COUNT(*) n FROM game_sets WHERE game_id=? AND owner_id=?', AB.id, teacher.id)).n; i < G.MAX_PER_OWNER; i++) {
-    await qa.run('INSERT INTO game_sets(id, game_id, owner_id, items, created_at, updated_at) VALUES (?,?,?,?,?,?)', `s-f${String(i).padStart(9, '0')}`, AB.id, teacher.id, JSON.stringify(AB_ITEMS), now, now);
+  for (let i = (await q.get('SELECT COUNT(*) n FROM game_sets WHERE game_id=? AND owner_id=?', AB.id, teacher.id)).n; i < G.MAX_PER_OWNER; i++) {
+    await q.run('INSERT INTO game_sets(id, game_id, owner_id, items, created_at, updated_at) VALUES (?,?,?,?,?,?)', `s-f${String(i).padStart(9, '0')}`, AB.id, teacher.id, JSON.stringify(AB_ITEMS), now, now);
   }
   const full = await call(`${base(AB)}/${id}/duplicate`, { method: 'POST', body: {}, user: teacher });
   assert.equal(full.status, 400); assert.equal(full.json.code, 'full');

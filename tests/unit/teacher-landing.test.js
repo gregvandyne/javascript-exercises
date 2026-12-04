@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 process.env.LANDING_AT_ROOT = '1';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { today, qa } = await import('../../server/db.js');
+const { today, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const S = await import('../../server/services/schools.js');
@@ -35,13 +35,13 @@ async function call(u, path, { ua = CHROME, method = 'GET', headers = {} } = {})
 const isLanding = s => /<h1 id="lp-h1" class="lp-h1"/.test(s) && /\/css\/landing\.css/.test(s);
 const ldOf = s => [...s.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
 const nodes = s => ldOf(s).flatMap(d => d['@graph'] || [d]);
-const clicks = async step => ((await qa.get('SELECT SUM(n) n FROM funnel_counts WHERE day=? AND step=?', today(), step)) || {}).n || 0;
+const clicks = async step => ((await q.get('SELECT SUM(n) n FROM funnel_counts WHERE day=? AND step=?', today(), step)) || {}).n || 0;
 
 let n = 0;
 const kid = async () => await auth.createUser({ username: `LandKid${++n}`, password: 'rainbow-77' });
 const grownup = async () => { const u = await auth.createUser({ username: `LandParent${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(u); return await auth.getUser(u.id); };
 const boss = await auth.createUser({ username: 'LandBoss', password: 'a-long-password-1' });
-await qa.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
+await q.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
 const school = (await S.createSchool(await auth.getUser(boss.id), { name: 'Landing Test School' })).school;
 const inSchool = async role => { const u = await kid(); assert.ok((await S.addMember(await auth.getUser(boss.id), school.id, u.id, role)).ok); return await auth.getUser(u.id); };
 
@@ -212,7 +212,7 @@ test('sitemap: "/" lists the landing in every language with its share picture', 
 });
 
 test('clicks are counted by the page\'s beacon: daily totals, people on this site only', async () => {
-  await qa.run('DELETE FROM funnel_counts');
+  await q.run('DELETE FROM funnel_counts');
   await call(null, '/');
   await call(null, '/', { ua: GOOGLEBOT });
   assert.equal(await clicks('landing.view'), 1, 'a person\'s view, not a robot\'s');

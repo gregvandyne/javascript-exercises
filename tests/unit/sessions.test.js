@@ -5,7 +5,7 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 const auth = await import('../../server/auth.js');
-const { migrate, MIGRATIONS, qa } = await import('../../server/db.js');
+const { migrate, MIGRATIONS, q } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const S = await import('../../server/services/schools.js');
 const RL = await import('../../server/services/ratelimit.js');
@@ -32,8 +32,8 @@ const visit = (path, cookie) => get(path, cookie, { 'sec-fetch-dest': 'document'
 const bareGet = (path, cookie) => new Promise((ok, no) => http.get(base + path, { headers: { cookie } }, r => { r.resume(); r.on('end', () => ok(r.statusCode)); }).on('error', no));
 const me = async cookie => (await (await get('/api/me', cookie)).json()).user;
 const change = (cookie, current, password, confirm = password) => post('/api/me/password', { current, password, confirm }, cookie);
-const sessionsOf = async id => (await qa.get('SELECT COUNT(*) n FROM sessions WHERE user_id=? AND expires_at>?', id, Date.now())).n;
-const lastActive = async c => (await qa.get('SELECT last_active FROM sessions WHERE id=?', sidOf(c))).last_active;
+const sessionsOf = async id => (await q.get('SELECT COUNT(*) n FROM sessions WHERE user_id=? AND expires_at>?', id, Date.now())).n;
+const lastActive = async c => (await q.get('SELECT last_active FROM sessions WHERE id=?', sidOf(c))).last_active;
 
 const boss = await auth.createUser({ username: 'SessBoss', password: 'boss-pass-1234', role: 'admin' });
 const school = (await S.createSchool(boss, { name: 'Session Primary' })).school;
@@ -53,7 +53,7 @@ test('account kinds: school students, staff (school or platform admin), and ever
   assert.equal(await auth.accountKind(boss), 'staff', 'the platform admin');
   assert.equal(await auth.accountKind(await auth.createUser({ username: 'PlainKid', password: 'blue-otter-42' })), 'standard');
   assert.equal(await auth.accountKind(await auth.createGuest()), 'standard');
-  assert.ok((await qa.all('PRAGMA table_info(sessions)')).some(c => c.name === 'last_active'), 'migration added sessions.last_active');
+  assert.ok((await q.all('PRAGMA table_info(sessions)')).some(c => c.name === 'last_active'), 'migration added sessions.last_active');
 });
 
 test('change password: rules, current password, confirm; every session ends, this device gets a fresh one, and it is audited', async () => {
@@ -78,7 +78,7 @@ test('change password: rules, current password, confirm; every session ends, thi
   assert.equal(await me(phone), null, 'other devices signed out'); assert.equal(await me(laptop), null);
   assert.equal(await sessionsOf(u.id), 1);
   assert.ok(auth.verifyPassword(await auth.getUser(u.id), 'green-panda-77')); assert.ok(!auth.verifyPassword(await auth.getUser(u.id), 'blue-otter-42'));
-  const log = await qa.get("SELECT * FROM audit_log WHERE action='user.password_change' AND actor_id=?", u.id);
+  const log = await q.get("SELECT * FROM audit_log WHERE action='user.password_change' AND actor_id=?", u.id);
   assert.ok(log); assert.equal(JSON.parse(log.details).otherSessionsEnded, 2);
   assert.ok(!JSON.stringify(log).includes('green-panda-77'), 'the password is never logged');
 });
@@ -94,7 +94,7 @@ test('ADMIN_PASSWORD is applied when it is new or changed, so a password the adm
   assert.ok(auth.verifyPassword(await auth.getUser(a.id), 'rotated-on-me-page-9'));
   assert.equal(await applyAdminPassword(a, 'new-env-pass-7890'), true, 'a new ADMIN_PASSWORD resets it (a forgotten password)');
   assert.ok(auth.verifyPassword(await auth.getUser(a.id), 'new-env-pass-7890'));
-  assert.ok(!JSON.stringify(await qa.all('SELECT * FROM settings')).includes('env-pass'), 'only a hash is kept');
+  assert.ok(!JSON.stringify(await q.all('SELECT * FROM settings')).includes('env-pass'), 'only a hash is kept');
 });
 
 test('staff and the platform admin need 12 characters; own accounts 6', async () => {
@@ -178,7 +178,7 @@ test('sign out everywhere ends every session, this one too', async () => {
   assert.equal(j.redirect, '/login'); assert.match(j.toast, /every device/);
   assert.ok(cleared(r, 'brb_session'), 'cookie cleared');
   assert.equal(await me(here), null); assert.equal(await me(other), null); assert.equal(await sessionsOf(u.id), 0);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='user.signout_everywhere' AND actor_id=?", u.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='user.signout_everywhere' AND actor_id=?", u.id));
   assert.equal((await post('/api/auth/logout-everywhere', {}, await cookieFor((await auth.createGuest()).id))).status, 403, 'not for guests');
   // "Not you? Sign out" goes to the sign-in page; plain sign out still goes home
   assert.equal((await (await post('/api/auth/logout', { next: '/login' }, await cookieFor(u.id))).json()).redirect, '/login');
@@ -341,7 +341,7 @@ test('after a sign-in ends on a shared device, the next child goes to their own 
   const left2 = await visit(page, elsewhere);
   assert.equal((await login(kid.username, kidCard.password, cookieOf(left2, 'brb_ended'))).redirect, page);
   // a session already swept (nobody knows whose): own home, to be safe
-  const swept = await cookieFor(kid.id); await qa.run('DELETE FROM sessions WHERE id=?', sidOf(swept));
+  const swept = await cookieFor(kid.id); await q.run('DELETE FROM sessions WHERE id=?', sidOf(swept));
   const left3 = await visit(page, swept);
   assert.equal((await login(kid.username, kidCard.password, cookieOf(left3, 'brb_ended'))).redirect, '/home');
   // the old session cookie sent with the sign-in itself (it ends in that same request)
@@ -358,11 +358,11 @@ test('migration 0015 gives sessions the new caps would end at once one more hour
   const t = Date.now(); const old = { [kid.id]: t - 30 * HOUR, [teacher.id]: t - 10 * DAY, [own.id]: t - 30 * DAY };
   const cookies = {};
   for (const [uid, created] of Object.entries(old)) {
-    const id = `old-${uid}`; await qa.run('INSERT INTO sessions(id, user_id, created_at, expires_at, ua, last_active) VALUES (?,?,?,?,?,0)', id, uid, created, created + 60 * DAY, '');
+    const id = `old-${uid}`; await q.run('INSERT INTO sessions(id, user_id, created_at, expires_at, ua, last_active) VALUES (?,?,?,?,?,0)', id, uid, created, created + 60 * DAY, '');
     cookies[uid] = `brb_session=${encodeURIComponent(`${id}.${auth.sign(id)}`)}`;
   }
   migrate([['test_0015_again', sql]]);
-  const row = async uid => await qa.get('SELECT * FROM sessions WHERE id=?', `old-${uid}`);
+  const row = async uid => await q.get('SELECT * FROM sessions WHERE id=?', `old-${uid}`);
   assert.ok(Math.abs((await row(kid.id)).last_active - t) < 60e3, 'counts as used now');
   assert.ok(Math.abs((await row(kid.id)).created_at - (t - 9 * HOUR)) < 60e3, 'a student: 9 hours old, so one hour left');
   assert.ok(Math.abs((await row(teacher.id)).created_at - (t - 167 * HOUR)) < 60e3, 'staff: one hour short of 7 days');

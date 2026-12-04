@@ -2,7 +2,7 @@
 //   pickTheme(...)   ?theme= → theme cookie → the signed-in user's saved choice (users.theme, '' = system) → system
 //   middleware       sets req.theme and req.themeSource; a GET page with ?theme= saves the choice and redirects without it
 // layout.js turns req.theme into <html data-theme> (only for Light or Dark), <meta name="color-scheme"> and theme-color.
-import { qa } from './db.js';
+import { q } from './db.js';
 import { config } from './config.js';
 import { readCookie, sameOrigin, isPageGet, withoutParam } from './i18n/index.js';
 
@@ -34,7 +34,7 @@ export async function saveUserTheme(user, theme) {
   theme = normalizeTheme(theme); if (!user || !theme) return;
   const v = theme === 'system' ? '' : theme;
   if ((user.theme || '') === v) return;
-  await qa.run('UPDATE users SET theme=? WHERE id=?', v, user.id);
+  await q.run('UPDATE users SET theme=? WHERE id=?', v, user.id);
   user.theme = v;
 }
 /** Runs after the session and language middleware. Same rules as ?lang= (see server/i18n/index.js). */

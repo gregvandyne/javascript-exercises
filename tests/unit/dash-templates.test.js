@@ -252,8 +252,8 @@ test('two first visits at once (two tabs) make the set once', async () => {
   assert.equal(new Set(await names(w.A, w.T)).size, D.DEFAULT_SET.length, 'no name twice');
   // The check and the inserts are one IMMEDIATE transaction (the write lock is taken before counting).
   const src = fs.readFileSync('server/services/dash.js', 'utf8'), fn = src.slice(src.indexOf('export async function ensureLayouts('), src.indexOf('/** The layout the teacher sees now'));
-  assert.match(fn, /await txa\(async \(\) => \{\n\s+if \(\(await qa\.get\('SELECT COUNT\(\*\) n FROM dash_layouts WHERE class_id=\? AND owner_id=\?', c\.id, u\.id\)\)\.n\) return;/);
-  // txa opens with BEGIN IMMEDIATE on SQLite (server/db/sqlite.js); Postgres is the PR 2e race audit.
+  assert.match(fn, /await tx\(async \(\) => \{\n\s+if \(\(await q\.get\('SELECT COUNT\(\*\) n FROM dash_layouts WHERE class_id=\? AND owner_id=\?', c\.id, u\.id\)\)\.n\) return;/);
+  // tx opens with BEGIN IMMEDIATE on SQLite (server/db/sqlite.js); Postgres is the PR 2e race audit.
 });
 
 test('two server processes on one database file, first visit at the same moment: the set is made once', async () => {
@@ -281,8 +281,8 @@ test('two server processes on one database file, first visit at the same moment:
   const got = await Promise.all([run(), run()]);
   assert.deepEqual(got, ['6', '6'], 'each process sees the one set');
   const count = execFileSync(process.execPath, ['--input-type=module', '-e', `${head}
-    const { qa } = await import(${mod('server/db.js')});
-    console.log((await qa.get('SELECT COUNT(*) n FROM dash_layouts WHERE class_id=? AND owner_id=?', ${JSON.stringify(ids.C)}, ${JSON.stringify(ids.T)})).n);`], { env, encoding: 'utf8' }).trim().split('\n').pop();
+    const { q } = await import(${mod('server/db.js')});
+    console.log((await q.get('SELECT COUNT(*) n FROM dash_layouts WHERE class_id=? AND owner_id=?', ${JSON.stringify(ids.C)}, ${JSON.stringify(ids.T)})).n);`], { env, encoding: 'utf8' }).trim().split('\n').pop();
   assert.equal(count, String(D.DEFAULT_SET.length));
   fs.rmSync(dir, { recursive: true, force: true });
 });

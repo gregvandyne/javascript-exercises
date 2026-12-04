@@ -15,7 +15,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -47,7 +47,7 @@ test.before(async () => {
   if (!skip) browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
 });
 test.after(async () => { SB.hooks.create = null; SB.hooks.screenImage = null; D.hooks.screenImage = null; SB.hooks.classify = null; G.hooks.generate = null; if (browser) await browser.close(); server.closeAllConnections(); server.close(); });
-test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); });
+test.beforeEach(async () => { RL._reset(); await q.run('DELETE FROM made_book_ai_days'); });
 
 // ---------------------------------------------------------------- SB-2: what the writer is told, and what it keeps
 const SETUP = { source: 'ai', kind: 'linear', grade: '2', length: 'short', level: 'growing', about: 'Two ducks look for their pond.' };
@@ -69,7 +69,7 @@ test('SB-2: a "No pictures" book: the writer hears nothing of pictures or art, k
   SB.hooks.create = async params => { calls.push(params); return answer({ reply: ART_REPLY, book: DUCKS }); };
   try {
     const id = (await SB.createBook(tia, { ...SETUP, pictures: 'none' })).id;
-    const row = async () => await qa.get('SELECT * FROM made_books WHERE id=?', id);
+    const row = async () => await q.get('SELECT * FROM made_books WHERE id=?', id);
     const r = await SB.writeBook(tia, await row(), { text: '' });
     assert.equal(r.reply, 'Here is your book about two ducks. Ask me for any changes!');
     assert.ok(r.book.pages.every(p => !p.pic && !p.upload), 'no picture on any page');

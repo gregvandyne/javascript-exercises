@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { now, migrate, qa } = await import('../../server/db.js');
+const { now, migrate, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const G = await import('../../server/services/games.js');
 const C = await import('../../server/services/courses.js');
@@ -33,7 +33,7 @@ const newKid = async () => await auth.createUser({ username: `contain${Date.now(
 const course = C.getCourse('cyber-defenders');
 const right = id => C.item(id).answer;
 const allRight = step => Object.fromEntries(step.check.map(id => [id, right(id)]));
-const doneByHand = async (kid, step) => await qa.run('INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cyber-defenders', step.key, step.band, now(), now(), now(), now());
+const doneByHand = async (kid, step) => await q.run('INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cyber-defenders', step.key, step.band, now(), now(), now(), now());
 const doneBefore = async (kid, band, uptoKey) => { for (const s of C.steps(course, band)) { if (s.key === uptoKey) break; await doneByHand(kid, s); } };
 
 const FLAGGED = ['trick-inbox', 'escape-the-post-office'];
@@ -46,8 +46,8 @@ test('the flag: the two Cyber Defenders games are course_only, borrowed and open
   assert.equal(C.courseOfSlug('escape-the-post-office').slug, 'cyber-defenders');
   assert.equal(C.courseOfSlug('would-you-rather'), null, 'a borrowed game has no owner course');
   // The migration backfills an existing database: clear the flags, drop the migration row, re-run migrate().
-  await qa.run('UPDATE games SET course_only=0');
-  await qa.run("DELETE FROM migrations WHERE name='0047_course_only_games'");
+  await q.run('UPDATE games SET course_only=0');
+  await q.run("DELETE FROM migrations WHERE name='0047_course_only_games'");
   migrate();
   for (const slug of FLAGGED) assert.equal((await G.getGameBySlug(slug)).course_only, 1, `${slug} backfilled`);
 });

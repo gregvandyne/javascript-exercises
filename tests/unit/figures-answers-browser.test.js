@@ -16,7 +16,7 @@ const { createUser, startSession, getUser } = await import('../../server/auth.js
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
 const F = await import('../../server/services/figures.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -148,7 +148,7 @@ test('the student step: radio options with the keyboard, the ± button, hand in,
   const want = F.generate('moneyMarket', 7919 * 2 + 13).correct === 0 ? 3 : 2;
   assert.match(await s.page.textContent('.fs-score'), new RegExp(`You got ${want} of 3 right`));
   assert.equal(await s.page.locator('.fs-right').count(), 0, 'not before the due date');
-  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * 24 * 3600e3)}T00:00:00Z`), cl.id);
+  await q.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * 24 * 3600e3)}T00:00:00Z`), cl.id);
   await s.page.reload();
   await s.page.waitForSelector('.fs-right');
   assert.equal(await s.page.locator('.fs-right').count(), 2);

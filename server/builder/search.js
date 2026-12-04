@@ -18,7 +18,7 @@
 //   Kept 90 days. A search runs as soon as the model asks for it, so query checks can't stop it leaving: SEARCH_RULES
 //   and the screen on kids' own messages are the first guard.
 import { config } from '../config.js';
-import { uid, today, qa } from '../db.js';
+import { uid, today, q } from '../db.js';
 import { personalInfo, normalizeText, hasProfanity } from '../services/textfilter.js';
 import { prefilter, mockClassify, webClassify, views } from './screen.js';
 import { log } from '../services/log.js';
@@ -274,7 +274,7 @@ export async function logSearch(
     const pi = personalInfo(query);
     const stored = (pi && pi !== 'link') || personalQuery(query, names) || reason === 'personal' ? '[redacted]' : String(query || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 300);
     const id = uid();
-    await qa.run('INSERT INTO builder_searches(id, turn_id, game_id, day, query, domains, results, flagged, reason, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    await q.run('INSERT INTO builder_searches(id, turn_id, game_id, day, query, domains, results, flagged, reason, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
       id, turnId, gameId, today(), stored, JSON.stringify([...new Set(domains)].slice(0, 20)), results | 0, flagged ? 1 : 0, reason ? String(reason).slice(0, 40) : null, Date.now());
     return id;
   } catch { return null; }   // the log never breaks a build
@@ -283,18 +283,18 @@ export async function logSearch(
 export async function flag(ids, reason) {
   for (const id of ids || []) {
     try {
-      await qa.run('UPDATE builder_searches SET flagged=1, reason=COALESCE(reason, ?) WHERE id=?', reason ? String(reason).slice(0, 40) : 'found', id);
-      if (reason === 'personal') await qa.run("UPDATE builder_searches SET query='[redacted]' WHERE id=?", id);
+      await q.run('UPDATE builder_searches SET flagged=1, reason=COALESCE(reason, ?) WHERE id=?', reason ? String(reason).slice(0, 40) : 'found', id);
+      if (reason === 'personal') await q.run("UPDATE builder_searches SET query='[redacted]' WHERE id=?", id);
     } catch { /* ignore */ }
   }
 }
 /** For the admin page: newest first. */
 export async function listSearches({ flagged = false, limit = 200 } = {}) {
-  const rows = await qa.all(`SELECT s.*, g.title AS game_title, g.slug AS game_slug FROM builder_searches s LEFT JOIN games g ON g.id=s.game_id
+  const rows = await q.all(`SELECT s.*, g.title AS game_title, g.slug AS game_slug FROM builder_searches s LEFT JOIN games g ON g.id=s.game_id
     ${flagged ? 'WHERE s.flagged=1' : ''} ORDER BY s.created_at DESC LIMIT ?`, Math.min(1000, Math.max(1, limit | 0)));
   return rows.map(r => { let d = []; try { d = JSON.parse(r.domains); } catch { /* ignore */ } return { ...r, domains: d }; });
 }
-export const flaggedCount = async () => (await qa.get("SELECT COUNT(*) AS n FROM builder_searches WHERE flagged=1 AND created_at > ?", Date.now() - 7 * 864e5)).n;
+export const flaggedCount = async () => (await q.get("SELECT COUNT(*) AS n FROM builder_searches WHERE flagged=1 AND created_at > ?", Date.now() - 7 * 864e5)).n;
 /** Retention: rows older than 90 days go. */
-export async function forget(now = Date.now()) { return (await qa.run('DELETE FROM builder_searches WHERE created_at < ?', now - KEEP_DAYS * 864e5)).changes; }
+export async function forget(now = Date.now()) { return (await q.run('DELETE FROM builder_searches WHERE created_at < ?', now - KEEP_DAYS * 864e5)).changes; }
 register('builder-searches-retention', 864e5, async () => await forget(), { firstAfterMs: 9 * 60e3 });

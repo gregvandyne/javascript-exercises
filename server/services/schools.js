@@ -14,7 +14,7 @@
 // school_members.roster_name, shown to teachers and school admins, never on the public site.
 // Nothing is ever hard-deleted from a roster: people are marked 'left' with a date, so history survives moves.
 import crypto from 'node:crypto';
-import { uid, now, audit, qa, txa } from '../db.js';
+import { uid, now, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { createUser, setPassword, getUser, isGrownup } from '../auth.js';
 import { unlinkAll, familiesOn } from './family.js';
@@ -58,10 +58,10 @@ const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().sl
 const slugify = name => clip(name, 60).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'school';
 async function uniqueSlug(name) {
   const base = slugify(name);
-  for (let i = 1; ; i++) { const s = i === 1 ? base : `${base}-${i}`; if (!(await qa.get('SELECT 1 FROM schools WHERE slug=?', s))) return s; }
+  for (let i = 1; ; i++) { const s = i === 1 ? base : `${base}-${i}`; if (!(await q.get('SELECT 1 FROM schools WHERE slug=?', s))) return s; }
 }
-export const getSchool = async id => (id ? await qa.get('SELECT * FROM schools WHERE id=?', id) : null) || null;
-export const getSchoolBySlug = async slug => (await qa.get('SELECT * FROM schools WHERE slug=?', String(slug || ''))) || null;
+export const getSchool = async id => (id ? await q.get('SELECT * FROM schools WHERE id=?', id) : null) || null;
+export const getSchoolBySlug = async slug => (await q.get('SELECT * FROM schools WHERE slug=?', String(slug || ''))) || null;
 /** What the school's row holds, without the defaults. */
 function storedSettings(school) {
   let s = {}; try { s = JSON.parse((school && school.settings) || '{}'); } catch { /* bad json */ }
@@ -73,26 +73,26 @@ export function settingsOf(school) {
 /** Each school's admins' real names (for the platform admin's list): { schoolId: 'Ana Silva, Ben Okafor' }. */
 export async function schoolAdminNames() {
   const out = {};
-  for (const r of await qa.all(`SELECT m.school_id sid, COALESCE(NULLIF(m.roster_name,''), u.display_name) name FROM school_members m JOIN users u ON u.id=m.user_id
+  for (const r of await q.all(`SELECT m.school_id sid, COALESCE(NULLIF(m.roster_name,''), u.display_name) name FROM school_members m JOIN users u ON u.id=m.user_id
     WHERE m.role='admin' AND m.status='active' ORDER BY name COLLATE NOCASE`)) (out[r.sid] = out[r.sid] || []).push(r.name);
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.join(', ')]));
 }
 /** Each member's live classes in a school: { userId: [{ id, name, role }] }. */
 export async function memberClasses(schoolId) {
   const out = {};
-  for (const r of await qa.all(`SELECT cm.user_id u, c.id, c.name, cm.role FROM class_members cm JOIN classrooms c ON c.id=cm.class_id
+  for (const r of await q.all(`SELECT cm.user_id u, c.id, c.name, cm.role FROM class_members cm JOIN classrooms c ON c.id=cm.class_id
     WHERE c.school_id=? AND cm.status='active' AND c.archived_at IS NULL ORDER BY c.name COLLATE NOCASE`, schoolId)) (out[r.u] = out[r.u] || []).push({ id: r.id, name: r.name, role: r.role });
   return out;
 }
 /** Staff of a school (not only the platform admin's all-access). */
-export const isSchoolStaff = async u => !!u && !!(await qa.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role!='student'", u.id));
+export const isSchoolStaff = async u => !!u && !!(await q.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role!='student'", u.id));
 /** A staff member's real name as their school knows it (the People tab), for their own header: never shown on public
  *  pages. '' when they have none. */
 /** A school this person runs that has no classes yet, while they teach none either: its slug (they land on the school's
  *  page and its setup checklist after signing in, not on an empty My classes). null otherwise. */
 export async function schoolToSetUp(u) {
   if (!u) return null;
-  const r = await qa.get(`SELECT s.slug FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role='admin' AND s.archived_at IS NULL
+  const r = await q.get(`SELECT s.slug FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role='admin' AND s.archived_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM classrooms c WHERE c.school_id=s.id) AND NOT EXISTS (SELECT 1 FROM class_members cm WHERE cm.user_id=m.user_id AND cm.status='active' AND cm.role='teacher')
     ORDER BY m.joined_at LIMIT 1`, u.id);
   return r ? r.slug : null;
@@ -103,14 +103,14 @@ export async function schoolToSetUp(u) {
  *  have a school to set up, even while they are its only staff member), and from the day a second teacher or admin joins. */
 export async function soloSchoolAdmin(u) {
   if (!u) return false;
-  const r = await qa.get(`SELECT COUNT(*) n, MAX((SELECT COUNT(*) FROM school_members x WHERE x.school_id=s.id AND x.status='active' AND x.role!='student')) staff,
+  const r = await q.get(`SELECT COUNT(*) n, MAX((SELECT COUNT(*) FROM school_members x WHERE x.school_id=s.id AND x.status='active' AND x.role!='student')) staff,
       MIN(CASE WHEN s.created_by=m.user_id THEN 1 ELSE 0 END) own
     FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role='admin' AND s.archived_at IS NULL`, u.id);
   return !!r && r.n > 0 && r.staff === 1 && r.own === 1;
 }
-export const staffName = async u => (u ? ((await qa.get("SELECT roster_name n FROM school_members WHERE user_id=? AND status='active' AND role!='student' AND roster_name!='' ORDER BY joined_at LIMIT 1", u.id)) || {}).n || '' : '');
+export const staffName = async u => (u ? ((await q.get("SELECT roster_name n FROM school_members WHERE user_id=? AND status='active' AND role!='student' AND roster_name!='' ORDER BY joined_at LIMIT 1", u.id)) || {}).n || '' : '');
 export async function listSchools() {
-  return await qa.all(`SELECT s.*, (SELECT COUNT(*) FROM school_members m WHERE m.school_id=s.id AND m.status='active' AND m.role='student') students,
+  return await q.all(`SELECT s.*, (SELECT COUNT(*) FROM school_members m WHERE m.school_id=s.id AND m.status='active' AND m.role='student') students,
       (SELECT COUNT(*) FROM school_members m WHERE m.school_id=s.id AND m.status='active' AND m.role!='student') staff,
       (SELECT COUNT(*) FROM classrooms c WHERE c.school_id=s.id AND c.archived_at IS NULL) classes
     FROM schools s ORDER BY s.archived_at IS NOT NULL, s.name COLLATE NOCASE`);
@@ -118,7 +118,7 @@ export async function listSchools() {
 export async function createSchool(by, { name }) {
   const n = clip(name, 80); if (n.length < 2) return fail('schoolName');
   const id = uid(10);
-  await qa.run('INSERT INTO schools(id, name, slug, settings, created_by, created_at) VALUES (?,?,?,?,?,?)', id, n, await uniqueSlug(n), '{}', by.id, now());
+  await q.run('INSERT INTO schools(id, name, slug, settings, created_by, created_at) VALUES (?,?,?,?,?,?)', id, n, await uniqueSlug(n), '{}', by.id, now());
   await audit(by.id, 'school.create', id, { name: n });
   await funnel.bump('teacher.school');
   return ok({ school: await getSchool(id) });
@@ -145,7 +145,7 @@ export function parseDomains(text) {
 }
 export async function updateSchool(by, schoolId, { name, settings } = {}) {
   const s = await getSchool(schoolId); if (!s) return fail('notFound');
-  if (name !== undefined) { const n = clip(name, 80); if (n.length < 2) return fail('schoolName'); await qa.run('UPDATE schools SET name=? WHERE id=?', n, s.id); }
+  if (name !== undefined) { const n = clip(name, 80); if (n.length < 2) return fail('schoolName'); await q.run('UPDATE schools SET name=? WHERE id=?', n, s.id); }
   if (settings) {
     const cur = settingsOf(s), next = { ...cur };
     for (const k of ['teachersCreateClasses', 'allowOwnAccounts']) if (settings[k] !== undefined) next[k] = !!settings[k];
@@ -168,19 +168,19 @@ export async function updateSchool(by, schoolId, { name, settings } = {}) {
     }
     // The school's brand for slides (services/brands.js saveSchoolBrand checks its logo): null removes it.
     if (settings.brand !== undefined) { const b = cleanBrand(settings.brand); if (b) next.brand = b; else delete next.brand; }
-    await qa.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(next), s.id);
+    await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(next), s.id);
   }
   await audit(by.id, 'school.update', s.id, { name, settings });
   return ok({ school: await getSchool(s.id) });
 }
 
 // ---------------------------------------------------------------- members
-export const membership = async (schoolId, userId) => (await qa.get("SELECT * FROM school_members WHERE school_id=? AND user_id=? AND status='active'", schoolId, userId)) || null;
+export const membership = async (schoolId, userId) => (await q.get("SELECT * FROM school_members WHERE school_id=? AND user_id=? AND status='active'", schoolId, userId)) || null;
 /** The schools a user belongs to (active), with their role. */
-export const schoolsOf = async userId => (userId ? await qa.all(`SELECT s.id, s.name, s.slug, s.settings, m.role, m.roster_name, m.grade FROM school_members m JOIN schools s ON s.id=m.school_id
+export const schoolsOf = async userId => (userId ? await q.all(`SELECT s.id, s.name, s.slug, s.settings, m.role, m.roster_name, m.grade FROM school_members m JOIN schools s ON s.id=m.school_id
     WHERE m.user_id=? AND m.status='active' AND s.archived_at IS NULL ORDER BY s.name COLLATE NOCASE`, userId) : []);
 export async function members(schoolId, role = null) {
-  return await qa.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.managed_school, u.last_seen, u.banned, m.role, m.roster_name, m.grade, m.joined_at,
+  return await q.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.managed_school, u.last_seen, u.banned, m.role, m.roster_name, m.grade, m.joined_at,
       (SELECT COUNT(*) FROM class_members cm JOIN classrooms c ON c.id=cm.class_id WHERE cm.user_id=u.id AND cm.status='active' AND c.school_id=m.school_id AND c.archived_at IS NULL) classes
     FROM school_members m JOIN users u ON u.id=m.user_id WHERE m.school_id=? AND m.status='active' ${role === 'staff' ? "AND m.role!='student'" : role ? 'AND m.role=?' : ''}
     ORDER BY CASE m.role WHEN 'admin' THEN 0 WHEN 'teacher' THEN 1 ELSE 2 END, COALESCE(NULLIF(m.roster_name,''), u.display_name) COLLATE NOCASE`, schoolId, ...(role && role !== 'staff' ? [role] : []));
@@ -198,17 +198,17 @@ export async function addMember(by, schoolId, userId, role, { rosterName = '', g
   if (!s) return fail('notFound');
   if (!u || u.is_guest || u.account_type === 'grownup') return fail('noAccount');   // grown-up accounts never join a school
   if (u.managed_school && u.managed_school !== s.id) return fail('otherSchoolAccount');
-  const old = await qa.get('SELECT * FROM school_members WHERE school_id=? AND user_id=?', s.id, u.id);
+  const old = await q.get('SELECT * FROM school_members WHERE school_id=? AND user_id=?', s.id, u.id);
   // Someone who is or was staff here never becomes a student by being added again (a teacher approving a join request,
   // a Google roster): that would quietly end their staff status and give them a friend code. Only notStaff (a school
   // admin saying "added by mistake") ends it.
   if (role === 'student' && old && old.role !== 'student') return fail('wasStaff');
   const rn = clip(rosterName, 60) || (old && old.roster_name) || '';
   const gr = clip(grade, 12) || (old && old.grade) || '';
-  if (old) await qa.run("UPDATE school_members SET role=?, roster_name=?, grade=?, status='active', left_at=NULL, joined_at=CASE WHEN status='active' THEN joined_at ELSE ? END WHERE school_id=? AND user_id=?", role, rn, gr, now(), s.id, u.id);
-  else await qa.run("INSERT INTO school_members(school_id, user_id, role, roster_name, grade, status, joined_at) VALUES (?,?,?,?,?,'active',?)", s.id, u.id, role, rn, gr, now());
+  if (old) await q.run("UPDATE school_members SET role=?, roster_name=?, grade=?, status='active', left_at=NULL, joined_at=CASE WHEN status='active' THEN joined_at ELSE ? END WHERE school_id=? AND user_id=?", role, rn, gr, now(), s.id, u.id);
+  else await q.run("INSERT INTO school_members(school_id, user_id, role, roster_name, grade, status, joined_at) VALUES (?,?,?,?,?,'active',?)", s.id, u.id, role, rn, gr, now());
   // Now staff here: their old requests to join a class of this school as a student are closed.
-  if (role !== 'student') await qa.run("UPDATE join_requests SET status='declined', decided_by=?, decided_at=? WHERE user_id=? AND status='pending' AND class_id IN (SELECT id FROM classrooms WHERE school_id=?)", by.id, now(), u.id, s.id);
+  if (role !== 'student') await q.run("UPDATE join_requests SET status='declined', decided_by=?, decided_at=? WHERE user_id=? AND status='pending' AND class_id IN (SELECT id FROM classrooms WHERE school_id=?)", by.id, now(), u.id, s.id);
   await audit(by.id, 'school.member_add', s.id, { user: u.id, role });
   if (role !== 'student') { await endFriendships(u.id); await staffJoined(u.id); }
   return ok({ user: u });
@@ -216,29 +216,29 @@ export async function addMember(by, schoolId, userId, role, { rosterName = '', g
 // ---- Staff invites: a school admin adds someone's own account; they become staff only when they accept (they see it on
 // My classes / Me). The platform admin's adds are immediate (appointing a new school's admin). Never a grown-up account
 // or one that belongs to another school (addMember's rules, checked again on accept).
-export const getInvite = async (schoolId, userId) => (await qa.get('SELECT * FROM staff_invites WHERE school_id=? AND user_id=?', schoolId, userId)) || null;
-export const invitesOf = async schoolId => await qa.all('SELECT i.*, u.username FROM staff_invites i JOIN users u ON u.id=i.user_id WHERE i.school_id=? ORDER BY i.created_at', schoolId);
-export const invitesFor = async userId => (userId ? await qa.all('SELECT i.school_id, i.role, s.name school_name FROM staff_invites i JOIN schools s ON s.id=i.school_id WHERE i.user_id=? AND s.archived_at IS NULL ORDER BY i.created_at', userId) : []);
+export const getInvite = async (schoolId, userId) => (await q.get('SELECT * FROM staff_invites WHERE school_id=? AND user_id=?', schoolId, userId)) || null;
+export const invitesOf = async schoolId => await q.all('SELECT i.*, u.username FROM staff_invites i JOIN users u ON u.id=i.user_id WHERE i.school_id=? ORDER BY i.created_at', schoolId);
+export const invitesFor = async userId => (userId ? await q.all('SELECT i.school_id, i.role, s.name school_name FROM staff_invites i JOIN schools s ON s.id=i.school_id WHERE i.user_id=? AND s.archived_at IS NULL ORDER BY i.created_at', userId) : []);
 export async function inviteStaff(by, schoolId, userId, role, { rosterName = '' } = {}) {
   if (!['teacher', 'admin'].includes(role)) return fail('badRole');
   const s = await getSchool(schoolId), u = await getUser(userId);
   if (!s) return fail('notFound');
   if (!u || u.is_guest || u.account_type === 'grownup') return fail('noAccount');
   if (u.managed_school && u.managed_school !== s.id) return fail('otherSchoolAccount');
-  await qa.run('INSERT OR REPLACE INTO staff_invites(school_id, user_id, role, roster_name, invited_by, created_at) VALUES (?,?,?,?,?,?)', s.id, u.id, role, clip(rosterName, 60), by.id, now());
+  await q.run('INSERT OR REPLACE INTO staff_invites(school_id, user_id, role, roster_name, invited_by, created_at) VALUES (?,?,?,?,?,?)', s.id, u.id, role, clip(rosterName, 60), by.id, now());
   await audit(by.id, 'school.staff_invite', s.id, { user: u.id, role });
   return ok({ user: u });
 }
 export async function cancelInvite(by, schoolId, userId) {
   if (!(await getInvite(schoolId, userId))) return fail('notFound');
-  await qa.run('DELETE FROM staff_invites WHERE school_id=? AND user_id=?', schoolId, userId);
+  await q.run('DELETE FROM staff_invites WHERE school_id=? AND user_id=?', schoolId, userId);
   await audit(by.id, 'school.staff_invite_cancel', schoolId, { user: userId });
   return ok();
 }
 /** The invited person says yes (they become staff with the role and name the school gave) or no. */
 export async function answerInvite(u, schoolId, accept) {
   const i = await getInvite(schoolId, u && u.id); if (!i) return fail('notFound');
-  await qa.run('DELETE FROM staff_invites WHERE school_id=? AND user_id=?', schoolId, u.id);
+  await q.run('DELETE FROM staff_invites WHERE school_id=? AND user_id=?', schoolId, u.id);
   await audit(u.id, accept ? 'school.staff_invite_accept' : 'school.staff_invite_decline', schoolId, { role: i.role });
   if (!accept) return ok();
   const r = await addMember((await getUser(i.invited_by)) || u, schoolId, u.id, i.role, { rosterName: i.roster_name });
@@ -249,7 +249,7 @@ export async function updateMember(by, schoolId, userId, { rosterName, grade, ro
   if (role !== undefined && !ROLES.includes(role)) return fail('badRole');
   // Staff are never turned into students in place (see notStaff for a person added as staff by mistake).
   if (role === 'student' && m.role !== 'student') return fail('badRole');
-  await qa.run('UPDATE school_members SET roster_name=?, grade=?, role=? WHERE school_id=? AND user_id=?',
+  await q.run('UPDATE school_members SET roster_name=?, grade=?, role=? WHERE school_id=? AND user_id=?',
     rosterName !== undefined ? clip(rosterName, 60) : m.roster_name, grade !== undefined ? clip(grade, 12) : m.grade, role || m.role, schoolId, userId);
   await audit(by.id, 'school.member_update', schoolId, { user: userId, role, grade, ...(rosterName !== undefined && clip(rosterName, 60) !== m.roster_name ? { renamed: true } : {}) });
   if (role && role !== 'student' && m.role === 'student') { await endFriendships(userId); await staffJoined(userId); }
@@ -271,19 +271,19 @@ export const onAccountMerge = fn => { if (!mergeHooks.includes(fn)) mergeHooks.p
 /** Remove from the school: marked 'left', and leaves every class of that school. School accounts are switched off. */
 export async function removeMember(by, schoolId, userId) {
   const m = await membership(schoolId, userId); if (!m) return fail('notFound');
-  await txa(async () => {
-    await qa.run("UPDATE school_members SET status='left', left_at=? WHERE school_id=? AND user_id=?", now(), schoolId, userId);
-    await qa.run("UPDATE class_members SET status='left', left_at=? WHERE user_id=? AND status='active' AND class_id IN (SELECT id FROM classrooms WHERE school_id=?)", now(), userId, schoolId);
-    for (const c of await qa.all('SELECT id FROM classrooms WHERE school_id=?', schoolId)) await classLeft({ classId: c.id, userId });
+  await tx(async () => {
+    await q.run("UPDATE school_members SET status='left', left_at=? WHERE school_id=? AND user_id=?", now(), schoolId, userId);
+    await q.run("UPDATE class_members SET status='left', left_at=? WHERE user_id=? AND status='active' AND class_id IN (SELECT id FROM classrooms WHERE school_id=?)", now(), userId, schoolId);
+    for (const c of await q.all('SELECT id FROM classrooms WHERE school_id=?', schoolId)) await classLeft({ classId: c.id, userId });
     // Their games stop being shared with this school's classes (the rule already hides them; coming back re-shares nothing).
-    await pruneGameClasses(userId, (await qa.all('SELECT id FROM classrooms WHERE school_id=?', schoolId)).map(r => r.id));
+    await pruneGameClasses(userId, (await q.all('SELECT id FROM classrooms WHERE school_id=?', schoolId)).map(r => r.id));
     const u = await getUser(userId);
     if (u && u.managed_school === schoolId) {
-      await qa.run('UPDATE users SET banned=1 WHERE id=?', userId); await qa.run('DELETE FROM sessions WHERE user_id=?', userId);
+      await q.run('UPDATE users SET banned=1 WHERE id=?', userId); await q.run('DELETE FROM sessions WHERE user_id=?', userId);
       await unlinkAll(userId, by.id, 'school_remove');
       // Its Google sign-in goes too, so a later invite of the same Google account makes a fresh account.
-      await qa.run('DELETE FROM google_identities WHERE user_id=?', userId);
-      await qa.run("UPDATE google_invites SET status='revoked', revoked_at=? WHERE user_id=? AND status='open'", now(), userId);
+      await q.run('DELETE FROM google_identities WHERE user_id=?', userId);
+      await q.run("UPDATE google_invites SET status='revoked', revoked_at=? WHERE user_id=? AND status='open'", now(), userId);
     }
   });
   await audit(by.id, 'school.member_remove', schoolId, { user: userId });
@@ -291,7 +291,7 @@ export async function removeMember(by, schoolId, userId) {
 }
 /** People who were staff here and were removed (their own accounts only: a removed school account is switched off).
  *  They still count as staff accounts (noFriendsAccount); the People tab lists them so a mistake can be put right. */
-export const formerStaff = async schoolId => await qa.all(`SELECT u.id, u.username, u.display_name, m.role, m.roster_name, m.left_at FROM school_members m JOIN users u ON u.id=m.user_id
+export const formerStaff = async schoolId => await q.all(`SELECT u.id, u.username, u.display_name, m.role, m.roster_name, m.left_at FROM school_members m JOIN users u ON u.id=m.user_id
   WHERE m.school_id=? AND m.status='left' AND m.role!='student' AND COALESCE(u.managed_school,'')='' AND u.banned=0 ORDER BY m.left_at DESC`, schoolId);
 /**
  * "Added by mistake": this person's OWN account should never have been staff here (a child accepted a staff invite, or
@@ -303,12 +303,12 @@ export const formerStaff = async schoolId => await qa.all(`SELECT u.id, u.userna
  * Not a way round the staff rule: the account ends up with nothing a brand-new account would not have.
  */
 export async function notStaff(by, schoolId, userId) {
-  const m = await qa.get('SELECT * FROM school_members WHERE school_id=? AND user_id=?', schoolId, String(userId || ''));
+  const m = await q.get('SELECT * FROM school_members WHERE school_id=? AND user_id=?', schoolId, String(userId || ''));
   if (!m || m.role === 'student') return fail('notFound');
   const u = await getUser(m.user_id);
   if (!u || u.managed_school) return fail('badRole');
   if (m.status === 'active') { const r = await removeMember(by, schoolId, u.id); if (!r.ok) return r; }
-  await qa.run("DELETE FROM school_members WHERE school_id=? AND user_id=? AND status='left'", schoolId, u.id);
+  await q.run("DELETE FROM school_members WHERE school_id=? AND user_id=? AND status='left'", schoolId, u.id);
   await audit(by.id, 'school.member_not_staff', schoolId, { user: u.id, was: m.role });
   return ok({ user: u, stillStaff: await noFriendsAccount(await getUser(u.id)) });
 }
@@ -340,7 +340,7 @@ export const WORDS = [
 ];
 const rnd = a => a[crypto.randomInt(a.length)];
 export async function newUsername() {
-  for (let i = 0; i < 200; i++) { const u = `${rnd(ADJ)}${rnd(ANIMAL)}${crypto.randomInt(10, 100)}`; if (!(await qa.get('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', u))) return u; }
+  for (let i = 0; i < 200; i++) { const u = `${rnd(ADJ)}${rnd(ANIMAL)}${crypto.randomInt(10, 100)}`; if (!(await q.get('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', u))) return u; }
   throw new Error('could not make a username');
 }
 // Three words + two digits from the 273-word list: about 273^3 * 90 ≈ 1.8 billion combinations (~31 bits), so
@@ -360,10 +360,10 @@ export async function createSchoolAccount(
   // A chosen username (the platform admin setting up a school's admin): staff only, the usual username rules.
   if (wanted && role === 'student') return fail('badRole');
   if (wanted && !/^[A-Za-z0-9_]{3,16}$/.test(wanted)) return fail('badUsername');
-  if (wanted && ((await qa.get('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', wanted)) || (await qa.get('SELECT 1 FROM reserved_names WHERE name=? AND until>?', wanted, now())))) return fail('usernameTaken');
+  if (wanted && ((await q.get('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', wanted)) || (await q.get('SELECT 1 FROM reserved_names WHERE name=? AND until>?', wanted, now())))) return fail('usernameTaken');
   const username = wanted || (await newUsername()), password = newPassword();
   const u = await createUser({ username, password, displayName: username });
-  await qa.run('UPDATE users SET managed_school=? WHERE id=?', s.id, u.id);
+  await q.run('UPDATE users SET managed_school=? WHERE id=?', s.id, u.id);
   await addMember(by, s.id, u.id, role, { rosterName: rn, grade });
   await audit(by.id, 'school.account_create', s.id, { user: u.id, role });
   return ok({ user: await getUser(u.id), username, password, rosterName: rn });
@@ -371,14 +371,14 @@ export async function createSchoolAccount(
 /** A staff member's own name at every school where they are staff (the Me page's "Your name"). -> how many changed */
 export async function setOwnStaffName(userId, name) {
   const n = clip(name, 60); if (!n) return 0;
-  const changed = (await qa.run("UPDATE school_members SET roster_name=? WHERE user_id=? AND status='active' AND role!='student'", n, userId)).changes;
+  const changed = (await q.run("UPDATE school_members SET roster_name=? WHERE user_id=? AND status='active' AND role!='student'", n, userId)).changes;
   if (changed) await audit(userId, 'school.own_name', userId, { schools: changed });
   return changed;
 }
 /** A teacher's own account and their own school, with them as its school admin (the teacher sign-ups: /trial,
  *  /teachers "Set up your school"). The caller has checked the name, username and password. -> { user, school } */
 export async function createTeacherWithSchool({ name, school, username, password, tz = '' }) {
-  return await txa(async () => {
+  return await tx(async () => {
     const u = await createUser({ username, password, displayName: name });
     const s = await setUpOwnSchool(u, { name, school, tz });
     if (!s.ok) throw Object.assign(new Error('school'), { code: 'school' });
@@ -390,12 +390,12 @@ export async function createTeacherWithSchool({ name, school, username, password
  *  People tab and as their display name), in the browser's time zone when it is a real one. No approval step: the
  *  school works from the start. -> { ok, school } | { ok:false, code: 'schoolName' } */
 export async function setUpOwnSchool(u, { name, school, tz = '' }) {
-  return await txa(async () => {
+  return await tx(async () => {
     const s = await createSchool(u, { name: school });
     if (!s.ok) return s;
     // The name first: becoming staff sends the teachers' welcome at once (onStaffJoin, services/team.js), and it greets
     // them by this name ("Hi Ms Rivera!"), not by their username.
-    await qa.run("UPDATE users SET display_name=?, signup_as='' WHERE id=?", clip(name, 60) || u.display_name, u.id);
+    await q.run("UPDATE users SET display_name=?, signup_as='' WHERE id=?", clip(name, 60) || u.display_name, u.id);
     await addMember(u, s.school.id, u.id, 'admin', { rosterName: name });
     // Lessons open and due days end at midnight in the teacher's own time zone from day one.
     if (isZone(tz)) await updateSchool(u, s.school.id, { settings: { timeZone: tz } });
@@ -438,11 +438,11 @@ export const loginCards = { keep: null };
 // ---------------------------------------------------------------- classrooms
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 async function newJoinCode() {
-  for (;;) { const c = Array.from({ length: 6 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join(''); if (!(await qa.get('SELECT 1 FROM classrooms WHERE join_code=?', c))) return c; }
+  for (;;) { const c = Array.from({ length: 6 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join(''); if (!(await q.get('SELECT 1 FROM classrooms WHERE join_code=?', c))) return c; }
 }
 export const normCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-export const getClass = async id => (id ? await qa.get('SELECT * FROM classrooms WHERE id=?', id) : null) || null;
-export const getClassByCode = async code => (await qa.get('SELECT * FROM classrooms WHERE join_code=?', normCode(code))) || null;
+export const getClass = async id => (id ? await q.get('SELECT * FROM classrooms WHERE id=?', id) : null) || null;
+export const getClassByCode = async code => (await q.get('SELECT * FROM classrooms WHERE join_code=?', normCode(code))) || null;
 const CLASS_COLS = `c.*, s.name school_name, s.slug school_slug,
   (SELECT COUNT(*) FROM class_members m WHERE m.class_id=c.id AND m.status='active' AND m.role='student') students,
   (SELECT GROUP_CONCAT(COALESCE(NULLIF(sm.roster_name,''), u.display_name), ', ') FROM class_members m JOIN users u ON u.id=m.user_id
@@ -450,10 +450,10 @@ const CLASS_COLS = `c.*, s.name school_name, s.slug school_slug,
   (SELECT COUNT(*) FROM join_requests r WHERE r.class_id=c.id AND r.status='pending') requests,
   (SELECT COUNT(*) FROM class_lessons cl WHERE cl.class_id=c.id AND cl.removed_at IS NULL) lessons,
   (SELECT MAX(p.updated_at) FROM step_progress p JOIN class_lessons cl ON cl.id=p.class_lesson_id WHERE cl.class_id=c.id AND cl.removed_at IS NULL) last_activity`;
-export const classesOfSchool = async (schoolId, { archived = false } = {}) => await qa.all(`SELECT ${CLASS_COLS} FROM classrooms c JOIN schools s ON s.id=c.school_id
+export const classesOfSchool = async (schoolId, { archived = false } = {}) => await q.all(`SELECT ${CLASS_COLS} FROM classrooms c JOIN schools s ON s.id=c.school_id
   WHERE c.school_id=? AND c.archived_at IS ${archived ? 'NOT ' : ''}NULL ORDER BY c.name COLLATE NOCASE`, schoolId);
 /** Active classes a user is in, as teacher or student. */
-export const classesOf = async (userId, role = null, { archived = false } = {}) => (userId ? await qa.all(`SELECT ${CLASS_COLS}, m.role my_role FROM class_members m JOIN classrooms c ON c.id=m.class_id JOIN schools s ON s.id=c.school_id
+export const classesOf = async (userId, role = null, { archived = false } = {}) => (userId ? await q.all(`SELECT ${CLASS_COLS}, m.role my_role FROM class_members m JOIN classrooms c ON c.id=m.class_id JOIN schools s ON s.id=c.school_id
   WHERE m.user_id=? AND m.status='active' AND c.archived_at IS ${archived ? 'NOT ' : ''}NULL AND s.archived_at IS NULL ${role ? 'AND m.role=?' : ''} ORDER BY s.name, c.name COLLATE NOCASE`, userId, ...(role ? [role] : [])) : []);
 /** teacherId: who teaches it (from the school page: a staff member's id, or 'none'). Without it (a teacher's own
  *  "New class"), the creator teaches the class. */
@@ -467,9 +467,9 @@ export async function createClass(by, schoolId, { name, subject = '', grade = ''
     teacher = m.user_id;
   }
   const id = uid(10);
-  await txa(async () => {
-    await qa.run('INSERT INTO classrooms(id, school_id, name, subject, grade, join_code, created_by, created_at) VALUES (?,?,?,?,?,?,?,?)', id, schoolId, n, clip(subject, 40), clip(grade, 12), await newJoinCode(), by.id, now());
-    if (teacher) await qa.run("INSERT INTO class_members(class_id, user_id, role, status, joined_at) VALUES (?,?,'teacher','active',?)", id, teacher, now());
+  await tx(async () => {
+    await q.run('INSERT INTO classrooms(id, school_id, name, subject, grade, join_code, created_by, created_at) VALUES (?,?,?,?,?,?,?,?)', id, schoolId, n, clip(subject, 40), clip(grade, 12), await newJoinCode(), by.id, now());
+    if (teacher) await q.run("INSERT INTO class_members(class_id, user_id, role, status, joined_at) VALUES (?,?,'teacher','active',?)", id, teacher, now());
   });
   await audit(by.id, 'class.create', id, { school: schoolId, name: n });
   return ok({ class: await getClass(id) });
@@ -477,7 +477,7 @@ export async function createClass(by, schoolId, { name, subject = '', grade = ''
 export async function updateClass(by, classId, { name, subject, grade } = {}) {
   const c = await getClass(classId); if (!c) return fail('notFound');
   const n = name !== undefined ? clip(name, 60) : c.name; if (!n) return fail('className');
-  await qa.run('UPDATE classrooms SET name=?, subject=?, grade=? WHERE id=?', n, subject !== undefined ? clip(subject, 40) : c.subject, grade !== undefined ? clip(grade, 12) : c.grade, c.id);
+  await q.run('UPDATE classrooms SET name=?, subject=?, grade=? WHERE id=?', n, subject !== undefined ? clip(subject, 40) : c.subject, grade !== undefined ? clip(grade, 12) : c.grade, c.id);
   await audit(by.id, 'class.update', c.id, { name: n });
   return ok({ class: await getClass(c.id) });
 }
@@ -485,40 +485,40 @@ export async function updateClass(by, classId, { name, subject, grade } = {}) {
  *  archived_at) and come back on restore: archiving keeps everything. */
 export async function archiveClass(by, classId, archived = true) {
   const c = await getClass(classId); if (!c) return fail('notFound');
-  await qa.run('UPDATE classrooms SET archived_at=? WHERE id=?', archived ? now() : null, c.id);
+  await q.run('UPDATE classrooms SET archived_at=? WHERE id=?', archived ? now() : null, c.id);
   await audit(by.id, archived ? 'class.archive' : 'class.restore', c.id);
   return ok();
 }
 /** Delete only an empty class (no students ever); otherwise archive it, which keeps its history. */
 /** A class that never had a student can be deleted (it has no student work); otherwise it can only be archived. */
-export const everHadStudents = async classId => !!(await qa.get("SELECT 1 FROM class_members WHERE class_id=? AND role='student'", classId));
+export const everHadStudents = async classId => !!(await q.get("SELECT 1 FROM class_members WHERE class_id=? AND role='student'", classId));
 export async function deleteClass(by, classId) {
   const c = await getClass(classId); if (!c) return fail('notFound');
   if (await everHadStudents(c.id)) return fail('classHasStudents');
-  await txa(async () => {
-    await qa.run('DELETE FROM class_members WHERE class_id=?', c.id); await qa.run('DELETE FROM join_requests WHERE class_id=?', c.id);
-    await qa.run('DELETE FROM gc_grades WHERE class_lesson_id IN (SELECT id FROM class_lessons WHERE class_id=?)', c.id); // grades sent to Google Classroom
-    await qa.run('DELETE FROM class_lessons WHERE class_id=?', c.id); await qa.run('DELETE FROM class_units WHERE class_id=?', c.id);
-    await qa.run('DELETE FROM game_classes WHERE class_id=?', c.id);
+  await tx(async () => {
+    await q.run('DELETE FROM class_members WHERE class_id=?', c.id); await q.run('DELETE FROM join_requests WHERE class_id=?', c.id);
+    await q.run('DELETE FROM gc_grades WHERE class_lesson_id IN (SELECT id FROM class_lessons WHERE class_id=?)', c.id); // grades sent to Google Classroom
+    await q.run('DELETE FROM class_lessons WHERE class_id=?', c.id); await q.run('DELETE FROM class_units WHERE class_id=?', c.id);
+    await q.run('DELETE FROM game_classes WHERE class_id=?', c.id);
     // Its Google Classroom link, posts, waiting students, imported roster and sync log (services/gclassroom.js).
-    for (const t of ['gc_posts', 'gc_pending', 'gc_links', 'gc_syncs', 'gc_roster']) await qa.run(`DELETE FROM ${t} WHERE class_id=?`, c.id);
+    for (const t of ['gc_posts', 'gc_pending', 'gc_links', 'gc_syncs', 'gc_roster']) await q.run(`DELETE FROM ${t} WHERE class_id=?`, c.id);
     await classLeft({ classId: c.id });
-    await qa.run('DELETE FROM classrooms WHERE id=?', c.id);
+    await q.run('DELETE FROM classrooms WHERE id=?', c.id);
   });
   await audit(by.id, 'class.delete', c.id, { name: c.name });
   return ok();
 }
 export async function newCode(by, classId) {
   const c = await getClass(classId); if (!c) return fail('notFound');
-  await qa.run('UPDATE classrooms SET join_code=? WHERE id=?', await newJoinCode(), c.id);
+  await q.run('UPDATE classrooms SET join_code=? WHERE id=?', await newJoinCode(), c.id);
   await audit(by.id, 'class.code', c.id);
   return ok({ class: await getClass(c.id) });
 }
 
 // ---------------------------------------------------------------- rosters
-export const classMember = async (classId, userId) => (await qa.get("SELECT * FROM class_members WHERE class_id=? AND user_id=? AND status='active'", classId, userId)) || null;
+export const classMember = async (classId, userId) => (await q.get("SELECT * FROM class_members WHERE class_id=? AND user_id=? AND status='active'", classId, userId)) || null;
 export async function roster(classId) {
-  return await qa.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.managed_school, u.last_seen, m.role, m.joined_at, sm.roster_name, sm.grade
+  return await q.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.managed_school, u.last_seen, m.role, m.joined_at, sm.roster_name, sm.grade
     FROM class_members m JOIN users u ON u.id=m.user_id JOIN classrooms c ON c.id=m.class_id LEFT JOIN school_members sm ON sm.school_id=c.school_id AND sm.user_id=u.id
     WHERE m.class_id=? AND m.status='active' ORDER BY m.role='student', COALESCE(NULLIF(sm.roster_name,''), u.display_name) COLLATE NOCASE`, classId);
 }
@@ -530,8 +530,8 @@ export async function addToClass(by, classId, userId, role = null) {
   if (r === 'teacher' && m.role === 'student') return fail('badRole');
   // Funnel counts (services/funnel.js): the school's first class with a student, once per school, ever (a student who
   // left still counts as "had one", so moving or re-adding never counts again).
-  const firstStudent = r === 'student' && !(await qa.get("SELECT 1 FROM class_members x JOIN classrooms k ON k.id=x.class_id WHERE k.school_id=? AND x.role='student'", c.school_id));
-  await qa.run(`INSERT INTO class_members(class_id, user_id, role, status, joined_at) VALUES (?,?,?,'active',?)
+  const firstStudent = r === 'student' && !(await q.get("SELECT 1 FROM class_members x JOIN classrooms k ON k.id=x.class_id WHERE k.school_id=? AND x.role='student'", c.school_id));
+  await q.run(`INSERT INTO class_members(class_id, user_id, role, status, joined_at) VALUES (?,?,?,'active',?)
     ON CONFLICT(class_id, user_id) DO UPDATE SET role=excluded.role, status='active', left_at=NULL, joined_at=CASE WHEN class_members.status='active' THEN class_members.joined_at ELSE excluded.joined_at END`, c.id, userId, r, now());
   await audit(by.id, 'class.member_add', c.id, { user: userId, role: r });
   if (firstStudent) await funnel.bump('teacher.class');
@@ -541,8 +541,8 @@ export async function addToClass(by, classId, userId, role = null) {
  *  being shared with it at once, and coming back later doesn't re-share them (explicit lists). */
 export async function removeFromClass(by, classId, userId) {
   let r;
-  await txa(async () => {
-    r = await qa.run("UPDATE class_members SET status='left', left_at=? WHERE class_id=? AND user_id=? AND status='active'", now(), classId, userId);
+  await tx(async () => {
+    r = await q.run("UPDATE class_members SET status='left', left_at=? WHERE class_id=? AND user_id=? AND status='active'", now(), classId, userId);
     if (r.changes) { await pruneGameClasses(userId, [classId]); await classLeft({ classId, userId }); }
   });
   if (!r.changes) return fail('notFound');
@@ -556,7 +556,7 @@ export async function moveStudent(by, fromClassId, toClassId, userId) {
   if (a.school_id !== b.school_id) return fail('otherSchool');
   if (!(await classMember(a.id, userId))) return fail('notFound');
   let res;
-  await txa(async () => { await removeFromClass(by, a.id, userId); res = await addToClass(by, b.id, userId, 'student'); });
+  await tx(async () => { await removeFromClass(by, a.id, userId); res = await addToClass(by, b.id, userId, 'student'); });
   return res.ok ? ok() : res;
 }
 
@@ -574,18 +574,18 @@ export async function requestJoin(user, code) {
   if (m) return fail('staffUseTeach');
   if (isPlatformAdmin(user)) return fail('adminNotStudent');
   if (!settingsOf(s).allowOwnAccounts) return fail('ownAccountsOff');
-  if (await qa.get("SELECT 1 FROM join_requests WHERE class_id=? AND user_id=? AND status='pending'", c.id, user.id)) return ok({ state: 'pending', class: c });
-  await qa.run("INSERT INTO join_requests(id, class_id, user_id, status, created_at) VALUES (?,?,?,'pending',?)", uid(10), c.id, user.id, now());
+  if (await q.get("SELECT 1 FROM join_requests WHERE class_id=? AND user_id=? AND status='pending'", c.id, user.id)) return ok({ state: 'pending', class: c });
+  await q.run("INSERT INTO join_requests(id, class_id, user_id, status, created_at) VALUES (?,?,?,'pending',?)", uid(10), c.id, user.id, now());
   await audit(user.id, 'class.join_request', c.id);
   return ok({ state: 'pending', class: c });
 }
-export const pendingRequests = async classId => await qa.all(`SELECT r.id, r.created_at, u.id user_id, u.username, u.display_name, u.avatar, u.color, u.photo_at
+export const pendingRequests = async classId => await q.all(`SELECT r.id, r.created_at, u.id user_id, u.username, u.display_name, u.avatar, u.color, u.photo_at
   FROM join_requests r JOIN users u ON u.id=r.user_id WHERE r.class_id=? AND r.status='pending' AND u.banned=0
     AND NOT EXISTS (SELECT 1 FROM school_members sm JOIN classrooms k ON k.school_id=sm.school_id WHERE k.id=r.class_id AND sm.user_id=r.user_id AND sm.status='active' AND sm.role!='student')
   ORDER BY r.created_at`, classId);
-export const myPendingRequests = async userId => await qa.all(`SELECT r.id, c.name class_name, s.name school_name FROM join_requests r JOIN classrooms c ON c.id=r.class_id JOIN schools s ON s.id=c.school_id
+export const myPendingRequests = async userId => await q.all(`SELECT r.id, c.name class_name, s.name school_name FROM join_requests r JOIN classrooms c ON c.id=r.class_id JOIN schools s ON s.id=c.school_id
   WHERE r.user_id=? AND r.status='pending' ORDER BY r.created_at DESC`, userId);
-const getRequest = async id => (await qa.get('SELECT * FROM join_requests WHERE id=?', String(id || ''))) || null;
+const getRequest = async id => (await q.get('SELECT * FROM join_requests WHERE id=?', String(id || ''))) || null;
 export const requestClass = async id => { const r = await getRequest(id); return r ? await getClass(r.class_id) : null; };
 /**
  * Teacher approves. rosterName: the student's real name for the class list. sameAs: the id of a school account the
@@ -599,22 +599,22 @@ export async function approveRequest(by, requestId, { rosterName = '', sameAs = 
   const cur = await membership(c.school_id, u.id);
   if (cur && cur.role !== 'student') return fail('notFound');
   // Was staff here and left: a teacher's approval never makes a former staff account a student (addMember refuses too).
-  if (await qa.get("SELECT 1 FROM school_members WHERE school_id=? AND user_id=? AND role!='student'", c.school_id, u.id)) return fail('wasStaff');
+  if (await q.get("SELECT 1 FROM school_members WHERE school_id=? AND user_id=? AND role!='student'", c.school_id, u.id)) return fail('wasStaff');
   let res = ok();
-  await txa(async () => {
+  await tx(async () => {
     if (sameAs) { res = await mergeSchoolAccount(by, c.school_id, sameAs, u.id); if (!res.ok) return; }
     const m = await membership(c.school_id, u.id);
     if (!m) await addMember(by, c.school_id, u.id, 'student', { rosterName });
     else if (clip(rosterName, 60)) await updateMember(by, c.school_id, u.id, { rosterName });
     await addToClass(by, c.id, u.id, 'student');
-    await qa.run("UPDATE join_requests SET status='approved', decided_by=?, decided_at=? WHERE id=?", by.id, now(), r.id);
+    await q.run("UPDATE join_requests SET status='approved', decided_by=?, decided_at=? WHERE id=?", by.id, now(), r.id);
   });
   if (res.ok) await audit(by.id, 'class.join_approve', c.id, { user: u.id, merged: sameAs || undefined });
   return res;
 }
 export async function declineRequest(by, requestId) {
   const r = await getRequest(requestId); if (!r || r.status !== 'pending') return fail('notFound');
-  await qa.run("UPDATE join_requests SET status='declined', decided_by=?, decided_at=? WHERE id=?", by.id, now(), r.id);
+  await q.run("UPDATE join_requests SET status='declined', decided_by=?, decided_at=? WHERE id=?", by.id, now(), r.id);
   await audit(by.id, 'class.join_decline', r.class_id, { user: r.user_id });
   return ok();
 }
@@ -629,31 +629,31 @@ export async function mergeSchoolAccount(by, schoolId, schoolAccountId, intoUser
   // Only a student the actor actually manages (a class they teach, or any as a school admin): a teacher can't reach
   // into another teacher's class and merge away a child they don't teach.
   if (!(await canManageStudent(by, schoolId, a.id))) return fail('notSchoolAccount');
-  await txa(async () => {
+  await tx(async () => {
     if (old) {
-      await qa.run('DELETE FROM school_members WHERE school_id=? AND user_id=?', schoolId, intoUserId);
-      await qa.run('UPDATE school_members SET user_id=? WHERE school_id=? AND user_id=?', intoUserId, schoolId, a.id);
+      await q.run('DELETE FROM school_members WHERE school_id=? AND user_id=?', schoolId, intoUserId);
+      await q.run('UPDATE school_members SET user_id=? WHERE school_id=? AND user_id=?', intoUserId, schoolId, a.id);
     }
-    for (const cm of await qa.all('SELECT * FROM class_members WHERE user_id=?', a.id)) {
-      await qa.run('DELETE FROM class_members WHERE class_id=? AND user_id=?', cm.class_id, intoUserId);
-      await qa.run('UPDATE class_members SET user_id=? WHERE class_id=? AND user_id=?', intoUserId, cm.class_id, a.id);
+    for (const cm of await q.all('SELECT * FROM class_members WHERE user_id=?', a.id)) {
+      await q.run('DELETE FROM class_members WHERE class_id=? AND user_id=?', cm.class_id, intoUserId);
+      await q.run('UPDATE class_members SET user_id=? WHERE class_id=? AND user_id=?', intoUserId, cm.class_id, a.id);
     }
-    await qa.run('UPDATE games SET owner_id=? WHERE owner_id=?', intoUserId, a.id);
+    await q.run('UPDATE games SET owner_id=? WHERE owner_id=?', intoUserId, a.id);
     // Games stay shared with the classes the student is still in; links to classes the merged places say they left go.
-    await pruneGameClasses(intoUserId, (await qa.all("SELECT class_id FROM class_members WHERE user_id=? AND status!='active'", intoUserId)).map(r => r.class_id));
+    await pruneGameClasses(intoUserId, (await q.all("SELECT class_id FROM class_members WHERE user_id=? AND status!='active'", intoUserId)).map(r => r.class_id));
     // Lesson work moves too (if both accounts did the same step, the student's own account keeps theirs).
-    await qa.run('UPDATE OR IGNORE step_progress SET user_id=? WHERE user_id=?', intoUserId, a.id);
-    await qa.run('DELETE FROM step_progress WHERE user_id=?', a.id);
+    await q.run('UPDATE OR IGNORE step_progress SET user_id=? WHERE user_id=?', intoUserId, a.id);
+    await q.run('DELETE FROM step_progress WHERE user_id=?', a.id);
     // The admin's activity history (sign-ins, days active) moves with it.
-    await qa.run('INSERT OR IGNORE INTO user_days(user_id, day) SELECT ?, day FROM user_days WHERE user_id=?', intoUserId, a.id);
-    await qa.run('DELETE FROM user_days WHERE user_id=?', a.id);
-    await qa.run('UPDATE sign_ins SET user_id=? WHERE user_id=?', intoUserId, a.id);
-    await qa.run('UPDATE users SET last_login_at=MAX(last_login_at, ?) WHERE id=?', a.last_login_at || 0, intoUserId);
+    await q.run('INSERT OR IGNORE INTO user_days(user_id, day) SELECT ?, day FROM user_days WHERE user_id=?', intoUserId, a.id);
+    await q.run('DELETE FROM user_days WHERE user_id=?', a.id);
+    await q.run('UPDATE sign_ins SET user_id=? WHERE user_id=?', intoUserId, a.id);
+    await q.run('UPDATE users SET last_login_at=MAX(last_login_at, ?) WHERE id=?', a.last_login_at || 0, intoUserId);
     for (const fn of mergeHooks) await fn({ from: a.id, into: intoUserId });
-    for (const t of ['sessions', 'friends', 'join_requests', 'google_identities']) await qa.run(`DELETE FROM ${t} WHERE user_id=?`, a.id);
-    await qa.run("UPDATE google_invites SET status='revoked', revoked_at=? WHERE user_id=? AND status='open'", now(), a.id);
-    await qa.run('DELETE FROM friends WHERE friend_id=?', a.id);
-    await qa.run("UPDATE users SET banned=1, password_hash=NULL, managed_school='', username=? WHERE id=?", `merged_${a.id}`, a.id);
+    for (const t of ['sessions', 'friends', 'join_requests', 'google_identities']) await q.run(`DELETE FROM ${t} WHERE user_id=?`, a.id);
+    await q.run("UPDATE google_invites SET status='revoked', revoked_at=? WHERE user_id=? AND status='open'", now(), a.id);
+    await q.run('DELETE FROM friends WHERE friend_id=?', a.id);
+    await q.run("UPDATE users SET banned=1, password_hash=NULL, managed_school='', username=? WHERE id=?", `merged_${a.id}`, a.id);
     await unlinkAll(a.id, by.id, 'merge');
   });
   await audit(by.id, 'school.account_merge', schoolId, { from: a.id, into: intoUserId });
@@ -695,22 +695,22 @@ export async function canManageStudent(u, schoolId, studentId) {
   const r = await roleIn(u, schoolId);
   if (r === 'admin') return true;
   if (r !== 'teacher') return false;
-  return !!(await qa.get(`SELECT 1 FROM class_members t JOIN class_members s ON s.class_id=t.class_id JOIN classrooms c ON c.id=t.class_id
+  return !!(await q.get(`SELECT 1 FROM class_members t JOIN class_members s ON s.class_id=t.class_id JOIN classrooms c ON c.id=t.class_id
     WHERE t.user_id=? AND t.role='teacher' AND t.status='active' AND s.user_id=? AND s.status='active' AND c.school_id=?`, u.id, studentId, schoolId));
 }
 /** Is the user staff (admin or teacher) anywhere? */
 /** The live schools this user is an admin of by membership (the platform admin's all-access doesn't count), by name:
  *  the School tab and /school (routes/schools.js). */
-export const adminSchools = async u => (u ? await qa.all("SELECT s.id, s.name, s.slug FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role='admin' AND s.archived_at IS NULL ORDER BY s.name COLLATE NOCASE", u.id) : []);
-export const isStaff = async u => !!u && (isPlatformAdmin(u) || !!(await qa.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role!='student'", u.id)));
+export const adminSchools = async u => (u ? await q.all("SELECT s.id, s.name, s.slug FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role='admin' AND s.archived_at IS NULL ORDER BY s.name COLLATE NOCASE", u.id) : []);
+export const isStaff = async u => !!u && (isPlatformAdmin(u) || !!(await q.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role!='student'", u.id)));
 /** A signed-in school student (docs/decisions.md "Games: a student never gets the teacher path (1 Dec 2026)"): a school
  *  account, or a student of a school or a class, who is not staff anywhere, not a grown-up and did not sign up as a
  *  teacher. Games with a "Who's playing?" chooser take them straight to the student path (BRB.asStudent), and their
  *  teacher-only setup (saving a set) is refused (routes/games.js). A guest, a signed-out player, a teacher, a family
  *  grown-up and a kid with no school are not: for them the chooser stays. */
 export const isStudentViewer = async u => !!u && !u.is_guest && !u.banned && u.account_type !== 'grownup' && u.signup_as !== 'teacher' && !(await isStaff(u))
-  && (!!u.managed_school || !!(await qa.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role='student'", u.id))
-    || !!(await qa.get("SELECT 1 FROM class_members WHERE user_id=? AND status='active' AND role='student'", u.id)));
+  && (!!u.managed_school || !!(await q.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role='student'", u.id))
+    || !!(await q.get("SELECT 1 FROM class_members WHERE user_id=? AND status='active' AND role='student'", u.id)));
 
 // ---------------------------------------------------------------- staff never have friends or chat
 /** Is this a grown-up who works (or worked) with children here: the platform admin, or anyone who is or has been a
@@ -721,26 +721,26 @@ export const isStudentViewer = async u => !!u && !u.is_guest && !u.banned && u.a
  *  way out is notStaff: a school admin (or the platform admin) marks a person's own account "added by mistake" on the
  *  People tab, which deletes that school's staff record of them. A staff invite not yet accepted does not count. Grown-up (parent) accounts are a separate kind and are
  *  never school members, so a teacher's own parent account is not touched by this. */
-export const noFriendsAccount = async u => !!u && (isPlatformAdmin(u) || !!(await qa.get("SELECT 1 FROM school_members WHERE user_id=? AND role!='student'", u.id)));
+export const noFriendsAccount = async u => !!u && (isPlatformAdmin(u) || !!(await q.get("SELECT 1 FROM school_members WHERE user_id=? AND role!='student'", u.id)));
 /** End every friendship and friend request of an account (both directions), take its friend code away, and clear the
  *  unread mark on friends' messages to or from it (messages from the Oomba team stay unread). Called at the moment an
  *  account becomes staff, and again whenever a staff account is seen holding any of these (a platform admin is made by
  *  the seed, not by a call here). Returns how many friend rows went. */
 export async function endFriendships(userId) {
   if (!userId) return 0;
-  const n = (await qa.run('DELETE FROM friends WHERE user_id=? OR friend_id=?', userId, userId)).changes;
-  const c = (await qa.run('UPDATE users SET friend_code=NULL WHERE id=? AND friend_code IS NOT NULL', userId)).changes;
-  await qa.run("UPDATE chat_messages SET read_at=? WHERE read_at IS NULL AND kind IN ('text','quick','game') AND (to_id=? OR from_id=?)", now(), userId, userId);
+  const n = (await q.run('DELETE FROM friends WHERE user_id=? OR friend_id=?', userId, userId)).changes;
+  const c = (await q.run('UPDATE users SET friend_code=NULL WHERE id=? AND friend_code IS NOT NULL', userId)).changes;
+  await q.run("UPDATE chat_messages SET read_at=? WHERE read_at IS NULL AND kind IN ('text','quick','game') AND (to_id=? OR from_id=?)", now(), userId, userId);
   if (n || c) await audit(userId, 'friend.staff_closed', userId, { friends: n });
   return n;
 }
 
 // ---------------------------------------------------------------- school rules for the game site
 /** Do two people share an active class (as students or teacher)? */
-export const classmates = async (a, b) => !!(a && b && a !== b && (await qa.get(`SELECT 1 FROM class_members x JOIN class_members y ON y.class_id=x.class_id JOIN classrooms c ON c.id=x.class_id
+export const classmates = async (a, b) => !!(a && b && a !== b && (await q.get(`SELECT 1 FROM class_members x JOIN class_members y ON y.class_id=x.class_id JOIN classrooms c ON c.id=x.class_id
   WHERE x.user_id=? AND y.user_id=? AND x.status='active' AND y.status='active' AND c.archived_at IS NULL`, a, b)));
 /** Do two people belong to the same school? */
-export const schoolmates = async (a, b) => !!(a && b && (await qa.get(`SELECT 1 FROM school_members x JOIN school_members y ON y.school_id=x.school_id
+export const schoolmates = async (a, b) => !!(a && b && (await q.get(`SELECT 1 FROM school_members x JOIN school_members y ON y.school_id=x.school_id
   WHERE x.user_id=? AND y.user_id=? AND x.status='active' AND y.status='active'`, a, b)));
 /** The rules for a school account (its owning school's settings), or null for personal accounts. */
 export async function accountRules(u) {
@@ -748,7 +748,7 @@ export async function accountRules(u) {
   const s = await getSchool(u.managed_school);
   return s ? settingsOf(s) : { ...DEFAULT_SETTINGS };
 }
-export const inAnySchool = async u => !!(u && (await qa.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active'", u.id)));
+export const inAnySchool = async u => !!(u && (await q.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active'", u.id)));
 
 /** Who a game can be shared with, for its owner (in games.VISIBILITIES order): private and friends always; 'class'
  *  for an active member (student or teacher) of at least one live class; 'school' for school members; 'public' unless
@@ -778,14 +778,14 @@ export const shareDefault = owner => (isGrownup(owner) && familiesOn() ? 'family
 // Who sees a 'class' game is decided by the rule in services/games.js (CLASS_SQL); these write the owner's list.
 /** Classes a person can share a game with: active member (any role) of a non-archived class of a non-archived school,
  *  and still an active member of that school. [{ id, name, school_id, school_name }] ordered by school, then name. */
-export const shareableClasses = async userId => (userId ? await qa.all(`SELECT c.id, c.name, c.school_id, s.name school_name FROM class_members m
+export const shareableClasses = async userId => (userId ? await q.all(`SELECT c.id, c.name, c.school_id, s.name school_name FROM class_members m
   JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL JOIN schools s ON s.id=c.school_id AND s.archived_at IS NULL
   JOIN school_members sm ON sm.school_id=c.school_id AND sm.user_id=m.user_id AND sm.status='active'
   WHERE m.user_id=? AND m.status='active' ORDER BY s.name COLLATE NOCASE, c.name COLLATE NOCASE`, userId) : []);
 /** The classes a game is shared with (the owner's list, not taken off by a teacher), whether or not they count now. */
-export const gameClassIds = async gameId => (await qa.all('SELECT class_id FROM game_classes WHERE game_id=? AND removed_at IS NULL ORDER BY added_at, class_id', gameId)).map(r => r.class_id);
+export const gameClassIds = async gameId => (await q.all('SELECT class_id FROM game_classes WHERE game_id=? AND removed_at IS NULL ORDER BY added_at, class_id', gameId)).map(r => r.class_id);
 /** The classes a teacher took this game off (the owner can't add them back). */
-export const removedClassIds = async gameId => (await qa.all('SELECT class_id FROM game_classes WHERE game_id=? AND removed_at IS NOT NULL', gameId)).map(r => r.class_id);
+export const removedClassIds = async gameId => (await q.all('SELECT class_id FROM game_classes WHERE game_id=? AND removed_at IS NOT NULL', gameId)).map(r => r.class_id);
 export const MAX_CLASS_PICK = 50;
 /** Check the classes an owner picked for a game. classIds: an array of class ids (strings); trimmed and de-duplicated.
  *  -> { ok: true, ids } or { ok: false, code: 'pickClass' | 'classGone' | 'classRemoved', name? }. 'classGone' is the
@@ -804,11 +804,11 @@ export async function validateClassPick(owner, gameId, classIds) {
 /** Replace a game's list with these (already validated) classes. Classes kept keep their added_at; teacher-removed
  *  rows stay as they are (validation never lets them back in). Call inside the publish transaction. */
 export async function setGameClasses(gameId, ids, by) {
-  await txa(async () => {
+  await tx(async () => {
     const keep = ids.length ? ` AND class_id NOT IN (${ids.map(() => '?').join(',')})` : '';
-    await qa.run(`DELETE FROM game_classes WHERE game_id=? AND removed_at IS NULL${keep}`, gameId, ...ids);
+    await q.run(`DELETE FROM game_classes WHERE game_id=? AND removed_at IS NULL${keep}`, gameId, ...ids);
     const t = now();
-    for (const id of ids) await qa.run('INSERT INTO game_classes(game_id, class_id, added_by, added_at) VALUES (?,?,?,?) ON CONFLICT(game_id, class_id) DO NOTHING', gameId, id, by || null, t);
+    for (const id of ids) await q.run('INSERT INTO game_classes(game_id, class_id, added_by, added_at) VALUES (?,?,?,?) ON CONFLICT(game_id, class_id) DO NOTHING', gameId, id, by || null, t);
   });
 }
 /** A person left (or was removed from) these classes: their games' links to them go (teacher-removed rows stay, as the
@@ -817,14 +817,14 @@ export async function pruneGameClasses(userId, classIds) {
   if (!userId || !classIds || !classIds.length) return;
   for (let i = 0; i < classIds.length; i += 500) {
     const part = classIds.slice(i, i + 500);
-    await qa.run(`DELETE FROM game_classes WHERE removed_at IS NULL AND class_id IN (${part.map(() => '?').join(',')}) AND game_id IN (SELECT id FROM games WHERE owner_id=?)`, ...part, userId);
+    await q.run(`DELETE FROM game_classes WHERE removed_at IS NULL AND class_id IN (${part.map(() => '?').join(',')}) AND game_id IN (SELECT id FROM games WHERE owner_id=?)`, ...part, userId);
   }
 }
-const gameOwner = async gameId => ((await qa.get('SELECT owner_id FROM games WHERE id=?', gameId)) || {}).owner_id || null;
+const gameOwner = async gameId => ((await q.get('SELECT owner_id FROM games WHERE id=?', gameId)) || {}).owner_id || null;
 /** A class's teacher (or a school admin) takes a game off the class: it stops reaching the class at once, and its
  *  owner can't add the class back for that game. The route has checked canManageClass. Audited. */
 export async function removeClassGame(by, classId, gameId) {
-  const r = await qa.run('UPDATE game_classes SET removed_at=?, removed_by=? WHERE class_id=? AND game_id=? AND removed_at IS NULL', now(), by.id, classId, gameId);
+  const r = await q.run('UPDATE game_classes SET removed_at=?, removed_by=? WHERE class_id=? AND game_id=? AND removed_at IS NULL', now(), by.id, classId, gameId);
   if (!r.changes) return fail('gameNotHere');
   await audit(by.id, 'class.game_remove', classId, { game: gameId, owner: await gameOwner(gameId) });
   return ok();
@@ -833,7 +833,7 @@ export async function removeClassGame(by, classId, gameId) {
  *  pickable again in its owner's Studio, and the owner adds it back if they want to (an audience only ever grows when
  *  its owner chooses it). */
 export async function restoreClassGame(by, classId, gameId) {
-  const r = await qa.run('DELETE FROM game_classes WHERE class_id=? AND game_id=? AND removed_at IS NOT NULL', classId, gameId);
+  const r = await q.run('DELETE FROM game_classes WHERE class_id=? AND game_id=? AND removed_at IS NOT NULL', classId, gameId);
   if (!r.changes) return fail('gameNotHere');
   await audit(by.id, 'class.game_restore', classId, { game: gameId, owner: await gameOwner(gameId) });
   return ok();

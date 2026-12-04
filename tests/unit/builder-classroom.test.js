@@ -19,7 +19,7 @@ const { config } = await import('../../server/config.js');
 config.arcade = true;   // the arcade Builder (the kit, Kit 2, the 2D art); the classroom focus (ARCADE off): builder-focus.test.js
 config.builderFullForAll = false; config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
@@ -54,7 +54,7 @@ function client() {
 async function signup(name) { const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text); return { c, user: await auth.getUserByName(name) }; }
 const kid = await signup('RoomKid');
 const teacher = await signup('RoomTeacher');
-{ const school = (await S.createSchool(teacher.user, { name: 'Classroom School' })).school; await qa.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, teacher.user.id, 'teacher', now()); }
+{ const school = (await S.createSchool(teacher.user, { name: 'Classroom School' })).school; await q.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, teacher.user.id, 'teacher', now()); }
 const pack = id => ({ from: 'pack', id }), custom = text => ({ from: 'custom', text });
 const STARTERS = ['quiet', 'categories', 'survey', 'bingo', 'flashcards', 'exitticket', 'spinner', 'scoreboard'];
 
@@ -189,12 +189,12 @@ test('class survey: only counts, on the device; BRB.poll stays refused on the se
   assert.match(html, /const S = \{ screen: 'start', mode: '', i: 0, counts: \[\] \};/, 'the state is counts only');
   // a published Builder survey owned by a teacher: the poll endpoint still answers 404 (POLL_GAMES: official games only)
   const g = await games.createGame(teacher.user.id, { title: 'Class Survey' }), v = await games.addVersion(g.id, html, { safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', published_version_id=?, current_version_id=? WHERE id=?", v.id || v, v.id || v, g.id);
+  await q.run("UPDATE games SET status='published', published_version_id=?, current_version_id=? WHERE id=?", v.id || v, v.id || v, g.id);
   for (const c of [teacher.c, kid.c]) {
     const r = await c(`/api/games/${g.id}/poll`, { method: 'POST', body: { item: 'q1', choice: 0 } });
     assert.equal(r.status, 404);
   }
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_poll_votes WHERE game_id=?', g.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM game_poll_votes WHERE game_id=?', g.id)).n, 0);
   assert.equal(polls.POLL_GAMES.has('class-survey'), false);
 });
 

@@ -23,7 +23,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
@@ -240,11 +240,11 @@ test('Launchpad building: a learner sees Explorer alone and cannot reach launchp
     assert.equal(a.status, 404, `${api}: hidden`); assert.equal(b.status, a.status);
   }
   assert.equal((await post('/courses/number-quest/launchpad-0.1/check', cookie, {}, 'application/x-www-form-urlencoded')).status, 404);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=? AND step LIKE ?', kid.id, 'launchpad-%')).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=? AND step LIKE ?', kid.id, 'launchpad-%')).n, 0);
   // Posting the band is refused quietly.
   const band = await post('/courses/number-quest/band', cookie, { band: 'launchpad' }, 'application/x-www-form-urlencoded');
   assert.equal(band.status, 303);
-  assert.equal(await qa.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'), undefined);
+  assert.equal(await q.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'), undefined);
   // A signed-out visitor is in the same place (and no guest is made for a hidden step).
   assert.equal((await get('/courses/number-quest/launchpad-0.1')).status, 404);
   // The teacher page publishes Explorer alone.
@@ -375,7 +375,7 @@ test('Launchpad open: the switcher renders, a learner picks the band and walks t
   assert.equal(page.status, 200); assert.match(page.text, /Meet Tally in the Gardens/);
   const chk = await post('/api/courses/number-quest/launchpad-0.1/check', cookie, { answers: allRight(step) });
   assert.equal(chk.status, 200); assert.equal(chk.json.passed, true); assert.equal(chk.json.score, 3);
-  assert.deepEqual(await qa.get('SELECT step, band FROM course_progress WHERE user_id=? AND course=?', kid.id, 'number-quest'), { step: 'launchpad-0.1', band: 'launchpad' });
+  assert.deepEqual(await q.get('SELECT step, band FROM course_progress WHERE user_id=? AND course=?', kid.id, 'number-quest'), { step: 'launchpad-0.1', band: 'launchpad' });
   assert.equal((await C.stateOf(kid, course, 'launchpad-0.1')).complete, true);
   assert.equal((await C.stateOf(kid, course, 'explorer-0.1')).complete, false, 'Explorer 0.1 is another step entirely');
   assert.equal((await C.overview(kid, course)).done, 1); assert.equal((await C.overview(kid, course)).total, 23, 'the welcome, the three steps each of Units 1 to 7, and the finale');
@@ -482,7 +482,7 @@ test('Launchpad open: test-outs and laps are stored per tier and never collide w
   assert.equal(start.status, 200);
   let res = null, guard = 0;
   while (guard++ < 8) {
-    const c = JSON.parse((await qa.get('SELECT current_item FROM nq_sort_runs WHERE id=? AND user_id=?', start.json.runId, kid.id)).current_item);
+    const c = JSON.parse((await q.get('SELECT current_item FROM nq_sort_runs WHERE id=? AND user_id=?', start.json.runId, kid.id)).current_item);
     const full = generateItem(TEMPLATES.find(x => x.id === c.templateId), c.itemSeed);
     const r = await post('/api/number-quest/testout/answer', cookie, { runId: start.json.runId, answer: full.responseType === 'pick' ? { choice: full.answerIndex } : { value: String(full.answer) } });
     assert.equal(r.status, 200);
@@ -492,19 +492,19 @@ test('Launchpad open: test-outs and laps are stored per tier and never collide w
   assert.deepEqual(await P.testedOutUnits(kid, 'launchpad'), [2]);
   assert.deepEqual(await P.testedOutUnits(kid), [], 'Explorer Unit 2 is not tested out');
   assert.deepEqual(await P.testedOutUnits(kid, 'explorer'), []);
-  assert.deepEqual(await qa.all('SELECT tier, unit FROM nq_testout WHERE user_id=?', kid.id), [{ tier: 'launchpad', unit: 2 }]);
+  assert.deepEqual(await q.all('SELECT tier, unit FROM nq_testout WHERE user_id=?', kid.id), [{ tier: 'launchpad', unit: 2 }]);
   // Explorer Unit 2 is its own test-out, its own row and its own marks.
   const ex = await P.startRun(kid, { kind: 'testout', unit: 2 });
   guard = 0; res = null;
   while (guard++ < 8) {
-    const c = JSON.parse((await qa.get('SELECT current_item FROM nq_sort_runs WHERE id=?', ex.runId)).current_item);
+    const c = JSON.parse((await q.get('SELECT current_item FROM nq_sort_runs WHERE id=?', ex.runId)).current_item);
     const full = generateItem(TEMPLATES.find(x => x.id === c.templateId), c.itemSeed);
     const r = await P.answerRun(kid, ex.runId, full.responseType === 'pick' ? { choice: full.answerIndex } : { value: String(full.answer) });
     if (r.result) { res = r.result; break; }
   }
   assert.equal(res.tier, 'explorer'); assert.equal(res.marks.awarded, true, 'a second award: another tier’s unit is another thing done');
   assert.deepEqual(await P.testedOutUnits(kid), [2]); assert.deepEqual(await P.testedOutUnits(kid, 'launchpad'), [2]);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM nq_testout WHERE user_id=?', kid.id)).n, 2);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM nq_testout WHERE user_id=?', kid.id)).n, 2);
   const placement = await get('/api/number-quest/placement', cookie);
   assert.deepEqual(JSON.parse(placement.text).testedOutByTier, { launchpad: [2], explorer: [2] });
   assert.deepEqual(JSON.parse(placement.text).testedOut, [2]);
@@ -517,7 +517,7 @@ test('Launchpad open: test-outs and laps are stored per tier and never collide w
   assert.equal((await NQ.lapState(kid, course, 'launchpad', 1)).rings, 1);
   assert.equal((await NQ.lapState(kid, course, 'explorer', 1)).rings, 0);
   assert.equal((await NQ.completeLap(kid, course, 'explorer', 1, 1)).recorded, true);
-  assert.deepEqual(await qa.all('SELECT tier, unit, lap FROM nq_laps WHERE user_id=? ORDER BY tier', kid.id), [{ tier: 'explorer', unit: 1, lap: 1 }, { tier: 'launchpad', unit: 1, lap: 1 }]);
+  assert.deepEqual(await q.all('SELECT tier, unit, lap FROM nq_laps WHERE user_id=? ORDER BY tier', kid.id), [{ tier: 'explorer', unit: 1, lap: 1 }, { tier: 'launchpad', unit: 1, lap: 1 }]);
   assert.deepEqual((await NQ.lapsForTier(kid, course, 'launchpad')).map(l => l.rings), [1, 0, 0, 0, 0, 0, 0]);
 });
 
@@ -529,5 +529,5 @@ test('Launchpad open, then building again: the tier disappears for the learner, 
   T.setTierStatus('launchpad', 'building');
   assert.equal(await C.getBand(kid, course), null, 'a band the learner may not see reads as no band');
   assert.equal(C.stepFor(kid, course, 'launchpad-0.1'), null);
-  assert.equal((await qa.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest')).band, 'launchpad', 'nothing is deleted');
+  assert.equal((await q.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest')).band, 'launchpad', 'nothing is deleted');
 });

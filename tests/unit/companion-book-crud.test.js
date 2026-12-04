@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
@@ -21,7 +21,7 @@ const { createApp } = await import('../../server/app.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { CO.hooks.create = null; CO.hooks.screenImage = null; Object.assign(SB.hooks, { screen: null, screenImage: null }); server.close(); });
-test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); SB._resetPrune(); Object.assign(config, { storybookPlanPerDay: 50, storybookFreePerDay: 50 }); SB.hooks.screen = null; });
+test.beforeEach(async () => { RL._reset(); await q.run('DELETE FROM made_book_ai_days'); SB._resetPrune(); Object.assign(config, { storybookPlanPerDay: 50, storybookFreePerDay: 50 }); SB.hooks.screen = null; });
 const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body, raw, type } = {}) => {
   const headers = { cookie: await cookieFor(who.id) };
@@ -58,13 +58,13 @@ const chatOf = async u => (await as(u)('/api/companion/chat')).json.chat;
 const card = chat => { const x = [...chat.turns].reverse().find(y => y.note && y.note.book && y.note.book.state !== 'moved'); return x ? { turn: x, b: x.note.book } : null; };
 const act = (u, turn, a, value) => as(u)('/api/companion/chat/act', { body: { turnId: turn.id, act: a, ...(value !== undefined ? { value } : {}) } });
 const pickAll = async (u, answers) => { let c = card(await chatOf(u)); for (const v of answers) { const r = await act(u, c.turn, 'bookPick', v); assert.equal(r.status, 200, r.text); c = card(r.json.chat); } return c; };
-const used = async u => ((await qa.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, new Date().toISOString().slice(0, 10))) || {}).n || 0;
+const used = async u => ((await q.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, new Date().toISOString().slice(0, 10))) || {}).n || 0;
 async function madeBook(u, title, setup = {}) {
   const r = await SB.createBook(u, { source: 'ai', kind: 'cyoa', grade: '2', length: 'short', endings: 2, level: 'growing', pictures: 'ai', about: title, ...setup });
   assert.ok(r.ok, JSON.stringify(r));
   const row = await SB.ownBook(u, r.id), w = await SB.writeBook(u, row, { text: '' });
   await SB.applyBook(u, r.id, SB.bookOf(row), w.book, {});
-  await qa.run('UPDATE made_books SET title=? WHERE id=?', title, r.id);
+  await q.run('UPDATE made_books SET title=? WHERE id=?', title, r.id);
   return r.id;
 }
 const D = await import('../../server/services/storybook-draw.js');
@@ -134,7 +134,7 @@ test('delete from the chat: never at once; a Delete / Keep card; Keep keeps it; 
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.chat.turns.find(x => x.id === last.id).note.bookDelete.state, 'deleted');
   assert.equal(await SB.ownBook(u, kip), null);
-  for (const tb of ['made_book_pics', 'made_book_classes', 'made_book_reads', 'made_book_draws']) assert.equal((await qa.get(`SELECT COUNT(*) n FROM ${tb} WHERE book_id=?`, kip)).n, 0, tb);
+  for (const tb of ['made_book_pics', 'made_book_classes', 'made_book_reads', 'made_book_draws']) assert.equal((await q.get(`SELECT COUNT(*) n FROM ${tb} WHERE book_id=?`, kip)).n, 0, tb);
   // several fit: the choice card first, then the Delete / Keep card for the book tapped
   last = await say(u, 'delete my Milo and Zig book');
   assert.equal(last.note.ask.op, 'delete');

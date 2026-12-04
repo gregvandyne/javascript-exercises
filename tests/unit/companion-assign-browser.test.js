@@ -19,7 +19,7 @@ config.anthropicKey = '';
 config.manipulatives = true;
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
 const HT = await import('../../server/services/homeroom-tools.js');
@@ -155,7 +155,7 @@ test('the Assign card: whole class, a group, picked students with a due day; Ass
     assert.match(await dn.textContent(), /Ada Lin, Carmen Diaz, Dev Patel/);
     assert.equal(await page.locator('.oc-asg [data-act="actionDo"]').count(), 0, 'the card gave way to the done card');
     assert.match(await page.locator('.oc-asgsee-btn').last().getAttribute('href'), new RegExp(`/class/${w.cls.id}/hub\\?drawer=assigned`));
-    const stored = (await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id)).turns;
+    const stored = (await q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id)).turns;
     assert.doesNotMatch(stored, /Ada Lin|Carmen|Dev Patel/, 'names are never kept in the chat');
     await page.evaluate(() => { const l = document.getElementById('oc-log'); if (l) l.scrollTop = l.scrollHeight; }); await page.waitForTimeout(200); await shot(page, `A5-done-${tag}`);
     // Undo takes exactly that assignment off
@@ -163,12 +163,12 @@ test('the Assign card: whole class, a group, picked students with a due day; Ass
     await page.waitForFunction(() => !document.querySelector('.oc-change:has(.oc-asgdone) [data-c="undo"]'), null, { timeout: 10000 });
     assert.equal((await L.classLessons(w.cls.id)).length, n0);
     // Cancel: the card leaves the chat (and its turn the history)
-    const turns0 = JSON.parse((await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id)).turns).length;
+    const turns0 = JSON.parse((await q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id)).turns).length;
     await done.locator('[data-act="mkAssign"]').click();
     await page.waitForSelector('.oc-asg [data-act="actionNo"]', { timeout: 20000 });
     await page.locator('.oc-asg [data-act="actionNo"]').last().click();
     await page.waitForFunction(() => !document.querySelector('.oc-asg'), null, { timeout: 10000 });
-    assert.equal(JSON.parse((await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id)).turns).length, turns0, 'no trace');
+    assert.equal(JSON.parse((await q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id)).turns).length, turns0, 'no trace');
     assert.equal(await page.locator('text=Not done').count(), 0);
     await show(page, '.mk-done'); await shot(page, `A6-after-cancel-${tag}`);
     assert.deepEqual(errors, [], `${tag}: no page errors`);
@@ -317,7 +317,7 @@ test('an Oomba activity\'s card, Open in Hub, Hand out: the Hub opens with it pi
   const { seed } = await import('../../scripts/seed.js');
   await seed({ quiet: true });
   const w = await world();
-  const g = await qa.get("SELECT id, title FROM games WHERE slug='fraction-factory' AND status='published'");
+  const g = await q.get("SELECT id, title FROM games WHERE slug='fraction-factory' AND status='published'");
   if (!g) return t.skip('Fraction Factory is not seeded here');
   const { ctx, page, errors } = await pageFor({ width: 1280, height: 860 }, w, `/class/${w.cls.id}/hub?use=${encodeURIComponent(`game:${g.id}:hand`)}`);
   await page.waitForSelector('#hr-givebar:not([hidden])', { timeout: 20000 });

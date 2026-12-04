@@ -7,7 +7,7 @@
 //   - POST /api/tts ctx 'game' with a card: the page names the card ({ lib } or { set }, i, side) and the server reads its
 //     own copy of the words: a ready-made set's, or a grown-up's saved set; never a student's or a child's own set, a
 //     changed set, another game's set, a bad id or number. The provider is spied on: only the spoken words reach it.
-import { reset, call, config, q, publish, official, teacher, teacher2, mia, leo, kid, mum, qa } from './_live.js';
+import { reset, call, config, publish, official, teacher, teacher2, mia, leo, kid, mum, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -40,7 +40,7 @@ async function on(locales = ['en']) {
   await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: locales.includes(l) }])) });
 }
 const off = () => { config.ttsEnabled = false; config.ttsProvider = 'openai'; };
-test.beforeEach(async () => { reset(); usage._resetQuota(); sent.length = 0; await qa.run('DELETE FROM tts_cache'); await qa.run('DELETE FROM tts_usage'); await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool'); });
+test.beforeEach(async () => { reset(); usage._resetQuota(); sent.length = 0; await q.run('DELETE FROM tts_cache'); await q.run('DELETE FROM tts_usage'); await q.run('DELETE FROM ai_spend'); await q.run('DELETE FROM ai_spend_pool'); });
 test.afterEach(() => off());
 const say = async (user, card, text, extra = {}) => call('/api/tts', { method: 'POST', user, body: { ctx: 'game', tok: (await R.playData(user, GAME)).tok, text, lang: 'en', role: 'narrator', rate: 1, card, ...extra } });
 

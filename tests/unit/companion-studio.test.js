@@ -14,7 +14,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -87,7 +87,7 @@ async function studioGame(u, title = 'Fraction Pizza') {
   await games.addVersion(g.id, GAME, { notes: 'First version', createdBy: u.id, safetyStatus: 'pass' });
   return await games.getGame(g.id);
 }
-const jobsOf = async u => await qa.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
+const jobsOf = async u => await q.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
 
 test('the game page: only the teacher\'s own game, its version read on the server', async () => {
   const x = await world(), y = await world();
@@ -96,14 +96,14 @@ test('the game page: only the teacher\'s own game, its version read on the serve
   assert.deepEqual(await CO.pageOf(x.teacher, { type: 'game', gameId: other.id }), { type: 'build' }, 'another teacher\'s game is refused');
   assert.deepEqual(await CO.pageOf(x.teacher, { type: 'game', gameId: 'nope' }), { type: 'build' });
   assert.deepEqual(await CO.pageOf(x.teacher, { type: 'game', gameId: '<script>' }), { type: 'build' });
-  await qa.run("UPDATE games SET status='deleted' WHERE id=?", g.id);
+  await q.run("UPDATE games SET status='deleted' WHERE id=?", g.id);
   assert.equal((await CO.pageOf(x.teacher, { type: 'game', gameId: g.id })).type, 'build', 'a deleted game is refused');
   // Building in the chat turned off for this teacher: no game page (and no docked chat in Studio).
   const h = await studioGame(x.teacher, 'Off');
-  await qa.run('UPDATE users SET builder_enabled=0 WHERE id=?', x.teacher.id);
+  await q.run('UPDATE users SET builder_enabled=0 WHERE id=?', x.teacher.id);
   assert.equal((await CO.pageOf(await getUser(x.teacher.id), { type: 'game', gameId: h.id })).type, 'build');
   assert.equal(await CB.docksIn(await getUser(x.teacher.id), await games.getGame(h.id)), false);
-  await qa.run('UPDATE users SET builder_enabled=1 WHERE id=?', x.teacher.id);
+  await q.run('UPDATE users SET builder_enabled=1 WHERE id=?', x.teacher.id);
 });
 
 test('a change message on Studio goes to that game\'s Builder, verbatim and without a tap', async () => {

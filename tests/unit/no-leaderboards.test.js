@@ -2,7 +2,7 @@
 // leaderboard API answers with nothing, scores are still stored for progress, and a live game never ranks students:
 // no top list, no rank and no podium for anyone (the projector included), each player hears only their own result,
 // and the results page lists students by name with no Place column.
-import { reset, call, open, hostSocket, player, q, games, teacher, mia, leo, kid, publish, official, qa } from './_live.js';
+import { reset, call, open, hostSocket, player, games, teacher, mia, leo, kid, publish, official, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ import path from 'node:path';
 test.beforeEach(() => reset());
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const playOnce = async (gameId, userId) => await qa.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', `p-${gameId}-${userId}`, gameId, userId, Date.now());
+const playOnce = async (gameId, userId) => await q.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', `p-${gameId}-${userId}`, gameId, userId, Date.now());
 
 test('the game page and the API: no leaderboard, only the player\'s own best; scores are still stored', async () => {
   const g = await publish(official, '<!doctype html><title>t</title><p>hi</p>', { title: 'Score Game' });
@@ -20,7 +20,7 @@ test('the game page and the API: no leaderboard, only the player\'s own best; sc
     const r = await call(`/api/games/${g.id}/score`, { method: 'POST', body: { score, label: 'points' }, user: u });
     assert.equal(r.status, 200, r.text); assert.equal(r.json.best, score);
   }
-  assert.equal((await qa.get('SELECT score FROM scores WHERE game_id=? AND user_id=?', g.id, mia.id)).score, 90, 'stored for progress and the gradebook');
+  assert.equal((await q.get('SELECT score FROM scores WHERE game_id=? AND user_id=?', g.id, mia.id)).score, 90, 'stored for progress and the gradebook');
   assert.equal(typeof games.leaderboard, 'undefined');
   const api = await call(`/api/games/${g.id}/leaderboard`, { user: kid });
   assert.equal(api.status, 410); assert.deepEqual(api.json, { rows: [] });

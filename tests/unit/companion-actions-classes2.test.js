@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const H = await import('./_companion-actions-harness.js');
 const S = await import('../../server/services/schools.js');
 const { createUser, getUser, verifyPassword } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 await H.boot();
 const DASH = x => ({ type: 'dashboard', classId: x.A.id });
 const TEACH = { type: 'teach' };
@@ -62,14 +62,14 @@ test('archiveClass and restoreClass: S.archiveClass on Do it; archive\'s Undo re
 
 test('resetPassword: a new password only on Do it, only on the one-time login card; never to the AI or the chat', async () => {
   const x = await H.world();
-  const hash0 = (await qa.get('SELECT password_hash h FROM users WHERE id=?', x.maya.id)).h;
+  const hash0 = (await q.get('SELECT password_hash h FROM users WHERE id=?', x.maya.id)).h;
   const c = await H.ask(x, 'resetPassword', { student: '[student 1]' }, DASH(x), 'Maya Brook forgot her password, make her a new one');
   assert.equal(c.r.waitingForTeacher, true, JSON.stringify(c.r));
   assert.match(c.card.title, /Maya Brook/, 'the name on the teacher\'s own card');
   assert.match(c.card.warn, /old password stops working/); assert.equal(c.card.undoable, false);
-  assert.equal((await qa.get('SELECT password_hash h FROM users WHERE id=?', x.maya.id)).h, hash0, 'nothing before the tap');
+  assert.equal((await q.get('SELECT password_hash h FROM users WHERE id=?', x.maya.id)).h, hash0, 'nothing before the tap');
   const done = await H.doIt(x, c.bot);
-  assert.notEqual((await qa.get('SELECT password_hash h FROM users WHERE id=?', x.maya.id)).h, hash0);
+  assert.notEqual((await q.get('SELECT password_hash h FROM users WHERE id=?', x.maya.id)).h, hash0);
   assert.match(done.change.lines[0], /new password for Maya Brook/);
   const link = done.change.links.find(l => l.href.startsWith('/cards/'));
   assert.ok(link && link.primary, 'a link to the one-time login card');

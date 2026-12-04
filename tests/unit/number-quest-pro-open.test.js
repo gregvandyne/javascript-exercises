@@ -22,7 +22,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
@@ -277,10 +277,10 @@ test('the crossing rule, whole games: every named grade and ability ends where i
 // ------------------------------------------------------------------------------------------------- nobody is moved
 test('nobody is moved: a learner placed at the Vault before the opening stays there, and the note says where the same answers would start today', async () => {
   const kid = await newKid(), cookie = await cookieFor(kid.id);
-  await qa.run('INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)',
+  await q.run('INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)',
     kid.id, 'number-quest', 7, now(), JSON.stringify(all(7)), 'explorer-7.4', 'sorting-game', now());
   await C.setBand(kid, course, 'explorer');
-  const before = JSON.stringify([await qa.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id), await qa.all('SELECT * FROM course_bands WHERE user_id=?', kid.id), await qa.all('SELECT * FROM course_progress WHERE user_id=?', kid.id)]);
+  const before = JSON.stringify([await q.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id), await q.all('SELECT * FROM course_bands WHERE user_id=?', kid.id), await q.all('SELECT * FROM course_progress WHERE user_id=?', kid.id)]);
   assert.equal(P.crosswalk(all(7)).node, 'pro-5.1', 'the same answers would start a new run at Pro Unit 5');
   const home = await get('/courses/number-quest', cookie);
   assert.match(home.text, /aria-label="The Numberworks street, Explorer"/); assert.match(home.text, /Tally placed your start at <b lang="en" dir="ltr">The Vault of Measures<\/b>/);
@@ -289,7 +289,7 @@ test('nobody is moved: a learner placed at the Vault before the opening stays th
   assert.match(note.text, /Placed start:<\/b> Past Unit 7: every strand pointed beyond the Explorer street/, 'the stored start still reads as the finale door it is');
   assert.match(note.text, /<p id="nq-pro-line">Every strand is at or over the Pro starting line \(rung 5\.5\)\. This start point was set before the Pro street \(grades 6 to 8\) opened; on the same answers the Sorting Game would now start this learner at Pro · Unit 5: The Sky Wires\. Nothing has been moved/);
   assert.match(note.text, /<option value="pro-5\.1"/, 'the override offers the Pro doors');
-  assert.equal(JSON.stringify([await qa.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id), await qa.all('SELECT * FROM course_bands WHERE user_id=?', kid.id), await qa.all('SELECT * FROM course_progress WHERE user_id=?', kid.id)]), before, 'reading every page moved nothing');
+  assert.equal(JSON.stringify([await q.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id), await q.all('SELECT * FROM course_bands WHERE user_id=?', kid.id), await q.all('SELECT * FROM course_progress WHERE user_id=?', kid.id)]), before, 'reading every page moved nothing');
   // A grown-up's override is absolute, and then the note has nothing more to say.
   const moved = await post('/api/number-quest/placement/override', await cookieFor(admin.id), { child: kid.id, node: 'pro-5.1' });
   assert.equal(moved.status, 200); assert.equal(moved.json.placement.startNode, 'pro-5.1');

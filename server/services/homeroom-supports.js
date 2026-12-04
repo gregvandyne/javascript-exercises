@@ -12,7 +12,7 @@
 // handout on that desk at once. Who sees them: the class's teachers and aides (the desk's small support icon, the
 // desk menu), the student themselves as helpful tools (never a label), a sub only "has supports" with what they need to
 // act on (for example "Reads aloud"). Classmates never do: See the room carries names and seats only.
-import { now, audit, qa } from '../db.js';
+import { now, audit, q } from '../db.js';
 import * as H from './homeroom.js';
 import { textProblem } from './manipulatives.js';
 
@@ -27,11 +27,11 @@ const rowSup = r => (r ? { time: TIMES.includes(r.extra_time) ? r.extra_time : 1
 export const anySup = s => !!s && (s.time > 100 || s.read || s.simple || s.big);
 
 /** One student's supports in a class ({ time, read, simple, big }; all off when none). */
-export const supportOf = async (classId, userId) => rowSup(await qa.get('SELECT extra_time, read_aloud, simple, big_text FROM live_support WHERE class_id=? AND user_id=?', classId, String(userId || '')));
+export const supportOf = async (classId, userId) => rowSup(await q.get('SELECT extra_time, read_aloud, simple, big_text FROM live_support WHERE class_id=? AND user_id=?', classId, String(userId || '')));
 /** The class's students with any support: { studentId: { time, read, simple, big } } (current students only). */
 export async function supportsOf(classId) {
   const ids = new Set((await H.studentsOf(classId)).map(s => s.id)), out = {};
-  for (const r of await qa.all('SELECT user_id, extra_time, read_aloud, simple, big_text FROM live_support WHERE class_id=?', classId)) {
+  for (const r of await q.all('SELECT user_id, extra_time, read_aloud, simple, big_text FROM live_support WHERE class_id=?', classId)) {
     const s = rowSup(r); if (ids.has(r.user_id) && anySup(s)) out[r.user_id] = s;
   }
   return out;
@@ -51,10 +51,10 @@ export async function setSupport(u, c, studentId, x = {}) {
   if (!TIMES.includes(time)) return fail('badSupport');
   const s = { time, read: !!x.read, simple: !!x.simple, big: !!x.big };
   if (anySup(s)) {
-    await qa.run(`INSERT INTO live_support(class_id, user_id, extra_time, read_aloud, simple, big_text, set_by, updated_at) VALUES (?,?,?,?,?,?,?,?)
+    await q.run(`INSERT INTO live_support(class_id, user_id, extra_time, read_aloud, simple, big_text, set_by, updated_at) VALUES (?,?,?,?,?,?,?,?)
       ON CONFLICT(class_id, user_id) DO UPDATE SET extra_time=excluded.extra_time, read_aloud=excluded.read_aloud, simple=excluded.simple, big_text=excluded.big_text, set_by=excluded.set_by, updated_at=excluded.updated_at`,
     c.id, sid, s.time, s.read ? 1 : 0, s.simple ? 1 : 0, s.big ? 1 : 0, u.id, now());
-  } else await qa.run('DELETE FROM live_support WHERE class_id=? AND user_id=?', c.id, sid);
+  } else await q.run('DELETE FROM live_support WHERE class_id=? AND user_id=?', c.id, sid);
   // (which supports, never why: no note or reason is kept)
   await audit(u.id, 'homeroom.support', c.id, { student: sid, time: s.time, read: s.read, simple: s.simple, big: s.big });
   return ok({ support: s });
@@ -62,9 +62,9 @@ export async function setSupport(u, c, studentId, x = {}) {
 
 // ---------------------------------------------------------------- simpler wording, per handout
 /** A handout's instructions in simpler words ('' when none). */
-export const simpleOf = async clId => ((await qa.get('SELECT simple_body FROM homeroom_handouts WHERE class_lesson_id=?', String(clId || ''))) || {}).simple_body || '';
+export const simpleOf = async clId => ((await q.get('SELECT simple_body FROM homeroom_handouts WHERE class_lesson_id=?', String(clId || ''))) || {}).simple_body || '';
 /** The class's handouts that have simpler wording: Map clId -> text. */
-export const simplesOf = async classId => new Map((await qa.all("SELECT class_lesson_id id, simple_body s FROM homeroom_handouts WHERE class_id=? AND simple_body!=''", classId)).map(r => [r.id, r.s]));
+export const simplesOf = async classId => new Map((await q.all("SELECT class_lesson_id id, simple_body s FROM homeroom_handouts WHERE class_id=? AND simple_body!=''", classId)).map(r => [r.id, r.s]));
 /** Plain text as instructions are kept (services/homeroom-handouts.js cleanInstructions' rules: 4 short lines). */
 export function cleanSimple(s) {
   return String(s == null ? '' : s).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f‪-‮⁦-⁩]/g, '')
@@ -74,12 +74,12 @@ export function cleanSimple(s) {
  *  (typed) or 'oomba' (the chat). -> { ok, text } */
 export async function setSimple(u, c, clId, text, { by = 'teacher' } = {}) {
   if (!(await H.canUseClass(u, c))) return fail((await H.helperRole(u, c)) ? 'forbidden' : 'notFound');
-  const h = await qa.get('SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_lesson_id=? AND h.class_id=?', String(clId || ''), c.id);
+  const h = await q.get('SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_lesson_id=? AND h.class_id=?', String(clId || ''), c.id);
   if (!h) return fail('notFound');
   if (typeof text !== 'string' || text.trim().length > SIMPLE_MAX) return fail('tooLong');
   const clean = cleanSimple(text);
   const bad = textProblem(clean); if (bad) return fail(bad);
-  await qa.run('UPDATE homeroom_handouts SET simple_body=? WHERE class_lesson_id=?', clean, h.id);
+  await q.run('UPDATE homeroom_handouts SET simple_body=? WHERE class_lesson_id=?', clean, h.id);
   await audit(u.id, 'homeroom.simpler', c.id, { classLesson: h.id, by, length: clean.length });
   return ok({ text: clean });
 }

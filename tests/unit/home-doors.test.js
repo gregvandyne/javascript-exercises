@@ -17,7 +17,7 @@ process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { today, qa } = await import('../../server/db.js');
+const { today, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const S = await import('../../server/services/schools.js');
@@ -37,12 +37,12 @@ async function call(u, path, { ua = CHROME, method = 'GET', headers = {} } = {})
   const r = await fetch(base + path, { method, headers: h, redirect: 'manual' });
   return { status: r.status, text: await r.text(), location: r.headers.get('location'), headers: r.headers };
 }
-const clicks = async step => ((await qa.get('SELECT SUM(n) n FROM funnel_counts WHERE day=? AND step=?', today(), step)) || {}).n || 0;
+const clicks = async step => ((await q.get('SELECT SUM(n) n FROM funnel_counts WHERE day=? AND step=?', today(), step)) || {}).n || 0;
 let n = 0;
 const kid = async () => await auth.createUser({ username: `DoorKid${++n}`, password: 'rainbow-77' });
 const grownup = async () => { const u = await auth.createUser({ username: `DoorParent${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(u); return await auth.getUser(u.id); };
 const boss = await auth.createUser({ username: 'DoorBoss', password: 'a-long-password-1' });
-await qa.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
+await q.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
 const school = (await S.createSchool(await auth.getUser(boss.id), { name: 'Door Test School' })).school;
 const inSchool = async role => { const u = await kid(); assert.ok((await S.addMember(await auth.getUser(boss.id), school.id, u.id, role)).ok); return await auth.getUser(u.id); };
 
@@ -114,7 +114,7 @@ test('parent and teacher doors link the home page\'s own language pages (crawlab
 });
 
 test('door clicks are counted: one daily total per door, people only, never cached or indexed', async () => {
-  await qa.run('DELETE FROM funnel_counts');
+  await q.run('DELETE FROM funnel_counts');
   for (const d of ['kid', 'kid', 'parent', 'teacher', 'play']) await call(null, `/go/${d}`);
   assert.deepEqual(await Promise.all(['door.kid', 'door.parent', 'door.teacher', 'door.bar'].map(clicks)), [2, 1, 1, 1]);
   // HEAD (link checkers, scanners) and prefetches redirect the same but count nothing.
@@ -142,7 +142,7 @@ test('door clicks are counted: one daily total per door, people only, never cach
   await call(null, '/go/kid', { ua: '' });
   await call(null, '/go/nope');
   assert.equal(await clicks('door.kid'), 3, 'robots, link previews and requests without a browser are not counted');
-  const cols = (await qa.all("SELECT name FROM pragma_table_info('funnel_counts')")).map(c => c.name).sort();
+  const cols = (await q.all("SELECT name FROM pragma_table_info('funnel_counts')")).map(c => c.name).sort();
   assert.deepEqual(cols, ['day', 'n', 'step'], 'nothing about who clicked');
   for (const d of ['parent', 'kid']) {
     const r = await call(null, `/go/${d}`);

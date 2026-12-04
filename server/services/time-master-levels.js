@@ -11,7 +11,7 @@
 //
 // Who: the student's page only, which only the class's staff open (routes/student-report.js: S.canManageClass), and
 // only for a student of that class whose Time Master shows under "Also played". Nothing here is sent to any AI.
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { gameParts } from './time-master-print.js';
 
 export const TM_SAVE_KEY = 'time-master-v1';
@@ -33,7 +33,7 @@ export function progOf(data) {
  * best only) is not a level and never listed. lang: the page's language.
  */
 export async function timeMasterLevels(gameId, userId, lang = 'en') {
-  const row = await qa.get('SELECT data FROM saves WHERE game_id=? AND user_id=?', gameId, userId);
+  const row = await q.get('SELECT data FROM saves WHERE game_id=? AND user_id=?', gameId, userId);
   const prog = row ? progOf(row.data) : null;
   if (!prog) return [];
   const { C, I18N } = gameParts();

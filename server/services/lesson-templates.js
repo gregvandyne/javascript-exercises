@@ -24,7 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { audit, qa, txa } from '../db.js';
+import { audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
@@ -136,7 +136,7 @@ export function setTitles(l) {
 // ---------------------------------------------------------------- the teacher's library
 const isStaffOf = async (u, schoolId) => { const r = await S.roleIn(u, schoolId); return r === 'admin' || r === 'teacher'; };
 /** The teacher's copies of a catalogue lesson in a school, newest first (lessons.template_key = key). */
-export const copiesOf = async (u, schoolId, key) => (u && schoolId ? await qa.all('SELECT * FROM lessons WHERE owner_id=? AND school_id=? AND template_key=? AND archived_at IS NULL ORDER BY created_at DESC', u.id, schoolId, normKey(key)) : []);
+export const copiesOf = async (u, schoolId, key) => (u && schoolId ? await q.all('SELECT * FROM lessons WHERE owner_id=? AND school_id=? AND template_key=? AND archived_at IS NULL ORDER BY created_at DESC', u.id, schoolId, normKey(key)) : []);
 const statusOf = (tpl, copies) => {
   const current = copies[0] || null;
   return { key: tpl.key, version: tpl.version, inLibrary: !!current, current, copies, updateAvailable: !!current && current.template_version < tpl.version };
@@ -150,7 +150,7 @@ export async function status(u, schoolId, key) {
 }
 /** The same for every catalogue lesson at once: Map key -> status (one query). */
 export async function libraryStatus(u, schoolId) {
-  const rows = u && schoolId ? await qa.all("SELECT * FROM lessons WHERE owner_id=? AND school_id=? AND template_key LIKE 'csq-%' AND archived_at IS NULL ORDER BY created_at DESC", u.id, schoolId) : [];
+  const rows = u && schoolId ? await q.all("SELECT * FROM lessons WHERE owner_id=? AND school_id=? AND template_key LIKE 'csq-%' AND archived_at IS NULL ORDER BY created_at DESC", u.id, schoolId) : [];
   const by = new Map();
   for (const r of rows) { if (!by.has(r.template_key)) by.set(r.template_key, []); by.get(r.template_key).push(r); }
   return new Map([...catalogue().lessons.values()].map(tpl => [tpl.key, statusOf(tpl, by.get(tpl.key) || [])]));
@@ -170,7 +170,7 @@ async function ensureFolders(u, schoolId, tpl) {
 // ---------------------------------------------------------------- derived live sets
 const liveItem = (it, secs = null) => ({ q: it.q, choices: it.choices, answer: it.answer, secs: secs || it.secs, cat: it.cat });
 const reviewItem = it => ({ q: it.q, choices: it.choices, answer: it.answer, secs: it.secs, cat: it.topic });
-const findSet = async (u, title) => (await qa.get('SELECT * FROM live_sets WHERE owner_id=? AND subject=? AND title=? AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1', u.id, SET_SUBJECT, title)) || null;
+const findSet = async (u, title) => (await q.get('SELECT * FROM live_sets WHERE owner_id=? AND subject=? AND title=? AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1', u.id, SET_SUBJECT, title)) || null;
 /** One derived set: the teacher's existing one by title (its items refreshed from the bank), or a new one (lesson_id set). */
 async function ensureSet(u, lessonId, title, items) {
   const old = await findSet(u, title);
@@ -250,7 +250,7 @@ export async function materialise(u, schoolId, key, { folderId = null, again = f
   }
   const notes = [];
   try {
-    return await txa(async () => {
+    return await tx(async () => {
       const folder = folderId || (await ensureFolders(u, schoolId, tpl));
       const r = await L.createLesson(u, schoolId, { title: tpl.title, folderId: folder, summary: tpl.kidSummary || '', subject: SUBJECT, grade: tpl.grade,
         objectives: (tpl.iCan || []).map(cap).join('\n'), templateKey: tpl.key, templateVersion: tpl.version });
@@ -286,7 +286,7 @@ export async function switchOnGames(u, lessonId) {
   if (!l || !(await L.canEditLesson(u, l)) || !getTemplate(l.template_key)) return fail('notFound');
   const tpl = getTemplate(l.template_key), p = await pendingGames(l, tpl);
   try {
-    await txa(async () => { for (const x of p) addOrThrow(await L.updateStep(u, x.stepId, { kind: 'game', gameId: x.game.id, body: x.tplStep.body || '', options: x.tplStep.options || '', standards: x.tplStep.standards || '' }), x.tplStep); });
+    await tx(async () => { for (const x of p) addOrThrow(await L.updateStep(u, x.stepId, { kind: 'game', gameId: x.game.id, body: x.tplStep.body || '', options: x.tplStep.options || '', standards: x.tplStep.standards || '' }), x.tplStep); });
   } catch (e) { if (e && e.code) return fail(e.code); throw e; }
   if (p.length) await audit(u.id, 'lesson.switchOnGames', l.id, { key: l.template_key, steps: p.length });
   return ok({ switched: p.length });
@@ -326,7 +326,7 @@ export async function resetLesson(u, lessonId) {
   const r = await materialise(u, old.school_id, old.template_key, { folderId: old.owner_id === u.id ? old.folder_id || null : null, again: true });
   if (!r.ok) return r;
   const moved = [], kept = [];
-  await txa(async () => { for (const cl of await qa.all('SELECT * FROM class_lessons WHERE lesson_id=? AND removed_at IS NULL ORDER BY position, assigned_at', old.id)) {
+  await tx(async () => { for (const cl of await q.all('SELECT * FROM class_lessons WHERE lesson_id=? AND removed_at IS NULL ORDER BY position, assigned_at', old.id)) {
     // Assigned to some students: the new copy goes to the same ones (those still in the class).
     const was = await L.studentsOfLesson(cl.id), inClass = was.length ? new Set((await S.roster(cl.class_id)).filter(p => p.role === 'student').map(p => p.id)) : null;
     const students = inClass ? was.filter(id => inClass.has(id)) : [];

@@ -8,7 +8,7 @@
 //   feedback an answer they marked reviewed, with or without written feedback (step_progress.reviewed_by)
 // The only thing kept for this feature is one row in the settings table per teacher who has opened a Check page or hidden
 // the card: key "teach.loop:<user id>", value JSON { check: ms, hidden: ms }. No new table, no migration.
-import { setting, now, qa } from '../db.js';
+import { setting, now, q } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
@@ -31,7 +31,7 @@ async function save(userId, patch) {
 /** What this teacher has done: { plan, play, check, feedback } (booleans), how many, all four, and whether they hid the card. */
 export async function loopState(u) {
   if (!u) return null;
-  const has = async (sql, ...p) => !!(await qa.get(sql, ...p));
+  const has = async (sql, ...p) => !!(await q.get(sql, ...p));
   const kept = await stored(u.id);
   const done = {
     plan: (await has('SELECT 1 FROM lessons WHERE owner_id=? LIMIT 1', u.id)) || (await has("SELECT 1 FROM games WHERE owner_id=? AND status!='deleted' LIMIT 1", u.id)) || (await has('SELECT 1 FROM game_folders WHERE owner_id=? LIMIT 1', u.id)),

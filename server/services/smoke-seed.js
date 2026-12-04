@@ -11,7 +11,7 @@
 // the demo teacher's), so changing a secret on the host is enough. It only ever touches its own school.
 // Ask Oomba (the teaching companion) needs the Teacher plan rule (services/teacher-tools.js toolAccess): on staging, put
 // the smoke teacher's username in MANIPULATIVES_USERS. The seeder never changes that list itself.
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { createUser, getUserByName, setPassword } from '../auth.js';
 import * as schools from './schools.js';
 import { log } from './log.js';
@@ -70,7 +70,7 @@ export async function smokeSeed(by, { env = process.env, say = () => {} } = {}) 
   if (!by) return { ok: false, skipped: 'no admin account' };
   const names = smokeNames(env);
 
-  let school = await qa.get('SELECT * FROM schools WHERE name=? COLLATE NOCASE AND archived_at IS NULL ORDER BY created_at LIMIT 1', SMOKE_SCHOOL);
+  let school = await q.get('SELECT * FROM schools WHERE name=? COLLATE NOCASE AND archived_at IS NULL ORDER BY created_at LIMIT 1', SMOKE_SCHOOL);
   if (!school) {
     const r = await schools.createSchool(by, { name: SMOKE_SCHOOL });
     if (!r.ok) return { ok: false, skipped: `could not create the school (${r.code})` };
@@ -99,14 +99,14 @@ export async function smokeSeed(by, { env = process.env, say = () => {} } = {}) 
   if (student && (student.is_guest || student.account_type === 'grownup')) return { ok: false, skipped: `@${names.student} is not a school account` };
   if (!student) {
     student = await createUser({ username: names.student, password: sPass, displayName: names.student, avatar: '🐙', color: '#e0457b' });
-    await qa.run('UPDATE users SET managed_school=? WHERE id=?', school.id, student.id);
+    await q.run('UPDATE users SET managed_school=? WHERE id=?', school.id, student.id);
     say(`Created the smoke student @${student.username}`);
   } else await setPassword(student.id, sPass);
   if (!(await schools.membership(school.id, student.id))) {
     const r = await schools.addMember(teacher, school.id, student.id, 'student', { rosterName: 'Riley Smoke', grade: '4' });
     if (!r.ok) return { ok: false, skipped: `could not add the student to the school (${r.code})` };
   }
-  if (cls && !(await qa.get("SELECT 1 FROM class_members WHERE class_id=? AND user_id=? AND status='active'", cls.id, student.id))) await schools.addToClass(teacher, cls.id, student.id);
+  if (cls && !(await q.get("SELECT 1 FROM class_members WHERE class_id=? AND user_id=? AND status='active'", cls.id, student.id))) await schools.addToClass(teacher, cls.id, student.id);
 
   log('info', 'smoke seed ready', { school: school.id, class: cls && cls.id, teacher: teacher.username, student: student.username });
   return { ok: true, school: await schools.getSchool(school.id), teacher: await getUserByName(names.teacher), student: await getUserByName(names.student), cls };

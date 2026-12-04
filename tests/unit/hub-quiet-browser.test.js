@@ -26,7 +26,7 @@ const { MIC_GAMES } = await import('../../server/services/mic-games.js');
 const TOOLS = await import('./_tools-plan.js');
 const HA = await import('../../server/services/homeroom-aides.js');
 const SB = await import('../../server/services/homeroom-sub.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 TOOLS.plansOn();
 await seed({ quiet: true });
 
@@ -128,7 +128,7 @@ const helperCase = async (who) => {
     return { path: `/class/${cls.id}/hub`, cookie: await cookieOf(aide.id) };
   }
   const made = await SB.createLink(teacher, cls, { day: 'today' }); assert.ok(made.ok, JSON.stringify(made));
-  const row = await qa.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
+  const row = await q.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
   return { path: '/sub', cookie: `${SB.COOKIE}=${SB.cookieValue(made.token, row)}` };
 };
 for (const who of ['aide', 'sub']) {

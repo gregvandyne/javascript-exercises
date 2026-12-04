@@ -10,7 +10,7 @@
 // - ownIn(ctx, all, ref, what, here): one of the teacher's own worksheets, boards or lessons (ownLessons) the same way.
 // - Dates: dayParam (the AI's 'YYYY-MM-DD' | 'none'), isoDay (a stored day), fmtDay (the card, in the teacher's language).
 // - clean(ctx, s): words with the teacher's students' names taken out (builder/lesson.js scrub), for anything the AI reads.
-import { uid, qa } from '../../db.js';
+import { uid, q } from '../../db.js';
 import * as S from '../schools.js';
 import * as L from '../lessons.js';
 import * as GF from '../game-folders.js';
@@ -96,7 +96,7 @@ export async function someStudents(ctx, c, list) {
   return { ids: out };
 }
 /** A student's name as the school knows it (for the teacher's own page only, never the AI). */
-export const studentName = async (classId, userId) => { const c = await S.getClass(classId), m = c && (await S.membership(c.school_id, userId)); const u = await qa.get('SELECT display_name FROM users WHERE id=?', userId); return (m && m.roster_name) || (u && u.display_name) || ''; };
+export const studentName = async (classId, userId) => { const c = await S.getClass(classId), m = c && (await S.membership(c.school_id, userId)); const u = await q.get('SELECT display_name FROM users WHERE id=?', userId); return (m && m.roster_name) || (u && u.display_name) || ''; };
 /** One of the class's assignments by its id or words of its title. -> { cl } | { error } */
 export async function assignmentIn(ctx, c, ref) {
   const all = await L.classLessons(c.id);
@@ -112,7 +112,7 @@ export async function assignmentIn(ctx, c, ref) {
   return no(`More than one assignment fits: ${list(hit)}. Ask the teacher which one.`);
 }
 /** The class lesson as saved now (still in its class), or null. */
-export const clNow = async id => (await qa.get('SELECT * FROM class_lessons WHERE id=? AND removed_at IS NULL', String(id || ''))) || null;
+export const clNow = async id => (await q.get('SELECT * FROM class_lessons WHERE id=? AND removed_at IS NULL', String(id || ''))) || null;
 // Links for a change card.
 export const classLink = (classId, t, view = '') => ({ href: `/class/${encodeURIComponent(classId)}${view}`, label: t('js.companion.act.openClass') });
 /** The class's assigned list (?view=assigned holds every assignment), named for what was assigned (chat audit 3: the

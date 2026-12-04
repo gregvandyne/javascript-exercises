@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -58,8 +58,8 @@ config.homeroom = true; config.homeroomUsers = [rivera, other].map(u => u.userna
 async function made(owner, { title = 'G', slug = null } = {}) {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn' WHERE id=?", v.id, g.id);
-  if (slug) await qa.run('UPDATE games SET slug=? WHERE id=?', slug, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn' WHERE id=?", v.id, g.id);
+  if (slug) await q.run('UPDATE games SET slug=? WHERE id=?', slug, g.id);
   return await games.getGame(g.id);
 }
 const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
@@ -129,7 +129,7 @@ test('refused: the same game twice for a student, bad targets, order, grade, lon
   assert.equal((await give(rivera, { gameId: 'nope', to: { kind: 'desk', id: kids[2].id } })).json.code, 'pickGame');
   assert.equal((await give(rivera, { gameId: atlas.id, to: { kind: 'desk', id: kids[2].id }, dueAt: 'someday' })).json.code, 'badDate');
   assert.equal(HO.cleanInstructions('a\u0007b‮c\r\nd'), 'abc\nd', 'control and direction characters go');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_handouts WHERE class_id=?', cls.id)).n, 3, 'nothing left behind by a refusal');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_handouts WHERE class_id=?', cls.id)).n, 3, 'nothing left behind by a refusal');
 });
 
 test('only the class\'s own teachers hand out, read and remove; students read only their own desk', async () => {
@@ -222,8 +222,8 @@ test('grading: Not graded is practice (out of Work done and the Score), Completi
   const csv = await as(rivera)(`/class/${cls.id}/progress.csv`);
   assert.match(csv.text, /Practice \(1\/1\)/); assert.match(csv.text, /Not done/);
   // Google Classroom: a Not graded handout never sends grades (even if it was posted).
-  await qa.run("INSERT INTO gc_links(class_id, course_id, course_name, linked_by, linked_at) VALUES (?,?,?,?,?)", cls.id, 'c1', 'Course', rivera.id, Date.now());
-  await qa.run("INSERT INTO gc_posts(class_lesson_id, class_id, course_id, coursework_id, kind, posted_by, posted_at) VALUES (?,?,?,?,?,?,?)", fp.id, cls.id, 'c1', 'w1', 'assignment', rivera.id, Date.now());
+  await q.run("INSERT INTO gc_links(class_id, course_id, course_name, linked_by, linked_at) VALUES (?,?,?,?,?)", cls.id, 'c1', 'Course', rivera.id, Date.now());
+  await q.run("INSERT INTO gc_posts(class_lesson_id, class_id, course_id, coursework_id, kind, posted_by, posted_at) VALUES (?,?,?,?,?,?,?)", fp.id, cls.id, 'c1', 'w1', 'assignment', rivera.id, Date.now());
   config.googleTokenKey = Buffer.alloc(32, 7);
   assert.ok((await GC.saveConnection(rivera, { sub: 'sub-1', email: 'r@example.com', scopes: GC_C.SCOPES.join(' '), refreshToken: 'rt' })).ok);
   assert.ok(await GC.can(rivera.id, 'coursework'));
@@ -246,8 +246,8 @@ test('remove: from one desk (the last one off removes it), from every desk; work
   assert.ok((await rm(fp.id, { studentId: kids[0].id })).json.ok);
   r = await rm(fp.id, { studentId: kids[1].id });
   assert.match(r.json.toast, /every desk/);
-  assert.ok((await qa.get('SELECT removed_at FROM class_lessons WHERE id=?', fp.id)).removed_at);
-  assert.ok(await qa.get('SELECT 1 FROM step_progress WHERE class_lesson_id=?', fp.id), 'Ava\'s work is kept');
+  assert.ok((await q.get('SELECT removed_at FROM class_lessons WHERE id=?', fp.id)).removed_at);
+  assert.ok(await q.get('SELECT 1 FROM step_progress WHERE class_lesson_id=?', fp.id), 'Ava\'s work is kept');
   assert.equal(r.json.handouts.some(h => h.id === fp.id), false);
   // Every desk at once.
   r = await rm(wl.id, {});
@@ -268,6 +268,6 @@ test('the teacher\'s board: games are buttons to hand out; the Manipulatives and
   const tmp = (await S.createClass(boss, oak.id, { name: 'Tmp', teacherId: rivera.id })).class;
   const k = await kidIn(tmp, 'Fay Lu');
   assert.ok((await HO.handOut(rivera, tmp, { gameId: atlas.id, to: { kind: 'desk', id: k.id } })).ok);
-  await qa.run('DELETE FROM class_lessons WHERE class_id=?', tmp.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_handouts WHERE class_id=?', tmp.id)).n, 0, 'gone with its class lesson');
+  await q.run('DELETE FROM class_lessons WHERE class_id=?', tmp.id);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_handouts WHERE class_id=?', tmp.id)).n, 0, 'gone with its class lesson');
 });

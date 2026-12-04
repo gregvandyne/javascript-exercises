@@ -4,7 +4,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { today, qa } = await import('../../server/db.js');
+const { today, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const funnel = await import('../../server/services/funnel.js');
 const traffic = await import('../../server/services/traffic.js');
@@ -20,23 +20,23 @@ test.after(() => server.close());
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36';
 const cookieFor = async u => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; };
 const visit = (path, cookie = '') => fetch(base + path, { headers: { accept: 'text/html', 'user-agent': CHROME, ...(cookie ? { cookie } : {}) }, redirect: 'manual' });
-const n = async (step, day = today()) => ((await qa.get('SELECT n FROM funnel_counts WHERE day=? AND step=?', day, step)) || { n: 0 }).n;
-const all = async () => Object.fromEntries((await qa.all('SELECT step, SUM(n) n FROM funnel_counts GROUP BY step')).map(r => [r.step, r.n]));
-const reset = async () => await qa.run('DELETE FROM funnel_counts');
+const n = async (step, day = today()) => ((await q.get('SELECT n FROM funnel_counts WHERE day=? AND step=?', day, step)) || { n: 0 }).n;
+const all = async () => Object.fromEntries((await q.all('SELECT step, SUM(n) n FROM funnel_counts GROUP BY step')).map(r => [r.step, r.n]));
+const reset = async () => await q.run('DELETE FROM funnel_counts');
 let k = 0;
 const kid = async () => await auth.createUser({ username: `Fun${++k}Kid${Date.now() % 1000}`, password: 'rainbow-77' });
 
 test('the table holds daily totals only: day, step, n (no ids of any kind)', async () => {
-  const cols = (await qa.all("SELECT name FROM pragma_table_info('funnel_counts')")).map(c => c.name);
+  const cols = (await q.all("SELECT name FROM pragma_table_info('funnel_counts')")).map(c => c.name);
   assert.deepEqual(cols.sort(), ['day', 'n', 'step']);
-  assert.ok(await qa.get("SELECT 1 FROM migrations WHERE name='0027_funnel'"));
+  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0027_funnel'"));
 });
 
 test('bump: known steps only, adds up per day; weekly compares the last 7 days with the 7 before', async () => {
   await reset();
   assert.equal(await funnel.bump('parent.nope'), false, 'an unknown step makes no row');
   assert.equal(await funnel.bump('parent.view', 0), false);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM funnel_counts')).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM funnel_counts')).n, 0);
   const end = '2026-10-28';
   await funnel.bump('parent.view', 100, '2026-10-28'); await funnel.bump('parent.view', 50, '2026-10-22');   // last 7: 22..28
   await funnel.bump('parent.view', 1, '2026-10-21'); await funnel.bump('parent.view', 79, '2026-10-15');     // the 7 before: 15..21
@@ -93,8 +93,8 @@ test('kid pages add nothing per child: browsing adds no funnel rows; sign-ups an
   await reset();
   const u = await kid(); const cookie = await cookieFor(u);
   const g = await games.createGame(u.id, { title: 'Funnel Game' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id='x' WHERE id=?", g.id);
-  const slug = (await qa.get('SELECT slug FROM games WHERE id=?', g.id)).slug;
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id='x' WHERE id=?", g.id);
+  const slug = (await q.get('SELECT slug FROM games WHERE id=?', g.id)).slug;
   for (const p of ['/', '/search', `/g/${slug}`, '/me', '/build', '/favorites']) await visit(p, cookie);
   for (const p of ['/', '/search', `/g/${slug}`]) await visit(p);
   assert.deepEqual(await all(), {}, 'kid pages count no funnel step');
@@ -107,7 +107,7 @@ test('kid pages add nothing per child: browsing adds no funnel rows; sign-ups an
   await games.recordPlay(g.id, u.id); await games.recordPlay(g.id, null);
   assert.deepEqual(await all(), { 'kid.signup': 2, 'kid.play': 2 });
   // Nothing in the counts names anybody.
-  const dump = JSON.stringify(await qa.all('SELECT * FROM funnel_counts'));
+  const dump = JSON.stringify(await q.all('SELECT * FROM funnel_counts'));
   for (const s of [u.id, u.username, guest.id, 'FunnelNewKid', 'FunnelGuestKid', g.id, slug]) assert.ok(!dump.includes(s), s);
   // And no counting cookie: a signed-out view of a parent page sets no new cookie.
   const r = await visit('/parents');
@@ -117,7 +117,7 @@ test('kid pages add nothing per child: browsing adds no funnel rows; sign-ups an
 test('teacher steps: school requests, schools set up, first class with students (once per school)', async () => {
   await reset();
   const boss = await auth.createUser({ username: 'FunnelBoss', password: 'a-long-password-1' });
-  await qa.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
+  await q.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
   const form = { school: 'Birch Lane', role: 'teacher', email: 'pat@birch.example.org', students: '120', country: 'Canada' };
   assert.equal((await SR.createRequest({ ...form, email: 'nope' })).ok, false);
   assert.equal((await SR.createRequest(form)).ok, true);
@@ -159,7 +159,7 @@ test('/admin/stats shows the three funnels with last 7 days vs the 7 before; adm
   await funnel.bump('parent.view', 40); await funnel.bump('parent.signup', 4); await funnel.bump('kid.play', 12);
   await funnel.bump('kid.play', 20, today(Date.now() - 8 * 86400e3));
   const admin = await auth.createUser({ username: 'FunnelAdmin', password: 'a-long-password-1' });
-  await qa.run("UPDATE users SET role='admin' WHERE id=?", admin.id);
+  await q.run("UPDATE users SET role='admin' WHERE id=?", admin.id);
   // The cells carry data-label for the phone card layout (public/css/admin.css); the numbers are what count here.
   const page = (await (await visit('/admin/stats', await cookieFor(admin))).text()).replace(/ data-label="[^"]*"/g, '');
   assert.match(page, /Funnels, last 7 days vs the 7 before/);

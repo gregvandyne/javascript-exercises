@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { now, qa } from '../db.js';
+import { now, q } from '../db.js';
 import { onAccountMerge } from './schools.js';
 import { stashPendingFact, isGuestUser, onPendingWin } from './courses.js';
 import { tokenize, normTyped } from './grammar-lab-text.js';
@@ -72,12 +72,12 @@ export const readsAloud = (t, p = null) => !!(t && band(t.band) && band(t.band).
 /** The topics this player has mastered: Set of ids (a guest has none: theirs are pending wins). */
 export async function masteredSet(user) {
   if (!user || isGuestUser(user)) return new Set();
-  return new Set((await qa.all('SELECT step FROM course_progress WHERE user_id=? AND course=? AND completed_at IS NOT NULL', user.id, SLUG)).map(r => r.step));
+  return new Set((await q.all('SELECT step FROM course_progress WHERE user_id=? AND course=? AND completed_at IS NOT NULL', user.id, SLUG)).map(r => r.step));
 }
 /** A guest's topics waiting for sign-in: Set of ids (a passed room waits as 'room:<topic>': roomPendingSet). */
 export async function pendingSet(user) {
   if (!user || !isGuestUser(user)) return new Set();
-  return new Set((await qa.all("SELECT step FROM course_pending_wins WHERE user_id=? AND course=? AND kind='win'", user.id, SLUG)).map(r => r.step).filter(k => !k.startsWith(ROOM_PREFIX)));
+  return new Set((await q.all("SELECT step FROM course_pending_wins WHERE user_id=? AND course=? AND kind='win'", user.id, SLUG)).map(r => r.step).filter(k => !k.startsWith(ROOM_PREFIX)));
 }
 const ROOM_PREFIX = 'room:';
 // What else wants to know when a player masters a topic or passes a room (services/grammar-lab-assign.js: the class
@@ -122,7 +122,7 @@ export async function unitStates(user, p, reach) {
 async function runLevels(user) {
   const out = new Map();
   if (!user) return out;
-  for (const r of await qa.all("SELECT topic, state FROM grammar_lab_quiz WHERE user_id=? AND topic NOT LIKE 'room:%'", user.id)) {
+  for (const r of await q.all("SELECT topic, state FROM grammar_lab_quiz WHERE user_id=? AND topic NOT LIKE 'room:%'", user.id)) {
     let st = null; try { st = JSON.parse(r.state); } catch { st = null; }
     const levels = st && Array.isArray(st.levels) ? st.levels.length : 0;
     out.set(r.topic, { live: !!(st && !st.mastered && levels), level: levels ? Math.min(st.level || 0, levels - 1) + 1 : 1, levels });
@@ -165,8 +165,8 @@ export async function nextTopic(user, p, afterId = null) {
 }
 async function markMastered(user, id) {
   const t = now(), b = (topic(id) || {}).band || '';
-  await qa.run('INSERT OR IGNORE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,NULL,NULL,0,NULL,NULL)', user.id, SLUG, id, b);
-  await qa.run('UPDATE course_progress SET read_at=COALESCE(read_at, ?), checked_at=COALESCE(checked_at, ?), completed_at=COALESCE(completed_at, ?) WHERE user_id=? AND course=? AND step=?', t, t, t, user.id, SLUG, id);
+  await q.run('INSERT OR IGNORE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,NULL,NULL,0,NULL,NULL)', user.id, SLUG, id, b);
+  await q.run('UPDATE course_progress SET read_at=COALESCE(read_at, ?), checked_at=COALESCE(checked_at, ?), completed_at=COALESCE(completed_at, ?) WHERE user_id=? AND course=? AND step=?', t, t, t, user.id, SLUG, id);
   await changed(user, { topic: id });
 }
 // A guest's mastery, once they sign in (services/courses.js applyPendingWins): the topic is mastered for real. A guest's
@@ -179,7 +179,7 @@ onPendingWin(SLUG, async (user, id) => {
 
 // ------------------------------------------------------------------------------------------------- the quiz
 async function readRun(user, id) {
-  const r = user && (await qa.get('SELECT state FROM grammar_lab_quiz WHERE user_id=? AND topic=?', user.id, id));
+  const r = user && (await q.get('SELECT state FROM grammar_lab_quiz WHERE user_id=? AND topic=?', user.id, id));
   if (!r) return null;
   let s; try { s = JSON.parse(r.state); } catch { return null; }
   return id.startsWith(ROOM_PREFIX) ? s : await fitRun(user, id, s);
@@ -206,7 +206,7 @@ async function fitRun(user, id, s) {
 }
 async function saveRun(user, id, s) {
   const t = now();
-  await qa.run('INSERT INTO grammar_lab_quiz(user_id, topic, state, started_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id, topic) DO UPDATE SET state=excluded.state, updated_at=excluded.updated_at', user.id, id, JSON.stringify(s), t, t);
+  await q.run('INSERT INTO grammar_lab_quiz(user_id, topic, state, started_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id, topic) DO UPDATE SET state=excluded.state, updated_at=excluded.updated_at', user.id, id, JSON.stringify(s), t, t);
 }
 /** What the page shows of a run (services/grammar-lab-mastery.js summary). */
 export const summaryOf = s => M.summary(s);
@@ -390,7 +390,7 @@ const ROOM_KEY = id => `room:${id}`;
 /** The topics whose room this player has passed: Set of ids. */
 export async function roomPassedSet(user) {
   if (!user) return new Set();
-  return new Set((await qa.all("SELECT topic, state FROM grammar_lab_quiz WHERE user_id=? AND topic LIKE 'room:%'", user.id))
+  return new Set((await q.all("SELECT topic, state FROM grammar_lab_quiz WHERE user_id=? AND topic LIKE 'room:%'", user.id))
     .filter(r => { try { return JSON.parse(r.state).passed === true; } catch { return false; } }).map(r => r.topic.slice(5)));
 }
 /** The room as a proofread step (services/proof-steps.js reads it the same way as a class's): hints allowed. */
@@ -531,19 +531,19 @@ export function gradeNumber(v) {
   const g = m[1].toLowerCase() === 'k' ? 0 : Number(m[1]);
   return g >= 0 && g <= GRADE_CAP ? g : null;
 }
-const placeRow = async id => (id ? await qa.get('SELECT * FROM grammar_lab_place WHERE user_id=?', id) : null) || null;
+const placeRow = async id => (id ? await q.get('SELECT * FROM grammar_lab_place WHERE user_id=?', id) : null) || null;
 /** The student's grade now, and where it came from: { grade (0..12) | null, from: 'declared' | 'number-quest' |
  *  'school' | 'class' | null }. */
 export async function gradeOf(user) {
   if (!user || !user.id || isGuestUser(user)) return { grade: null, from: null };
   const row = await placeRow(user.id);
   if (row && row.grade !== null) { const g = deriveGrade(row.grade, row.grade_declared_at); if (g !== null) return { grade: g, from: 'declared' }; }
-  const nq = await qa.get('SELECT grade, grade_declared_at FROM nq_placement WHERE user_id=?', user.id);
+  const nq = await q.get('SELECT grade, grade_declared_at FROM nq_placement WHERE user_id=?', user.id);
   if (nq && nq.grade !== null) { const g = deriveGrade(nq.grade, nq.grade_declared_at); if (g !== null) return { grade: g, from: 'number-quest' }; }
-  for (const r of await qa.all("SELECT grade FROM school_members WHERE user_id=? AND role='student' AND status='active' ORDER BY joined_at", user.id)) {
+  for (const r of await q.all("SELECT grade FROM school_members WHERE user_id=? AND role='student' AND status='active' ORDER BY joined_at", user.id)) {
     const g = gradeNumber(r.grade); if (g !== null) return { grade: g, from: 'school' };
   }
-  for (const r of await qa.all(`SELECT c.grade FROM class_members m JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL
+  for (const r of await q.all(`SELECT c.grade FROM class_members m JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL
       WHERE m.user_id=? AND m.role='student' AND m.status='active' ORDER BY m.joined_at`, user.id)) {
     const g = gradeNumber(r.grade); if (g !== null) return { grade: g, from: 'class' };
   }
@@ -562,7 +562,7 @@ export async function declareGrade(user, grade) {
   const g = gradeNumber(grade);
   if (!user || !user.id || isGuestUser(user) || g === null) return null;
   const t = now();
-  await qa.run(`INSERT INTO grammar_lab_place(user_id, grade, grade_declared_at, band, set_by, updated_at) VALUES (?,?,?,NULL,NULL,?)
+  await q.run(`INSERT INTO grammar_lab_place(user_id, grade, grade_declared_at, band, set_by, updated_at) VALUES (?,?,?,NULL,NULL,?)
     ON CONFLICT(user_id) DO UPDATE SET grade=excluded.grade, grade_declared_at=excluded.grade_declared_at, updated_at=excluded.updated_at`, user.id, g, t, t);
   return await placeOf(user);
 }
@@ -571,15 +571,15 @@ export async function declareGrade(user, grade) {
 export async function setBandFor(student, band, byId) {
   const b = band === null || band === '' ? null : BAND_IDS.includes(band) ? band : undefined;
   if (!student || !student.id || isGuestUser(student) || b === undefined) return null;
-  await qa.run(`INSERT INTO grammar_lab_place(user_id, grade, grade_declared_at, band, set_by, updated_at) VALUES (?,NULL,NULL,?,?,?)
+  await q.run(`INSERT INTO grammar_lab_place(user_id, grade, grade_declared_at, band, set_by, updated_at) VALUES (?,NULL,NULL,?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET band=excluded.band, set_by=excluded.set_by, updated_at=excluded.updated_at`, student.id, b, b ? byId : null, now());
   return await placeOf(student);
 }
 
 // A school account merged into a student's own account brings its quiz runs and placement (the student's own rows win).
 onAccountMerge(async ({ from, into }) => {
-  await qa.run('UPDATE OR IGNORE grammar_lab_quiz SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM grammar_lab_quiz WHERE user_id=?', from);
-  await qa.run('UPDATE OR IGNORE grammar_lab_place SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM grammar_lab_place WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE grammar_lab_quiz SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM grammar_lab_quiz WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE grammar_lab_place SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM grammar_lab_place WHERE user_id=?', from);
 });

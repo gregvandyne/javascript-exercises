@@ -13,7 +13,7 @@ import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.liveClassroom = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -47,7 +47,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 {
   const g = await games.createGame(official.id, { title: 'Would You Rather Live' });
   const v = await games.addVersion(g.id, fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
+  await q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
 }
 const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
@@ -144,10 +144,10 @@ for (const [w, h] of [[1440, 716], [1280, 720], [1024, 768]]) {
 test('Time\'s up (the plan pill in yellow, no clock), the chat open, 1280 and 1024: one row, no button over another', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   // the running part started 12 minutes ago (as if class had gone on): written where the server keeps it
-  const r = await qa.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', cls.id), p = JSON.parse(r.day_plan);
+  const r = await q.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', cls.id), p = JSON.parse(r.day_plan);
   const keep = r.day_plan, shift = 12 * 60e3 - (Date.now() - p.run.partAt);
   p.run.partAt -= shift; p.run.startedAt -= shift; p.usedAt -= shift;
-  await qa.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', JSON.stringify(p), cls.id);
+  await q.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', JSON.stringify(p), cls.id);
   try {
     for (const [w, h] of [[1280, 720], [1024, 768]]) {
       const { ctx, page, errors } = await hub({ width: w, height: h }, { up: true });
@@ -157,7 +157,7 @@ test('Time\'s up (the plan pill in yellow, no clock), the chat open, 1280 and 10
       assert.deepEqual(errors, []);
       await ctx.close();
     }
-  } finally { await qa.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', keep, cls.id); }
+  } finally { await q.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', keep, cls.id); }
 });
 
 test('without the chat, 1024 to 1920: one row', { timeout: 200000 }, async t => {

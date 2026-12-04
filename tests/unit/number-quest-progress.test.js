@@ -5,7 +5,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const NQ = await import('../../server/services/number-quest-progress.js');
 const S = await import('../../server/services/schools.js');
@@ -20,7 +20,7 @@ const WED = Date.UTC(2026, 10, 4, 10, 0, 0);
 const THU = Date.UTC(2026, 10, 5, 9, 0, 0);
 
 test('migration 0048 made the four tables, and the constants match the spec', async () => {
-  const tables = (await qa.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'nq_%' ORDER BY name")).map(r => r.name);
+  const tables = (await q.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'nq_%' ORDER BY name")).map(r => r.name);
   assert.deepEqual(tables, ['nq_daily_activity', 'nq_daily_goals', 'nq_laps', 'nq_placement', 'nq_sort_runs', 'nq_testout', 'nq_xp_events']);
   assert.equal(NQ.COURSE_SLUG, 'number-quest');
   assert.deepEqual(NQ.TIERS, ['launchpad', 'explorer', 'pro']);
@@ -76,7 +76,7 @@ test('feature-scoped: other courses and the shared progress tables are untouched
   }
   // Nothing was written anywhere: not in this layer's tables, not in course_progress / course_bands.
   for (const tbl of ['nq_xp_events', 'nq_daily_activity', 'nq_daily_goals', 'nq_laps', 'course_progress', 'course_bands']) {
-    assert.equal((await qa.get(`SELECT COUNT(*) AS n FROM ${tbl} WHERE user_id=?`, kid.id)).n, 0, tbl);
+    assert.equal((await q.get(`SELECT COUNT(*) AS n FROM ${tbl} WHERE user_id=?`, kid.id)).n, 0, tbl);
   }
   // The slug string works as well as the course object (the way routes hold a slug).
   assert.equal((await NQ.awardCheckPassed(kid, 'number-quest', 'explorer-1.1', WED)).awarded, true);
@@ -109,7 +109,7 @@ test('the daily goal: chosen by the student (1-3), counted per day, a missed day
   assert.deepEqual(await NQ.dailyStatus(kid, COURSE, '2026-11-05'), { day: '2026-11-05', goal: 2, done: 0, met: false, activities: [] });
   assert.equal((await NQ.dailyStatus(kid, COURSE, '2026-11-04')).done, 3);
   assert.equal(await NQ.dailyStatus(kid, COURSE, 'not-a-day'), null);
-  assert.equal((await qa.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%streak%'")).length, 0);
+  assert.equal((await q.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%streak%'")).length, 0);
 });
 
 test('mastery laps: per tier and unit, in order, idempotent, and they award their marks once', async () => {
@@ -178,6 +178,6 @@ test('a school-account merge carries the Number Quest layer over, the student\u2
   assert.equal((await NQ.dailyStatus(kid, COURSE, '2026-11-04')).done, 3);
   // Nothing is left behind on the merged-away account.
   for (const tbl of ['nq_xp_events', 'nq_daily_goals', 'nq_daily_activity', 'nq_laps']) {
-    assert.equal((await qa.get(`SELECT COUNT(*) AS n FROM ${tbl} WHERE user_id=?`, placeholder.id)).n, 0, tbl);
+    assert.equal((await q.get(`SELECT COUNT(*) AS n FROM ${tbl} WHERE user_id=?`, placeholder.id)).n, 0, tbl);
   }
 });

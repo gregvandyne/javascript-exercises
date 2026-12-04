@@ -3,7 +3,7 @@
 // class rooms for signed-in students only), seats across devices and reconnects, host controls with stale-seq
 // protection, the loading barrier, server-timed questions (the answer never sent early, late and second answers
 // refused, pause shifts the clock), Quest Race progress, results and the gradebook, and nothing about guests saved.
-import { reset, RL, ctx, call, socket, open, hostSocket, player, sleep, cookieFor, LS, q, S, L, games, config, teacher, teacher2, cls, cls2, mia, leo, zed, kid, mum, questRace, battle, publish, liveHtml, logs, qa } from './_live.js';
+import { reset, RL, ctx, call, socket, open, hostSocket, player, sleep, cookieFor, LS, S, L, games, config, teacher, teacher2, cls, cls2, mia, leo, zed, kid, mum, questRace, battle, publish, liveHtml, logs, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -44,11 +44,11 @@ test('the max sessions cap', async () => {
 
 test('a guest joins with no cookie and no users row; a 6-character code is not a live code; misses are slowed per address', async () => {
   const s = await open(teacher, { mode: 'quest-race', starter: 'math-8', audience: 'open' });
-  const users = (await qa.get('SELECT COUNT(*) n FROM users')).n;
+  const users = (await q.get('SELECT COUNT(*) n FROM users')).n;
   const r = await call('/api/live/join', { method: 'POST', body: { code: `${s.code.slice(0, 3)} ${s.code.slice(3)}` } });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.headers.getSetCookie().length, 0, 'no cookie for a guest');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, users, 'no account made');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users')).n, users, 'no account made');
   assert.ok(r.json.tok); assert.ok(Number.isInteger(r.json.nick) && r.json.nick >= 0 && r.json.nick < 144); assert.equal(r.json.name, '');
   assert.ok(r.json.avatar && r.json.avatar.species); assert.equal(r.json.audience, 'open');
   assert.ok(r.ms >= 140, `answers take at least 150 ms (${r.ms})`);
@@ -345,7 +345,7 @@ test('Quest Race: a perfect, fast player reaches the flag (1000) on the last que
 
 test('results: a class run saves scores for the class\'s students only, into the gradebook for a linked game step; guests are never saved', async () => {
   const game = await publish(teacher, liveHtml("live.quiz.answer(0);", { quiz: true }), { visibility: 'class', title: 'Class quiz' });
-  await qa.run('INSERT INTO game_classes(game_id, class_id, added_at, added_by) VALUES (?,?,?,?)', game.id, cls.id, Date.now(), teacher.id);
+  await q.run('INSERT INTO game_classes(game_id, class_id, added_at, added_by) VALUES (?,?,?,?)', game.id, cls.id, Date.now(), teacher.id);
   const lesson = (await L.createLesson(teacher, (await S.getClass(cls.id)).school_id, { title: 'Live lesson' })).lesson;
   const step = (await L.addStep(teacher, lesson.id, { kind: 'game', gameId: game.id, body: 'Play it live' })).step;
   const cl = (await L.assign(teacher, cls.id, lesson.id, {})).classLesson;
@@ -359,15 +359,15 @@ test('results: a class run saves scores for the class\'s students only, into the
   const ph = await h.next('ph', m => m.phase === 'between');
   h.send({ t: 'h', a: 'next', at: ph.seq });
   await a.next('bye');
-  const run = await qa.get('SELECT * FROM live_runs WHERE id=?', s.id);
+  const run = await q.get('SELECT * FROM live_runs WHERE id=?', s.id);
   assert.equal(run.class_id, cls.id); assert.equal(run.players, 2); assert.equal(run.guests, 0);
   // Part 3: the question as asked (host-written text and choices, the answer, its time and the counts) for the review.
   const [saved] = JSON.parse(run.items);
   assert.deepEqual({ ...saved, choices: [...saved.choices].sort(), answer: saved.choices[saved.answer] }, { q: 'Pick yes', right: 1, answered: 2, top_wrong: 'no', choices: ['no', 'yes'], answer: 'yes', secs: 10, counts: [1, 1] });
-  const scores = await qa.all('SELECT user_id, score, rank FROM live_run_scores WHERE run_id=? ORDER BY score DESC', s.id);
+  const scores = await q.all('SELECT user_id, score, rank FROM live_run_scores WHERE run_id=? ORDER BY score DESC', s.id);
   assert.deepEqual(scores.map(r => r.user_id), [mia.id, leo.id]);
   assert.deepEqual(scores.map(r => r.rank), [0, 0], 'no rank is kept');
-  const prog = await qa.get('SELECT score, label FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, step.id, mia.id);
+  const prog = await q.get('SELECT score, label FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, step.id, mia.id);
   assert.ok(prog.score > 0); assert.equal(prog.label, 'live');
   // The teacher's results page and CSV; another teacher can't see them.
   const page = await call(`/live/results/${s.id}`, { user: teacher });
@@ -390,10 +390,10 @@ test('an open room persists counts only: no row names a guest, a code, a nicknam
   await h.next('ph', m => m.phase === 'between');
   h.send({ t: 'h', a: 'end' });
   await a.next('bye');
-  const run = await qa.get('SELECT * FROM live_runs WHERE id=?', s.id);
+  const run = await q.get('SELECT * FROM live_runs WHERE id=?', s.id);
   assert.equal(run.players, 2); assert.equal(run.guests, 1); assert.equal(run.class_id, null);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_run_scores WHERE run_id=?', s.id)).n, 0);
-  const all = JSON.stringify(await qa.all('SELECT * FROM live_runs')) + JSON.stringify(await qa.all('SELECT * FROM live_run_scores'));
+  assert.equal((await q.get('SELECT COUNT(*) n FROM live_run_scores WHERE run_id=?', s.id)).n, 0);
+  const all = JSON.stringify(await q.all('SELECT * FROM live_runs')) + JSON.stringify(await q.all('SELECT * FROM live_run_scores'));
   for (const seat of s.summary.players) assert.ok(typeof seat.name === 'number');
   assert.ok(!all.includes(s.code), 'no code'); assert.ok(!all.includes(a.join.tok.slice(0, 20)), 'no token');
   assert.ok(!all.includes(kid.id), 'no signed-in player outside a class run');
@@ -403,13 +403,13 @@ test('an open room persists counts only: no row names a guest, a code, a nicknam
 
 test('account deletion forgets live scores; retention drops classless runs after 90 days', async () => {
   const R = await import('../../server/services/classlive-results.js');
-  await qa.run("INSERT INTO live_runs(id, host_id, audience, mode, started_at, ended_at) VALUES ('old1', ?, 'open', 'battle', 1, 1)", teacher.id);
-  await qa.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('old1', ?, 5)", mia.id);
+  await q.run("INSERT INTO live_runs(id, host_id, audience, mode, started_at, ended_at) VALUES ('old1', ?, 'open', 'battle', 1, 1)", teacher.id);
+  await q.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('old1', ?, 5)", mia.id);
   assert.equal(await R.retention(), 1);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM live_runs WHERE id='old1'")).n, 0);
-  await qa.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('x', 'u-gone', 5)");
+  assert.equal((await q.get("SELECT COUNT(*) n FROM live_runs WHERE id='old1'")).n, 0);
+  await q.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('x', 'u-gone', 5)");
   await R.forgetUser('u-gone');
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM live_run_scores WHERE user_id='u-gone'")).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM live_run_scores WHERE user_id='u-gone'")).n, 0);
 });
 
 test('a grown-up hosts an open room (at most 30 players, nicknames only); a family room needs a family', async () => {
@@ -429,7 +429,7 @@ test('the shutdown drain saves every session and tells devices to come back', as
   const LSock = await import('../../server/services/classlive-socket.js');
   assert.equal(await LSock.drainLive(), 1);
   assert.equal((await a.next('bye')).why, 'restart');
-  assert.ok(await qa.get('SELECT 1 FROM live_runs WHERE id=?', s.id));
+  assert.ok(await q.get('SELECT 1 FROM live_runs WHERE id=?', s.id));
 });
 
 test('expiry: past its hours the session ends and its code dies', async () => {
@@ -466,7 +466,7 @@ test('a game hidden mid-session ends its game phase; joins and frames stop', asy
   const a = await player(s);
   h.send({ t: 'h', a: 'start' }); a.send({ t: 'rdy' });
   await a.next('ph', m => m.phase === 'playing');
-  await qa.run("UPDATE games SET hidden_reason='reports' WHERE id=?", g.id);
+  await q.run("UPDATE games SET hidden_reason='reports' WHERE id=?", g.id);
   assert.equal((await call('/api/live/join', { method: 'POST', body: { code: s.code } })).json.code, 'takenDown');
   await LS.sweep();
   assert.equal((await a.next('bye')).why, 'takenDown');

@@ -29,7 +29,7 @@ config.companionTools = false;
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -96,7 +96,7 @@ test('the guard: no reply says something was made without a made id; a Builder h
   assert.doesNotMatch(bot.text, /I set up|is ready/, 'no false claim');
   assert.match(bot.text, /Nothing has been made yet\./);
   assert.equal(bot.note.made, undefined);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?", x.teacher.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?", x.teacher.id)).n, 0);
   // The Builder hand-off (COMPANION_BUILD=0): "I drafted ... Press Open the Builder".
   config.companionBuild = false;
   try {
@@ -292,12 +292,12 @@ test('"Build a lesson" asks (no AI, nothing guessed); "Assign it" asks in plain 
   const c2 = standIn((p, i) => (i === 0 ? toolUse('makeLesson', { topic: 'Identifying Adjectives', grade: '4' }) : 'What topic would you like?'));
   await say(x, 'Make me one for my class please');
   assert.match(lastResult(c2).error, /not in the teacher's message/);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id)).n, 0);
   // With the topic in the words: made by the library's own Draft with AI (its template while the AI rests), read back.
   standIn((p, i) => (i === 0 ? toolUse('makeLesson', { topic: 'adjectives', grade: '4', subject: 'ela' }) : 'Tap Make it for the lesson plan on adjectives.'));
   await say(x, 'Build a lesson on adjectives for grade 4');
   // (saved on the teacher's Make it: audit 7b follow-up)
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id)).n, 0, 'nothing before the tap');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id)).n, 0, 'nothing before the tap');
   assert.equal((await act(x.tc, (await lastBot(x.tc)).id, 'makeDo')).ok, true);
   bot = await lastBot(x.tc);
   assert.equal(bot.note.made.kind, 'lesson'); assert.ok(bot.note.made.n > 0);
@@ -348,7 +348,7 @@ test('Grammar Lab: found and assigned for a teacher it lets in (the course\'s ow
     assert.ok(r.chat, JSON.stringify(r));
     const done = (await lastBot(x.tc)).change;
     assert.equal(done.kind, 'assign');
-    const row = await qa.get("SELECT l.kind FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.id=?", done.clId);
+    const row = await q.get("SELECT l.kind FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.id=?", done.clId);
     assert.equal(row.kind, 'grammar', 'a Grammar Lab assignment, by the course\'s own service');
     // Someone Grammar Lab does not let in: not available.
     config.grammarLabUsers = [];
@@ -391,10 +391,10 @@ test('Grammar Lab open to everyone (GRAMMAR_LAB_USERS=*): any teacher finds "com
     const r = await act(x.tc, bot.id, 'assign');
     assert.ok(r.chat, JSON.stringify(r));
     const done = (await lastBot(x.tc)).change;
-    const row = await qa.get("SELECT l.kind, l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.id=?", done.clId);
+    const row = await q.get("SELECT l.kind, l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.id=?", done.clId);
     assert.equal(row.kind, 'grammar'); assert.match(row.title, /Commas/);
     // classProgress: Grammar Lab counts (the assigned unit, and all topics mastered), never a name
-    await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', 'identifying-adjectives', 'k-2', 1, 1, 0, NULL, 1)", x.kids[0].id);
+    await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', 'identifying-adjectives', 'k-2', 1, 1, 0, NULL, 1)", x.kids[0].id);
     calls = standIn((p, i) => (i === 0 ? toolUse('classProgress', { classRef: x.A.id }) : 'Here is how it is going.'));
     await say(x, 'How is 4b math doing?', { type: 'class', classId: x.A.id });
     const rep = lastResult(calls);

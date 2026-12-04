@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const SC = await import('../../server/services/schools.js');
 const SR = await import('../../server/services/school-requests.js');
@@ -48,7 +48,7 @@ test('signed out: "Set up your school" leads into the one sign-up (no form of it
 });
 
 test('one sign-up: the account, its school (they run it), the email kept, the request linked, signed in', async () => {
-  const before = { users: (await qa.get('SELECT COUNT(*) n FROM users')).n, schools: (await qa.get('SELECT COUNT(*) n FROM schools')).n };
+  const before = { users: (await q.get('SELECT COUNT(*) n FROM users')).n, schools: (await q.get('SELECT COUNT(*) n FROM schools')).n };
   const f = form();
   const r = await call(null, '/api/teachers/school-request', { method: 'POST', body: f });
   assert.equal(r.status, 200, r.text);
@@ -61,10 +61,10 @@ test('one sign-up: the account, its school (they run it), the email kept, the re
   assert.equal(s.name, 'Fortech Academy'); assert.equal(s.role, 'admin');
   assert.equal(JSON.parse((await SC.getSchool(s.id)).settings).timeZone, 'Europe/Bucharest');
   assert.equal((await E.addressOf(u.id)).email, 'roxana@fortech.example', 'kept for the welcome and password resets');
-  const req = await qa.get('SELECT * FROM school_requests WHERE user_id=?', u.id);
+  const req = await q.get('SELECT * FROM school_requests WHERE user_id=?', u.id);
   assert.equal(req.school_id, s.id); assert.equal(req.status, 'open'); assert.equal(req.contact_name, 'Roxana Gherghinis');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM school_members WHERE user_id=?', u.id)).n, 1, 'one school, theirs');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM schools')).n, before.schools + 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM school_members WHERE user_id=?', u.id)).n, 1, 'one school, theirs');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM schools')).n, before.schools + 1);
   // Their Classroom says the school is ready.
   const home = await call(r.cookie, '/teach?welcome=school');
   assert.match(home.text, /id="school-ready"/); assert.match(home.text, /Fortech Academy is ready, and you(?:'|&#39;)re its school admin/);
@@ -72,17 +72,17 @@ test('one sign-up: the account, its school (they run it), the email kept, the re
 });
 
 test('every mistake at once, and nothing is made', async () => {
-  const before = { users: (await qa.get('SELECT COUNT(*) n FROM users')).n, schools: (await qa.get('SELECT COUNT(*) n FROM schools')).n, reqs: (await qa.get('SELECT COUNT(*) n FROM school_requests')).n };
+  const before = { users: (await q.get('SELECT COUNT(*) n FROM users')).n, schools: (await q.get('SELECT COUNT(*) n FROM schools')).n, reqs: (await q.get('SELECT COUNT(*) n FROM school_requests')).n };
   const r = await call(null, '/api/teachers/school-request', { method: 'POST', body: form({ name: 'R', email: 'nope', username: 'a b', password: 'short', adult: '' }) });
   assert.equal(r.status, 400);
   for (const k of ['name', 'email', 'username', 'password', 'adult']) assert.ok(r.json.errors[k], k);
   const already = await auth.createUser({ username: `Taken${++n}`, password: 'rainbow-77' });
-  const users0 = (await qa.get('SELECT COUNT(*) n FROM users')).n;
+  const users0 = (await q.get('SELECT COUNT(*) n FROM users')).n;
   const taken = await call(null, '/api/teachers/school-request', { method: 'POST', body: form({ username: already.username }) });
   assert.equal(taken.status, 400); assert.equal(taken.json.field, 'username');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, users0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM schools')).n, before.schools);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM school_requests')).n, before.reqs);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users')).n, users0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM schools')).n, before.schools);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM school_requests')).n, before.reqs);
 });
 
 test('a teacher who runs a school tells us about it; someone else\'s school is refused', async () => {
@@ -96,7 +96,7 @@ test('a teacher who runs a school tells us about it; someone else\'s school is r
   assert.equal(no.status, 400);
   const ok = await call(await cookieFor(made.user.id), '/api/teachers/school-request', { method: 'POST', body: { schoolId: made.school.id, role: 'teacher', email: 'ana@lee.example', students: '50', country: 'US' } });
   assert.equal(ok.status, 200, ok.text);
-  const req = await qa.get('SELECT * FROM school_requests WHERE school_id=?', made.school.id);
+  const req = await q.get('SELECT * FROM school_requests WHERE school_id=?', made.school.id);
   assert.equal(req.school_name, 'Lee Elementary'); assert.equal(req.user_id, made.user.id); assert.equal(req.contact_name, 'Ana Lee');
 });
 
@@ -104,7 +104,7 @@ test('the admin: "Looks good" sends the welcome (their own account, no password 
   const f = form({ email: 'lg@fortech.example', school: 'Looks Good School' });
   const r = await call(null, '/api/teachers/school-request', { method: 'POST', body: f });
   assert.equal(r.status, 200);
-  const req = await qa.get("SELECT * FROM school_requests WHERE school_name='Looks Good School'");
+  const req = await q.get("SELECT * FROM school_requests WHERE school_name='Looks Good School'");
   const boss = await admin();
   const tab = await call(await cookieFor(boss.id), '/admin?tab=schoolreq');
   assert.match(tab.text, /Signed up and already using it/);

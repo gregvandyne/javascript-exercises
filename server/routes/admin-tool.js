@@ -8,7 +8,7 @@
 //        current sharing level; a version waiting for review is approved as the admin, since an admin made it)
 import express, { Router } from 'express';
 import crypto from 'node:crypto';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { getUser, getUserByName } from '../auth.js';
 import { config } from '../config.js';
 import * as games from '../services/games.js';
@@ -32,7 +32,7 @@ const shape = async g => { const o = await getUser(g.owner_id); return { id: g.i
 
 router.get('/api/admin-tool/games', gate, async (req, res) => {
   const s = `%${String(req.query.q || '').slice(0, 60)}%`;
-  const rows = await qa.all('SELECT g.* FROM games g JOIN users u ON u.id=g.owner_id WHERE g.title LIKE ? OR u.username LIKE ? OR u.display_name LIKE ? ORDER BY g.updated_at DESC LIMIT 25', s, s, s);
+  const rows = await q.all('SELECT g.* FROM games g JOIN users u ON u.id=g.owner_id WHERE g.title LIKE ? OR u.username LIKE ? OR u.display_name LIKE ? ORDER BY g.updated_at DESC LIMIT 25', s, s, s);
   res.json({ games: await Promise.all(rows.map(shape)) });
 });
 router.get('/api/admin-tool/games/:id/source', gate, async (req, res) => {

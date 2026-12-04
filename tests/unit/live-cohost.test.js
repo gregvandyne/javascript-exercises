@@ -2,7 +2,7 @@
 // 43). Eligibility (who may co-host, and which tier), invites over HTTP, co-host tokens, the powers and what each tier
 // sees, no adult names reaching a player or a frame, serialized actions with "already" and the conflict window, removal
 // mid-game, the projector slot, the handoff, the audit trail and its retention, the protocol additions and the flag.
-import { reset, call, socket, open, hostSocket, player, sleep, cookieFor, LS, q, S, auth, config, boss, school, teacher, teacher2, cls, mia, leo, kid, mum, qa } from './_live.js';
+import { reset, call, socket, open, hostSocket, player, sleep, cookieFor, LS, S, auth, config, boss, school, teacher, teacher2, cls, mia, leo, kid, mum, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,7 +20,7 @@ const ada = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Ada Adm
 const school2 = (await S.createSchool(boss, { name: 'Far Oak' })).school;
 const far = (await S.createSchoolAccount(boss, school2.id, { rosterName: 'Far Teacher', role: 'teacher' })).user;
 const ben = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Ben Banned', role: 'teacher' })).user;
-await qa.run('UPDATE users SET banned=1 WHERE id=?', ben.id);
+await q.run('UPDATE users SET banned=1 WHERE id=?', ben.id);
 const banned = await auth.getUser(ben.id);
 const mum2 = await auth.createUser({ username: 'LiveMumTwo', password: 'a-long-password-2', accountType: 'grownup' });
 const pal = await auth.createUser({ username: 'LivePalGrownup', password: 'a-long-password-3', accountType: 'grownup' });
@@ -83,7 +83,7 @@ test('eligibility: class staff of the school only (full when they teach the clas
   assert.equal(await A.controlTier(o, mum), 'full');
   assert.deepEqual(await A.cohostCandidates(o), []);
   // family rooms: the owner's family; today nobody else (one grown-up per family); the seam lets a second grown-up in
-  await qa.run("INSERT OR IGNORE INTO families(id, owner_id, created_at) VALUES ('famC', ?, ?)", mum.id, Date.now());
+  await q.run("INSERT OR IGNORE INTO families(id, owner_id, created_at) VALUES ('famC', ?, ?)", mum.id, Date.now());
   const f = { audience: 'family', owner: mum.id, host: { userId: mum.id }, cohosts: new Map(), invites: new Map() };
   assert.equal(await A.controlTier(f, mum), 'full');
   assert.equal(await A.controlTier(f, mum2), null, 'no second grown-up yet');
@@ -118,7 +118,7 @@ test('invites over HTTP: only the host sees the panel; invite, the invitee sees 
   const inv = await call(`/api/live/cohost/${s.id}`, { method: 'POST', user: teacher, body: { a: 'invite', userId: teacher2.id } });
   assert.equal(inv.status, 200); assert.ok(inv.json.toast);
   assert.equal(inv.json.list[0].state, 'invited');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='live.cohost.invite' AND target=?", s.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='live.cohost.invite' AND target=?", s.id));
   // the invitee: /live shows it, /api/live/mine lists it; the invite page
   const landing = await call('/live', { user: teacher2 });
   assert.match(landing.text, new RegExp(`data-lv-cohost-invite="${s.id}"`));
@@ -141,7 +141,7 @@ test('invites over HTTP: only the host sees the panel; invite, the invitee sees 
   assert.equal(ok.status, 200); assert.equal(ok.json.redirect, `/live/host/${s.id}/dash`);
   assert.equal(LS.roleOf(s, teacher2.id), 'cohost');
   assert.equal(s.cohosts.get(teacher2.id).tier, 'limited');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='live.cohost.accept' AND target=?", s.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='live.cohost.accept' AND target=?", s.id));
   assert.equal((await call(`/live/host/${s.id}/dash`, { user: teacher2 })).status, 200);
   assert.equal((await call(`/live/cohost/${s.id}`, { user: teacher2 })).headers.get('location'), `/live/host/${s.id}/dash`);
   assert.equal((await call('/api/live/mine', { user: teacher2 })).json.cohosting[0].sid, s.id);
@@ -400,9 +400,9 @@ test('handoff: the host gone past the grace -> the longest-standing connected co
   assert.equal(s.cohosts.size + s.invites.size, 2, 'the cap is unchanged');
   // the run is saved for the owner, as a class run with scores
   back.send({ t: 'h', a: 'end' }); await a.next('ph', m => m.phase === 'ended');
-  const run = await qa.get('SELECT * FROM live_runs WHERE id=?', s.id);
+  const run = await q.get('SELECT * FROM live_runs WHERE id=?', s.id);
   assert.equal(run.host_id, teacher.id); assert.equal(run.class_id, cls.id);
-  assert.ok(await qa.get('SELECT 1 FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id));
+  assert.ok(await q.get('SELECT 1 FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id));
   close(d1, d2, a, back);
 });
 
@@ -436,21 +436,21 @@ test('a co-host who leaves the school mid-game stops at the next sweep; a co-hos
   const s = await classRoom();
   await makeCohost(s, ada);
   const d = await dashOf(s, ada);
-  await qa.run("UPDATE school_members SET status='left' WHERE school_id=? AND user_id=?", school.id, ada.id);
+  await q.run("UPDATE school_members SET status='left' WHERE school_id=? AND user_id=?", school.id, ada.id);
   await LS.sweep();
   assert.equal(await d.closed, 4403);
   assert.equal(LS.roleOf(s, ada.id), null);
-  await qa.run("UPDATE school_members SET status='active' WHERE school_id=? AND user_id=?", school.id, ada.id);
+  await q.run("UPDATE school_members SET status='active' WHERE school_id=? AND user_id=?", school.id, ada.id);
   // leaving
   await makeCohost(s, teacher2);
   const lv = await call(`/api/live/cohost/${s.id}/leave`, { method: 'POST', user: teacher2, body: {} });
   assert.equal(lv.status, 200); assert.equal(LS.roleOf(s, teacher2.id), null);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='live.cohost.leave' AND target=?", s.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='live.cohost.leave' AND target=?", s.id));
   // the family check uses the owner, whoever hosts now
   const f = { audience: 'family', owner: mum.id, host: { userId: mum2.id } };
-  await qa.run("INSERT OR IGNORE INTO families(id, owner_id, created_at) VALUES ('famD', ?, ?)", mum.id, Date.now());
-  const fam = await qa.get('SELECT id FROM families WHERE owner_id=?', mum.id);
-  await qa.run("INSERT OR IGNORE INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?, ?, 'linked', ?, 1)", fam.id, kid.id, Date.now());
+  await q.run("INSERT OR IGNORE INTO families(id, owner_id, created_at) VALUES ('famD', ?, ?)", mum.id, Date.now());
+  const fam = await q.get('SELECT id FROM families WHERE owner_id=?', mum.id);
+  await q.run("INSERT OR IGNORE INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?, ?, 'linked', ?, 1)", fam.id, kid.id, Date.now());
   assert.deepEqual(await A.joinCheck(f, kid), { ok: true, kind: 'member' });
 });
 
@@ -463,7 +463,7 @@ test('audit: the run\'s log is saved only for runs that had a co-host, with clas
   d.send({ t: 'h', a: 'pause' }); await a.next('ph', m => m.phase === 'paused');
   d.send({ t: 'h', a: 'kick', n: b.join.seat }); await b.next('bye');
   d.send({ t: 'h', a: 'end', sure: 1 }); await a.next('ph', m => m.phase === 'ended');
-  const rows = await qa.all('SELECT * FROM live_run_log WHERE run_id=? ORDER BY i', s.id);
+  const rows = await q.all('SELECT * FROM live_run_log WHERE run_id=? ORDER BY i', s.id);
   const acts = rows.map(r => r.action);
   for (const x of ['invited', 'joined', 'pause', 'kick', 'end']) assert.ok(acts.includes(x), `logged ${x}`);
   const kick = rows.find(r => r.action === 'kick');
@@ -481,25 +481,25 @@ test('audit: the run\'s log is saved only for runs that had a co-host, with clas
   const h2 = await hostSocket(s2, teacher), a2 = await player(s2, mia);
   await toPlaying(s2, h2, a2);
   h2.send({ t: 'h', a: 'end' }); await a2.next('ph', m => m.phase === 'ended');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_run_log WHERE run_id=?', s2.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM live_run_log WHERE run_id=?', s2.id)).n, 0);
   // a student leaves the class: their name comes off the log
   await R.forgetClassData({ classId: cls.id, userId: leo.id });
-  assert.equal((await qa.get("SELECT target_user FROM live_run_log WHERE run_id=? AND action='kick'", s.id)).target_user, null);
+  assert.equal((await q.get("SELECT target_user FROM live_run_log WHERE run_id=? AND action='kick'", s.id)).target_user, null);
   // a school account merged into the student's own account: the log moves with it
-  await qa.run("INSERT INTO live_run_log(run_id, i, at, actor_id, action, target_user, other_id, detail) VALUES (?, 999, 1, ?, 'rename', ?, NULL, '')", s.id, teacher2.id, mia.id);
+  await q.run("INSERT INTO live_run_log(run_id, i, at, actor_id, action, target_user, other_id, detail) VALUES (?, 999, 1, ?, 'rename', ?, NULL, '')", s.id, teacher2.id, mia.id);
   await R.mergeLiveData({ from: mia.id, into: kid.id });
-  assert.equal((await qa.get('SELECT target_user FROM live_run_log WHERE run_id=? AND i=999', s.id)).target_user, kid.id);
-  await qa.run('DELETE FROM live_run_log WHERE run_id=? AND i=999', s.id);
+  assert.equal((await q.get('SELECT target_user FROM live_run_log WHERE run_id=? AND i=999', s.id)).target_user, kid.id);
+  await q.run('DELETE FROM live_run_log WHERE run_id=? AND i=999', s.id);
   // a co-host's account deleted: "A former co-host"
   await R.forgetUser(teacher2.id);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM live_run_log WHERE actor_id=? OR other_id=?", teacher2.id, teacher2.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM live_run_log WHERE actor_id=? OR other_id=?", teacher2.id, teacher2.id)).n, 0);
   LS._all().delete(s.id);
   assert.match((await call(`/live/results/${s.id}`, { user: teacher })).text, /A former co-host paused the activity/);
   // retention: a classless run's log goes with it
-  await qa.run('UPDATE live_runs SET class_id=NULL, ended_at=0 WHERE id=?', s.id);
+  await q.run('UPDATE live_runs SET class_id=NULL, ended_at=0 WHERE id=?', s.id);
   await R.retention();
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_run_log WHERE run_id=?', s.id)).n, 0);
-  assert.ok(await qa.get("SELECT 1 FROM migrations WHERE name='0041_live_cohost'"));
+  assert.equal((await q.get('SELECT COUNT(*) n FROM live_run_log WHERE run_id=?', s.id)).n, 0);
+  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0041_live_cohost'"));
   close(h, d, a, h2, a2);
 });
 
@@ -531,8 +531,8 @@ test('LIVE_COHOST=0: the APIs and the invite page answer 404, no ch or act, a co
 });
 
 // ---------------------------------------------------------------- review fixes (regressions)
-const offClass = async u => await qa.run("UPDATE class_members SET status='left' WHERE class_id=? AND user_id=?", cls.id, u.id);
-const onClass = async u => await qa.run("UPDATE class_members SET status='active' WHERE class_id=? AND user_id=?", cls.id, u.id);
+const offClass = async u => await q.run("UPDATE class_members SET status='left' WHERE class_id=? AND user_id=?", cls.id, u.id);
+const onClass = async u => await q.run("UPDATE class_members SET status='active' WHERE class_id=? AND user_id=?", cls.id, u.id);
 
 test('the tier follows access now: a class teacher taken off the class mid-game drops to limited at the sweep (fresh wel without dp/sup), on reconnect, at a support change, a handoff and the results', async () => {
   const s = await classRoom();
@@ -651,14 +651,14 @@ test('an account deleted while the game is open is never written back into the r
   await toPlaying(s, h, a);
   d.send({ t: 'h', a: 'pause' }); await a.next('ph', m => m.phase === 'paused');
   // the deletion's tombstone, and forgetUser (account-delete.js does both)
-  const was = (await qa.get('SELECT username FROM users WHERE id=?', teacher2.id)).username;
-  await qa.run('UPDATE users SET username=? WHERE id=?', `deleted_${teacher2.id}`, teacher2.id);
+  const was = (await q.get('SELECT username FROM users WHERE id=?', teacher2.id)).username;
+  await q.run('UPDATE users SET username=? WHERE id=?', `deleted_${teacher2.id}`, teacher2.id);
   try {
     await R.forgetUser(teacher2.id);
     h.send({ t: 'h', a: 'end' }); await a.next('ph', m => m.phase === 'ended');
-    assert.equal((await qa.get('SELECT COUNT(*) n FROM live_run_log WHERE actor_id=? OR other_id=? OR target_user=?', teacher2.id, teacher2.id, teacher2.id)).n, 0);
-    assert.ok(await qa.get("SELECT 1 FROM live_run_log WHERE run_id=? AND action='pause' AND actor_id IS NULL", s.id), 'the action stays, nameless');
-  } finally { await qa.run('UPDATE users SET username=? WHERE id=?', was, teacher2.id); }
+    assert.equal((await q.get('SELECT COUNT(*) n FROM live_run_log WHERE actor_id=? OR other_id=? OR target_user=?', teacher2.id, teacher2.id, teacher2.id)).n, 0);
+    assert.ok(await q.get("SELECT 1 FROM live_run_log WHERE run_id=? AND action='pause' AND actor_id IS NULL", s.id), 'the action stays, nameless');
+  } finally { await q.run('UPDATE users SET username=? WHERE id=?', was, teacher2.id); }
   close(h, d, a);
 });
 

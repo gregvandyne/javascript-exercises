@@ -2,7 +2,7 @@
 // (a fake test key, BILLING_PUBLIC on; no Stripe call is made) and a Teacher plan written straight into the billing
 // tables: a paid plan, a trial, a grant or a school seat. Shared by the Figures and Manipulatives tests.
 const { config } = await import('../../server/config.js');
-const { uid, now, qa } = await import('../../server/db.js');
+const { uid, now, q } = await import('../../server/db.js');
 
 const DAY = 86400e3;
 /** Paid plans on for everyone (or off again with on = false). */
@@ -11,7 +11,7 @@ export function plansOn(on = true) {
 }
 const sub = async (kind, id, status, { end = now() + 300 * DAY, quantity = 1 } = {}) => {
   const sid = `sub_tools_${uid(8)}`;
-  await qa.run(`INSERT INTO billing_subscriptions(stripe_subscription_id, stripe_customer_id, owner_kind, owner_id, plan, quantity, pool_quantity, status,
+  await q.run(`INSERT INTO billing_subscriptions(stripe_subscription_id, stripe_customer_id, owner_kind, owner_id, plan, quantity, pool_quantity, status,
     current_period_start, current_period_end, livemode, created_at, updated_at) VALUES (?,?,?,?, 'teacher', ?, ?, ?, ?, ?, 0, ?, ?)`,
   sid, `cus_tools_${uid(6)}`, kind, String(id), quantity, quantity, status, now() - DAY, end, now(), now());
   return sid;
@@ -23,7 +23,7 @@ export const giveTrial = async userId => await sub('teacher', userId, 'trialing'
 /** A school's teacher seats (n), and one of them given to this teacher. */
 export async function giveSeat(schoolId, userId, byId, n = 3) {
   await sub('school', schoolId, 'active', { quantity: n });
-  await qa.run('INSERT INTO teacher_seats(school_id, user_id, assigned_by, assigned_at) VALUES (?,?,?,?)', schoolId, userId, byId, now());
+  await q.run('INSERT INTO teacher_seats(school_id, user_id, assigned_by, assigned_at) VALUES (?,?,?,?)', schoolId, userId, byId, now());
 }
 /** The plan ends (canceled, as Stripe does when a trial ends without a card). */
-export const endPlan = async subId => await qa.run("UPDATE billing_subscriptions SET status='canceled', current_period_end=? WHERE stripe_subscription_id=?", now() - 1000, subId);
+export const endPlan = async subId => await q.run("UPDATE billing_subscriptions SET status='canceled', current_period_end=? WHERE stripe_subscription_id=?", now() - 1000, subId);

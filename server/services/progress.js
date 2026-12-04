@@ -15,7 +15,7 @@
 // Teachers (and school admins) see everything for their class, can write feedback on answers and mark them reviewed.
 // Students see only their own progress. Removing a lesson from a class keeps its progress (it comes back if the
 // lesson is assigned again); deleting a step or a lesson deletes the progress on it.
-import { now, audit, setting, qa } from '../db.js';
+import { now, audit, setting, q } from '../db.js';
 import { canvasVersion, activityData, canvasKit, CANVAS_LATEST } from './canvaskit.js';
 import * as S from './schools.js';
 import * as TY from './typing.js';
@@ -45,9 +45,9 @@ export async function hostedLive(step) {
 }
 const clipText = (s, n) => String(s == null ? '' : s).replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{4,}/g, '\n\n\n').trim().slice(0, n);
 
-export const get = async (clId, stepId, userId) => (await qa.get('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', clId, stepId, userId)) || null;
+export const get = async (clId, stepId, userId) => (await q.get('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', clId, stepId, userId)) || null;
 /** A student's progress on one assigned lesson: { stepId: row }. */
-export const forStudent = async (clId, userId) => Object.fromEntries((await qa.all('SELECT * FROM step_progress WHERE class_lesson_id=? AND user_id=?', clId, userId)).map(r => [r.step_id, r]));
+export const forStudent = async (clId, userId) => Object.fromEntries((await q.all('SELECT * FROM step_progress WHERE class_lesson_id=? AND user_id=?', clId, userId)).map(r => [r.step_id, r]));
 
 /** The student, class lesson and step for a progress action, or a failure code. Only students of the class the lesson
  *  is assigned to (the whole class, or a list naming them), open lessons, steps of that lesson. */
@@ -67,11 +67,11 @@ async function upsert(clId, stepId, userId, fields, { byStaff = false } = {}) {
   const old = await get(clId, stepId, userId); const t = byStaff ? (old ? old.updated_at : 0) : now();
   if (!old) {
     const row = { status: 'started', score: null, label: '', plays: 0, seconds: 0, answer: '', game_id: null, feedback: '', reviewed_at: null, reviewed_by: null, done_at: null, helped: 0, outof: null, ...fields };
-    await qa.run(`INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, score, label, plays, seconds, answer, game_id, feedback, reviewed_at, reviewed_by, started_at, done_at, updated_at, helped, outof)
+    await q.run(`INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, score, label, plays, seconds, answer, game_id, feedback, reviewed_at, reviewed_by, started_at, done_at, updated_at, helped, outof)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, clId, stepId, userId, row.status, row.score, row.label, row.plays, row.seconds, row.answer, row.game_id, row.feedback, row.reviewed_at, row.reviewed_by, now(), row.done_at, t, row.helped, row.outof);
   } else {
     const row = { ...old, ...fields };
-    await qa.run(`UPDATE step_progress SET status=?, score=?, label=?, plays=?, seconds=?, answer=?, game_id=?, feedback=?, reviewed_at=?, reviewed_by=?, done_at=?, updated_at=?, helped=?, outof=?
+    await q.run(`UPDATE step_progress SET status=?, score=?, label=?, plays=?, seconds=?, answer=?, game_id=?, feedback=?, reviewed_at=?, reviewed_by=?, done_at=?, updated_at=?, helped=?, outof=?
       WHERE class_lesson_id=? AND step_id=? AND user_id=?`, row.status, row.score, row.label, row.plays, row.seconds, row.answer, row.game_id, row.feedback, row.reviewed_at, row.reviewed_by, row.done_at, t, row.helped, row.outof ?? null, clId, stepId, userId);
   }
   return await get(clId, stepId, userId);
@@ -125,7 +125,7 @@ export async function quizAnswer(u, clId, stepId, i, c) {
   const finished = !marks.includes('-');
   const score = finished ? Math.round((100 * [...marks].filter(m => m === '1').length) / items.length) : null;
   await upsert(clId, stepId, u.id, finished ? { score, label: 'quiz', ...done(old) } : {});
-  await qa.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', marks, clId, stepId, u.id);
+  await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', marks, clId, stepId, u.id);
   return ok({ right, answer: items[i].answer, next: marks.indexOf('-'), score });
 }
 /** A figures step for the student (services/figures-steps.js viewFor): figures as SVGs, questions, units, what they
@@ -155,7 +155,7 @@ export async function figuresAnswer(u, clId, stepId, answers, { handIn = false }
   const marks = FS.markAll(items, list);
   const score = Math.round((100 * [...marks].filter(m => m === '1').length) / items.length);
   await upsert(clId, stepId, u.id, { answer: text, score, label: 'figures', ...done(old) });
-  await qa.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', marks, clId, stepId, u.id);
+  await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', marks, clId, stepId, u.id);
   return ok({ row: await get(clId, stepId, u.id), handedIn: true, score });
 }
 /** A proofread step for the student (services/proof-steps.js viewFor): the words they see, their fixes so far, their
@@ -182,7 +182,7 @@ export async function proofAnswer(u, clId, stepId, edits, { handIn = false } = {
   }
   const r = PS.markAll(c.step, ce.edits);
   await upsert(clId, stepId, u.id, { answer: text, score: r.score, label: 'proofread', ...done(old) });
-  await qa.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', r.marks, clId, stepId, u.id);
+  await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', r.marks, clId, stepId, u.id);
   return ok({ handedIn: true, score: r.score, view: PS.viewFor(c.step, c.cl, await get(clId, stepId, u.id)) });
 }
 /** A hint on a proofread step (only when the teacher allowed hints, before handing in): the fixes so far are saved, the
@@ -200,7 +200,7 @@ export async function proofHint(u, clId, stepId, edits, i) {
   if (hint === undefined) return fail('badRequest');
   let row = await upsert(clId, stepId, u.id, { answer: JSON.stringify(ce.edits) });
   if (hint) {
-    await qa.run('UPDATE step_progress SET hints=MIN(?, hints+1) WHERE class_lesson_id=? AND step_id=? AND user_id=?', PS.HINTS_MAX, clId, stepId, u.id);
+    await q.run('UPDATE step_progress SET hints=MIN(?, hints+1) WHERE class_lesson_id=? AND step_id=? AND user_id=?', PS.HINTS_MAX, clId, stepId, u.id);
     row = await get(clId, stepId, u.id);
   }
   return ok({ hint, view: PS.viewFor(c.step, c.cl, row) });
@@ -225,7 +225,7 @@ export async function storyStep(
   const m = String(marks || '');
   const score = m && !/[^01]/.test(m) ? Math.round((100 * [...m].filter(x => x === '1').length) / m.length) : null;
   await upsert(clId, stepId, u.id, { label, score, ...done(old) });
-  await qa.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', m, clId, stepId, u.id);
+  await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', m, clId, stepId, u.id);
   return ok({ row: await get(clId, stepId, u.id) });
 }
 /** The student opened a game step's game from the lesson. */
@@ -328,17 +328,17 @@ export async function backfillOutof(key = 'progress.outof.backfill2') {
   const versionsOf = async gameId => {
     if (!lists.has(gameId)) {
       const g = await games.getGame(gameId);
-      lists.set(gameId, !g || g.source === 'seed' ? [] : await qa.all('SELECT id, html, created_at FROM game_versions WHERE game_id=? ORDER BY number', gameId));
+      lists.set(gameId, !g || g.source === 'seed' ? [] : await q.all('SELECT id, html, created_at FROM game_versions WHERE game_id=? ORDER BY number', gameId));
     }
     return lists.get(gameId);
   };
-  for (const r of await qa.all(`SELECT p.class_lesson_id cl, p.step_id sid, p.user_id u, p.score, MAX(COALESCE(p.done_at, 0), p.updated_at) at, s.game_id FROM step_progress p JOIN lesson_steps s ON s.id=p.step_id
+  for (const r of await q.all(`SELECT p.class_lesson_id cl, p.step_id sid, p.user_id u, p.score, MAX(COALESCE(p.done_at, 0), p.updated_at) at, s.game_id FROM step_progress p JOIN lesson_steps s ON s.id=p.step_id
       WHERE s.kind='game' AND s.game_id IS NOT NULL AND p.status='done' AND p.score IS NOT NULL AND p.outof IS NULL`)) {
     const before = (await versionsOf(r.game_id)).filter(v => v.created_at <= r.at), all = before.map(sizeOf);
     if (!all.length || all.some(x => x === null)) continue;   // a version that is not an activity could have been the one played
     const fit = [...new Set(all.filter(x => x >= r.score))];
     if (fit.length !== 1) continue;   // the score fits no set, or sets of two sizes
-    await qa.run('UPDATE step_progress SET outof=? WHERE class_lesson_id=? AND step_id=? AND user_id=? AND outof IS NULL', fit[0], r.cl, r.sid, r.u); n++;
+    await q.run('UPDATE step_progress SET outof=? WHERE class_lesson_id=? AND step_id=? AND user_id=? AND outof IS NULL', fit[0], r.cl, r.sid, r.u); n++;
   }
   await setting(key, '1');
   return n;
@@ -416,13 +416,13 @@ export async function review(u, clId, stepId, userId, feedback, { marks, alsoMar
   const unread = r => !!(r && r.answer && !r.reviewed_at);
   const seen = { reviewed_at: t, reviewed_by: u.id };
   await upsert(clId, stepId, userId, { ...(feedback !== undefined ? { feedback: clipText(feedback, 2000) } : {}), ...(feedback !== undefined || !unread(row) ? seen : {}) }, { byStaff: true });
-  if (clean !== null) await qa.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', clean, clId, stepId, userId);
+  if (clean !== null) await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', clean, clId, stepId, userId);
   const also = [];
   if (clean !== null && lines && /[0-3]/.test(clean)) {
     for (const id of [...new Set([].concat(alsoMark || []).map(String))].slice(0, ALSO_MARK_MAX)) {
       if (!id || id === userId || !(await student(id))) continue;
       await upsert(clId, stepId, id, unread(await get(clId, stepId, id)) ? {} : seen, { byStaff: true });
-      await qa.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', clean, clId, stepId, id);
+      await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', clean, clId, stepId, id);
       also.push(id);
     }
   }
@@ -431,7 +431,7 @@ export async function review(u, clId, stepId, userId, feedback, { marks, alsoMar
 }
 
 /** Steps that count for a lesson (all its steps, in order). */
-const stepsOf = async lessonId => await qa.all('SELECT id, kind, title, game_id, position, rubric, rubric_id, standards FROM lesson_steps WHERE lesson_id=? ORDER BY position, created_at', lessonId);
+const stepsOf = async lessonId => await q.all('SELECT id, kind, title, game_id, position, rubric, rubric_id, standards FROM lesson_steps WHERE lesson_id=? ORDER BY position, created_at', lessonId);
 const studentsOf = async classId => (await S.roster(classId)).filter(p => p.role === 'student');
 
 /** One assigned lesson: its steps, the students it is assigned to (the class's, or those listed: picked > 0), and every
@@ -441,7 +441,7 @@ export async function lessonProgress(clId) {
   const picked = new Set(await L.studentsOfLesson(cl.id));
   const st = await stepsOf(cl.lesson_id), students = (await studentsOf(cl.class_id)).filter(p => !picked.size || picked.has(p.id));
   cl.some = picked.size > 0; cl.picked = cl.some ? students.length : 0;
-  const rows = await qa.all('SELECT * FROM step_progress WHERE class_lesson_id=?', clId);
+  const rows = await q.all('SELECT * FROM step_progress WHERE class_lesson_id=?', clId);
   const by = new Map(rows.map(r => [`${r.user_id}:${r.step_id}`, r]));
   const ids = new Set(st.map(s => s.id));
   // Scores (services/scores.js) and work first done after the due day ended (lateFrom: the school's time zone).
@@ -481,7 +481,7 @@ export async function classProgress(classId, t = now()) {
   for (const cl of lessons) cl.grade = modes.get(cl.id) || null;
   // some: assigned to some students; picked: how many of the class's students now.
   for (const cl of lessons) { cl.some = picks.has(cl.id); cl.picked = cl.some ? students.filter(p => picks.get(cl.id).has(p.id)).length : 0; }
-  const counts = await qa.all(`SELECT p.class_lesson_id cl, p.user_id u, SUM(p.status='done') done, SUM(p.answer!='' AND p.reviewed_at IS NULL AND s.kind='question') toread, MAX(p.updated_at) last,
+  const counts = await q.all(`SELECT p.class_lesson_id cl, p.user_id u, SUM(p.status='done') done, SUM(p.answer!='' AND p.reviewed_at IS NULL AND s.kind='question') toread, MAX(p.updated_at) last,
       AVG(CASE WHEN s.kind IN ('quiz','figures','proofread','manip') AND p.status='done' AND p.score IS NOT NULL THEN p.score END) quiz, SUM(s.kind IN ('quiz','figures','proofread','manip') AND p.status='done' AND p.score IS NOT NULL) quizzes,
       SUM(p.helped) helped
     FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id
@@ -491,7 +491,7 @@ export async function classProgress(classId, t = now()) {
   const pts = await R.classTotals(classId), withRubric = await R.lessonsWithRubrics([...new Set(lessons.map(cl => cl.lesson_id))]);
   // Quiz and figures steps (checked by the site: score = % right): the lesson's quiz score is the mean of its finished ones.
   const lessonIds = [...new Set(lessons.map(cl => cl.lesson_id))];
-  const withQuiz = new Set(lessonIds.length ? (await qa.all(`SELECT DISTINCT lesson_id FROM lesson_steps WHERE kind IN ('quiz','figures','proofread','manip') AND lesson_id IN (${lessonIds.map(() => '?').join(',')})`, ...lessonIds)).map(r => r.lesson_id) : []);
+  const withQuiz = new Set(lessonIds.length ? (await q.all(`SELECT DISTINCT lesson_id FROM lesson_steps WHERE kind IN ('quiz','figures','proofread','manip') AND lesson_id IN (${lessonIds.map(() => '?').join(',')})`, ...lessonIds)).map(r => r.lesson_id) : []);
   for (const cl of lessons) { cl.hasRubric = withRubric.has(cl.lesson_id); cl.hasQuiz = withQuiz.has(cl.lesson_id); }
   // Scores (services/scores.js): the scored items of each lesson, and steps first done after the due day ended.
   const items = await SC.classItems(classId), lateN = await SC.lateSteps(classId, lessons), excused = await excusedIn(classId);
@@ -552,13 +552,13 @@ export function rubricOverall(cells) {
 }
 /** Answers waiting for a teacher to review, per class (for My classes). Only answers to question steps count: a step
  *  changed to another type keeps its old answers, but there is nothing left to review. */
-export const toReadByClass = async classIds => (classIds.length ? Object.fromEntries((await qa.all(`SELECT c.class_id cid, COUNT(*) n FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id
+export const toReadByClass = async classIds => (classIds.length ? Object.fromEntries((await q.all(`SELECT c.class_id cid, COUNT(*) n FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id
   JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id AND s.kind='question'
   JOIN class_members m ON m.class_id=c.class_id AND m.user_id=p.user_id AND m.status='active' AND m.role='student'
   WHERE p.answer!='' AND p.reviewed_at IS NULL AND c.removed_at IS NULL AND ${L.assignedSql('c.id', 'p.user_id')} AND c.class_id IN (${classIds.map(() => '?').join(',')}) GROUP BY c.class_id`, ...classIds)).map(r => [r.cid, r.n])) : {});
 /** Done / total steps per assigned lesson for one student (for their class page). */
 export async function studentSummary(classId, userId) {
-  const rows = await qa.all(`SELECT p.class_lesson_id cl, SUM(p.status='done') done FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id
+  const rows = await q.all(`SELECT p.class_lesson_id cl, SUM(p.status='done') done FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id
     JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id WHERE c.class_id=? AND c.removed_at IS NULL AND p.user_id=? AND ${L.assignedSql('c.id', 'p.user_id')} GROUP BY p.class_lesson_id`, classId, userId);
   return Object.fromEntries(rows.map(r => [r.cl, r.done]));
 }
@@ -572,14 +572,14 @@ export async function toDoFor(classId, userId, t = now()) {
 }
 /** Answers waiting to be reviewed in a class, per assigned lesson (current students only): [{ cl, title, n }]. */
 export async function toReadByLesson(classId) {
-  return await qa.all(`SELECT c.id cl, l.title, COUNT(*) n FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL
+  return await q.all(`SELECT c.id cl, l.title, COUNT(*) n FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL
     JOIN lessons l ON l.id=c.lesson_id JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id
     JOIN class_members m ON m.class_id=c.class_id AND m.user_id=p.user_id AND m.status='active' AND m.role='student'
     WHERE c.class_id=? AND s.kind='question' AND p.answer!='' AND p.reviewed_at IS NULL AND ${L.assignedSql('c.id', 'p.user_id')} GROUP BY c.id ORDER BY c.position`, classId);
 }
 /** The first answer waiting for review for each student in a class lesson: { 'userId:clId': stepId }. */
 export async function firstNewAnswers(classId) {
-  const rows = await qa.all(`SELECT p.user_id u, p.class_lesson_id cl, p.step_id s, s.position pos FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL
+  const rows = await q.all(`SELECT p.user_id u, p.class_lesson_id cl, p.step_id s, s.position pos FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL
     JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id WHERE c.class_id=? AND s.kind='question' AND p.answer!='' AND p.reviewed_at IS NULL AND ${L.assignedSql('c.id', 'p.user_id')} ORDER BY s.position, s.created_at`, classId);
   const out = {}; for (const r of rows) { const k = `${r.u}:${r.cl}`; if (!out[k]) out[k] = r.s; } return out;
 }
@@ -596,7 +596,7 @@ export async function lessonSummaries(classId) {
  *  stays done (mastery is never taken back). -> the row, or null when nothing changed. */
 export async function courseStep(clId, stepId, userId, { done: isDone, started, answer = '' }) {
   const old = await get(clId, stepId, userId);
-  if (old && old.status === 'done') return old.answer === answer ? null : (await qa.run('UPDATE step_progress SET answer=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', answer, clId, stepId, userId), await get(clId, stepId, userId));
+  if (old && old.status === 'done') return old.answer === answer ? null : (await q.run('UPDATE step_progress SET answer=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', answer, clId, stepId, userId), await get(clId, stepId, userId));
   if (isDone) return await upsert(clId, stepId, userId, { answer, label: 'grammar', ...done(old) });
   if (!started) return null;
   if (old && old.answer === answer) return null;
@@ -650,7 +650,7 @@ export async function manipAnswer(u, clId, stepId, i, action, work) {
   const score = finished ? Math.round((100 * [...st.marks].filter(m => m === '1').length) / n) : null;
   const answer = JSON.stringify({ s: st.s, run: st.run });
   const row = await upsert(clId, stepId, u.id, finished ? { answer, score, label: 'manip', ...done(old) } : { answer, ...(old ? {} : { status: 'started' }) });
-  await qa.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', st.marks, clId, stepId, u.id);
+  await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', st.marks, clId, stepId, u.id);
   const shown = Math.min(hints, Math.max(x.h, x.w));
   return ok({ ...(r ? { correct: r.correct, partial: r.partial, feedback: r.feedback, parts: r.parts } : {}), hint: shown, explain: !!mark || shown >= hints, ...manipOut(qs, st, { ...row, marks: st.marks }) });
 }

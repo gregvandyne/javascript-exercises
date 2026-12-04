@@ -1,7 +1,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const pub = await import('../../server/services/publish.js');
@@ -68,7 +68,7 @@ test('first-time public: friends can play while it waits; a rejection keeps it f
   assert.equal(await games.canView(stranger, r), false);
   // Asked for a group first (no friends step): a rejection still marks it rejected.
   const g2 = await games.createGame(owner.id, { title: 'Reject Me Too' });
-  await games.addVersion(g2.id, GOOD); await qa.run("UPDATE games SET status='in_review', pending_version_id=current_version_id, pending_visibility='public' WHERE id=?", g2.id);
+  await games.addVersion(g2.id, GOOD); await q.run("UPDATE games SET status='in_review', pending_version_id=current_version_id, pending_visibility='public' WHERE id=?", g2.id);
   assert.equal((await pub.reject(admin, g2.id, 'Too scary')).status, 'rejected');
 });
 

@@ -18,7 +18,7 @@ config.arcade = true;   // the arcade Builder (the kit, Kit 2, the 2D art); the 
 config.builderFullForAll = false; config.anthropicKey = '';
 config.arcade = true;   // the Arcade game kind is part of what this file tests (ARCADE is off on the site by default)
 const { createApp } = await import('../../server/app.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 
@@ -41,7 +41,7 @@ async function open({ teacher, kind = null, ...ctxOpts }) {
   const ctx = await browser.newContext(ctxOpts), page = await ctx.newPage();
   const name = `${teacher ? 'Teach' : 'Kid'}Room${'ABCDEFGHIJ'[n++]}`;
   const r = await page.request.post(`${BASE}/api/auth/signup`, { data: { username: name, password: 'secret12' } }); assert.equal(r.status(), 200, await r.text());
-  if (teacher) { const u = await auth.getUserByName(name), school = (await S.createSchool(u, { name: `School ${name}` })).school; await qa.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now()); }
+  if (teacher) { const u = await auth.getUserByName(name), school = (await S.createSchool(u, { name: `School ${name}` })).school; await q.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now()); }
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   // a teacher starts on Classroom activity, a kid on Arcade game; kind picks the track, then "Help me choose"
   await page.goto(`${BASE}/build/new`); await track(page, kind);

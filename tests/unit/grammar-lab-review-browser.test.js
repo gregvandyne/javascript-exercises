@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
 const { config } = await import('../../server/config.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
 const games = await import('../../server/services/games.js');
@@ -25,11 +25,11 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 const SHOTS = process.env.GL_SHOTS || '';
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const ROOT = path.resolve(import.meta.dirname, '../..');
-if (!(await qa.get("SELECT 1 FROM games WHERE slug='mistake-hunt'"))) {
+if (!(await q.get("SELECT 1 FROM games WHERE slug='mistake-hunt'"))) {
   const official = (await auth.getUserByName('OombaAcademy')) || (await auth.createUser({ username: 'OombaAcademy', password: 'secret123' }));
   const g = await games.createGame(official.id, { title: 'Mistake Hunt', source: 'seed', slug: 'mistake-hunt' });
   const v = await games.addVersion(g.id, fs.readFileSync(path.join(ROOT, 'seed-games/mistake-hunt.html'), 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
 }
 
 let browser = null, server = null, base = '', skip = !pw ? 'needs Playwright' : false;
@@ -47,7 +47,7 @@ const W = 390, HGT = 844, TOP = 64, TABBAR = 66;
 let n = 0;
 const newKid = async () => await auth.createUser({ username: `glrv${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
 const sessionCookie = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); const at = c.indexOf('='); return { name: c.slice(0, at), value: c.slice(at + 1), url: base }; };
-const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
+const master = async (u, id) => await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
 /** Every topic before this one in its unit mastered, so it is open. */
 const openUp = async (u, band, unit, topic) => { const p = GL.pathway(unit, band); for (const id of p.topics.slice(0, p.topics.indexOf(topic))) await master(u, id); };
 async function pageAs(user, { dark = false, width = W, height = HGT } = {}) {
@@ -266,7 +266,7 @@ test('a failed try re-syncs: a dropped request keeps the picks; a run finished o
     await page.goto(`${base}/courses/grammar-lab/k-2/${U}/identifying-adverbs`);
     await page.click('#gl-go'); await page.click('#gl-card-go');
     await page.waitForSelector('#gl-quiz:not([hidden])');
-    await qa.run('UPDATE sessions SET expires_at=1 WHERE user_id=?', kid.id);
+    await q.run('UPDATE sessions SET expires_at=1 WHERE user_id=?', kid.id);
     await answerRight(page, kid, 'identifying-adverbs');
     await page.waitForSelector('#gl-notice a[href^="/login?next="]');
     assert.match(await page.textContent('#gl-notice'), /You were signed out\. Your progress is saved\. Sign in again/);

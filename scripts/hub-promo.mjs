@@ -61,7 +61,7 @@ const GROUPS = [{ id: 'g1', key: 'stretch', name: 'Stretch', color: '#8C6BD1' },
 async function seed(R) {
   const { config } = await import(R + 'server/config.js');
   config.anthropicKey = '';
-  const { q, qa } = await import(R + 'server/db.js');
+  const { q } = await import(R + 'server/db.js');
   const { createUser, getUser } = await import(R + 'server/auth.js');
   const S = await import(R + 'server/services/schools.js');
   const G = await import(R + 'server/services/games.js');
@@ -76,7 +76,7 @@ async function seed(R) {
   const boss = await createUser({ username: 'HubPromoBoss', password: 'hub-promo-secret-1', role: 'admin' });
   const school = (await S.createSchool(boss, { name: 'Juniper Hill Demo School' })).school;
   const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Okafor', role: 'teacher' })).user.id);
-  await qa.run("UPDATE users SET display_name='Ms. Okafor', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
+  await q.run("UPDATE users SET display_name='Ms. Okafor', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
   await TOOLS.givePlan(T.id);
   Object.assign(config, { homeroom: true, homeroomOnboarding: false, liveClassroom: true, manipulatives: true });
   config.homeroomUsers = [T.username.toLowerCase()];
@@ -84,7 +84,7 @@ async function seed(R) {
   const kids = await Promise.all(STUDENTS.map(async ([n, a], i) => {
     const u = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: n, grade: '4' })).user.id);
     await S.addToClass(boss, cls.id, u.id);
-    await qa.run('UPDATE users SET display_name=?, avatar=?, color=? WHERE id=?', n, a, KID_COLORS[i % KID_COLORS.length], u.id);
+    await q.run('UPDATE users SET display_name=?, avatar=?, color=? WHERE id=?', n, a, KID_COLORS[i % KID_COLORS.length], u.id);
     return getUser(u.id);
   }));
   // Tables of 4: six tables, two rows of three (a full room that fits a 16:9 frame).
@@ -101,7 +101,7 @@ async function seed(R) {
   await H.saveGroups(T, cls, { groups, members: Object.fromEntries(kids.map((k, i) => [k.id, groups[Math.floor(i / 4) % groups.length].id])) });
   await H.saveArea(T, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up: what is 3/4 of 12?', x: 0.06, y: 0.42, by: 't' }, { id: 'n2', text: 'Today: fractions on a number line', x: 0.3, y: 0.42, by: 't' }], texts: [], strokes: [] }, shapes: [] });
   const gid = async s => (await G.getGameBySlug(s)).id;
-  return { config, qa, T, cls, kids, gid };
+  return { config, q, T, cls, kids, gid };
 }
 
 // ---------------------------------------------------------------- a student's mouse: eased random paths on their desk

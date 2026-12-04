@@ -13,7 +13,7 @@
 //   out by the code. The page puts it on the board as one change (the board's own Undo, and Undo under the reply).
 // - The old per-board conversations (manip_chats, migration 0103) are no longer written; they are pruned here after
 // KEEP_DAYS and go with their board (deleteBoard) and with the account (the users foreign key).
-import { now, qa } from '../db.js';
+import { now, q } from '../db.js';
 import * as M from './manipulatives.js';
 import { toolOf, stepsOf } from '../../public/js/manip-data.js';
 import { fcCircles } from '../../public/js/manip-board.js';
@@ -205,7 +205,7 @@ export function readAnswer(raw, slug) {
 // ---------------------------------------------------------------- cleanup
 /** Chats of boards that are gone (deleted, trimmed or expired recent boards) and chats untouched for KEEP_DAYS. */
 export async function prune(ownerId = null, t = now()) {
-  if (ownerId) await qa.run("DELETE FROM manip_chats WHERE owner_id=? AND board_key NOT LIKE 'new:%' AND board_key NOT IN (SELECT id FROM manip_boards WHERE owner_id=?)", ownerId, ownerId);
-  await qa.run('DELETE FROM manip_chats WHERE updated_at<?', t - CHAT.KEEP_DAYS * DAY);
+  if (ownerId) await q.run("DELETE FROM manip_chats WHERE owner_id=? AND board_key NOT LIKE 'new:%' AND board_key NOT IN (SELECT id FROM manip_boards WHERE owner_id=?)", ownerId, ownerId);
+  await q.run('DELETE FROM manip_chats WHERE updated_at<?', t - CHAT.KEEP_DAYS * DAY);
 }
 

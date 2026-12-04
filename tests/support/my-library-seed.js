@@ -5,7 +5,7 @@
 // Figures on for the teacher (as a tester), the way their own tests do.
 import fs from 'node:fs';
 import path from 'node:path';
-import { qa } from '../../server/db.js';
+import { q } from '../../server/db.js';
 import { config } from '../../server/config.js';
 import * as auth from '../../server/auth.js';
 import * as S from '../../server/services/schools.js';
@@ -25,23 +25,23 @@ const tag = () => `${Date.now() % 1e6}${++n}`;
 
 /** An official game from its seed page (the Arithmetic Lab its activities open in), made once. */
 export async function officialGame(slug, title) {
-  const have = await qa.get("SELECT * FROM games WHERE slug=? AND source='seed'", slug);
+  const have = await q.get("SELECT * FROM games WHERE slug=? AND source='seed'", slug);
   if (have) return have;
   const official = (await auth.getUserByName('OombaAcademy')) || (await auth.createUser({ username: 'OombaAcademy', password: 'secret123' }));
   const g = await games.createGame(official.id, { title, source: 'seed', slug });
   const file = path.join(ROOT, 'seed-games', `${slug}.html`);
   const v = await games.addVersion(g.id, fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '<title>x</title><p>x</p>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=?, source='seed', slug=? WHERE id=?", v.id, v.id, slug, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=?, source='seed', slug=? WHERE id=?", v.id, v.id, slug, g.id);
   return await games.getGame(g.id);
 }
 /** A teacher's own published Builder game. */
 export async function builderGame(owner, title) {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
   return await games.getGame(g.id);
 }
-const at = async (table, id, t) => await qa.run(`UPDATE ${table} SET updated_at=? WHERE id=?`, t, id);
+const at = async (table, id, t) => await q.run(`UPDATE ${table} SET updated_at=? WHERE id=?`, t, id);
 
 /** One of each kind for `teacher` (made at the times given, newest first: the rubric ... the game). */
 export async function oneOfEach(teacher, school, { t0 = Date.now() } = {}) {
@@ -54,13 +54,13 @@ export async function oneOfEach(teacher, school, { t0 = Date.now() } = {}) {
   const worksheet = (await Fig.createWorksheet(teacher, { title: 'Angles in triangles', items: [Fig.starterItem(Fig.KINDS[0].id)] })).id;
   const plan = (await L.createLesson(teacher, school.id, { title: 'Fractions on a number line' })).lesson.id;
   const book = `mlbook${tag()}`;
-  await qa.run('INSERT INTO made_books(id, owner_id, title, kind, source, setup, book, rev, created_at, updated_at) VALUES (?,?,?,?,?,?,?,0,?,?)', book, teacher.id, 'The Brave Little Seed', 'linear', 'upload', '{}',
+  await q.run('INSERT INTO made_books(id, owner_id, title, kind, source, setup, book, rev, created_at, updated_at) VALUES (?,?,?,?,?,?,?,0,?,?)', book, teacher.id, 'The Brave Little Seed', 'linear', 'upload', '{}',
     JSON.stringify({ title: 'The Brave Little Seed', kind: 'linear', start: 'p1', cast: [], pages: [{ id: 'p1', text: 'A little seed fell into the ground.' }] }), t0, t0);
   const quiz = (await SETS.createSet(teacher, { title: 'Capital cities', items: [{ q: 'The capital of France?', choices: ['Paris', 'Rome'], answer: 0, secs: 20 }] })).set.id;
   const rubric = (await R.createRubric(teacher, school.id, { title: 'Persuasive writing', levels: [{ label: 'Developing', points: 1 }, { label: 'Secure', points: 2 }], criteria: [{ name: 'Ideas', levels: ['Some', 'Clear'] }] })).rubric.id;
   // Newest first: rubric, quiz, book, plan, worksheet, board, activity, game (a minute apart).
   await at('games', game.id, t0 - 7 * 60e3); await at('game_sets', activity, t0 - 6 * 60e3);
-  await qa.run('UPDATE manip_boards SET created_at=?, updated_at=? WHERE id=?', t0 - 5 * 60e3, t0 - 5 * 60e3, board);
+  await q.run('UPDATE manip_boards SET created_at=?, updated_at=? WHERE id=?', t0 - 5 * 60e3, t0 - 5 * 60e3, board);
   await at('question_sets', worksheet, t0 - 4 * 60e3); await at('lessons', plan, t0 - 3 * 60e3); await at('made_books', book, t0 - 2 * 60e3); await at('live_sets', quiz, t0 - 60e3); await at('rubrics', rubric, t0);
   return { lab, game, activity, board, worksheet, plan, book, quiz, rubric };
 }

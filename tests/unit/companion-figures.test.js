@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/figures.js');
@@ -123,7 +123,7 @@ test('the first message on a worksheet drafts it as a job: progress steps, answe
     assert.ok(calls[0].tools.some(x => x.name === 'editWorksheet'));
     assert.doesNotMatch(JSON.stringify(calls), NAMES);
     assert.equal(calls[0].model, config.companionModel || config.builderModel);
-    const job = await qa.get("SELECT * FROM oomba_turns WHERE surface='companion' AND owner_id=? ORDER BY created_at DESC", boss.id);
+    const job = await q.get("SELECT * FROM oomba_turns WHERE surface='companion' AND owner_id=? ORDER BY created_at DESC", boss.id);
     assert.equal(job.status, 'done'); assert.equal(job.attempt, 1);
     // On another page there is no worksheet tool.
     standIn({ reply: 'Sure.' });
@@ -227,7 +227,7 @@ test('names and personal details never reach the AI: taken out before anything i
     const r = await say(boss, id, { text: 'Make a sheet for Quinn Marsh and bea, email a@b.co' });
     assert.equal(r.status, 200);
     // "Keep your words" (chat audit 7b): kept and shown as typed; the AI's copy beside it, names and the email out.
-    const me = JSON.parse((await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", boss.id)).turns).filter(t => t.role === 'me').at(-1);
+    const me = JSON.parse((await q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", boss.id)).turns).filter(t => t.role === 'me').at(-1);
     assert.equal(me.text, 'Make a sheet for Quinn Marsh and bea, email a@b.co');
     assert.equal(me.ai, 'Make a sheet for [student 1] and [student 2], email [email]');
     assert.equal(r.json.chat.turns.at(-1).text, 'Make a sheet for Quinn Marsh and bea, email a@b.co', 'the page shows the words as typed');
@@ -249,7 +249,7 @@ test('names and personal details never reach the AI: taken out before anything i
     assert.ok(sent.ok); await C.allSettled();
     assert.equal(c2.length, 1);
     const u = (await S.createSchoolAccount(b2, oak.id, { rosterName: 'Zelda Quill' })).user; await S.addToClass(b2, A.id, u.id);
-    await qa.run("UPDATE oomba_turns SET status='interrupted', ended_at=NULL WHERE id=?", sent.turnId);
+    await q.run("UPDATE oomba_turns SET status='interrupted', ended_at=NULL WHERE id=?", sent.turnId);
     C.run(sent.turnId); await C.allSettled();
     assert.equal(c2.length, 1, 'the AI was not asked again');
     assert.equal((await chatOf(b2)).turns.at(-1).failed, 'names');
@@ -372,7 +372,7 @@ test('a restart: a recent turn runs again once at boot (the worksheet changed on
     standIn(firstDraft);
     assert.deepEqual(await C.recover(), { resumed: 1, stopped: 0 });
     await C.allSettled();
-    const job = await qa.get('SELECT * FROM oomba_turns WHERE id=?', r.turnId);
+    const job = await q.get('SELECT * FROM oomba_turns WHERE id=?', r.turnId);
     assert.equal(job.status, 'done'); assert.equal(job.attempt, 2);
     assert.equal((await F.itemsOf(id)).length, 8, 'applied once');
     release();
@@ -381,7 +381,7 @@ test('a restart: a recent turn runs again once at boot (the worksheet changed on
     standIn(firstDraft, { gate: () => g2 });
     const r2 = await CO.send(boss, { text: 'Area of rectangles', page: page(id2) });
     await C.handOff(); C._reset();
-    await qa.run('UPDATE oomba_turns SET created_at=? WHERE id=?', now() - 60 * 60e3, r2.turnId);
+    await q.run('UPDATE oomba_turns SET created_at=? WHERE id=?', now() - 60 * 60e3, r2.turnId);
     assert.deepEqual(await C.recover(), { resumed: 0, stopped: 1 });
     assert.equal((await chatOf(boss)).turns.at(-1).failed, 'restart');
     rel2(); await C.allSettled();

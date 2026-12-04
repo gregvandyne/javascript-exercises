@@ -2,7 +2,7 @@
 // page (as the game's Assign button opens it), two students' card states arrive from their lesson step, and the
 // lesson's progress page shows each student's cards and the cards missed most, on a desktop and a phone (no sideways
 // scrolling); the Learn listing shows Flashcards under Words. FC_SHOTS=<dir> saves pictures in light and dark.
-import { reset, call, publish, official, teacher, mia, leo, cls, q, ctx, cookieFor, qa } from './_live.js';
+import { reset, call, publish, official, teacher, mia, leo, cls, ctx, cookieFor, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,7 +15,7 @@ const G = await import('../../server/services/game-sets.js');
 const SHOTS = process.env.FC_SHOTS || '';
 const HTML = fs.readFileSync(path.join(ROOT, 'seed-games/flashcards.html'), 'utf8');
 const GAME = await publish(official, HTML, { source: 'seed', slug: 'flashcards', title: 'Flashcards' });
-await qa.run("UPDATE games SET shelf='learn' WHERE id=?", GAME.id);
+await q.run("UPDATE games SET shelf='learn' WHERE id=?", GAME.id);
 const ITEMS = [{ t: 'Habitats', c: [['habitat', 'where an animal lives', '🏞️'], ['predator', 'an animal that hunts others', '🦁'], ['prey', 'an animal that is hunted', '🐇'], ['erosion', 'the wearing away of land', '🌊']], a: 't' }];
 let browser;
 test.after(async () => { if (browser) await browser.close(); });
@@ -39,7 +39,7 @@ test('assign a set from the Assign page, students study it, the teacher sees eac
     assert.match(await p.textContent('main'), /Habitats: flashcards, 4 cards/);
     await p.selectOption('#ag-c', cls.id);
     await Promise.all([p.waitForURL(u => /\/class\//.test(String(u)), { timeout: 20_000 }), p.click('#ag-go')]);
-    const cl = await qa.get("SELECT cl.id, s.id step FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.class_id=? AND s.options LIKE ? ORDER BY cl.assigned_at DESC", cls.id, `%${set.id}%`);
+    const cl = await q.get("SELECT cl.id, s.id step FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.class_id=? AND s.options LIKE ? ORDER BY cl.assigned_at DESC", cls.id, `%${set.id}%`);
     assert.ok(cl, 'a lesson step that opens the set');
     // the students' card states, as the game sends them from their lesson step
     const send = (u, cards) => call(`/api/progress/${cl.id}/${cl.step}/flash`, { method: 'POST', body: { cards }, user: u });

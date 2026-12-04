@@ -27,7 +27,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
@@ -99,11 +99,11 @@ function withFinalePlanned(then) {
 const UNIT_NAMES = [[6, 'The Drafting Keep', 'Angle Gear'], [7, 'The Test Range', 'Chance Gear']];
 /** Everything the platform stores about one learner's Number Quest, as rows: what "not moved" is compared on. */
 const snapshot = async kid => JSON.stringify({
-  progress: await qa.all('SELECT * FROM course_progress WHERE user_id=? AND course=? ORDER BY step', kid.id, 'number-quest'),
-  band: await qa.all('SELECT * FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'),
-  placement: await qa.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id),
-  laps: await qa.all('SELECT * FROM nq_laps WHERE user_id=? ORDER BY tier, unit, lap', kid.id),
-  testout: await qa.all('SELECT * FROM nq_testout WHERE user_id=? ORDER BY tier, unit', kid.id),
+  progress: await q.all('SELECT * FROM course_progress WHERE user_id=? AND course=? ORDER BY step', kid.id, 'number-quest'),
+  band: await q.all('SELECT * FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'),
+  placement: await q.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id),
+  laps: await q.all('SELECT * FROM nq_laps WHERE user_id=? ORDER BY tier, unit, lap', kid.id),
+  testout: await q.all('SELECT * FROM nq_testout WHERE user_id=? ORDER BY tier, unit', kid.id),
   marks: await NQ.totalMarks(kid, course),
 });
 const finish = async (kid, key) => {
@@ -286,8 +286,8 @@ test('while Pro is building, nobody but the platform admin sees it: no band, str
   }
   assert.doesNotMatch((await get('/courses/number-quest/pro-0.1', cookie)).text, /Welcome to the Towers|Great Clock/);
   assert.equal((await post('/courses/number-quest/band', cookie, { band: 'pro' }, 'application/x-www-form-urlencoded')).status, 303);
-  assert.equal(await qa.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'), undefined, 'the band post stored nothing');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=? AND step LIKE ?', kid.id, 'pro-%')).n, 0);
+  assert.equal(await q.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'), undefined, 'the band post stored nothing');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=? AND step LIKE ?', kid.id, 'pro-%')).n, 0);
   // The voice reads nothing of a Pro slide to a learner.
   assert.equal((await post('/api/tts', cookie, { ctx: 'course', course: 'number-quest', step: 'pro-0.1', i: 0 })).status, 404);
   // Placement: no Pro start, no Pro override, no Pro test-out; the placement API names no Pro street.
@@ -356,7 +356,7 @@ test('the platform admin previews a sensible Pro street: the welcome and the bui
   const s = C.getStep(course, 'pro-0.1');
   const chk = await post('/api/courses/number-quest/pro-0.1/check', cookie, { answers: Object.fromEntries(s.check.map(id => [id, C.item(id).answer])) });
   assert.equal(chk.status, 200); assert.equal(chk.json.passed, true); assert.equal(chk.json.score, 3);
-  assert.deepEqual(await qa.get('SELECT step, band FROM course_progress WHERE user_id=? AND course=? AND step=?', admin.id, 'number-quest', 'pro-0.1'), { step: 'pro-0.1', band: 'pro' });
+  assert.deepEqual(await q.get('SELECT step, band FROM course_progress WHERE user_id=? AND course=? AND step=?', admin.id, 'number-quest', 'pro-0.1'), { step: 'pro-0.1', band: 'pro' });
   // The teacher page, for the admin: the Pro welcome among the units, and the planned units in their own section.
   const teach = await get('/teachers/number-quest', cookie);
   assert.equal(teach.status, 200);
@@ -486,7 +486,7 @@ test('Pro open (as it ships): the walk follows the seven profiles, and a learner
 test('existing learners are never moved: not by Pro being declared, and not by Pro opening', async () => {
   // Three learners as they are today: a strong one on the Vault door with every rung at 8.0, one mid-street, one in the gardens.
   const strong = await newKid(), mid = await newKid(), small = await newKid();
-  await qa.run('INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)', strong.id, 'number-quest', 8, 1700000000000, JSON.stringify(all(8)), 'explorer-7.4', 'sorting-game', 1700000000000);
+  await q.run('INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)', strong.id, 'number-quest', 8, 1700000000000, JSON.stringify(all(8)), 'explorer-7.4', 'sorting-game', 1700000000000);
   await C.setBand(strong, course, 'explorer'); await finish(strong, 'explorer-0.1'); await finish(strong, 'explorer-7.4'); await NQ.completeLap(strong, course, 'explorer', 7, 1);
   await P.overrideStartNode(mid, 'explorer-3.1'); await C.setBand(mid, course, 'explorer'); await finish(mid, 'explorer-3.1');
   await P.placeAtBeginning(small, 1); await C.setBand(small, course, 'launchpad'); await finish(small, 'launchpad-0.1');
@@ -517,7 +517,7 @@ test('existing learners are never moved: not by Pro being declared, and not by P
   // 3. And were it ever closed again (the hook): the learner who chose Pro reads as having no band; their rows are still there.
   T.setTierStatus('pro', 'building');
   assert.equal(await C.getBand(strong, course), null);
-  assert.equal((await qa.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', strong.id, 'number-quest')).band, 'pro', 'nothing is deleted');
+  assert.equal((await q.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', strong.id, 'number-quest')).band, 'pro', 'nothing is deleted');
   assert.equal((await P.getPlacement(strong)).startNode, 'explorer-7.4');
 });
 

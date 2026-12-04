@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -36,7 +36,7 @@ test.after(() => server.close());
 /** A session cookie (and its id); device: opened by the class's sign-in on a shared device. */
 async function session(id, device = null) {
   let c = ''; const sid = await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id);
-  if (device) await qa.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
+  if (device) await q.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
   return { cookie: c, sid };
 }
 async function call(p, { body, cookie = '' } = {}) {
@@ -63,8 +63,8 @@ config.homeroom = true; config.homeroomUsers = [rivera, other].map(u => u.userna
 async function made(owner, { title = 'G', slug = null } = {}) {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn' WHERE id=?`, v.id, g.id);
-  if (slug) await qa.run('UPDATE games SET slug=? WHERE id=?', slug, g.id);
+  await q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn' WHERE id=?`, v.id, g.id);
+  if (slug) await q.run('UPDATE games SET slug=? WHERE id=?', slug, g.id);
   return await games.getGame(g.id);
 }
 const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
@@ -124,7 +124,7 @@ test('1: the Hub handout path still works (success, shown on the desk and the le
   const g = await as(rivera)(`/api/homeroom/${cls.id}/handouts`, { body: { gameId: tiles.id, to: { kind: 'desk', id: ben.id } } });
   assert.equal(g.status, 200, g.text);
   const clId = g.json.handouts.find(h => h.title === 'Tile Town' && !h.cls).id;
-  assert.ok(await qa.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', clId));
+  assert.ok(await q.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', clId));
   await doneAll(ben, clId);
   const r = await fb(rivera, clId, { studentId: ben.id, comment: 'Great tiles', sticker: 'rocket' });
   assert.equal(r.status, 200, r.text);
@@ -165,10 +165,10 @@ test('3: a shared-device desk reloaded after End class goes back to /hr; other s
   const hr = await call('/hr?ended=1');
   assert.equal(hr.status, 200); assert.match(hr.text, /hs-ended/); assert.doesNotMatch(hr.text, /notice warn pagenote/);
   // the desk's poll keeps its own answer (the desk page itself goes to /hr on it)
-  const dev2 = await session(ava.id, cls.id); await qa.run('UPDATE sessions SET expires_at=? WHERE id=?', Date.now() - 1, dev2.sid);
+  const dev2 = await session(ava.id, cls.id); await q.run('UPDATE sessions SET expires_at=? WHERE id=?', Date.now() - 1, dev2.sid);
   assert.equal((await call(`/api/desk/${cls.id}/state`, { cookie: dev2.cookie })).status !== 302, true);
   // an ordinary sign-in that ended, or a shared device of another class: the site's 404 as before
-  await qa.run('UPDATE sessions SET expires_at=? WHERE id IN (?,?)', Date.now() - 1, plain.sid, elsewhere.sid);
+  await q.run('UPDATE sessions SET expires_at=? WHERE id IN (?,?)', Date.now() - 1, plain.sid, elsewhere.sid);
   assert.equal((await call(`/class/${cls.id}/desk`, { cookie: plain.cookie })).status, 404);
   assert.equal((await call(`/class/${cls.id}/desk`, { cookie: elsewhere.cookie })).status, 404);
   assert.equal((await call(`/class/${cls.id}/desk`)).status, 404, 'signed out from the start');

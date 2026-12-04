@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const G = await import('../../server/services/games.js');
 const SC = await import('../../server/services/schools.js');
@@ -47,7 +47,7 @@ assert.ok((await SC.addToClass(teacher, klass.id, pupil.id)).ok);
 const kid = await auth.createUser({ username: 'FocusKid', password: 'rainbow-77' });
 
 test('the list: every hidden slug is a seed game, none of the kept ones is hidden, and the flag decides', async () => {
-  const seeds = (await qa.all("SELECT slug FROM games WHERE source='seed'")).map(r => r.slug);
+  const seeds = (await q.all("SELECT slug FROM games WHERE source='seed'")).map(r => r.slug);
   for (const s of FOCUS.HIDDEN_GAMES) assert.ok(seeds.includes(s), `${s} is a seed game`);
   for (const s of KEPT) assert.ok(!FOCUS.HIDDEN_GAMES.includes(s), `${s} is kept`);
   assert.equal(FOCUS.slugHidden('sum-racer'), true);
@@ -116,7 +116,7 @@ test('a hidden game’s page and play page say it is not available, with the way
 test('a game built with the Builder is never hidden, whatever it is called', async () => {
   const g = await G.createGame(kid.id, { title: 'Sum Racer Remix', category: 'arcade' });
   const v = await G.addVersion(g.id, '<!doctype html><title>x</title><p>hi</p>', { safetyStatus: 'passed' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
   const row = await G.getGame(g.id);
   assert.equal(FOCUS.gameHidden(row), false);
   assert.equal((await get(`/g/${row.slug}`)).status, 200);
@@ -142,7 +142,7 @@ test('a class with a hidden game assigned keeps playing it; anyone else does not
   // Still off every list for the class too.
   assert.deepEqual(hiddenIn((await get('/learn', pupil)).text), []);
   // Taken off the class: gone for them as well.
-  await qa.run('UPDATE class_lessons SET removed_at=? WHERE id=?', Date.now(), r.classLesson.id);
+  await q.run('UPDATE class_lessons SET removed_at=? WHERE id=?', Date.now(), r.classLesson.id);
   assert.equal((await get('/play/sum-racer', pupil)).status, 404);
 });
 
@@ -157,7 +157,7 @@ test('courses answer the normal 404 for new visitors; a class with a course less
   // A class with a course lesson assigned (lessons.kind='course', as CS Quest's lessons are).
   const crossword = await G.getGameBySlug('crossword');
   const r = await F.assignGame(teacher, klass.id, crossword.id, {});
-  await qa.run("UPDATE lessons SET kind='course' WHERE id=?", r.classLesson.lesson_id);
+  await q.run("UPDATE lessons SET kind='course' WHERE id=?", r.classLesson.lesson_id);
   assert.equal(await FOCUS.hasCourseLesson(await auth.getUser(pupil.id)), true);
   assert.notEqual((await get('/courses/cs-quest', pupil)).status, 404);
   assert.notEqual((await get('/teachers/cs-quest', teacher)).status, 404);
@@ -166,7 +166,7 @@ test('courses answer the normal 404 for new visitors; a class with a course less
   // Its lesson page and the gradebook still open.
   assert.equal((await get(`/class/${klass.id}/lessons/${r.classLesson.id}`, pupil)).status, 200);
   assert.equal((await get(`/class/${klass.id}/progress`, teacher)).status, 200);
-  await qa.run('UPDATE class_lessons SET removed_at=? WHERE id=?', Date.now(), r.classLesson.id);
+  await q.run('UPDATE class_lessons SET removed_at=? WHERE id=?', Date.now(), r.classLesson.id);
 });
 
 test('the Builder’s start offers Classroom lesson and Classroom activity only; an Arcade link falls back', async () => {

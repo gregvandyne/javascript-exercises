@@ -14,7 +14,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { uid, qa } = await import('../../server/db.js');
+const { uid, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const B = await import('../../server/services/billing.js');
 const SC = await import('../../server/services/schools.js');
@@ -43,7 +43,7 @@ async function signIn(u) { let c = ''; await auth.startSession({ append: (k, v) 
 async function trialTeacher() {
   const s = (await SC.createSchool(boss, { name: `MSch ${++n} ${uid(4)}` })).school;
   const t = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Ms Rivera', role: 'teacher' })).user;
-  await auth.setPassword(t.id, PW); await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', t.id);
+  await auth.setPassword(t.id, PW); await q.run('UPDATE users SET billing_tester=1 WHERE id=?', t.id);
   const email = `rivera${n}@school.example`;
   const r = await fetch(`${base}/api/trial/start`, { method: 'POST', headers: { cookie: await signIn(await auth.getUser(t.id)), 'content-type': 'application/json' }, body: JSON.stringify({ email, trial: '1' }), redirect: 'manual' });
   const body = await r.text();
@@ -53,11 +53,11 @@ async function trialTeacher() {
   const sub = (await TP.teacherPlan(t.id)).subscription;
   return { teacher: await auth.getUser(t.id), email, subId: sub.stripe_subscription_id };
 }
-const templates = async id => (await qa.all("SELECT template FROM email_log WHERE user_id=? AND status='sent' ORDER BY created_at, rowid", id)).map(r => r.template);
+const templates = async id => (await q.all("SELECT template FROM email_log WHERE user_id=? AND status='sent' ORDER BY created_at, rowid", id)).map(r => r.template);
 
 test('a trial through /trial starts the sequence at the checkout email; a card added during the trial stops it with the thank-you', async () => {
   const x = await trialTeacher();
-  const tr = await qa.get('SELECT * FROM trial_emails WHERE user_id=?', x.teacher.id);
+  const tr = await q.get('SELECT * FROM trial_emails WHERE user_id=?', x.teacher.id);
   assert.ok(tr, 'the sequence started'); assert.equal(tr.state, 'trialing');
   assert.ok(Math.abs(tr.trial_end - (Date.now() + 14 * DAY)) < 60e3);
   assert.deepEqual(await E.addressOf(x.teacher.id), { email: x.email, source: 'checkout' });
@@ -69,8 +69,8 @@ test('a trial through /trial starts the sequence at the checkout email; a card a
   const cus = fake.st.customers.get(fake.st.subscriptions.get(x.subId).customer);
   cus.invoice_settings = { ...cus.invoice_settings, default_payment_method: 'pm_card_visa' };
   assert.equal((await fake.emit('customer.subscription.trial_will_end', x.subId)).status, 200);
-  assert.equal((await qa.get('SELECT state FROM trial_emails WHERE user_id=?', x.teacher.id)).state, 'converted');
-  assert.equal((await qa.get("SELECT status FROM trial_nudges WHERE user_id=? AND step='ending'", x.teacher.id)).status, 'canceled');
+  assert.equal((await q.get('SELECT state FROM trial_emails WHERE user_id=?', x.teacher.id)).state, 'converted');
+  assert.equal((await q.get("SELECT status FROM trial_nudges WHERE user_id=? AND step='ending'", x.teacher.id)).status, 'canceled');
   await N.runDue(Date.now() + 2000);
   // The trial then turns active: no second thank-you.
   assert.equal((await fake.endTrial(x.subId, { card: true })).status, 200);

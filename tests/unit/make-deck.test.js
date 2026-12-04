@@ -12,7 +12,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const DF = await import('../../server/services/deck-format.js');
@@ -69,7 +69,7 @@ const other = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterN
 await S.createClass(boss, oak.id, { name: '5F', grade: '5', teacherId: teacher.id });
 const tc = await cookieFor(teacher.id);
 config.manipulativesUsers = [...(config.manipulativesUsers || []), teacher.username.toLowerCase()];   // the chat (a tester)
-const decksOf = async u => await qa.all('SELECT id, title, source FROM teacher_decks WHERE owner_id=? ORDER BY created_at', u.id);
+const decksOf = async u => await q.all('SELECT id, title, source FROM teacher_decks WHERE owner_id=? ORDER BY created_at', u.id);
 
 /** The chat's AI: calls makeDeck with each input in turn (one per model turn), then says reply. */
 function chatAi(inputs, reply = 'Here are your slides.') {

@@ -19,7 +19,7 @@
 //     no daily cap. docs/decisions.md "Mistake Hunt: free AI cap, hints, assign choice".
 import crypto from 'node:crypto';
 import { config } from '../config.js';
-import { audit, now, today, qa } from '../db.js';
+import { audit, now, today, q } from '../db.js';
 import { isGrownup } from '../auth.js';
 import * as S from './schools.js';
 import * as aiBudget from './ai-budget.js';
@@ -54,13 +54,13 @@ export async function aiAccess(u) {
 /** The free cap's bookkeeping: a free teacher's count lives in proof_ai_days, one row a UTC calendar day (the count
  *  starts again at midnight UTC), so a restart never forgets it. Drafted passages' hashes are kept FREE.draftDays. */
 export const FREE = { keepDays: 8, draftDays: 7 };
-const usedToday = async u => ((await qa.get('SELECT n FROM proof_ai_days WHERE user_id=? AND day=?', u.id, today())) || {}).n || 0;
+const usedToday = async u => ((await q.get('SELECT n FROM proof_ai_days WHERE user_id=? AND day=?', u.id, today())) || {}).n || 0;
 let pruned = 0;
 /** Drop old day rows and drafted-passage hashes, at most once a minute (cheap: both by an index). */
 async function prune() {
   const t = now(); if (t - pruned < 60e3) return; pruned = t;
-  await qa.run('DELETE FROM proof_ai_days WHERE day<?', today(t - FREE.keepDays * 864e5));
-  await qa.run('DELETE FROM proof_ai_drafts WHERE created_at<?', t - FREE.draftDays * 864e5);
+  await q.run('DELETE FROM proof_ai_days WHERE day<?', today(t - FREE.keepDays * 864e5));
+  await q.run('DELETE FROM proof_ai_drafts WHERE created_at<?', t - FREE.draftDays * 864e5);
 }
 export const _resetPrune = () => { pruned = 0; };
 /** How many free AI requests are left today (Infinity for 'plan'). The page's "left" number comes from here too. */
@@ -82,7 +82,7 @@ export async function take(u, access) {
   if (access !== 'free') return false;
   await prune();
   const max = config.proofAiFreePerDay; if (max <= 0) return false;
-  return (await qa.run(`INSERT INTO proof_ai_days(user_id, day, n) VALUES (?,?,1)
+  return (await q.run(`INSERT INTO proof_ai_days(user_id, day, n) VALUES (?,?,1)
     ON CONFLICT(user_id, day) DO UPDATE SET n=n+1 WHERE n<?`, u.id, today(), max)).changes === 1;
 }
 /** A passage's fingerprint (the text itself is never stored). */
@@ -90,10 +90,10 @@ export const passageHash = x => crypto.createHash('sha256').update(String(x)).di
 /** Remember the passages Oomba drafted for this teacher (for every teacher, so a lapsed plan keeps a week's grace). */
 async function rememberDrafts(u, texts) {
   const t = now();
-  for (const x of texts) await qa.run('INSERT INTO proof_ai_drafts(user_id, hash, created_at) VALUES (?,?,?) ON CONFLICT(user_id, hash) DO UPDATE SET created_at=excluded.created_at', u.id, passageHash(x), t);
+  for (const x of texts) await q.run('INSERT INTO proof_ai_drafts(user_id, hash, created_at) VALUES (?,?,?) ON CONFLICT(user_id, hash) DO UPDATE SET created_at=excluded.created_at', u.id, passageHash(x), t);
 }
 /** Did Oomba draft this exact passage for this teacher in the last FREE.draftDays days? */
-export const drafted = async (u, x) => !!(await qa.get('SELECT 1 FROM proof_ai_drafts WHERE user_id=? AND hash=? AND created_at>=?', u.id, passageHash(x), now() - FREE.draftDays * 864e5));
+export const drafted = async (u, x) => !!(await q.get('SELECT 1 FROM proof_ai_drafts WHERE user_id=? AND hash=? AND created_at>=?', u.id, passageHash(x), now() - FREE.draftDays * 864e5));
 /** Mistake Hunt, Phase 3: Oomba's chat on a set and the class insights are Teacher plan tools (teacher-tools.js
  *  toolAccess's people: plan holders, testers, the platform admin): 'yes'; a teacher without the plan while paid plans
  *  are on: 'plan' (a calm "part of the Teacher plan" note with the trial); anyone else: null. */

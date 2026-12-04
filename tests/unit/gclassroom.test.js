@@ -25,8 +25,7 @@ const { config, parseTokenKey, parseClassroomScopes } = await import('../../serv
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const {
-  q,
-  qa
+  q
 } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
@@ -93,7 +92,7 @@ async function connect(cookie, classId, { email = `t${crypto.createHash('sha256'
   return get(cb.pathname + cb.search, `${cookie}; ${flow}`);
 }
 const course = (students = [], extra = {}) => room.addCourse({ name: `Course ${++n}`, students, ...extra });
-const syncs = async (classId, kind) => await qa.all('SELECT * FROM gc_syncs WHERE class_id=? AND kind=? ORDER BY created_at', classId, kind);
+const syncs = async (classId, kind) => await q.all('SELECT * FROM gc_syncs WHERE class_id=? AND kind=? ORDER BY created_at', classId, kind);
 
 test('config: the token key must be 32 bytes; the feature is off without GOOGLE_CLASSROOM=1 or Sign in with Google', async () => {
   assert.equal(parseTokenKey('').key, null);
@@ -161,7 +160,7 @@ test('connect: consent, an encrypted refresh token, the page says so; disconnect
   const { c, teacher, tc } = await school();
   const r = await connect(tc, c.id, { email: 'teach@dwes.test', write: false });
   assert.equal(loc(r), `/class/${c.id}/google-classroom?gc=connected#gc-connect`);
-  const row = await qa.get('SELECT * FROM gc_connections WHERE user_id=?', teacher.id);
+  const row = await q.get('SELECT * FROM gc_connections WHERE user_id=?', teacher.id);
   assert.equal(row.email, 'teach@dwes.test'); assert.equal(row.status, 'ok');
   assert.doesNotMatch(row.token_enc, /fake-rt/, 'never stored in the clear');
   const rt = GC.unseal(teacher.id, row.token_enc); assert.ok(fake.refreshTokens.has(rt));
@@ -176,7 +175,7 @@ test('connect: consent, an encrypted refresh token, the page says so; disconnect
   assert.equal(d.status, 200);
   assert.equal(fake.stats.revoke, before + 1); assert.ok(!fake.refreshTokens.has(rt), 'revoked at Google');
   assert.equal(await GC.connectionOf(teacher.id), null);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE actor_id=? AND action='gclassroom.disconnect'", teacher.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE actor_id=? AND action='gclassroom.disconnect'", teacher.id));
 });
 
 test('connect refuses: no GOOGLE_TOKEN_KEY, a scope left unticked, no refresh token, a cancel on Google\'s screen', async () => {
@@ -216,7 +215,7 @@ test('link: only a course the teacher teaches; courses come page by page', async
 
 test('unlink then link another Classroom class: posts to the old one stop counting, the lesson can be posted again, grades go to the new one', async () => {
   const { c, cl, steps, kid, tc } = await school();
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '220000000000000000001', kid.id, 'kid2@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '220000000000000000001', kid.id, 'kid2@dwes.test', 'dwes.test', Date.now());
   const first = course([{ userId: '220000000000000000001', fullName: 'Kid Here' }], { name: 'Class 4B (old)' });
   const second = course([{ userId: '220000000000000000001', fullName: 'Kid Here' }], { name: 'Science club' });
   await connect(tc, c.id);
@@ -260,7 +259,7 @@ test('deleting a class or a lesson takes its Classroom link, posts and log with 
   await post(`/api/class-lessons/${cl.id}/google-classroom/post`, {}, tc);
   assert.ok(await GC.postOf(cl.id));
   assert.ok((await L.deleteLesson(teacher, lesson.id)).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM gc_posts WHERE class_lesson_id=?', cl.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM gc_posts WHERE class_lesson_id=?', cl.id)).n, 0);
   // A class with no students ever can be deleted: a fresh one.
   const c2 = (await S.createClass({ id: teacher.id }, s.id, { name: 'Club' })).class;
   await post(`/api/classes/${c2.id}/google-classroom/link`, { courseId: id }, tc);
@@ -268,13 +267,13 @@ test('deleting a class or a lesson takes its Classroom link, posts and log with 
   const cl2 = (await L.assign(teacher, c2.id, l2.id, {})).classLesson;
   await post(`/api/class-lessons/${cl2.id}/google-classroom/post`, {}, tc);
   assert.ok((await S.deleteClass(teacher, c2.id)).ok);
-  for (const t of ['gc_links', 'gc_posts', 'gc_syncs', 'gc_pending']) assert.equal((await qa.get(`SELECT COUNT(*) n FROM ${t} WHERE class_id=?`, c2.id)).n, 0, t);
+  for (const t of ['gc_links', 'gc_posts', 'gc_syncs', 'gc_pending']) assert.equal((await q.get(`SELECT COUNT(*) n FROM ${t} WHERE class_id=?`, c2.id)).n, 0, t);
   // Rows left by some other way of removing a class: the sweep takes them.
-  await qa.run("INSERT INTO gc_links(class_id, course_id, course_name, linked_by, linked_at) VALUES ('gone-class', '1', 'Gone', ?, ?)", teacher.id, Date.now());
-  await qa.run("INSERT INTO gc_posts(class_lesson_id, class_id, course_id, coursework_id, posted_by, posted_at) VALUES ('gone-cl', 'gone-class', '1', '2', ?, ?)", teacher.id, Date.now());
+  await q.run("INSERT INTO gc_links(class_id, course_id, course_name, linked_by, linked_at) VALUES ('gone-class', '1', 'Gone', ?, ?)", teacher.id, Date.now());
+  await q.run("INSERT INTO gc_posts(class_lesson_id, class_id, course_id, coursework_id, posted_by, posted_at) VALUES ('gone-cl', 'gone-class', '1', '2', ?, ?)", teacher.id, Date.now());
   await GC.sweepSyncs();
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM gc_links WHERE class_id='gone-class'")).n, 0);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM gc_posts WHERE class_lesson_id='gone-cl'")).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM gc_links WHERE class_id='gone-class'")).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM gc_posts WHERE class_lesson_id='gone-cl'")).n, 0);
 });
 
 /** Sign in with Google as this account (fake Google) -> the callback reply. */
@@ -291,21 +290,21 @@ test('roster import: matched by Google account; new ones wait and get a school a
   const { c, s, admin, tc } = x;
   // Already signed in with Google once (a school account of this school, not in the class yet).
   const known = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Dee Known' })).user;
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '200000000000000000001', known.id, 'dee@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '200000000000000000001', known.id, 'dee@dwes.test', 'dwes.test', Date.now());
   // An own account outside the school; the other teacher (staff).
   const own = await createUser({ username: uname('Own'), password: 'own-pass-12345' });
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '200000000000000000002', own.id, 'own@gmail.test', '', Date.now());
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '200000000000000000003', x.other.id, 'oth@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '200000000000000000002', own.id, 'own@gmail.test', '', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '200000000000000000003', x.other.id, 'oth@dwes.test', 'dwes.test', Date.now());
   const id = course([{ userId: '200000000000000000001', fullName: 'Dee Known' }, { userId: '200000000000000000002', fullName: 'Owen Own' },
     { userId: '200000000000000000003', fullName: 'Mx Other' }, { userId: '200000000000000000004', fullName: 'Eve Newcomer' }, { userId: '200000000000000000004', fullName: 'Eve Newcomer' },
     { userId: '200000000000000000005', fullName: 'Pat Personal' }]);
   await connect(tc, c.id);
   await post(`/api/classes/${c.id}/google-classroom/link`, { courseId: id }, tc);
-  const users = (await qa.get('SELECT COUNT(*) n FROM users')).n;
+  const users = (await q.get('SELECT COUNT(*) n FROM users')).n;
   const r = await post(`/api/classes/${c.id}/google-classroom/roster`, {}, tc);
   assert.equal(r.status, 200);
   assert.match((await r.json()).toast, /^1 student added · 2 will join when they first sign in with Google on your school's domain · 1 uses their own account.*· 1 is staff here$/);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, users, 'no account is made before the student signs in (their domain is unknown)');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users')).n, users, 'no account is made before the student signs in (their domain is unknown)');
   assert.equal(await G.identityBySub('200000000000000000004'), null, 'their Google id stays free');
   assert.equal(await GC.pendingCount(c.id), 2);
   assert.ok(await S.classMember(c.id, known.id));
@@ -321,7 +320,7 @@ test('roster import: matched by Google account; new ones wait and get a school a
   const pat = await googleSignIn('pat@gmail.test', '200000000000000000005', '');
   assert.equal(cookieOf(pat, 'brb_session'), '', `not signed in: ${loc(pat)}`);
   assert.equal(await G.identityBySub('200000000000000000005'), null);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, users);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users')).n, users);
   // Eve signs in with Google on the school's domain: her school account is made then, and she lands in the class.
   const done = await googleSignIn('eve@dwes.test', '200000000000000000004');
   assert.ok(cookieOf(done, 'brb_session'), `signed in: ${loc(done)}`);
@@ -350,7 +349,7 @@ test('a waiting student who signs in after 30 days, or whose school is on anothe
   const id = course([{ userId: '210000000000000000001', fullName: 'Old Wait' }, { userId: '210000000000000000002', fullName: 'Wrong Dom' }]);
   await connect(tc, c.id); await post(`/api/classes/${c.id}/google-classroom/link`, { courseId: id }, tc);
   await post(`/api/classes/${c.id}/google-classroom/roster`, {}, tc);
-  await qa.run('UPDATE gc_pending SET created_at=? WHERE sub=?', Date.now() - 31 * DAY, '210000000000000000001');
+  await q.run('UPDATE gc_pending SET created_at=? WHERE sub=?', Date.now() - 31 * DAY, '210000000000000000001');
   await GC.sweepSyncs();
   assert.equal(await GC.pendingCount(c.id), 1);
   const old = await googleSignIn('old@dwes.test', '210000000000000000001');
@@ -390,7 +389,7 @@ test('post a lesson: coursework with the title, a link back and the due date, ne
   const l2 = (await L.createLesson(teacher, s.id, { title: 'Decimals' })).lesson;
   const pub = await games.createGame(teacher.id, { title: 'Decimal Dash' });
   const ver = await games.addVersion(pub.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: teacher.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", ver.id, pub.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", ver.id, pub.id);
   const tab = await (await get(`/teach/assign?id=${pub.id}&class=${c.id}`, tc)).text();
   assert.match(tab, /name="gcPost" value="1">/, 'the box is there, unticked');
   const g = await (await post('/api/teach/assign-game', { gameId: pub.id, classId: c.id, gcPost: '1' }, tc)).json();
@@ -420,10 +419,10 @@ test('post a lesson: coursework with the title, a link back and the due date, ne
 test('send grades: each matched student\'s score as a draft or assigned grade; not started and unmatched are counted', async () => {
   const x = await school();
   const { c, s, admin, cl, steps, tc, kid } = x;
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000001', kid.id, 'kid@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000001', kid.id, 'kid@dwes.test', 'dwes.test', Date.now());
   const idle = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Ida Idle' })).user;
   await S.addToClass({ id: admin.id }, c.id, idle.id, 'student');
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000002', idle.id, 'ida@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000002', idle.id, 'ida@dwes.test', 'dwes.test', Date.now());
   const id = course([{ userId: '400000000000000000001', fullName: 'Kid Here' }, { userId: '400000000000000000002', fullName: 'Ida Idle' }, { userId: '400000000000000000009', fullName: 'Not Here' }]);
   await connect(tc, c.id); await post(`/api/classes/${c.id}/google-classroom/link`, { courseId: id }, tc);
   assert.equal((await post(`/api/class-lessons/${cl.id}/google-classroom/grades`, { mode: 'draft' }, tc)).status, 400, 'post it first');
@@ -482,8 +481,8 @@ test('rate limits: 20 roster imports an hour per class; the sync log is audited 
   for (let i = 0; i < 20; i++) assert.equal((await post(`/api/classes/${c.id}/google-classroom/roster`, {}, tc)).status, 200);
   const r = await post(`/api/classes/${c.id}/google-classroom/roster`, {}, tc);
   assert.equal(r.status, 429); assert.match((await r.json()).error, /Too many syncs/);
-  assert.ok((await qa.get("SELECT COUNT(*) n FROM audit_log WHERE actor_id=? AND action='gclassroom.roster'", teacher.id)).n >= 20);
-  await qa.run('UPDATE gc_syncs SET created_at=? WHERE class_id=?', Date.now() - 181 * DAY, c.id);
+  assert.ok((await q.get("SELECT COUNT(*) n FROM audit_log WHERE actor_id=? AND action='gclassroom.roster'", teacher.id)).n >= 20);
+  await q.run('UPDATE gc_syncs SET created_at=? WHERE class_id=?', Date.now() - 181 * DAY, c.id);
   assert.ok((await GC.sweepSyncs()) >= 20);
   assert.equal((await GC.recentSyncs(c.id)).length, 0);
 });
@@ -529,7 +528,7 @@ async function linked(students = [], { write = true, dropScope, ...o } = {}) {
 
 test('read-only connect works: link and import, and every write control is a note with "Allow Oomba Academy to post to Classroom"', async () => {
   const { c, s, teacher, cl, tc, kid, id } = await linked([{ userId: '600000000000000000001', fullName: 'Kid Here' }], { write: false });
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '600000000000000000001', kid.id, 'kid6@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '600000000000000000001', kid.id, 'kid6@dwes.test', 'dwes.test', Date.now());
   assert.deepEqual((await GC.grantedScopes(teacher.id)).sort(), [...REQUIRED_SCOPES].sort(), 'only the read scopes are stored');
   assert.equal(await GC.connectionState(teacher.id), 'ok');
   assert.equal((await post(`/api/classes/${c.id}/google-classroom/roster`, {}, tc)).status, 200);
@@ -573,7 +572,7 @@ test('the upgrade: "Allow" asks for the optional scopes; unticked ones stay off;
   assert.match(pg, /To post announcements, allow Oomba Academy/, 'announcements are still a note with the button');
   assert.match(pg, /Some of these are off/);
   // Google narrows what the token may do (the teacher took a scope back at Google): the next refresh says so.
-  const row = await qa.get('SELECT token_enc FROM gc_connections WHERE user_id=?', teacher.id);
+  const row = await q.get('SELECT token_enc FROM gc_connections WHERE user_id=?', teacher.id);
   const rt = fake.refreshTokens.get(GC.unseal(teacher.id, row.token_enc));
   rt.scope = rt.scope.split(' ').filter(x => x !== OPTIONAL_SCOPES.coursework).join(' ');
   GC._forget();
@@ -663,14 +662,14 @@ test('read: Connect asks for the two read scopes only and Allow is the second st
 test('automatic grades: only changed grades go, every 30 minutes, within the rate limit; a revoked token pauses them and the page says "Reconnect Classroom"', async () => {
   const x = await linked([{ userId: '610000000000000000001', fullName: 'Kid Here' }, { userId: '610000000000000000002', fullName: 'Bea Busy' }, { userId: '610000000000000000003', fullName: 'Ned Notours' }]);
   const { c, s, admin, cl, steps, tc, kid, teacher } = x;
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '610000000000000000001', kid.id, 'kid61@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '610000000000000000001', kid.id, 'kid61@dwes.test', 'dwes.test', Date.now());
   const bea = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Bea Busy' })).user;
   await S.addToClass({ id: admin.id }, c.id, bea.id, 'student');
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '610000000000000000002', bea.id, 'bea@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '610000000000000000002', bea.id, 'bea@dwes.test', 'dwes.test', Date.now());
   // In the Oomba class and signed in with Google, but not on the teacher's Classroom roster: never sent.
   const out = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Olly Outside' })).user;
   await S.addToClass({ id: admin.id }, c.id, out.id, 'student');
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '610000000000000000099', out.id, 'olly@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '610000000000000000099', out.id, 'olly@dwes.test', 'dwes.test', Date.now());
   assert.equal((await post(`/api/class-lessons/${cl.id}/google-classroom/post`, {}, tc)).status, 200);
   // Off by default: nothing happens.
   assert.equal((await GC.linkOf(c.id)).auto_grades, '');
@@ -712,18 +711,18 @@ test('automatic grades: only changed grades go, every 30 minutes, within the rat
   await GC.autoGrades();
   assert.equal(subOf('610000000000000000001').assignedGrade, 100); assert.equal(subOf('610000000000000000002').assignedGrade, 100);
   // The teacher's 60 syncs an hour are shared: none left, nothing goes and no back-off.
-  await qa.run('DELETE FROM gc_grades WHERE class_lesson_id=?', cl.id); await qa.run('UPDATE gc_posts SET auto_at=NULL WHERE class_lesson_id=?', cl.id);
+  await q.run('DELETE FROM gc_grades WHERE class_lesson_id=?', cl.id); await q.run('UPDATE gc_posts SET auto_at=NULL WHERE class_lesson_id=?', cl.id);
   for (let i = 0; i < 60; i++) RL.allow(`gc-sync:${teacher.id}`, 60, 3600e3);
   n0 = room.calls.length;
   await GC.autoGrades();
   assert.equal(room.calls.length, n0); assert.equal((await GC.linkOf(c.id)).auto_fails, 0);
   RL._reset();
   // A lesson due more than 30 days ago gets no more automatic grades.
-  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.now() - 32 * DAY, cl.id);
+  await q.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.now() - 32 * DAY, cl.id);
   n0 = room.calls.length;
   await GC.autoGrades();
   assert.equal(room.calls.length, n0, '30 days after the due date: stopped');
-  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.now() + 7 * DAY, cl.id);
+  await q.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.now() + 7 * DAY, cl.id);
   // The teacher removed the app at Google: the run stops, the connection asks to reconnect, later runs don't call Google.
   fake.refreshTokens.clear(); GC._forget();
   await GC.autoGrades();
@@ -748,7 +747,7 @@ test('automatic grades: only changed grades go, every 30 minutes, within the rat
 test('automatic grades back off after an error, and someone else saving the roster switch keeps who sends them', async () => {
   const x = await linked([{ userId: '620000000000000000001', fullName: 'Kid Here' }]);
   const { c, cl, steps, tc, kid, teacher, ac } = x;
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '620000000000000000001', kid.id, 'kid62@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '620000000000000000001', kid.id, 'kid62@dwes.test', 'dwes.test', Date.now());
   await post(`/api/class-lessons/${cl.id}/google-classroom/post`, {}, tc);
   await post(`/api/classes/${c.id}/google-classroom/auto`, { autoRoster: '1', autoGrades: '1', mode: 'draft' }, tc);
   assert.ok((await P.markDone(kid, cl.id, steps[0].id)).ok);
@@ -773,7 +772,7 @@ test('automatic grades back off after an error, and someone else saving the rost
 test('roster refresh: every 6 hours new students are added; students who left Classroom are listed, never removed on their own', async () => {
   const x = await linked([{ userId: '630000000000000000001', fullName: 'Kid Here' }]);
   const { c, s, admin, tc, kid } = x;
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '630000000000000000001', kid.id, 'kid63@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '630000000000000000001', kid.id, 'kid63@dwes.test', 'dwes.test', Date.now());
   const imports = () => room.calls.filter(z => z.method === 'GET' && /\/students$/.test(z.path)).length;
   // Not before a first import by hand.
   let n0 = imports();
@@ -787,7 +786,7 @@ test('roster refresh: every 6 hours new students are added; students who left Cl
   assert.equal(imports(), n0);
   // A new student (known to Oomba) joins the Classroom class, Kid leaves it.
   const neu = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Nia New' })).user;
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '630000000000000000002', neu.id, 'nia@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '630000000000000000002', neu.id, 'nia@dwes.test', 'dwes.test', Date.now());
   room.courses.get(x.id).students = [{ userId: '630000000000000000002', fullName: 'Nia New' }];
   const r = await GC.autoRoster(Date.now() + 6 * 3600e3 + 60e3);
   assert.equal(r.imported, 1);
@@ -843,7 +842,7 @@ test('topics: made once per linked course, reused, made again when deleted in Cl
   const again = (await GC.linkOf(c.id)).topic_id;
   assert.notEqual(again, topicId); assert.equal(room.topics.get(again).name, 'Maths games');
   // A topic of that name already there (made by hand): used, not duplicated.
-  await qa.run('UPDATE gc_links SET topic_id=NULL WHERE class_id=?', c.id);
+  await q.run('UPDATE gc_links SET topic_id=NULL WHERE class_id=?', c.id);
   const cl4 = (await L.assign(teacher, c.id, (await L.createLesson(teacher, s.id, { title: 'Four' })).lesson.id, {})).classLesson;
   await post(`/api/class-lessons/${cl4.id}/google-classroom/post`, {}, tc);
   assert.equal((await GC.linkOf(c.id)).topic_id, again);
@@ -871,7 +870,7 @@ test('materials: "Share as material" posts the title, the fixed line and the lin
   // The assignment can still be posted: one of each kind.
   assert.equal((await post(`/api/class-lessons/${cl.id}/google-classroom/post`, {}, tc)).status, 200);
   assert.equal((await post(`/api/class-lessons/${cl.id}/google-classroom/post`, {}, tc)).status, 400);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM gc_posts WHERE class_lesson_id=?', cl.id)).n, 2);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM gc_posts WHERE class_lesson_id=?', cl.id)).n, 2);
   const pg = await pageOf(c, tc);
   assert.match(pg, /Shared as material/); assert.match(pg, /Open material/); assert.match(pg, /Send completion grades/);
   assert.equal((await syncs(c.id, 'material')).length, 1);
@@ -935,10 +934,10 @@ test('announcements: only the template\'s fixed words and the teacher\'s note, n
 test('automatic grades: a grade that didn\'t go through is tried again later (backing off) until it goes; grades that went are not sent again; the retries stop with the lesson\'s window', async () => {
   const x = await linked([{ userId: '640000000000000000001', fullName: 'Kid Here' }, { userId: '640000000000000000002', fullName: 'Bea Busy' }]);
   const { c, s, admin, cl, steps, tc, kid } = x;
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '640000000000000000001', kid.id, 'kid64@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '640000000000000000001', kid.id, 'kid64@dwes.test', 'dwes.test', Date.now());
   const bea = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Bea Busy' })).user;
   await S.addToClass({ id: admin.id }, c.id, bea.id, 'student');
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '640000000000000000002', bea.id, 'bea64@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '640000000000000000002', bea.id, 'bea64@dwes.test', 'dwes.test', Date.now());
   await post(`/api/class-lessons/${cl.id}/google-classroom/post`, {}, tc);
   await post(`/api/classes/${c.id}/google-classroom/auto`, { autoRoster: '1', autoGrades: '1', mode: 'draft' }, tc);
   assert.ok((await P.markDone(kid, cl.id, steps[0].id)).ok); assert.ok((await P.markDone(bea, cl.id, steps[0].id)).ok);
@@ -981,23 +980,23 @@ test('automatic grades: a grade that didn\'t go through is tried again later (ba
   assert.equal(room.calls.length, n0, 'nothing left to send: Google is not asked');
 
   // The retries stop with the lesson's automatic grades: 30 days after its due day...
-  await qa.run('UPDATE gc_posts SET auto_at=NULL WHERE class_lesson_id=?', cl.id);
+  await q.run('UPDATE gc_posts SET auto_at=NULL WHERE class_lesson_id=?', cl.id);
   assert.ok((await P.markDone(kid, cl.id, steps[1].id)).ok);
   room.failNext(500, { match: /PATCH/ });
   const t2 = t + 40 * 3600e3;
   await GC.autoGrades(t2);
   assert.ok((await GC.postOf(cl.id)).retry_at, 'Kid\'s 100 is waiting for a retry');
-  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', t2 - 32 * DAY, cl.id);
+  await q.run('UPDATE class_lessons SET due_at=? WHERE id=?', t2 - 32 * DAY, cl.id);
   n0 = room.calls.length;
   await GC.autoGrades(t2 + 3 * 3600e3);
   assert.equal(room.calls.length, n0, '30 days after the due date: no more retries');
   // ...or 90 days after it was posted when it has no due date.
-  await qa.run('UPDATE class_lessons SET due_at=NULL WHERE id=?', cl.id);
-  await qa.run("UPDATE gc_posts SET posted_at=? WHERE class_lesson_id=? AND kind='assignment'", t2 - 91 * DAY, cl.id);
+  await q.run('UPDATE class_lessons SET due_at=NULL WHERE id=?', cl.id);
+  await q.run("UPDATE gc_posts SET posted_at=? WHERE class_lesson_id=? AND kind='assignment'", t2 - 91 * DAY, cl.id);
   await GC.autoGrades(t2 + 3 * 3600e3);
   assert.equal(room.calls.length, n0, '90 days after posting: no more retries');
   // Inside the window the same retry still goes.
-  await qa.run("UPDATE gc_posts SET posted_at=? WHERE class_lesson_id=? AND kind='assignment'", t2, cl.id);
+  await q.run("UPDATE gc_posts SET posted_at=? WHERE class_lesson_id=? AND kind='assignment'", t2, cl.id);
   await GC.autoGrades(t2 + 3 * 3600e3);
   assert.equal(subOf('640000000000000000001').draftGrade, 100);
   assert.equal(subOf('640000000000000000002').draftGrade, 50, 'Bea unchanged');
@@ -1028,10 +1027,10 @@ test('grades for a Classroom class with more than 500 submissions: paging stops 
   roster[700] = { userId: '660000000000000000002', fullName: 'Bea Busy' };
   const x = await linked(roster);
   const { c, s, admin, cl, steps, tc, kid } = x;
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '660000000000000000001', kid.id, 'kid66@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '660000000000000000001', kid.id, 'kid66@dwes.test', 'dwes.test', Date.now());
   const bea = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Bea Busy' })).user;
   await S.addToClass({ id: admin.id }, c.id, bea.id, 'student');
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '660000000000000000002', bea.id, 'bea66@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '660000000000000000002', bea.id, 'bea66@dwes.test', 'dwes.test', Date.now());
   await post(`/api/class-lessons/${cl.id}/google-classroom/post`, {}, tc);
   const cw = room.courseWork.get((await GC.postOf(cl.id)).coursework_id);
   const subOf = sub => cw.submissions.find(z => z.userId === sub);
@@ -1131,10 +1130,10 @@ test('Algebra Builder: a teacher assigns a problem or a saved question set to a 
   if (!g) {
     g = await games.createGame(official.id, { title: 'Algebra Builder', source: 'seed', slug: 'algebra-builder' });
     const v = await games.addVersion(g.id, '<!doctype html><title>t</title><p>ab</p>', { createdBy: official.id, safetyStatus: 'pass' });
-    await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+    await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
   }
   const { c, kid, tc, kc } = await school();
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000071', kid.id, 'ab-kid@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000071', kid.id, 'ab-kid@dwes.test', 'dwes.test', Date.now());
   const id = course([{ userId: '400000000000000000071', fullName: 'Kid Here' }]);
   await connect(tc, c.id); await post(`/api/classes/${c.id}/google-classroom/link`, { courseId: id }, tc);
 
@@ -1204,10 +1203,10 @@ test('Arithmetic Lab: an activity assigned to a linked class is posted to Classr
   if (!g) {
     g = await games.createGame(official.id, { title: 'Arithmetic Lab', source: 'seed', slug: 'arithmetic-lab' });
     const v = await games.addVersion(g.id, '<!doctype html><title>t</title><p>bb</p>', { createdBy: official.id, safetyStatus: 'pass' });
-    await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+    await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
   }
   const { c, kid, tc, kc } = await school();
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000081', kid.id, 'bb-kid@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000081', kid.id, 'bb-kid@dwes.test', 'dwes.test', Date.now());
   const id = course([{ userId: '400000000000000000081', fullName: 'Kid Here' }]);
   await connect(tc, c.id); await post(`/api/classes/${c.id}/google-classroom/link`, { courseId: id }, tc);
   const set = await (await post(`/api/games/${g.id}/sets`, { items: [{ k: 'multiply', p: [[24, 13], [57, 6]], l: 'onMyOwn' }] }, tc)).json();
@@ -1230,17 +1229,17 @@ test('Arithmetic Lab: an activity assigned to a linked class is posted to Classr
 test('Homeroom handouts: Score sends the % right, Completion the completion grade, Not graded nothing; other lessons unchanged', async () => {
   const x = await school();
   const { c, s, admin, cl, steps, tc, kid, teacher } = x;
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000301', kid.id, 'k301@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000301', kid.id, 'k301@dwes.test', 'dwes.test', Date.now());
   const two = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Tia Two' })).user;
   await S.addToClass({ id: admin.id }, c.id, two.id, 'student');
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000302', two.id, 'k302@dwes.test', 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', '400000000000000000302', two.id, 'k302@dwes.test', 'dwes.test', Date.now());
   const id = course([{ userId: '400000000000000000301', fullName: 'Kid Here' }, { userId: '400000000000000000302', fullName: 'Tia Two' }]);
   await connect(tc, c.id); await post(`/api/classes/${c.id}/google-classroom/link`, { courseId: id }, tc);
   await post(`/api/class-lessons/${cl.id}/google-classroom/post`, {}, tc);
   // the lesson as a Homeroom handout graded by Score; the kid did 1 of 2 steps and has 7 of 10 points; Tia did a step, no score
-  await qa.run("INSERT INTO homeroom_handouts(class_lesson_id, class_id, in_order, grade, target, created_by, created_at) VALUES (?,?,1,'score','all',?,?)", cl.id, c.id, teacher.id, Date.now());
+  await q.run("INSERT INTO homeroom_handouts(class_lesson_id, class_id, in_order, grade, target, created_by, created_at) VALUES (?,?,1,'score','all',?,?)", cl.id, c.id, teacher.id, Date.now());
   assert.ok((await P.markDone(kid, cl.id, steps[0].id)).ok); assert.ok((await P.markDone(await getUser(two.id), cl.id, steps[0].id)).ok);
-  await qa.run("INSERT INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?)", cl.id, '', kid.id, 'rb-x', '{}', '[]', 7, 10, Date.now());
+  await q.run("INSERT INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?)", cl.id, '', kid.id, 'rb-x', '{}', '[]', 7, 10, Date.now());
   assert.equal(await GC.gradeBasis(cl.id), 'score');
   const sub = async u => room.courseWork.get((await GC.postOf(cl.id)).coursework_id).submissions.find(z => z.userId === u);
   const r = await (await post(`/api/class-lessons/${cl.id}/google-classroom/grades`, { mode: 'draft' }, tc)).json();
@@ -1250,12 +1249,12 @@ test('Homeroom handouts: Score sends the % right, Completion the completion grad
   let pg = await (await get(`/class/${c.id}/google-classroom`, tc)).text();
   assert.match(pg, /Graded by score in the Hub: sends the % right/); assert.match(pg, /Send scores/);
   // the automatic sync sends the same figure, and nothing when it hasn't changed
-  await qa.run("UPDATE gc_links SET auto_grades='draft', auto_by=? WHERE class_id=?", teacher.id, c.id);
-  await qa.run('UPDATE rubric_scores SET points=9 WHERE class_lesson_id=? AND user_id=?', cl.id, kid.id);
+  await q.run("UPDATE gc_links SET auto_grades='draft', auto_by=? WHERE class_id=?", teacher.id, c.id);
+  await q.run('UPDATE rubric_scores SET points=9 WHERE class_lesson_id=? AND user_id=?', cl.id, kid.id);
   await GC.autoGrades(Date.now());
   assert.equal((await sub('400000000000000000301')).draftGrade, 90);
   // Completion: the completion grade as for any lesson (50 % of the steps), 100 once finished
-  await qa.run("UPDATE homeroom_handouts SET grade='completion' WHERE class_lesson_id=?", cl.id);
+  await q.run("UPDATE homeroom_handouts SET grade='completion' WHERE class_lesson_id=?", cl.id);
   await post(`/api/class-lessons/${cl.id}/google-classroom/grades`, { mode: 'draft' }, tc);
   assert.equal((await sub('400000000000000000301')).draftGrade, 50); assert.equal((await sub('400000000000000000302')).draftGrade, 50);
   assert.ok((await P.markDone(kid, cl.id, steps[1].id)).ok);
@@ -1265,7 +1264,7 @@ test('Homeroom handouts: Score sends the % right, Completion the completion grad
   pg = await (await get(`/class/${c.id}/google-classroom`, tc)).text();
   assert.match(pg, /Sends a completion grade/);
   // Not graded: nothing goes, by hand (refused) or automatically (quiet)
-  await qa.run("UPDATE homeroom_handouts SET grade='none' WHERE class_lesson_id=?", cl.id);
+  await q.run("UPDATE homeroom_handouts SET grade='none' WHERE class_lesson_id=?", cl.id);
   const before = room.calls.filter(z => z.method === 'PATCH').length;
   assert.equal((await post(`/api/class-lessons/${cl.id}/google-classroom/grades`, { mode: 'draft' }, tc)).status, 400);
   await GC.autoGrades(Date.now() + 3600e3);
@@ -1273,7 +1272,7 @@ test('Homeroom handouts: Score sends the % right, Completion the completion grad
   pg = await (await get(`/class/${c.id}/google-classroom`, tc)).text();
   assert.match(pg, /Not graded in the Hub: no grade goes to Classroom/);
   // a lesson that is not a Homeroom handout: completion, exactly as before (gradeOf on its own)
-  await qa.run('DELETE FROM homeroom_handouts WHERE class_lesson_id=?', cl.id);
+  await q.run('DELETE FROM homeroom_handouts WHERE class_lesson_id=?', cl.id);
   assert.equal(await GC.gradeBasis(cl.id), 'completion');
   assert.equal(GC.gradeOf({ done: 1, total: 2, score: { pct: 90 } }), 50, 'a score never changes a lesson outside Homeroom');
   assert.equal(GC.gradeOf({ done: 0, total: 2, score: null }), null);

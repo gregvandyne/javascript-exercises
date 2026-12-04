@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ctx as live, publish, official, teacher, cls, mia, leo, cookieFor, q, RL, L, S, qa } from './_live.js';
+import { ctx as live, publish, official, teacher, cls, mia, leo, cookieFor, RL, L, S, q } from './_live.js';
 import * as A from '../../server/services/proof-ai.js';
 import * as G from '../../server/services/game-sets.js';
 import * as PS from '../../server/services/proof-steps.js';
@@ -223,7 +223,7 @@ test('hints a teacher allowed: a student on an iPhone 13 taps Hint, sees the sen
   assert.doesNotMatch(await f.textContent('#mh-hintcard'), /kind of mistake/);
   await f.locator('#mh-hint').tap();
   await f.waitForFunction(() => /kind of mistake/.test(document.getElementById('mh-hintcard').textContent));
-  const row = await qa.get('SELECT hints FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', r.classLesson.id, r.step.id, mia.id);
+  const row = await q.get('SELECT hints FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', r.classLesson.id, r.step.id, mia.id);
   assert.equal(row.hints, 2);
   assert.equal(await f.evaluate(() => JSON.stringify(window.__brbTest.mhGraded()).includes('"key"')), false, 'still no key in the frame');
   assert.deepEqual(s.errors, []);

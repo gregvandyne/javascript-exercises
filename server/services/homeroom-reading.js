@@ -24,7 +24,7 @@
 // Who: the class's own teachers hand it out (the Homeroom gate); a student reads and writes only their own routine, for a
 // handout on their own desk that is not waiting (In order). Nothing here reaches the AI: the quiz is made from the book
 // alone, before and apart from any student.
-import { now, audit, uid, qa } from '../db.js';
+import { now, audit, uid, q } from '../db.js';
 import { esc } from '../views/html.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
@@ -66,19 +66,19 @@ export const bookCard = b => (b ? { id: b.id, title: b.title, grade: b.grade, co
 // ---------------------------------------------------------------- which handouts are Reading
 /** The class's open Reading handouts: Map clId -> { stepId, storyId } (storyId '' for the student's own choice). */
 export async function readingOf(classId) {
-  return new Map((await qa.all(`SELECT h.class_lesson_id id, s.id step_id, COALESCE(s.story_id,'') story_id FROM homeroom_handouts h
+  return new Map((await q.all(`SELECT h.class_lesson_id id, s.id step_id, COALESCE(s.story_id,'') story_id FROM homeroom_handouts h
       JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL JOIN lessons l ON l.id=cl.lesson_id AND l.kind='story'
       JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind='story' WHERE h.class_id=?`, classId)).map(r => [r.id, { stepId: r.step_id, storyId: r.story_id }]));
 }
 /** Is this class lesson a Homeroom Reading handout? */
-export const isReading = async clId => !!(await qa.get(`SELECT 1 FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id JOIN lessons l ON l.id=cl.lesson_id AND l.kind='story'
+export const isReading = async clId => !!(await q.get(`SELECT 1 FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id JOIN lessons l ON l.id=cl.lesson_id AND l.kind='story'
   WHERE h.class_lesson_id=?`, String(clId || '')));
-const rowOf = async (clId, userId) => (await qa.get('SELECT * FROM homeroom_reading WHERE class_lesson_id=? AND user_id=?', clId, userId)) || null;
+const rowOf = async (clId, userId) => (await q.get('SELECT * FROM homeroom_reading WHERE class_lesson_id=? AND user_id=?', clId, userId)) || null;
 async function setRow(cl, userId, fields) {
   const t = now();
-  await qa.run('INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, created_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_lesson_id, user_id) DO NOTHING', cl.id, cl.class_id, userId, t, t);
+  await q.run('INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, created_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(class_lesson_id, user_id) DO NOTHING', cl.id, cl.class_id, userId, t, t);
   const cols = Object.keys(fields);
-  if (cols.length) await qa.run(`UPDATE homeroom_reading SET ${cols.map(k => `${k}=?`).join(', ')}, updated_at=? WHERE class_lesson_id=? AND user_id=?`, ...cols.map(k => fields[k]), t, cl.id, userId);
+  if (cols.length) await q.run(`UPDATE homeroom_reading SET ${cols.map(k => `${k}=?`).join(', ')}, updated_at=? WHERE class_lesson_id=? AND user_id=?`, ...cols.map(k => fields[k]), t, cl.id, userId);
   return await rowOf(cl.id, userId);
 }
 /** Where a student is in the routine: 'choose' (a free choice with no book yet) | 'read' | 'quiz' | 'notes' | 'done'. */
@@ -111,7 +111,7 @@ export async function infosOf(classId, rds, userId = null) {
     rds = await readingOf(classId);
 
   const out = new Map();if (!rds.size) return out;
-  const rows = new Map((await qa.all(`SELECT * FROM homeroom_reading WHERE class_id=?${userId ? ' AND user_id=?' : ''}`, classId, ...(userId ? [userId] : []))).map(r => [`${r.class_lesson_id}:${r.user_id}`, r]));
+  const rows = new Map((await q.all(`SELECT * FROM homeroom_reading WHERE class_id=?${userId ? ' AND user_id=?' : ''}`, classId, ...(userId ? [userId] : []))).map(r => [`${r.class_lesson_id}:${r.user_id}`, r]));
   const ids = userId ? [userId] : (await H.studentsOf(classId)).map(s => s.id);
   for (const [clId, rd] of rds) for (const id of ids) out.set(`${clId}:${id}`, infoOf(rd, rows.get(`${clId}:${id}`) || null));
   return out;
@@ -148,11 +148,11 @@ export async function handOutReading(
   const made = await L.createLesson(u, c.school_id, { title: name, kind: 'story' });
   if (!made.ok) return made;
   const stepId = uid(10);
-  await qa.run('INSERT INTO lesson_steps(id, lesson_id, position, kind, title, body, game_id, minutes, created_at, story_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
+  await q.run('INSERT INTO lesson_steps(id, lesson_id, position, kind, title, body, game_id, minutes, created_at, story_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
     stepId, made.lesson.id, 0, 'story', name, text, null, 0, now(), story);
   const r = await L.assign(u, c.id, made.lesson.id, { dueAt: dueAt || null, students: who.students });
   if (!r.ok) { await L.deleteLesson(u, made.lesson.id); return r; }
-  await qa.run('INSERT INTO homeroom_handouts(class_lesson_id, class_id, in_order, grade, target, created_by, created_at) VALUES (?,?,?,?,?,?,?)',
+  await q.run('INSERT INTO homeroom_handouts(class_lesson_id, class_id, in_order, grade, target, created_by, created_at) VALUES (?,?,?,?,?,?,?)',
     r.classLesson.id, c.id, order === 'in' ? 1 : 0, grade, who.target, u.id, now());
   await HO.setDue([r.classLesson.id], due);
   await audit(u.id, 'homeroom.reading', c.id, { classLesson: r.classLesson.id, book: story || null, target: who.target, students: who.all.length, order, grade });
@@ -269,8 +269,8 @@ export async function saveNotes(u, c, clId, notes = {}, labels = {}) {
   const pg = await NB.handoutPage(u, c, x.cl.id, [{ id: x.cl.id, title: x.book.title }]);
   if (!pg.ok) return pg;
   // a free choice's page may have been made earlier under the handout's name ("Read a book"): it is the book's now
-  await qa.run('UPDATE notebook_pages SET title=? WHERE id=? AND user_id=?', x.book.title.slice(0, NB.LIMITS.title), pg.page, u.id);
-  const old = ((await qa.get('SELECT body FROM notebook_pages WHERE id=?', pg.page)) || {}).body || '';
+  await q.run('UPDATE notebook_pages SET title=? WHERE id=? AND user_id=?', x.book.title.slice(0, NB.LIMITS.title), pg.page, u.id);
+  const old = ((await q.get('SELECT body FROM notebook_pages WHERE id=?', pg.page)) || {}).body || '';
   const saved = await NB.savePage(u, pg.page, `${old ? `${old}<p><br></p>` : ''}${notesHtml(clean, labels)}`);
   if (!saved.ok) return saved;
   await setRow(x.cl, u.id, { notes_at: now(), page_id: pg.page });
@@ -295,8 +295,8 @@ async function saveK2Notes(u, c, x, k2, labels) {
   if (!(await NB.canUse(u))) return fail('noNotebook');
   const pg = await NB.handoutPage(u, c, x.cl.id, [{ id: x.cl.id, title: x.book.title }]);
   if (!pg.ok) return pg;
-  await qa.run('UPDATE notebook_pages SET title=? WHERE id=? AND user_id=?', x.book.title.slice(0, NB.LIMITS.title), pg.page, u.id);
-  const old = (await qa.get('SELECT body, drawing FROM notebook_pages WHERE id=?', pg.page)) || {};
+  await q.run('UPDATE notebook_pages SET title=? WHERE id=? AND user_id=?', x.book.title.slice(0, NB.LIMITS.title), pg.page, u.id);
+  const old = (await q.get('SELECT body, drawing FROM notebook_pages WHERE id=?', pg.page)) || {};
   let had = []; try { had = JSON.parse(old.drawing || '[]') || []; } catch { had = []; }
   const L2 = k => labels[k] || k;
   const html = `<p><b>${esc(L2('k2drew'))}</b></p><p><b>${esc(L2('think'))}</b></p><p>${esc(L2(`feel.${k2.feel}`))}</p>${word ? `<p><b>${esc(L2('word'))}</b></p><p>${esc(word)}</p>` : ''}`;
@@ -333,11 +333,11 @@ L.onStoryOpen(async (u, cl) => {
 // ---------------------------------------------------------------- leaving, deleting, merging
 S.onClassLeave(async ({ classId, userId = null } = {}) => {
   if (!classId) return;
-  if (!userId) await qa.run('DELETE FROM homeroom_reading WHERE class_id=?', classId);
-  else await qa.run('DELETE FROM homeroom_reading WHERE class_id=? AND user_id=?', classId, userId);
+  if (!userId) await q.run('DELETE FROM homeroom_reading WHERE class_id=?', classId);
+  else await q.run('DELETE FROM homeroom_reading WHERE class_id=? AND user_id=?', classId, userId);
 });
 S.onAccountMerge(async ({ from, into } = {}) => {
   if (!from || !into) return;
-  await qa.run('UPDATE OR IGNORE homeroom_reading SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM homeroom_reading WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE homeroom_reading SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM homeroom_reading WHERE user_id=?', from);
 });
