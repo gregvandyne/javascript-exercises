@@ -1049,7 +1049,7 @@
    "server/services/companion-book.js": "6827cca280eefd97",
    "server/services/companion-build.js": "5f35b3376d097512",
    "server/services/companion-fluency.js": "fbc8eae7c7097e9e",
-   "server/services/companion-games.js": "641b9255f3349498",
+   "server/services/companion-games.js": "4da55dc8c7098f1d",
    "server/services/companion-help.js": "6729bae25ffd107b",
    "server/services/companion-make.js": "6e5009781da02e9c",
    "server/services/companion-settings.js": "7f7fa612b47a17e9",
