@@ -194,7 +194,7 @@ export async function send(u, sid, key, body = {}) {
   const jobId = uid(16);
   try {
     await tx(async () => {
-      const fresh = await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id);
+      const fresh = await q.getForUpdate('SELECT turns FROM oomba_chats WHERE id=?', row.id);
       const turns = parse(fresh.turns, []).filter(x => !retry || (x.id !== retry && x.for !== retry));
       turns.push(me);
       await q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(await lim(s, u), turns)), now(), row.id);
@@ -224,7 +224,7 @@ export async function addTurn(u, sid, key, { text = '', apply = null, mark = nul
   const ROLLBACK = new Error('rollback');
   try {
     await tx(async () => {
-      const turns = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+      const turns = parse((await q.getForUpdate('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
       if (mark) { const m = turns.find(x => x.id === mark.id); if (!m) { out = fail('notFound'); return; } Object.assign(m, mark.fields); }
       const a = (apply ? await apply() : {}) || {};
       if (a.code) { out = fail(a.code); throw ROLLBACK; }
@@ -248,7 +248,7 @@ export async function removeTurn(u, sid, key, turnId, only = () => true) {
   if (await liveOf(row.id)) return fail('chatBusy');
   let out = fail('notFound');
   await tx(async () => {
-    const turns = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+    const turns = parse((await q.getForUpdate('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
     const i = turns.findIndex(x => x.id === String(turnId || ''));
     if (i < 0 || !only(turns[i]) || turns[i].undo) return;
     turns.splice(i, 1);
@@ -265,7 +265,7 @@ export async function undo(u, sid, key, turnId) {
   const row = await chatRow(u, sid, key); if (!row) return fail('notFound');
   let out = fail('notFound');
   await tx(async () => {
-    const turns = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+    const turns = parse((await q.getForUpdate('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
     const t = turns.find(x => x.id === String(turnId || '') && x.change && x.undo && !x.change.undone);
     if (!t) return;
     const r = await s.undo(u, ctx, t.undo); if (!r || !r.ok) { out = fail((r && r.code) || 'notFound'); return; }
@@ -295,20 +295,24 @@ const withCorrection = (reply, fix, max) => (fix ? `${clip(reply, Math.max(0, ma
  *  job's current one. */
 async function finish(id, attempt, s, { reply = '', apply = null, failed = null }) {
   const end = async (why, a) => {
-    const r = await job(id); if (!r || r.status !== 'running' || r.attempt !== attempt) return false;
-    const chat = await q.get('SELECT * FROM oomba_chats WHERE id=?', r.chat_id); if (!chat) return false;
-    const turns = parse(chat.turns, []);
-    if (why) turns.push({ id: uid(10), role: 'oomba', text: '', failed: why, for: r.me_id, at: now() });
-    else turns.push({ id: uid(10), role: 'oomba', ...(a.from === 'app' ? { from: 'app' } : {}), text: withCorrection(reply, a.correction, s.replyMax), at: now(), ...(a.correction ? { fix: a.correction } : {}), ...(a.change ? { change: a.change } : {}), ...(a.undo ? { undo: a.undo } : {}), ...(a.note ? { note: a.note } : {}), ...(a.verify ? { verify: a.verify } : {}) });
-    await q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(await lim(s, chat.owner_id), turns)), now(), chat.id);
-    const steps = parse(r.steps, []), last = s.steps.length - 1;
-    if (steps[last] === undefined || steps[last] === null) steps[last] = Math.max(0, now() - (r.started_at || now()));
-    await q.run('UPDATE oomba_turns SET status=?, error=?, step=?, steps=?, ended_at=? WHERE id=?', why ? 'failed' : 'done', why, last, JSON.stringify(steps), now(), id);
-    return true;
+    // The answer is added to the turns read locked, in one transaction: a card changed meanwhile is never lost (race
+    // audit, docs/plans/db-async-rmw.md).
+    return await tx(async () => {
+      const r = await q.getForUpdate('SELECT * FROM oomba_turns WHERE id=?', id); if (!r || r.status !== 'running' || r.attempt !== attempt) return false;
+      const chat = await q.getForUpdate('SELECT * FROM oomba_chats WHERE id=?', r.chat_id); if (!chat) return false;
+      const turns = parse(chat.turns, []);
+      if (why) turns.push({ id: uid(10), role: 'oomba', text: '', failed: why, for: r.me_id, at: now() });
+      else turns.push({ id: uid(10), role: 'oomba', ...(a.from === 'app' ? { from: 'app' } : {}), text: withCorrection(reply, a.correction, s.replyMax), at: now(), ...(a.correction ? { fix: a.correction } : {}), ...(a.change ? { change: a.change } : {}), ...(a.undo ? { undo: a.undo } : {}), ...(a.note ? { note: a.note } : {}), ...(a.verify ? { verify: a.verify } : {}) });
+      await q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(await lim(s, chat.owner_id), turns)), now(), chat.id);
+      const steps = parse(r.steps, []), last = s.steps.length - 1;
+      if (steps[last] === undefined || steps[last] === null) steps[last] = Math.max(0, now() - (r.started_at || now()));
+      await q.run('UPDATE oomba_turns SET status=?, error=?, step=?, steps=?, ended_at=? WHERE id=?', why ? 'failed' : 'done', why, last, JSON.stringify(steps), now(), id);
+      return true;
+    });
   };
   if (!failed) {
     try { return await tx(
-      async () => { const r = await job(id); if (!r || r.status !== 'running' || r.attempt !== attempt) return false; return await end(null, (apply ? await apply() : {}) || {}); }
+      async () => { const r = await q.getForUpdate('SELECT * FROM oomba_turns WHERE id=?', id); if (!r || r.status !== 'running' || r.attempt !== attempt) return false; return await end(null, (apply ? await apply() : {}) || {}); }
     ); }
     catch (e) { log('error', 'oomba chat apply failed', { surface: s.id, turn: id, error: e.message }); failed = 'error'; }
   }

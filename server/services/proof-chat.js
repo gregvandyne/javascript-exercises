@@ -21,7 +21,7 @@
 // - Kept: the newest HISTORY_MAX turns per teacher and set (proof_chats, migration 0105); a changed set's passages only on
 //   the newest STATES_KEPT turns. Deleted with the set (game-sets remove; pruned here when the set is gone), after
 //   KEEP_DAYS untouched, and with the account (game-sets forgetUser; the users foreign key too).
-import { uid, now, audit, q } from '../db.js';
+import { uid, now, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
@@ -218,11 +218,15 @@ export async function send(u, body = {}) {
 export async function applied(u, { setId = null, turnId } = {}) {
   if ((await chatAccess(u)) !== 'yes') return fail('notAllowed');
   const row = await chatFor(u, setId); if (!row) return fail('notFound');
-  const turns = parse(row.turns, []), t = turns.find(x => x.id === String(turnId || '') && x.change);
-  if (!t) return fail('notFound');
-  t.applied = true;
-  await q.run('UPDATE proof_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
-  return ok();
+  // Marked on the turns read locked, in one transaction (race audit): an answer added meanwhile stays.
+  return await tx(async () => {
+    const fresh = await q.getForUpdate('SELECT turns FROM proof_chats WHERE id=?', row.id); if (!fresh) return fail('notFound');
+    const turns = parse(fresh.turns, []), t = turns.find(x => x.id === String(turnId || '') && x.change);
+    if (!t) return fail('notFound');
+    t.applied = true;
+    await q.run('UPDATE proof_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+    return ok();
+  });
 }
 
 // ---------------------------------------------------------------- one turn: the AI call
@@ -367,22 +371,29 @@ function run(u, chatId, turnId, ctx) {
         failed = fallbackReason(logAiFail('mistake hunt chat ai failed', { chat: chatId, tool: SLUG }, e, t0));
       }
     }
-    const row = await q.get('SELECT * FROM proof_chats WHERE id=?', chatId);
-    if (!row || row.pending_id !== turnId) return;   // the set (and its chat) went meanwhile
-    const turns = parse(row.turns, []);
-    turns.push(answer
-      ? { id: uid(10), role: 'oomba', text: answer.reply, at: now(), ...(answer.change ? { change: answer.change } : {}), ...(answer.note ? { note: answer.note } : {}), ...(answer.verify ? { verify: answer.verify } : {}) }
-      : { id: uid(10), role: 'oomba', text: '', failed, for: turnId, at: now() });
-    await q.run('UPDATE proof_chats SET turns=?, pending_id=NULL, pending_at=NULL, updated_at=? WHERE id=? AND pending_id=?', JSON.stringify(trim(turns)), now(), chatId, turnId);
+    // The answer is added to the turns read locked, in one transaction (race audit): an Apply marked meanwhile stays.
+    const added = await tx(async () => {
+      const row = await q.getForUpdate('SELECT * FROM proof_chats WHERE id=?', chatId);
+      if (!row || row.pending_id !== turnId) return false;   // the set (and its chat) went meanwhile
+      const turns = parse(row.turns, []);
+      turns.push(answer
+        ? { id: uid(10), role: 'oomba', text: answer.reply, at: now(), ...(answer.change ? { change: answer.change } : {}), ...(answer.note ? { note: answer.note } : {}), ...(answer.verify ? { verify: answer.verify } : {}) }
+        : { id: uid(10), role: 'oomba', text: '', failed, for: turnId, at: now() });
+      await q.run('UPDATE proof_chats SET turns=?, pending_id=NULL, pending_at=NULL, updated_at=? WHERE id=? AND pending_id=?', JSON.stringify(trim(turns)), now(), chatId, turnId);
+      return true;
+    });
+    if (!added) return;
     if (answer) await audit(u.id, 'proof.chat', SLUG, { changed: !!answer.change });
   })().catch(async e => {
     log('error', 'mistake hunt chat failed', { chat: chatId, error: e.message });
     try {
-      const row = await q.get('SELECT * FROM proof_chats WHERE id=?', chatId);
-      if (row && row.pending_id === turnId) {
-        const turns = parse(row.turns, []); turns.push({ id: uid(10), role: 'oomba', text: '', failed: 'error', for: turnId, at: now() });
-        await q.run('UPDATE proof_chats SET turns=?, pending_id=NULL, pending_at=NULL WHERE id=?', JSON.stringify(trim(turns)), chatId);
-      }
+      await tx(async () => {
+        const row = await q.getForUpdate('SELECT * FROM proof_chats WHERE id=?', chatId);
+        if (row && row.pending_id === turnId) {
+          const turns = parse(row.turns, []); turns.push({ id: uid(10), role: 'oomba', text: '', failed: 'error', for: turnId, at: now() });
+          await q.run('UPDATE proof_chats SET turns=?, pending_id=NULL, pending_at=NULL WHERE id=?', JSON.stringify(trim(turns)), chatId);
+        }
+      });
     } catch { /* closed */ }
   }).finally(() => { jobs.delete(chatId); });
   jobs.set(chatId, p);

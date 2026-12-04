@@ -15,7 +15,7 @@
 // Teachers (and school admins) see everything for their class, can write feedback on answers and mark them reviewed.
 // Students see only their own progress. Removing a lesson from a class keeps its progress (it comes back if the
 // lesson is assigned again); deleting a step or a lesson deletes the progress on it.
-import { now, audit, setting, q } from '../db.js';
+import { now, audit, setting, q, tx } from '../db.js';
 import { canvasVersion, activityData, canvasKit, CANVAS_LATEST } from './canvaskit.js';
 import * as S from './schools.js';
 import * as TY from './typing.js';
@@ -63,42 +63,53 @@ export async function context(u, clId, stepId) {
 /** updated_at is the student's own last action on the step ("Last active", "Sent 5 minutes ago", a class's last
  *  activity): a teacher's review or marks (byStaff) leave it alone, and a row a teacher makes for a student who has done
  *  nothing (marks for a teammate) starts at 0 = never. The teacher's time is reviewed_at. */
+// A student's row for a step is read and written under its own lock, in one transaction (race audit,
+// docs/plans/db-async-rmw.md): every writer here merges into the row it reads (plays + 1, the best score, the marks so
+// far), so a teacher's feedback, a second tab and a double tap never undo each other, and two first writes make one row.
+// The lock is per row (Postgres: an advisory lock; SQLite: the transaction itself), taken again by a nested upsert.
+const stepLock = async (clId, stepId, userId, fn) => await tx(async () => { await q.lock(`progress:${clId}:${stepId}:${userId}`); return await fn(); });
 async function upsert(clId, stepId, userId, fields, { byStaff = false } = {}) {
-  const old = await get(clId, stepId, userId); const t = byStaff ? (old ? old.updated_at : 0) : now();
-  if (!old) {
-    const row = { status: 'started', score: null, label: '', plays: 0, seconds: 0, answer: '', game_id: null, feedback: '', reviewed_at: null, reviewed_by: null, done_at: null, helped: 0, outof: null, ...fields };
-    await q.run(`INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, score, label, plays, seconds, answer, game_id, feedback, reviewed_at, reviewed_by, started_at, done_at, updated_at, helped, outof)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, clId, stepId, userId, row.status, row.score, row.label, row.plays, row.seconds, row.answer, row.game_id, row.feedback, row.reviewed_at, row.reviewed_by, now(), row.done_at, t, row.helped, row.outof);
-  } else {
-    const row = { ...old, ...fields };
-    await q.run(`UPDATE step_progress SET status=?, score=?, label=?, plays=?, seconds=?, answer=?, game_id=?, feedback=?, reviewed_at=?, reviewed_by=?, done_at=?, updated_at=?, helped=?, outof=?
-      WHERE class_lesson_id=? AND step_id=? AND user_id=?`, row.status, row.score, row.label, row.plays, row.seconds, row.answer, row.game_id, row.feedback, row.reviewed_at, row.reviewed_by, row.done_at, t, row.helped, row.outof ?? null, clId, stepId, userId);
-  }
-  return await get(clId, stepId, userId);
+  return await stepLock(clId, stepId, userId, async () => {
+    const old = await get(clId, stepId, userId); const t = byStaff ? (old ? old.updated_at : 0) : now();
+    if (!old) {
+      const row = { status: 'started', score: null, label: '', plays: 0, seconds: 0, answer: '', game_id: null, feedback: '', reviewed_at: null, reviewed_by: null, done_at: null, helped: 0, outof: null, ...fields };
+      await q.run(`INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, score, label, plays, seconds, answer, game_id, feedback, reviewed_at, reviewed_by, started_at, done_at, updated_at, helped, outof)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, clId, stepId, userId, row.status, row.score, row.label, row.plays, row.seconds, row.answer, row.game_id, row.feedback, row.reviewed_at, row.reviewed_by, now(), row.done_at, t, row.helped, row.outof);
+    } else {
+      const row = { ...old, ...fields };
+      await q.run(`UPDATE step_progress SET status=?, score=?, label=?, plays=?, seconds=?, answer=?, game_id=?, feedback=?, reviewed_at=?, reviewed_by=?, done_at=?, updated_at=?, helped=?, outof=?
+        WHERE class_lesson_id=? AND step_id=? AND user_id=?`, row.status, row.score, row.label, row.plays, row.seconds, row.answer, row.game_id, row.feedback, row.reviewed_at, row.reviewed_by, row.done_at, t, row.helped, row.outof ?? null, clId, stepId, userId);
+    }
+    return await get(clId, stepId, userId);
+  });
 }
 const done = old => ({ status: 'done', done_at: (old && old.done_at) || now() });
 
 // ---------------------------------------------------------------- student actions
 /** Mark a read / game / build step done (or not done again: undo). Questions are done by answering. */
 export async function markDone(u, clId, stepId, isDone = true) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  if (c.step.kind === 'question') return fail('answerFirst');
-  if (c.step.kind === 'story') return fail('notFound');   // done by reading to the end and answering (storyStep)
-  if (L.HANDIN_KINDS.includes(c.step.kind) || c.step.kind === L.MANIP_KIND) return fail('notFound');   // done by handing in (figuresAnswer, proofAnswer) or answering (manipAnswer)
-  if (c.step.kind === L.GRAMMAR_KIND) return fail('notFound');   // done by the course: mastery, or a passed room (courseStep)
-  if (await hostedLive(c.step)) return fail('notFound');   // the live run writes this cell
-  const old = await get(clId, stepId, u.id);
-  if (!isDone) return ok({ row: await upsert(clId, stepId, u.id, { status: 'started', done_at: null }) });
-  return ok({ row: await upsert(clId, stepId, u.id, done(old)) });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    if (c.step.kind === 'question') return fail('answerFirst');
+    if (c.step.kind === 'story') return fail('notFound');   // done by reading to the end and answering (storyStep)
+    if (L.HANDIN_KINDS.includes(c.step.kind) || c.step.kind === L.MANIP_KIND) return fail('notFound');   // done by handing in (figuresAnswer, proofAnswer) or answering (manipAnswer)
+    if (c.step.kind === L.GRAMMAR_KIND) return fail('notFound');   // done by the course: mastery, or a passed room (courseStep)
+    if (await hostedLive(c.step)) return fail('notFound');   // the live run writes this cell
+    const old = await get(clId, stepId, u.id);
+    if (!isDone) return ok({ row: await upsert(clId, stepId, u.id, { status: 'started', done_at: null }) });
+    return ok({ row: await upsert(clId, stepId, u.id, done(old)) });
+  });
 }
 /** The student's written answer to a question step. A changed answer goes back to the teacher's "to review" list. */
 export async function answer(u, clId, stepId, text) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  if (c.step.kind !== 'question') return fail('notFound');
-  const a = clipText(text, 3000); if (!a) return fail('answerEmpty');
-  const old = await get(clId, stepId, u.id);
-  if (old && old.answer === a) return ok({ row: old });
-  return ok({ row: await upsert(clId, stepId, u.id, { answer: a, ...done(old), reviewed_at: null, reviewed_by: null }) });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    if (c.step.kind !== 'question') return fail('notFound');
+    const a = clipText(text, 3000); if (!a) return fail('answerEmpty');
+    const old = await get(clId, stepId, u.id);
+    if (old && old.answer === a) return ok({ row: old });
+    return ok({ row: await upsert(clId, stepId, u.id, { answer: a, ...done(old), reviewed_at: null, reviewed_by: null }) });
+  });
 }
 /** A quiz step's questions for the student: text and choices, never the answers; and their marks so far. */
 export async function quizFor(u, clId, stepId) {
@@ -113,20 +124,22 @@ const quizItems = step => { try { const x = JSON.parse(step.items || '[]'); retu
  *  is done with score = % right (label 'quiz'), shown in the gradebook like a game step.
  *  -> { ok, right, answer, next (the next unanswered question, or -1), score } */
 export async function quizAnswer(u, clId, stepId, i, c) {
-  const x = await context(u, clId, stepId); if (!x.ok) return x;
-  if (x.step.kind !== L.QUIZ_KIND) return fail('notFound');
-  const items = quizItems(x.step);
-  if (!Number.isInteger(i) || i < 0 || i >= items.length || !Number.isInteger(c) || c < 0 || c >= items[i].choices.length) return fail('badRequest');
-  const old = await get(clId, stepId, u.id);
-  let marks = ((old && old.marks) || '').padEnd(items.length, '-').slice(0, items.length);
-  if (marks[i] !== '-') return fail('answered');
-  const right = c === items[i].answer;
-  marks = marks.slice(0, i) + (right ? '1' : '0') + marks.slice(i + 1);
-  const finished = !marks.includes('-');
-  const score = finished ? Math.round((100 * [...marks].filter(m => m === '1').length) / items.length) : null;
-  await upsert(clId, stepId, u.id, finished ? { score, label: 'quiz', ...done(old) } : {});
-  await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', marks, clId, stepId, u.id);
-  return ok({ right, answer: items[i].answer, next: marks.indexOf('-'), score });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const x = await context(u, clId, stepId); if (!x.ok) return x;
+    if (x.step.kind !== L.QUIZ_KIND) return fail('notFound');
+    const items = quizItems(x.step);
+    if (!Number.isInteger(i) || i < 0 || i >= items.length || !Number.isInteger(c) || c < 0 || c >= items[i].choices.length) return fail('badRequest');
+    const old = await get(clId, stepId, u.id);
+    let marks = ((old && old.marks) || '').padEnd(items.length, '-').slice(0, items.length);
+    if (marks[i] !== '-') return fail('answered');
+    const right = c === items[i].answer;
+    marks = marks.slice(0, i) + (right ? '1' : '0') + marks.slice(i + 1);
+    const finished = !marks.includes('-');
+    const score = finished ? Math.round((100 * [...marks].filter(m => m === '1').length) / items.length) : null;
+    await upsert(clId, stepId, u.id, finished ? { score, label: 'quiz', ...done(old) } : {});
+    await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', marks, clId, stepId, u.id);
+    return ok({ right, answer: items[i].answer, next: marks.indexOf('-'), score });
+  });
 }
 /** A figures step for the student (services/figures-steps.js viewFor): figures as SVGs, questions, units, what they
  *  typed; marks once handed in; answers and worked lines only once allowed (never before the due date is over). */
@@ -139,24 +152,26 @@ export async function figuresFor(u, clId, stepId, { lang = 'en' } = {}) {
  *  Save keeps them (started); handIn marks every question once (marks '1'/'0', score = % right, label 'figures') and the
  *  step is done. After handing in nothing changes. -> { ok, row, handedIn, score } */
 export async function figuresAnswer(u, clId, stepId, answers, { handIn = false } = {}) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  if (c.step.kind !== L.FIGURES_KIND) return fail('notFound');
-  const items = FS.itemsOf(c.step);
-  if (!items.length || !Array.isArray(answers) || answers.length > items.length) return fail('badRequest');
-  const list = items.map((_, i) => String(answers[i] == null ? '' : answers[i]).replace(/[\u0000-\u001f]/g, '').trim().slice(0, FS.ANSWER_CHARS));
-  const old = await get(clId, stepId, u.id);
-  if (FS.handedIn(old)) return fail('handedIn');
-  if (handIn && !list.some(Boolean)) return fail('answerEmpty');
-  const text = JSON.stringify(list);
-  if (!handIn) {
-    if (!old && !list.some(Boolean)) return ok({ row: null, handedIn: false, score: null });
-    return ok({ row: await upsert(clId, stepId, u.id, { answer: text }), handedIn: false, score: null });
-  }
-  const marks = FS.markAll(items, list);
-  const score = Math.round((100 * [...marks].filter(m => m === '1').length) / items.length);
-  await upsert(clId, stepId, u.id, { answer: text, score, label: 'figures', ...done(old) });
-  await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', marks, clId, stepId, u.id);
-  return ok({ row: await get(clId, stepId, u.id), handedIn: true, score });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    if (c.step.kind !== L.FIGURES_KIND) return fail('notFound');
+    const items = FS.itemsOf(c.step);
+    if (!items.length || !Array.isArray(answers) || answers.length > items.length) return fail('badRequest');
+    const list = items.map((_, i) => String(answers[i] == null ? '' : answers[i]).replace(/[\u0000-\u001f]/g, '').trim().slice(0, FS.ANSWER_CHARS));
+    const old = await get(clId, stepId, u.id);
+    if (FS.handedIn(old)) return fail('handedIn');
+    if (handIn && !list.some(Boolean)) return fail('answerEmpty');
+    const text = JSON.stringify(list);
+    if (!handIn) {
+      if (!old && !list.some(Boolean)) return ok({ row: null, handedIn: false, score: null });
+      return ok({ row: await upsert(clId, stepId, u.id, { answer: text }), handedIn: false, score: null });
+    }
+    const marks = FS.markAll(items, list);
+    const score = Math.round((100 * [...marks].filter(m => m === '1').length) / items.length);
+    await upsert(clId, stepId, u.id, { answer: text, score, label: 'figures', ...done(old) });
+    await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', marks, clId, stepId, u.id);
+    return ok({ row: await get(clId, stepId, u.id), handedIn: true, score });
+  });
 }
 /** A proofread step for the student (services/proof-steps.js viewFor): the words they see, their fixes so far, their
  *  marks once handed in, the key and why lines only once allowed. */
@@ -169,41 +184,45 @@ export async function proofFor(u, clId, stepId) {
  *  mistake once (marks '1'/'0' in reading order, score = % found, label 'proofread') and the step is done. After
  *  handing in nothing changes. -> { ok, handedIn, score, view } */
 export async function proofAnswer(u, clId, stepId, edits, { handIn = false } = {}) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  if (c.step.kind !== L.PROOF_KIND) return fail('notFound');
-  const ce = PS.cleanEdits(c.step, edits); if (!ce.ok) return ce;
-  const old = await get(clId, stepId, u.id);
-  if (PS.handedIn(old)) return fail('handedIn');
-  const text = JSON.stringify(ce.edits), any = ce.edits.some(e => e.length);
-  if (!handIn) {
-    if (!old && !any) return ok({ handedIn: false, score: null, view: PS.viewFor(c.step, c.cl, null) });
-    const row = await upsert(clId, stepId, u.id, { answer: text });
-    return ok({ handedIn: false, score: null, view: PS.viewFor(c.step, c.cl, row) });
-  }
-  const r = PS.markAll(c.step, ce.edits);
-  await upsert(clId, stepId, u.id, { answer: text, score: r.score, label: 'proofread', ...done(old) });
-  await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', r.marks, clId, stepId, u.id);
-  return ok({ handedIn: true, score: r.score, view: PS.viewFor(c.step, c.cl, await get(clId, stepId, u.id)) });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    if (c.step.kind !== L.PROOF_KIND) return fail('notFound');
+    const ce = PS.cleanEdits(c.step, edits); if (!ce.ok) return ce;
+    const old = await get(clId, stepId, u.id);
+    if (PS.handedIn(old)) return fail('handedIn');
+    const text = JSON.stringify(ce.edits), any = ce.edits.some(e => e.length);
+    if (!handIn) {
+      if (!old && !any) return ok({ handedIn: false, score: null, view: PS.viewFor(c.step, c.cl, null) });
+      const row = await upsert(clId, stepId, u.id, { answer: text });
+      return ok({ handedIn: false, score: null, view: PS.viewFor(c.step, c.cl, row) });
+    }
+    const r = PS.markAll(c.step, ce.edits);
+    await upsert(clId, stepId, u.id, { answer: text, score: r.score, label: 'proofread', ...done(old) });
+    await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', r.marks, clId, stepId, u.id);
+    return ok({ handedIn: true, score: r.score, view: PS.viewFor(c.step, c.cl, await get(clId, stepId, u.id)) });
+  });
 }
 /** A hint on a proofread step (only when the teacher allowed hints, before handing in): the fixes so far are saved, the
  *  server finds the sentence with a mistake not fixed yet in passage i (proof-steps hintFor; the key stays here) and
  *  counts the hint in step_progress.hints (at most PS.HINTS_MAX). Nothing left to hint is not counted.
  *  -> { ok, hint: { i, a, b, k, g } | null, view } | fail('noHints' | 'handedIn' | 'badRequest' | 'words' | 'notFound') */
 export async function proofHint(u, clId, stepId, edits, i) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  if (c.step.kind !== L.PROOF_KIND) return fail('notFound');
-  if (!PS.hintsOn(c.step)) return fail('noHints');
-  const ce = PS.cleanEdits(c.step, edits); if (!ce.ok) return ce;
-  const old = await get(clId, stepId, u.id);
-  if (PS.handedIn(old)) return fail('handedIn');
-  const hint = PS.hintFor(c.step, ce.edits, i);
-  if (hint === undefined) return fail('badRequest');
-  let row = await upsert(clId, stepId, u.id, { answer: JSON.stringify(ce.edits) });
-  if (hint) {
-    await q.run('UPDATE step_progress SET hints=MIN(?, hints+1) WHERE class_lesson_id=? AND step_id=? AND user_id=?', PS.HINTS_MAX, clId, stepId, u.id);
-    row = await get(clId, stepId, u.id);
-  }
-  return ok({ hint, view: PS.viewFor(c.step, c.cl, row) });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    if (c.step.kind !== L.PROOF_KIND) return fail('notFound');
+    if (!PS.hintsOn(c.step)) return fail('noHints');
+    const ce = PS.cleanEdits(c.step, edits); if (!ce.ok) return ce;
+    const old = await get(clId, stepId, u.id);
+    if (PS.handedIn(old)) return fail('handedIn');
+    const hint = PS.hintFor(c.step, ce.edits, i);
+    if (hint === undefined) return fail('badRequest');
+    let row = await upsert(clId, stepId, u.id, { answer: JSON.stringify(ce.edits) });
+    if (hint) {
+      await q.run('UPDATE step_progress SET hints=MIN(?, hints+1) WHERE class_lesson_id=? AND step_id=? AND user_id=?', PS.HINTS_MAX, clId, stepId, u.id);
+      row = await get(clId, stepId, u.id);
+    }
+    return ok({ hint, view: PS.viewFor(c.step, c.cl, row) });
+  });
 }
 /** A Story Library step (services/library.js): the student is reading the step's book, or has finished it. The book's
  *  progress lives in story_reads; this row is the class's copy: started, then done with marks (first try per question,
@@ -215,33 +234,39 @@ export async function storyStep(
   stepId,
   { bookId, done: isDone = false, marks = '', aloud = false } = {}
 ) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  // (a Homeroom Reading handout of the student's own choice has no book on its step: services/homeroom-reading.js)
-  if (c.step.kind !== 'story' || !bookId || (c.step.story_id && c.step.story_id !== bookId)) return fail('notFound');
-  const old = await get(clId, stepId, u.id);
-  if (old && old.status === 'done') return ok({ row: old });   // the first finished reading is the one that counts
-  const label = aloud || (old && old.label === 'aloud') ? 'aloud' : 'own';
-  if (!isDone) return ok({ row: await upsert(clId, stepId, u.id, { label }) });
-  const m = String(marks || '');
-  const score = m && !/[^01]/.test(m) ? Math.round((100 * [...m].filter(x => x === '1').length) / m.length) : null;
-  await upsert(clId, stepId, u.id, { label, score, ...done(old) });
-  await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', m, clId, stepId, u.id);
-  return ok({ row: await get(clId, stepId, u.id) });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    // (a Homeroom Reading handout of the student's own choice has no book on its step: services/homeroom-reading.js)
+    if (c.step.kind !== 'story' || !bookId || (c.step.story_id && c.step.story_id !== bookId)) return fail('notFound');
+    const old = await get(clId, stepId, u.id);
+    if (old && old.status === 'done') return ok({ row: old });   // the first finished reading is the one that counts
+    const label = aloud || (old && old.label === 'aloud') ? 'aloud' : 'own';
+    if (!isDone) return ok({ row: await upsert(clId, stepId, u.id, { label }) });
+    const m = String(marks || '');
+    const score = m && !/[^01]/.test(m) ? Math.round((100 * [...m].filter(x => x === '1').length) / m.length) : null;
+    await upsert(clId, stepId, u.id, { label, score, ...done(old) });
+    await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', m, clId, stepId, u.id);
+    return ok({ row: await get(clId, stepId, u.id) });
+  });
 }
 /** The student opened a game step's game from the lesson. */
 export async function gameStarted(u, clId, stepId) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  if (c.step.kind !== 'game' || (await hostedLive(c.step))) return fail('notFound');
-  const old = await get(clId, stepId, u.id);
-  return ok({ row: await upsert(clId, stepId, u.id, { plays: ((old && old.plays) || 0) + 1 }) });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    if (c.step.kind !== 'game' || (await hostedLive(c.step))) return fail('notFound');
+    const old = await get(clId, stepId, u.id);
+    return ok({ row: await upsert(clId, stepId, u.id, { plays: ((old && old.plays) || 0) + 1 }) });
+  });
 }
 /** Time played (the play page reports every 30 seconds); 2 minutes counts as done. */
 export async function gameTime(u, clId, stepId, seconds) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  if (c.step.kind !== 'game' || (await hostedLive(c.step))) return fail('notFound');
-  const old = await get(clId, stepId, u.id);
-  const total = Math.min(24 * 3600, ((old && old.seconds) || 0) + Math.max(0, Math.min(60, Math.round(+seconds || 0))));
-  return ok({ row: await upsert(clId, stepId, u.id, { seconds: total, ...(total >= PLAYED_ENOUGH ? done(old) : {}) }) });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    if (c.step.kind !== 'game' || (await hostedLive(c.step))) return fail('notFound');
+    const old = await get(clId, stepId, u.id);
+    const total = Math.min(24 * 3600, ((old && old.seconds) || 0) + Math.max(0, Math.min(60, Math.round(+seconds || 0))));
+    return ok({ row: await upsert(clId, stepId, u.id, { seconds: total, ...(total >= PLAYED_ENOUGH ? done(old) : {}) }) });
+  });
 }
 /** A score (best kept) or the end of a game: the step is done. score null = a game ended without a score. Also how a
  *  live run writes a hosted-live step's cell (classlive-results.js, label 'live'); the student-facing route refuses such
@@ -253,32 +278,34 @@ export async function gameTime(u, clId, stepId, seconds) {
  *  bare number: BRB.gameOver, BRB.submitScore) drops it; an equal one keeps it (the end card's gameOver after the last
  *  setProgress). */
 export async function gameScore(u, clId, stepId, score, label = '', helped = false, total = null) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  if (c.step.kind !== 'game') return fail('notFound');
-  const old = await get(clId, stepId, u.id);
-  const s = score === null || score === undefined || !Number.isFinite(+score) ? null : Math.max(0, Math.min(1e9, Math.floor(+score)));
-  // Typing Zoo with a pass mark (services/typing.js): the best run is the one with the best grade, and the step is done
-  // only once a run reaches the mark (a bare game-over, with no run, never finishes it).
-  const pass = await TY.passOfStep(c.step);
-  if (pass) {
-    const g = s === null ? null : TY.gradeOf(pass, s, label), og = old && old.score !== null ? TY.gradeOf(pass, old.score, old.label) : null;
-    const best = g !== null && (og === null || g > og || (g === og && s > old.score));
-    const fin = g === 100 || (old && old.status === 'done');
-    return ok({ row: await upsert(clId, stepId, u.id, { ...(best ? { score: s, label: String(label || '').slice(0, 40) } : {}), ...(fin ? done(old) : {}) }) });
-  }
-  const better = s !== null && (!old || old.score === null || s > old.score);
-  const of = s !== null && Number.isInteger(total) && total >= 1 && total <= 500 && s <= total ? total : null;
-  const out = better ? { outof: of } : of !== null && old && s === old.score && !old.outof ? { outof: of } : {};
-  const h = better ? { helped: helped ? 1 : 0 } : s !== null && old && s === old.score && old.helped && !helped ? { helped: 0 } : {};
-  // A game that ended won without a number (Crossword, Algebra Builder: they finish only when everything is right) keeps
-  // label 'won', so a Homeroom lesson can count it (services/scores.js); a score that comes later replaces it.
-  const won = s === null && label === 'won' && !(old && (old.label || old.score !== null)) ? { label: 'won' } : {};
-  // The game's own words for the same score come after the end of the run (BRB.gameOver sends the end, then the score
-  // with its label: Arithmetic Lab's "fixes:2"): they take the place of a bare 'won' or no label.
-  // A run's end after its progress part way (gameProgress's "part:4/5") with the same score: the end's own words (or
-  // none) replace the part-way label.
-  const words = !better && s !== null && old && s === old.score && label !== 'won' && (isPart(old.label) || (label && (!old.label || old.label === 'won'))) ? { label: String(label || '').slice(0, 40) } : {};
-  return ok({ row: await upsert(clId, stepId, u.id, { ...(better ? { score: s, label: String(label || '').slice(0, 40) } : {}), ...out, ...words, ...h, ...won, ...done(old) }) });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    if (c.step.kind !== 'game') return fail('notFound');
+    const old = await get(clId, stepId, u.id);
+    const s = score === null || score === undefined || !Number.isFinite(+score) ? null : Math.max(0, Math.min(1e9, Math.floor(+score)));
+    // Typing Zoo with a pass mark (services/typing.js): the best run is the one with the best grade, and the step is done
+    // only once a run reaches the mark (a bare game-over, with no run, never finishes it).
+    const pass = await TY.passOfStep(c.step);
+    if (pass) {
+      const g = s === null ? null : TY.gradeOf(pass, s, label), og = old && old.score !== null ? TY.gradeOf(pass, old.score, old.label) : null;
+      const best = g !== null && (og === null || g > og || (g === og && s > old.score));
+      const fin = g === 100 || (old && old.status === 'done');
+      return ok({ row: await upsert(clId, stepId, u.id, { ...(best ? { score: s, label: String(label || '').slice(0, 40) } : {}), ...(fin ? done(old) : {}) }) });
+    }
+    const better = s !== null && (!old || old.score === null || s > old.score);
+    const of = s !== null && Number.isInteger(total) && total >= 1 && total <= 500 && s <= total ? total : null;
+    const out = better ? { outof: of } : of !== null && old && s === old.score && !old.outof ? { outof: of } : {};
+    const h = better ? { helped: helped ? 1 : 0 } : s !== null && old && s === old.score && old.helped && !helped ? { helped: 0 } : {};
+    // A game that ended won without a number (Crossword, Algebra Builder: they finish only when everything is right) keeps
+    // label 'won', so a Homeroom lesson can count it (services/scores.js); a score that comes later replaces it.
+    const won = s === null && label === 'won' && !(old && (old.label || old.score !== null)) ? { label: 'won' } : {};
+    // The game's own words for the same score come after the end of the run (BRB.gameOver sends the end, then the score
+    // with its label: Arithmetic Lab's "fixes:2"): they take the place of a bare 'won' or no label.
+    // A run's end after its progress part way (gameProgress's "part:4/5") with the same score: the end's own words (or
+    // none) replace the part-way label.
+    const words = !better && s !== null && old && s === old.score && label !== 'won' && (isPart(old.label) || (label && (!old.label || old.label === 'won'))) ? { label: String(label || '').slice(0, 40) } : {};
+    return ok({ row: await upsert(clId, stepId, u.id, { ...(better ? { score: s, label: String(label || '').slice(0, 40) } : {}), ...out, ...words, ...h, ...won, ...done(old) }) });
+  });
 }
 /** A set game's progress (BRB.setProgress, after each question: Arithmetic Lab's problems): done of total answered, and
  *  the score so far. The first one starts the step (a student who answers and leaves is never "not started"); the score
@@ -287,17 +314,19 @@ export async function gameScore(u, clId, stepId, score, label = '', helped = fal
  *  (the step is done, with the game's own label), so leaving before the end screen still counts. A finished run's
  *  score is never replaced by an equal one that is only part way. -> { ok, row } */
 export async function gameProgress(u, clId, stepId, { done: n, total, score, label = '' } = {}) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  if (c.step.kind !== 'game' || (await hostedLive(c.step))) return fail('notFound');
-  const d = Math.floor(+n), all = Math.floor(+total), s = Math.floor(+score);
-  if (!(all >= 1 && all <= 500 && d >= 0 && d <= all && s >= 0 && s <= 1e9)) return fail('badRequest');
-  const words = String(label || '').slice(0, 40);
-  if (d >= all) return await gameScore(u, clId, stepId, s, words, false, all);
-  const old = await get(clId, stepId, u.id);
-  if (d === 0 || (await TY.passOfStep(c.step))) return ok({ row: old || (await upsert(clId, stepId, u.id, {})) });
-  const part = `part:${d}/${all}${words && /^fixes:\d{1,4}$/.test(words) ? ` ${words}` : ''}`.slice(0, 40);
-  const better = !old || old.score === null || s > old.score || (s === old.score && isPart(old.label) && partDone(old.label) <= d);
-  return ok({ row: await upsert(clId, stepId, u.id, better ? { score: s, label: part, outof: s <= all ? all : null, ...(old && old.helped ? { helped: 0 } : {}) } : {}) });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    if (c.step.kind !== 'game' || (await hostedLive(c.step))) return fail('notFound');
+    const d = Math.floor(+n), all = Math.floor(+total), s = Math.floor(+score);
+    if (!(all >= 1 && all <= 500 && d >= 0 && d <= all && s >= 0 && s <= 1e9)) return fail('badRequest');
+    const words = String(label || '').slice(0, 40);
+    if (d >= all) return await gameScore(u, clId, stepId, s, words, false, all);
+    const old = await get(clId, stepId, u.id);
+    if (d === 0 || (await TY.passOfStep(c.step))) return ok({ row: old || (await upsert(clId, stepId, u.id, {})) });
+    const part = `part:${d}/${all}${words && /^fixes:\d{1,4}$/.test(words) ? ` ${words}` : ''}`.slice(0, 40);
+    const better = !old || old.score === null || s > old.score || (s === old.score && isPart(old.label) && partDone(old.label) <= d);
+    return ok({ row: await upsert(clId, stepId, u.id, better ? { score: s, label: part, outof: s <= all ? all : null, ...(old && old.helped ? { helped: 0 } : {}) } : {}) });
+  });
 }
 /** The size of the set a classroom activity version deals (its fixed problems, or the generator's count), by the kit it
  *  was saved on (the newest kit's rules when that kit has none): a whole number 1-500, or null (not an activity, no
@@ -350,9 +379,11 @@ const isPart = label => PART.test(String(label || ''));
 const partDone = label => +(PART.exec(String(label || '')) || [0, 0])[1];
 /** A build step: the game the student is making (made once, then reopened). */
 export async function buildGame(u, clId, stepId, gameId) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  if (c.step.kind !== 'build') return fail('notFound');
-  return ok({ row: await upsert(clId, stepId, u.id, { game_id: gameId }) });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    if (c.step.kind !== 'build') return fail('notFound');
+    return ok({ row: await upsert(clId, stepId, u.id, { game_id: gameId }) });
+  });
 }
 
 // ---------------------------------------------------------------- teachers
@@ -595,12 +626,14 @@ export async function lessonSummaries(classId) {
  *  teacher's views read: JSON { done, total }) }. Written only by the course, never by the student; a step once done
  *  stays done (mastery is never taken back). -> the row, or null when nothing changed. */
 export async function courseStep(clId, stepId, userId, { done: isDone, started, answer = '' }) {
-  const old = await get(clId, stepId, userId);
-  if (old && old.status === 'done') return old.answer === answer ? null : (await q.run('UPDATE step_progress SET answer=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', answer, clId, stepId, userId), await get(clId, stepId, userId));
-  if (isDone) return await upsert(clId, stepId, userId, { answer, label: 'grammar', ...done(old) });
-  if (!started) return null;
-  if (old && old.answer === answer) return null;
-  return await upsert(clId, stepId, userId, { answer, ...(old ? {} : { status: 'started' }) });
+  return await stepLock(clId, stepId, userId, async () => {
+    const old = await get(clId, stepId, userId);
+    if (old && old.status === 'done') return old.answer === answer ? null : (await q.run('UPDATE step_progress SET answer=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', answer, clId, stepId, userId), await get(clId, stepId, userId));
+    if (isDone) return await upsert(clId, stepId, userId, { answer, label: 'grammar', ...done(old) });
+    if (!started) return null;
+    if (old && old.answer === answer) return null;
+    return await upsert(clId, stepId, userId, { answer, ...(old ? {} : { status: 'started' }) });
+  });
 }
 
 // ---------------------------------------------------------------- Manipulatives practice sets (services/manip-tasks.js)
@@ -630,29 +663,31 @@ export async function manipFor(u, clId, stepId) {
  * many hints to show), explain (true once it may be shown), marks, state, score, done }
  */
 export async function manipAnswer(u, clId, stepId, i, action, work) {
-  const c = await context(u, clId, stepId); if (!c.ok) return c;
-  if (c.step.kind !== L.MANIP_KIND) return fail('notFound');
-  const qs = MT.setFor(c.step, u.id), n = qs.length;
-  if (!Number.isInteger(i) || i < 0 || i >= n || !['check', 'hint', 'next'].includes(action)) return fail('badRequest');
-  const old = await get(clId, stepId, u.id), st = manipState(old, n);
-  if (st.marks[i] !== '-') return fail('answered');
-  const v = manipVariation(qs[i].id, qs[i].seed), hints = v.hints.length, x = st.s[i];
-  let r = null, mark = null;
-  if (action === 'hint') x.h = Math.min(hints, Math.max(x.h, x.w) + 1);
-  else if (action === 'next') { if (Math.max(x.h, x.w) < hints) return fail('notYet'); mark = '0'; }
-  else {
-    r = manipCheck(v, MT.cleanWork(work));
-    if (r.correct) { mark = x.w === 0 && x.h === 0 ? '1' : '0'; st.run = 0; }
-    else { x.w += 1; st.run += 1; }
-  }
-  if (mark) st.marks = st.marks.slice(0, i) + mark + st.marks.slice(i + 1);
-  const finished = !st.marks.includes('-');
-  const score = finished ? Math.round((100 * [...st.marks].filter(m => m === '1').length) / n) : null;
-  const answer = JSON.stringify({ s: st.s, run: st.run });
-  const row = await upsert(clId, stepId, u.id, finished ? { answer, score, label: 'manip', ...done(old) } : { answer, ...(old ? {} : { status: 'started' }) });
-  await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', st.marks, clId, stepId, u.id);
-  const shown = Math.min(hints, Math.max(x.h, x.w));
-  return ok({ ...(r ? { correct: r.correct, partial: r.partial, feedback: r.feedback, parts: r.parts } : {}), hint: shown, explain: !!mark || shown >= hints, ...manipOut(qs, st, { ...row, marks: st.marks }) });
+  return await stepLock(clId, stepId, u.id, async () => {
+    const c = await context(u, clId, stepId); if (!c.ok) return c;
+    if (c.step.kind !== L.MANIP_KIND) return fail('notFound');
+    const qs = MT.setFor(c.step, u.id), n = qs.length;
+    if (!Number.isInteger(i) || i < 0 || i >= n || !['check', 'hint', 'next'].includes(action)) return fail('badRequest');
+    const old = await get(clId, stepId, u.id), st = manipState(old, n);
+    if (st.marks[i] !== '-') return fail('answered');
+    const v = manipVariation(qs[i].id, qs[i].seed), hints = v.hints.length, x = st.s[i];
+    let r = null, mark = null;
+    if (action === 'hint') x.h = Math.min(hints, Math.max(x.h, x.w) + 1);
+    else if (action === 'next') { if (Math.max(x.h, x.w) < hints) return fail('notYet'); mark = '0'; }
+    else {
+      r = manipCheck(v, MT.cleanWork(work));
+      if (r.correct) { mark = x.w === 0 && x.h === 0 ? '1' : '0'; st.run = 0; }
+      else { x.w += 1; st.run += 1; }
+    }
+    if (mark) st.marks = st.marks.slice(0, i) + mark + st.marks.slice(i + 1);
+    const finished = !st.marks.includes('-');
+    const score = finished ? Math.round((100 * [...st.marks].filter(m => m === '1').length) / n) : null;
+    const answer = JSON.stringify({ s: st.s, run: st.run });
+    const row = await upsert(clId, stepId, u.id, finished ? { answer, score, label: 'manip', ...done(old) } : { answer, ...(old ? {} : { status: 'started' }) });
+    await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', st.marks, clId, stepId, u.id);
+    const shown = Math.min(hints, Math.max(x.h, x.w));
+    return ok({ ...(r ? { correct: r.correct, partial: r.partial, feedback: r.feedback, parts: r.parts } : {}), hint: shown, explain: !!mark || shown >= hints, ...manipOut(qs, st, { ...row, marks: st.marks }) });
+  });
 }
 
 /** A score's label as a person reads it: a game's own words, except the coded ones the site words itself ("fixes:2",

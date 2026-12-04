@@ -14,7 +14,7 @@
 // - Copying (copyWeek, nextWeek): to another class of the same teacher, or to next week; groups are found there by name
 //   or default key (a group the class doesn't have gets the everyone version); lessons and handouts are only made in that
 //   class when the day's plan is used.
-import { uid, now, audit, q } from '../db.js';
+import { uid, now, audit, q, tx } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HP from './homeroom-plan.js';
@@ -256,12 +256,18 @@ export async function dayAction(u, c, action, { day = '', with: other = '' } = {
   } else if (action === 'weekSwap') {
     if (!okDay(day) || !okDay(other) || day === other) return fail('pastDay');
     if ((await inUse(day)) || (await inUse(other))) return fail('planRunning');
-    const a = await q.get('SELECT * FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, day), b = await q.get('SELECT * FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, other);
-    if (!a && !b) return fail('noPlan');
-    const t = now();
-    await q.run('DELETE FROM homeroom_week_days WHERE class_id=? AND day IN (?,?)', c.id, day, other);
-    if (a) await q.run('INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', c.id, other, a.week, a.plan, a.created_by, a.created_at, t);
-    if (b) await q.run('INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', c.id, day, b.week, b.plan, b.created_by, b.created_at, t);
+    // Read and moved under the class's week lock, in one transaction (race audit): a plan is never lost half way.
+    const moved = await tx(async () => {
+      await q.lock(`week-days:${c.id}`);
+      const a = await q.get('SELECT * FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, day), b = await q.get('SELECT * FROM homeroom_week_days WHERE class_id=? AND day=?', c.id, other);
+      if (!a && !b) return false;
+      const t = now();
+      await q.run('DELETE FROM homeroom_week_days WHERE class_id=? AND day IN (?,?)', c.id, day, other);
+      if (a) await q.run('INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', c.id, other, a.week, a.plan, a.created_by, a.created_at, t);
+      if (b) await q.run('INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', c.id, day, b.week, b.plan, b.created_by, b.created_at, t);
+      return true;
+    });
+    if (!moved) return fail('noPlan');
   } else return fail('badAction');
   await audit(u.id, 'homeroom.weekDay', c.id, { action, day, ...(other ? { with: other } : {}) });
   return ok();

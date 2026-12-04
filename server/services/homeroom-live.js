@@ -24,7 +24,7 @@
 //   4. Typing ('typing'): any input (a key, a tap, a pen stroke) in the last TYPING_MS (10 s).
 //   5. Working ('working'), or At desk ('here') when nothing is on their desk or no input came yet since they arrived.
 import * as OP from './homeroom-opened.js';
-import { now, audit, q } from '../db.js';
+import { now, audit, q, tx } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
@@ -183,9 +183,13 @@ async function rowsOf(classId) {
 const lineOf = async classId => (await rowsOf(classId)).filter(r => r.pass === 'line').sort((a, b) => (a.pass_at || 0) - (b.pass_at || 0));
 /** Whoever is next in line gets the pass when nobody has it (one student out at a time). */
 async function moveLine(classId) {
-  if ((await rowsOf(classId)).some(r => r.pass === 'out')) return;
-  const next = (await lineOf(classId))[0];
-  if (next) await setRow(classId, next.user_id, { pass: 'out', out_at: now() });
+  // One out at a time, checked and sent under the class's hall-pass lock (race audit): two moves at once send one.
+  await tx(async () => {
+    await q.lock(`hall-pass:${classId}`);
+    if ((await rowsOf(classId)).some(r => r.pass === 'out')) return;
+    const next = (await lineOf(classId))[0];
+    if (next) await setRow(classId, next.user_id, { pass: 'out', out_at: now() });
+  });
 }
 /** What a student sees of their own live desk: their hand, their place with the hall pass, and their desk's settings.
  *  Never anyone else's. */

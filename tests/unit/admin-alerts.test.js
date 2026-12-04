@@ -169,6 +169,15 @@ test('one email per run, grouped with counts, linking to the admin pages; nothin
   assert.equal((await A.runDue()).status, 'idle'); assert.equal(sent.length, 1);
 });
 
+test('race audit: 50 runs at once (two instances, a slow job) send one email for the waiting alerts (docs/plans/db-async-rmw.md)', async () => {
+  for (let i = 0; i < 3; i++) await A.alert('signup', { ref: (await auth.createUser({ username: `Race${fresh()}`, password: 'rainbow-77' })).id });
+  const out = await Promise.all(Array.from({ length: 50 }, () => A.runDue()));
+  assert.equal(out.filter(r => r.status === 'sent').length, 1, JSON.stringify([...new Set(out.map(r => r.status))]));
+  assert.equal(sent.length, 1, 'one email');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM admin_alert_batches')).n, 1);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM admin_alerts WHERE status='sent'")).n, 3);
+});
+
 // ---------------------------------------------------------------- switches
 test('the master switch, each kind, and ADMIN_ALERTS=0', async () => {
   await A.setSwitch(admin, false);

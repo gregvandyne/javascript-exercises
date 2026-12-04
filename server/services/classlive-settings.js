@@ -2,7 +2,7 @@
 // existing s.settings ({ maxPlayers, locked, autoLock }): "late join" is stored as the existing autoLock (late ===
 // !autoLock), so lock, unlock, the player cap and the automatic lock at start keep one source of truth. Pure apart from
 // the host's remembered defaults (live_prefs).
-import { q } from '../db.js';
+import { q, tx } from '../db.js';
 
 /** Every key, its values and when it may change ('lobby': before start only). */
 export const KEYS = {
@@ -127,26 +127,33 @@ const cleanQuick = k => ({
   subject: /^[a-z]{1,20}$/.test(String(k.subject)) ? String(k.subject) : 'mixed',
   level: ['a6', 'a8', 'a10', 'a12'].includes(k.level) ? k.level : 'a8',
 });
-export async function saveQuickPref(userId, quick) {
+// A host's defaults are one row of several parts (settings and teams, bank, quick): each save changes its part of the
+// row read under the host's lock, in one transaction (race audit), so two saves at once keep both parts.
+const UPSERT = 'INSERT INTO live_prefs(user_id, prefs, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET prefs=excluded.prefs, updated_at=excluded.updated_at';
+async function changePrefs(userId, fn) {
+  return await tx(async () => {
+    await q.lock(`live-prefs:${userId}`);
+    const p = await fn();
+    await q.run(UPSERT, userId, JSON.stringify(p), Date.now());
+    return p;
+  });
+}
+const rawPrefs = async userId => {
   const r = await q.get('SELECT prefs FROM live_prefs WHERE user_id=?', String(userId || ''));
-  let p = {}; try { p = r ? JSON.parse(r.prefs) : {}; } catch { p = {}; }
-  p.quick = cleanQuick(quick || {});
-  await q.run('INSERT INTO live_prefs(user_id, prefs, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET prefs=excluded.prefs, updated_at=excluded.updated_at', userId, JSON.stringify(p), Date.now());
-  return p.quick;
+  try { return r ? JSON.parse(r.prefs) : {}; } catch { return {}; }
+};
+export async function saveQuickPref(userId, quick) {
+  return (await changePrefs(userId, async () => ({ ...(await rawPrefs(userId)), quick: cleanQuick(quick || {}) }))).quick;
 }
 export async function saveBankPref(userId, bank) {
-  const r = await q.get('SELECT prefs FROM live_prefs WHERE user_id=?', String(userId || ''));
-  let p = {}; try { p = r ? JSON.parse(r.prefs) : {}; } catch { p = {}; }
-  p.bank = cleanBank(bank || {});
-  await q.run('INSERT INTO live_prefs(user_id, prefs, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET prefs=excluded.prefs, updated_at=excluded.updated_at', userId, JSON.stringify(p), Date.now());
-  return p.bank;
+  return (await changePrefs(userId, async () => ({ ...(await rawPrefs(userId)), bank: cleanBank(bank || {}) }))).bank;
 }
 /** Save what the host started with (at start). */
 export async function savePrefs(userId, { settings, teams }) {
-  const old = await loadPrefs(userId);
-  const p = { settings: clean(settings || {}, { lobby: true, nameMode: 'accounts' }), teams: teams ? { on: !!teams.on, n: teams.n, scoring: teams.scoring } : { on: false }, ...(old && old.bank ? { bank: old.bank } : {}), ...(old && old.quick ? { quick: old.quick } : {}) };
-  await q.run('INSERT INTO live_prefs(user_id, prefs, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET prefs=excluded.prefs, updated_at=excluded.updated_at', userId, JSON.stringify(p), Date.now());
-  return p;
+  return await changePrefs(userId, async () => {
+    const old = await loadPrefs(userId);
+    return { settings: clean(settings || {}, { lobby: true, nameMode: 'accounts' }), teams: teams ? { on: !!teams.on, n: teams.n, scoring: teams.scoring } : { on: false }, ...(old && old.bank ? { bank: old.bank } : {}), ...(old && old.quick ? { quick: old.quick } : {}) };
+  });
 }
 /** "Back to standard settings". */
 export const resetPrefs = async userId => (await q.run('DELETE FROM live_prefs WHERE user_id=?', userId)).changes > 0;

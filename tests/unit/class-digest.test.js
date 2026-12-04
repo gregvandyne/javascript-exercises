@@ -175,6 +175,14 @@ test('sending: one email per teacher per week; a second run, a restart or a seco
   assert.equal((await rows(ana.id)).length, 2);
 });
 
+test('sending, race audit: 50 runs at once (several instances) claim and send each teacher\'s summary once (docs/plans/db-async-rmw.md)', async () => {
+  await q.run('DELETE FROM digest_sends'); sent.length = 0;
+  const at = (await anaSlot()).at + 5 * 60e3;
+  await Promise.all(Array.from({ length: 50 }, () => D.runDue(at)));
+  assert.equal(sent.filter(s => s.body.to[0] === 'ana@school.example').length, 1);
+  assert.equal((await rows(ana.id)).length, 1); assert.equal((await rows(ana.id))[0].attempts, 1);
+});
+
 test('sending: too late after downtime, the teacher\'s off switch, no address, the admin\'s switch, sending off: no email', async () => {
   await q.run('DELETE FROM digest_sends');
   const s = await anaSlot();

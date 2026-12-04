@@ -1793,6 +1793,9 @@ export const MIGRATIONS = [
   ['0165_teacher_decks', `CREATE TABLE IF NOT EXISTS teacher_decks (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     title TEXT NOT NULL, deck TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'editor', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS teacher_decks_owner ON teacher_decks(owner_id, updated_at);`],
+  // Short claims on work that must run once across every instance (server/db/claim.js; the race audit, PR 2e): the key
+  // names the work (an AI answer to make), never a person; a row lives while the work runs and is deleted after.
+  ['0166_claims', `CREATE TABLE IF NOT EXISTS claims (key TEXT PRIMARY KEY, until INTEGER NOT NULL);`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

@@ -356,10 +356,14 @@ export async function rate(gameId, userId, stars) {
   return { stars, sum: g.rating_sum, count: g.rating_count, average: g.rating_count ? g.rating_sum / g.rating_count : 0 };
 }
 export async function toggleLike(gameId, userId) {
-  const had = await q.get('SELECT 1 FROM likes WHERE game_id=? AND user_id=?', gameId, userId);
-  await tx(async () => {
+  // Read, flipped and counted under the game's likes lock, in one transaction (race audit): a double tap is two flips,
+  // never an error, and the count sees every like (Postgres' recount would otherwise miss one committed meanwhile).
+  const had = await tx(async () => {
+    await q.lock(`likes:${gameId}`);
+    const had = await q.get('SELECT 1 FROM likes WHERE game_id=? AND user_id=?', gameId, userId);
     if (had) await q.run('DELETE FROM likes WHERE game_id=? AND user_id=?', gameId, userId); else await q.run('INSERT INTO likes(game_id,user_id,created_at) VALUES(?,?,?)', gameId, userId, now());
     await q.run('UPDATE games SET likes=(SELECT COUNT(*) FROM likes WHERE game_id=?) WHERE id=?', gameId, gameId);
+    return had;
   });
   return { liked: !had, likes: (await q.get('SELECT likes FROM games WHERE id=?', gameId)).likes };
 }
@@ -399,13 +403,16 @@ export function cleanScoreLabel(label) {
 }
 export async function submitScore(gameId, userId, score, label = '') {
   score = Math.max(0, Math.min(1e9, Math.floor(+score || 0)));
-  const best = await q.get('SELECT score FROM scores WHERE game_id=? AND user_id=? ORDER BY score DESC LIMIT 1', gameId, userId);
-  if (best && best.score >= score) return { best: best.score, improved: false };
-  await tx(async () => {
+  // The best is read and replaced under the player's score lock, in one transaction (race audit): a lower score sent at
+  // the same moment never replaces a higher one.
+  return await tx(async () => {
+    await q.lock(`score:${gameId}:${userId}`);
+    const best = await q.get('SELECT score FROM scores WHERE game_id=? AND user_id=? ORDER BY score DESC LIMIT 1', gameId, userId);
+    if (best && best.score >= score) return { best: best.score, improved: false };
     await q.run('DELETE FROM scores WHERE game_id=? AND user_id=?', gameId, userId);
     await q.run('INSERT INTO scores(id, game_id, user_id, score, label, created_at) VALUES (?,?,?,?,?,?)', uid(), gameId, userId, score, cleanScoreLabel(label), now());
+    return { best: score, improved: true };
   });
-  return { best: score, improved: true };
 }
 export async function getSave(gameId, userId) { const r = userId ? await q.get('SELECT data FROM saves WHERE game_id=? AND user_id=?', gameId, userId) : null; try { return r ? JSON.parse(r.data) : {}; } catch { return {}; } }
 export const SAVE_MAX = 500_000;
@@ -449,6 +456,7 @@ export async function addVersion(
 ) {
   const id = uid(10);
   await tx(async () => {
+    await q.lock(`game-versions:${gameId}`);   // numbered one at a time on every instance (race audit)
     const last = await q.get('SELECT MAX(number) n FROM game_versions WHERE game_id=?', gameId);
     const number = (last && last.n ? last.n : 0) + 1;
     await q.run('INSERT INTO game_versions(id, game_id, number, html, notes, safety_status, safety_report, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)', id, gameId, number, html, String(notes).slice(0, 500), safetyStatus, JSON.stringify(safetyReport), createdBy, now());

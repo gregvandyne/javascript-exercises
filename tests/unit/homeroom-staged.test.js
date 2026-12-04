@@ -200,3 +200,16 @@ test('a teacher\'s account deleted takes their items off every teacher\'s desk; 
   await q.run('DELETE FROM classrooms WHERE id=?', tmp.id);
   assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_rooms WHERE class_id=?', tmp.id)).n, 0);
 });
+
+test('race audit: picks put on the desk at once all stay, each once; taken off at once, all go (docs/plans/db-async-rmw.md)', async () => {
+  const race = (await S.createClass(boss, oak.id, { name: 'Room Race', teacherId: rivera.id })).class;
+  const picks = [pizza.id, ladder.id, LAB.id, 'T:manipulatives', `L:${lesson.id}`];
+  const out = await Promise.all(Array.from({ length: 100 }, (_, i) => HS.stage(rivera, race, { pick: picks[i % picks.length] })));
+  assert.ok(out.every(r => r.ok));
+  const list = await HS.storedOf(race.id);
+  assert.equal(list.length, picks.length, 'no add lost, none twice');
+  assert.equal(out.filter(r => !r.already).length, picks.length);
+  const gone = await Promise.all(list.flatMap(x => [HS.unstage(rivera, race, x.id), HS.unstage(rivera, race, x.id)]));
+  assert.equal(gone.filter(r => r.ok).length, picks.length, 'each taken off once');
+  assert.equal((await HS.storedOf(race.id)).length, 0);
+});

@@ -261,6 +261,14 @@ export async function ensureChat(u) {
   return row;
 }
 export const optsOf = row => ({ web: true, ...parse(row && row.opts, {}) });
+/** Merge fields into a chat's opts, read locked and written in one transaction (race audit, docs/plans/db-async-rmw.md):
+ *  two changes at once (the web switch, a book opened, a page to go to) keep both. */
+async function changeOpts(rowId, patch) {
+  await tx(async () => {
+    const r = await q.getForUpdate('SELECT opts FROM oomba_chats WHERE id=?', rowId); if (!r) return;
+    await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(r), ...patch }), rowId);
+  });
+}
 /** Web search for this conversation: the switch, the school's, the site's. */
 export const webOn = async (u, row) => {
   if (row === undefined)
@@ -270,7 +278,7 @@ export const webOn = async (u, row) => {
 };
 export async function setWeb(u, on) {
   const row = await ensureChat(u);
-  await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), web: !!on }), row.id);
+  await changeOpts(row.id, { web: !!on });
   return { ok: true, web: await webOn(u) };
 }
 
@@ -2251,7 +2259,7 @@ export async function openDraft(u, row) {
   for (let k = turns.length - 1; k >= 0; k--) { const d = turns[k].note && turns[k].note.book; if (d && d.id === id) return BK.isOpen(d) ? { turn: turns[k], d } : null; }
   return null;
 }
-const setOpen = async (u, id) => { const row = await ensureChat(u); await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), book: id ? { id } : null }), row.id); };
+const setOpen = async (u, id) => { const row = await ensureChat(u); await changeOpts(row.id, { book: id ? { id } : null }); };
 
 // ---------------------------------------------------------------- the answer: the tool-use loop
 async function system(u, lang, page, settings) {
@@ -3105,7 +3113,7 @@ const saidIn = row => (parse(row && row.turns, []) || []).some(x => x.role === '
 /** The open conversation into the history (or gone, when nothing was said in it). Inside a transaction. */
 async function shelve(row) {
   if (!saidIn(row)) { await q.run('DELETE FROM oomba_chats WHERE id=?', row.id); return; }
-  const o = optsOf(row);
+  const o = optsOf(await q.getForUpdate('SELECT opts FROM oomba_chats WHERE id=?', row.id));   // inside the caller's transaction
   await q.run('UPDATE oomba_chats SET ctx_key=?, opts=? WHERE id=?', HISTORY_PREFIX + row.id, JSON.stringify({ ...o, pending: null }), row.id);
   await q.run('UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND seen_at IS NULL', now(), row.id);   // no "new answer" dot for it
 }
@@ -3208,7 +3216,7 @@ export async function act(u, turnId, a, value = '', lang = '') {
     const m = note.manip; if (!m || m.applied || m.failed) return { ok: false, code: 'notFound' };
     const fix = 'That board change did not go on your board after all, so the board is as it was. Please try again.';
     await tx(async () => {
-      const turns = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+      const turns = parse((await q.getForUpdate('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
       const t = turns.find(x => x.id === turn.id);
       if (t) { t.note = { ...note, manip: { ...m, failed: true, failedAt: Date.now() } }; if (!String(t.text || '').includes(fix)) t.text = `${String(t.text || '').trim()}\n\n${fix}`.trim(); }
       await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
@@ -3349,13 +3357,13 @@ async function navAct(u, row, turn, a) {
   if (!n || n.state !== 'open') return { ok: false, code: 'notFound' };
   const t = await navTarget(u, n.pageType, n.targetId);   // still theirs
   if (a === 'notNow' || !t) {
-    await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), pending: null }), row.id);
+    await changeOpts(row.id, { pending: null });
     return await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: t ? 'declined' : 'gone' } });
   }
   if (now() - n.at > NAV_KEEP_MS && !n.open) return await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'expired' } });
   // Only opening a page (a class just made): nothing to carry there.
   if (!n.request) { await audit(u.id, 'companion.nav', t.id, { pageType: t.pageType }); return { ...(await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'going' } })), href: t.href }; }
-  await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), pending: { nav: n.id, turn: turn.id, page: t.page, request: n.request, at: now() } }), row.id);
+  await changeOpts(row.id, { pending: { nav: n.id, turn: turn.id, page: t.page, request: n.request, at: now() } });
   await audit(u.id, 'companion.nav', t.id, { pageType: t.pageType });
   const r = await markNote(u, row, turn.id, { ...turn.note, nav: { ...n, state: 'going' } });
   return { ...r, href: t.href };
@@ -3500,7 +3508,7 @@ export async function resume(u, body = {}) {
   if (!(await companionFor(u))) return { ok: false, code: 'notFound' };
   const row = await chatRow(u); const p = row && optsOf(row).pending;
   if (!p) return { ok: true, resumed: false };
-  const clear = async () => await q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(await chatRow(u)), pending: null }), row.id);
+  const clear = async () => await changeOpts(row.id, { pending: null });
   if (now() - p.at > NAV_KEEP_MS) { await clear(); return { ok: true, resumed: false, expired: true }; }
   const here = await pageOf(u, body.page);
   if (!samePage(here, p.page)) return { ok: true, resumed: false };
@@ -3660,14 +3668,17 @@ export async function bookTakes(u, row, open, body) {
 /** An earlier card of the same book, replaced by a newer one (inside the engine's transaction). */
 async function moveCard(u, turnId) {
   const row = await chatRow(u); if (!row) return;
-  const turns = parse(row.turns, []), x = turns.find(y => y.id === turnId);
-  if (!x || !x.note || !x.note.book) return;
-  x.note = { ...x.note, book: { ...x.note.book, state: 'moved' } };
-  await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+  // The turns read locked and written in one transaction: an answer added meanwhile is never lost (race audit).
+  await tx(async () => {
+    const turns = parse((await q.getForUpdate('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []), x = turns.find(y => y.id === turnId);
+    if (!x || !x.note || !x.note.book) return;
+    x.note = { ...x.note, book: { ...x.note.book, state: 'moved' } };
+    await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+  });
 }
 async function markNote(u, row, turnId, note) {
   await tx(async () => {
-    const turns = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+    const turns = parse((await q.getForUpdate('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
     const t = turns.find(x => x.id === turnId); if (t) t.note = note;
     await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
   });

@@ -1,6 +1,6 @@
 # Zero-downtime deploys: move off the persistent disk
 
-Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`), PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") PR 2a (every file through the blobstore's async API, so `BLOB_BACKEND=r2` works end to end for files; docs/decisions.md "Zero-downtime deploys: every file through the blobstore") PR 2b (the async database API `qa`/`txa` beside the sync `q`/`tx`, and `scripts/check-awaits.js`; docs/decisions.md "Zero-downtime deploys: the async database API") and PR 2c (the codemod and the first 13 services; docs/decisions.md "Zero-downtime deploys: the codemod") are built; production stays on the disk. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
+Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`), PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") PR 2a (every file through the blobstore's async API, so `BLOB_BACKEND=r2` works end to end for files; docs/decisions.md "Zero-downtime deploys: every file through the blobstore") PR 2b (the async database API `qa`/`txa` beside the sync `q`/`tx`, and `scripts/check-awaits.js`; docs/decisions.md "Zero-downtime deploys: the async database API") PR 2c (the codemod and the first 13 services; docs/decisions.md "Zero-downtime deploys: the codemod") and PR 2e (the race audit: every listed read-modify-write made safe, atomic or locked, with race tests; docs/plans/db-async-rmw.md, docs/decisions.md "Zero-downtime deploys: the race audit") are built; production stays on the disk. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
 lighter "Oomba is updating" retry screen is covered only in section 10. Nothing here is built until the owner says go.
 
 
@@ -254,7 +254,7 @@ whole unit suite green on SQLite and production unchanged:
 | 2b | The async API beside the old one: `server/db/sqlite.js` adapter, `await q.get/all/run`, `await tx(async () => ...)` with AsyncLocalStorage (any `q` inside a transaction uses its connection), and `scripts/check-awaits.js` (an unawaited `q`/`tx` promise fails CI). Nothing moved yet. Built as `qa`/`txa` (`server/db/async.js`), renamed `q`/`tx` when 2d removes the sync ones; tests/unit/db-async.test.js, tests/unit/check-awaits.test.js | Built |
 | 2c | The codemod (jscodeshift) and the first batches: leaf services (no callers in other services) and their tests, module by module, the suite green after each batch; each batch's read-modify-write sites listed for 2e. Built: `scripts/db-async-codemod.js` (tests/unit/db-async-codemod.test.js) and 13 services in two batches (below) | Built |
 | 2d | The remaining services, routes, scripts and the boot path (`migrate()` at import, `recover()`s, jobs), then the 25 raw driver calls and the 15 `.pluck/.iterate/.raw`; the sync `q` is removed | Built: every service, route and script on the async API, the sync `q`/`tx` removed and `qa`/`txa` renamed `q`/`tx` (below) |
-| 2e | The race audit: every one of the 231 `tx` blocks and each listed read-modify-write gets an atomic update, an upsert or a `tx` that reads inside it; race tests (100 parallel calls: AI spend, Builder turns, chat usage, login lockout, seat claims) | |
+| 2e | The race audit: every one of the 231 `tx` blocks and each listed read-modify-write gets an atomic update, an upsert or a `tx` that reads inside it; race tests (100 parallel calls: AI spend, Builder turns, chat usage, login lockout, seat claims) . Built: `q.getForUpdate`/`allForUpdate`/`lock` (server/db/async.js), `server/db/claim.js`, the triage of all 495 listed functions with its verdicts in docs/plans/db-async-rmw.md, race tests in tests/unit/races.test.js, races-billing.test.js and beside each service's tests; what stays in-process for PR 4 is listed there | Built |
 
 ### PR 2c: what moved (4 Dec 2026)
 `node scripts/db-async-codemod.js <files>` is a dry run; `--write` writes. It moves the files' own `q`/`tx` calls to
@@ -277,7 +277,7 @@ generator, `assert.throws`, or a function that became async but is passed as a v
   seeds), rubric-standards (`rubricEvidence` is registered as a source and called synchronously by standards-ccss.js).
   Each needs its caller made async first (2d's order: the callers, then these).
 
-**Read-modify-write for 2e** (read, then a write, not in one transaction; the codemod lists those inside one file,
+**Read-modify-write for 2e** (each one's verdict and fix: docs/plans/db-async-rmw.md) (read, then a write, not in one transaction; the codemod lists those inside one file,
 following its own helpers; one across modules added by hand):
 - `services/homeroom-staged.js` `stage`, `unstage`: read the staged list, write it back (two tabs adding at once can
   lose one);
@@ -335,7 +335,7 @@ following its own helpers; one across modules added by hand):
   at import (SQLite-only; scripts/migrate.js for Postgres, PR 4), the friend-code backfill inside it, `data-size.js`
   (SQLite's own statistics), scripts/export-session-secret.js and scripts/audit-builder-timers.js.
 
-**Read-modify-write for 2e** (from the codemod's run over every moved file, 500 functions in 95 files: each reads, then
+**Read-modify-write for 2e** (each one's verdict and fix: docs/plans/db-async-rmw.md) (from the codemod's run over every moved file, 500 functions in 95 files: each reads, then
 writes, outside one transaction, within its file, following its own helpers). Besides these: dash `ensureLayouts`
 (`BEGIN IMMEDIATE` only on SQLite), the Builder chat's `appendChat` order (it relies on the order `txa` calls start),
 and the `Promise.all` maps that write (each item's writes run concurrently on Postgres).

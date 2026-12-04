@@ -120,3 +120,45 @@ test('RACE-7 stories: 100 asked for at once queue exactly the daily limit', asyn
   } finally { config.storyQueueMax = was; }
 });
 
+// The rest of the triage (docs/plans/db-async-rmw.md): what a teacher or a player does twice at once stays whole.
+const games = await import('../../server/services/games.js');
+const S = await import('../../server/services/schools.js');
+const L = await import('../../server/services/lessons.js');
+const prefs = await import('../../server/services/classlive-settings.js');
+const { getUser } = await import('../../server/auth.js');
+
+test('RACE-8 scores and likes: 100 scores at once keep the best; 30 players liking at once count 30', async () => {
+  const owner = await mk('Own'), p = await mk('Pla');
+  const g = await games.createGame(owner.id, { title: 'Race Track' });
+  await many(i => games.submitScore(g.id, p.id, i === 37 ? 5000 : i));
+  assert.deepEqual((await q.all('SELECT score FROM scores WHERE game_id=? AND user_id=?', g.id, p.id)).map(r => r.score), [5000], 'one row, the best');
+  const players = []; for (let i = 0; i < 30; i++) players.push(await mk('Lik'));
+  await Promise.all(players.map(u => games.toggleLike(g.id, u.id)));
+  assert.equal((await q.get('SELECT likes FROM games WHERE id=?', g.id)).likes, players.length);
+  const twice = await Promise.all([games.toggleLike(g.id, p.id), games.toggleLike(g.id, p.id)]);
+  assert.deepEqual(twice.map(r => r.liked).sort(), [false, true], 'a double tap is a like and an unlike, never an error');
+});
+
+test('RACE-9 a host\'s live defaults: the quick pick and the bank saved at once keep both', async () => {
+  const h = await mk('Hos');
+  await Promise.all([prefs.saveQuickPref(h.id, { mode: 'board', subject: 'math', level: 'a10' }), prefs.saveBankPref(h.id, { subject: 'science', level: 'a12', count: 15 })]);
+  const p = await prefs.loadPrefs(h.id);
+  assert.equal(p.quick.mode, 'board'); assert.equal(p.bank.subject, 'science');
+});
+
+test('RACE-10 a lesson assigned 20 times at once is assigned once; a join request sent 20 times at once is one request', async () => {
+  const boss = await auth.createUser({ username: `RaceBoss${++k}`, password: 'secret123', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: `Race School ${k}` })).school;
+  const t = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Race', role: 'teacher' })).user.id);
+  const c = (await S.createClass(boss, school.id, { name: `Race 4${k}`, teacherId: t.id })).class;
+  const lesson = (await L.createLesson(t, school.id, { title: 'Twice' })).lesson;
+  const got = await many(() => L.assign(t, c.id, lesson.id, {}), 20);
+  assert.equal(got.filter(r => r.ok).length, 1);
+  assert.ok(got.filter(r => !r.ok).every(r => r.code === 'alreadyAssigned'));
+  assert.equal((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=? AND lesson_id=? AND removed_at IS NULL', c.id, lesson.id)).n, 1);
+  await S.updateSchool(boss, school.id, { settings: { allowOwnAccounts: true } });
+  const kid = await mk('Own');
+  const asked = await many(() => S.requestJoin(kid, c.join_code), 20);
+  assert.ok(asked.every(r => r.ok && r.state === 'pending'));
+  assert.equal((await q.get("SELECT COUNT(*) n FROM join_requests WHERE class_id=? AND user_id=? AND status='pending'", c.id, kid.id)).n, 1);
+});

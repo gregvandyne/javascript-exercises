@@ -497,10 +497,13 @@ export async function removePic(u, bookId, picId) {
   const p = await picOf(picId); if (!p || p.owner_id !== u.id || p.kind !== 'upload') return fail('notFound');
   if (bookId ? p.book_id !== bookId : p.book_id) return fail('notFound');
   if (p.book_id) {
-    const row = await ownBook(u, p.book_id); if (!row) return fail('notFound');
-    const b = bookOf(row); let n = 0;
-    for (const pg of b.pages) if (pg.upload === p.id) { pg.upload = null; n++; }
-    if (n) await q.run('UPDATE made_books SET book=?, rev=rev+1, updated_at=? WHERE id=?', JSON.stringify(b), now(), row.id);
+    // Written only over the book as read, read again if a save landed meanwhile (race audit).
+    for (let done = false; !done;) {
+      const row = await ownBook(u, p.book_id); if (!row) return fail('notFound');
+      const b = bookOf(row); let n = 0;
+      for (const pg of b.pages) if (pg.upload === p.id) { pg.upload = null; n++; }
+      done = !n || (await q.run('UPDATE made_books SET book=?, rev=rev+1, updated_at=? WHERE id=? AND rev=?', JSON.stringify(b), now(), row.id, row.rev)).changes > 0;
+    }
   }
   await q.run('DELETE FROM made_book_pics WHERE id=?', p.id);
   return ok();
@@ -847,7 +850,8 @@ export async function applyBook(u, id, base, next, { repaired = 0 } = {}) {
   const final = merged.kind === 'cyoa' && warningsOf(merged).some(w => ['noStart', 'noEnding', 'choiceNowhere'].includes(w.code)) ? fixed.book : merged;
   for (const p of final.pages) after[p.id] = pageHash(p);
   for (const x of before) if (!(x.id in after)) after[x.id] = '';
-  await q.run('UPDATE made_books SET book=?, title=?, rev=rev+1, updated_at=? WHERE id=?', JSON.stringify(final), final.title, now(), row.id);
+  // Written only over the book as read (race audit): a save that landed meanwhile is merged again, never lost.
+  if (!(await q.run('UPDATE made_books SET book=?, title=?, rev=rev+1, updated_at=? WHERE id=? AND rev=?', JSON.stringify(final), final.title, now(), row.id, row.rev)).changes) return await applyBook(u, id, base, next, { repaired });
   const first = !base.pages.length;
   const num = new Map(final.pages.map((p, i) => [p.id, i + 1]));
   const change = {

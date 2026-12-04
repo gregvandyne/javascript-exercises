@@ -206,7 +206,7 @@ async function turnOf(u, turnId) {
 }
 async function markNote(u, row, turnId, note) {
   await tx(async () => {
-    const list = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+    const list = parse((await q.getForUpdate('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
     const x = list.find(y => y.id === turnId); if (x) x.note = note;
     await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(list), row.id);
   });

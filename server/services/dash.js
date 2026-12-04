@@ -658,6 +658,9 @@ export const getLayout = async id => readLayout(await q.get(`SELECT ${LAYOUT_COL
 export const layoutsOf = async (classId, ownerId) => (await q.all(`SELECT ${LAYOUT_COLS} FROM dash_layouts WHERE class_id=? AND owner_id=? ORDER BY position, created_at`, classId, ownerId)).map(readLayout);
 export const classState = async classId => (await q.get('SELECT * FROM dash_class WHERE class_id=?', classId)) || { class_id: classId, layout_id: null, pins: '[]', pins_at: 0, eyes_until: 0, eyes_by: null, eyes_at: 0 };
 const ensureClassRow = async classId => await q.run('INSERT OR IGNORE INTO dash_class(class_id) VALUES (?)', classId);
+/** The class's timers read locked, inside a transaction (race audit, docs/plans/db-async-rmw.md): timers started, set
+ *  or retimed at once each keep their change. */
+const lockedTimers = async classId => { await ensureClassRow(classId); return (await q.getForUpdate('SELECT timers FROM dash_class WHERE class_id=?', classId)).timers; };
 
 /** The New layout sheet's "make your own" without copying the layout on screen: a clock, today's goal and the agenda
  *  (both pinned on student screens). A first visit makes the ready-made set instead (ensureLayouts). */
@@ -673,10 +676,14 @@ export function starterWidgets() {
  *  a teacher with any layout gets nothing new. The check and the six inserts are one IMMEDIATE transaction: it takes
  *  the database's write lock before it counts, so two first requests at once (two tabs, or two server processes on the
  *  one database file) can never both find none and make the set twice. t is the teacher's translate function. */
+const layoutsLock = (classId, userId) => `dash-layouts:${classId}:${userId}`;
 export async function ensureLayouts(u, c, t) {
   let list = await layoutsOf(c.id, u.id);
   if (list.length) return list;
   await tx(async () => {
+    // The teacher's layouts in this class are counted under their lock: on Postgres two first visits at once would
+    // each count none (BEGIN IMMEDIATE serialises them only on SQLite; docs/plans/db-async-rmw.md).
+    await q.lock(layoutsLock(c.id, u.id));
     if ((await q.get('SELECT COUNT(*) n FROM dash_layouts WHERE class_id=? AND owner_id=?', c.id, u.id)).n) return;
     for (const id of DEFAULT_SET) {
       const r = await createFromTemplate(u, c, id, { t });
@@ -696,10 +703,17 @@ export async function currentLayout(u, c, list) {
 }
 export async function createLayout(u, c, { name, widgets = [], bg = DEFAULT_BG } = {}) {
   const n = cleanText(name, 40); if (!n) return { error: 'name' };
-  const count = (await q.get('SELECT COUNT(*) n FROM dash_layouts WHERE class_id=? AND owner_id=?', c.id, u.id)).n;
-  if (count >= MAX_LAYOUTS) return { error: 'tooMany' };
+  const ws = JSON.stringify(await ownPictures(cleanWidgets(widgets, 'teacher'), u, c)), b = JSON.stringify(await cleanBg(bg, u, c.id));
   const id = uid(12), t = now();
-  await q.run(`INSERT INTO dash_layouts(${LAYOUT_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?)`, id, c.id, u.id, n, JSON.stringify(await ownPictures(cleanWidgets(widgets, 'teacher'), u, c)), JSON.stringify(await cleanBg(bg, u, c.id)), count, t, t, t);
+  // Counted and added under the teacher's layouts lock: two at once never pass MAX_LAYOUTS or share a place.
+  const full = await tx(async () => {
+    await q.lock(layoutsLock(c.id, u.id));
+    const count = (await q.get('SELECT COUNT(*) n FROM dash_layouts WHERE class_id=? AND owner_id=?', c.id, u.id)).n;
+    if (count >= MAX_LAYOUTS) return true;
+    await q.run(`INSERT INTO dash_layouts(${LAYOUT_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?)`, id, c.id, u.id, n, ws, b, count, t, t, t);
+    return false;
+  });
+  if (full) return { error: 'tooMany' };
   // The first layout anyone makes for a class is the one students follow.
   await ensureClassRow(c.id);
   if (!(await classState(c.id)).layout_id) await useLayout(u, c, id);
@@ -1158,8 +1172,9 @@ export const MAX_TIMER_MS = 3 * 3600e3;
 /** A timer's state mode for its widget: 'down' (timer mode) or 'up' (stopwatch mode). */
 export const timerMode = w => (w.type === 'stopwatch' || (w.s && w.s.mode === 'stopwatch') ? 'up' : 'down');
 /** Forget these timers' runs (a timer switched mode). */
-async function dropTimers(classId, ids) {
-  const all = json((await classState(classId)).timers, {});
+async function dropTimers(classId, ids) { return await tx(async () => await dropTimersLocked(classId, ids)); }
+async function dropTimersLocked(classId, ids) {
+  const all = json(await lockedTimers(classId), {});
   if (!ids.some(id => Object.hasOwn(all, id))) return;
   for (const id of ids) delete all[id];
   await q.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify(all), classId);
@@ -1171,8 +1186,9 @@ export function retime(st, ms, t, m) {
   return { ...st, dur: ms, base: 0, start: going ? t : 0, on: going, m };
 }
 /** These countdowns' runs take their widget's new Starting minutes (only ones that have a run: others start from it). */
-async function retimeTimers(classId, widgets, t = now()) {
-  const all = json((await classState(classId)).timers, {});
+async function retimeTimers(classId, widgets, t = now()) { return await tx(async () => await retimeTimersLocked(classId, widgets, t)); }
+async function retimeTimersLocked(classId, widgets, t) {
+  const all = json(await lockedTimers(classId), {});
   let n = 0;
   for (const w of widgets) {
     const cur = all[w.id]; if (!cur || cur.mode !== 'down') continue;
@@ -1188,9 +1204,10 @@ export function timerView(st, t = now()) {
   const left = Math.max(0, st.dur - elapsed);
   return { elapsed: Math.min(elapsed, st.dur), left, done: left === 0 };
 }
-export async function timerAction(u, c, wid, { action, ms, run } = {}, t = now()) {
+export async function timerAction(u, c, wid, opts = {}, t = now()) { return await tx(async () => await timerActionLocked(u, c, wid, opts, t)); }
+async function timerActionLocked(u, c, wid, { action, ms, run } = {}, t) {
   const w = await teacherWidget(u, c, wid, TIMER_TYPES); if (!w) return { error: 'notFound' };
-  const all = json((await classState(c.id)).timers, {});
+  const all = json(await lockedTimers(c.id), {});
   const down = timerMode(w) === 'down';
   // A run of the other mode (the widget was switched) is never carried over: it starts from nothing.
   const cur = all[w.id] && all[w.id].mode === (down ? 'down' : 'up') ? all[w.id] : { mode: down ? 'down' : 'up', dur: down ? (w.s.minutes || 5) * 60e3 : 0, base: 0, start: 0, on: false };
@@ -1317,7 +1334,8 @@ export async function createCheck(u, c, { kind, question, options } = {}) {
   const id = uid(12), t = now(), text = cleanText(question, 120);
   await tx(async () => {
     await dropOldChecks(c);
-    // One open check at a time: a new one ends the last.
+    // One open check at a time: a new one ends the last (under the class's checks lock on every instance).
+    await q.lock(`dash-checks:${c.id}`);
     for (const old of await q.all('SELECT id FROM dash_checks WHERE class_id=? AND ended_at IS NULL', c.id)) await endCheckRow(c, old.id, t);
     await q.run('INSERT INTO dash_checks(id, class_id, day, kind, question, options, by_id, created_at) VALUES (?,?,?,?,?,?,?,?)', id, c.id, day, kind, text, JSON.stringify(opts), u.id, t);
     await q.run("INSERT INTO dash_pushes(id, class_id, day, kind, ref, title, by_id, created_at) VALUES (?,?,?,'check',?,?,?,?)", uid(12), c.id, day, id, text, u.id, t);
@@ -1687,8 +1705,15 @@ export async function passTeacher(u, c, { action, pass } = {}) {
   else if (!p) return { error: 'notFound' };
   else if (action === 'approve') {
     if (p.state !== 'asked') return { error: 'notFound' };
-    if ((await passSettings(u, c)).oneOut && (await q.get("SELECT 1 FROM dash_passes WHERE class_id=? AND state='out'", c.id))) return { error: 'oneOut' };
-    await q.run("UPDATE dash_passes SET state='out', out_at=? WHERE id=?", now(), p.id);
+    // One out at a time: checked and sent under the class's pass lock, in one transaction (race audit).
+    const oneOut = (await passSettings(u, c)).oneOut;
+    const no = await tx(async () => {
+      await q.lock(`dash-pass:${c.id}`);
+      if (oneOut && (await q.get("SELECT 1 FROM dash_passes WHERE class_id=? AND state='out'", c.id))) return { error: 'oneOut' };
+      if (!(await q.run("UPDATE dash_passes SET state='out', out_at=? WHERE id=? AND state='asked'", now(), p.id)).changes) return { error: 'notFound' };
+      return null;
+    });
+    if (no) return no;
   } else if (action === 'decline') {
     if (p.state !== 'asked') return { error: 'notFound' };
     await q.run("UPDATE dash_passes SET state='declined' WHERE id=?", p.id);

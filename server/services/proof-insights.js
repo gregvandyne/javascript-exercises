@@ -10,6 +10,7 @@
 //     AI is off, resting or failed, or nobody asked yet). No rankings of students anywhere.
 //   - On demand ("Ask Oomba"), cached per assigned lesson and step (proof_insights) until a new hand-in arrives (hand-ins
 //     are final, so the number handed in is the cache's key) or the teacher reads the page in another language.
+import { once } from '../db/claim.js';
 import { now, audit, q } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
@@ -123,6 +124,11 @@ export async function ask(u, clId, stepId, { lang = 'en' } = {}) {
   const { rows, students } = await rowsOf(s.cl, s.step);
   const f = factsOf(s.step, rows, students);
   if (!f.handed) return fail('noneYet');
+  // Asks at once (two tabs, two teachers of the class, two instances) call the AI once: the others get its answer,
+  // from the cache it writes (docs/plans/db-async-rmw.md).
+  return await once(`proof-insight:${s.cl.id}:${s.step.id}:${lang}`, () => answer(u, s, f, lang));
+}
+async function answer(u, s, f, lang) {
   const c = await cached(s.cl, s.step);
   if (fresh(c, f, lang)) return ok({ insight: { read: c.read, tips: c.tips, at: c.at }, ai: true, cached: true });
   const client = aiHooks.create ? { messages: { create: aiHooks.create } } : await anthropic('free');

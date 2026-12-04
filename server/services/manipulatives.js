@@ -19,7 +19,7 @@
 // Every board that is saved, pushed or sent in is rebuilt here (cleanState): an object, at most STATE_MAX characters,
 // sticky notes and labels checked with the site's word rules (textfilter.js), counts and sizes capped.
 import crypto from 'node:crypto';
-import { uid, now, audit, q } from '../db.js';
+import { uid, now, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { getUser } from '../auth.js';
 import * as S from './schools.js';
@@ -434,13 +434,17 @@ export async function join(u, { code, id } = {}) {
   if (!s || !(await studentSession(u, s.id))) return fail('notFound');
   if (s.status !== 'active') return fail('ended');
   const t = now();
-  if (!(await q.get('SELECT 1 FROM manip_work WHERE session_id=? AND user_id=?', s.id, u.id))) {
-    // Their square in the room: the first free slot of the grid.
+  // Their square in the room: the first free slot of the grid, picked under the room's lock (race audit): a class
+  // joining at once gets one square each.
+  const added = await tx(async () => {
+    await q.lock(`manip-join:${s.id}`);
+    if (await q.get('SELECT 1 FROM manip_work WHERE session_id=? AND user_id=?', s.id, u.id)) return false;
     const used = new Set((await q.all('SELECT slot FROM manip_work WHERE session_id=?', s.id)).map(r => r.slot));
     let slot = 0; while (used.has(slot)) slot++;
     await q.run("INSERT INTO manip_work(session_id, user_id, state, joined_at, updated_at, slot) VALUES (?,?,'{}',?,?,?)", s.id, u.id, t, t, slot);
-    LIVE.publish(s.id, { t: 'dirty' });
-  }
+    return true;
+  });
+  if (added) LIVE.publish(s.id, { t: 'dirty' });
   return ok({ session: { id: s.id, tool: s.tool } });
 }
 /** What a student's page reads: the session, the board their teacher pushed, their own board. Never anyone else's. */
@@ -650,10 +654,13 @@ function posOf(s) {
 }
 /** Keep the running room's position with the session (see DECK_AT). The room's change time stays: nothing to redraw. */
 async function keepStep(sid) {
-  const s = await getSession(sid); if (!s) return;
-  const pos = LIVE.stepOf(sid), room = json(s.room || '{}', {}) || {};
-  room[DECK_AT] = { cur: pos.cur, pace: !!pos.pace, mine: Object.fromEntries(pos.mine) };
-  await q.run('UPDATE manip_sessions SET room=? WHERE id=?', JSON.stringify(room), sid);
+  // The room read locked and written in one transaction (race audit): a push or the teacher's save meanwhile is kept.
+  await tx(async () => {
+    const s = await q.getForUpdate('SELECT room FROM manip_sessions WHERE id=?', sid); if (!s) return;
+    const pos = LIVE.stepOf(sid), room = json(s.room || '{}', {}) || {};
+    room[DECK_AT] = { cur: pos.cur, pace: !!pos.pace, mine: Object.fromEntries(pos.mine) };
+    await q.run('UPDATE manip_sessions SET room=? WHERE id=?', JSON.stringify(room), sid);
+  });
 }
 /** Where the deck is: the teacher's step, and a student's own while they go at their own pace (clamped to the deck). */
 export function stepIndex(s, steps, key) {
@@ -768,8 +775,15 @@ export async function saveArea(u, id, key, state) {
   if (key === 't' && prev[DECK_AT]) next[DECK_AT] = prev[DECK_AT]; else delete next[DECK_AT];
   if (key === 't' && prev[PUSH_KEYS]) next[PUSH_KEYS] = prev[PUSH_KEYS]; else delete next[PUSH_KEYS];
   const text = JSON.stringify(next);
-  if (key === 't') await q.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', text, now(), s.id);
-  else await q.run('UPDATE manip_work SET state=?, updated_at=? WHERE session_id=? AND user_id=?', text, now(), s.id, String(key));
+  if (key === 't') {
+    // The server's own keys (sizes, the deck's position, a push's answers) come from the room as it is now, read locked
+    // (race audit): a step or a push that landed after this save read the room is never undone by it.
+    await tx(async () => {
+      const fresh = json(((await q.getForUpdate('SELECT room FROM manip_sessions WHERE id=?', s.id)) || {}).room || '{}', {}) || {};
+      for (const k of ['layout', DECK_AT, PUSH_KEYS]) { if (fresh[k] !== undefined) next[k] = fresh[k]; else delete next[k]; }
+      await q.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(next), now(), s.id);
+    });
+  } else await q.run('UPDATE manip_work SET state=?, updated_at=? WHERE session_id=? AND user_id=?', text, now(), s.id, String(key));
   LIVE.publish(s.id, { t: 'dirty', k: key });
   return ok();
 }

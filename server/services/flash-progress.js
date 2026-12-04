@@ -13,7 +13,7 @@
 // device does not wipe them); the level is the latest. Only the student the step is assigned to writes their own row
 // (progress.context); the teacher reads it on the lesson's page (routes/progress.js, views/flash-step.js), never
 // another student. No names here: the page that shows it already has the teacher's roster.
-import { q } from '../db.js';
+import { q, tx } from '../db.js';
 import * as P from './progress.js';
 import * as games from './games.js';
 import * as gameSets from './game-sets.js';
@@ -64,9 +64,13 @@ export async function record(u, clId, stepId, cards) {
   const n = s.items[0].c.length, got = cleanCards(cards, n);
   if (!got) return fail('badRequest');
   if (!(await P.get(clId, stepId, u.id))) { const r = await P.gameStarted(u, clId, stepId); if (!r.ok) return r; }
-  const old = readMarks(((await P.get(clId, stepId, u.id)) || {}).marks, n);
-  const misses = got.misses.map((m, i) => Math.max(m, old.misses[i]));
-  await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', writeMarks(got.levels, misses), clId, stepId, u.id);
+  // The old marks read locked and the new ones written in one transaction: two saves at once never lose a miss
+  // (docs/plans/db-async-rmw.md).
+  await tx(async () => {
+    const old = readMarks(((await q.getForUpdate('SELECT marks FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', clId, stepId, u.id)) || {}).marks, n);
+    const misses = got.misses.map((m, i) => Math.max(m, old.misses[i]));
+    await q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', writeMarks(got.levels, misses), clId, stepId, u.id);
+  });
   return ok({ mastered: got.levels.filter(l => l === '3').length, n });
 }
 

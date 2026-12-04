@@ -104,8 +104,8 @@ export async function setShare(u, gameId, setId, classId, on) {
   if (on) {
     if (row && row.hidden_at) return fail('hidden');
     if (!sharedItems(s.items)) return fail('bad');
-    if (!row) await q.run('INSERT INTO flash_shares(set_id, class_id, owner_id, shared_at) VALUES (?,?,?,?)', setId, c.id, u.id, now());
-  } else if (row && !row.hidden_at) await q.run('DELETE FROM flash_shares WHERE set_id=? AND class_id=?', setId, c.id);
+    if (!row) await q.run('INSERT INTO flash_shares(set_id, class_id, owner_id, shared_at) VALUES (?,?,?,?) ON CONFLICT(set_id, class_id) DO NOTHING', setId, c.id, u.id, now());
+  } else if (row && !row.hidden_at) await q.run('DELETE FROM flash_shares WHERE set_id=? AND class_id=? AND hidden_at IS NULL', setId, c.id);   // a teacher's hide meanwhile stays (race audit)
   await audit(u.id, on ? 'flash.share' : 'flash.unshare', setId, { class: c.id });
   return ok({ classes: await stateFor(u, setId) });
 }

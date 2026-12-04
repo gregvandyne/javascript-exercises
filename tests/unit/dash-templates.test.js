@@ -252,8 +252,9 @@ test('two first visits at once (two tabs) make the set once', async () => {
   assert.equal(new Set(await names(w.A, w.T)).size, D.DEFAULT_SET.length, 'no name twice');
   // The check and the inserts are one IMMEDIATE transaction (the write lock is taken before counting).
   const src = fs.readFileSync('server/services/dash.js', 'utf8'), fn = src.slice(src.indexOf('export async function ensureLayouts('), src.indexOf('/** The layout the teacher sees now'));
-  assert.match(fn, /await tx\(async \(\) => \{\n\s+if \(\(await q\.get\('SELECT COUNT\(\*\) n FROM dash_layouts WHERE class_id=\? AND owner_id=\?', c\.id, u\.id\)\)\.n\) return;/);
-  // tx opens with BEGIN IMMEDIATE on SQLite (server/db/sqlite.js); Postgres is the PR 2e race audit.
+  // On Postgres the count is taken under the teacher's layouts lock (the PR 2e race audit, docs/plans/db-async-rmw.md).
+  assert.match(fn, /await tx\(async \(\) => \{\n(\s+\/\/.*\n)*\s+await q\.lock\(layoutsLock\(c\.id, u\.id\)\);\n\s+if \(\(await q\.get\('SELECT COUNT\(\*\) n FROM dash_layouts WHERE class_id=\? AND owner_id=\?', c\.id, u\.id\)\)\.n\) return;/);
+  // tx opens with BEGIN IMMEDIATE on SQLite (server/db/sqlite.js).
 });
 
 test('two server processes on one database file, first visit at the same moment: the set is made once', async () => {
