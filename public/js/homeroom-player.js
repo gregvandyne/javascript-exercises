@@ -99,7 +99,9 @@ export function gamePlayer(opts) {
   // ---------------------------------------------------------------- in Hub windows (HUB_WINDOWS)
   const WS = new Map();   // id -> { x, api, frame, as }
   const winSrc = (x, as) => { const s = src(x.href); return x.try ? withQ(s, as ? `hras=1&hrc=${encodeURIComponent(opts.classId || '')}` : 'hpv=1') : s; };
-  const badgeOf = (x, as) => (x.try ? (as ? opts.win.student : opts.win.preview) : '');
+  // (a game to try: Preview or As a student; anything else says what it is itself, find's badge: a lesson's Teacher's
+  // view, a Manipulatives tool's Try it)
+  const badgeOf = (x, as) => (x.try ? (as ? opts.win.student : opts.win.preview) : x.badge || '');
   function openWin(id, wm, found = opts.find(id)) {
     const had = WS.get(id);
     if (had) { had.api.show(); return true; }

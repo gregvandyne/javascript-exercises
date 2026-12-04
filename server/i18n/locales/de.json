@@ -2611,7 +2611,9 @@
         "readyLead": "Bereit zum Ausprobieren. Die Kinder sehen es erst, wenn du es austeilst.",
         "classLead": "Auf der Klassenseite zugewiesen.",
         "noWindow": "Das öffnet sich noch nicht in einem Fenster. Es liegt auf den Tischen der Kinder.",
-        "nothing": "Hier gibt es nichts zu tun."
+        "nothing": "Hier gibt es nichts zu tun.",
+        "viewBadge": "Ansicht für Lehrkräfte",
+        "tryBadge": "Ausprobieren: nichts wird gespeichert"
       }
     },
     "stories": {
@@ -7230,7 +7232,8 @@
       "gone": "Diese Datei wurde entfernt.",
       "notYours": "Nur die Lehrkraft, die diese Datei hinzugefügt hat, kann sie öffnen.",
       "moveHint": "Zieh an der Leiste, um sie zu verschieben, und an der Ecke, um die Größe zu ändern.",
-      "openBig": "Groß öffnen"
+      "openBig": "Groß öffnen",
+      "popOut": "In einem Fenster öffnen"
     },
     "reading-fluency": {
       "noClasses": "Sie haben noch keine Klasse, mit der Sie eine Lesung machen können.",
