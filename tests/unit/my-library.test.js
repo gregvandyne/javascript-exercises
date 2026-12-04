@@ -28,7 +28,7 @@ test('a teacher who made one of each kind sees every kind, newest change first, 
   const r = ML.libraryOf(ana);
   assert.deepEqual(kinds(r.items), ['rubric', 'quiz', 'book', 'plan', 'worksheet', 'board', 'activity', 'game']);
   assert.deepEqual(r.kinds, ML.KINDS, 'every kind is one this teacher can make');
-  assert.deepEqual(r.filters.map(f => f.key), ['all', 'games', 'activities', 'boards', 'worksheets', 'plans', 'books', 'quizzes', 'rubrics']);
+  assert.deepEqual(r.filters.map(f => f.key), ['all', 'games', 'activities', 'boards', 'worksheets', 'plans', 'books', 'quizzes', 'rubrics', 'decks']);
   const by = Object.fromEntries(r.items.map(it => [it.kind, it]));
   // The owner's case: the Arithmetic Lab activity is there, with the teacher's own title and what it is.
   assert.equal(by.activity.id, made.activity);

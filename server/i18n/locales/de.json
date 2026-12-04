@@ -7521,6 +7521,17 @@
       "page": "Seite {page} von {pages}",
       "cover": "Das Titelbild",
       "readLabel": "{name} liest {title}"
+    },
+    "deck-editor": {
+      "goTo": "Folie {n}: {layout}",
+      "hasProblem": "muss korrigiert werden",
+      "upTo": "Bis zu {max}, jeweils bis zu {each} Zeichen.",
+      "editing": "Wird bearbeitet…",
+      "saving": "Wird gespeichert…",
+      "saved": "Gespeichert",
+      "notSaved": "Nicht gespeichert. Prüfe deine Verbindung.",
+      "badJson": "Das ist noch nicht gültig. Prüfe die Kommas und Anführungszeichen.",
+      "deleteAsk": "Folie {n} löschen?"
     }
   },
   "favorites": {
@@ -18489,7 +18500,8 @@
       "plans": "Unterrichtspläne",
       "books": "Bücher",
       "quizzes": "Quizsets",
-      "rubrics": "Bewertungsraster"
+      "rubrics": "Bewertungsraster",
+      "decks": "Folien"
     },
     "changed": "Geändert {when}",
     "more": "Mehr zeigen",
@@ -18509,7 +18521,8 @@
       "book": "Buch",
       "bookCyoa": "Buch · Wähle deinen Weg",
       "quiz": "Quizset · {count, plural, one {# Frage} other {# Fragen}}",
-      "rubric": "Bewertungsraster · {count, plural, one {# Kriterium} other {# Kriterien}}"
+      "rubric": "Bewertungsraster · {count, plural, one {# Kriterium} other {# Kriterien}}",
+      "deck": "Folien · {count, plural, one {# Folie} other {# Folien}}"
     },
     "size": {
       "problems": "{count, plural, one {# Aufgabe} other {# Aufgaben}}",
@@ -18570,7 +18583,10 @@
       "rubricsText": "Bewertungsraster, mit denen du Arbeiten bewertest, erscheinen hier.",
       "rubricsGo": "Ein Bewertungsraster machen",
       "search": "Nichts passt zu „{q}“",
-      "searchText": "Probiere andere Wörter oder zeige Alle."
+      "searchText": "Probiere andere Wörter oder zeige Alle.",
+      "decks": "Noch keine Folien",
+      "decksText": "Folien, die du machst, erscheinen hier. Präsentiere sie oder lade sie als PowerPoint herunter.",
+      "decksGo": "Folien machen"
     },
     "drop": {
       "added": "Zu {folder} hinzugefügt",
@@ -18628,6 +18644,11 @@
       "fractionLab": {
         "desc": "Brüche zum Anschauen: Laborproben in gleiche Gruppen teilen und Brüche mit Folien multiplizieren.",
         "go": "Bruch-Aktivität erstellen"
+      },
+      "slides": {
+        "name": "Folien",
+        "desc": "Folien für eine Stunde, mit Diagrammen. Präsentiere sie oder lade sie als PowerPoint herunter.",
+        "go": "Folien machen"
       }
     },
     "recent": {
@@ -18807,6 +18828,119 @@
       "levelAtLeast": "Geschätztes Niveau ({scale}): mindestens {level} (darüber noch nicht getestet).",
       "levelRange": "Geschätztes Niveau ({scale}): zwischen {from} und {to}.",
       "levelBelow": "Geschätztes Niveau ({scale}): unter {level} (darunter noch nicht getestet)."
+    }
+  },
+  "decks": {
+    "untitled": "Folien ohne Titel",
+    "deckTitle": "Titel",
+    "deckTitlePh": "Gib den Folien einen Namen",
+    "present": "Präsentieren",
+    "downloadPptx": "Als PowerPoint herunterladen",
+    "slides": "Folien",
+    "addSlide": "Folie hinzufügen",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "duplicateSlide": "Folie duplizieren",
+    "deleteSlide": "Folie löschen",
+    "slideOf": "Folie {n} von {count}",
+    "prev": "Zurück",
+    "next": "Weiter",
+    "fullScreen": "Vollbild",
+    "edit": "Bearbeiten",
+    "copyWord": "Kopie",
+    "deleteAsk": "„{title}“ löschen? Das kann nicht rückgängig gemacht werden.",
+    "layout": {
+      "title": "Titel",
+      "idea": "Große Idee",
+      "two": "Zwei Spalten",
+      "diagram": "Diagramm",
+      "example": "Musteraufgabe",
+      "turn": "Jetzt ihr",
+      "words": "Wichtige Wörter",
+      "summary": "Zusammenfassung",
+      "check": "Abschlussfragen"
+    },
+    "layoutWhat": {
+      "title": "Der Titel und eine Zeile darunter",
+      "idea": "Ein Satz, groß",
+      "two": "Zwei Listen nebeneinander, zum Beispiel vorher und nachher",
+      "diagram": "Ein Bild aus Zahlen: Bruchstreifen, ein Zahlenstrahl, ein Diagramm",
+      "example": "Eine Aufgabe, ihre Schritte und die Lösung",
+      "turn": "Aufgaben, die die Klasse selbst probiert",
+      "words": "Wörter und was sie bedeuten",
+      "summary": "Die wichtigsten Punkte zum Merken",
+      "check": "Ein paar Fragen, bevor die Klasse geht"
+    },
+    "field": {
+      "title": "Titel",
+      "subtitle": "Untertitel",
+      "text": "Die große Idee",
+      "leftHead": "Überschrift links",
+      "rightHead": "Überschrift rechts",
+      "left": "Liste links",
+      "right": "Liste rechts",
+      "caption": "Bildunterschrift",
+      "problem": "Aufgabe",
+      "answer": "Lösung",
+      "steps": "Schritte",
+      "prompt": "Anleitung",
+      "items": "Fragen",
+      "points": "Punkte",
+      "words": "Wichtige Wörter",
+      "word": "Wort",
+      "means": "Bedeutung",
+      "notes": "Notizen",
+      "layout": "Layout",
+      "diagram": "Diagramm",
+      "diagramKind": "Art des Diagramms",
+      "diagramData": "Die Zahlen des Diagramms"
+    },
+    "hint": {
+      "title": "Füge einen Titel hinzu",
+      "subtitle": "Füge eine Zeile unter dem Titel hinzu",
+      "text": "Schreib die eine Idee für diese Folie",
+      "left": "Füge die linke Liste hinzu",
+      "right": "Füge die rechte Liste hinzu",
+      "diagram": "Wähle eine Art von Diagramm",
+      "caption": "Füge eine Bildunterschrift hinzu",
+      "problem": "Schreib die Aufgabe",
+      "steps": "Füge die Schritte hinzu",
+      "items": "Füge die Fragen hinzu",
+      "words": "Füge Wörter und ihre Bedeutung hinzu",
+      "points": "Füge die Punkte hinzu",
+      "oneALine": "Eins pro Zeile.",
+      "diagramData": "Ändere hier Zahlen und Wörter; die Folie zeichnet das Diagramm neu.",
+      "notes": "Nur du siehst sie, unter der Folie in PowerPoint."
+    },
+    "diagram": {
+      "numberline": "Zahlenstrahl",
+      "bars": "Balkenmodell",
+      "fraction": "Bruchstreifen",
+      "places": "Stellenwert",
+      "array": "Punktfeld",
+      "shapes": "Formen",
+      "chart": "Diagramm",
+      "table": "Tabelle",
+      "tally": "Strichliste",
+      "plane": "Koordinatensystem",
+      "boxplot": "Boxplot",
+      "angles": "Winkel",
+      "righttriangle": "Rechtwinkliges Dreieck",
+      "flow": "Ablaufdiagramm"
+    },
+    "errors": {
+      "at": "Folie {slide}, {field}: {msg}",
+      "noTitle": "Gib diesen Folien einen Titel.",
+      "titleLong": "Der Titel ist zu lang: höchstens {n} Zeichen.",
+      "noSlides": "Füge mindestens eine Folie hinzu.",
+      "tooMany": "Höchstens {n} Folien: Teile sie in zwei Sätze auf.",
+      "layout": "Wähle ein Layout.",
+      "missing": "Das ist leer. Füll es aus oder wähle ein anderes Layout.",
+      "tooLong": "Zu lang für die Folie: höchstens {n} Zeichen.",
+      "fewItems": "Füge mindestens eins hinzu.",
+      "manyItems": "Höchstens {n} passen auf diese Folie. Verschiebe einige auf die nächste Folie.",
+      "notesLong": "Notizen haben höchstens {n} Zeichen.",
+      "diagram": "Das Diagramm konnte nicht gezeichnet werden. Prüfe seine Zahlen."
     }
   }
 }

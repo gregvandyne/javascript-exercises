@@ -109,7 +109,7 @@ export function shelfRedirect(req, res, ctx) {
   return true;
 }
 /** Where each kind is made, for an empty filter (a lesson plan is made right there: a title and Create). */
-const MAKE_AT = { all: '/build/new', games: '/build/new', activities: '/play/arithmetic-lab?mode=assign', boards: '/manipulatives', worksheets: '/figures', books: '/library/make', quizzes: '/live/sets', rubrics: '/teach/rubrics' };
+const MAKE_AT = { all: '/build/new', games: '/build/new', activities: '/play/arithmetic-lab?mode=assign', boards: '/manipulatives', worksheets: '/figures', books: '/library/make', quizzes: '/live/sets', rubrics: '/teach/rubrics', decks: '/decks/new' };
 const cleanKey = k => String(k).replace(/[^\w-]/g, '_');
 
 /** The + Assign / ✓ Assigned toggle (the class page). Each kind's own flow: a game as today (libToggle), an activity on
@@ -169,6 +169,7 @@ function deleteAsk(t, it, lib) {
   if (it.kind === 'plan') { const count = lib.planClasses(it.id); return count ? t('lessons.lesson.deleteAssignedConfirm', { name: title, count }) : t('lessons.lesson.deleteConfirm', { name: title }); }
   if (it.kind === 'book') return `${t('js.storybook-books.deleteQ', { title })} ${t('js.storybook-books.deleteText')}`;
   if (it.kind === 'quiz') return t('js.live-sets.archiveConfirm');
+  if (it.kind === 'deck') return t('decks.deleteAsk', { title });
   return t('rubrics.deleteConfirm', { title });
 }
 /** The ⋯ menu of a library row: Open, Edit, Print, Duplicate, Save to collection, Remove from collection, Delete. */

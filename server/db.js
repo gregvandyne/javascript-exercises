@@ -1788,6 +1788,12 @@ export const MIGRATIONS = [
   // (brands/u-<id>/<random>.png). One row per teacher who set one; no row: their school's brand, else Oomba's. A school's
   // brand is in schools.settings (brand), not here. Goes with the account.
   ['0164_teacher_brands', `CREATE TABLE IF NOT EXISTS teacher_brands (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, brand TEXT NOT NULL, updated_at INTEGER NOT NULL);`],
+  // A teacher's slide decks (services/teacher-decks.js; docs/decisions.md "Teacher decks (4 Dec 2026)"): the deck as
+  // JSON { title, slides } in services/deck-format.js's shape; made in the editor or by the Oomba chat (source 'chat').
+  // In My library (kind 'deck'). Goes with the account.
+  ['0165_teacher_decks', `CREATE TABLE IF NOT EXISTS teacher_decks (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL, deck TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'editor', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS teacher_decks_owner ON teacher_decks(owner_id, updated_at);`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

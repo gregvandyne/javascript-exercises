@@ -7521,6 +7521,17 @@
       "page": "Pagina {page} di {pages}",
       "cover": "La copertina",
       "readLabel": "{name} sta leggendo {title}"
+    },
+    "deck-editor": {
+      "goTo": "Diapositiva {n}: {layout}",
+      "hasProblem": "da correggere",
+      "upTo": "Fino a {max}, ciascuno fino a {each} caratteri.",
+      "editing": "Modifica in corso…",
+      "saving": "Salvataggio…",
+      "saved": "Salvato",
+      "notSaved": "Non salvato. Controlla la connessione.",
+      "badJson": "Non è ancora valido. Controlla virgole e virgolette.",
+      "deleteAsk": "Eliminare la diapositiva {n}?"
     }
   },
   "favorites": {
@@ -18489,7 +18500,8 @@
       "plans": "Piani di lezione",
       "books": "Libri",
       "quizzes": "Quiz",
-      "rubrics": "Rubriche"
+      "rubrics": "Rubriche",
+      "decks": "Diapositive"
     },
     "changed": "Modificato {when}",
     "more": "Mostra altro",
@@ -18509,7 +18521,8 @@
       "book": "Libro",
       "bookCyoa": "Libro · Scegli la tua strada",
       "quiz": "Quiz · {count, plural, one {# domanda} other {# domande}}",
-      "rubric": "Rubrica · {count, plural, one {# criterio} other {# criteri}}"
+      "rubric": "Rubrica · {count, plural, one {# criterio} other {# criteri}}",
+      "deck": "Diapositive · {count, plural, one {# diapositiva} other {# diapositive}}"
     },
     "size": {
       "problems": "{count, plural, one {# problema} other {# problemi}}",
@@ -18570,7 +18583,10 @@
       "rubricsText": "Le rubriche che crei per valutare i lavori compaiono qui.",
       "rubricsGo": "Crea una rubrica",
       "search": "Niente corrisponde a «{q}»",
-      "searchText": "Prova con altre parole o mostra Tutto."
+      "searchText": "Prova con altre parole o mostra Tutto.",
+      "decks": "Ancora nessuna diapositiva",
+      "decksText": "Le diapositive che crei compaiono qui. Presentale o scaricale come PowerPoint.",
+      "decksGo": "Crea diapositive"
     },
     "drop": {
       "added": "Aggiunto a {folder}",
@@ -18628,6 +18644,11 @@
       "fractionLab": {
         "desc": "Frazioni da vedere: campioni di laboratorio in gruppi uguali e fogli trasparenti per moltiplicare.",
         "go": "Crea un'attività sulle frazioni"
+      },
+      "slides": {
+        "name": "Diapositive",
+        "desc": "Diapositive per una lezione, con diagrammi. Presentale o scaricale come PowerPoint.",
+        "go": "Crea diapositive"
       }
     },
     "recent": {
@@ -18807,6 +18828,119 @@
       "levelAtLeast": "Livello stimato ({scale}): almeno {level} (non ancora provato sopra).",
       "levelRange": "Livello stimato ({scale}): tra {from} e {to}.",
       "levelBelow": "Livello stimato ({scale}): sotto {level} (non ancora provato sotto)."
+    }
+  },
+  "decks": {
+    "untitled": "Diapositive senza titolo",
+    "deckTitle": "Titolo",
+    "deckTitlePh": "Dai un nome a queste diapositive",
+    "present": "Presenta",
+    "downloadPptx": "Scarica come PowerPoint",
+    "slides": "Diapositive",
+    "addSlide": "Aggiungi una diapositiva",
+    "moveUp": "Su",
+    "moveDown": "Giù",
+    "duplicateSlide": "Duplica diapositiva",
+    "deleteSlide": "Elimina diapositiva",
+    "slideOf": "Diapositiva {n} di {count}",
+    "prev": "Indietro",
+    "next": "Avanti",
+    "fullScreen": "Schermo intero",
+    "edit": "Modifica",
+    "copyWord": "copia",
+    "deleteAsk": "Eliminare \"{title}\"? Non si può annullare.",
+    "layout": {
+      "title": "Titolo",
+      "idea": "Idea chiave",
+      "two": "Due colonne",
+      "diagram": "Diagramma",
+      "example": "Esempio svolto",
+      "turn": "Tocca a voi",
+      "words": "Parole chiave",
+      "summary": "Riepilogo",
+      "check": "Biglietto d'uscita"
+    },
+    "layoutWhat": {
+      "title": "Il titolo e una riga sotto",
+      "idea": "Una frase, in grande",
+      "two": "Due elenchi affiancati, come prima e dopo",
+      "diagram": "Un disegno fatto con i numeri: strisce delle frazioni, una linea dei numeri, un grafico",
+      "example": "Un problema, i suoi passaggi e la risposta",
+      "turn": "Problemi da far provare alla classe",
+      "words": "Parole e il loro significato",
+      "summary": "I punti principali da ricordare",
+      "check": "Qualche domanda prima che la classe esca"
+    },
+    "field": {
+      "title": "Titolo",
+      "subtitle": "Sottotitolo",
+      "text": "L'idea chiave",
+      "leftHead": "Intestazione a sinistra",
+      "rightHead": "Intestazione a destra",
+      "left": "Elenco a sinistra",
+      "right": "Elenco a destra",
+      "caption": "Didascalia",
+      "problem": "Problema",
+      "answer": "Risposta",
+      "steps": "Passaggi",
+      "prompt": "Consegna",
+      "items": "Domande",
+      "points": "Punti",
+      "words": "Parole chiave",
+      "word": "Parola",
+      "means": "Significato",
+      "notes": "Note del relatore",
+      "layout": "Layout",
+      "diagram": "Diagramma",
+      "diagramKind": "Tipo di diagramma",
+      "diagramData": "I numeri del diagramma"
+    },
+    "hint": {
+      "title": "Aggiungi un titolo",
+      "subtitle": "Aggiungi una riga sotto il titolo",
+      "text": "Scrivi l'idea di questa diapositiva",
+      "left": "Aggiungi l'elenco a sinistra",
+      "right": "Aggiungi l'elenco a destra",
+      "diagram": "Scegli un tipo di diagramma",
+      "caption": "Aggiungi una didascalia",
+      "problem": "Scrivi il problema",
+      "steps": "Aggiungi i passaggi",
+      "items": "Aggiungi le domande",
+      "words": "Aggiungi parole e il loro significato",
+      "points": "Aggiungi i punti",
+      "oneALine": "Uno per riga.",
+      "diagramData": "Cambia qui numeri e parole; la diapositiva ridisegna il diagramma.",
+      "notes": "Le vedi solo tu, sotto la diapositiva in PowerPoint."
+    },
+    "diagram": {
+      "numberline": "Linea dei numeri",
+      "bars": "Modello a barre",
+      "fraction": "Strisce delle frazioni",
+      "places": "Valore posizionale",
+      "array": "Schieramento",
+      "shapes": "Figure",
+      "chart": "Grafico",
+      "table": "Tabella",
+      "tally": "Tabella di conteggio",
+      "plane": "Piano cartesiano",
+      "boxplot": "Diagramma a scatola",
+      "angles": "Angoli",
+      "righttriangle": "Triangolo rettangolo",
+      "flow": "Diagramma di flusso"
+    },
+    "errors": {
+      "at": "Diapositiva {slide}, {field}: {msg}",
+      "noTitle": "Dai un titolo a queste diapositive.",
+      "titleLong": "Il titolo è troppo lungo: al massimo {n} caratteri.",
+      "noSlides": "Aggiungi almeno una diapositiva.",
+      "tooMany": "Al massimo {n} diapositive: dividile in due gruppi.",
+      "layout": "Scegli un layout.",
+      "missing": "È vuoto. Compilalo o scegli un altro layout.",
+      "tooLong": "Troppo lungo per la diapositiva: al massimo {n} caratteri.",
+      "fewItems": "Aggiungine almeno uno.",
+      "manyItems": "Su questa diapositiva ne stanno al massimo {n}. Spostane alcuni nella successiva.",
+      "notesLong": "Le note del relatore hanno al massimo {n} caratteri.",
+      "diagram": "Non è stato possibile disegnare il diagramma. Controlla i suoi numeri."
     }
   }
 }

@@ -151,3 +151,33 @@ test('tablet 1024, right to left: the section in place, no sideways scroll', { t
   await T.ctx.close();
   void kid;
 });
+
+// Slides (docs/decisions.md "Teacher decks (4 Dec 2026)"): a deck in My library opens its slideshow in a Hub window with
+// HUB_WINDOWS on (the page framed, without the site's menu), and its page without.
+test('desktop: a deck\'s card opens its slideshow in a Hub window; without windows, its page', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const TD = await import('../../server/services/teacher-decks.js');
+  const d = TD.createDeck(ana, { title: 'Fraction slides', slides: [{ layout: 'title', title: 'Fraction slides' }, { layout: 'idea', text: 'Multiply the tops, then the bottoms.' }] });
+  const P = '#hr-panel', card = `${P} a[data-hrdeck="${d.id}"]`;
+  const was = { hubWindows: config.hubWindows, hubWindowsUsers: config.hubWindowsUsers };
+  Object.assign(config, { hubWindows: true, hubWindowsUsers: [] });
+  try {
+    const T = await open({ viewport: { width: 1366, height: 900 }, deviceScaleFactor: 1 });
+    assert.equal(await T.page.getAttribute(card, 'href'), `/decks/${d.id}`);
+    await T.page.click(card);
+    const frame = await (await T.page.waitForSelector(`.hw-win iframe[src="/decks/${d.id}?in=hr"]`)).contentFrame();
+    await frame.waitForSelector('#tdp');
+    assert.equal(await frame.textContent('#tdp-count'), 'Slide 1 of 2');
+    assert.equal(await frame.$('.topnav'), null, 'no site menu in the window');
+    assert.match(T.page.url(), /\/hub/, 'the Hub stays');
+    await shot(T.page, 'deck-window');
+    assert.deepEqual(T.errors, []);
+    await T.ctx.close();
+  } finally { config.hubWindows = false; }
+  try {
+    const T = await open({ viewport: { width: 1366, height: 900 }, deviceScaleFactor: 1 });
+    await Promise.all([T.page.waitForURL(`**/decks/${d.id}`), T.page.click(card)]);
+    await T.page.waitForSelector('#tdp');
+    await T.ctx.close();
+  } finally { Object.assign(config, was); }
+});

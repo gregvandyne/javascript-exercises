@@ -108,6 +108,7 @@ export function deleteAccount(childId, actor, { by = 'grownup', parentMade = tru
     // their game folders (services/game-folders.js): the folders and what they hold; the games themselves are handled above
     q.run('DELETE FROM game_folder_items WHERE folder_id IN (SELECT id FROM game_folders WHERE owner_id=?)', u.id);
     q.run('DELETE FROM game_folders WHERE owner_id=?', u.id);
+    q.run('DELETE FROM teacher_decks WHERE owner_id=?', u.id);   // their slide decks
     q.run('DELETE FROM stories WHERE owner_id=?', u.id);   // Story Builder videos (their files go after the commit)
     q.run('DELETE FROM story_edits WHERE owner_id=?', u.id);   // their story changes (for the daily limits)
     q.run('UPDATE plays SET user_id=NULL WHERE user_id=?', u.id);

@@ -8491,6 +8491,17 @@
     },
     "brand": {
       "badLogo": "That logo could not be read. Pick a PNG, JPEG, WebP, GIF or SVG picture."
+    },
+    "deck-editor": {
+      "goTo": "Slide {n}: {layout}",
+      "hasProblem": "needs a fix",
+      "upTo": "Up to {max}, each up to {each} characters.",
+      "editing": "Editing…",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "notSaved": "Not saved. Check your connection.",
+      "badJson": "That isn't valid yet. Check the commas and quotes.",
+      "deleteAsk": "Delete slide {n}?"
     }
   },
   "favorites": {
@@ -20121,7 +20132,8 @@
       "plans": "Lesson plans",
       "books": "Books",
       "quizzes": "Quiz sets",
-      "rubrics": "Rubrics"
+      "rubrics": "Rubrics",
+      "decks": "Slides"
     },
     "changed": "Changed {when}",
     "more": "Show more",
@@ -20141,7 +20153,8 @@
       "book": "Book",
       "bookCyoa": "Book · Choose your path",
       "quiz": "Quiz set · {count, plural, one {# question} other {# questions}}",
-      "rubric": "Rubric · {count, plural, one {# criterion} other {# criteria}}"
+      "rubric": "Rubric · {count, plural, one {# criterion} other {# criteria}}",
+      "deck": "Slides · {count, plural, one {# slide} other {# slides}}"
     },
     "size": {
       "problems": "{count, plural, one {# problem} other {# problems}}",
@@ -20202,7 +20215,10 @@
       "rubricsText": "Rubrics you make for marking work show up here.",
       "rubricsGo": "Make a rubric",
       "search": "Nothing matches “{q}”",
-      "searchText": "Try other words, or show All."
+      "searchText": "Try other words, or show All.",
+      "decks": "No slides yet",
+      "decksText": "Slides you make show up here. Present them, or download them as PowerPoint.",
+      "decksGo": "Make slides"
     },
     "drop": {
       "added": "Added to {folder}",
@@ -20260,6 +20276,11 @@
       "fractionLab": {
         "desc": "Fractions students can see: lab samples split into equal groups, and overlays to multiply fractions.",
         "go": "Make a fraction activity"
+      },
+      "slides": {
+        "name": "Slides",
+        "desc": "Slides for a lesson, with diagrams. Present them, or download them as PowerPoint.",
+        "go": "Make slides"
       }
     },
     "recent": {
@@ -20487,6 +20508,119 @@
       "noSchoolBrand": "Your school has no brand yet.",
       "notAllowed": "Only the school's admins can change its brand.",
       "notFound": "Not found"
+    }
+  },
+  "decks": {
+    "untitled": "Untitled slides",
+    "deckTitle": "Title",
+    "deckTitlePh": "Name these slides",
+    "present": "Present",
+    "downloadPptx": "Download as PowerPoint",
+    "slides": "Slides",
+    "addSlide": "Add a slide",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "duplicateSlide": "Duplicate slide",
+    "deleteSlide": "Delete slide",
+    "slideOf": "Slide {n} of {count}",
+    "prev": "Back",
+    "next": "Next",
+    "fullScreen": "Full screen",
+    "edit": "Edit",
+    "copyWord": "copy",
+    "deleteAsk": "Delete \"{title}\"? This can't be undone.",
+    "layout": {
+      "title": "Title",
+      "idea": "Big idea",
+      "two": "Two columns",
+      "diagram": "Diagram",
+      "example": "Worked example",
+      "turn": "Your turn",
+      "words": "Key words",
+      "summary": "Summary",
+      "check": "Exit check"
+    },
+    "layoutWhat": {
+      "title": "The title and a line under it",
+      "idea": "One sentence, large",
+      "two": "Two lists side by side, such as before and after",
+      "diagram": "A picture drawn from numbers: fraction bars, a number line, a chart",
+      "example": "A problem, its steps and the answer",
+      "turn": "Problems for the class to try",
+      "words": "Words and what they mean",
+      "summary": "The main points to remember",
+      "check": "A few questions before the class leaves"
+    },
+    "field": {
+      "title": "Title",
+      "subtitle": "Subtitle",
+      "text": "The big idea",
+      "leftHead": "Left heading",
+      "rightHead": "Right heading",
+      "left": "Left list",
+      "right": "Right list",
+      "caption": "Caption",
+      "problem": "Problem",
+      "answer": "Answer",
+      "steps": "Steps",
+      "prompt": "Directions",
+      "items": "Questions",
+      "points": "Points",
+      "words": "Key words",
+      "word": "Word",
+      "means": "Meaning",
+      "notes": "Speaker notes",
+      "layout": "Layout",
+      "diagram": "Diagram",
+      "diagramKind": "Kind of diagram",
+      "diagramData": "The diagram's numbers"
+    },
+    "hint": {
+      "title": "Add a title",
+      "subtitle": "Add a line under the title",
+      "text": "Write the one idea for this slide",
+      "left": "Add the left list",
+      "right": "Add the right list",
+      "diagram": "Pick a kind of diagram",
+      "caption": "Add a caption",
+      "problem": "Write the problem",
+      "steps": "Add the steps",
+      "items": "Add the questions",
+      "words": "Add words and their meanings",
+      "points": "Add the points",
+      "oneALine": "One a line.",
+      "diagramData": "Change the numbers and words here; the slide draws the diagram again.",
+      "notes": "Only you see these, under the slide in PowerPoint."
+    },
+    "diagram": {
+      "numberline": "Number line",
+      "bars": "Bar model",
+      "fraction": "Fraction bars",
+      "places": "Place value",
+      "array": "Array",
+      "shapes": "Shapes",
+      "chart": "Chart",
+      "table": "Table",
+      "tally": "Tally chart",
+      "plane": "Coordinate plane",
+      "boxplot": "Box plot",
+      "angles": "Angles",
+      "righttriangle": "Right triangle",
+      "flow": "Flow chart"
+    },
+    "errors": {
+      "at": "Slide {slide}, {field}: {msg}",
+      "noTitle": "Give these slides a title.",
+      "titleLong": "The title is too long: at most {n} characters.",
+      "noSlides": "Add at least one slide.",
+      "tooMany": "At most {n} slides: split them into two sets.",
+      "layout": "Pick a layout.",
+      "missing": "This is empty. Fill it in or pick another layout.",
+      "tooLong": "Too long for the slide: at most {n} characters.",
+      "fewItems": "Add at least one.",
+      "manyItems": "At most {n} fit on this slide. Move some to the next slide.",
+      "notesLong": "Speaker notes are at most {n} characters.",
+      "diagram": "The diagram could not be drawn. Check its numbers."
     }
   }
 }
