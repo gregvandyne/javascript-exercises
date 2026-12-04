@@ -21841,3 +21841,14 @@ first 13 services moved to the async database API with it, in two batches, each 
   there were no worker. The updating screen was only ever meant for whole pages. tests/unit/updating.test.js covers it.
 - Resizing the yellow area on the teacher's board no longer shows a "Teacher's area resized" toast (the owner: not
   needed); it is saved as before.
+
+## Fraction Lab shown: on the site and in Teaching tools (4 Dec 2026)
+
+- The owner: "make sure that fractions lab is live for everyone on the site and shows under teaching tools." Fraction
+  Lab leaves the hidden list (services/game-focus.js HIDDEN_GAMES), so it is on the Learn shelf, the math hub, search,
+  the sitemap and the chat's activity picks like every shown official game ("Fraction Lab", Hidden, is superseded).
+- Teaching tools' Make (routes/tools-home.js toolCards) has a Fraction Lab card after Flashcards: "Make a fraction
+  activity", opening the game (/play/fraction-lab), whose first screen has the teacher's activity maker, as the other
+  activity cards do. Its words in every language (toolsHome.cards.fractionLab). A HIDDEN_GAMES env list that names it
+  would still hide it and its card.
+- Tests: tests/unit/tools-home.test.js (the card, its words in every language).

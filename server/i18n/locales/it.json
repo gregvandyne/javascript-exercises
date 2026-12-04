@@ -18624,6 +18624,10 @@
         "name": "Fluidità di lettura",
         "desc": "Uno studente legge un testo ad alta voce. Ottieni le parole corrette al minuto, la precisione e un livello di lettura stimato.",
         "go": "Fai una lettura"
+      },
+      "fractionLab": {
+        "desc": "Frazioni da vedere: campioni di laboratorio in gruppi uguali e fogli trasparenti per moltiplicare.",
+        "go": "Crea un'attività sulle frazioni"
       }
     },
     "recent": {
