@@ -196,19 +196,44 @@ export function hubWindows(ctx) {
   // ---------------------------------------------------------------- full screen (decision 11)
   const fsApi = () => !!(document.fullscreenEnabled && Element.prototype.requestFullscreen);
   async function fullOn(w) {
-    for (const x of W.values()) if (x !== w && x.full) await fullOff(x);   // (one at a time: another swaps it)
+    for (const x of W.values()) if (x !== w && x.full) await fullOff(x, true);   // (one at a time: another swaps it, the history step kept)
     if (w.minimized) show(w, { focus: false });
     endMode(w, true); menu(w, false);
     if (fsApi()) {
       try { await w.el.requestFullscreen({ navigationUI: 'hide' }); return; } catch { /* refused: the full-window mode */ }
     }
     setFull(w, 'css');
+    // (the full-window mode has no Esc on a phone: the browser's Back, or a swipe back, leaves it too. A step in the
+    // history at the same address, so nothing else in the Hub hears a change; Exit full screen takes it back out)
+    if (!(history.state && history.state.hwfull)) history.pushState({ ...(history.state || {}), hwfull: 1 }, '', location.href);
   }
-  async function fullOff(w) {
+  async function fullOff(w, swap = false) {
     if (!w.full) return;
     if (w.full === 'api' && document.fullscreenElement === w.el) { try { await document.exitFullscreen(); } catch { setFull(w, null); } return; }
     setFull(w, null);
+    if (!swap && history.state && history.state.hwfull && ![...W.values()].some(x => x.full === 'css')) history.back();
   }
+  addEventListener('popstate', () => {
+    if (history.state && history.state.hwfull) return;
+    for (const x of W.values()) if (x.full === 'css') setFull(x, null);
+  });
+  // The full-window mode sized to what the screen shows, measured: on iPhone Safari the window, fixed to the whole
+  // viewport by its stylesheet, stopped short of the bottom (the owner's report of 4 Dec 2026). So its box is set to the
+  // visual viewport's size, and moved by however far it lands from the screen's corner (a container Safari positions
+  // it in). Again when the screen changes size (the toolbars show or hide, the phone turns).
+  const FIT = ['top', 'left', 'right', 'bottom', 'width', 'height'];
+  function fitFull(w) {
+    if (w.full !== 'css') return;
+    const vv = window.visualViewport, st = w.el.style, px = (k, v) => st.setProperty(k, `${Math.round(v * 100) / 100}px`, 'important');
+    px('top', 0); px('left', 0); st.setProperty('right', 'auto', 'important'); st.setProperty('bottom', 'auto', 'important');
+    px('width', vv ? vv.width : innerWidth); px('height', vv ? vv.height : innerHeight);
+    const r = w.el.getBoundingClientRect(), ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
+    if (Math.abs(r.left - ox) > 0.5 || Math.abs(r.top - oy) > 0.5) { px('left', ox - r.left); px('top', oy - r.top); }
+  }
+  function unfit(w) { for (const k of FIT) w.el.style.removeProperty(k); }
+  const refit = () => { for (const x of W.values()) if (x.full === 'css') fitFull(x); };
+  addEventListener('resize', refit);
+  if (window.visualViewport) { visualViewport.addEventListener('resize', refit); visualViewport.addEventListener('scroll', refit); }
   function setFull(w, mode) {
     const was = w.full;
     w.full = mode;
@@ -220,6 +245,7 @@ export function hubWindows(ctx) {
     const mi = w.el.querySelector('.hw-menu [data-hwa="full"] span');
     if (mi) mi.textContent = tw(mode ? 'exitFull' : 'full');
     w.el.setAttribute('aria-modal', String(modal(w)));
+    if (mode === 'css') fitFull(w); else if (was === 'css') unfit(w);
     if (mode) { raise(w); say(tw('fullOn', { title: w.o.title })); w.el.querySelector('.hw-acts [data-hwa="full"]')?.focus({ preventScroll: true }); }
     else if (was) { apply(w); say(tw('fullOff', { title: w.o.title })); }
   }
@@ -359,10 +385,15 @@ export function hubWindows(ctx) {
     const w = W.get(L.cycle(ids, cur, e.shiftKey));
     if (w) { show(w, { focus: false }); w.el.querySelector('[data-hwa="menu"]').focus({ preventScroll: true }); }
   });
-  // a click inside a window's frame: that window comes forward (the page only sees its focus go to the frame)
+  // a click inside a window's frame: that window comes forward (the page only sees its focus go to the frame). Not while
+  // the frame's page is loading, nor in the first 2 s after: a game that takes the focus by itself as it loads (See it
+  // as a student reloads it) is no click, and pulled its window back in front of the one just opened
+  const loadedAt = new WeakMap();
+  layer.addEventListener('load', e => { if (e.target && e.target.tagName === 'IFRAME') loadedAt.set(e.target, performance.now()); }, true);
+  const loading = f => { try { if (f.contentDocument && f.contentDocument.readyState !== 'complete') return true; } catch { /* another site's page */ } return performance.now() - (loadedAt.get(f) || -1e9) < 2000; };
   addEventListener('blur', () => setTimeout(() => {
     const a = document.activeElement;
-    const el = a && a.tagName === 'IFRAME' ? a.closest('.hw-win') : null;
+    const el = a && a.tagName === 'IFRAME' && !loading(a) ? a.closest('.hw-win') : null;
     if (el && W.has(el.dataset.hw)) raise(W.get(el.dataset.hw));
   }, 0));
   // a press anywhere outside a window shuts its menu
