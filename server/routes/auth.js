@@ -8,6 +8,8 @@ import { avatar, notYou, makeGameBtn } from '../views/components.js';
 import * as auth from '../auth.js';
 import { q, audit } from '../db.js';
 import * as photos from '../services/photos.js';
+import { teacherBrandPanel } from '../views/brand-settings.js';
+import { brandFor } from '../services/brands.js';
 import * as blob from '../services/blobstore.js';
 import { CharacterError, saveCharacter, clearCharacter } from '../services/character.js';
 import { characterPanel } from '../views/character.js';
@@ -431,10 +433,12 @@ export const setMePlanPanels = (panels, asks) => { planPanels = panels; openAsks
 // Grown-ups keep their own settings page (/family/account). Old links to /me#language, #appearance, #password,
 // #signout and #teacher-plan are sent here by public/js/app.js.
 export const SETTINGS_PATH = '/me/settings';
-router.get(SETTINGS_PATH, auth.requireUser, (req, res) => {
+router.get(SETTINGS_PATH, auth.requireUser, async (req, res) => {
   const t = req.t, u = req.user;
   if (auth.isGrownup(u)) return res.redirect(302, '/family/account');
   const staff = !u.is_guest && isSchoolStaff(u);
+  // A teacher's brand for slides (views/brand-settings.js): which applies, and their own to set.
+  const brand = staff ? teacherBrandPanel(req, await brandFor(u)) : '';
   const plan = staff ? String(planPanels(req) || '') : '';
   // Students and kids: chat on or off and Sign in with Google live here (their Me page is short).
   const kids = kidShell(shellFor(u));
@@ -445,6 +449,7 @@ router.get(SETTINGS_PATH, auth.requireUser, (req, res) => {
     ['oomba-chat-sec', '💬', t('companion.prefs.heading'), oombaChatPanel(req)],
     ['language-sec', '🌐', t('me.language.heading'), languagePanel(req)],
     ['appearance-sec', '🎨', t('me.theme.heading'), appearancePanel(req)],
+    ['brand-sec', '🖼️', t('brands.heading'), brand],
     // Plans (adults only, while paid-plan pages are on): also in the account menu behind the avatar.
     ['plans-sec', '⭐', t(tabKey(t, 'plans')), plansPanel(req)],
     // No Password section for an account that signs in only with Google (it has no Oomba password to change).
@@ -458,7 +463,7 @@ router.get(SETTINGS_PATH, auth.requireUser, (req, res) => {
     <div class="setmain">${sections.map(([id, , , panel]) => html`<div class="setsec" id="${id}">${panel}</div>`)}</div>
   </div>`;
   res.set('Cache-Control', 'private, no-store');
-  page(req, res, { title: t('me.settings.title'), active: 'me', body, back: '/me', backLabel: t('nav.me'), ...(kids ? { scripts: ['/js/me.js'] } : {}) });
+  page(req, res, { title: t('me.settings.title'), active: 'me', body, back: '/me', backLabel: t('nav.me'), ...(kids ? { scripts: ['/js/me.js'] } : brand ? { scripts: ['/js/brand.js'] } : {}) });
 });
 
 /** "Pick your look": the picture (photo, emoji, colour) and its Edit photo sheet (public/js/me.js). */

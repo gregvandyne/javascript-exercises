@@ -76,3 +76,44 @@ test('a picture fits its box, centred, keeping its shape', () => {
   assert.equal(at.x, 1);
   assert.equal(at.y, 1 + (6 - at.h) / 2);
 });
+
+// ------------------------------------------------------------------------------------------------- themes
+const { themeFor, PRESET_IDS } = await import('../../server/services/deck-theme.js');
+const THEME_STEP = { title: 'Fractions', topic: 'Equal parts', slides: [
+  { kind: 'text', title: 'Halves', text: 'Two equal parts.', visual: { type: 'x' } },
+  { kind: 'words', title: 'Words', words: [{ word: 'numerator', means: 'the top number' }] },
+  { kind: 'example', title: 'Table', text: 'Look.', rows: [['a', 'b'], ['1', '2']] },
+] };
+async function openThemed(theme) {
+  const zip = await JSZip.loadAsync(await deckPptx(THEME_STEP, { course: { title: 'Course' }, picture, theme }));
+  const xml = async f => zip.file(f).async('string');
+  const slides = Object.keys(zip.files).filter(f => /^ppt\/slides\/slide\d+\.xml$/.test(f)).sort();
+  return { zip, xml, slides, all: (await Promise.all(slides.map(xml))).join('\n'), master: (await Promise.all(Object.keys(zip.files).filter(f => /slideLayouts\/slideLayout\d+\.xml$|slideMasters\/slideMaster\d+\.xml$/.test(f)).map(xml))).join('\n') };
+}
+
+test('every preset makes a file in its own ground, fonts and colours', async () => {
+  for (const id of PRESET_IDS) {
+    const th = themeFor({ preset: id });
+    const { all, master } = await openThemed(th);
+    assert.match(master + all, new RegExp(`srgbClr val="${th.bg}"`), `${id}: its background`);
+    assert.match(all, new RegExp(`typeface="${th.fonts.heading}"`), `${id}: its heading font`);
+    assert.match(all, new RegExp(`srgbClr val="${th.text.word}"`), `${id}: the word column's colour`);
+    assert.match(all, new RegExp(`srgbClr val="${th.soft}"`), `${id}: the table header's fill`);
+  }
+});
+
+test('a brand\'s colours and font reach the file; a logo sits on every slide', async () => {
+  const logo = { data: PNG.data, w: 200, h: 100 };
+  const th = themeFor({ preset: 'minimal', colors: ['#7A1FA2'], font: 'Verdana' }, { logo });
+  const { zip, all, slides, xml } = await openThemed(th);
+  assert.match(all, /typeface="Verdana"/);
+  assert.match(all, /srgbClr val="7A1FA2"/);
+  for (const f of slides) assert.match(await xml(f), /descr="Logo"/, `${f}: the logo`);
+  assert.ok(Object.keys(zip.files).some(f => /^ppt\/media\/.+\.png$/.test(f)));
+});
+
+test('no theme given: the Oomba preset, the prototype\'s look', async () => {
+  const { all, master } = await openThemed(null);
+  assert.match(master + all, /srgbClr val="FFFDF2"/);
+  assert.match(all, /srgbClr val="1F9D63"/);
+});
