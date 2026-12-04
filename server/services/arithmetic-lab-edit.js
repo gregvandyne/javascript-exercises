@@ -118,9 +118,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  *  brought to `to` (its problems, settings and plan as the editor reads an opened set: activities.svelte.ts adopt), and
  *  marked shared as `to`, so the editor shows it as saved. title: its new name, when it changes. One the teacher changed
  *  in the editor and did not save yet is left as it is. -> how many were brought along. */
-export function syncSave(gameId, userId, setId, from, to, title = null) {
+export async function syncSave(gameId, userId, setId, from, to, title = null) {
   if (!L) return 0;
-  const data = games.getSave(gameId, userId);
+  const data = await games.getSave(gameId, userId);
   const list = parse(data[KEY], null);
   if (!Array.isArray(list)) return 0;
   const p = L.parseItem(to); if (!p) return 0;
@@ -140,7 +140,7 @@ export function syncSave(gameId, userId, setId, from, to, title = null) {
     if (title !== null) a.title = title;
     n++;
   }
-  if (n) games.putSave(gameId, userId, { ...data, [KEY]: JSON.stringify(list) });
+  if (n) await games.putSave(gameId, userId, { ...data, [KEY]: JSON.stringify(list) });
   return n;
 }
 const flags = c => (c && typeof c === 'object' ? ['spotlight', 'prompt', 'zoom', 'build', 'drawSigns', 'bringDown', 'markNow'].map(f => (c[f] === false ? '0' : '1')).join('') : null);

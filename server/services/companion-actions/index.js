@@ -83,60 +83,60 @@ export function toolSchema() {
 }
 const whyFor = code => ({ alreadyAssigned: 'The class already has it assigned.', badDate: 'That day is not a date.', notFound: 'That is not there any more, or the teacher may not change it.', className: 'That name cannot be used.', goalName: 'That reward cannot be used: a few plain words, never a student or personal details.', goalTarget: 'The points must be a whole number from 1 to 999.' }[code] || 'It could not be done.');
 /** What a doAction call would do, checked (permissions in plan(), then a dry run). -> { plan, ai } | { ask } | { error } */
-export function planAction(u, ctx, id, params) {
+export async function planAction(u, ctx, id, params) {
   const a = Object.hasOwn(registry, String(id || '')) ? registry[id] : null;
   if (!a) return no('There is no such action.');
-  if (!u || u.is_guest || !S.isSchoolStaff(u)) return no('Only school staff can do this.');
-  const r = a.plan(u, ctx, params && typeof params === 'object' ? params : {});
+  if (!u || u.is_guest || !(await S.isSchoolStaff(u))) return no('Only school staff can do this.');
+  const r = await a.plan(u, ctx, params && typeof params === 'object' ? params : {});
   if (r.error || r.ask) return r;
   const plan = { id: uid(10), action: a.id, risk: a.risk, data: r.data, state: 'open', lang: ctx.lang || 'en' };
-  if (a.dry === false) { const why = a.check ? a.check(u, plan.data) : ''; if (why) return no(why); }
+  if (a.dry === false) { const why = a.check ? await a.check(u, plan.data) : ''; if (why) return no(why); }
   else {
-    const tried = VC.dryRun(() => a.run(u, plan.data, a.sample === undefined ? '' : a.sample, { dry: true }));
+    const tried = await VC.dryRunAsync(async () => await a.run(u, plan.data, a.sample === undefined ? '' : a.sample, { dry: true }));
     if (!tried || !tried.ok) return no(whyFor(tried && tried.code));
   }
   return { plan, ai: r.ai };
 }
 
 // ---------------------------------------------------------------- the card and the change, for the teacher's page
-export function cardView(u, p, t) {
+export async function cardView(u, p, t) {
   const a = registry[p.action]; if (!a) return null;
   let v = { title: '', lines: [] };
-  try { if (p.state === 'open') v = a.view(u, p.data, t); } catch { v = { title: '', lines: [] }; }
+  try { if (p.state === 'open') v = await a.view(u, p.data, t); } catch { v = { title: '', lines: [] }; }
   // An assign action's card is the Assign card (public/js/companion.js asgHtml): what it is, for which class, who and
   // when the AI asked for (ids and a day only), and the class menu's classes.
   let asg = null;
-  try { if (p.state === 'open' && a.target && a.asg) asg = { ...a.asg(u, p.data, t), classId: p.data.classId, className: (S.getClass(p.data.classId) || {}).name || '', students: p.data.students || [], due: p.data.due || '', classes: p.classes || [] }; } catch { asg = null; }
+  try { if (p.state === 'open' && a.target && a.asg) asg = { ...a.asg(u, p.data, t), classId: p.data.classId, className: ((await S.getClass(p.data.classId)) || {}).name || '', students: p.data.students || [], due: p.data.due || '', classes: p.classes || [] }; } catch { asg = null; }
   return { id: p.id, action: p.action, state: p.state, risk: p.risk, title: v.title, lines: v.lines || [], ...(asg ? { asg } : {}), ...(v.value !== undefined ? { value: v.value } : {}), ...(v.form ? { form: v.form } : {}),
     ...(a.warn && p.risk !== 'normal' ? { warn: t(`js.companion.act.${a.area}.warn.${a.warn}`) } : {}), ...(a.input ? { input: a.input } : {}), undoable: !!a.undoable,
     ...(p.why ? { why: t(`js.companion.act.why.${p.why}`, { count: p.count || 0 }) } : {}) };
 }
-export function changeView(u, c, t) {
+export async function changeView(u, c, t) {
   const a = registry[c.id]; if (!a) return c;
-  try { const v = a.doneView(u, c.done || {}, t); return { ...c, lines: v.lines || [], links: v.links || [] }; } catch { return { ...c, lines: [], links: [] }; }
+  try { const v = await a.doneView(u, c.done || {}, t); return { ...c, lines: v.lines || [], links: v.links || [] }; } catch { return { ...c, lines: [], links: [] }; }
 }
 
 // ---------------------------------------------------------------- the tap and Undo
 /** Why a tap did nothing, said on the card: js.companion.act.why.<code>. */
 export const WHY = Object.freeze(['needText', 'tooMany', 'sameNames', 'other']);
 /** Do it, checked first in a dry run with the teacher's typed words. -> { ok } | { fail: why, count? } */
-export function tryAction(u, p, value) {
+export async function tryAction(u, p, value) {
   const a = registry[p.action]; if (!a) return { fail: 'other' };
   if (a.dry === false) {
-    if (a.check && a.check(u, p.data)) return { fail: 'other' };
+    if (a.check && (await a.check(u, p.data))) return { fail: 'other' };
     // (a card that asks its own questions, the live setup: the tap's answers checked against its menu; a bad one leaves
     // the card open and says what is missing)
-    const bad = a.tap ? a.tap(u, p.data, value) : '';
+    const bad = a.tap ? await a.tap(u, p.data, value) : '';
     return bad ? { fail: bad === 'liveSetup' ? 'liveSetup' : 'other' } : { ok: true };
   }
-  const r = VC.dryRun(() => a.run(u, p.data, value, { dry: true }));
+  const r = await VC.dryRunAsync(async () => await a.run(u, p.data, value, { dry: true }));
   if (r && r.ok) return { ok: true };
   return { fail: WHY.includes(r && r.code) ? r.code : 'other', count: (r && r.count) || 0 };
 }
 /** The real change (inside the engine's transaction), read back. -> { verify, change, undo? } | { code, verify } */
-export function runAction(u, p, value, sent) {
+export async function runAction(u, p, value, sent) {
   const a = registry[p.action]; if (!a) return { code: 'notFound' };
-  const r = a.run(u, p.data, value, { dry: false, ...(sent ? { sent } : {}) });
+  const r = await a.run(u, p.data, value, { dry: false, ...(sent ? { sent } : {}) });
   if (!r || !r.ok) return { code: r && r.code === 'notFound' ? 'notFound' : 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'gone' }] } };
   if (!r.landed) return { code: 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'other' }] } };
   return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'action', id: a.id, done: r.done }, ...(r.undo && a.undo ? { undo: { kind: 'action', id: a.id, ...r.undo } } : {}) };
@@ -145,9 +145,9 @@ export function runAction(u, p, value, sent) {
  *  services/companion-assign.js)? */
 export const isTarget = p => !!(p && registry[p.action] && registry[p.action].target);
 /** An assign action's tap checked in a dry run as it would run. -> { ok } | { ok: false, code } (the service's own code) */
-export function tryRun(u, p) {
+export async function tryRun(u, p) {
   const a = registry[p.action]; if (!a) return { ok: false, code: 'other' };
-  const r = VC.dryRun(() => a.run(u, p.data, '', { dry: true }));
+  const r = await VC.dryRunAsync(async () => await a.run(u, p.data, '', { dry: true }));
   return r && r.ok ? { ok: true } : { ok: false, code: (r && r.code) || 'other' };
 }
 /** Does this card's action reach outside the site (send())? */
@@ -162,7 +162,7 @@ export async function sendAction(u, p) {
   catch { return { fail: 'other', code: 'error' }; }
   finally { sending.delete(p.id); }
 }
-export function undoAction(u, data) {
+export async function undoAction(u, data) {
   const a = registry[data && data.id]; if (!a || !a.undo) return { ok: false, code: 'notFound' };
-  return a.undo(u, data);
+  return await a.undo(u, data);
 }

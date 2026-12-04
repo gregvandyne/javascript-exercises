@@ -19,7 +19,7 @@ config.builderFullForAll = false; config.anthropicKey = 'test-key-not-real';
 const { createApp } = await import('../../server/app.js');
 const S = await import('../../server/services/schools.js');
 const auth = await import('../../server/auth.js');
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const runner = await import('../../server/builder/runner.js');
 const agent = await import('../../server/builder/agent.js');
 const plan = await import('../../server/builder/plan.js');
@@ -32,7 +32,7 @@ const { tFor } = await import('../../server/i18n/index.js');
 agent.hooks.screen = (text, opts) => screenInput(text, { ...opts, model: false });
 // the Builder's client: record what the model would be sent, then stop the build
 const sent = [];
-const client = anthropic('free');
+const client = await anthropic('free');
 const record = params => { sent.push(params); throw new Error('stand-in client: request recorded'); };
 client.messages.stream = record; client.beta.messages.stream = record;
 
@@ -53,11 +53,11 @@ function client2() {
 }
 const c = client2();
 assert.equal((await c('/api/auth/signup', { method: 'POST', body: { username: 'ToldTeacher', password: 'secret12' } })).status, 200);
-const me = auth.getUserByName('ToldTeacher');
-const school = S.createSchool(me, { name: 'Told School' }).school;
-q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, me.id, 'teacher', now());
-const cls = S.createClass(me, school.id, { name: '5A', grade: '5', teacherId: me.id }).class;
-S.addToClass(me, cls.id, S.createSchoolAccount(me, school.id, { rosterName: 'Zelda Quimby' }).user.id);
+const me = await auth.getUserByName('ToldTeacher');
+const school = (await S.createSchool(me, { name: 'Told School' })).school;
+await qa.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, me.id, 'teacher', now());
+const cls = (await S.createClass(me, school.id, { name: '5A', grade: '5', teacherId: me.id })).class;
+await S.addToClass(me, cls.id, (await S.createSchoolAccount(me, school.id, { rosterName: 'Zelda Quimby' })).user.id);
 
 /** The first build of a new game with this plan: what the model was sent, and the chat. */
 async function first(body) {
@@ -69,7 +69,7 @@ async function first(body) {
   const params = sent.slice(before)[0] || null;
   const system = params ? params.system.map(b => b.text).join('\n\n') : '';
   const user = params ? params.messages.filter(m => m.role === 'user').map(m => (Array.isArray(m.content) ? m.content.map(x => x.text || '').join('\n') : m.content)).join('\n') : '';
-  return { params, system, user, chat: loadChat(g.json.id).messages };
+  return { params, system, user, chat: (await loadChat(g.json.id)).messages };
 }
 const PHRASE = 'the tangerine trapezoid rule for halves';
 const fileText = `Lesson plan, grade 5.\nGoal: students compare fractions with unlike denominators.\n${'Practice comparing fractions on a number line. '.repeat(40)}\nRemember ${PHRASE}, which Zelda Quimby asked about.\n`;

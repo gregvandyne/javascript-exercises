@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const H = await import('./_companion-actions-harness.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
 const BK = await import('../../server/services/companion-book.js');
@@ -26,14 +26,14 @@ const GSETS = await import('../../server/services/game-sets.js');
 const C = await import('../../server/services/oomba-chat.js');
 const { tFor } = await import('../../server/i18n/index.js');
 const { GAMES_META } = await import('../../server/services/companion-games.js');
-H.boot();
+await H.boot();
 
-const tm = () => games.getGameBySlug('time-master');
+const tm = async () => await games.getGameBySlug('time-master');
 const TM_K2 = { b: 'k2', p: ['k1', 'k2'], n: 4, s: 12 };
 const TM_35 = { b: '35', p: ['l2', 'l4'], n: 4, s: 12 };
-const rowOf = x => q.get("SELECT id, turns FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", x.teacher.id);
-const turnsOf = x => JSON.parse(rowOf(x).turns);
-const putTurns = (x, turns) => q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), rowOf(x).id);
+const rowOf = async x => await qa.get("SELECT id, turns FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", x.teacher.id);
+const turnsOf = async x => JSON.parse((await rowOf(x)).turns);
+const putTurns = async (x, turns) => await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), (await rowOf(x)).id);
 /** The messages the AI got for its first call, as text by role. */
 const msgs = calls => calls[0].messages.map(m => ({ role: m.role, text: typeof m.content === 'string' ? m.content : JSON.stringify(m.content) }));
 const said = (calls, role) => msgs(calls).filter(m => m.role === role).map(m => m.text).join('\n');
@@ -41,7 +41,7 @@ const bookCard = chat => { const t = [...chat.turns].reverse().find(y => y.note 
 
 // ---------------------------------------------------------------- 1. the app's own turns
 test('1. the system prompt: app-made cards and steps are verified; never retract or doubt them; correct only your own claims', async () => {
-  const x = H.world();
+  const x = await H.world();
   const calls = H.standIn(() => 'Hello.');
   await H.say(x, 'Hi', { type: 'teach' });
   assert.match(calls[0].system, /never retract them, never doubt them or call them unchecked/);
@@ -49,7 +49,7 @@ test('1. the system prompt: app-made cards and steps are verified; never retract
 });
 
 test('1. a book card at Check, "Added to your book": the AI reads it as the app\'s verified result, and the teacher\'s book words never reach it', async () => {
-  const x = H.world();
+  const x = await H.world();
   const page = { type: 'library' };
   H.standIn((p, i) => (i === 0 ? H.toolUse('makeBook', { source: 'ai', kind: 'linear', grade: '3' }) : 'Answer the card, then check what I will send.'));
   await H.say(x, 'Make a picture book for grade 3', page);
@@ -81,7 +81,7 @@ test('1. a book card at Check, "Added to your book": the AI reads it as the app\
 });
 
 test('1. how-to steps the app gave instead of a held-back reply: the AI reads them as the app\'s own, correct steps', async () => {
-  const x = H.world();
+  const x = await H.world();
   const page = { type: 'class', classId: x.A.id };
   H.standIn((p, i) => (i === 0 ? H.toolUse('howTo', { task: 'class-code' }) : 'Watch porn for the code.'));
   await H.say(x, 'How do students join with a class code?', page);
@@ -98,7 +98,7 @@ test('1. how-to steps the app gave instead of a held-back reply: the AI reads th
 });
 
 test('1. steps the AI wrote from a how-to: its words stay its own, and the steps it used are said as the app\'s', async () => {
-  const x = H.world();
+  const x = await H.world();
   const page = { type: 'class', classId: x.A.id };
   H.standIn((p, i) => (i === 0 ? H.toolUse('howTo', { task: 'class-code' }) : '1. Open the Students tab.\n2. Read the code under **Class code**.'));
   await H.say(x, 'Where is the class code?', page);
@@ -112,10 +112,10 @@ test('1. steps the AI wrote from a how-to: its words stay its own, and the steps
 });
 
 test('1. a set picker: the AI\'s earlier answer is shown with the sets the card listed, and the Assign card the pick gave as the app\'s', async () => {
-  const x = H.world();
+  const x = await H.world();
   const page = { type: 'class', classId: x.A.id };
-  GSETS.save(tm().id, x.teacher.id, [TM_35], null, 'time-master', { title: 'Clocks quarter past' });
-  GSETS.save(tm().id, x.teacher.id, [{ ...TM_35, s: 40 }], null, 'time-master', { title: 'Elapsed time warm up' });
+  await GSETS.save((await tm()).id, x.teacher.id, [TM_35], null, 'time-master', { title: 'Clocks quarter past' });
+  await GSETS.save((await tm()).id, x.teacher.id, [{ ...TM_35, s: 40 }], null, 'time-master', { title: 'Elapsed time warm up' });
   H.standIn((p, i) => (i === 0 ? H.toolUse('assign', { kind: 'game', id: 'time-master' }) : 'Which one?'));
   await H.say(x, 'Assign a Time Master set', page);
   const card = await H.lastBot(x);
@@ -147,12 +147,12 @@ test('1. turns from before turns said who wrote them: a card\'s answer (no steps
   assert.equal(CO.appMade({ role: 'oomba', from: 'app', text: '1. Open', note: { steps: [] } }), true);
   assert.equal(CO.appMade({ role: 'me', text: 'hi' }), false);
   // a realistic old history: the AI gets the old card's answer as the app's
-  const x = H.world();
+  const x = await H.world();
   H.standIn(() => 'Okay.');
   await H.say(x, 'Hello', { type: 'teach' });
-  const turns = turnsOf(x);
+  const turns = await turnsOf(x);
   turns.push({ id: 'oldcard001', role: 'oomba', text: 'Added to your book.', at: Date.now(), note: { book: { id: 'b1', v: 2, state: 'check', setup: { source: 'ai', kind: 'linear', grade: '3', pictures: 'none' }, given: ['source', 'kind', 'grade', 'pictures'], files: [], pics: [] } } });
-  putTurns(x, turns);
+  await putTurns(x, turns);
   const calls = H.standIn(() => 'Okay.');
   await H.say(x, 'That was wrong, wasn\'t it?', { type: 'teach' });
   assert.match(said(calls, 'user'), /The app, not you, then showed the teacher[^\]]*"Added to your book\.[^\]]*Book with no pictures/);
@@ -161,10 +161,10 @@ test('1. turns from before turns said who wrote them: a card\'s answer (no steps
 test('1. the app\'s own correction after the AI\'s words is said as the app\'s', async () => {
   const turn = { role: 'oomba', from: undefined, text: 'I gave the point.\n\nNot every point was given after all.', fix: 'Not every point was given after all.', note: { steps: [] } };
   assert.equal(CO.appMade(turn), false);
-  const x = H.world();
+  const x = await H.world();
   H.standIn(() => 'Okay.');
   await H.say(x, 'Hello', { type: 'teach' });
-  putTurns(x, [...turnsOf(x), { id: 'fix0000001', at: Date.now(), ...turn }]);
+  await putTurns(x, [...(await turnsOf(x)), { id: 'fix0000001', at: Date.now(), ...turn }]);
   const calls = H.standIn(() => 'Okay.');
   await H.say(x, 'Was it given?', { type: 'teach' });
   const a = said(calls, 'assistant');
@@ -173,12 +173,12 @@ test('1. the app\'s own correction after the AI\'s words is said as the app\'s',
 
 // ---------------------------------------------------------------- 2. the class's own sets
 test('2. Room 4R: "a good telling-time set for this class" names "Recheck clocks set" (assigned to 4R), not a K-2 set; findLesson too', async () => {
-  const x = H.world();
-  const R4 = S.createClass({ id: x.teacher.id }, x.s.id, { name: 'Room 4R', grade: '4' }).class;
-  const g = tm();
-  const mine = GSETS.save(g.id, x.teacher.id, [TM_35], null, 'time-master', { title: 'Recheck clocks set' });
-  GSETS.save(g.id, x.teacher.id, [TM_K2], null, 'time-master', { title: 'Little clocks' });
-  const a = GF.assignGame(x.teacher, R4.id, g.id, { options: SA.setOptions(mine.id), title: 'Recheck clocks set' });
+  const x = await H.world();
+  const R4 = (await S.createClass({ id: x.teacher.id }, x.s.id, { name: 'Room 4R', grade: '4' })).class;
+  const g = await tm();
+  const mine = await GSETS.save(g.id, x.teacher.id, [TM_35], null, 'time-master', { title: 'Recheck clocks set' });
+  await GSETS.save(g.id, x.teacher.id, [TM_K2], null, 'time-master', { title: 'Little clocks' });
+  const a = await GF.assignGame(x.teacher, R4.id, g.id, { options: SA.setOptions(mine.id), title: 'Recheck clocks set' });
   assert.ok(a.ok, JSON.stringify(a));
   const page = { type: 'class', classId: R4.id };
   let calls = H.standIn((p, i) => (i === 0 ? H.toolUse('searchGames', { topic: 'telling time' }) : 'Your Recheck clocks set fits.'));
@@ -208,19 +208,19 @@ test('2. Room 4R: "a good telling-time set for this class" names "Recheck clocks
 
 // ---------------------------------------------------------------- 3. old set-picker cards
 async function picker(x, page) {
-  const g = tm();
-  const s1 = GSETS.save(g.id, x.teacher.id, [TM_35], null, 'time-master', { title: 'TM set 1' });
-  const s2 = GSETS.save(g.id, x.teacher.id, [{ ...TM_35, s: 77 }], null, 'time-master', { title: 'TM set 2' });
+  const g = await tm();
+  const s1 = await GSETS.save(g.id, x.teacher.id, [TM_35], null, 'time-master', { title: 'TM set 1' });
+  const s2 = await GSETS.save(g.id, x.teacher.id, [{ ...TM_35, s: 77 }], null, 'time-master', { title: 'TM set 2' });
   H.standIn((p, i) => (i === 0 ? H.toolUse('assign', { kind: 'game', id: 'time-master' }) : 'Which one?'));
   await H.say(x, 'Assign a Time Master set', page);
   return { card: await H.lastBot(x), s1, s2 };
 }
 test('3. an old picker: a set assigned to another class but not this one gives a working Assign card for this class', async () => {
-  const x = H.world();
+  const x = await H.world();
   const page = { type: 'class', classId: x.A.id };
   const { card, s2 } = await picker(x, page);
   // the set is in class B already, not in A
-  assert.ok(GF.assignGame(x.teacher, x.B.id, tm().id, { options: SA.setOptions(s2.id), title: 'TM set 2' }).ok);
+  assert.ok((await GF.assignGame(x.teacher, x.B.id, (await tm()).id, { options: SA.setOptions(s2.id), title: 'TM set 2' })).ok);
   H.standIn(() => 'Sure.');
   await H.say(x, 'Thanks', page);
   await H.say(x, 'And what is a dashboard?', { type: 'class', classId: x.B.id });
@@ -241,13 +241,13 @@ test('3. an old picker: a set assigned to another class but not this one gives a
 });
 
 test('3. an old picker from before cards kept their page: the class is asked on a card, then a working Assign card', async () => {
-  const x = H.world();
+  const x = await H.world();
   const { card } = await picker(x, { type: 'teach' });
   H.standIn(() => 'Sure.');
   await H.say(x, 'Thanks', { type: 'teach' });
-  const turns = turnsOf(x), k = turns.find(t => t.id === card.id).note.ask;
+  const turns = await turnsOf(x), k = turns.find(t => t.id === card.id).note.ask;
   delete k.page; delete k.lang; delete k.request;
-  putTurns(x, turns);
+  await putTurns(x, turns);
   const at = card.note.ask.options.findIndex(o => o.label === 'TM set 1');
   assert.equal((await H.act(x, card.id, 'askPick', String(at))).status, 200);
   const which = await H.lastBot(x);
@@ -262,10 +262,10 @@ test('3. an old picker from before cards kept their page: the class is asked on 
 });
 
 test('3. an old picker, the set already in this class: said plainly, nothing assigned twice', async () => {
-  const x = H.world();
+  const x = await H.world();
   const page = { type: 'class', classId: x.A.id };
   const { card, s1 } = await picker(x, page);
-  assert.ok(GF.assignGame(x.teacher, x.A.id, tm().id, { options: SA.setOptions(s1.id), title: 'TM set 1' }).ok);
+  assert.ok((await GF.assignGame(x.teacher, x.A.id, (await tm()).id, { options: SA.setOptions(s1.id), title: 'TM set 1' })).ok);
   H.standIn(() => 'Sure.');
   await H.say(x, 'Thanks', page);
   const at = card.note.ask.options.findIndex(o => o.label === 'TM set 1');
@@ -306,7 +306,7 @@ test('5. No pictures: the Check card says "Book with no pictures" (or an adventu
 });
 
 // ---------------------------------------------------------------- 6. read aloud
-test('6. every game says what it reads aloud, from its own data: each one marked reads aloud in its code, none left out that does', () => {
+test('6. every game says what it reads aloud, from its own data: each one marked reads aloud in its code, none left out that does', async () => {
   const SPEECH = /\.speak\s*\(|speechSynthesis|aiRead|Oomba\.say\s*\(|\.audio\.say\s*\(|howTo\s*:\s*\[/;
   const NOTES = /read aloud|read-aloud|Read to me|Read it to me|speaks every|is spoken|spoken through/i;
   for (const m of GAMES_META) {
@@ -315,13 +315,13 @@ test('6. every game says what it reads aloud, from its own data: each one marked
     assert.equal(!!m.aloud, SPEECH.test(html), `${m.slug}: aloud matches its code`);
     if (NOTES.test(`${seed.description} ${seed.notes || ''}`)) assert.ok(m.aloud, `${m.slug}: its notes say it reads aloud`);
   }
-  const tmHit = CO.searchGames({ topic: 'telling time' }).find(g => g.id === 'time-master');
+  const tmHit = (await CO.searchGames({ topic: 'telling time' })).find(g => g.id === 'time-master');
   assert.match(tmHit.readAloud, /every line/);
-  assert.match(CO.searchGames({ topic: 'math facts' }).find(g => g.id === 'sum-racer').readAloud, /does not read aloud/);
+  assert.match((await CO.searchGames({ topic: 'math facts' })).find(g => g.id === 'sum-racer').readAloud, /does not read aloud/);
 });
 
 test('6. the chat answers read-aloud from the game data: the prompt says so, and the tool result has it', async () => {
-  const x = H.world();
+  const x = await H.world();
   const calls = H.standIn((p, i) => (i === 0 ? H.toolUse('searchGames', { topic: 'telling time' }) : 'Yes: Time Bot reads every line aloud.'));
   await H.say(x, 'Does Time Master read instructions aloud?', { type: 'teach' });
   assert.match(calls[0].system, /never say you cannot confirm whether an activity reads aloud/);

@@ -22,8 +22,8 @@ export function trialLineHtml(t, line, { id = 'trial-line' } = {}) {
 
 /** "Your school now covers you. You can cancel your own plan.": while a teacher pays for their own plan (past its trial)
  *  and a school seat covers them too. The card's Manage billing button (the Customer Portal) is where they cancel. */
-export function seatPaidNotice(t, userId, plan) {
+export async function seatPaidNotice(t, userId, plan) {
   if (!plan || plan.via !== 'own' || plan.trialing || !plan.subscription || plan.subscription.cancel_at_period_end) return '';
-  if (!TP.seatSchool(userId)) return '';
+  if (!(await TP.seatSchool(userId))) return '';
   return el(t, 'p', 'plans.auto.seatPaid', {}, ' class="notice warn" role="status" id="seat-paid"');
 }

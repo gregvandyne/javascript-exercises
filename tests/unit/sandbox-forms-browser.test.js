@@ -43,14 +43,14 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'SfBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Form School' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Mr Form', role: 'teacher' }).user.id);
-S.createClass(boss, school.id, { name: '5a', teacherId: teacher.id });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-const imp = slug => importGame(path.join(ROOT, `seed-games/${slug}.html`), path.join(ROOT, `seed-games/${slug}.json`), official.id);
-const LAB = imp('arithmetic-lab'), AB = imp('algebra-builder');
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'SfBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Form School' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Mr Form', role: 'teacher' })).user.id);
+await S.createClass(boss, school.id, { name: '5a', teacherId: teacher.id });
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+const imp = async slug => await importGame(path.join(ROOT, `seed-games/${slug}.html`), path.join(ROOT, `seed-games/${slug}.json`), official.id);
+const LAB = await imp('arithmetic-lab'), AB = await imp('algebra-builder');
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -67,9 +67,9 @@ const GAMES = [
 ];
 for (const G of GAMES) {
   test(`${G.slug}: My worksheets Rename saves in the real game frame, with the button and with Enter`, { skip, timeout: 180e3 }, async () => {
-    const id = gameSets.save(G.game().id, teacher.id, G.items, null, G.slug, { title: 'Old name' }).id;
+    const id = (await gameSets.save(G.game().id, teacher.id, G.items, null, G.slug, { title: 'Old name' })).id;
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+    const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
     const page = await ctx.newPage();
     const errors = [], blocked = [];
     page.on('pageerror', e => errors.push(e.message));

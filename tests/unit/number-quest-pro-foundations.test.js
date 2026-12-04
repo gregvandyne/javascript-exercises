@@ -27,7 +27,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
@@ -40,15 +40,15 @@ const { nqFacts } = await import('../../server/routes/number-quest.js');
 const { placementMatrix, placementSection, proPlacementWords } = await import('../../server/views/number-quest-teacher.js');
 const { TEMPLATES, generateItem } = await import('../../seed-lessons/number-quest/placement/generator.js');
 const { crosswalkHash } = await import('../support/nq-sub6-pin.js');
-seed({ quiet: true });
+await seed({ quiet: true });
 
 const UNITS = JSON.parse(fs.readFileSync(new URL('../../seed-lessons/number-quest/units.json', import.meta.url), 'utf8'));
 const PLACE = JSON.parse(fs.readFileSync(new URL('../../seed-lessons/number-quest/placement.json', import.meta.url), 'utf8'));
 const course = C.getCourse('number-quest');
 let n = 0;
-const newKid = () => auth.createUser({ username: `nqf${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const parent = auth.createUser({ username: `nqfpar${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Parent', accountType: 'grownup' });
-const admin = auth.createUser({ username: `nqfadm${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Admin', role: 'admin' });
+const newKid = async () => await auth.createUser({ username: `nqf${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const parent = await auth.createUser({ username: `nqfpar${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Parent', accountType: 'grownup' });
+const admin = await auth.createUser({ username: `nqfadm${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Admin', role: 'admin' });
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
@@ -56,7 +56,7 @@ test.after(() => server.close());
 // Every test leaves the tiers as units.json and placement.json declare them.
 const restore = () => { T.setTierStatus('pro', null); T.setTierStatus('launchpad', null); T.setCatalogueForTests(null); P.setEntryProfilesForTests(null); C.reload(); };
 test.afterEach(restore);
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
 const get = async (path, cookie) => { const r = await fetch(base + path, { headers: { ...H, ...(cookie ? { cookie } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
 const post = async (path, cookie, body, type = 'application/json') => {
@@ -98,18 +98,18 @@ function withFinalePlanned(then) {
 }
 const UNIT_NAMES = [[6, 'The Drafting Keep', 'Angle Gear'], [7, 'The Test Range', 'Chance Gear']];
 /** Everything the platform stores about one learner's Number Quest, as rows: what "not moved" is compared on. */
-const snapshot = kid => JSON.stringify({
-  progress: q.all('SELECT * FROM course_progress WHERE user_id=? AND course=? ORDER BY step', kid.id, 'number-quest'),
-  band: q.all('SELECT * FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'),
-  placement: q.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id),
-  laps: q.all('SELECT * FROM nq_laps WHERE user_id=? ORDER BY tier, unit, lap', kid.id),
-  testout: q.all('SELECT * FROM nq_testout WHERE user_id=? ORDER BY tier, unit', kid.id),
-  marks: NQ.totalMarks(kid, course),
+const snapshot = async kid => JSON.stringify({
+  progress: await qa.all('SELECT * FROM course_progress WHERE user_id=? AND course=? ORDER BY step', kid.id, 'number-quest'),
+  band: await qa.all('SELECT * FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'),
+  placement: await qa.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id),
+  laps: await qa.all('SELECT * FROM nq_laps WHERE user_id=? ORDER BY tier, unit, lap', kid.id),
+  testout: await qa.all('SELECT * FROM nq_testout WHERE user_id=? ORDER BY tier, unit', kid.id),
+  marks: await NQ.totalMarks(kid, course),
 });
-const finish = (kid, key) => {
+const finish = async (kid, key) => {
   const step = C.getStep(course, key);
-  C.markRead(kid, course, step); C.recordCheck(kid, course, step, { score: 3, passed: true }); NQ.awardCheckPassed(kid, course, key);
-  if (step.game) { C.markPlayed(kid, course, step); C.markCompleted(kid, course, step); NQ.awardMissionCompleted(kid, course, key); }
+  await C.markRead(kid, course, step); await C.recordCheck(kid, course, step, { score: 3, passed: true }); await NQ.awardCheckPassed(kid, course, key);
+  if (step.game) { await C.markPlayed(kid, course, step); await C.markCompleted(kid, course, step); await NQ.awardMissionCompleted(kid, course, key); }
 };
 // What main dealt (9edb96e7 and 1d0f1763), from tests/support/nq-sub6-pin.js crosswalkHash run on that checkout.
 const MAIN = Object.freeze({ sets: 88434, hash: '4e1e9f9978a499ee70c269aae79b7d46708d9be9a4317732ea11b59f93e23676',
@@ -118,7 +118,7 @@ const MAIN = Object.freeze({ sets: 88434, hash: '4e1e9f9978a499ee70c269aae79b7d4
   startNodes: ['launchpad-0.1', 'launchpad-1.1', 'launchpad-2.1', 'launchpad-3.1', 'launchpad-4.1', 'launchpad-5.1', 'launchpad-6.1', 'launchpad-7.1', 'launchpad-7.4', 'explorer-0.1', 'explorer-1.1', 'explorer-2.1', 'explorer-3.1', 'explorer-4.1', 'explorer-5.1', 'explorer-6.1', 'explorer-7.1', 'explorer-7.4'] });
 
 // ------------------------------------------------------------------------------------------------- planned units
-test('planned units: reserved in the catalogue, absent from the engine; the tier is its welcome step and its built units (Unit 7 planned again in a copy)', () => {
+test('planned units: reserved in the catalogue, absent from the engine; the tier is its welcome step and its built units (Unit 7 planned again in a copy)', async () => {
   withUnit7Planned();
   assert.equal(T.statusOf('pro'), 'building'); assert.equal(T.exists('pro'), true); assert.equal(T.isOpen('pro'), false);
   assert.deepEqual(T.unitsOf('pro').map(u => [u.n, u.title]), [[0, 'Welcome to the Towers'], [1, 'The Mixing Tower'], [2, 'The Cold Store'], [3, 'The Machine Hall'], [4, 'The Map Room'], [5, 'The Sky Wires'], [6, 'The Drafting Keep']]);
@@ -139,7 +139,7 @@ test('planned units: reserved in the catalogue, absent from the engine; the tier
   for (const key of PLANNED_KEYS) {
     assert.equal(C.getStep(course, key), null, `${key}: planned, so no step`);
     assert.equal(C.stepFor(admin, course, key), null, `${key}: not even for the admin`);
-    assert.equal(C.stateOf(admin, course, key), null);
+    assert.equal(await C.stateOf(admin, course, key), null);
   }
   // What a planned unit does carry: its reserved steps, in final order, with their titles and codes.
   const planned = T.plannedUnitsOf('pro').flatMap(u => T.plannedStepsOf(u));
@@ -159,10 +159,10 @@ test('planned units: reserved in the catalogue, absent from the engine; the tier
   for (const u of stillPlanned) { assert.equal(P.entryProfile('pro', u), null, `Pro Unit ${u}'s profile is on file and inert`); assert.deepEqual(P.testOutItems(u, 'seed', 'pro'), []); }
   assert.ok(PLACE.crosswalk.entryProfiles['pro-1.1'], 'though placement.json does record it');
   assert.equal(P.proEntry(), null, 'Pro is nobody\'s start while it is building');
-  assert.equal(P.overrideStartNode(newKid(), 'pro-0.1'), null); assert.equal(P.overrideStartNode(newKid(), 'pro-1.1'), null);
+  assert.equal(await P.overrideStartNode(await newKid(), 'pro-0.1'), null); assert.equal(await P.overrideStartNode(await newKid(), 'pro-1.1'), null);
   assert.equal(P.nodeInfo('pro-0.1').node, 'explorer-0.1', 'a Pro node names no workshop: it reads as the Explorer welcome');
   // Laps and progress have nothing to hold for a street nobody walks.
-  assert.equal(C.overview(admin, course, 'pro').total, BUILT_KEYS.length);
+  assert.equal((await C.overview(admin, course, 'pro')).total, BUILT_KEYS.length);
   restore();
   // A built unit's reserved step (the finale planned again in a copy): left out of the unit exactly as a planned unit's steps.
   withFinalePlanned();
@@ -203,12 +203,12 @@ test('all seven Pro units and the finale are built; no step is planned or reserv
   assert.equal(T.statusOf('pro'), 'building'); assert.deepEqual(T.openTiers(), ['launchpad', 'explorer']);
 });
 
-test('a tier with a planned unit is never open, whatever its status line says; lifting the flag is what builds a unit', () => {
+test('a tier with a planned unit is never open, whatever its status line says; lifting the flag is what builds a unit', async () => {
   // The status line edited to "open" while a step is still planned: the engine refuses to read the tier as open.
   withFinalePlanned(c => { c.tiers.pro.status = 'open'; });
   assert.equal(T.statusOf('pro'), 'building', 'the finale is still to build');
-  assert.deepEqual(T.openTiers(), ['launchpad', 'explorer']); assert.deepEqual(C.bandsFor(course, newKid()), ['launchpad', 'explorer']);
-  assert.equal(C.stepFor(newKid(), course, 'pro-0.1'), null);
+  assert.deepEqual(T.openTiers(), ['launchpad', 'explorer']); assert.deepEqual(C.bandsFor(course, await newKid()), ['launchpad', 'explorer']);
+  assert.equal(C.stepFor(await newKid(), course, 'pro-0.1'), null);
   // One planned unit left is enough (a copy with Unit 7 planned again and every other unit lifted).
   withUnit7Planned(c => { for (const u of c.units) if (u.tier === 'pro' && u.n !== 7) delete u.planned; });
   assert.equal(T.statusOf('pro'), 'building'); assert.deepEqual(T.plannedUnitsOf('pro').map(u => u.n), [7]);
@@ -251,17 +251,17 @@ const staticCopyOut = text => [EN.courses.nq.about, EN.courses.nq.teachers].redu
 test('while Pro is building, nobody but the platform admin sees it: no band, street, step, API, start node or test-out', async () => {
   // The building state, as it was from 2026-11-14 to the opening on 2026-11-15 (the hook; restore() puts the file back).
   T.setTierStatus('pro', 'building');
-  const kid = newKid(), cookie = cookieFor(kid.id), pc = cookieFor(parent.id);
+  const kid = await newKid(), cookie = await cookieFor(kid.id), pc = await cookieFor(parent.id);
   for (const who of [null, kid, parent]) {
     assert.deepEqual(C.bandsFor(course, who), ['launchpad', 'explorer']);
     assert.equal(C.bandVisible(who, course, 'pro'), false);
-    assert.equal(C.stepFor(who, course, 'pro-0.1'), null); assert.equal(C.stateOf(who, course, 'pro-0.1'), null);
+    assert.equal(C.stepFor(who, course, 'pro-0.1'), null); assert.equal(await C.stateOf(who, course, 'pro-0.1'), null);
     const cat = C.numberQuestCatalogue(who);
     assert.deepEqual(cat.tiers.map(t => t.key), ['launchpad', 'explorer']);
     assert.ok(cat.units.every(u => u.tier !== 'pro')); assert.deepEqual(cat.planned, [], 'the planned units are not in a non-admin\'s catalogue at all');
     assert.deepEqual(nqFacts(cat).grades, 'K–5');
   }
-  assert.equal(C.setBand(kid, course, 'pro'), false); assert.equal(C.getBand(kid, course), null);
+  assert.equal(await C.setBand(kid, course, 'pro'), false); assert.equal(await C.getBand(kid, course), null);
   // Pages: the path (also asked for by name), the step, the planned steps.
   const TOWERS = /The Towers|Welcome to the Towers|Great Clock|Ratio Gear|Mixing Tower|street-pro|band-pro|nqp-planned|Planned units|pro-0\.1|grades K–8, mapped|6–8<\/span>/;
   for (const [path, c] of [['/courses/number-quest', null], ['/courses/number-quest', cookie], ['/courses/number-quest?street=pro', null], ['/courses/number-quest?street=pro', cookie], ['/courses/number-quest?street=pro', pc],
@@ -286,8 +286,8 @@ test('while Pro is building, nobody but the platform admin sees it: no band, str
   }
   assert.doesNotMatch((await get('/courses/number-quest/pro-0.1', cookie)).text, /Welcome to the Towers|Great Clock/);
   assert.equal((await post('/courses/number-quest/band', cookie, { band: 'pro' }, 'application/x-www-form-urlencoded')).status, 303);
-  assert.equal(q.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'), undefined, 'the band post stored nothing');
-  assert.equal(q.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=? AND step LIKE ?', kid.id, 'pro-%').n, 0);
+  assert.equal(await qa.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'), undefined, 'the band post stored nothing');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=? AND step LIKE ?', kid.id, 'pro-%')).n, 0);
   // The voice reads nothing of a Pro slide to a learner.
   assert.equal((await post('/api/tts', cookie, { ctx: 'course', course: 'number-quest', step: 'pro-0.1', i: 0 })).status, 404);
   // Placement: no Pro start, no Pro override, no Pro test-out; the placement API names no Pro street.
@@ -300,7 +300,7 @@ test('while Pro is building, nobody but the platform admin sees it: no band, str
 });
 
 test('the platform admin previews a sensible Pro street: the welcome and the built units open, the other units are listed as planned, nothing is broken', async () => {
-  const cookie = cookieFor(admin.id);
+  const cookie = await cookieFor(admin.id);
   withUnit7Planned();   // a planned unit to preview (Unit 7 as it was before its build), whatever else the file holds
   assert.deepEqual(C.bandsFor(course, admin), ['launchpad', 'explorer', 'pro']);
   const clean = text => text.replace(/<script[\s\S]*?<\/script>/g, '');
@@ -356,7 +356,7 @@ test('the platform admin previews a sensible Pro street: the welcome and the bui
   const s = C.getStep(course, 'pro-0.1');
   const chk = await post('/api/courses/number-quest/pro-0.1/check', cookie, { answers: Object.fromEntries(s.check.map(id => [id, C.item(id).answer])) });
   assert.equal(chk.status, 200); assert.equal(chk.json.passed, true); assert.equal(chk.json.score, 3);
-  assert.deepEqual(q.get('SELECT step, band FROM course_progress WHERE user_id=? AND course=? AND step=?', admin.id, 'number-quest', 'pro-0.1'), { step: 'pro-0.1', band: 'pro' });
+  assert.deepEqual(await qa.get('SELECT step, band FROM course_progress WHERE user_id=? AND course=? AND step=?', admin.id, 'number-quest', 'pro-0.1'), { step: 'pro-0.1', band: 'pro' });
   // The teacher page, for the admin: the Pro welcome among the units, and the planned units in their own section.
   const teach = await get('/teachers/number-quest', cookie);
   assert.equal(teach.status, 200);
@@ -485,40 +485,40 @@ test('Pro open (as it ships): the walk follows the seven profiles, and a learner
 
 test('existing learners are never moved: not by Pro being declared, and not by Pro opening', async () => {
   // Three learners as they are today: a strong one on the Vault door with every rung at 8.0, one mid-street, one in the gardens.
-  const strong = newKid(), mid = newKid(), small = newKid();
-  q.run('INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)', strong.id, 'number-quest', 8, 1700000000000, JSON.stringify(all(8)), 'explorer-7.4', 'sorting-game', 1700000000000);
-  C.setBand(strong, course, 'explorer'); finish(strong, 'explorer-0.1'); finish(strong, 'explorer-7.4'); NQ.completeLap(strong, course, 'explorer', 7, 1);
-  P.overrideStartNode(mid, 'explorer-3.1'); C.setBand(mid, course, 'explorer'); finish(mid, 'explorer-3.1');
-  P.placeAtBeginning(small, 1); C.setBand(small, course, 'launchpad'); finish(small, 'launchpad-0.1');
-  const kids = [strong, mid, small], before = kids.map(snapshot);
-  const readEverything = async () => { for (const k of kids) { const c = cookieFor(k.id); await get('/courses/number-quest', c); await get('/api/number-quest/placement', c); await get('/number-quest/sorting-game', c); P.getPlacement(k); C.overview(k, course); } };
+  const strong = await newKid(), mid = await newKid(), small = await newKid();
+  await qa.run('INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)', strong.id, 'number-quest', 8, 1700000000000, JSON.stringify(all(8)), 'explorer-7.4', 'sorting-game', 1700000000000);
+  await C.setBand(strong, course, 'explorer'); await finish(strong, 'explorer-0.1'); await finish(strong, 'explorer-7.4'); await NQ.completeLap(strong, course, 'explorer', 7, 1);
+  await P.overrideStartNode(mid, 'explorer-3.1'); await C.setBand(mid, course, 'explorer'); await finish(mid, 'explorer-3.1');
+  await P.placeAtBeginning(small, 1); await C.setBand(small, course, 'launchpad'); await finish(small, 'launchpad-0.1');
+  const kids = [strong, mid, small], before = await Promise.all(kids.map(snapshot));
+  const readEverything = async () => { for (const k of kids) { const c = await cookieFor(k.id); await get('/courses/number-quest', c); await get('/api/number-quest/placement', c); await get('/number-quest/sorting-game', c); await P.getPlacement(k); await C.overview(k, course); } };
   // 1. With Pro building, as it was until 2026-11-15 (the hook): reading every page changes nothing.
   T.setTierStatus('pro', 'building');
   await readEverything();
-  assert.deepEqual(kids.map(snapshot), before, 'Pro being declared wrote nothing');
-  assert.equal(P.getPlacement(strong).startNode, 'explorer-7.4');
-  assert.match((await get('/courses/number-quest', cookieFor(strong.id))).text, /aria-label="The Numberworks street, Explorer"/);
+  assert.deepEqual(await Promise.all(kids.map(snapshot)), before, 'Pro being declared wrote nothing');
+  assert.equal((await P.getPlacement(strong)).startNode, 'explorer-7.4');
+  assert.match((await get('/courses/number-quest', await cookieFor(strong.id))).text, /aria-label="The Numberworks street, Explorer"/);
   // 2. With Pro open (the file as it ships): the same rungs would now start a NEW learner on the Great Clock door, and this one is left alone.
   T.setTierStatus('pro', null);
   assert.equal(P.crosswalk(all(8)).node, 'pro-7.4', 'a new run with these rungs would land in Pro');
   await readEverything();
-  assert.deepEqual(kids.map(snapshot), before, 'Pro opening wrote nothing: no migration, no backfill, no move');
-  assert.equal(P.getPlacement(strong).startNode, 'explorer-7.4'); assert.equal(C.getBand(strong, course), 'explorer');
-  assert.equal(P.getPlacement(mid).startNode, 'explorer-3.1'); assert.equal(P.getPlacement(small).startNode, 'launchpad-0.1'); assert.equal(C.getBand(small, course), 'launchpad');
-  const home = await get('/courses/number-quest', cookieFor(strong.id));
+  assert.deepEqual(await Promise.all(kids.map(snapshot)), before, 'Pro opening wrote nothing: no migration, no backfill, no move');
+  assert.equal((await P.getPlacement(strong)).startNode, 'explorer-7.4'); assert.equal(await C.getBand(strong, course), 'explorer');
+  assert.equal((await P.getPlacement(mid)).startNode, 'explorer-3.1'); assert.equal((await P.getPlacement(small)).startNode, 'launchpad-0.1'); assert.equal(await C.getBand(small, course), 'launchpad');
+  const home = await get('/courses/number-quest', await cookieFor(strong.id));
   assert.match(home.text, /aria-label="The Numberworks street, Explorer"/, 'their street is still their street');
   assert.match(home.text, /Tally placed your start at <b lang="en" dir="ltr">The Vault of Measures<\/b>/);
   assert.match(home.text, /id="street-pro"/, 'the new street is offered in the switcher, and walking on to it is the learner\'s choice');
-  assert.equal(C.overview(strong, course, 'explorer').done, 2);
+  assert.equal((await C.overview(strong, course, 'explorer')).done, 2);
   // Only the learner's own choice (the band), a retake they confirm, or a grown-up's override moves them.
-  assert.equal(C.setBand(strong, course, 'pro'), true);
-  assert.equal(P.getPlacement(strong).startNode, 'explorer-7.4', 'choosing the street does not rewrite the start');
-  assert.equal(P.overrideStartNode(mid, 'pro-2.1').startNode, 'pro-2.1', 'a grown-up may place a learner on any open door');
+  assert.equal(await C.setBand(strong, course, 'pro'), true);
+  assert.equal((await P.getPlacement(strong)).startNode, 'explorer-7.4', 'choosing the street does not rewrite the start');
+  assert.equal((await P.overrideStartNode(mid, 'pro-2.1')).startNode, 'pro-2.1', 'a grown-up may place a learner on any open door');
   // 3. And were it ever closed again (the hook): the learner who chose Pro reads as having no band; their rows are still there.
   T.setTierStatus('pro', 'building');
-  assert.equal(C.getBand(strong, course), null);
-  assert.equal(q.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', strong.id, 'number-quest').band, 'pro', 'nothing is deleted');
-  assert.equal(P.getPlacement(strong).startNode, 'explorer-7.4');
+  assert.equal(await C.getBand(strong, course), null);
+  assert.equal((await qa.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', strong.id, 'number-quest')).band, 'pro', 'nothing is deleted');
+  assert.equal((await P.getPlacement(strong)).startNode, 'explorer-7.4');
 });
 
 // ------------------------------------------------------------------------------------------------- copy from data
@@ -549,8 +549,8 @@ test('the teacher page\'s placement copy is made from the data: two streets whil
   assert.equal(opened.status, 200); assert.match(opened.text, />3 streets · 21 units</); assert.match(opened.text, /Pro · Unit 1 · The Mixing Tower/);
   assert.doesNotMatch(opened.text, /Planned units \(admin preview\)/, 'nothing is planned once every unit is built');
   // A learner on the open street sees a path, not an error.
-  const kid = newKid();
-  const street = await get('/courses/number-quest?street=pro', cookieFor(kid.id));
+  const kid = await newKid();
+  const street = await get('/courses/number-quest?street=pro', await cookieFor(kid.id));
   assert.equal(street.status, 200); assert.match(street.text, /aria-label="The Numberworks street, Pro"/); assert.match(street.text, /id="step-pro-7\.4"/);
   assert.doesNotMatch(street.text.replace(/<script[\s\S]*?<\/script>/g, ''), /undefined|NaN|nqp-planned/);
 });
@@ -558,8 +558,8 @@ test('the teacher page\'s placement copy is made from the data: two streets whil
 test('while Pro is building, for everyone who is not the admin, every Number Quest page is byte for byte the page of a course with no Pro tier in it', async () => {
   // Building (the hook): what the tier's declaration promised until the opening on 2026-11-15.
   T.setTierStatus('pro', 'building');
-  const kid = newKid(), kc = cookieFor(kid.id), pc = cookieFor(parent.id);
-  C.setBand(kid, course, 'explorer');
+  const kid = await newKid(), kc = await cookieFor(kid.id), pc = await cookieFor(parent.id);
+  await C.setBand(kid, course, 'explorer');
   const PAGES = [['/courses/number-quest', null], ['/courses/number-quest?street=launchpad', null], ['/courses/number-quest?street=pro', null], ['/courses/number-quest', kc], ['/courses/number-quest?street=launchpad', kc],
     ['/courses/number-quest?street=pro', kc], ['/courses/number-quest?street=launchpad', pc], ['/teachers/number-quest', null], ['/teachers/number-quest', kc], ['/teachers/number-quest?print=1', null],
     ['/number-quest/sorting-game', kc], ['/courses/number-quest/explorer-0.1', kc], ['/courses/number-quest/launchpad-0.1', kc], ['/courses/number-quest/explorer-1.1', kc], ['/courses/number-quest/pro-0.1', kc], ['/courses/number-quest/pro-0.1', null], ['/teachers', null]];

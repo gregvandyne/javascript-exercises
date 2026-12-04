@@ -24,6 +24,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { someAsync } from '../../server/db/each.js';
+
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
@@ -373,26 +375,26 @@ test('Kit 2 notes: an invented hero, piece or sound name, and askQuestion outsid
 
 // ---------------------------------------------------------------- the tools
 let n = 0;
-const newUser = () => auth.createUser({ username: `K2_${String.fromCharCode(97 + (n++ % 26))}${n}`, password: 'secret1' });
+const newUser = async () => await auth.createUser({ username: `K2_${String.fromCharCode(97 + (n++ % 26))}${n}`, password: 'secret1' });
 test('start_from_template "oomba3d": a shipped world and one of its characters, or a refusal with the real names', async () => {
-  const u = newUser(), g = games.createGame(u.id, {}), state = {};
-  const tb = toolbox({ user: u, gameId: g.id, emit: () => {}, state, locale: 'en' });
+  const u = await newUser(), g = await games.createGame(u.id, {}), state = {};
+  const tb = await toolbox({ user: u, gameId: g.id, emit: () => {}, state, locale: 'en' });
   let r = await tb.exec('start_from_template', { template: 'oomba3d', world: 'candy-land', hero: 'knight', notes: 'x' });
   assert.equal(r.ok, false); assert.match(r.forModel, /no 3D world called "candy-land"[\s\S]*sky-islands, castle-quest/);
   r = await tb.exec('start_from_template', { template: 'oomba3d', world: 'space-base', hero: 't-rex', notes: 'x' });
   assert.equal(r.ok, false); assert.match(r.forModel, /space-base has no character called "t-rex"[\s\S]*knight, barbarian[\s\S]*There are no others/);
   r = await tb.exec('start_from_template', { template: 'oomba3d', world: 'sky-islands', hero: 'skelly', notes: 'x' });
   assert.equal(r.ok, false, 'a character of another world is refused too');
-  assert.equal(games.listVersions(g.id).length, 0, 'nothing was saved');
+  assert.equal((await games.listVersions(g.id)).length, 0, 'nothing was saved');
   r = await tb.exec('start_from_template', { template: 'oomba3d', world: 'space-base', hero: 'mage', notes: 'A wizard on the red planet' });
   assert.equal(r.ok, true, r.forModel);
   assert.match(r.forModel, /Kit 2 starter in the 3D world space-base 1\.0\.0 with the hero mage[\s\S]*KIT 2 RULES[\s\S]*This world's pieces: ground, ground-high/);
   assert.deepEqual(state.kit2, { world: 'space-base', hero: 'mage' });
-  const v = tb.current();
+  const v = await tb.current();
   assert.equal(v.safety_status, 'pass'); assert.deepEqual(K.kit2Of(v.html), { world: 'space-base', version: '1.0.0', hero: 'mage' });
   // the old starters are as they were
   r = await tb.exec('start_from_template', { template: 'catch', notes: 'x' });
-  assert.equal(r.ok, true); assert.ok(usesKit(tb.current().html) && !K.isKit2Game(tb.current().html));
+  assert.equal(r.ok, true); assert.ok(usesKit((await tb.current()).html) && !K.isKit2Game((await tb.current()).html));
 });
 
 // ---------------------------------------------------------------- the mock builder
@@ -402,108 +404,111 @@ async function turn(user, gameId, text) {
   const of = name => events.filter(e => e[0] === name).map(e => e[1]);
   return { r, of, text: of('text').map(d => d.text).join('') };
 }
-const current = id => games.getVersion(games.getGame(id).current_version_id);
+const current = async id => await games.getVersion((await games.getGame(id)).current_version_id);
 
 test('mock: "a t-rex game on the moon" builds a Kit 2 game in Space Base, and says that animal is not here yet', async () => {
-  const u = newUser(), g = games.createGame(u.id, { title: 'New game' });
+  const u = await newUser(), g = await games.createGame(u.id, { title: 'New game' });
   let t = await turn(u, g.id, 'a t-rex game on the moon');
   assert.equal(t.of('version').length, 1, 'built straight away'); assert.equal(t.of('version')[0].status, 'pass');
-  let v = current(g.id);
+  let v = await current(g.id);
   assert.deepEqual(K.kit2Of(v.html), { world: 'space-base', version: '1.0.0', hero: 'knight' });
   assert.ok(v.html.includes(V.kit2ImportMap()) && !usesKit(v.html));
   assert.match(t.text, /The 3D worlds do not have that animal yet\. The animals so far: [A-Z]/, 'the honest "not yet" for the T-Rex (the dinosaurs that exist are in Dino Valley)');
-  assert.equal(games.getGame(g.id).title, 'Dino Space Base');
+  assert.equal((await games.getGame(g.id)).title, 'Dino Space Base');
   assert.equal(k2Read(v.html, 'outfit'), '#66C792');
   assert.equal(t.of('ask').length, 1); assert.equal(t.of('ask')[0].options.length, 3);
 
   t = await turn(u, g.id, 'change the hero to the wizard and make it snow');
-  v = current(g.id);
+  v = await current(g.id);
   assert.equal(v.number, 2); assert.equal(k2Read(v.html, 'hero'), 'mage'); assert.equal(k2Read(v.html, 'weather'), 'snow');
   t = await turn(u, g.id, 'make it night time and call it Moon Hop');
-  v = current(g.id);
-  assert.equal(k2Read(v.html, 'title'), 'Moon Hop'); assert.match(v.html, /<title>Moon Hop<\/title>/); assert.equal(games.getGame(g.id).title, 'Moon Hop');
+  v = await current(g.id);
+  assert.equal(k2Read(v.html, 'title'), 'Moon Hop'); assert.match(v.html, /<title>Moon Hop<\/title>/); assert.equal((await games.getGame(g.id)).title, 'Moon Hop');
   t = await turn(u, g.id, 'make it harder');
-  assert.equal(k2Read(current(g.id).html, 'steps'), 6);
+  assert.equal(k2Read((await current(g.id)).html, 'steps'), 6);
   // another world: a new starter there, with what they made carried over
   t = await turn(u, g.id, 'Make it a 3D activity in the Toy Town world.');
-  v = current(g.id);
+  v = await current(g.id);
   assert.deepEqual(K.kit2Of(v.html), { world: 'toy-town', version: '1.1.0', hero: 'mage' });
   assert.equal(k2Read(v.html, 'title'), 'Moon Hop'); assert.equal(k2Read(v.html, 'weather'), 'snow'); assert.equal(k2Read(v.html, 'steps'), 6); assert.equal(k2Read(v.html, 'outfit'), '#66C792');
   assert.equal(scanVersion(v.html).status, 'pass'); assert.deepEqual(scanVersion(v.html).lint, []);
   t = await turn(u, g.id, 'change the hero to a t-rex');
   assert.match(t.text, /kept your hero \(the 3D worlds do not have that animal yet\)/); assert.equal(t.of('version').length, 0, 'nothing is pretended');
-  for (const ver of games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
+  for (const ver of await games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
 });
 
 test('mock: "a pirate treasure game" builds a Kit 2 game in Pirate Cove', async () => {
-  const u = newUser(), g = games.createGame(u.id, { title: 'New game' });
+  const u = await newUser(), g = await games.createGame(u.id, { title: 'New game' });
   let t = await turn(u, g.id, 'a pirate treasure game');
   assert.equal(t.of('version').length, 1, 'built straight away'); assert.equal(t.of('version')[0].status, 'pass');
-  let v = current(g.id);
+  let v = await current(g.id);
   assert.deepEqual(K.kit2Of(v.html), { world: 'pirate-cove', version: '1.0.0', hero: 'barbarian' });
   assert.ok(v.html.includes(V.kit2ImportMap()) && !usesKit(v.html));
-  assert.equal(games.getGame(g.id).title, 'Pirate Cove');
+  assert.equal((await games.getGame(g.id)).title, 'Pirate Cove');
   assert.match(t.text, /Pirate Cove world with Explorer as the hero/); assert.doesNotMatch(t.text, /has no|Captain Clank/);
   assert.match(v.html, /seaY: -1\.5,/); assert.match(v.html, /afloat: \[\{ piece: "ship-large"/);
   assert.equal(scanVersion(v.html).status, 'pass'); assert.deepEqual(scanVersion(v.html).lint, []);
   // nothing a cove game is made of is a weapon, a bottle or a skull, and no words about fighting or buying
   assert.doesNotMatch(v.html, /cannon|bottle|skull|ghost|enemy|enemies|fight|sword|\bbuy\b|\bsell\b|price/i);
   t = await turn(u, g.id, 'change the hero to the wizard');
-  v = current(g.id);
+  v = await current(g.id);
   assert.equal(k2Read(v.html, 'hero'), 'mage'); assert.equal(K.kit2Of(v.html).world, 'pirate-cove');
-  for (const ver of games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
+  for (const ver of await games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
 });
 
 test('mock: "a maths game in the forest" builds a Kit 2 game in Wild Woods', async () => {
-  const u = newUser(), g = games.createGame(u.id, { title: 'New game' });
+  const u = await newUser(), g = await games.createGame(u.id, { title: 'New game' });
   let t = await turn(u, g.id, 'a maths game in the forest');
   assert.equal(t.of('version').length, 1, 'built straight away'); assert.equal(t.of('version')[0].status, 'pass');
-  let v = current(g.id);
+  let v = await current(g.id);
   assert.deepEqual(K.kit2Of(v.html), { world: 'wild-woods', version: '1.0.0', hero: 'barbarian' });
   assert.ok(v.html.includes(V.kit2ImportMap()) && !usesKit(v.html));
-  assert.equal(games.getGame(g.id).title, 'Wild Woods');
+  assert.equal((await games.getGame(g.id)).title, 'Wild Woods');
   assert.match(t.text, /Wild Woods world with Explorer as the hero/); assert.doesNotMatch(t.text, /has no/);
   assert.match(v.html, /ground: \{ piece: "meadow", scale: 1 \},/); assert.match(v.html, /goal: \{ piece: "tent", scale: 1 \},/); assert.match(v.html, /seaY: -1\.5,/);
   assert.equal(scanVersion(v.html).status, 'pass'); assert.deepEqual(scanVersion(v.html).lint, []);
   // nothing a woods game is made of is a weapon, a trap or anything scary, and no words about fighting or hunting
   assert.doesNotMatch(v.html, /skull|\bbones?\b|\btraps?\b|\baxe|\bgun|weapon|ghost|enemy|enemies|fight|sword|\bhunt|\bdead\b/i);
   t = await turn(u, g.id, 'change the hero to the ranger');
-  v = current(g.id);
+  v = await current(g.id);
   assert.equal(k2Read(v.html, 'hero'), 'rogue'); assert.equal(K.kit2Of(v.html).world, 'wild-woods');
-  for (const ver of games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
+  for (const ver of await games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
 });
 
 test('mock: "a maths game under the sea" builds a Kit 2 game in Under the Sea, swum by the dolphin', async () => {
-  const u = newUser(), g = games.createGame(u.id, { title: 'New game' });
+  const u = await newUser(), g = await games.createGame(u.id, { title: 'New game' });
   let t = await turn(u, g.id, 'a maths game under the sea');
   assert.equal(t.of('version').length, 1, 'built straight away'); assert.equal(t.of('version')[0].status, 'pass');
-  let v = current(g.id);
+  let v = await current(g.id);
   assert.deepEqual(K.kit2Of(v.html), { world: 'under-the-sea', version: '1.0.0', hero: 'dolphin' });
   assert.ok(v.html.includes(V.kit2ImportMap()) && !usesKit(v.html));
-  assert.equal(games.getGame(g.id).title, 'Under the Sea');
+  assert.equal((await games.getGame(g.id)).title, 'Under the Sea');
   assert.match(t.text, /Under the Sea world with Dolphin as the hero/); assert.match(t.text, /Swim along the reef/); assert.doesNotMatch(t.text, /has no|Hop along/);
   assert.match(v.html, /\n  swim: true,\n/); assert.match(v.html, /\n  weather: 'bubbles',\n/); assert.match(v.html, /goal: \{ piece: "chest", scale: 1\.3 \},/);
   assert.equal(scanVersion(v.html).status, 'pass'); assert.deepEqual(scanVersion(v.html).lint, []);
   // nothing a sea game is made of is about teeth, fishing or hurting an animal (the import map's hashes are not words)
   assert.doesNotMatch(v.html.replace(V.kit2ImportMap(), ''), /skull|\bbones?\b|\btraps?\b|\bgun|weapon|enemy|enemies|fight|\bhunt|fish ?hooks?|hooked|\bbait\b|fishing|\bbite|teeth|barracuda|piranha/i);
   t = await turn(u, g.id, 'change the hero to the sea turtle');
-  v = current(g.id);
+  v = await current(g.id);
   assert.equal(k2Read(v.html, 'hero'), 'turtle'); assert.equal(K.kit2Of(v.html).world, 'under-the-sea');
   // a walking hero is not in the sea: said kindly, and a sea animal stays the hero
   t = await turn(u, g.id, 'change the hero to the knight');
   assert.match(t.text, /Under the Sea has no Knight/);
-  assert.ok(K.heroesOf('under-the-sea').some(h => h.id === k2Read(current(g.id).html, 'hero')));
-  for (const ver of games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
+  assert.ok(await someAsync(
+    K.heroesOf('under-the-sea'),
+    async h => h.id === k2Read((await current(g.id)).html, 'hero')
+  ));
+  for (const ver of await games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
 });
 
 test('mock: "a dinosaur game" builds a Kit 2 game in Dino Valley with a dinosaur as the hero; the T-Rex is answered honestly', async () => {
-  const u = newUser(), g = games.createGame(u.id, { title: 'New game' });
+  const u = await newUser(), g = await games.createGame(u.id, { title: 'New game' });
   let t = await turn(u, g.id, 'a dinosaur game');
   assert.equal(t.of('version').length, 1, 'built straight away'); assert.equal(t.of('version')[0].status, 'pass');
-  let v = current(g.id);
+  let v = await current(g.id);
   assert.deepEqual(K.kit2Of(v.html), { world: 'dino-valley', version: '1.0.0', hero: 'triceratops' });
   assert.ok(v.html.includes(V.kit2ImportMap()) && !usesKit(v.html));
-  assert.equal(games.getGame(g.id).title, 'Dino Valley');
+  assert.equal((await games.getGame(g.id)).title, 'Dino Valley');
   assert.match(t.text, /Dino Valley world with Triceratops as the hero/); assert.doesNotMatch(t.text, /has no|do not have that animal/);
   assert.match(v.html, /ground: \{ piece: "valley-ground", scale: 1 \},/); assert.match(v.html, /goal: \{ piece: "egg", scale: 1 \},/); assert.match(v.html, /wading: \["apatosaurus","parasaurolophus","triceratops"\],/);
   assert.equal(scanVersion(v.html).status, 'pass'); assert.deepEqual(scanVersion(v.html).lint, []);
@@ -511,91 +516,91 @@ test('mock: "a dinosaur game" builds a Kit 2 game in Dino Valley with a dinosaur
   assert.doesNotMatch(v.html, /skull|\bbones?\b|fossil|\blava\b|volcano|\btraps?\b|\baxe|\bgun|weapon|ghost|enemy|enemies|fight|sword|\bhunt|\bdead\b|\bbit(e|es|ing)\b|\broar|t-?rex|tyrannosaur/i);
   // a little one comes along when asked
   t = await turn(u, g.id, 'add a raptor that follows me');
-  v = current(g.id);
+  v = await current(g.id);
   assert.deepEqual([K.kit2Of(v.html).hero, K.kit2Of(v.html).companion], ['triceratops', 'velociraptor']); assert.match(t.text, /Velociraptor who follows you/);
   // the one that is held back: never pretended, in a game that exists or a new one
-  const n = games.listVersions(g.id).length;
+  const n = (await games.listVersions(g.id)).length;
   t = await turn(u, g.id, 'change the hero to a t-rex');
-  assert.match(t.text, /kept your hero \(the 3D worlds do not have that animal yet\)/); assert.equal(games.listVersions(g.id).length, n, 'nothing is pretended');
-  assert.equal(K.kit2Of(current(g.id).html).hero, 'triceratops');
-  for (const ver of games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
-  const g2 = games.createGame(u.id, { title: 'New game' });
+  assert.match(t.text, /kept your hero \(the 3D worlds do not have that animal yet\)/); assert.equal((await games.listVersions(g.id)).length, n, 'nothing is pretended');
+  assert.equal(K.kit2Of((await current(g.id)).html).hero, 'triceratops');
+  for (const ver of await games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
+  const g2 = await games.createGame(u.id, { title: 'New game' });
   t = await turn(u, g2.id, 'a t-rex game');
-  v = current(g2.id);
+  v = await current(g2.id);
   assert.deepEqual(K.kit2Of(v.html), { world: 'dino-valley', version: '1.0.0', hero: 'barbarian' }, 'a person is the hero, and no dinosaur stands in');
   assert.match(t.text, /The 3D worlds do not have that animal yet\. The animals so far: [^.]*Triceratops[^.]*Velociraptor[^.]*\. So Explorer is your hero/);
-  assert.doesNotMatch(t.text, /T-?Rex|Tyrannosaur/i); assert.equal(games.getGame(g2.id).title, 'Dino Valley');
+  assert.doesNotMatch(t.text, /T-?Rex|Tyrannosaur/i); assert.equal((await games.getGame(g2.id)).title, 'Dino Valley');
   assert.doesNotMatch(v.html, /t-?rex|tyrannosaur/i);
   // on the moon, a dinosaur is one Space Base does not have: said kindly, a person plays
-  const g3 = games.createGame(u.id, { title: 'New game' });
+  const g3 = await games.createGame(u.id, { title: 'New game' });
   t = await turn(u, g3.id, 'a dinosaur game on the moon');
-  assert.deepEqual(K.kit2Of(current(g3.id).html), { world: 'space-base', version: '1.0.0', hero: 'knight' });
+  assert.deepEqual(K.kit2Of((await current(g3.id)).html), { world: 'space-base', version: '1.0.0', hero: 'knight' });
   assert.match(t.text, /Space Base has no Triceratops, so Knight is your hero/);
 });
 
 test('mock: the chips build the picked world with the picked hero', async () => {
-  const u = newUser(), g = games.createGame(u.id, { title: 'New game' });
+  const u = await newUser(), g = await games.createGame(u.id, { title: 'New game' });
   const t = await turn(u, g.id, 'Make it a 3D activity in the Spooky Hollow world.\nUse the 3D hero Captain Clank.');
   assert.equal(t.of('version').length, 1);
-  assert.deepEqual(K.kit2Of(current(g.id).html), { world: 'spooky-hollow', version: '1.0.0', hero: 'captain-clank' });
-  assert.equal(games.getGame(g.id).title, 'Spooky Hollow');
+  assert.deepEqual(K.kit2Of((await current(g.id)).html), { world: 'spooky-hollow', version: '1.0.0', hero: 'captain-clank' });
+  assert.equal((await games.getGame(g.id)).title, 'Spooky Hollow');
 });
 
 test('mock: an animal that exists is built in: a pet as a companion, a horse as the hero; a saved game from before the animals is moved up first', async () => {
-  const u = newUser(), g = games.createGame(u.id, { title: 'New game' });
+  const u = await newUser(), g = await games.createGame(u.id, { title: 'New game' });
   let t = await turn(u, g.id, 'a castle game where a knight has a pet fox');
   assert.equal(t.of('version').length, 1); assert.equal(t.of('version')[0].status, 'pass');
-  let v = current(g.id);
+  let v = await current(g.id);
   assert.deepEqual(K.kit2Of(v.html), { world: 'castle-quest', version: K.worldById('castle-quest').version, hero: 'knight', companion: 'fox' });
   assert.match(t.text, /with Knight as the hero and a Fox who follows you/); assert.doesNotMatch(t.text, /do not have that animal/);
   assert.deepEqual(scanVersion(v.html).lint, []);
   t = await turn(u, g.id, 'change the hero to the horse');
-  v = current(g.id);
+  v = await current(g.id);
   assert.deepEqual([K.kit2Of(v.html).hero, K.kit2Of(v.html).companion], ['horse', 'fox']); assert.equal(v.safety_status, 'pass');
   t = await turn(u, g.id, 'change the hero to a cat');
-  assert.match(t.text, /do not have that animal yet/); assert.equal(K.kit2Of(current(g.id).html).hero, 'horse', 'nothing is pretended');
+  assert.match(t.text, /do not have that animal yet/); assert.equal(K.kit2Of((await current(g.id)).html).hero, 'horse', 'nothing is pretended');
   // a game saved on Oomba3D 1.1.0 (before the animals): asking for one moves it to a fresh starter, with its title and numbers kept
-  const g2 = games.createGame(u.id, { title: 'Old Village' });
+  const g2 = await games.createGame(u.id, { title: 'Old Village' });
   const old = K.kit2Starter({ world: 'medieval-village', hero: 'mage', title: 'Old Village' }).replace(V.kit2ImportMap(), V.kit2ImportMap('1.1.0')).replace("version: '1.1.0',", "version: '1.0.0',").replace('  steps: 4,', '  steps: 6,').replace(/\n  companion: '',/, '');
   assert.equal(scanVersion(old).status, 'pass'); assert.equal(K.hasAnimals(old), false);
-  games.addVersion(g2.id, old, { notes: 'made before the animals', createdBy: u.id, safetyStatus: 'pass', safetyReport: scanVersion(old) });
+  await games.addVersion(g2.id, old, { notes: 'made before the animals', createdBy: u.id, safetyStatus: 'pass', safetyReport: scanVersion(old) });
   t = await turn(u, g2.id, 'add a cow that follows me');
-  v = current(g2.id);
+  v = await current(g2.id);
   assert.equal(V.oomba3dVersionOf(v.html), V.OOMBA3D_VERSION);
   assert.deepEqual(K.kit2Of(v.html), { world: 'medieval-village', version: K.worldById('medieval-village').version, hero: 'mage', companion: 'cow' });
   assert.equal(k2Read(v.html, 'steps'), 6); assert.equal(k2Read(v.html, 'title'), 'Old Village'); assert.equal(v.safety_status, 'pass');
   assert.match(t.text, /newest version of its world[\s\S]*Cow who follows you/);
   // and a game that stays as it was keeps the Oomba3D and world version it named
-  const g3 = games.createGame(u.id, { title: 'Stays' });
-  games.addVersion(g3.id, old, { notes: 'made before the animals', createdBy: u.id, safetyStatus: 'pass', safetyReport: scanVersion(old) });
+  const g3 = await games.createGame(u.id, { title: 'Stays' });
+  await games.addVersion(g3.id, old, { notes: 'made before the animals', createdBy: u.id, safetyStatus: 'pass', safetyReport: scanVersion(old) });
   t = await turn(u, g3.id, 'make it night time');
-  v = current(g3.id);
+  v = await current(g3.id);
   assert.equal(V.oomba3dVersionOf(v.html), '1.1.0'); assert.equal(K.kit2Of(v.html).version, '1.0.0'); assert.equal(k2Read(v.html, 'time'), 'night');
 });
 
 test('mock: with no Kit 2 thing asked for, the game is an old-kit game, built and changed as before', async () => {
-  const u = newUser(), g = games.createGame(u.id, { title: 'Untitled' });
+  const u = await newUser(), g = await games.createGame(u.id, { title: 'Untitled' });
   let t = await turn(u, g.id, 'hi');
-  assert.equal(t.of('ask').length, 1); assert.equal(games.listVersions(g.id).length, 0);
+  assert.equal(t.of('ask').length, 1); assert.equal((await games.listVersions(g.id)).length, 0);
   t = await turn(u, g.id, t.of('ask')[0].options.find(k => /catch/i.test(k)));
   t = await turn(u, g.id, '🦈 Sharks');
   assert.equal(t.of('version').length, 1);
-  let v = current(g.id);
+  let v = await current(g.id);
   assert.ok(usesKit(v.html) && !K.isKit2Game(v.html), 'an Oomba Kit game');
-  assert.equal(games.getGame(g.id).title, 'Shark Catch');
+  assert.equal((await games.getGame(g.id)).title, 'Shark Catch');
   t = await turn(u, g.id, 'make it harder');
-  v = current(g.id);
+  v = await current(g.id);
   assert.equal(v.number, 2); assert.ok(usesKit(v.html) && !K.isKit2Game(v.html)); assert.match(v.html, /BRB_TUNE\.speed = 1\.25;/);
   // a 3D request that names no world is still the old 3D starter (Star Island for the mock)
-  const g2 = games.createGame(u.id, { title: 'Untitled' });
+  const g2 = await games.createGame(u.id, { title: 'Untitled' });
   t = await turn(u, g2.id, 'a 3D island adventure with a fox');
   assert.equal(t.of('version').length, 1);
-  assert.ok(!K.isKit2Game(current(g2.id).html) && V.isThreeGame(current(g2.id).html));
+  assert.ok(!K.isKit2Game((await current(g2.id)).html) && V.isThreeGame((await current(g2.id)).html));
   // and a picked 3D world replaces an old-kit game with a new Kit 2 version (the old one stays in Versions)
   t = await turn(u, g.id, 'Make it a 3D activity in the Castle Quest world.');
   assert.match(t.text, /old game stays in Versions/);
-  assert.equal(current(g.id).number, 3); assert.ok(K.isKit2Game(current(g.id).html));
-  assert.ok(usesKit(games.getVersion(games.listVersions(g.id).find(x => x.number === 2).id).html), 'version 2 is untouched');
+  assert.equal((await current(g.id)).number, 3); assert.ok(K.isKit2Game((await current(g.id)).html));
+  assert.ok(usesKit((await games.getVersion((await games.listVersions(g.id)).find(x => x.number === 2).id)).html), 'version 2 is untouched');
 });
 
 test('mock edits are exact one-line edits; a move carries the questions and words over', () => {
@@ -609,7 +614,7 @@ test('mock edits are exact one-line edits; a move carries the questions and word
 });
 
 // ---------------------------------------------------------------- the pages
-const server = createApp().listen(0); server.keepAliveTimeout = 0;
+const server = createApp().listen(0);server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 test.after(() => { server.closeAllConnections(); server.close(); });

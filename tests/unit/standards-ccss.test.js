@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, uid } = await import('../../server/db.js');
+const { uid, qa } = await import('../../server/db.js');
 const { createUser, createGuest, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -25,36 +25,36 @@ const { createApp } = await import('../../server/app.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const req = async (who, path, { method = 'GET', body } = {}) => {
-  const headers = { ...(who ? { cookie: cookieFor(who.id) } : {}), ...(body ? { 'content-type': 'application/json' } : {}), origin: base };
+  const headers = { ...(who ? { cookie: await cookieFor(who.id) } : {}), ...(body ? { 'content-type': 'application/json' } : {}), origin: base };
   const r = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined, redirect: 'manual' });
   return { status: r.status, text: await r.text(), type: r.headers.get('content-type') || '', location: r.headers.get('location') || '' };
 };
 
 // ---------------------------------------------------------------- people and places
-const boss = createUser({ username: 'CcBoss', password: 'secret123', role: 'admin' });
-const official = createUser({ username: 'OombaAcademy', password: 'secret123' });
-const elm = S.createSchool(boss, { name: 'Elm Common Core' }).school;
-const ana = S.createSchoolAccount(boss, elm.id, { rosterName: 'Ana Teacher', role: 'teacher' }).user;
-const ben = S.createSchoolAccount(boss, elm.id, { rosterName: 'Ben Teacher', role: 'teacher' }).user;
-const head = S.createSchoolAccount(boss, elm.id, { rosterName: 'Hana Head', role: 'admin' }).user;
-const cls = S.createClass(ana, elm.id, { name: 'Ana 3A' }).class;
-const pupil = name => { const u = S.createSchoolAccount(ana, elm.id, { rosterName: name }).user; S.addToClass(ana, cls.id, u.id); return u; };
-const mia = pupil('Mia Pupil'), leo = pupil('Leo Pupil'), kim = pupil('Kim Pupil'), nora = pupil('Nora Pupil');
-const kid = createUser({ username: 'CcKid', password: 'secret123' });
-const grownup = createUser({ username: 'CcParent', password: 'secret123', accountType: 'grownup' });
-const guest = createGuest();
-const other = S.createSchool(boss, { name: 'Far School' }).school;
-const far = S.createSchoolAccount(boss, other.id, { rosterName: 'Far Teacher', role: 'teacher' }).user;
-const seed = (slug, title) => {
-  const g = games.createGame(official.id, { title, slug, source: 'seed', category: 'learning' });
-  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
-  return games.getGame(g.id);
+const boss = await createUser({ username: 'CcBoss', password: 'secret123', role: 'admin' });
+const official = await createUser({ username: 'OombaAcademy', password: 'secret123' });
+const elm = (await S.createSchool(boss, { name: 'Elm Common Core' })).school;
+const ana = (await S.createSchoolAccount(boss, elm.id, { rosterName: 'Ana Teacher', role: 'teacher' })).user;
+const ben = (await S.createSchoolAccount(boss, elm.id, { rosterName: 'Ben Teacher', role: 'teacher' })).user;
+const head = (await S.createSchoolAccount(boss, elm.id, { rosterName: 'Hana Head', role: 'admin' })).user;
+const cls = (await S.createClass(ana, elm.id, { name: 'Ana 3A' })).class;
+const pupil = async name => { const u = (await S.createSchoolAccount(ana, elm.id, { rosterName: name })).user; await S.addToClass(ana, cls.id, u.id); return u; };
+const mia = await pupil('Mia Pupil'), leo = await pupil('Leo Pupil'), kim = await pupil('Kim Pupil'), nora = await pupil('Nora Pupil');
+const kid = await createUser({ username: 'CcKid', password: 'secret123' });
+const grownup = await createUser({ username: 'CcParent', password: 'secret123', accountType: 'grownup' });
+const guest = await createGuest();
+const other = (await S.createSchool(boss, { name: 'Far School' })).school;
+const far = (await S.createSchoolAccount(boss, other.id, { rosterName: 'Far Teacher', role: 'teacher' })).user;
+const seed = async (slug, title) => {
+  const g = await games.createGame(official.id, { title, slug, source: 'seed', category: 'learning' });
+  const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  return await games.getGame(g.id);
 };
-const sumRacer = seed('sum-racer', 'Sum Racer');
-const wordTrail = seed('word-trail', 'Word Trail');
+const sumRacer = await seed('sum-racer', 'Sum Racer');
+const wordTrail = await seed('word-trail', 'Word Trail');
 
 // ---------------------------------------------------------------- data
 test('the data files: K-8 codes and official statements, the license notice', () => {
@@ -116,56 +116,56 @@ test('official tags: every code exists; Number Quest locked codes are in the fil
 });
 
 // ---------------------------------------------------------------- tags
-const lesson = L.createLesson(ana, elm.id, { title: 'Times tables', grade: 'Grade 3' }).lesson;
-const play = L.addStep(ana, lesson.id, { kind: 'game', title: 'Race', gameId: sumRacer.id }).step;
-const write = L.addStep(ana, lesson.id, { kind: 'question', title: 'Explain', body: 'How do you know 6 x 7?' }).step;
-const quiz = L.addQuizStep(ana, lesson.id, { title: 'Exit ticket', items: [
+const lesson = (await L.createLesson(ana, elm.id, { title: 'Times tables', grade: 'Grade 3' })).lesson;
+const play = (await L.addStep(ana, lesson.id, { kind: 'game', title: 'Race', gameId: sumRacer.id })).step;
+const write = (await L.addStep(ana, lesson.id, { kind: 'question', title: 'Explain', body: 'How do you know 6 x 7?' })).step;
+const quiz = (await L.addQuizStep(ana, lesson.id, { title: 'Exit ticket', items: [
   { q: '6 x 7?', choices: ['42', '36'], answer: 0, cat: '3.OA.C.7' }, { q: '8 x 4?', choices: ['32', '24'], answer: 0, cat: '3.oa.c.7' },
   { q: '56 / 8?', choices: ['7', '6'], answer: 0, cat: '3.OA.C.7' }, { q: 'Round 47', choices: ['50', '40'], answer: 0, cat: '1B-AP-10' },
-  { q: 'Any?', choices: ['A', 'B'], answer: 0 }] }).step;
-const otherLesson = L.createLesson(ben, elm.id, { title: 'Ben reads' }).lesson;
-const benStep = L.addStep(ben, otherLesson.id, { kind: 'text', title: 'Read', body: 'Read the story.' }).step;
+  { q: 'Any?', choices: ['A', 'B'], answer: 0 }] })).step;
+const otherLesson = (await L.createLesson(ben, elm.id, { title: 'Ben reads' })).lesson;
+const benStep = (await L.addStep(ben, otherLesson.id, { kind: 'text', title: 'Read', body: 'Read the story.' })).step;
 
-test('tagging: the owner and school admins only; checked codes and steps; a limit', () => {
-  assert.deepEqual(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.oa.b.5' }), { ok: true, code: '3.OA.B.5', added: true });
-  assert.equal(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.B.5' }).added, false, 'idempotent');
-  assert.ok(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.D.9', stepId: write.id }).ok);
-  assert.ok(CC.addTag(head, lesson.id, { framework: 'ccss-ela', code: 'W.3.2', stepId: write.id }).ok, 'a school admin may');
-  assert.equal(CC.addTag(ben, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' }).code, 'notFound', 'another teacher may not');
-  assert.equal(CC.addTag(mia, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' }).code, 'notFound');
-  assert.equal(CC.addTag(far, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' }).code, 'notFound');
-  assert.equal(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.Z.9' }).code, 'badCode');
-  assert.equal(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: 'RL.3.1' }).code, 'badCode', 'an ELA code is not a Math code');
-  assert.equal(CC.addTag(ana, lesson.id, { framework: 'csta', code: '1B-AP-10' }).code, 'badFramework', 'CSTA tags stay on lesson_steps.standards');
-  assert.equal(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7', stepId: benStep.id }).code, 'badStep');
-  assert.deepEqual(CC.lessonTags(lesson.id).map(x => `${x.step_id}:${x.code}`).sort(), [':3.OA.B.5', `${write.id}:3.OA.D.9`, `${write.id}:W.3.2`].sort());
-  const many = L.createLesson(ana, elm.id, { title: 'Lots' }).lesson;
+test('tagging: the owner and school admins only; checked codes and steps; a limit', async () => {
+  assert.deepEqual(await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.oa.b.5' }), { ok: true, code: '3.OA.B.5', added: true });
+  assert.equal((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.B.5' })).added, false, 'idempotent');
+  assert.ok((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.D.9', stepId: write.id })).ok);
+  assert.ok((await CC.addTag(head, lesson.id, { framework: 'ccss-ela', code: 'W.3.2', stepId: write.id })).ok, 'a school admin may');
+  assert.equal((await CC.addTag(ben, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' })).code, 'notFound', 'another teacher may not');
+  assert.equal((await CC.addTag(mia, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' })).code, 'notFound');
+  assert.equal((await CC.addTag(far, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' })).code, 'notFound');
+  assert.equal((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.Z.9' })).code, 'badCode');
+  assert.equal((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: 'RL.3.1' })).code, 'badCode', 'an ELA code is not a Math code');
+  assert.equal((await CC.addTag(ana, lesson.id, { framework: 'csta', code: '1B-AP-10' })).code, 'badFramework', 'CSTA tags stay on lesson_steps.standards');
+  assert.equal((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7', stepId: benStep.id })).code, 'badStep');
+  assert.deepEqual((await CC.lessonTags(lesson.id)).map(x => `${x.step_id}:${x.code}`).sort(), [':3.OA.B.5', `${write.id}:3.OA.D.9`, `${write.id}:W.3.2`].sort());
+  const many = (await L.createLesson(ana, elm.id, { title: 'Lots' })).lesson;
   const codes = MATH.all({ top: true }).slice(0, CC.MAX_TAGS).map(s => s.id);
-  for (const c of codes) assert.ok(CC.addTag(ana, many.id, { framework: 'ccss-math', code: c }).ok);
-  assert.equal(CC.addTag(ana, many.id, { framework: 'ccss-math', code: MATH.all({ top: true })[CC.MAX_TAGS].id }).code, 'tooMany');
-  assert.ok(CC.removeTag(ana, many.id, { framework: 'ccss-math', code: codes[0] }).removed);
-  assert.equal(CC.removeTag(ben, many.id, { framework: 'ccss-math', code: codes[1] }).code, 'notFound');
-  assert.ok(L.deleteLesson(ana, many.id).ok);
-  assert.equal(q.get('SELECT COUNT(*) n FROM lesson_standards WHERE lesson_id=?', many.id).n, 0, 'deleted with the lesson');
+  for (const c of codes) assert.ok((await CC.addTag(ana, many.id, { framework: 'ccss-math', code: c })).ok);
+  assert.equal((await CC.addTag(ana, many.id, { framework: 'ccss-math', code: MATH.all({ top: true })[CC.MAX_TAGS].id })).code, 'tooMany');
+  assert.ok((await CC.removeTag(ana, many.id, { framework: 'ccss-math', code: codes[0] })).removed);
+  assert.equal((await CC.removeTag(ben, many.id, { framework: 'ccss-math', code: codes[1] })).code, 'notFound');
+  assert.ok((await L.deleteLesson(ana, many.id)).ok);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM lesson_standards WHERE lesson_id=?', many.id)).n, 0, 'deleted with the lesson');
 });
 
-test('a copy keeps the tags on its own steps; deleting a step deletes its tags', () => {
-  const copy = L.copyLesson(ana, lesson.id).lesson;
-  const tags = CC.lessonTags(copy.id);
-  const copiedWrite = L.steps(copy.id).find(s => s.kind === 'question');
+test('a copy keeps the tags on its own steps; deleting a step deletes its tags', async () => {
+  const copy = (await L.copyLesson(ana, lesson.id)).lesson;
+  const tags = await CC.lessonTags(copy.id);
+  const copiedWrite = (await L.steps(copy.id)).find(s => s.kind === 'question');
   assert.deepEqual(tags.map(x => x.code).sort(), ['3.OA.B.5', '3.OA.D.9', 'W.3.2']);
   assert.ok(tags.filter(x => x.step_id).every(x => x.step_id === copiedWrite.id), 'on the copy\'s step, not the original\'s');
-  assert.ok(L.deleteStep(ana, copiedWrite.id).ok);
-  assert.deepEqual(CC.lessonTags(copy.id).map(x => x.code), ['3.OA.B.5']);
-  assert.ok(L.deleteLesson(ana, copy.id).ok);
+  assert.ok((await L.deleteStep(ana, copiedWrite.id)).ok);
+  assert.deepEqual((await CC.lessonTags(copy.id)).map(x => x.code), ['3.OA.B.5']);
+  assert.ok((await L.deleteLesson(ana, copy.id)).ok);
 });
 
 // ---------------------------------------------------------------- the class view
-const cl = L.assign(ana, cls.id, lesson.id).classLesson;
+const cl = (await L.assign(ana, cls.id, lesson.id)).classLesson;
 const row = (v, id) => v.rows.find(r => r.id === id);
 
-test('before any work: coverage from the lesson, its tags and its game; every student has no data', () => {
-  const v = CC.classView(cls.id, 'ccss-math');
+test('before any work: coverage from the lesson, its tags and its game; every student has no data', async () => {
+  const v = await CC.classView(cls.id, 'ccss-math');
   const r7 = row(v, '3.OA.C.7');
   assert.equal(r7.status, 'covered');
   assert.deepEqual(r7.sources.lessons, [cl.id]);
@@ -178,23 +178,23 @@ test('before any work: coverage from the lesson, its tags and its game; every st
   const g3 = v.summary.find(s => s.grade === '3');
   assert.equal(g3.total, 25); assert.ok(g3.covered >= 4);
   // ELA: only the step tag W.3.2
-  const e = CC.classView(cls.id, 'ccss-ela');
+  const e = await CC.classView(cls.id, 'ccss-ela');
   assert.deepEqual(e.rows.map(r => r.id), ['W.3.2']);
   // a grade view lists every top-level code of the grade
-  assert.equal(CC.classView(cls.id, 'ccss-math', { grade: '3' }).rows.filter(r => r.grade === '3' && !r.parent).length, 25);
+  assert.equal((await CC.classView(cls.id, 'ccss-math', { grade: '3' })).rows.filter(r => r.grade === '3' && !r.parent).length, 25);
 });
 
-test('mastery from lesson work: practice, quiz items by their cat (or the step/lesson tags), meets at 80% over 3', () => {
+test('mastery from lesson work: practice, quiz items by their cat (or the step/lesson tags), meets at 80% over 3', async () => {
   // Mia finishes the game (Practiced for every Sum Racer code and the lesson tag) and gets the three 3.OA.C.7 items right.
-  assert.ok(P.gameScore(mia, cl.id, play.id, 12, '12 laps').ok);
-  for (const i of [0, 1, 2]) assert.ok(P.quizAnswer(mia, cl.id, quiz.id, i, 0).ok);
+  assert.ok((await P.gameScore(mia, cl.id, play.id, 12, '12 laps')).ok);
+  for (const i of [0, 1, 2]) assert.ok((await P.quizAnswer(mia, cl.id, quiz.id, i, 0)).ok);
   // Leo answers two 3.OA.C.7 items wrong and the untagged one right (it counts for the lesson tag 3.OA.B.5).
-  for (const i of [0, 1]) assert.ok(P.quizAnswer(leo, cl.id, quiz.id, i, 1).ok);
-  assert.ok(P.quizAnswer(leo, cl.id, quiz.id, 4, 0).ok);
+  for (const i of [0, 1]) assert.ok((await P.quizAnswer(leo, cl.id, quiz.id, i, 1)).ok);
+  assert.ok((await P.quizAnswer(leo, cl.id, quiz.id, 4, 0)).ok);
   // Kim writes the answer (the step's own tags 3.OA.D.9 and the lesson tag) and gets one item right.
-  assert.ok(P.answer(kim, cl.id, write.id, 'Because 6 x 7 is 7 sixes.').ok);
-  assert.ok(P.quizAnswer(kim, cl.id, quiz.id, 0, 0).ok);
-  const v = CC.classView(cls.id, 'ccss-math');
+  assert.ok((await P.answer(kim, cl.id, write.id, 'Because 6 x 7 is 7 sixes.')).ok);
+  assert.ok((await P.quizAnswer(kim, cl.id, quiz.id, 0, 0)).ok);
+  const v = await CC.classView(cls.id, 'ccss-math');
   const r = row(v, '3.OA.C.7');
   assert.equal(r.by.get(mia.id).level, 'meets');
   assert.equal(r.by.get(mia.id).practiced, true, 'the game step practises it');
@@ -215,19 +215,19 @@ test('mastery from lesson work: practice, quiz items by their cat (or the step/l
   assert.ok(!v.rows.some(r2 => r2.id === '1B-AP-10'));
 });
 
-test('live runs: Tug of Math Live at its grade, and items with codes; Number Quest checks; other classes never count', () => {
-  const run = (mode, settings, items, scores, classId = cls.id) => {
+test('live runs: Tug of Math Live at its grade, and items with codes; Number Quest checks; other classes never count', async () => {
+  const run = async (mode, settings, items, scores, classId = cls.id) => {
     const id = `run${uid(8)}`;
-    q.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, started_at, ended_at, items, settings) VALUES (?,?,?, 'class', ?, ?, ?, ?, ?)", id, ana.id, classId, mode, Date.now() - 5000, Date.now(), JSON.stringify(items), JSON.stringify(settings));
-    for (const [u, correct, answered, marks] of scores) q.run('INSERT INTO live_run_scores(run_id, user_id, score, correct, answered, marks) VALUES (?,?,?,?,?,?)', id, u.id, correct * 100, correct, answered, marks || '');
+    await qa.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, started_at, ended_at, items, settings) VALUES (?,?,?, 'class', ?, ?, ?, ?, ?)", id, ana.id, classId, mode, Date.now() - 5000, Date.now(), JSON.stringify(items), JSON.stringify(settings));
+    for (const [u, correct, answered, marks] of scores) await qa.run('INSERT INTO live_run_scores(run_id, user_id, score, correct, answered, marks) VALUES (?,?,?,?,?,?)', id, u.id, correct * 100, correct, answered, marks || '');
   };
-  run('tug', { tug: 'tug:6:90' }, [], [[nora, 9, 10]]);
-  run('quest-race', {}, [{ q: 'a', cat: '4.NBT.A.1' }, { q: 'b', cat: '4.NBT.A.1' }, { q: 'c', cat: 'RL.4.1' }], [[nora, 2, 3, '110']]);
-  const elsewhere = S.createClass(ben, elm.id, { name: 'Ben 5B' }).class;
-  run('tug', { tug: 'tug:6:90' }, [], [[nora, 0, 10]], elsewhere.id);
+  await run('tug', { tug: 'tug:6:90' }, [], [[nora, 9, 10]]);
+  await run('quest-race', {}, [{ q: 'a', cat: '4.NBT.A.1' }, { q: 'b', cat: '4.NBT.A.1' }, { q: 'c', cat: 'RL.4.1' }], [[nora, 2, 3, '110']]);
+  const elsewhere = (await S.createClass(ben, elm.id, { name: 'Ben 5B' })).class;
+  await run('tug', { tug: 'tug:6:90' }, [], [[nora, 0, 10]], elsewhere.id);
   // Number Quest: Kim completed 3.3 (practice) with 2 of 3 on its check.
-  q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?)', kim.id, 'number-quest', 'explorer-3.3', 'explorer', 1, 2, 2, 3, 4);
-  const v = CC.classView(cls.id, 'ccss-math');
+  await qa.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?)', kim.id, 'number-quest', 'explorer-3.3', 'explorer', 1, 2, 2, 3, 4);
+  const v = await CC.classView(cls.id, 'ccss-math');
   const pct = row(v, '6.RP.A.3c');
   assert.equal(pct.sources.live, 1, 'the other class\'s run is not this class\'s');
   // 9 of 10 over grade 6's three codes: shared out (4/3/3 answered, 3/3/3 right), never 10 answers for each.
@@ -240,11 +240,11 @@ test('live runs: Tug of Math Live at its grade, and items with codes; Number Que
   assert.deepEqual([c7.by.get(kim.id).right, c7.by.get(kim.id).answered], [3, 4], 'the quiz item + the check (2 of 3)');
   assert.equal(c7.by.get(kim.id).practiced, true);
   assert.equal(v.students.find(p => p.id === nora.id).noData, false);
-  const e = CC.classView(cls.id, 'ccss-ela');
+  const e = await CC.classView(cls.id, 'ccss-ela');
   assert.deepEqual([row(e, 'RL.4.1').by.get(nora.id).right, row(e, 'RL.4.1').by.get(nora.id).answered], [0, 1]);
 });
 
-test('rubric sources: an interface the rubrics work can feed (no tables of its own here)', () => {
+test('rubric sources: an interface the rubrics work can feed (no tables of its own here)', async () => {
   const off = CC.registerRubricSource(({ classId, framework, studentIds }) => {
     assert.equal(classId, cls.id); assert.ok(studentIds.has(leo.id));
     return framework === 'ccss-math' ? [
@@ -256,12 +256,12 @@ test('rubric sources: an interface the rubrics work can feed (no tables of its o
   });
   const throwing = CC.registerRubricSource(() => { throw new Error('broken source'); });
   try {
-    const r = row(CC.classView(cls.id, 'ccss-math'), '3.OA.C.7');
+    const r = row(await CC.classView(cls.id, 'ccss-math'), '3.OA.C.7');
     assert.deepEqual(r.by.get(leo.id).rubric, { best: 2 / 3, n: 1 });
     assert.equal(r.by.get(leo.id).level, 'meets');
     assert.equal(r.rubricN, 1); assert.equal(r.rubricMean, 0.67);
   } finally { off(); throwing(); }
-  assert.equal(row(CC.classView(cls.id, 'ccss-math'), '3.OA.C.7').by.get(leo.id).rubric, null, 'unregistered');
+  assert.equal(row(await CC.classView(cls.id, 'ccss-math'), '3.OA.C.7').by.get(leo.id).rubric, null, 'unregistered');
 });
 
 // ---------------------------------------------------------------- pages and who may see them
@@ -321,10 +321,10 @@ test('the lesson picker page and its APIs: the lesson\'s editors; colleagues see
   for (const who of [ben, far, mia, kid, grownup, guest]) assert.equal((await req(who, path)).status, 404, who.username || 'guest');
   assert.equal((await req(null, path)).status, 302);
   // shared with the school: a colleague sees what is tagged, without the picker
-  q.run('UPDATE lessons SET shared=1 WHERE id=?', lesson.id);
+  await qa.run('UPDATE lessons SET shared=1 WHERE id=?', lesson.id);
   const seen = await req(ben, path);
   assert.equal(seen.status, 200); assert.ok(seen.text.includes('3.OA.B.5')); assert.ok(!seen.text.includes('data-api="/api/lessons/'));
-  q.run('UPDATE lessons SET shared=0 WHERE id=?', lesson.id);
+  await qa.run('UPDATE lessons SET shared=0 WHERE id=?', lesson.id);
   // the APIs
   const add = await req(ana, `/api/lessons/${lesson.id}/standards`, { method: 'POST', body: { framework: 'ccss-math', code: '3.oa.a.1', stepId: '' } });
   assert.equal(add.status, 200); assert.equal(JSON.parse(add.text).code, '3.OA.A.1');
@@ -355,32 +355,32 @@ test('the lesson editor shows the tags and links to the picker; students never s
   assert.ok(!kidPage.text.includes('3.OA.') && !kidPage.text.includes('W.3.2'), 'the student lesson page has no codes');
 });
 
-test('a Tug of Math step practises its lesson\'s grade only (never all eight grades at once)', () => {
-  const tug = seed('tug-of-math', 'Tug of Math');
-  const graded = L.createLesson(ana, elm.id, { title: 'Tug', grade: 'Grade 6' }).lesson;
-  L.addStep(ana, graded.id, { kind: 'game', title: 'Tug', gameId: tug.id });
-  const plain = L.createLesson(ana, elm.id, { title: 'Tug again' }).lesson;
-  L.addStep(ana, plain.id, { kind: 'game', title: 'Tug', gameId: tug.id });
-  const c2 = S.createClass(ana, elm.id, { name: 'Ana 6T' }).class;
-  L.assign(ana, c2.id, graded.id); L.assign(ana, c2.id, plain.id);
-  const v = CC.classView(c2.id, 'ccss-math');
+test('a Tug of Math step practises its lesson\'s grade only (never all eight grades at once)', async () => {
+  const tug = await seed('tug-of-math', 'Tug of Math');
+  const graded = (await L.createLesson(ana, elm.id, { title: 'Tug', grade: 'Grade 6' })).lesson;
+  await L.addStep(ana, graded.id, { kind: 'game', title: 'Tug', gameId: tug.id });
+  const plain = (await L.createLesson(ana, elm.id, { title: 'Tug again' })).lesson;
+  await L.addStep(ana, plain.id, { kind: 'game', title: 'Tug', gameId: tug.id });
+  const c2 = (await S.createClass(ana, elm.id, { name: 'Ana 6T' })).class;
+  await L.assign(ana, c2.id, graded.id); await L.assign(ana, c2.id, plain.id);
+  const v = await CC.classView(c2.id, 'ccss-math');
   assert.deepEqual(v.rows.map(r => r.id).sort(), [...OT.TUG_GRADES[6]].sort());
-  assert.deepEqual(OT.stepGameCodes('tug-of-math', 'ccss-math', ''), []);
-  assert.deepEqual(OT.stepGameCodes('tug-of-math', 'ccss-ela', '6'), []);
+  assert.deepEqual(await OT.stepGameCodes('tug-of-math', 'ccss-math', ''), []);
+  assert.deepEqual(await OT.stepGameCodes('tug-of-math', 'ccss-ela', '6'), []);
 });
 
 test('levelled games: a step practises only its lesson\'s grade or its locked track; otherwise coverage only', async () => {
-  const ff = seed('fraction-factory', 'Fraction Factory');
-  const c4 = S.createClass(ana, elm.id, { name: 'Ana 4L' }).class;
-  const sam = S.createSchoolAccount(ana, elm.id, { rosterName: 'Sam Pupil' }).user; S.addToClass(ana, c4.id, sam.id);
-  const mk = (title, grade, gameId, options) => { const l = L.createLesson(ana, elm.id, { title, grade }).lesson;
-    const st = L.addStep(ana, l.id, { kind: 'game', title, gameId, options }).step; return { l, st, cl: L.assign(ana, c4.id, l.id).classLesson }; };
-  const g4 = mk('Race at grade 4', 'Grade 4', sumRacer.id);
-  const plain = mk('Race, no grade', '', sumRacer.id);
-  const locked = mk('Race, track 9', '', sumRacer.id, 'level=9&lock=1');
-  const fr = mk('Fractions', '3', ff.id);
-  for (const x of [g4, plain, locked, fr]) assert.ok(P.gameScore(sam, x.cl.id, x.st.id, 5, '5').ok);
-  const v = CC.classView(c4.id, 'ccss-math');
+  const ff = await seed('fraction-factory', 'Fraction Factory');
+  const c4 = (await S.createClass(ana, elm.id, { name: 'Ana 4L' })).class;
+  const sam = (await S.createSchoolAccount(ana, elm.id, { rosterName: 'Sam Pupil' })).user; await S.addToClass(ana, c4.id, sam.id);
+  const mk = async (title, grade, gameId, options) => { const l = (await L.createLesson(ana, elm.id, { title, grade })).lesson;
+    const st = (await L.addStep(ana, l.id, { kind: 'game', title, gameId, options })).step; return { l, st, cl: (await L.assign(ana, c4.id, l.id)).classLesson }; };
+  const g4 = await mk('Race at grade 4', 'Grade 4', sumRacer.id);
+  const plain = await mk('Race, no grade', '', sumRacer.id);
+  const locked = await mk('Race, track 9', '', sumRacer.id, 'level=9&lock=1');
+  const fr = await mk('Fractions', '3', ff.id);
+  for (const x of [g4, plain, locked, fr]) assert.ok((await P.gameScore(sam, x.cl.id, x.st.id, 5, '5')).ok);
+  const v = await CC.classView(c4.id, 'ccss-math');
   const at = id => row(v, id) && row(v, id).by.get(sam.id);
   // A grade 4 lesson with a Sum Racer step never marks grade 1 codes as practised.
   assert.equal(at('4.NBT.B.4').practiced, true);
@@ -394,12 +394,12 @@ test('levelled games: a step practises only its lesson\'s grade or its locked tr
   assert.equal(at('3.NF.A.1').practiced, true, 'Fraction Factory at grade 3');
   assert.ok(!row(v, '4.NF.B.3'), 'not its grade 4 chapters (not even covered: the lesson has a grade)');
   assert.ok(!row(v, '2.G.A.3'), 'nor its grade 2 chapter');
-  assert.deepEqual(OT.stepGameCodes('fraction-factory', 'ccss-math', '', 'chapter=recipe&lock=1'), ['4.NF.B.3']);
-  assert.deepEqual(OT.stepGameCodes('fraction-factory', 'ccss-math', '', 'chapter=recipe'), [], 'not locked: not known');
-  assert.deepEqual(OT.stepGameCodes('word-trail', 'ccss-ela', '2'), ['RF.2.3f']);
-  assert.deepEqual(OT.stepGameCodes('word-trail', 'ccss-ela', ''), []);
-  assert.deepEqual(OT.stepGameCover('word-trail', 'ccss-ela', ''), OT.gameCodes('word-trail', 'ccss-ela'));
-  assert.deepEqual(OT.stepGameCodes('shark-plank', 'ccss-ela', ''), OT.gameCodes('shark-plank', 'ccss-ela'), 'a one-level game: all its codes');
+  assert.deepEqual(await OT.stepGameCodes('fraction-factory', 'ccss-math', '', 'chapter=recipe&lock=1'), ['4.NF.B.3']);
+  assert.deepEqual(await OT.stepGameCodes('fraction-factory', 'ccss-math', '', 'chapter=recipe'), [], 'not locked: not known');
+  assert.deepEqual(await OT.stepGameCodes('word-trail', 'ccss-ela', '2'), ['RF.2.3f']);
+  assert.deepEqual(await OT.stepGameCodes('word-trail', 'ccss-ela', ''), []);
+  assert.deepEqual(await OT.stepGameCover('word-trail', 'ccss-ela', ''), OT.gameCodes('word-trail', 'ccss-ela'));
+  assert.deepEqual(await OT.stepGameCodes('shark-plank', 'ccss-ela', ''), OT.gameCodes('shark-plank', 'ccss-ela'), 'a one-level game: all its codes');
   // The lesson editor shows the same codes as the Standards tab: the grade's, or a hint to set a grade.
   const ed4 = await req(ana, `/teach/lessons/${g4.l.id}`);
   assert.ok(ed4.text.includes('4.NBT.B.4') && !ed4.text.includes('1.OA.C.6'), 'grade 4 only in the editor');
@@ -408,31 +408,31 @@ test('levelled games: a step practises only its lesson\'s grade or its locked tr
   assert.ok(edPlain.text.includes('Give the lesson plan a grade'), 'and a hint to give it one');
 });
 
-test('Number Quest: own-account students count from when they joined; one check alone never meets', () => {
-  const c5 = S.createClass(ana, elm.id, { name: 'Ana NQ' }).class;
-  const own = S.createSchoolAccount(ana, elm.id, { rosterName: 'Olu Pupil' }).user; S.addToClass(ana, c5.id, own.id);
-  const sch = S.createSchoolAccount(ana, elm.id, { rosterName: 'Sol Pupil' }).user; S.addToClass(ana, c5.id, sch.id);
+test('Number Quest: own-account students count from when they joined; one check alone never meets', async () => {
+  const c5 = (await S.createClass(ana, elm.id, { name: 'Ana NQ' })).class;
+  const own = (await S.createSchoolAccount(ana, elm.id, { rosterName: 'Olu Pupil' })).user; await S.addToClass(ana, c5.id, own.id);
+  const sch = (await S.createSchoolAccount(ana, elm.id, { rosterName: 'Sol Pupil' })).user; await S.addToClass(ana, c5.id, sch.id);
   // Olu stands for a student who joined with their own account (no school owns it), on day 1000.
-  q.run("UPDATE users SET managed_school='' WHERE id=?", own.id);
-  q.run('UPDATE class_members SET joined_at=? WHERE class_id=? AND user_id=?', 1000, c5.id, own.id);
-  const nq = (u, step, at, score) => q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?)', u.id, 'number-quest', step, 'explorer', at, at, score, at, at);
-  nq(own, 'explorer-2.1', 500, 3);   // home work before joining: not this class's
-  nq(own, 'explorer-3.3', 2000, 3);  // after joining: counts
-  nq(sch, 'explorer-2.1', 5, 3);     // a school account: counts whenever
-  const v = CC.classView(c5.id, 'ccss-math');
+  await qa.run("UPDATE users SET managed_school='' WHERE id=?", own.id);
+  await qa.run('UPDATE class_members SET joined_at=? WHERE class_id=? AND user_id=?', 1000, c5.id, own.id);
+  const nq = async (u, step, at, score) => await qa.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?)', u.id, 'number-quest', step, 'explorer', at, at, score, at, at);
+  await nq(own, 'explorer-2.1', 500, 3);   // home work before joining: not this class's
+  await nq(own, 'explorer-3.3', 2000, 3);  // after joining: counts
+  await nq(sch, 'explorer-2.1', 5, 3);     // a school account: counts whenever
+  const v = await CC.classView(c5.id, 'ccss-math');
   const at = (id, u) => row(v, id) && row(v, id).by.get(u.id);
   assert.equal(at('3.NBT.A.2', own).answered, 0, 'home work before joining is left out');
   assert.equal(at('3.NBT.A.2', own).practiced, false);
   assert.deepEqual([at('3.OA.C.7', own).right, at('3.OA.C.7', own).answered], [3, 3]);
   assert.equal(at('3.OA.C.7', own).level, 'developing', 'one 3/3 check alone is not enough to meet');
   assert.equal(at('3.NBT.A.2', sch).level, 'developing');
-  nq(sch, 'explorer-2.2', 6, 3);     // a second check on 3.NBT.A.2
-  const v2 = CC.classView(c5.id, 'ccss-math');
+  await nq(sch, 'explorer-2.2', 6, 3);     // a second check on 3.NBT.A.2
+  const v2 = await CC.classView(c5.id, 'ccss-math');
   assert.equal(row(v2, '3.NBT.A.2').by.get(sch.id).level, 'meets', 'two checks do');
 });
 
 test('Learn: staff see each official game\'s codes and can filter by a code; kids and visitors never see codes', async () => {
-  q.run("UPDATE games SET shelf='learn' WHERE slug IN ('sum-racer', 'word-trail', 'tug-of-math')");
+  await qa.run("UPDATE games SET shelf='learn' WHERE slug IN ('sum-racer', 'word-trail', 'tug-of-math')");
   const staffPage = await req(ana, '/learn');
   assert.equal(staffPage.status, 200);
   assert.ok(staffPage.text.includes('3.OA.C.7') && staffPage.text.includes('RF.K.3c'), 'codes on the cards');

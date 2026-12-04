@@ -11,7 +11,7 @@
 // the demo teacher's), so changing a secret on the host is enough. It only ever touches its own school.
 // Ask Oomba (the teaching companion) needs the Teacher plan rule (services/teacher-tools.js toolAccess): on staging, put
 // the smoke teacher's username in MANIPULATIVES_USERS. The seeder never changes that list itself.
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { createUser, getUserByName, setPassword } from '../auth.js';
 import * as schools from './schools.js';
 import { log } from './log.js';
@@ -53,7 +53,7 @@ export function smokeNames(env = process.env) {
  * platform admin). -> { ok: true, school, teacher, student, cls } or { ok: false, skipped: reason }. say: progress lines
  * (never a password).
  */
-export function smokeSeed(by, { env = process.env, say = () => {} } = {}) {
+export async function smokeSeed(by, { env = process.env, say = () => {} } = {}) {
   if (env.SMOKE_SEED !== '1') return { ok: false, skipped: 'SMOKE_SEED is not 1' };
   const prod = productionReason(env);
   if (prod) {
@@ -70,44 +70,44 @@ export function smokeSeed(by, { env = process.env, say = () => {} } = {}) {
   if (!by) return { ok: false, skipped: 'no admin account' };
   const names = smokeNames(env);
 
-  let school = q.get('SELECT * FROM schools WHERE name=? COLLATE NOCASE AND archived_at IS NULL ORDER BY created_at LIMIT 1', SMOKE_SCHOOL);
+  let school = await qa.get('SELECT * FROM schools WHERE name=? COLLATE NOCASE AND archived_at IS NULL ORDER BY created_at LIMIT 1', SMOKE_SCHOOL);
   if (!school) {
-    const r = schools.createSchool(by, { name: SMOKE_SCHOOL });
+    const r = await schools.createSchool(by, { name: SMOKE_SCHOOL });
     if (!r.ok) return { ok: false, skipped: `could not create the school (${r.code})` };
     school = r.school; say(`Created the smoke school "${school.name}"`);
   }
 
-  let teacher = getUserByName(names.teacher);
+  let teacher = await getUserByName(names.teacher);
   if (teacher && (teacher.is_guest || teacher.account_type === 'grownup')) return { ok: false, skipped: `@${names.teacher} is not a school account` };
-  if (!teacher) { teacher = createUser({ username: names.teacher, password: tPass, displayName: 'Smoke Teacher', avatar: '🍎', color: '#2f6bff' }); say(`Created the smoke teacher @${teacher.username}`); }
-  else setPassword(teacher.id, tPass);
-  const tRole = schools.roleIn(teacher, school.id);
+  if (!teacher) { teacher = await createUser({ username: names.teacher, password: tPass, displayName: 'Smoke Teacher', avatar: '🍎', color: '#2f6bff' }); say(`Created the smoke teacher @${teacher.username}`); }
+  else await setPassword(teacher.id, tPass);
+  const tRole = await schools.roleIn(teacher, school.id);
   if (tRole !== 'teacher' && tRole !== 'admin') {
-    const r = schools.addMember(by, school.id, teacher.id, 'teacher', { rosterName: 'Smoke Teacher' });
+    const r = await schools.addMember(by, school.id, teacher.id, 'teacher', { rosterName: 'Smoke Teacher' });
     if (!r.ok) return { ok: false, skipped: `could not add the teacher to the school (${r.code})` };
   }
 
-  let cls = schools.classesOf(teacher.id, 'teacher').find(c => c.school_id === school.id && c.name.toLowerCase() === names.className.toLowerCase());
+  let cls = (await schools.classesOf(teacher.id, 'teacher')).find(c => c.school_id === school.id && c.name.toLowerCase() === names.className.toLowerCase());
   if (!cls) {
-    const r = schools.createClass(teacher, school.id, { name: names.className, grade: '4' });
+    const r = await schools.createClass(teacher, school.id, { name: names.className, grade: '4' });
     if (!r.ok) return { ok: false, skipped: `could not create the class (${r.code})` };
     say(`Created the smoke class "${names.className}"`);
-    cls = schools.classesOf(teacher.id, 'teacher').find(c => c.school_id === school.id && c.name.toLowerCase() === names.className.toLowerCase());
+    cls = (await schools.classesOf(teacher.id, 'teacher')).find(c => c.school_id === school.id && c.name.toLowerCase() === names.className.toLowerCase());
   }
 
-  let student = getUserByName(names.student);
+  let student = await getUserByName(names.student);
   if (student && (student.is_guest || student.account_type === 'grownup')) return { ok: false, skipped: `@${names.student} is not a school account` };
   if (!student) {
-    student = createUser({ username: names.student, password: sPass, displayName: names.student, avatar: '🐙', color: '#e0457b' });
-    q.run('UPDATE users SET managed_school=? WHERE id=?', school.id, student.id);
+    student = await createUser({ username: names.student, password: sPass, displayName: names.student, avatar: '🐙', color: '#e0457b' });
+    await qa.run('UPDATE users SET managed_school=? WHERE id=?', school.id, student.id);
     say(`Created the smoke student @${student.username}`);
-  } else setPassword(student.id, sPass);
-  if (!schools.membership(school.id, student.id)) {
-    const r = schools.addMember(teacher, school.id, student.id, 'student', { rosterName: 'Riley Smoke', grade: '4' });
+  } else await setPassword(student.id, sPass);
+  if (!(await schools.membership(school.id, student.id))) {
+    const r = await schools.addMember(teacher, school.id, student.id, 'student', { rosterName: 'Riley Smoke', grade: '4' });
     if (!r.ok) return { ok: false, skipped: `could not add the student to the school (${r.code})` };
   }
-  if (cls && !q.get("SELECT 1 FROM class_members WHERE class_id=? AND user_id=? AND status='active'", cls.id, student.id)) schools.addToClass(teacher, cls.id, student.id);
+  if (cls && !(await qa.get("SELECT 1 FROM class_members WHERE class_id=? AND user_id=? AND status='active'", cls.id, student.id))) await schools.addToClass(teacher, cls.id, student.id);
 
   log('info', 'smoke seed ready', { school: school.id, class: cls && cls.id, teacher: teacher.username, student: student.username });
-  return { ok: true, school: schools.getSchool(school.id), teacher: getUserByName(names.teacher), student: getUserByName(names.student), cls };
+  return { ok: true, school: await schools.getSchool(school.id), teacher: await getUserByName(names.teacher), student: await getUserByName(names.student), cls };
 }

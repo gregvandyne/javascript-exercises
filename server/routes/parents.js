@@ -43,7 +43,7 @@ export const OUTSIDE = {
 };
 /** The first game "Try a game now" opens: the first live one of these. */
 const TRY = ['sum-racer', 'word-hunt', 'castle-clash'];
-const tryGame = () => TRY.map(launchGame).find(Boolean) || null;
+const tryGame = async () => (await Promise.all(TRY.map(launchGame))).find(Boolean) || null;
 /** Names joined the way the sentence's language joins a list ("A, B and C": English here has no comma before "and"). */
 function listOf(req, key, names) {
   const code = req.t.own(key) ? req.locale || DEFAULT_LOCALE : DEFAULT_LOCALE;
@@ -55,15 +55,18 @@ const parentAudience = () => ({ '@type': 'ParentAudience', childMinAge: seo.AGE.
 /** The breadcrumb as a nav (the same markup as the subject pages). */
 const crumbsNav = (req, crumbs) => html`<nav class="crumbs small" aria-label="${req.t('learn.crumbs')}"><ol>${crumbs.map(([name, p], i) => html`<li>${i < crumbs.length - 1 ? html`<a href="${lp(req, p)}">${name}</a>` : html`<span aria-current="page">${name}</span>`}</li>`)}</ol></nav>`;
 /** The set-up button (info.js setupLink), then "Try a game now". */
-function ctaRow(req, { game = tryGame() } = {}) {
-  const t = req.t; const g = game; const setup = setupLink(req);
+async function ctaRow(req, { game } = {}) {
+  if (game === undefined)
+    game = await tryGame();
+
+  const t = req.t;const g = game;const setup = setupLink(req);
   return html`<div class="row lp-cta">
     <a class="btn btn-primary btn-big" href="${setup.href}"${fb(t, setup.key)}>${setup.label}</a>
     ${g ? html`<a class="btn btn-big" href="${keepLang(req, `/play/${g.slug}`)}" rel="nofollow">${ico('▶️', { size: 18 })} ${t('parents.cta.try')}</a>` : ''}
   </div>`;
 }
 /** The end of a parent page, after the details and questions: a one-line lead and the same buttons. */
-const ctaEnd = req => html`<section class="lp-sec lp-end" aria-label="${setupLink(req).label}">${el(req.t, 'p', 'parents.cta.lead', {}, ' class="lead"')}${ctaRow(req)}</section>`;
+const ctaEnd = async req => html`<section class="lp-sec lp-end" aria-label="${setupLink(req).label}">${el(req.t, 'p', 'parents.cta.lead', {}, ' class="lead"')}${await ctaRow(req)}</section>`;
 /** Cards linking to pages: [{ href, emoji, nameKey, shortKey }]. The emoji is drawn as its icon, or left out when there is
  *  none (no raw emoji on the parent pages). */
 const linkCards = (t, cards) => html`<ul class="lp-hubs">${cards.map(c => html`<li><a class="lp-hub panel" href="${c.href}">${hasIcon(c.emoji) ? html`<span class="lp-hub-e" aria-hidden="true">${ico(c.emoji, { size: 28 })}</span>` : ''}<span>${el(t, 'span', c.name, {}, ' class="lp-hub-t"')}${el(t, 'span', c.short, {}, ' class="lp-hub-d"')}</span></a></li>`)}</ul>`;
@@ -132,7 +135,7 @@ router.get('/parents', async (req, res) => {
   const t = req.t;
   const paid = familiesOn(req);
   // "Not on sale yet" unless this visitor can buy a plan now (familyOnSale: the same rule as /plans and the /family checklist).
-  const sale = paid && await familyOnSale(req.user);
+  const sale = paid && (await familyOnSale(req.user));
   const count = availableLocales().length;
   // Plain chips, no icons, and no "free" (the owner, 23 Nov 2026: "everything isn't always free"; "do the same with the
   // parents page").
@@ -148,7 +151,7 @@ router.get('/parents', async (req, res) => {
     ${el(t, 'h1', 'parents.h1', {}, ' id="lp-h1"')}
     ${el(t, 'p', 'brand.tagline', {}, ' class="lp-tagline"')}
     ${el(t, 'p', 'parents.lead', {}, ' class="lead"')}
-    ${ctaRow(req)}
+    ${await ctaRow(req)}
     <ul class="lp-badges">${badges.map(k => html`<li>${el(t, 'span', k, { count })}</li>`)}</ul>
     ${el(t, 'p', 'parents.teachers', { href: lp(req, '/teachers') }, ' class="lp-aside small"')}
     ${howArt(req, 'parents')}
@@ -194,10 +197,10 @@ router.get('/parents', async (req, res) => {
     ${googlePrivacy(req, 3, { fold: true })}${contact(req, 3)}`)}
   </section>
   ${textIcons(faq.markup)}
-  ${ctaEnd(req)}
+  ${await ctaEnd(req)}
   </div>`;
   const crumbs = [[t('nav.home'), '/'], [parentsLabel(t), '/parents']];
-  page(req, res, {
+  await page(req, res, {
     title: t('parents.title'), description: t('parents.description'), body, bodyClass: 'lp-page', active: 'parents',
     head: howHead(), scripts: [HOW_SCRIPT, ...(paid ? ['/js/family.js'] : [])],
     seo: {
@@ -244,9 +247,9 @@ function screenGuide(req) {
 }
 const GUIDE_BODY = { ai: aiGuide, screen: screenGuide };
 
-router.get('/parents/:guide', (req, res) => {
+router.get('/parents/:guide', async (req, res) => {
   const guide = guideBySlug(req.params.guide);
-  if (!guide || req.params.guide !== guide.slug) return notFound(req, res);
+  if (!guide || req.params.guide !== guide.slug) return await notFound(req, res);
   const t = req.t; const k = `parents.${guide.key}`; const path = `/parents/${guide.slug}`;
   const faq = faqBlock(req, Array.from({ length: guide.faq }, (_, i) => [`${k}.faq.q${i + 1}`, `${k}.faq.a${i + 1}`]), 'parents.faq.h');
   const crumbs = [[t('nav.home'), '/'], [parentsLabel(t), '/parents'], [t(`${k}.name`), path]];
@@ -259,7 +262,7 @@ router.get('/parents/:guide', (req, res) => {
     </section>
     ${GUIDE_BODY[guide.key](req)}
     ${faq.markup}
-    ${ctaEnd(req)}
+    ${await ctaEnd(req)}
     <section class="lp-sec" aria-labelledby="more-h">${el(t, 'h2', 'parents.guides.h', {}, ' id="more-h"')}
       ${guideCards(req, guide)}
       <ul class="chips lp-more"><li><a class="chip" href="${lp(req, '/parents')}">${ico('👪', { size: 18 })}${t('learn.parentsLink')}</a></li>
@@ -267,7 +270,7 @@ router.get('/parents/:guide', (req, res) => {
         <li><a class="chip" href="${lp(req, '/safety')}">${ico('🛡️', { size: 18 })}${t('learn.safetyLink')}</a></li></ul>
     </section>
   </div>`;
-  page(req, res, {
+  await page(req, res, {
     title: t(`${k}.title`), description: t(`${k}.description`), body, bodyClass: 'lp-page', active: 'parents',
     seo: {
       index: true, path, langs: seo.langsWithKey(`${k}.h1`), image: `/og/parents-${guide.slug}.jpg`, imageAlt: t(`${k}.h1`), type: 'article',
@@ -281,18 +284,18 @@ router.get('/parents/:guide', (req, res) => {
 
 // ---------------------------------------------------------------------------------------------------- age pages
 // /learn/games-for-8-and-9-year-olds and the others. Any other /learn/<slug> is a subject page (routes/teachers.js).
-router.get('/learn/:slug', (req, res, next) => {
+router.get('/learn/:slug', async (req, res, next) => {
   const age = ageBySlug(req.params.slug);
   if (!age || req.params.slug !== age.slug) return next();
   const t = req.t; const k = `learn.ages.${age.key}`; const path = `/learn/${age.slug}`;
-  const list = age.games.map(launchGame).filter(Boolean);
+  const list = (await Promise.all(age.games.map(launchGame))).filter(Boolean);
   const range = { from: String(age.min), to: String(age.max) };
   // "Playing together" names only the two-player games this page lists.
   const together = list.filter(g => TWO_PLAYER.includes(g.slug));
-  const gameItem = g => {
+  const gameItem = async g => {
     const key = gameKey(g.slug);
     return html`<article class="panel lp-hubgame" aria-labelledby="g-${g.slug}">
-      <a class="lp-hubgame-art" href="${lp(req, `/g/${g.slug}`)}" tabindex="-1" aria-hidden="true">${coverArt(g)}</a>
+      <a class="lp-hubgame-art" href="${lp(req, `/g/${g.slug}`)}" tabindex="-1" aria-hidden="true">${await coverArt(g)}</a>
       <div class="lp-hubgame-text">
         <h2 id="g-${g.slug}"><a href="${lp(req, `/g/${g.slug}`)}">${g.title}</a></h2>
         ${raw(`<p class="lp-fit"${fb(t, `${k}.fit.${key}`)}><b>${tHtml(t, 'learn.ages.fit')}</b> ${tHtml(t, `${k}.fit.${key}`)}</p>`)}
@@ -312,10 +315,10 @@ router.get('/learn/:slug', (req, res, next) => {
       ${el(t, 'p', `${k}.lead`, {}, ' class="lead"')}
       ${age.key === 'a10' ? el(t, 'p', `${k}.abcya`, {}, ' class="lp-aside"') : ''}
       <p class="lp-grades">${ico('🎒', { size: 18 })} ${el(t, 'span', 'learn.ages.line', range)}</p>
-      ${ctaRow(req, { game: list[0] || tryGame() })}
+      ${await ctaRow(req, { game: list[0] || (await tryGame()) })}
     </section>
     ${age.make === 'first' ? make : ''}
-    <section class="lp-sec" aria-label="${t('learn.gamesHeading')}">${list.length ? list.map(gameItem) : html`<p class="notice">${t('learn.noGames')}</p>`}</section>
+    <section class="lp-sec" aria-label="${t('learn.gamesHeading')}">${list.length ? await Promise.all(list.map(gameItem)) : html`<p class="notice">${t('learn.noGames')}</p>`}</section>
     ${age.make === 'after' ? make : ''}
     <div class="lp-cols">
       <section class="panel" id="skills" aria-labelledby="skills-h">${el(t, 'h2', 'learn.ages.skills.h', {}, ' id="skills-h"')}
@@ -331,7 +334,7 @@ router.get('/learn/:slug', (req, res, next) => {
     </section>
   </div>`;
   const image = `/og/ages-${age.min}-${age.max}.jpg`;
-  page(req, res, {
+  await page(req, res, {
     title: t(`${k}.title`), description: t(`${k}.description`), body, bodyClass: 'lp-page', active: 'learn',
     seo: {
       index: true, path, langs: seo.langsWithKey(`${k}.h1`), image, imageAlt: seo.plainText(t(`${k}.h1`)),

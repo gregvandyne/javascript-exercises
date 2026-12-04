@@ -13,7 +13,7 @@ import fs from 'node:fs';
 
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/game-folders.js');
@@ -25,20 +25,20 @@ let chromium = null; try { ({ chromium } = await import('playwright-core')); } c
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.FOLDERS_SHOTS || '';
 
-seed({ quiet: true });
-const boss = auth.createUser({ username: 'DragBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Testy University' }).school;
-const head = S.createSchoolAccount(boss, school.id, { rosterName: 'Head', role: 'admin' }).user;
-const greg = S.createSchoolAccount(head, school.id, { rosterName: 'Greg Teacher', role: 'teacher' }).user;
-const cls = S.createClass(greg, school.id, { name: '4b math' }).class;
-const pick = q.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug").map(r => r.slug)
+await seed({ quiet: true });
+const boss = await auth.createUser({ username: 'DragBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Testy University' })).school;
+const head = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Head', role: 'admin' })).user;
+const greg = (await S.createSchoolAccount(head, school.id, { rosterName: 'Greg Teacher', role: 'teacher' })).user;
+const cls = (await S.createClass(greg, school.id, { name: '4b math' })).class;
+const pick = (await qa.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug")).map(r => r.slug)
   .filter(s => !/-live$|algebra-builder/.test(s));
-const G = pick.slice(0, 6).map(s => games.getGameBySlug(s));
-const fun = F.createFolder(greg, 'Fun Games').folder; for (const g of G.slice(0, 3)) F.addGame(greg, fun.id, g.id);
-F.shareFolder(greg, fun.id, school.id);
-const test5 = F.createFolder(greg, 'Test').folder; for (const g of G.slice(0, 5)) F.addGame(greg, test5.id, g.id);
-const solo = F.createFolder(greg, 'Solo').folder; F.addGame(greg, solo.id, G[5].id);
-const idsIn = f => F.gamesIn(greg, f.id).map(g => g.id);
+const G = await Promise.all(pick.slice(0, 6).map(async s => await games.getGameBySlug(s)));
+const fun = (await F.createFolder(greg, 'Fun Games')).folder; for (const g of G.slice(0, 3)) await F.addGame(greg, fun.id, g.id);
+await F.shareFolder(greg, fun.id, school.id);
+const test5 = (await F.createFolder(greg, 'Test')).folder; for (const g of G.slice(0, 5)) await F.addGame(greg, test5.id, g.id);
+const solo = (await F.createFolder(greg, 'Solo')).folder; await F.addGame(greg, solo.id, G[5].id);
+const idsIn = async f => (await F.gamesIn(greg, f.id)).map(g => g.id);
 
 let server, BASE, browser;
 test.before(async () => {
@@ -49,10 +49,10 @@ test.before(async () => {
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 });
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
-const cookieOf = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function open(path, { clock = false, ...ctxOpts } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...ctxOpts });
-  const [name, value] = cookieOf(greg.id).split('=');
+  const [name, value] = (await cookieOf(greg.id)).split('=');
   await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   if (clock) await page.clock.install();
@@ -81,13 +81,13 @@ async function lift(page, i) {
 test('bug 1: the 30 s live count refresh leaves the games in a folder alone; dragging still works after it', { skip }, async () => {
   const { ctx, page, errors } = await open(`/class/${cls.id}?folder=${fun.id}`, { clock: true });
   assert.match(await page.textContent('#shelf-main .shelf-head'), /3 activities · Shared with Testy University/);
-  assert.deepEqual(await shown(page), idsIn(fun));
+  assert.deepEqual(await shown(page), await idsIn(fun));
   const asked = page.waitForRequest(r => r.url().includes('/api/live?'), { timeout: 5000 }).catch(() => null);
   await page.clock.runFor(31000);
   await asked; await page.waitForTimeout(300);
-  assert.deepEqual(await shown(page), idsIn(fun), 'all three games still show after the live counts refresh');
+  assert.deepEqual(await shown(page), await idsIn(fun), 'all three games still show after the live counts refresh');
   // Start a drag, let the next refresh land in the middle of it, then drop the first game last.
-  const before = idsIn(fun);
+  const before = await idsIn(fun);
   await lift(page, 1);
   await page.clock.runFor(30000); await page.waitForTimeout(300);
   const end = await center(page, `${rowSel(3)} .mg-cover`);
@@ -95,8 +95,8 @@ test('bug 1: the 30 s live count refresh leaves the games in a folder alone; dra
   await page.mouse.up();
   await page.waitForFunction(() => !document.body.classList.contains('is-sorting'));
   await page.waitForTimeout(300);
-  assert.deepEqual(idsIn(fun), [before[1], before[2], before[0]], 'the new order is saved');
-  assert.deepEqual(await shown(page), idsIn(fun), 'and shows, every game');
+  assert.deepEqual(await idsIn(fun), [before[1], before[2], before[0]], 'the new order is saved');
+  assert.deepEqual(await shown(page), await idsIn(fun), 'and shows, every game');
   assert.match(await page.textContent('#shelf-main .shelf-head'), /3 activities/);
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -105,7 +105,7 @@ test('bug 1: the 30 s live count refresh leaves the games in a folder alone; dra
 test('a failed save keeps the list whole, in the order the server has, without a reload', { skip }, async () => {
   const { ctx, page, errors } = await open(`/build?folder=${test5.id}`);
   await page.evaluate(() => { window.__stay = 1; });
-  const saved = idsIn(test5);
+  const saved = await idsIn(test5);
   let calls = 0;
   await page.route('**/order', async r => { calls++; await new Promise(x => setTimeout(x, 300)); r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Something went wrong"}' }); });
   // Two drags, the second while the first save is still pending.
@@ -119,7 +119,7 @@ test('a failed save keeps the list whole, in the order the server has, without a
   await page.waitForTimeout(1800);
   assert.ok(calls >= 1);
   assert.equal(await page.evaluate(() => window.__stay), 1, 'no page load');
-  assert.deepEqual(idsIn(test5), saved, 'nothing changed on the server');
+  assert.deepEqual(await idsIn(test5), saved, 'nothing changed on the server');
   assert.deepEqual(await shown(page), saved, 'every game shows, in the saved order');
   assert.equal(await page.locator('.drop-ghost, .is-lifted, .is-dragging').count(), 0);
   // It still works once the server answers again.
@@ -128,8 +128,8 @@ test('a failed save keeps the list whole, in the order the server has, without a
   const b = await center(page, `${rowSel(2)} .mg-cover`);
   await page.mouse.move(b.x, b.y + 20, { steps: 8 }); await page.mouse.up();
   await page.waitForTimeout(400);
-  assert.deepEqual(idsIn(test5), [saved[1], saved[0], ...saved.slice(2)]);
-  assert.deepEqual(await shown(page), idsIn(test5));
+  assert.deepEqual(await idsIn(test5), [saved[1], saved[0], ...saved.slice(2)]);
+  assert.deepEqual(await shown(page), await idsIn(test5));
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -174,14 +174,14 @@ test('bug 2: a drag looks the same with one game and with several', { skip }, as
   assert.equal(b.folder.on, true);
   assert.equal(b.moved, 0, 'the row is not flown around with a transform');
   assert.equal(b.after, 0, 'Escape puts everything back');
-  assert.deepEqual(await shown(many.page), idsIn(test5), 'and the order is as it was');
+  assert.deepEqual(await shown(many.page), await idsIn(test5), 'and the order is as it was');
   assert.deepEqual([...one.errors, ...many.errors], []);
   await one.ctx.close(); await many.ctx.close();
 });
 
 test('several games: the faded row moves to where it will land; Escape puts it back; Alt and the arrow keys still move a game', { skip }, async () => {
   const { ctx, page, errors } = await open(`/build?folder=${test5.id}`);
-  const saved = idsIn(test5);
+  const saved = await idsIn(test5);
   await lift(page, 1);
   const b = await center(page, `${rowSel(3)} .mg-cover`);
   await page.mouse.move(b.x, b.y + 20, { steps: 10 });
@@ -189,22 +189,22 @@ test('several games: the faded row moves to where it will land; Escape puts it b
   await shot(page, 'drag-several-landing');
   await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(300);
   assert.deepEqual(await shown(page), saved, 'Escape: back where it was');
-  assert.deepEqual(idsIn(test5), saved, 'nothing saved');
+  assert.deepEqual(await idsIn(test5), saved, 'nothing saved');
   // Alt + ArrowDown on the first game's grip.
   await page.focus(`${rowSel(1)} [data-grip]`);
   await page.keyboard.press('Alt+ArrowDown');
   await page.waitForTimeout(400);
-  assert.deepEqual(idsIn(test5), [saved[1], saved[0], ...saved.slice(2)]);
+  assert.deepEqual(await idsIn(test5), [saved[1], saved[0], ...saved.slice(2)]);
   assert.equal(await page.evaluate(() => document.activeElement.closest('.shelf-game').dataset.id), saved[0], 'the grip keeps the focus');
   await page.keyboard.press('Alt+ArrowUp'); await page.waitForTimeout(400);
-  assert.deepEqual(idsIn(test5), saved);
+  assert.deepEqual(await idsIn(test5), saved);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('a phone: press and hold, then drag a game into a new place', { skip }, async () => {
   const { ctx, page, errors } = await open(`/build?folder=${test5.id}`, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const saved = idsIn(test5);
+  const saved = await idsIn(test5);
   const cdp = await ctx.newCDPSession(page);
   const a = await center(page, `${rowSel(1)} .mg-cover`), b = await center(page, `${rowSel(2)} .mg-cover`);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
@@ -215,13 +215,13 @@ test('a phone: press and hold, then drag a game into a new place', { skip }, asy
   await shot(page, 'drag-phone');
   await touch('touchEnd');
   await page.waitForTimeout(500);
-  assert.deepEqual(idsIn(test5), [saved[1], saved[0], ...saved.slice(2)]);
-  assert.deepEqual(await shown(page), idsIn(test5));
+  assert.deepEqual(await idsIn(test5), [saved[1], saved[0], ...saved.slice(2)]);
+  assert.deepEqual(await shown(page), await idsIn(test5));
   // A quick swipe still scrolls and moves nothing.
   await touch('touchStart', a.x, a.y); for (let k = 1; k <= 5; k++) await touch('touchMove', a.x, a.y - k * 20); await touch('touchEnd');
   await page.waitForTimeout(300);
   assert.equal(await page.locator('.drop-ghost').count(), 0);
-  assert.deepEqual(idsIn(test5), [saved[1], saved[0], ...saved.slice(2)]);
+  assert.deepEqual(await idsIn(test5), [saved[1], saved[0], ...saved.slice(2)]);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

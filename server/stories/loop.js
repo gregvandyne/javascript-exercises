@@ -15,12 +15,12 @@ export function startStoryLoop({ renderer = createRenderer(), name = `${os.hostn
   const sleep = ms => new Promise(r => { const t = setTimeout(r, ms); wake = () => { clearTimeout(t); r(); }; });
   const done = (async () => {
     // One worker per site: whatever was running when it last stopped goes back in the queue.
-    const rec = J.recover({ all: true });
+    const rec = await J.recover({ all: true });
     const engine = await renderer.probe().catch(e => ({ engine: null, error: String(e.message || e).slice(0, 200) }));
     log('info', 'story worker started', { name, renderer: renderer.name, ...engine, ...rec });
     while (!stopping) {
       let s = null;
-      try { s = J.claimNext(name); } catch (e) { log('error', 'story worker: claim failed', { error: e.message }); }
+      try { s = await J.claimNext(name); } catch (e) { log('error', 'story worker: claim failed', { error: e.message }); }
       if (!s) { if (once) break; await sleep(pollMs); continue; }
       current = new AbortController();
       const result = await runStory(s, { renderer, worker: name, signal: current.signal }).catch(e => { log('error', 'story worker: run failed', { id: s.id, error: e.message }); return 'failed'; });

@@ -28,17 +28,17 @@ const SHOTS = process.env.HUB_OOMBA_NOTE_SHOTS || '';
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
-const boss = createUser({ username: 'HonbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Oomba Note Browser Oak' }).school;
-const staff = name => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
-const planned = staff('Ms Plan'), free = staff('Mr Free'), aide = staff('Mr Aide');
-TOOLS.givePlan(planned.id);
+const boss = await createUser({ username: 'HonbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Oomba Note Browser Oak' })).school;
+const staff = async name => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' })).user.id);
+const planned = await staff('Ms Plan'), free = await staff('Mr Free'), aide = await staff('Mr Aide');
+await TOOLS.givePlan(planned.id);
 for (const u of [planned, free, aide]) await IN.setSeen(u, 'tour');
 Object.assign(config, { homeroom: true, homeroomUsers: ['*'] });
-const pc = S.createClass(boss, oak.id, { name: 'Room 4', teacherId: planned.id }).class;
-const fc = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: free.id }).class;
-assert.ok(HA.addStaff(free, fc, aide.id).ok);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const pc = (await S.createClass(boss, oak.id, { name: 'Room 4', teacherId: planned.id })).class;
+const fc = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: free.id })).class;
+assert.ok((await HA.addStaff(free, fc, aide.id)).ok);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -51,7 +51,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(u, c, viewport = { width: 1440, height: 900 }, { dark = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light' });
-  const [name, value] = cookieOf(u.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(u.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/class/${c.id}/hub`);
   await page.waitForSelector('#hr-rail [data-hrrail="plan"]');

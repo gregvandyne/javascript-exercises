@@ -11,7 +11,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const {
+  q,
+  qa
+} = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
@@ -26,23 +29,23 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { CO.hooks.create = null; AI.hooks.log = null; server.close(); });
 test.beforeEach(() => RL._reset());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body } = {}) => {
-  const headers = who ? { cookie: cookieFor(who.id) } : {};
+  const headers = who ? { cookie: await cookieFor(who.id) } : {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   let json = null; try { json = await r.json(); } catch { /* not json */ }
   return { status: r.status, json };
 };
 let n = 0;
-function world() {
+async function world() {
   const k = ++n;
-  const boss = createUser({ username: `CoManBoss${k}`, password: 'secret123', role: 'admin' });
-  const oak = S.createSchool(boss, { name: `CoMan Oak ${k}` }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-  const A = S.createClass(boss, oak.id, { name: `4C-${k}` }).class;
-  const kid = name => { const u = S.createSchoolAccount(boss, oak.id, { rosterName: name }).user; S.addToClass(boss, A.id, u.id); return getUser(u.id); };
-  return { boss, oak, A, kids: [kid('Quinn Marsh'), kid('Bea Tumble')] };
+  const boss = await createUser({ username: `CoManBoss${k}`, password: 'secret123', role: 'admin' });
+  const oak = (await S.createSchool(boss, { name: `CoMan Oak ${k}` })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+  const A = (await S.createClass(boss, oak.id, { name: `4C-${k}` })).class;
+  const kid = async name => { const u = (await S.createSchoolAccount(boss, oak.id, { rosterName: name })).user; await S.addToClass(boss, A.id, u.id); return await getUser(u.id); };
+  return { boss, oak, A, kids: [await kid('Quinn Marsh'), await kid('Bea Tumble')] };
 }
 /** The stand-in AI: answer(params, i) -> { reply, draft? } (a draft is sent with changeBoard first), { tool, input }
  *  (another tool first), or throws. */
@@ -67,10 +70,10 @@ const clockBoard = () => {
 const page = (extra = {}) => ({ type: 'manip', tool: 'clock', ...extra });
 const say = (who, body = {}) => as(who)('/api/companion/chat', { body: { page: page(), board: { tool: 'clock', title: 'Half hours', state: clockBoard(), grade: '2', ...(body.board || {}) }, ...body } });
 const chatOf = async who => (await as(who)('/api/companion/chat')).json.chat;
-const reset = async who => { await C.allSettled(); CO.reset(who); };
+const reset = async who => { await C.allSettled(); await CO.reset(who); };
 
 test('a reply-only turn: answered in the background, no change; the AI sees the board but no notes or names', async () => {
-  const { boss } = world();
+  const { boss } = await world();
   const calls = standIn({ reply: 'Both clocks show half past. Ask me for more!' });
   try {
     const r = await say(boss, { text: 'What do these clocks show?' });
@@ -92,13 +95,13 @@ test('a reply-only turn: answered in the background, no change; the AI sees the 
     assert.doesNotMatch(JSON.stringify(calls[0]), /Secret sticky|Bea|Quinn|Tumble|Marsh/, 'no sticky note text, no student names');
     assert.deepEqual(calls[0].messages.map(m => m.role), ['user']); assert.equal(calls[0].messages[0].content, 'What do these clocks show?');
     // The stored message keeps the board as the AI saw it (kinds and numbers), never its notes.
-    const row = q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", boss.id);
+    const row = await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", boss.id);
     assert.doesNotMatch(row.turns, /Secret sticky/);
   } finally { await reset(boss); }
 });
 
 test('a turn that changes the board: the code builds and checks it; the page puts it on once; the next turn carries the history', async () => {
-  const { boss } = world();
+  const { boss } = await world();
   standIn({ reply: 'I made it four clocks to the quarter hour.', draft: { title: 'Quarter hours', steps: ['Read each clock.', 'Write the time.'],
     items: [{ time: '3:15', box: 'answer' }, { time: '3:15', box: 'answer' }, { time: '25:99', box: 'answer' }, { time: '9:45', box: 'build', label: 'Last one' }] } });
   try {
@@ -127,7 +130,7 @@ test('a turn that changes the board: the code builds and checks it; the page put
 });
 
 test('failures: a timeout and a board that cannot be built leave the board unchanged and the words kept; Try again replaces the pair', async () => {
-  const { boss } = world();
+  const { boss } = await world();
   const lines = []; AI.hooks.log = (msg, line) => lines.push({ msg, line });
   const budget = AI.AI_CALL.timeoutMs;
   try {
@@ -151,12 +154,12 @@ test('failures: a timeout and a board that cannot be built leave the board uncha
 });
 
 test('names never reach the AI: taken out of the message; a step or title on the board that names a student is left out', async () => {
-  const { boss } = world();
+  const { boss } = await world();
   const calls = standIn({ reply: 'x' });
   try {
     const r = await say(boss, { text: 'Make it easier for Quinn please' });
     // "Keep your words" (chat audit 7b): kept as typed; the AI gets the copy with the placeholder.
-    const me = JSON.parse(q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", boss.id).turns).filter(t => t.role === 'me').at(-1);
+    const me = JSON.parse((await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", boss.id)).turns).filter(t => t.role === 'me').at(-1);
     assert.equal(me.text, 'Make it easier for Quinn please');
     assert.equal(me.ai, 'Make it easier for [student 1] please');
     assert.equal((await say(boss, { text: '  ' })).json.code, 'brief');
@@ -168,17 +171,17 @@ test('names never reach the AI: taken out of the message; a step or title on the
 });
 
 test('students, teachers without the plan and guests get nothing; the AI is never called', async () => {
-  const { boss, A, kids } = world();
+  const { boss, A, kids } = await world();
   const calls = standIn({ reply: 'x', draft: { title: 'X', items: [{ time: '1:00' }] } });
   try {
-    M.createSession(boss, { classId: A.id, tool: 'clock', title: 'Live clocks' });
-    assert.equal(M.roleOf(kids[0]), 'student');
+    await M.createSession(boss, { classId: A.id, tool: 'clock', title: 'Live clocks' });
+    assert.equal(await M.roleOf(kids[0]), 'student');
     assert.equal((await say(kids[0], { text: 'Make it easier' })).status, 404);
     assert.equal((await say(null, { text: 'Make it easier' })).status, 404);
     TOOLS.plansOn();
     try {
-      const oak = S.createSchool(boss, { name: `CoMan Free Oak ${n}` }).school;
-      const free = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Fran Free', role: 'teacher' }).user.id);
+      const oak = (await S.createSchool(boss, { name: `CoMan Free Oak ${n}` })).school;
+      const free = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Fran Free', role: 'teacher' })).user.id);
       assert.equal((await say(free, { text: 'Make it easier' })).status, 404);
     } finally { TOOLS.plansOn(false); }
     assert.equal(calls.length, 0);
@@ -186,23 +189,22 @@ test('students, teachers without the plan and guests get nothing; the AI is neve
 });
 
 test('one turn at a time; a turn cut off by a restart ends calmly with Try again', async () => {
-  const { boss } = world();
+  const { boss } = await world();
   let release; const gate = new Promise(r => { release = r; });
   standIn(async () => { await gate; return { reply: 'Done.' }; });
   try {
     await say(boss, { text: 'Add a title please' });
     assert.equal((await say(boss, { text: 'And another thing' })).status, 409);
-    assert.equal(C.handOff(), 1); C._reset();
-    const { q: _q } = { q };
-    _q.run("UPDATE oomba_turns SET created_at=? WHERE owner_id=? AND status='interrupted'", Date.now() - 3600e3, boss.id);
-    C.recover();
+    assert.equal(await C.handOff(), 1); C._reset();
+    await qa.run("UPDATE oomba_turns SET created_at=? WHERE owner_id=? AND status='interrupted'", Date.now() - 3600e3, boss.id);
+    await C.recover();
     assert.equal((await chatOf(boss)).turns.at(-1).failed, 'restart');
     release();
   } finally { await reset(boss); }
 });
 
 test('routing on a board: "add 4 clocks" changes the board; an unrelated request (a book, a dashboard timer, inviting a teacher) uses the general tools and never touches the board', async () => {
-  const { boss } = world();
+  const { boss } = await world();
   try {
     standIn({ reply: 'Here are four clocks.', draft: { title: 'Half hours', steps: ['Read each clock.'], items: ['3:30', '7:30', '1:30', '9:30'].map(time => ({ time, box: 'answer' })) } });
     await say(boss, { text: 'add 4 clocks' }); await C.allSettled();
@@ -225,7 +227,7 @@ test('routing on a board: "add 4 clocks" changes the board; an unrelated request
 });
 
 test('"clear the board": changeBoard with clear: true takes everything off (the tool says cleared); a board the page could not put on is said under the reply', async () => {
-  const { boss } = world();
+  const { boss } = await world();
   const calls = standIn({ tool: 'changeBoard', input: { clear: true }, reply: 'Cleared! The board is empty now.' });
   try {
     await say(boss, { text: 'Clear the board' }); await C.allSettled();

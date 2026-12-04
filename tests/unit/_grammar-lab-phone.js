@@ -28,10 +28,10 @@ const kindOf = q => q.kind + (q.capfix ? '-capfix' : q.passage ? '-passage' : q.
 export async function phoneRun(env, band, size, { lang = 'en', themes = ['light', 'dark'], room = true } = {}) {
   const P = PLAN[band], base = env.base;
   const ctx = await env.browser.newContext({ viewport: size, colorScheme: themes[0], reducedMotion: 'reduce' });
-  const kid = H.newKid();
-  for (const id of P.pre || []) H.master(kid, id, band);
-  for (const [unit, id] of P.peek) for (const x of GL.pathway(unit, band).topics) { if (x === id) break; H.master(kid, x, band); }
-  await ctx.addCookies([H.sessionCookie(kid.id, base), { name: 'lang', value: lang, url: base }]);
+  const kid = await H.newKid();
+  for (const id of P.pre || []) await H.master(kid, id, band);
+  for (const [unit, id] of P.peek) for (const x of GL.pathway(unit, band).topics) { if (x === id) break; await H.master(kid, x, band); }
+  await ctx.addCookies([await H.sessionCookie(kid.id, base), { name: 'lang', value: lang, url: base }]);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const box = H.watch(page);
@@ -126,7 +126,7 @@ export async function phoneRun(env, band, size, { lang = 'en', themes = ['light'
     await check('10-mastery', { keys: ['#gl-done-h'] });
     if (room && GL.room(topic)) {
       await H.playRoom(page, base, p, topic, { name: '11', check: (pg, f, nm) => check(nm, { root: 'body', bottom: false }, f) });
-      assert.ok(GL.roomPassedSet(kid).has(topic), 'the room passed, checked on the server');
+      assert.ok((await GL.roomPassedSet(kid)).has(topic), 'the room passed, checked on the server');
       await page.goto(`${base}/courses/grammar-lab/${band}/${unit}`);
       await check('12-unit-after');
     }

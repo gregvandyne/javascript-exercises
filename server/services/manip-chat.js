@@ -13,11 +13,13 @@
 //   out by the code. The page puts it on the board as one change (the board's own Undo, and Undo under the reply).
 // - The old per-board conversations (manip_chats, migration 0103) are no longer written; they are pruned here after
 // KEEP_DAYS and go with their board (deleteBoard) and with the account (the users foreign key).
-import { q, now } from '../db.js';
+import { now, qa } from '../db.js';
 import * as M from './manipulatives.js';
 import { toolOf, stepsOf } from '../../public/js/manip-data.js';
 import { fcCircles } from '../../public/js/manip-board.js';
 import { PRACTICE_TABLE, PRACTICE_HELP, PRACTICE_MAX, STEPS_MAX } from '../../public/js/manip-practice.js';
+
+import { filterAsync } from '../db/each.js';
 
 export const CHAT = {
   TEXT_MAX: 1000,        // a teacher's message (the draft brief's limit)
@@ -122,21 +124,21 @@ export function boardContext(slug, st, { labels = null } = {}) {
 const say = s => JSON.stringify(s);
 /** The page context the companion stores with a message sent from a board: the board as the AI may see it, checked
  *  here. body: { tool, boardId?, title?, grade?, state }. -> { tool, grade, title, saved, live, board } | null */
-export function pageBoard(u, body = {}) {
-  if (!M.canHost(u)) return null;
+export async function pageBoard(u, body = {}) {
+  if (!(await M.canHost(u))) return null;
   const tl = toolOf(body.tool); if (!tl) return null;
   const c = body.state && typeof body.state === 'object' ? M.cleanState(body.state, null, tl.slug) : { ok: false };
   const st = c.ok ? parse(c.state, {}) : {};
-  const fine = s => !!s && !M.textProblem(s) && !M.namesIn(u, s);
+  const fine = async s => !!s && !M.textProblem(s) && !(await M.namesIn(u, s));
   const board = boardContext(tl.slug, st);
-  board.steps = board.steps.filter(fine);
+  board.steps = await filterAsync(board.steps, fine);
   while (say(board).length > CHAT.CONTEXT_MAX && board.items.length) board.items.pop();   // kept small: it is stored with the message
   if (say(board).length > CHAT.CONTEXT_MAX && board.free) delete board.free;
   const title = clip(body.title, 80).replace(/\s+/g, ' ').trim();
-  const b = body.boardId ? M.ownBoard(u, String(body.boardId)) : null;
+  const b = body.boardId ? await M.ownBoard(u, String(body.boardId)) : null;
   return {
-    tool: tl.slug, grade: /^(K|[1-8])$/.test(String(body.grade || '')) ? String(body.grade) : '', title: fine(title) ? title : '',
-    saved: !!(b && b.kind === 'recent' && b.tool === tl.slug), live: M.hostSessions(u).some(s => s.status === 'active' && s.tool === tl.slug),
+    tool: tl.slug, grade: /^(K|[1-8])$/.test(String(body.grade || '')) ? String(body.grade) : '', title: (await fine(title)) ? title : '',
+    saved: !!(b && b.kind === 'recent' && b.tool === tl.slug), live: (await M.hostSessions(u)).some(s => s.status === 'active' && s.tool === tl.slug),
     board,
   };
 }
@@ -202,8 +204,8 @@ export function readAnswer(raw, slug) {
 
 // ---------------------------------------------------------------- cleanup
 /** Chats of boards that are gone (deleted, trimmed or expired recent boards) and chats untouched for KEEP_DAYS. */
-export function prune(ownerId = null, t = now()) {
-  if (ownerId) q.run("DELETE FROM manip_chats WHERE owner_id=? AND board_key NOT LIKE 'new:%' AND board_key NOT IN (SELECT id FROM manip_boards WHERE owner_id=?)", ownerId, ownerId);
-  q.run('DELETE FROM manip_chats WHERE updated_at<?', t - CHAT.KEEP_DAYS * DAY);
+export async function prune(ownerId = null, t = now()) {
+  if (ownerId) await qa.run("DELETE FROM manip_chats WHERE owner_id=? AND board_key NOT LIKE 'new:%' AND board_key NOT IN (SELECT id FROM manip_boards WHERE owner_id=?)", ownerId, ownerId);
+  await qa.run('DELETE FROM manip_chats WHERE updated_at<?', t - CHAT.KEEP_DAYS * DAY);
 }
 

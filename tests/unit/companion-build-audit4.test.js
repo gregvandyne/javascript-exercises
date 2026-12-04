@@ -18,7 +18,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -32,7 +32,7 @@ const PT = await import('../../server/services/playthrough.js');
 const { normalisePlan, planNote } = await import('../../server/builder/plan.js');
 const { studioState } = await import('../../server/routes/studio.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { CO.hooks.create = null; CB.hooks.provider = null; PT.hooks.run = null; await J.idle(); server.close(); });
@@ -40,20 +40,22 @@ test.beforeEach(() => { RL._reset(); PT.hooks.run = PASS; CB.hooks.provider = 'a
 
 const get = (p, cookie = '') => fetch(base + p, { redirect: 'manual', headers: cookie ? { cookie } : {} });
 const post = (p, body, cookie = '') => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body || {}) });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 let n = 0;
 const uname = p => `${p}${++n}x${Date.now() % 1000}`.slice(0, 16);
-function world({ classes = 1 } = {}) {
-  const admin = createUser({ username: uname('A4Adm'), password: 'admin-pass-12345' });
-  const s = S.createSchool({ id: admin.id }, { name: `Audit ${++n}` }).school;
-  S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
-  const teacher = createUser({ username: uname('A4T'), password: 'teach-pass-12345' });
-  S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
-  config.manipulativesUsers = [...(config.manipulativesUsers || []), getUser(teacher.id).username.toLowerCase()];
-  const list = ['4b math', '5a math', '3c art'].slice(0, classes).map(name => S.createClass({ id: teacher.id }, s.id, { name, grade: '4' }).class);
-  const kid = S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '4' }).user;
-  for (const c of list) S.addToClass({ id: admin.id }, c.id, kid.id, 'student');
-  return { s, teacher: getUser(teacher.id), kid: getUser(kid.id), A: list[0], classes: list, tc: cookieFor(teacher.id) };
+async function world({ classes = 1 } = {}) {
+  const admin = await createUser({ username: uname('A4Adm'), password: 'admin-pass-12345' });
+  const s = (await S.createSchool({ id: admin.id }, { name: `Audit ${++n}` })).school;
+  await S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
+  const teacher = await createUser({ username: uname('A4T'), password: 'teach-pass-12345' });
+  await S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
+  config.manipulativesUsers = [...(config.manipulativesUsers || []), (await getUser(teacher.id)).username.toLowerCase()];
+  const list = await Promise.all(
+    ['4b math', '5a math', '3c art'].slice(0, classes).map(async name => (await S.createClass({ id: teacher.id }, s.id, { name, grade: '4' })).class)
+  );
+  const kid = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '4' })).user;
+  for (const c of list) await S.addToClass({ id: admin.id }, c.id, kid.id, 'student');
+  return { s, teacher: await getUser(teacher.id), kid: await getUser(kid.id), A: list[0], classes: list, tc: await cookieFor(teacher.id) };
 }
 let tuN = 0;
 const uses = (name, input) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: `tu_${++tuN}`, name, input }] });
@@ -73,7 +75,7 @@ const lastBot = async cookie => (await chatOf(cookie)).turns.filter(t => t.role 
 const tap = (x, turnId, a, value = '') => post('/api/companion/build/act', { turnId, act: a, value }, x.tc);
 const tapChat = (x, turnId, a, value = '') => post('/api/companion/chat/act', { turnId, act: a, value }, x.tc);
 const settle = async gameId => { await J.idle(); if (gameId) await runner.idle(gameId); await J.idle(); };
-const gamesOf = u => q.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
+const gamesOf = async u => await qa.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
 
 const GAME = '<title>Regrouping Race</title><style>b{}</style><canvas></canvas><script>let s = 1; BRB.sfx.play("win"); BRB.gameOver({ won: true, score: 3 })</script>';
 const PASS = async () => ({ end: true, kind: 'free', ms: 1200, score: 3, endHow: 'played' });
@@ -89,7 +91,7 @@ agent.registerProvider('a4game', {
       const r = await ctx.tools.exec('start_from_template', { template: 'classquiz' });
       assert.equal(r.ok, true, r.forModel);
       if (script === 'starter') {
-        const cur = ctx.tools.current();
+        const cur = await ctx.tools.current();
         assert.equal(!!cur.draft, !!(ctx.plan && ctx.plan.chat), 'a chat build\'s starter is a draft, not a version');
         const m = /<title>[^<]*<\/title>/.exec(cur.html);
         const e = await ctx.tools.exec('edit_game', { edits: [{ find: m[0], replace: '<title>Regrouping Race</title>' }], notes: 'Regrouping Race for grade 4' });
@@ -107,37 +109,37 @@ async function buildIt(x, picks = { kind: 'game', use: 'devices', help: 'hints' 
   if (bot.note.build.state === 'ask') { assert.equal((await tap(x, bot.id, 'buildPlan', JSON.stringify(picks))).status, 200); bot = await lastBot(x.tc); }
   const r = await tap(x, bot.id, 'buildGo', bot.note.build.words);
   assert.equal(r.status, 200, await r.clone().text());
-  const g = gamesOf(x.teacher).at(-1);
+  const g = (await gamesOf(x.teacher)).at(-1);
   await settle(g.id);
   const turn = (await chatOf(x.tc)).turns.filter(t => t.role === 'oomba' && t.note && (t.note.jobs || []).some(j => j.kind === 'game' && j.gameId === g.id)).at(-1);
-  return { g: games.getGame(g.id), turn, job: turn.note.jobs.find(j => j.kind === 'game') };
+  return { g: await games.getGame(g.id), turn, job: turn.note.jobs.find(j => j.kind === 'game') };
 }
 
 test('1. a chat build that starts from a starter saves Version 1 only (the starter is not a saved version)', async () => {
-  const x = world(); sent = []; script = 'starter';
+  const x = await world(); sent = []; script = 'starter';
   const { g, job } = await buildIt(x);
-  const vs = games.listVersions(g.id);
+  const vs = await games.listVersions(g.id);
   assert.deepEqual(vs.map(v => v.number), [1], 'one version: the game made for the teacher');
-  assert.match(games.getVersion(vs[0].id).html, /<title>Regrouping Race<\/title>/);
+  assert.match((await games.getVersion(vs[0].id)).html, /<title>Regrouping Race<\/title>/);
   assert.equal(vs[0].notes, 'Regrouping Race for grade 4');
   assert.equal(job.state, 'done'); assert.equal(job.game.number, 1);
   // A starter the Builder never changed is still saved (as before), as version 1.
-  const y = world(); script = 'starterOnly';
+  const y = await world(); script = 'starterOnly';
   const b = await buildIt(y);
-  assert.deepEqual(games.listVersions(b.g.id).map(v => v.number), [1]);
+  assert.deepEqual((await games.listVersions(b.g.id)).map(v => v.number), [1]);
   assert.equal(b.job.game.number, 1);
   // Studio's own first build (no chat) is unchanged: its starter is a version of its own.
-  const z = world(); script = 'starter';
-  const sg = games.createGame(z.teacher.id, { title: 'Studio game' });
+  const z = await world(); script = 'starter';
+  const sg = await games.createGame(z.teacher.id, { title: 'Studio game' });
   const r = await runner.submit({ user: z.teacher, game: sg, text: 'Make a quiz about regrouping', provider: 'a4game', plan: { type: { from: 'pack', id: 'quiz' }, play: 'solo' } });
   assert.ok(r.job, JSON.stringify(r.body));
   await runner.idle(sg.id);
-  assert.deepEqual(games.listVersions(sg.id).map(v => v.number).sort(), [1, 2], 'the Studio keeps its starter version');
+  assert.deepEqual((await games.listVersions(sg.id)).map(v => v.number).sort(), [1, 2], 'the Studio keeps its starter version');
   script = 'write';
 });
 
 test('3. On their own devices builds the class game kind; On the board the classroom activity kind', async () => {
-  const x = world(); sent = []; script = 'write';
+  const x = await world(); sent = []; script = 'write';
   // (column arithmetic on devices is the canvas class game since audit 5: builder-audit5.test.js; this is any other topic)
   const dev = await buildIt(x, undefined, { start: { title: 'Water Cycle Race', grade: '4', topic: 'the water cycle' }, words: 'Make a grade 4 game about the water cycle' });
   const p = sent.at(-1).plan;
@@ -148,7 +150,7 @@ test('3. On their own devices builds the class game kind; On the board the class
   assert.match(planNote(p), /Grade: 4/); assert.match(planNote(p), /a short hint \(never the answer\) and never counts as wrong/);
   assert.match(planNote(p), /ON MY OWN \(one player on one device\)/);
   // Studio calls it a game: no "Classroom activity" line, and "Make it a live game" is a message, not "can't be live".
-  const st = studioState(x.teacher, dev.g.id);
+  const st = await studioState(x.teacher, dev.g.id);
   assert.equal(st.canvasLine, null, 'not labelled Classroom activity');
   assert.notEqual(st.liveClass.why, 'Classroom activities can\'t be played live yet.');
   assert.equal(st.liveClass.why, ''); assert.ok(st.liveClass.ask);
@@ -172,7 +174,7 @@ test('3. On their own devices builds the class game kind; On the board the class
 });
 
 test('2. Assign on the done card shares the draft with that class, then assigns it (never public)', async () => {
-  const x = world(); script = 'write';
+  const x = await world(); script = 'write';
   const { g, turn, job } = await buildIt(x);
   assert.equal(g.status, 'draft');
   assert.equal(job.game.ok, true);
@@ -183,30 +185,30 @@ test('2. Assign on the done card shares the draft with that class, then assigns 
   assert.equal(p.kind, 'game'); assert.equal(p.itemId, g.id); assert.equal(p.classId, x.A.id); assert.equal(p.share, true);
   // (no message of its own: the Assign card itself says it is shared with the class first, public/js/companion-assign.js)
   assert.equal(card.text, '');
-  assert.equal(games.getGame(g.id).status, 'draft', 'nothing shared before the teacher taps Assign');
+  assert.equal((await games.getGame(g.id)).status, 'draft', 'nothing shared before the teacher taps Assign');
   // Cancel: nothing shared, and the card is gone from the chat.
   const no = await tapChat(x, card.id, 'assignNo');
   assert.equal(no.status, 200);
-  assert.equal(games.getGame(g.id).status, 'draft');
+  assert.equal((await games.getGame(g.id)).status, 'draft');
   assert.equal((await chatOf(x.tc)).turns.some(t => t.id === card.id), false);
   // Assign: shared with that class only, then assigned (the class lesson).
   await tap(x, turn.id, 'buildAssign', job.id);
   const card2 = await lastBot(x.tc);
   const yes = await tapChat(x, card2.id, 'assign');
   assert.equal(yes.status, 200, await yes.clone().text());
-  const after = games.getGame(g.id);
+  const after = await games.getGame(g.id);
   assert.equal(after.status, 'published'); assert.equal(after.visibility, 'class');
-  assert.equal(games.gameLiveInClass(g.id, x.A.id), true);
-  assert.deepEqual(S.gameClassIds(g.id), [x.A.id]);
+  assert.equal(await games.gameLiveInClass(g.id, x.A.id), true);
+  assert.deepEqual(await S.gameClassIds(g.id), [x.A.id]);
   const done = await lastBot(x.tc);
   assert.equal(done.change.kind, 'assign'); assert.equal(done.change.classId, x.A.id);
-  assert.ok(q.get('SELECT 1 FROM class_lessons WHERE id=? AND class_id=? AND removed_at IS NULL', done.change.clId, x.A.id));
+  assert.ok(await qa.get('SELECT 1 FROM class_lessons WHERE id=? AND class_id=? AND removed_at IS NULL', done.change.clId, x.A.id));
   // Already shared: the next Assign card does not share again.
-  assert.equal(CB.needsShare(x.teacher, g.id, x.A.id), false);
+  assert.equal(await CB.needsShare(x.teacher, g.id, x.A.id), false);
 });
 
 test('2. several classes: the card\'s class menu; a refused publish says why and assigns nothing', async () => {
-  const x = world({ classes: 2 }); script = 'write';
+  const x = await world({ classes: 2 }); script = 'write';
   const { g, turn, job } = await buildIt(x);
   await tap(x, turn.id, 'buildAssign', job.id);
   // One Assign card, its class menu holding both classes (docs/decisions.md "Chat: one Assign card, Open in Hub")
@@ -216,18 +218,18 @@ test('2. several classes: the card\'s class menu; a refused publish says why and
   // a class not on the menu is not taken
   assert.equal((await tapChat(x, card.id, 'assign', JSON.stringify({ to: { kind: 'all', ids: [] }, due: '', classId: 'nope' }))).status, 404);
   // The publish rules refuse (the safety scan found something): the plain reason, nothing shared or assigned.
-  q.run("UPDATE game_versions SET safety_status='fail' WHERE id=?", games.getGame(g.id).current_version_id);
+  await qa.run("UPDATE game_versions SET safety_status='fail' WHERE id=?", (await games.getGame(g.id)).current_version_id);
   const yes = await tapChat(x, card.id, 'assign', JSON.stringify({ to: { kind: 'all', ids: [] }, due: '', classId: x.classes[1].id }));
   assert.equal(yes.status, 200, await yes.clone().text());
   const said = await lastBot(x.tc);
   assert.match(said.text, /I couldn't share it with the class, so nothing was assigned\. This version has something we cannot share yet/);
-  assert.equal(games.getGame(g.id).status, 'draft');
-  assert.equal(q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id IN (?,?)', x.classes[0].id, x.classes[1].id).n, 0);
+  assert.equal((await games.getGame(g.id)).status, 'draft');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id IN (?,?)', x.classes[0].id, x.classes[1].id)).n, 0);
   assert.equal((await chatOf(x.tc)).turns.find(t => t.id === card.id).note.assign.state, 'failed');
 });
 
 test('4. a change the Builder saved nothing for: what the Builder said, and Try again once', async () => {
-  const x = world(); script = 'write';
+  const x = await world(); script = 'write';
   const { g } = await buildIt(x);
   script = 'nothing'; sent = [];
   const words = 'add a star reward at the end of the game';
@@ -247,12 +249,12 @@ test('4. a change the Builder saved nothing for: what the Builder said, and Try 
   assert.equal(r.status, 200, await r.clone().text());
   await settle(g.id);
   assert.deepEqual(sent.map(s => s.text), [words]);
-  assert.deepEqual(games.listVersions(g.id).map(v => v.number).sort(), [1, 2]);
+  assert.deepEqual((await games.listVersions(g.id)).map(v => v.number).sort(), [1, 2]);
   assert.equal((await tap(x, turn.id, 'buildAgain', job.id)).status, 404, 'once');
 });
 
 test('6 and 7. the ready notice for a build that ended while a page was open is told once; the view lists every version', async () => {
-  const x = world(); script = 'write';
+  const x = await world(); script = 'write';
   const { g } = await buildIt(x);
   const one = await (await get(`/api/companion/build/news?not=${g.id}`, x.tc)).json();
   assert.equal(one.html, '', 'not for the game open in Studio');
@@ -263,7 +265,7 @@ test('6 and 7. the ready notice for a build that ended while a page was open is 
   const page = await (await get('/teach', x.tc)).text();
   assert.doesNotMatch(page, /is ready!/, 'the next page does not tell it again');
   // Not for a kid or anyone without the companion.
-  assert.equal((await get('/api/companion/build/news', cookieFor(x.kid.id))).status, 404);
+  assert.equal((await get('/api/companion/build/news', await cookieFor(x.kid.id))).status, 404);
   // The view's versions, newest first (the done card's Versions).
   standIn((p, i) => (i === 0 ? uses('changeGame', { game: 'last' }) : 'ok'));
   await say(x, 'Make the numbers bigger');

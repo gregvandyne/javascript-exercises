@@ -16,7 +16,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const RF = await import('../../server/services/reading-fluency.js');
@@ -31,9 +31,9 @@ test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.ke
 test.after(async () => { CO.hooks.create = null; FL.hooks.create = null; config.readingFluency = false; server.close(); });
 test.beforeEach(() => { RL._reset(); config.readingFluency = true; });
 
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const call = who => async (p, { method, body } = {}) => {
-  const headers = { cookie: cookieFor(who.id) };
+  const headers = { cookie: await cookieFor(who.id) };
   if (body !== undefined) { headers['content-type'] = 'application/json'; headers['sec-fetch-site'] = 'same-origin'; }
   const r = await fetch(base + p, { method: method || (body !== undefined ? 'POST' : 'GET'), headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
@@ -41,22 +41,22 @@ const call = who => async (p, { method, body } = {}) => {
 };
 const pageData = text => { const m = /<script[^>]*id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(text); return m ? JSON.parse(m[1]) : null; };
 
-const boss = createUser({ username: 'FlwBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Passage Oak' }).school;
-const staff = (name, role = 'teacher') => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role }).user.id);
-const teacher = staff('Tara Writer');
-const other = staff('Olly Other');
-S.createClass(boss, oak.id, { name: '2W', grade: '2', teacherId: other.id });
-const aide = staff('Ada Helper');
-const cls = S.createClass(boss, oak.id, { name: '2R', grade: '2', teacherId: teacher.id }).class;
-const kid = n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return u; };
-const maya = kid('Maya Quill');
-kid('Ziggy Pemberly');
+const boss = await createUser({ username: 'FlwBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Passage Oak' })).school;
+const staff = async (name, role = 'teacher') => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role })).user.id);
+const teacher = await staff('Tara Writer');
+const other = await staff('Olly Other');
+await S.createClass(boss, oak.id, { name: '2W', grade: '2', teacherId: other.id });
+const aide = await staff('Ada Helper');
+const cls = (await S.createClass(boss, oak.id, { name: '2R', grade: '2', teacherId: teacher.id })).class;
+const kid = async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return u; };
+const maya = await kid('Maya Quill');
+await kid('Ziggy Pemberly');
 {
-  const r = AIDES.addStaff(teacher, S.getClass(cls.id), aide.id);
-  if (!r.ok) q.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at, expires_at) VALUES ('flaide',?,?,'active',?,?,?,?)", cls.id, aide.id, teacher.id, Date.now(), Date.now(), Date.now() + 864e5);
+  const r = await AIDES.addStaff(teacher, await S.getClass(cls.id), aide.id);
+  if (!r.ok) await qa.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at, expires_at) VALUES ('flaide',?,?,'active',?,?,?,?)", cls.id, aide.id, teacher.id, Date.now(), Date.now(), Date.now() + 864e5);
 }
-const tc = cookieFor(teacher.id);
+const tc = await cookieFor(teacher.id);
 config.manipulativesUsers = [...(config.manipulativesUsers || []), teacher.username.toLowerCase()];   // the chat (a tester)
 
 // Texts with known measured levels: a starter at Guided Reading K (grade 2), an easy one (G) and a hard one (Z).
@@ -85,24 +85,24 @@ function chatAi(input, reply = 'Here is your new passage.') {
 const say = async text => { const r = await fetch(`${base}/api/companion/chat`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: tc, 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ text, page: { type: 'teach' } }) }); assert.equal(r.status, 200, await r.clone().text()); await C.allSettled(); };
 const lastBot = async () => (await (await fetch(`${base}/api/companion/chat`, { headers: { cookie: tc } })).json()).chat.turns.filter(t => t.role === 'oomba').at(-1);
 const lastResult = calls => { for (let i = calls.length - 1; i >= 0; i--) { const m = calls[i].messages.at(-1); if (Array.isArray(m.content) && m.content[0] && m.content[0].type === 'tool_result') return JSON.parse(m.content[0].content); } return null; };
-const offered = u => CO.toolsFor({ type: 'teach' }, u).some(x => x.name === 'makeFluencyPassage');
+const offered = async u => (await CO.toolsFor({ type: 'teach' }, u)).some(x => x.name === 'makeFluencyPassage');
 
 test('offered only with READING_FLUENCY on, to a class teacher or school admin; never named otherwise', async () => {
   config.readingFluency = false;
-  assert.equal(offered(teacher), false, 'flag off: not offered');
-  assert.ok(!CO.explainFor(teacher).includes('makeFluencyPassage') && !CO.explainFor(teacher).includes('Reading fluency'));
+  assert.equal(await offered(teacher), false, 'flag off: not offered');
+  assert.ok(!(await CO.explainFor(teacher)).includes('makeFluencyPassage') && !(await CO.explainFor(teacher)).includes('Reading fluency'));
   assert.equal((await FL.writePassage(teacher, { grade: '2' })).why, 'notAllowed');
   config.readingFluency = true;
-  assert.equal(offered(teacher), true, 'a class teacher');
-  assert.match(CO.explainFor(teacher), /makeFluencyPassage/);
-  const admin = staff('Sue Admin', 'admin');
-  assert.equal(offered(admin), true, 'a school admin');
+  assert.equal(await offered(teacher), true, 'a class teacher');
+  assert.match(await CO.explainFor(teacher), /makeFluencyPassage/);
+  const admin = await staff('Sue Admin', 'admin');
+  assert.equal(await offered(admin), true, 'a school admin');
   // an aide alone (staff with no class of their own), a sub (no account), a student, a kid, the site admin: never
-  for (const who of [aide, null, maya, createUser({ username: 'FlwKid', password: 'secret123' }), boss]) {
-    assert.equal(offered(who), false, who ? who.username : 'a sub');
-    assert.equal(FL.mayWrite(who), false);
+  for (const who of [aide, null, maya, await createUser({ username: 'FlwKid', password: 'secret123' }), boss]) {
+    assert.equal(await offered(who), false, who ? who.username : 'a sub');
+    assert.equal(await FL.mayWrite(who), false);
     assert.equal((await FL.writePassage(who, { grade: '2' })).why, 'notAllowed');
-    if (who) assert.ok(!CO.explainFor(who).includes('makeFluencyPassage'));
+    if (who) assert.ok(!(await CO.explainFor(who)).includes('makeFluencyPassage'));
   }
 });
 
@@ -122,7 +122,7 @@ test('the chat writes a passage at the level asked, measured from the text, save
   assert.equal(m.offText, undefined);
   assert.deepEqual(bot.verify, { ok: true, landed: 1, notLanded: [] });
   // the row: the teacher's own, source oomba, levels from the text (never the writer's "Z")
-  const row = q.get('SELECT * FROM reading_passages WHERE id=?', m.id);
+  const row = await qa.get('SELECT * FROM reading_passages WHERE id=?', m.id);
   assert.equal(row.owner_id, teacher.id); assert.equal(row.source, 'oomba'); assert.equal(row.body, RF.tidyText(K_TEXT)); assert.equal(row.title, 'Naughty Pup');
   const lv = JSON.parse(row.levels);
   assert.deepEqual({ grade: lv.grade, fp: lv.fp, lexile: lv.lexile }, { grade: ST.levelsOf(K_TEXT).grade, fp: 'K', lexile: ST.levelsOf(K_TEXT).lexile });
@@ -147,18 +147,18 @@ test('names: a student\'s name never reaches the writer, the passage, its title 
   assert.equal(w.length, 2, 'the passage with a student\'s name was written again');
   const bot = await lastBot();
   assert.equal(bot.note.made.title, 'The Big Dinosaur Day');
-  const row = q.get('SELECT * FROM reading_passages WHERE id=?', bot.note.made.id);
+  const row = await qa.get('SELECT * FROM reading_passages WHERE id=?', bot.note.made.id);
   assert.doesNotMatch(`${row.title} ${row.body}`, /Maya|Quill/);
   assert.doesNotMatch(JSON.stringify(lastResult(calls)), /Maya|Quill/);
   // a topic that is only "for" a name is no topic at all; a title with a student's name loses it
   assert.equal(FL.cleanTopic('for [student 2]', []), '');
   assert.equal(FL.cleanTopic('frogs for Maya Quill', [{ name: 'maya quill' }, { name: 'maya', part: true }]), 'frogs');
   // both tries name a student: nothing is saved
-  const before = q.get("SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND source='oomba'", teacher.id).n;
+  const before = (await qa.get("SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND source='oomba'", teacher.id)).n;
   writer({ title: 'Ziggy', text: `Ziggy Pemberly ran. ${K_TEXT}` });
   const r = await FL.writePassage(teacher, { grade: '2' });
   assert.equal(r.ok, false);
-  assert.equal(q.get("SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND source='oomba'", teacher.id).n, before);
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND source='oomba'", teacher.id)).n, before);
 });
 
 test('the level is measured, not trusted: off by more than one level, written once more; still off, saved at its level and said so', async () => {
@@ -181,7 +181,7 @@ test('the level is measured, not trusted: off by more than one level, written on
   assert.equal(res.made, true); assert.equal(res.off, true); assert.equal(res.level, 'Z'); assert.match(res.note, /measured level/);
   const m = (await lastBot()).note.made;
   assert.match(m.offText, /You asked for K \(Guided Reading \(F&P\)\)\. The text measured Z, so it is saved at Z\./);
-  assert.equal(JSON.parse(q.get('SELECT levels FROM reading_passages WHERE id=?', m.id).levels).fp, 'Z');
+  assert.equal(JSON.parse((await qa.get('SELECT levels FROM reading_passages WHERE id=?', m.id)).levels).fp, 'Z');
   // a level on another scale, or a grade: the target on that scale
   assert.deepEqual(FL.targetOf({ level: '650L' }, 'fp'), { scale: 'lexile', level: '650L', grade: 3 });
   assert.deepEqual(FL.targetOf({ level: '28' }, 'fp'), { scale: 'dra', level: '28', grade: 2.8 });
@@ -217,7 +217,7 @@ test('the text is checked: no digits, no dashes, whole sentences; an unsafe topi
 test('private: another teacher never sees, opens, edits or removes it; the page opens it picked, or in the editor, for its owner only', async () => {
   writer({ title: 'Naughty Pup', text: K_TEXT });
   const r = await FL.writePassage(teacher, { level: 'K' });
-  const made = FL.savePlan(teacher, r.plan, x => x);
+  const made = await FL.savePlan(teacher, r.plan, x => x);
   const id = made.id;
   const o = call(other);
   assert.ok(!(await o('/api/reading-fluency/passages')).json.passages.some(p => p.id === id), 'not in another teacher\'s list');
@@ -237,5 +237,5 @@ test('private: another teacher never sees, opens, edits or removes it; the page 
   // editable and removable like any own passage
   assert.equal((await call(teacher)(`/api/reading-fluency/passages/${id}`, { method: 'PATCH', body: { title: 'Pup Day' } })).json.passage.title, 'Pup Day');
   assert.equal((await call(teacher)(`/api/reading-fluency/passages/${id}`, { method: 'DELETE' })).status, 200);
-  assert.ok(!RF.passagesOf(teacher).some(p => p.id === id));
+  assert.ok(!(await RF.passagesOf(teacher)).some(p => p.id === id));
 });

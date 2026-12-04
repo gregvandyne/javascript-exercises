@@ -105,7 +105,7 @@ function withTimeout(p, ms) {
 }
 /** Ask the model. -> ids (possibly empty: nothing fits), or null when there is no model / it failed (use the local match). */
 async function askModel(wish, grade) {
-  const client = hooks.create ? { messages: { create: hooks.create } } : anthropic('free');
+  const client = hooks.create ? { messages: { create: hooks.create } } : await anthropic('free');
   if (!client) return null;
   const m = model();
   const params = {
@@ -116,7 +116,7 @@ async function askModel(wish, grade) {
   };
   try {
     const res = await withTimeout(Promise.resolve(client.messages.create(params, { timeout: settings.timeoutMs, maxRetries: 0 })), settings.timeoutMs);
-    if (res && res.usage) aiBudget.recordUsage(res.model || m, res.usage);
+    if (res && res.usage) await aiBudget.recordUsage(res.model || m, res.usage);
     if (!res || res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') return null;
     const block = (res.content || []).find(b => b.type === 'text');
     const out = JSON.parse(block ? block.text : '');

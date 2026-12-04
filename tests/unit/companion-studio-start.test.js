@@ -16,7 +16,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -27,7 +27,7 @@ const agent = await import('../../server/builder/agent.js');
 const runner = await import('../../server/builder/runner.js');
 const PT = await import('../../server/services/playthrough.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { CO.hooks.create = null; PT.hooks.run = null; await J.idle(); server.close(); });
@@ -35,21 +35,21 @@ test.beforeEach(() => { RL._reset(); PT.hooks.run = PASS; });
 
 const get = (p, cookie = '') => fetch(base + p, { redirect: 'manual', headers: cookie ? { cookie } : {} });
 const post = (p, body, cookie = '') => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body || {}) });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 let n = 0;
 const uname = p => `${p}${++n}x${Date.now() % 1000}`.slice(0, 16);
-function world({ chat = true } = {}) {
-  const admin = createUser({ username: uname('SSAdm'), password: 'admin-pass-12345' });
-  const s = S.createSchool({ id: admin.id }, { name: `Studio start ${++n}` }).school;
-  S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
-  const teacher = createUser({ username: uname('SST'), password: 'teach-pass-12345' });
-  S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
+async function world({ chat = true } = {}) {
+  const admin = await createUser({ username: uname('SSAdm'), password: 'admin-pass-12345' });
+  const s = (await S.createSchool({ id: admin.id }, { name: `Studio start ${++n}` })).school;
+  await S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
+  const teacher = await createUser({ username: uname('SST'), password: 'teach-pass-12345' });
+  await S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
   // (the Teacher plan's tools, the Oomba chat among them)
-  if (chat) config.manipulativesUsers = [...(config.manipulativesUsers || []), getUser(teacher.id).username.toLowerCase()];
-  const A = S.createClass({ id: teacher.id }, s.id, { name: '3c', grade: '3' }).class;
-  const kid = S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '3' }).user;
-  S.addToClass({ id: admin.id }, A.id, kid.id, 'student');
-  return { teacher: getUser(teacher.id), tc: cookieFor(teacher.id) };
+  if (chat) config.manipulativesUsers = [...(config.manipulativesUsers || []), (await getUser(teacher.id)).username.toLowerCase()];
+  const A = (await S.createClass({ id: teacher.id }, s.id, { name: '3c', grade: '3' })).class;
+  const kid = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '3' })).user;
+  await S.addToClass({ id: admin.id }, A.id, kid.id, 'student');
+  return { teacher: await getUser(teacher.id), tc: await cookieFor(teacher.id) };
 }
 const PASS = async () => ({ end: true, kind: 'free', ms: 1200, score: 3, endHow: 'played' });
 const page = (title, k) => `<title>${title}</title><style>b{}</style><canvas></canvas><script>let s = ${k}; BRB.sfx.play("win"); BRB.gameOver({ won: true, score: 3 })</script>`;
@@ -75,10 +75,10 @@ async function setupBuild(x) {
 }
 
 test('(a) a build started from /build/new shows in the Oomba chat: a new conversation, its card, the message sent once', async () => {
-  const x = world(); sent = []; SAVES = 1;
+  const x = await world(); sent = []; SAVES = 1;
   // an earlier conversation, about something else (an Atlas Quest exchange on another page)
-  CO.ensureChat(x.teacher);
-  const old = C.addTurn(x.teacher, 'companion', 'main', { me: { text: 'Find me a geography activity' }, text: 'Try Atlas Quest.' });
+  await CO.ensureChat(x.teacher);
+  const old = await C.addTurn(x.teacher, 'companion', 'main', { me: { text: 'Find me a geography activity' }, text: 'Try Atlas Quest.' });
   assert.ok(old.ok);
   const g = await setupBuild(x);
   const now = await chatOf(x.tc);
@@ -102,34 +102,34 @@ test('(a) a build started from /build/new shows in the Oomba chat: a new convers
 });
 
 test('(a) no Oomba chat (no Teacher plan): the build runs as before and no conversation is started', async () => {
-  const x = world({ chat: false }); sent = []; SAVES = 1;
+  const x = await world({ chat: false }); sent = []; SAVES = 1;
   const g = await setupBuild(x);
   await settle(g);
-  assert.equal(q.get('SELECT COUNT(*) n FROM oomba_chats WHERE owner_id=?', x.teacher.id).n, 0);
-  assert.equal(q.get('SELECT COUNT(*) n FROM oomba_jobs WHERE owner_id=?', x.teacher.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM oomba_chats WHERE owner_id=?', x.teacher.id)).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM oomba_jobs WHERE owner_id=?', x.teacher.id)).n, 0);
   assert.equal(sent.filter(s => s.game === g).length, 1);
-  assert.equal(games.getVersion(games.getGame(g).current_version_id).number, 1);
+  assert.equal((await games.getVersion((await games.getGame(g)).current_version_id)).number, 1);
 });
 
 test('(b) a first build that saves three times is Version 1 of 1; a later Studio build keeps a version per save', async () => {
-  const x = world({ chat: false }); SAVES = 3;
+  const x = await world({ chat: false }); SAVES = 3;
   const g = await setupBuild(x);
   await settle(g);
-  assert.deepEqual(games.listVersions(g).map(v => v.number).sort(), [1], 'one version for the whole first pass');
-  assert.match(games.getVersion(games.getGame(g).current_version_id).html, /let s = 3/, 'the last save of the pass is that version');
+  assert.deepEqual((await games.listVersions(g)).map(v => v.number).sort(), [1], 'one version for the whole first pass');
+  assert.match((await games.getVersion((await games.getGame(g)).current_version_id)).html, /let s = 3/, 'the last save of the pass is that version');
   // a later change typed in Studio (no chat): a version per save, as before
   SAVES = 2;
   const r = await post(`/api/studio/${g}/chat`, { text: 'Add a timer.', detach: true, cid: `c${Date.now()}later12345` }, x.tc);
   assert.equal(r.status, 202, await r.clone().text());
   await settle(g);
-  assert.deepEqual(games.listVersions(g).map(v => v.number).sort(), [1, 2, 3]);
+  assert.deepEqual((await games.listVersions(g)).map(v => v.number).sort(), [1, 2, 3]);
 });
 
 test('(b) with the chat: the first build made from /build/new is one version too', async () => {
-  const x = world(); SAVES = 3;
+  const x = await world(); SAVES = 3;
   const g = await setupBuild(x);
   await settle(g);
-  assert.deepEqual(games.listVersions(g).map(v => v.number), [1]);
+  assert.deepEqual((await games.listVersions(g)).map(v => v.number), [1]);
   const done = (await chatOf(x.tc)).turns.at(-1).note.jobs.find(j => j.kind === 'game');
   assert.equal(done.game.number, 1);
 });

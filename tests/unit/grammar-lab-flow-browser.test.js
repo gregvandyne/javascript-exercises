@@ -17,9 +17,12 @@ test.after(() => H.stopAll(env));
 const BAND = 'k-2', UNIT = 'adjectives-and-adverbs', TOPIC = 'identifying-adjectives';
 const URL0 = `/courses/grammar-lab/${BAND}/${UNIT}/${TOPIC}`;
 
-async function open(size = { width: 390, height: 844 }, kid = H.newKid('glflow')) {
+async function open(size = { width: 390, height: 844 }, kid) {
+  if (kid === undefined)
+    kid = await H.newKid('glflow');
+
   const ctx = await env.browser.newContext({ viewport: size, reducedMotion: 'reduce' });
-  await ctx.addCookies([H.sessionCookie(kid.id, env.base)]);
+  await ctx.addCookies([await H.sessionCookie(kid.id, env.base)]);
   const page = await ctx.newPage();
   const errors = [], starts = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -55,8 +58,8 @@ test('welcome, then the teaching card, then the questions; "Skip intro" skips on
     await H.closeTip(page);
 
     // another topic, by "Skip intro": the card still comes first
-    const k2 = H.newKid('glflow');
-    await ctx.addCookies([H.sessionCookie(k2.id, env.base)]);
+    const k2 = await H.newKid('glflow');
+    await ctx.addCookies([await H.sessionCookie(k2.id, env.base)]);
     await page.goto(`${env.base}/courses/grammar-lab/${BAND}/${UNIT}/${TOPIC}`);
     await page.click('#gl-skip');
     await page.waitForSelector('#gl-cardstep:not([hidden])');
@@ -131,7 +134,7 @@ test('a resumed run opens on its question, not the card; a returning student may
     assert.equal(await page.textContent('#gl-counter'), counter);
     assert.ok(await visible(page, '#gl-card-btn'));
     // a returning student (the card read before; here, playing the topic again): "Skip to questions" on the card
-    H.master(kid, TOPIC, BAND);
+    await H.master(kid, TOPIC, BAND);
     await page.goto(`${env.base}${URL0}?again=1`);
     await page.click('#gl-skip');
     await page.waitForSelector('#gl-cardstep:not([hidden])');

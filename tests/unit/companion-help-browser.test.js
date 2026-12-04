@@ -28,17 +28,19 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.COMPANION_HELP_SHOTS || '';
 
-const boss = createUser({ username: 'HelpBrowserBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Oomba Academy Demo School' }).school;
-const elm = S.createSchool(boss, { name: 'Maple Street School' }).school;
-S.updateSchool(boss, elm.id, { settings: { teachersCreateClasses: false } });
-function teacher(name, { school = oak, role = 'admin', classes = [] } = {}) {
-  const u = getUser(S.createSchoolAccount(boss, school.id, { rosterName: name, role }).user.id);
+const boss = await createUser({ username: 'HelpBrowserBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Oomba Academy Demo School' })).school;
+const elm = (await S.createSchool(boss, { name: 'Maple Street School' })).school;
+await S.updateSchool(boss, elm.id, { settings: { teachersCreateClasses: false } });
+async function teacher(name, { school = oak, role = 'admin', classes = [] } = {}) {
+  const u = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: name, role })).user.id);
   config.manipulativesUsers = [...config.manipulativesUsers, u.username.toLowerCase()];
-  const cs = classes.map((c, i) => S.createClass(boss, school.id, { name: c, grade: String(3 + i), teacherId: u.id }).class);
+  const cs = await Promise.all(
+    classes.map(async (c, i) => (await S.createClass(boss, school.id, { name: c, grade: String(3 + i), teacherId: u.id })).class)
+  );
   return { u, cs };
 }
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const MAKE = 'Can you make me a test classroom so I can check out your dashboard?';
 const HOW = 'How do I add students?';
 
@@ -76,7 +78,7 @@ const PHONE = () => ({ ...devices['iPhone 13'], deviceScaleFactor: 2 });
 async function open(who, p, ctxOpts, dark) {
   const ctx = await browser.newContext({ ...ctxOpts, colorScheme: dark ? 'dark' : 'light' });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: dark ? 'dark' : 'light', url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: dark ? 'dark' : 'light', url: BASE }]);
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -95,7 +97,7 @@ const RUNS = [['laptop', LAPTOP, false], ['iPhone 13 (dark)', null, true], ...(S
 for (const [label, opts, dark] of RUNS) {
   const tag = `${label.startsWith('laptop') ? '1440' : '390'}${dark ? 'd' : ''}`;
   test(`${label}: "make me a test classroom": Create, the class is made, Open its dashboard, Undo deletes it`, { skip }, async () => {
-    const { u } = teacher(`Greg New${tag}`);
+    const { u } = await teacher(`Greg New${tag}`);
     ai();
     const { ctx, page, errors } = await open(u, '/teach?all=1', opts || PHONE(), dark);
     try {
@@ -103,13 +105,13 @@ for (const [label, opts, dark] of RUNS) {
       const card = page.locator('.oc-cls:not(.done)');
       await card.waitFor({ timeout: 15000 });
       assert.match(await card.textContent(), /Create the class “Test class”\?/);
-      assert.equal(S.classesOf(u.id, 'teacher').length, 0, 'nothing before the tap');
+      assert.equal((await S.classesOf(u.id, 'teacher')).length, 0, 'nothing before the tap');
       await noSideScroll(page);
       await shot(page, `create-${tag}`);
       await card.locator('[data-act="create"]').click();
       const openDash = page.locator('.oc-change button.oc-open[data-act="go"]');
       await openDash.waitFor({ timeout: 15000 });
-      const made = S.classesOf(u.id, 'teacher');
+      const made = await S.classesOf(u.id, 'teacher');
       assert.equal(made.length, 1); assert.equal(made[0].name, 'Test class');
       assert.match(await page.locator('.oc-change').last().textContent(), /Made the class Test class/);
       await shot(page, `created-${tag}`);
@@ -118,21 +120,21 @@ for (const [label, opts, dark] of RUNS) {
       const undo = page.locator('.oc-change button', { hasText: 'Undo' }).last();
       await undo.waitFor();
       await Promise.all([page.waitForURL(/\/teach\?all=1/), undo.click()]);
-      assert.equal(S.getClass(made[0].id), null, 'Undo deleted the empty class');
+      assert.equal(await S.getClass(made[0].id), null, 'Undo deleted the empty class');
       await noSideScroll(page);
       assert.deepEqual(errors.filter(e => !/fullscreen|Permissions check failed/i.test(e)), []);
-    } finally { await C.allSettled(); CO.reset(u); await ctx.close(); }
+    } finally { await C.allSettled(); await CO.reset(u); await ctx.close(); }
   });
 
   test(`${label}: "How do I add students?": numbered steps with links that open in the same tab; Copy puts the clean text on the clipboard`, { skip }, async () => {
-    const { u, cs } = teacher(`Gina How${tag}`, { classes: [`4A ${tag}`] });
+    const { u, cs } = await teacher(`Gina How${tag}`, { classes: [`4A ${tag}`] });
     ai();
     const { ctx, page, errors } = await open(u, '/read', opts || PHONE(), dark);
     try {
       await say(page, HOW);
       const ol = page.locator('.oc-msg.bot .oc-ol').last();
       await ol.waitFor({ timeout: 15000 });
-      assert.ok(await ol.locator('li').count() >= 3, 'numbered steps');
+      assert.ok((await ol.locator('li').count()) >= 3, 'numbered steps');
       const href = await ol.locator('a').first().getAttribute('href');
       assert.equal(href, `/class/${cs[0].id}?tab=students`);
       assert.equal(await ol.locator('a').first().getAttribute('target'), null, 'same tab');
@@ -153,11 +155,11 @@ for (const [label, opts, dark] of RUNS) {
       if (!(await page.locator('#oc:not([hidden])').isVisible())) await page.click('#oc-bubble');
       await page.locator('.oc-msg.bot .oc-ol').last().waitFor();
       assert.deepEqual(errors, []);
-    } finally { await C.allSettled(); CO.reset(u); await ctx.close(); }
+    } finally { await C.allSettled(); await CO.reset(u); await ctx.close(); }
   });
 
   test(`${label}: where only admins make classes, the same ask gives numbered steps whose links open (200)`, { skip }, async () => {
-    const { u } = teacher(`Pat Plain${tag}`, { school: elm, role: 'teacher' });
+    const { u } = await teacher(`Pat Plain${tag}`, { school: elm, role: 'teacher' });
     ai();
     const { ctx, page, errors } = await open(u, '/teach?all=1', opts || PHONE(), dark);
     try {
@@ -171,6 +173,6 @@ for (const [label, opts, dark] of RUNS) {
       for (const h of hrefs) assert.equal(await page.evaluate(async x => (await fetch(x)).status, h), 200, h);
       await shot(page, `denied-${tag}`);
       assert.deepEqual(errors, []);
-    } finally { await C.allSettled(); CO.reset(u); await ctx.close(); }
+    } finally { await C.allSettled(); await CO.reset(u); await ctx.close(); }
   });
 }

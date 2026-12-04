@@ -21,16 +21,16 @@ try { ({ chromium } = await import('@playwright/test')); } catch { chromium = nu
 let haveBrowser = false;
 if (chromium) { try { const b = await chromium.launch(exe ? { executablePath: exe } : {}); await b.close(); haveBrowser = true; } catch { haveBrowser = false; } }
 
-const boss = createUser({ username: 'FootPhoneBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Foot Phone School' }).school;
-const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' }).user.id);
-const C = S.createClass(T, school.id, { name: '4B Math' }).class;
-D.ensureLayouts(T, C, tFor('en'));
+const boss = await createUser({ username: 'FootPhoneBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Foot Phone School' })).school;
+const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' })).user.id);
+const C = (await S.createClass(T, school.id, { name: '4B Math' })).class;
+await D.ensureLayouts(T, C, tFor('en'));
 
 test('phone, normal and projector: Eyes up and Push to students are one line each and fit the row', { skip: haveBrowser ? false : 'no Chromium installed' }, async () => {
   const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  let cookie = ''; startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, T.id);
+  let cookie = ''; await startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, T.id);
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   try {
     for (const width of [360, 390]) {

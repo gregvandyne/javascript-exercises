@@ -12,7 +12,7 @@
 //     total) and saves a minute; a new line on another student's desk, the teacher's area or My desk is refused.
 // Deleted with the class (school-delete.js BY_CLASS), the student's account (account-delete.js), a student leaving the
 // class (onClassLeave) and an account merge.
-import { q, now, audit } from '../db.js';
+import { now, audit, qa } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HV from './homeroom-live.js';
@@ -30,60 +30,60 @@ export const MARK_COLORS = H.DOODLE_COLORS;
 
 // ---------------------------------------------------------------- the class's switch
 /** Do this class's teachers let students draw on the room? Off unless they turned it on. */
-export function drawOn(c) {
+export async function drawOn(c) {
   if (!c) return false;
-  const r = q.get('SELECT student_draw FROM homeroom_rooms WHERE class_id=?', c.id);
+  const r = await qa.get('SELECT student_draw FROM homeroom_rooms WHERE class_id=?', c.id);
   return !!(r && r.student_draw === 1);
 }
-export const marksVersion = classId => (q.get('SELECT marks_v FROM homeroom_rooms WHERE class_id=?', classId) || {}).marks_v || 0;
-const bump = classId => q.run('UPDATE homeroom_rooms SET marks_v=marks_v+1 WHERE class_id=?', classId);
+export const marksVersion = async classId => ((await qa.get('SELECT marks_v FROM homeroom_rooms WHERE class_id=?', classId)) || {}).marks_v || 0;
+const bump = async classId => await qa.run('UPDATE homeroom_rooms SET marks_v=marks_v+1 WHERE class_id=?', classId);
 /** The class's teachers (the Homeroom gate; never an aide or a sub) turn it on or off. Turning it off keeps what was
  *  drawn (Clear students' drawings takes it away). -> { ok, on } */
-export function setDraw(u, c, on) {
-  if (!H.canUseClass(u, c)) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound');
+export async function setDraw(u, c, on) {
+  if (!(await H.canUseClass(u, c))) return fail((await H.helperRole(u, c)) ? 'forbidden' : 'notFound');
   if (typeof on !== 'boolean') return fail('badState');
   const t = now();
-  q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', c.id, JSON.stringify(DEFAULT_GROUPS), t, t);
-  q.run('UPDATE homeroom_rooms SET student_draw=?, marks_v=marks_v+1 WHERE class_id=?', on ? 1 : 0, c.id);
-  audit(u.id, 'homeroom.studentDraw', c.id, { on });
+  await qa.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', c.id, JSON.stringify(DEFAULT_GROUPS), t, t);
+  await qa.run('UPDATE homeroom_rooms SET student_draw=?, marks_v=marks_v+1 WHERE class_id=?', on ? 1 : 0, c.id);
+  await audit(u.id, 'homeroom.studentDraw', c.id, { on });
   return ok({ on });
 }
 
 // ---------------------------------------------------------------- reading
-const rowsOf = classId => q.all('SELECT user_id, strokes FROM homeroom_marks WHERE class_id=? ORDER BY updated_at', classId);
-const studentIds = classId => new Set(H.studentsOf(classId).map(s => s.id));
+const rowsOf = async classId => await qa.all('SELECT user_id, strokes FROM homeroom_marks WHERE class_id=? ORDER BY updated_at', classId);
+const studentIds = async classId => new Set((await H.studentsOf(classId)).map(s => s.id));
 /** Every student's lines in the class (current students only). -> [{ userId, strokes }] */
-function marksOf(classId) {
-  const ids = studentIds(classId);
-  return rowsOf(classId).filter(r => ids.has(r.user_id)).map(r => ({ userId: r.user_id, strokes: json(r.strokes, []) })).filter(m => m.strokes.length);
+async function marksOf(classId) {
+  const ids = await studentIds(classId);
+  return (await rowsOf(classId)).filter(r => ids.has(r.user_id)).map(r => ({ userId: r.user_id, strokes: json(r.strokes, []) })).filter(m => m.strokes.length);
 }
 /** What a student's See the room draws: their own lines (to erase) and everyone else's, without names. */
-export function forStudent(c, u, v = null) {
-  const ver = marksVersion(c.id), on = drawOn(c), out = { on, v: ver, locked: lockedFor(c, u) };
+export async function forStudent(c, u, v = null) {
+  const ver = await marksVersion(c.id), on = await drawOn(c), out = { on, v: ver, locked: await lockedFor(c, u) };
   if (String(v ?? '') === String(ver)) return out;
-  const all = marksOf(c.id);
+  const all = await marksOf(c.id);
   return { ...out, mine: (all.find(m => m.userId === u.id) || { strokes: [] }).strokes, others: all.filter(m => m.userId !== u.id).flatMap(m => m.strokes) };
 }
 /** What the board draws (the class's teachers and aides): each student's lines with their name. */
-export function forBoard(c, v = null) {
-  const ver = marksVersion(c.id), on = drawOn(c);
+export async function forBoard(c, v = null) {
+  const ver = await marksVersion(c.id), on = await drawOn(c);
   if (String(v ?? '') === String(ver)) return { on, v: ver };
-  const names = new Map(H.studentsOf(c.id).map(s => [s.id, s.name]));
-  return { on, v: ver, marks: marksOf(c.id).map(m => ({ id: m.userId, name: names.get(m.userId) || '', strokes: m.strokes })) };
+  const names = new Map((await H.studentsOf(c.id)).map(s => [s.id, s.name]));
+  return { on, v: ver, marks: (await marksOf(c.id)).map(m => ({ id: m.userId, name: names.get(m.userId) || '', strokes: m.strokes })) };
 }
 /** Paused screens, or this student's desk locked, while class is live: no drawing. */
-function lockedFor(c, u) {
-  const live = H.liveOf(c.id);
+async function lockedFor(c, u) {
+  const live = await H.liveOf(c.id);
   if (!live) return false;
   if (live.paused) return true;
-  try { return !!(HV.mineOf(c, u.id) || {}).locked; } catch { return false; }
+  try { return !!((await HV.mineOf(c, u.id)) || {}).locked; } catch { return false; }
 }
 
 // ---------------------------------------------------------------- where a student may draw
 /** The places a student may not draw on (board pixels): the teacher's area, My desk, every other student's desk and
  *  team desk with the name above it. Their own desk (or team's) is theirs. */
-function offLimits(c, u) {
-  const room = H.roomOf(c.id), fr = frameOf(room.area), td = tdeskOf(fr), out = [fr, td];
+async function offLimits(c, u) {
+  const room = await H.roomOf(c.id), fr = frameOf(room.area), td = tdeskOf(fr), out = [fr, td];
   const mine = room.teams.find(t => t.members.includes(u.id));
   const inTeam = new Set(room.teams.flatMap(t => t.members));
   for (const s of room.students) {
@@ -131,39 +131,39 @@ function tooFast(key, at) {
  * (tooFast), too much (padFull, roomFull), or when a line they had not saved before touches another student's desk, the
  * teacher's area or My desk (notHere). -> { ok, v, mine }
  */
-export function saveMine(u, c, list, at = now()) {
-  if (!H.canUseDesk(u, c)) return fail('notFound');
-  if (!drawOn(c)) return fail('drawOff');
-  if (lockedFor(c, u)) return fail('deskLocked');
+export async function saveMine(u, c, list, at = now()) {
+  if (!(await H.canUseDesk(u, c))) return fail('notFound');
+  if (!(await drawOn(c))) return fail('drawOff');
+  if (await lockedFor(c, u)) return fail('deskLocked');
   if (tooFast(`${c.id}:${u.id}`, at)) return fail('tooFast');
   const r = cleanMarks(list); if (!r.ok) return r;
-  const had = new Map(json((q.get('SELECT strokes FROM homeroom_marks WHERE class_id=? AND user_id=?', c.id, u.id) || {}).strokes, []).map(s => [s.id, JSON.stringify(s.pts)]));
+  const had = new Map(json(((await qa.get('SELECT strokes FROM homeroom_marks WHERE class_id=? AND user_id=?', c.id, u.id)) || {}).strokes, []).map(s => [s.id, JSON.stringify(s.pts)]));
   const fresh = r.strokes.filter(s => had.get(s.id) !== JSON.stringify(s.pts));
   // (a line erased in two keeps its points; a piece of a line they had is theirs to keep where it was)
   const oldPts = new Set([...had.values()].flatMap(v => json(v, []).map(p => `${p.x},${p.y}`)));
-  const no = offLimits(c, u);
+  const no = await offLimits(c, u);
   for (const s of fresh) for (const p of s.pts) if (!oldPts.has(`${p.x},${p.y}`) && no.some(rc => inside(p, rc))) return fail('notHere');
-  const others = q.all('SELECT strokes FROM homeroom_marks WHERE class_id=? AND user_id<>?', c.id, u.id).reduce((n, x) => n + json(x.strokes, []).length, 0);
+  const others = (await qa.all('SELECT strokes FROM homeroom_marks WHERE class_id=? AND user_id<>?', c.id, u.id)).reduce((n, x) => n + json(x.strokes, []).length, 0);
   if (others + r.strokes.length > MARKS.classStrokes && r.strokes.length > had.size) return fail('roomFull');
-  if (r.strokes.length) q.run('INSERT INTO homeroom_marks(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id, user_id) DO UPDATE SET strokes=excluded.strokes, updated_at=excluded.updated_at', c.id, u.id, JSON.stringify(r.strokes), at);
-  else q.run('DELETE FROM homeroom_marks WHERE class_id=? AND user_id=?', c.id, u.id);
-  bump(c.id);
-  return ok({ v: marksVersion(c.id), mine: r.strokes });
+  if (r.strokes.length) await qa.run('INSERT INTO homeroom_marks(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id, user_id) DO UPDATE SET strokes=excluded.strokes, updated_at=excluded.updated_at', c.id, u.id, JSON.stringify(r.strokes), at);
+  else await qa.run('DELETE FROM homeroom_marks WHERE class_id=? AND user_id=?', c.id, u.id);
+  await bump(c.id);
+  return ok({ v: await marksVersion(c.id), mine: r.strokes });
 }
 /** The class's teachers remove one student's lines (studentId) or everyone's (Clear students' drawings). -> { ok } */
-export function removeMarks(u, c, studentId = null) {
-  if (!H.canUseClass(u, c)) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound');
-  if (studentId) q.run('DELETE FROM homeroom_marks WHERE class_id=? AND user_id=?', c.id, String(studentId));
-  else q.run('DELETE FROM homeroom_marks WHERE class_id=?', c.id);
-  bump(c.id);
-  audit(u.id, 'homeroom.marks.remove', c.id, { student: studentId ? String(studentId) : 'all' });
+export async function removeMarks(u, c, studentId = null) {
+  if (!(await H.canUseClass(u, c))) return fail((await H.helperRole(u, c)) ? 'forbidden' : 'notFound');
+  if (studentId) await qa.run('DELETE FROM homeroom_marks WHERE class_id=? AND user_id=?', c.id, String(studentId));
+  else await qa.run('DELETE FROM homeroom_marks WHERE class_id=?', c.id);
+  await bump(c.id);
+  await audit(u.id, 'homeroom.marks.remove', c.id, { student: studentId ? String(studentId) : 'all' });
   return ok();
 }
 
 // ---------------------------------------------------------------- leaving, merging
-S.onClassLeave(({ classId, userId = null } = {}) => {
+S.onClassLeave(async ({ classId, userId = null } = {}) => {
   if (!classId) return;
-  if (userId) q.run('DELETE FROM homeroom_marks WHERE class_id=? AND user_id=?', classId, userId);
-  else q.run('DELETE FROM homeroom_marks WHERE class_id=?', classId);
+  if (userId) await qa.run('DELETE FROM homeroom_marks WHERE class_id=? AND user_id=?', classId, userId);
+  else await qa.run('DELETE FROM homeroom_marks WHERE class_id=?', classId);
 });
-S.onAccountMerge(({ from } = {}) => { if (from) q.run('DELETE FROM homeroom_marks WHERE user_id=?', from); });
+S.onAccountMerge(async ({ from } = {}) => { if (from) await qa.run('DELETE FROM homeroom_marks WHERE user_id=?', from); });

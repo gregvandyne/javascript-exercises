@@ -20,7 +20,7 @@ const { config } = await import('../../server/config.js');
 config.arcade = true; config.courses = true;   // the arcade games and courses this file tests (both hidden on the site by default)
 config.builderFullForAll = false; config.anthropicKey = ''; config.liveClassroom = true;
 const { createApp } = await import('../../server/app.js');
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
@@ -148,12 +148,12 @@ test('state.wantsLive comes from the plan: Live sets it (the LIVE RULES go with 
 });
 
 test('the live-or-closed question is never asked again once the plan answered it (ask_user refuses it)', async () => {
-  const u = auth.createUser({ username: 'AskOnce', password: 'secret123' });
-  const g = games.createGame(u.id, { title: 'Asked' });
+  const u = await auth.createUser({ username: 'AskOnce', password: 'secret123' });
+  const g = await games.createGame(u.id, { title: 'Asked' });
   const ask = { question: 'Should other players be able to join your world live, or is it your own closed world?', options: ['🌍 Live: others join with Oomba Live', '🏝️ Closed: just my world'] };
   for (const play of plan.PLAYS) {
     const state = {};
-    const tb = toolbox({ user: u, gameId: g.id, emit: () => {}, state, plan: plan.normalisePlan({ look: '3d', world: custom('a candy castle'), play }) });
+    const tb = await toolbox({ user: u, gameId: g.id, emit: () => {}, state, plan: plan.normalisePlan({ look: '3d', world: custom('a candy castle'), play }) });
     assert.equal(!!state.wantsLive, play === 'live', play);
     const r = await tb.exec('ask_user', ask);
     assert.equal(r.ok, false, play); assert.match(r.forModel, /already answered how it is played in the setup steps/);
@@ -162,9 +162,9 @@ test('the live-or-closed question is never asked again once the plan answered it
     assert.equal((await tb.exec('ask_user', { question: 'What colour is the castle?', options: ['Pink', 'Blue'] })).ok, true);
   }
   // no plan (typed words): the question is asked as before
-  assert.equal((await toolbox({ user: u, gameId: g.id, emit: () => {}, state: {} }).exec('ask_user', ask)).ok, true);
+  assert.equal((await (await toolbox({ user: u, gameId: g.id, emit: () => {}, state: {} })).exec('ask_user', ask)).ok, true);
   // a plan without the step's answer (an older page): asked as before
-  assert.equal((await toolbox({ user: u, gameId: g.id, emit: () => {}, state: {}, plan: plan.normalisePlan({ look: '3d', world: custom('a candy castle') }) }).exec('ask_user', ask)).ok, true);
+  assert.equal((await (await toolbox({ user: u, gameId: g.id, emit: () => {}, state: {}, plan: plan.normalisePlan({ look: '3d', world: custom('a candy castle') }) })).exec('ask_user', ask)).ok, true);
 });
 
 // ---------------------------------------------------------------- the page and the Studio's line (server)
@@ -186,9 +186,9 @@ function client() {
 }
 async function signup(name, { teacher = false } = {}) {
   const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text);
-  const user = auth.getUserByName(name);
-  if (teacher) { const school = S.createSchool(user, { name: `School ${name}` }).school; q.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, user.id, 'teacher', now()); }
-  return { c, user: auth.getUserByName(name) };
+  const user = await auth.getUserByName(name);
+  if (teacher) { const school = (await S.createSchool(user, { name: `School ${name}` })).school; await qa.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, user.id, 'teacher', now()); }
+  return { c, user: await auth.getUserByName(name) };
 }
 const teach = await signup('PlayTeacher', { teacher: true });
 const kid = await signup('PlayKid');
@@ -216,23 +216,23 @@ test('/build/new: the step for a teacher and a kid, and /api/build/plan carries 
 });
 
 /** A game of this owner with one version (and published, if asked), and the Builder's saved state. */
-function gameWith(owner, html, { published = false, state = null, title = 'Live line' } = {}) {
-  const g = games.createGame(owner.id, { title });
-  const v = games.addVersion(g.id, html, { createdBy: owner.id, safetyStatus: 'pass' });
-  q.run('UPDATE games SET current_version_id=? WHERE id=?', v.id, g.id);
-  if (published) q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
-  if (state) saveChat(g.id, owner.id, { messages: [], state });
-  return games.getGame(g.id);
+async function gameWith(owner, html, { published = false, state = null, title = 'Live line' } = {}) {
+  const g = await games.createGame(owner.id, { title });
+  const v = await games.addVersion(g.id, html, { createdBy: owner.id, safetyStatus: 'pass' });
+  await qa.run('UPDATE games SET current_version_id=? WHERE id=?', v.id, g.id);
+  if (published) await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  if (state) await saveChat(g.id, owner.id, { messages: [], state });
+  return await games.getGame(g.id);
 }
-const LINES = owner => ({
-  host: gameWith(owner, HTML.ready, { published: true, title: 'Ready live' }),
-  publish: gameWith(owner, HTML.ready, { title: 'Live, not published' }),
-  fix: gameWith(owner, HTML.broken, { title: 'Live, broken' }),
-  off: gameWith(owner, HTML.plain, { title: 'Not live' }),
-  kit2: gameWith(owner, HTML.kit2, { title: 'A ready-made world' }),
-  survey: gameWith(owner, HTML.survey, { state: { play: { how: 'screen', type: 'survey' } }, title: 'Our survey' }),
+const LINES = async owner => ({
+  host: await gameWith(owner, HTML.ready, { published: true, title: 'Ready live' }),
+  publish: await gameWith(owner, HTML.ready, { title: 'Live, not published' }),
+  fix: await gameWith(owner, HTML.broken, { title: 'Live, broken' }),
+  off: await gameWith(owner, HTML.plain, { title: 'Not live' }),
+  kit2: await gameWith(owner, HTML.kit2, { title: 'A ready-made world' }),
+  survey: await gameWith(owner, HTML.survey, { state: { play: { how: 'screen', type: 'survey' } }, title: 'Our survey' })
 });
-const tGames = LINES(teach.user), kGames = LINES(kid.user);
+const tGames = await LINES(teach.user), kGames = await LINES(kid.user);
 
 test('the Studio\'s live line from GET /api/studio/:id: each state, the reason where it cannot be live, kids never host', async () => {
   for (const [who, c, G, hosts] of [['teacher', teach.c, tGames, true], ['kid', kid.c, kGames, false]]) {

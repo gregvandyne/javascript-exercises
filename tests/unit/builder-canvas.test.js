@@ -22,7 +22,7 @@ const { createApp } = await import('../../server/app.js');
 const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
 const auth = await import('../../server/auth.js');
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { loadChat } = await import('../../server/builder/chat.js');
 const runner = await import('../../server/builder/runner.js');
 const plan = await import('../../server/builder/plan.js');
@@ -51,14 +51,14 @@ function client() {
     return { status: res.status, text, json };
   };
 }
-async function signup(name) { const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text); return { c, user: auth.getUserByName(name) }; }
+async function signup(name) { const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text); return { c, user: await auth.getUserByName(name) }; }
 const kid = await signup('CanvasKid');
 const teacher = await signup('CanvasTeacher'), other = await signup('OtherTeacher');
-const school = S.createSchool(teacher.user, { name: 'Canvas School' }).school;
-for (const u of [teacher.user, other.user]) q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now());
-const cls = S.createClass(teacher.user, school.id, { name: '4B', grade: '4', teacherId: teacher.user.id }).class;
-const otherSchool = S.createSchool(other.user, { name: 'Other School' }).school;
-const theirs = S.createClass(other.user, otherSchool.id, { name: '2C', grade: '2' }).class;
+const school = (await S.createSchool(teacher.user, { name: 'Canvas School' })).school;
+for (const u of [teacher.user, other.user]) await qa.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now());
+const cls = (await S.createClass(teacher.user, school.id, { name: '4B', grade: '4', teacherId: teacher.user.id })).class;
+const otherSchool = (await S.createSchool(other.user, { name: 'Other School' })).school;
+const theirs = (await S.createClass(other.user, otherSchool.id, { name: '2C', grade: '2' })).class;
 const pageData = h => JSON.parse(/<script type="application\/json" id="page-data">([\s\S]*?)<\/script>/.exec(h)[1]);
 
 // ---------------------------------------------------------------- which card starts selected, and the engine
@@ -135,32 +135,32 @@ test('the activity starter: pinned tag, data as JSON, scanned clean, and it pass
   assert.doesNotMatch(html, /BRB\.gameOver|<input|localStorage/, 'the kit reports results; no text field');
 });
 test('a version whose self-test fails is not saved (so it can never be published), and the model is told which problem', async () => {
-  const g = games.createGame(teacher.user.id, { title: 'Act', icon: '🧮', cover: 'mint' });
-  const events = [], tb = toolbox({ user: teacher.user, gameId: g.id, emit: (n, d) => events.push([n, d]), state: {}, locale: 'en' });
+  const g = await games.createGame(teacher.user.id, { title: 'Act', icon: '🧮', cover: 'mint' });
+  const events = [], tb = await toolbox({ user: teacher.user, gameId: g.id, emit: (n, d) => events.push([n, d]), state: {}, locale: 'en' });
   const good = await tb.exec('start_from_template', { template: 'canvas' });
   assert.equal(good.ok, true, good.forModel); assert.match(good.forModel, /Oomba Canvas/);
-  const cur = tb.current(), data = activityData(cur.html).data;
+  const cur = await tb.current(), data = activityData(cur.html).data;
   const broken = withActivityData(cur.html, { ...data, problems: [...data.problems, { tool: 'fractions.equiv', from: [5, 6], to: 4 }] });
-  const r = tb.exec('write_game', { html: broken, notes: 'oops' });
+  const r = await tb.exec('write_game', { html: broken, notes: 'oops' });
   assert.equal(r.ok, false); assert.match(r.forModel, /Not saved: the classroom activity's self-test failed\. problem 6: cannot be solved: 5\/6 cannot be made with pieces of 1\/4/);
-  assert.equal(games.getGame(g.id).current_version_id, cur.id, 'the broken version never became a version');
+  assert.equal((await games.getGame(g.id)).current_version_id, cur.id, 'the broken version never became a version');
   const rep = autotest.buildReport({ shots: [], events: [], readings: [], errors: [] }, { html: broken, version: 3 });
   assert.ok(rep.issues.some(i => i.key === 'canvas' && !i.soft && /problem 6/.test(i.text)), 'the playtest report names it too');
-  const fixed = tb.exec('write_game', { html: withActivityData(cur.html, { ...data, gen: { tool: 'digits.add', digits: 2 } }), notes: 'gen' });
+  const fixed = await tb.exec('write_game', { html: withActivityData(cur.html, { ...data, gen: { tool: 'digits.add', digits: 2 } }), notes: 'gen' });
   assert.equal(fixed.ok, true, fixed.forModel);
 });
 // docs/decisions.md "Builder class games: audit 4 quality": a version whose column sums do not practise the skill the
 // teacher asked for is saved, and the model is told at once which problems to fix (the playtest lists it too).
 test('the save tells the model when the problems do not practise the skill asked for (regrouping, the digits)', async () => {
-  const g = games.createGame(teacher.user.id, { title: 'Farm Sums', icon: '🐔', cover: 'mint' });
-  const tb = toolbox({ user: teacher.user, gameId: g.id, emit: () => {}, state: {}, locale: 'en', requests: ['A farm game: regrouping addition, grade 4'] });
+  const g = await games.createGame(teacher.user.id, { title: 'Farm Sums', icon: '🐔', cover: 'mint' });
+  const tb = await toolbox({ user: teacher.user, gameId: g.id, emit: () => {}, state: {}, locale: 'en', requests: ['A farm game: regrouping addition, grade 4'] });
   assert.equal((await tb.exec('start_from_template', { template: 'canvas' })).ok, true);
-  const cur = tb.current(), data = activityData(cur.html).data;
+  const cur = await tb.current(), data = activityData(cur.html).data;
   const set = [[46, 38], [40, 37], [57, 26], [42, 15], [29, 35], [21, 64]].map(([a, b]) => ({ tool: 'digits.add', a, b }));
-  const r = tb.exec('write_game', { html: withActivityData(cur.html, { ...data, problems: set, gen: null, config: { ...data.config, fresh: false } }), notes: 'farm' });
+  const r = await tb.exec('write_game', { html: withActivityData(cur.html, { ...data, problems: set, gen: null, config: { ...data.config, fresh: false } }), notes: 'farm' });
   assert.equal(r.ok, true, r.forModel);
   assert.match(r.forModel, /Skill check \(fix this now, before you finish\): The problems do not all practise the skill asked for: problem 2: 40 \+ 37 needs no regrouping/);
-  const ok = tb.exec('write_game', { html: withActivityData(cur.html, { ...data, gen: { tool: 'digits.add', digits: 2, regroup: 'some' }, skill: { regroup: 'some', digits: 2 } }), notes: 'gen' });
+  const ok = await tb.exec('write_game', { html: withActivityData(cur.html, { ...data, gen: { tool: 'digits.add', digits: 2, regroup: 'some' }, skill: { regroup: 'some', digits: 2 } }), notes: 'gen' });
   assert.equal(ok.ok, true); assert.doesNotMatch(ok.forModel, /Skill check/);
 });
 
@@ -211,12 +211,12 @@ test('POST /api/build/plan and the first build: an activity plan builds an Oomba
   const sent = await teacher.c(`/api/studio/${g.json.id}/chat`, { method: 'POST', body: { detach: true, plan: body } });
   assert.ok([200, 202].includes(sent.status), sent.text);
   await runner.idle(g.json.id);
-  const game = games.getGame(g.json.id), v = games.getVersion(game.current_version_id);
+  const game = await games.getGame(g.json.id), v = await games.getVersion(game.current_version_id);
   assert.equal(canvasVersion(v.html), CANVAS_LATEST); assert.equal(v.safety_status, 'pass');
   const data = activityData(v.html).data;
   assert.deepEqual([data.gen.tool, data.config.support, data.config.supports], ['digits.mul', 'count', ['count']], 'an older page\'s single support: that one mode only');
   assert.deepEqual(autotest.canvasSelfTest(v.html), { ok: true, problems: [] });
-  const chat = loadChat(g.json.id);
+  const chat = await loadChat(g.json.id);
   assert.equal(chat.state.canvas, true);
   // the Studio's line: an activity, results to Progress, and the switch to an arcade game (a fixed message)
   const st = (await teacher.c(`/api/studio/${g.json.id}`)).json;
@@ -224,7 +224,7 @@ test('POST /api/build/plan and the first build: an activity plan builds an Oomba
   assert.match(st.liveClass ? st.liveClass.why : 'Classroom activities can\'t be played live yet.', /can't be played live yet/);
   // "I know what I want" with Classroom activity: the activity starter
   const d = await teacher.c('/api/studio/new', { method: 'POST', body: { template: 'canvas' } });
-  assert.equal(d.status, 200); assert.equal(canvasVersion(games.getVersion(games.getGame(d.json.id).current_version_id).html), CANVAS_LATEST);
+  assert.equal(d.status, 200); assert.equal(canvasVersion((await games.getVersion((await games.getGame(d.json.id)).current_version_id)).html), CANVAS_LATEST);
 });
 test('every language has the new words of the start, the activity steps and the Studio line', () => {
   const keys = ['buildSetup.kind.heading', 'buildSetup.kind.activity.title', 'buildSetup.kind.arcade.title', 'buildSetup.kind.classgame.title', 'buildSetup.kind.classgame.text', 'buildSetup.start.direct', 'buildSetup.canvas.practise.heading', 'buildSetup.canvas.practise.privacy',

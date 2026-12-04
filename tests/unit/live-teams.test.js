@@ -3,7 +3,7 @@
 // a cap, lock), placement (own team on rejoin -> the plan -> the smallest team, empty teams first), banking (a move
 // mid-question counts from the next question; average vs total; a phone that drops mid-question), bonus points, empty
 // teams unranked, the messages, and a class's saved teams (active students only, deleted with the class membership).
-import { reset, q, S, auth, school, teacher, cls, mia, leo } from './_live.js';
+import { reset, q, S, auth, school, teacher, cls, mia, leo, qa } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const T = await import('../../server/services/classlive-teams.js');
@@ -223,66 +223,66 @@ test('usePlan: everyone re-placed by the plan, others to the smallest team, not 
   assert.equal(T.uneven(s), null);
 });
 
-test('the end of a class run merges into the saved teams: a small-group run never wipes the rest of the class', () => {
-  T.saveClassPlan(cls.id, { n: 2, presets: [0, 1], scoring: 'avg' }, new Map([[mia.id, 1], [leo.id, 2]]), teacher.id);
+test('the end of a class run merges into the saved teams: a small-group run never wipes the rest of the class', async () => {
+  await T.saveClassPlan(cls.id, { n: 2, presets: [0, 1], scoring: 'avg' }, new Map([[mia.id, 1], [leo.id, 2]]), teacher.id);
   // a 1-student run (same team count): mia ends on team 2, leo keeps his saved team
   let s = fake(0, { audience: 'class', classId: cls.id }); T.setup(s, 2, rnd);
   T.assign(s, add(s, 1, mia.id), 2);
-  assert.ok(T.saveClassTeams(s));
-  let saved = T.loadClassTeams(cls.id);
+  assert.ok(await T.saveClassTeams(s));
+  let saved = await T.loadClassTeams(cls.id);
   assert.equal(saved.plan.get(mia.id), 2); assert.equal(saved.plan.get(leo.id), 2, 'leo did not play: his saved team stays');
   // a smaller run with a different team count leaves the saved teams alone
   s = fake(0, { audience: 'class', classId: cls.id }); T.setup(s, 4, rnd);
   T.assign(s, add(s, 1, mia.id), 4);
-  assert.equal(T.saveClassTeams(s), false);
-  saved = T.loadClassTeams(cls.id);
+  assert.equal(await T.saveClassTeams(s), false);
+  saved = await T.loadClassTeams(cls.id);
   assert.equal(saved.cfg.n, 2); assert.equal(saved.plan.size, 2);
   // a run with as many students and a new team count replaces them
   s = fake(0, { audience: 'class', classId: cls.id }); T.setup(s, 3, rnd);
   T.assign(s, add(s, 1, mia.id), 3); T.assign(s, add(s, 2, leo.id), 1);
-  assert.ok(T.saveClassTeams(s));
-  saved = T.loadClassTeams(cls.id);
+  assert.ok(await T.saveClassTeams(s));
+  saved = await T.loadClassTeams(cls.id);
   assert.equal(saved.cfg.n, 3); assert.deepEqual([saved.plan.get(mia.id), saved.plan.get(leo.id)], [3, 1]);
-  T.forgetClassTeams(cls.id);
+  await T.forgetClassTeams(cls.id);
 });
 
-test('merging a school account into the student\'s own account moves its saved team, support and live scores; nothing stays on the switched-off account', () => {
-  const tmp = S.createSchoolAccount(teacher, school.id, { rosterName: 'Tmp Pupil' }).user; S.addToClass(teacher, cls.id, tmp.id);
-  const own = auth.createUser({ username: `OwnPupil${Date.now() % 1e6}`, password: 'secret123' });
-  T.saveClassPlan(cls.id, { n: 2, presets: [0, 1] }, new Map([[tmp.id, 2]]), teacher.id);
-  R.saveSupport(cls.id, tmp.id, { time: 200, read: true }, teacher.id);
-  q.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, started_at, ended_at) VALUES ('mrg-run', ?, ?, 'class', 'battle', 1, 2)", teacher.id, cls.id);
-  q.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('mrg-run', ?, 500)", tmp.id);
-  const r = S.mergeSchoolAccount(teacher, school.id, tmp.id, own.id);
+test('merging a school account into the student\'s own account moves its saved team, support and live scores; nothing stays on the switched-off account', async () => {
+  const tmp = (await S.createSchoolAccount(teacher, school.id, { rosterName: 'Tmp Pupil' })).user; await S.addToClass(teacher, cls.id, tmp.id);
+  const own = await auth.createUser({ username: `OwnPupil${Date.now() % 1e6}`, password: 'secret123' });
+  await T.saveClassPlan(cls.id, { n: 2, presets: [0, 1] }, new Map([[tmp.id, 2]]), teacher.id);
+  await R.saveSupport(cls.id, tmp.id, { time: 200, read: true }, teacher.id);
+  await qa.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, started_at, ended_at) VALUES ('mrg-run', ?, ?, 'class', 'battle', 1, 2)", teacher.id, cls.id);
+  await qa.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('mrg-run', ?, 500)", tmp.id);
+  const r = await S.mergeSchoolAccount(teacher, school.id, tmp.id, own.id);
   assert.ok(r.ok, JSON.stringify(r));
-  for (const t of ['live_class_teams', 'live_support', 'live_run_scores']) assert.equal(q.get(`SELECT COUNT(*) n FROM ${t} WHERE user_id=?`, tmp.id).n, 0, `${t}: nothing left on the merged account`);
-  assert.equal(T.loadClassTeams(cls.id).plan.get(own.id), 2);
-  assert.equal(R.supportRow(cls.id, own.id).extra_time, 200);
-  assert.equal(q.get("SELECT score FROM live_run_scores WHERE run_id='mrg-run' AND user_id=?", own.id).score, 500);
+  for (const t of ['live_class_teams', 'live_support', 'live_run_scores']) assert.equal((await qa.get(`SELECT COUNT(*) n FROM ${t} WHERE user_id=?`, tmp.id)).n, 0, `${t}: nothing left on the merged account`);
+  assert.equal((await T.loadClassTeams(cls.id)).plan.get(own.id), 2);
+  assert.equal((await R.supportRow(cls.id, own.id)).extra_time, 200);
+  assert.equal((await qa.get("SELECT score FROM live_run_scores WHERE run_id='mrg-run' AND user_id=?", own.id)).score, 500);
   // and leaving the class still deletes them
-  S.removeFromClass(teacher, cls.id, own.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM live_support WHERE user_id=?', own.id).n, 0);
-  T.forgetClassTeams(cls.id);
+  await S.removeFromClass(teacher, cls.id, own.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_support WHERE user_id=?', own.id)).n, 0);
+  await T.forgetClassTeams(cls.id);
 });
 
-test('saved class teams: active students only; replaced on save; gone with the membership or on demand', () => {
-  T.saveClassPlan(cls.id, { n: 2, presets: [3, 3, 1], scoring: 'avg' }, new Map([[mia.id, 1], [leo.id, 2], [teacher.id, 1], ['nobody', 2]]), teacher.id);
-  let saved = T.loadClassTeams(cls.id);
+test('saved class teams: active students only; replaced on save; gone with the membership or on demand', async () => {
+  await T.saveClassPlan(cls.id, { n: 2, presets: [3, 3, 1], scoring: 'avg' }, new Map([[mia.id, 1], [leo.id, 2], [teacher.id, 1], ['nobody', 2]]), teacher.id);
+  let saved = await T.loadClassTeams(cls.id);
   assert.deepEqual(saved.cfg, { n: 2, presets: [3, 1], scoring: 'avg' });
   assert.deepEqual([...saved.plan].sort(), [[leo.id, 2], [mia.id, 1]].sort(), 'students of the class only');
   // A class run with teams on saves its final teams.
   const s = fake(0, { audience: 'class', classId: cls.id }); T.setup(s, 2, rnd);
   const m = add(s, 1, mia.id), l = add(s, 2, leo.id);
   T.assign(s, m, 2); T.assign(s, l, 2);
-  assert.ok(T.saveClassTeams(s));
-  saved = T.loadClassTeams(cls.id);
+  assert.ok(await T.saveClassTeams(s));
+  saved = await T.loadClassTeams(cls.id);
   assert.equal(saved.plan.get(mia.id), 2);
   // Leaving the class deletes that student's saved team (the schools.js hook), and support rows too.
-  R.saveSupport(cls.id, leo.id, { time: 150 }, teacher.id);
-  S.removeFromClass(teacher, cls.id, leo.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM live_class_teams WHERE user_id=?', leo.id).n, 0);
-  assert.equal(q.get('SELECT COUNT(*) n FROM live_support WHERE user_id=?', leo.id).n, 0);
-  S.addToClass(teacher, cls.id, leo.id);
-  T.forgetClassTeams(cls.id);
-  assert.equal(T.loadClassTeams(cls.id), null);
+  await R.saveSupport(cls.id, leo.id, { time: 150 }, teacher.id);
+  await S.removeFromClass(teacher, cls.id, leo.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_class_teams WHERE user_id=?', leo.id)).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_support WHERE user_id=?', leo.id)).n, 0);
+  await S.addToClass(teacher, cls.id, leo.id);
+  await T.forgetClassTeams(cls.id);
+  assert.equal(await T.loadClassTeams(cls.id), null);
 });

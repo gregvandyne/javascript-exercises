@@ -30,6 +30,8 @@ import { readyVideos } from '../views/see-it.js';
 import { mayOpenGrammarLab } from '../services/grammar-lab-access.js';
 import * as GLAB from '../services/grammar-lab.js';
 
+import { filterAsync } from '../db/each.js';
+
 export const router = Router();
 export const PATH = '/compare';
 /** The page's script: the rows that open (public/js/compare-rows.js). */
@@ -129,7 +131,7 @@ export const CELLS = {
 
 /** The one condition for every NoRedInk and Grammar Lab mention on /compare and "/" (routes/landing.js): Grammar Lab is
  *  open to every visitor (GRAMMAR_LAB on with '*' on GRAMMAR_LAB_USERS), i.e. a visitor with no session may open it. */
-export const grammarCompareOn = () => mayOpenGrammarLab(null);
+export const grammarCompareOn = async () => await mayOpenGrammarLab(null);
 
 /** The product the grammar section sets beside Grammar Lab, with its own public website. Never translated. */
 export const GRAMMAR_RIVAL = { id: 'noredink', name: 'NoRedInk', site: 'https://www.noredink.com/' };
@@ -183,7 +185,7 @@ export function footnotes(cells = CELLS, rows = ROWS, comps = COMPETITORS) {
 /** "Kahoot!, Classroomscreen and Brainingcamp" in the page's language. */
 // English as the owner wrote the notice ("A, B and C"); other languages join the names their own way.
 // With the grammar section on, NoRedInk joins the notice.
-const namesList = req => { const names = [...COMPETITORS, ...(grammarCompareOn() ? [GRAMMAR_RIVAL] : [])].map(c => c.name); if (/^en/.test(req.locale || DEFAULT_LOCALE)) return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`; try { return new Intl.ListFormat(req.t.intl || req.locale || 'en', { type: 'conjunction' }).format(names); } catch { return names.join(', '); } };
+const namesList = async req => { const names = [...COMPETITORS, ...((await grammarCompareOn()) ? [GRAMMAR_RIVAL] : [])].map(c => c.name); if (/^en/.test(req.locale || DEFAULT_LOCALE)) return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`; try { return new Intl.ListFormat(req.t.intl || req.locale || 'en', { type: 'conjunction' }).format(names); } catch { return names.join(', '); } };
 
 /** A list in the page's language ("K-2, 3-5 and 6-8"). */
 const listOf = (req, items) => { if (/^en/.test(req.locale || DEFAULT_LOCALE)) return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`; try { return new Intl.ListFormat(req.t.intl || req.locale || 'en', { type: 'conjunction' }).format(items); } catch { return items.join(', '); } };
@@ -247,13 +249,16 @@ const CSS = raw(`<style>
 .cmp-try{margin-top:12px}
 </style>`);
 
-router.get(PATH, (req, res) => {
+router.get(PATH, async (req, res) => {
   const t = req.t;
   const gate = 'compare.gate.plan';
   const plans = familiesOn(req);
   const vars = { count: availableLocales().length, plans: '/plans' };
   // Grammar Lab's row only while it is open to every visitor (grammarCompareOn), as its own section below.
-  const rows = ROWS.filter(r => (r.id !== 'videos' || readyVideos().length) && (r.id !== 'grammar' || grammarCompareOn()));
+  const rows = await filterAsync(
+    ROWS,
+    async r => (r.id !== 'videos' || readyVideos().length) && (r.id !== 'grammar' || (await grammarCompareOn()))
+  );
   const notes = footnotes(CELLS, rows);
   const dayOf = d => fmt(req.locale || DEFAULT_LOCALE).day(Date.parse(`${d}T00:00:00Z`), { year: 'numeric', month: 'long', day: 'numeric' });
   const need = r => t(`compare.rows.${r.id}.need`);
@@ -290,10 +295,10 @@ router.get(PATH, (req, res) => {
       </tr>${detail(r)}`)}</tbody>
     </table></div>
     ${el(t, 'p', 'compare.table.legend', {}, ' class="cmp-legend"')}
-    <p class="cmp-line" id="notice"${fb(t, 'compare.line')}>${tHtml(t, 'compare.line', { date: html`<time datetime="${COMPARE_CHECKED}">${dayOf(COMPARE_CHECKED)}</time>`, names: namesList(req), href: `mailto:${contactEmail()}` })}</p>`;
+    <p class="cmp-line" id="notice"${fb(t, 'compare.line')}>${tHtml(t, 'compare.line', { date: html`<time datetime="${COMPARE_CHECKED}">${dayOf(COMPARE_CHECKED)}</time>`, names: await namesList(req), href: `mailto:${contactEmail()}` })}</p>`;
   // The grammar section (only while Grammar Lab is open to every visitor): Grammar Lab beside NoRedInk, the same marks,
   // the same rows that open, each NoRedInk cell with its quote, day and link.
-  const glOn = grammarCompareOn();
+  const glOn = await grammarCompareOn();
   const glFacts = glOn ? grammarFacts() : null;
   const glVars = glOn ? { ...glFacts, bands: listOf(req, glFacts.bands) } : {};
   const glNotes = glOn ? footnotes(GRAMMAR_CELLS, GRAMMAR_ROWS, [GRAMMAR_RIVAL]) : { list: [] };
@@ -361,7 +366,7 @@ router.get(PATH, (req, res) => {
       <li><a class="chip" href="${lp(req, '/compliance')}">${ico('🔒', { size: 18 })}${t('compliance.name')}</a></li>
     </ul>
   </div>`;
-  page(req, res, {
+  await page(req, res, {
     title: t('compare.title'), description: t('compare.description'), body, bodyClass: 'lp-page', scripts: [SCRIPT],
     seo: {
       index: true, path: PATH, langs: seo.langsWithKey('compare.h1'), image: '/og/teachers.jpg', imageAlt: t('compare.h1'),

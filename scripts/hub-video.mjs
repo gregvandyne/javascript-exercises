@@ -252,7 +252,7 @@ const STUDENTS = [['CosmicPanda', '🐼'], ['SwiftOtter', '🦦'], ['BrightFox',
 async function seed(R) {
   const { config } = await import(R + 'server/config.js');
   config.anthropicKey = '';
-  const { q } = await import(R + 'server/db.js');
+  const { q, qa } = await import(R + 'server/db.js');
   const { createUser, getUser } = await import(R + 'server/auth.js');
   const S = await import(R + 'server/services/schools.js');
   const G = await import(R + 'server/services/games.js');
@@ -260,36 +260,36 @@ async function seed(R) {
   const TOOLS = await import(R + 'tests/unit/_tools-plan.js');
   const { importGame } = await import(R + 'scripts/import-game.js');
   const { seedOfficial } = await import(R + 'scripts/seed.js');
-  const official = seedOfficial();
+  const official = await seedOfficial();
   for (const s of ['crossword', 'word-hunt', 'sudoku', 'typing-zoo', 'mistake-hunt', 'atlas-quest', 'brain-board'])
-    if (!G.getGameBySlug(s) && fs.existsSync(`${R}seed-games/${s}.html`)) importGame(`${R}seed-games/${s}.html`, `${R}seed-games/${s}.json`, official.id);
+    if (!(await G.getGameBySlug(s)) && fs.existsSync(`${R}seed-games/${s}.html`)) await importGame(`${R}seed-games/${s}.html`, `${R}seed-games/${s}.json`, official.id);
   // The Hub: HOMEROOM on, this teacher in HOMEROOM_USERS and on the Teacher plan (as tests/unit/homeroom*.test.js do).
   TOOLS.plansOn();
-  const boss = createUser({ username: 'HubVideoBoss', password: 'hub-video-secret-1', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Juniper Hill Demo School' }).school;
-  const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Okafor', role: 'teacher' }).user.id);
-  q.run("UPDATE users SET display_name='Ms. Okafor', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
-  TOOLS.givePlan(T.id);
+  const boss = await createUser({ username: 'HubVideoBoss', password: 'hub-video-secret-1', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Juniper Hill Demo School' })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Okafor', role: 'teacher' })).user.id);
+  await qa.run("UPDATE users SET display_name='Ms. Okafor', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
+  await TOOLS.givePlan(T.id);
   Object.assign(config, { homeroom: true, homeroomOnboarding: false, liveClassroom: true, manipulatives: true });
   config.homeroomUsers = [T.username.toLowerCase()];
   config.manipulativesUsers = [...(config.manipulativesUsers || []), T.username.toLowerCase()];
-  const cls = S.createClass(boss, school.id, { name: 'Room 7 · Grade 4', grade: '4', teacherId: T.id }).class;
+  const cls = (await S.createClass(boss, school.id, { name: 'Room 7 · Grade 4', grade: '4', teacherId: T.id })).class;
   // Oomba names only, as the roster name too: nothing on screen is anyone's real name.
-  const kids = STUDENTS.map(([n, a], i) => {
-    const u = getUser(S.createSchoolAccount(boss, school.id, { rosterName: n, grade: '4' }).user.id);
-    S.addToClass(boss, cls.id, u.id);
-    q.run('UPDATE users SET display_name=?, avatar=?, color=? WHERE id=?', n, a, ['#2f6bff', '#16a34a', '#f59e0b', '#8b5cf6', '#ec4899', '#0ea5e9', '#ef4444', '#14b8a6'][i], u.id);
+  const kids = await Promise.all(STUDENTS.map(async ([n, a], i) => {
+    const u = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: n, grade: '4' })).user.id);
+    await S.addToClass(boss, cls.id, u.id);
+    await qa.run('UPDATE users SET display_name=?, avatar=?, color=? WHERE id=?', n, a, ['#2f6bff', '#16a34a', '#f59e0b', '#8b5cf6', '#ec4899', '#0ea5e9', '#ef4444', '#14b8a6'][i], u.id);
     return getUser(u.id);
-  });
-  H.saveSeats(T, cls, { preset: 'pods', seats: {} });
+  }));
+  await H.saveSeats(T, cls, { preset: 'pods', seats: {} });
   // every student is Here in the room today (taken by the teacher), so the board may show their screens (since #735 a
   // screen is watched only in the room or when the student allows it: services/homeroom-watch.js seeOf)
-  { const AT = await import(R + 'server/services/homeroom-attendance.js'); for (const k of kids) AT.mark(T, cls, k.id, 'present'); }
-  const groups = H.roomOf(cls.id).groups;
-  H.saveGroups(T, cls, { groups, members: Object.fromEntries(kids.map((k, i) => [k.id, groups[i % 2].id])) });
-  H.saveArea(T, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up: what is 3/4 of 12?', x: 0.06, y: 0.42, by: 't' }, { id: 'n2', text: 'Today: fractions on a number line', x: 0.3, y: 0.42, by: 't' }], texts: [], strokes: [] }, shapes: [] });
-  const gid = s => G.getGameBySlug(s).id;
-  return { config, q, T, cls, kids, groups, gid };
+  { const AT = await import(R + 'server/services/homeroom-attendance.js'); for (const k of kids) await AT.mark(T, cls, k.id, 'present'); }
+  const groups = (await H.roomOf(cls.id)).groups;
+  await H.saveGroups(T, cls, { groups, members: Object.fromEntries(kids.map((k, i) => [k.id, groups[i % 2].id])) });
+  await H.saveArea(T, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up: what is 3/4 of 12?', x: 0.06, y: 0.42, by: 't' }, { id: 'n2', text: 'Today: fractions on a number line', x: 0.3, y: 0.42, by: 't' }], texts: [], strokes: [] }, shapes: [] });
+  const gid = async s => (await G.getGameBySlug(s)).id;
+  return { config, qa, T, cls, kids, groups, gid };
 }
 
 // ---------------------------------------------------------------- the run
@@ -307,7 +307,7 @@ async function main() {
   const server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r));
   attachUpgrades(server, [classLive.route, manipSocket.route]);
   const BASE = `http://127.0.0.1:${server.address().port}`;
-  const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c.split('='); };
+  const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c.split('='); };
 
   const { chromium } = await import('playwright');
   const { launchOptions } = await import(R + 'scripts/chromium.js');
@@ -315,7 +315,7 @@ async function main() {
   const errors = [];
   const open = async (who, url, { w = VW, h = VH, touch = false, overlay = false, label = '' } = {}) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch && w < 600, locale: 'en-US', colorScheme: 'light', timezoneId: 'America/New_York' });
-    const [n, v] = cookieOf(who.id);
+    const [n, v] = await cookieOf(who.id);
     await ctx.addCookies([{ name: n, value: v, url: BASE }, { name: 'theme', value: 'light', url: BASE }]);
     if (overlay) await ctx.addInitScript(overlayInit, [OVERLAY_CSS, POINTER_SVG]);
     const page = await ctx.newPage(); page.setDefaultTimeout(20000);
@@ -354,7 +354,7 @@ iframe{width:390px;height:668px;border:0;display:block}
 
 async function film({ open, ctxs, errors, W0, BASE }) {
   const R = ROOT + '/';
-  const { config, q, T, cls, kids, groups, gid } = W0;
+  const { config, T, cls, kids, groups, gid, qa } = W0;
   const HP = await import(R + 'server/services/homeroom-plan.js');
   const HV = await import(R + 'server/services/homeroom-live.js');
   const HO = await import(R + 'server/services/homeroom-handouts.js');
@@ -364,20 +364,20 @@ async function film({ open, ctxs, errors, W0, BASE }) {
   if (PEEK) fs.mkdirSync(PEEK, { recursive: true });
 
   // Today's plan, ready to start (what Use this plan on an Oomba card does: services/homeroom-plan.js usePlan).
-  const today = HP.cleanPlan(T, cls, { name: 'Fractions day', topic: 'fractions', parts: [
+  const today = (await HP.cleanPlan(T, cls, { name: 'Fractions day', topic: 'fractions', parts: [
     { kind: 'slides', minutes: 8, title: 'Fractions on a number line' },
     { kind: 'work', minutes: 20, title: 'Practice in pairs' },
     { kind: 'break', minutes: 3, title: 'Stretch and wiggle' },
-    { kind: 'exit', minutes: 5, title: 'One thing I learned' }] }).plan;
-  const used = HP.usePlan(T, cls, today);
+    { kind: 'exit', minutes: 5, title: 'One thing I learned' }] })).plan;
+  const used = await HP.usePlan(T, cls, today);
   if (!used.ok) throw new Error(`the day plan: ${used.code}`);
 
   // A stand-in for the AI behind Ask Oomba: the real tools, called with fixed inputs (no key, no AI).
   const tomorrow = { name: 'Fractions, day 2', topic: 'fractions', parts: [
     { kind: 'slides', minutes: 6, title: 'Compare fractions' },
-    { kind: 'work', minutes: 20, title: 'Practice', groups: [{ group: 'Stretch', gameId: gid('sudoku') }, { group: 'On track', gameId: gid('mistake-hunt') }], instructions: 'Two rounds, then check with a partner.' },
+    { kind: 'work', minutes: 20, title: 'Practice', groups: [{ group: 'Stretch', gameId: (await gid('sudoku')) }, { group: 'On track', gameId: (await gid('mistake-hunt')) }], instructions: 'Two rounds, then check with a partner.' },
     { kind: 'break', minutes: 3, title: 'Brain break' },
-    { kind: 'exit', minutes: 5, title: 'Exit check', pick: { gameId: gid('word-hunt') } }] };
+    { kind: 'exit', minutes: 5, title: 'Exit check', pick: { gameId: (await gid('word-hunt')) } }] };
   const lastWords = p => { for (let i = p.messages.length - 1; i >= 0; i--) { const m = p.messages[i]; if (m.role !== 'user') continue; if (typeof m.content === 'string') return m.content; const t = m.content.find(c => c.type === 'text'); if (t) return t.text; } return ''; };
   CO.hooks.create = async p => {
     const last = p.messages.at(-1), after = Array.isArray(last.content) && last.content.some(c => c.type === 'tool_result');
@@ -451,7 +451,7 @@ async function film({ open, ctxs, errors, W0, BASE }) {
 
   // 2. handing out
   S.say('Tap a lesson, then a desk.');
-  const lab = `#hr-panel [data-hritem="${gid('sudoku')}"]:visible`;
+  const lab = `#hr-panel [data-hritem="${(await gid('sudoku'))}"]:visible`;
   await S.type('#hr-cq', 'sudoku', seen(lab));
   await S.click(lab, seen('#hr-givebar:not([hidden])'));
   await S.click(desk$(0), seen('.hr-giveform'), { dx: 0.5, dy: 0.45 });
@@ -459,14 +459,14 @@ async function film({ open, ctxs, errors, W0, BASE }) {
   await S.click('.hr-giveok', both(none('.hr-giveform'), seen(`${desk$(0)} .hr-card`)));
   await S.wait(900); await S.peek('tap');
   S.say('Or drag an activity onto a desk.');
-  const cross = `#hr-panel [data-hritem="${gid('crossword')}"]:visible`;
+  const cross = `#hr-panel [data-hritem="${(await gid('crossword'))}"]:visible`;
   await page.fill('#hr-cq', '');
   await S.type('#hr-cq', 'crossword', seen(cross));
   await S.drag(cross, desk$(1), seen('.hr-giveform'));
   await S.click('.hr-giveok', both(none('.hr-giveform'), seen(`${desk$(1)} .hr-card`)));
   await S.wait(700); await S.peek('drag');
   S.say('Or hand it to the whole class at once.');
-  const hunt = `#hr-panel [data-hritem="${gid('word-hunt')}"]:visible`;
+  const hunt = `#hr-panel [data-hritem="${(await gid('word-hunt'))}"]:visible`;
   await page.fill('#hr-cq', '');
   await S.type('#hr-cq', 'word hunt', seen(hunt));
   await S.click(hunt, seen('#hr-givebar:not([hidden])'));

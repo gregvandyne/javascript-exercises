@@ -61,7 +61,7 @@ export function schoolWelcomeEmail(t, { name, school, username, setUrl = null, s
 /** Sends it to the school admin's account at the request's address (kept for the account, so a lost password can be
  *  reset by email later). -> email.send's { status, reason? } */
 export async function sendSchoolWelcome(t, { user, email, ...vars }) {
-  E.rememberAddress(user.id, email, 'school-request');
+  await E.rememberAddress(user.id, email, 'school-request');
   const m = schoolWelcomeEmail(t, { username: user.username, ...vars });
   return E.send({ userId: user.id, template: 'school_welcome', category: 'transactional', subject: m.subject, html: m.html, text: m.text, idemKey: `schoolwelcome-${user.id}-${Date.now().toString(36)}` });
 }

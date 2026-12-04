@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const ML = await import('../../server/services/my-library.js');
 const { libraryWorld, cookieOf } = await import('../support/my-library-seed.js');
 
@@ -31,10 +31,10 @@ test.before(async () => {
 });
 test.after(async () => { if (browser) await browser.close(); if (server) server.close(); });
 
-const w = libraryWorld();
+const w = await libraryWorld();
 async function open({ width = 390, height = 844, scheme = 'light', lang = '' } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, colorScheme: scheme, locale: 'en-US' });
-  const c = cookieOf(w.ana.id), at = c.indexOf('=');
+  const c = await cookieOf(w.ana.id), at = c.indexOf('=');
   await ctx.addCookies([{ name: c.slice(0, at), value: c.slice(at + 1), url: base }]);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -98,8 +98,8 @@ test('phone: a board and a worksheet are under their own chips; the worksheet is
   assert.match(await toggle.textContent(), /\+\s*Assign/);
   await toggle.click();
   await page.waitForSelector('.lib .ml-row[data-kind="worksheet"] .ml-toggle.is-on');
-  assert.ok(ML.assignedIn(w.cls.id).has(`worksheet:${w.made.worksheet}`), 'assigned on the server');
-  assert.equal(q.get("SELECT COUNT(*) n FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL AND l.kind='figures'", w.cls.id).n, 1, 'once');
+  assert.ok((await ML.assignedIn(w.cls.id)).has(`worksheet:${w.made.worksheet}`), 'assigned on the server');
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL AND l.kind='figures'", w.cls.id)).n, 1, 'once');
   await page.waitForSelector('.lib-segs .lib-seg:has-text("Assigned") .lib-segn:text-is("2")');
   await shot(page, 'phone-worksheet-assigned');
   // The ⋯ menu: Open, Delete (Figures has no Duplicate), Save to collection when there is one.
@@ -116,7 +116,7 @@ test('phone: a board and a worksheet are under their own chips; the worksheet is
   await page.waitForSelector('dialog.ob-dialog[open]');
   await page.click('dialog.ob-dialog[open] [data-ob="ok"]');
   await page.waitForSelector('.lib .ml-row[data-kind="worksheet"] .ml-toggle:not(.is-on)');
-  assert.ok(!ML.assignedIn(w.cls.id).has(`worksheet:${w.made.worksheet}`));
+  assert.ok(!(await ML.assignedIn(w.cls.id)).has(`worksheet:${w.made.worksheet}`));
   assert.deepEqual(errors, []);
   await ctx.close();
 });

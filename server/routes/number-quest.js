@@ -10,7 +10,7 @@ import { createGuest, startSession, isGrownup } from '../auth.js';
 import { rateLimit, allow, ipOf, GUESTS_PER_IP_HOUR } from '../services/ratelimit.js';
 import { isStaff } from '../services/schools.js';
 import * as F from '../services/family.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import * as P from '../services/number-quest-placement.js';
 import * as NQ from '../services/number-quest-progress.js';
 import * as NQT from '../services/number-quest-tiers.js';
@@ -30,97 +30,97 @@ export const router = Router();
 const form = express.urlencoded({ extended: false, limit: '8kb', parameterLimit: 20 });
 
 /** Like the course pages: a visitor without a session becomes a guest so their placement saves. */
-function ensureUser(req, res) {
+async function ensureUser(req, res) {
   if (req.user) return req.user;
   if (seo.isBot(req.headers['user-agent']) || !allow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3)) return null;
-  const guest = createGuest(); req.sessionId = startSession(res, guest.id, req.headers['user-agent']); req.user = guest;
+  const guest = await createGuest(); req.sessionId = await startSession(res, guest.id, req.headers['user-agent']); req.user = guest;
   return guest;
 }
-const userOf = id => q.get('SELECT id, username, display_name FROM users WHERE id=?', String(id || '')) || null;
+const userOf = async id => (await qa.get('SELECT id, username, display_name FROM users WHERE id=?', String(id || ''))) || null;
 
 /** May this actor read and manage this student's placement? A platform admin; school staff who share a
  *  school with the student; or a grown-up whose family has the child linked. */
-export function canManagePlacement(actor, studentId) {
+export async function canManagePlacement(actor, studentId) {
   if (!actor || !studentId) return false;
   if (actor.role === 'admin') return true;
-  if (isStaff(actor) && q.get(`SELECT 1 FROM school_members a JOIN school_members b ON a.school_id=b.school_id
-      WHERE a.user_id=? AND b.user_id=? AND a.status='active' AND b.status='active' AND a.role!='student'`, actor.id, studentId)) return true;
+  if ((await isStaff(actor)) && (await qa.get(`SELECT 1 FROM school_members a JOIN school_members b ON a.school_id=b.school_id
+      WHERE a.user_id=? AND b.user_id=? AND a.status='active' AND b.status='active' AND a.role!='student'`, actor.id, studentId))) return true;
   if (isGrownup(actor)) {
-    const fam = F.familyOfOwner(actor.id);
-    if (fam && F.childrenOf(fam.id).some(c => c.child_id === studentId && c.status === 'linked')) return true;
+    const fam = await F.familyOfOwner(actor.id);
+    if (fam && (await F.childrenOf(fam.id)).some(c => c.child_id === studentId && c.status === 'linked')) return true;
   }
   return false;
 }
 /** The student a note/override request is about: ?child= (or body child) for a manager, else the caller. */
-function targetOf(req) {
+async function targetOf(req) {
   const want = String((req.query && req.query.child) || (req.body && req.body.child) || '');
   if (!want || want === (req.user && req.user.id)) return { student: req.user, self: true };
-  const student = userOf(want);
-  return student && canManagePlacement(req.user, student.id) ? { student, self: false } : { student: null, self: false };
+  const student = await userOf(want);
+  return student && (await canManagePlacement(req.user, student.id)) ? { student, self: false } : { student: null, self: false };
 }
 
 // ------------------------------------------------------------------------------------------------- the game
-router.get('/number-quest/sorting-game', (req, res) => {
-  if (isGrownup(req.user)) return notFound(req, res);
-  if (req.headers['sec-fetch-mode'] === 'navigate') ensureUser(req, res);
-  const placement = P.getPlacement(req.user);
-  page(req, res, { title: "Tally's Sorting Game · Number Quest", active: 'learn', head: CSS,
-    body: sortingGamePage({ placement, ttsLangs: tts.onLocales() }), scripts: ['/js/number-quest-placement.js'] });
+router.get('/number-quest/sorting-game', async (req, res) => {
+  if (isGrownup(req.user)) return await notFound(req, res);
+  if (req.headers['sec-fetch-mode'] === 'navigate') await ensureUser(req, res);
+  const placement = await P.getPlacement(req.user);
+  await page(req, res, { title: "Tally's Sorting Game · Number Quest", active: 'learn', head: CSS,
+    body: sortingGamePage({ placement, ttsLangs: await tts.onLocales() }), scripts: ['/js/number-quest-placement.js'] });
 });
 
 const api = [rateLimit('nq-placement', 120, 60e3)];
-const needUser = (req, res) => {
-  const u = req.user || ensureUser(req, res);
+const needUser = async (req, res) => {
+  const u = req.user || (await ensureUser(req, res));
   if (!u || isGrownup(u)) { res.status(401).json({ error: req.t('errors.api.signInFirst') }); return null; }
   return u;
 };
 
-router.post('/api/number-quest/placement/start', ...api, (req, res) => {
-  const u = needUser(req, res); if (!u) return;
-  const out = P.startRun(u, { grade: (req.body || {}).grade, kind: 'placement' });
+router.post('/api/number-quest/placement/start', ...api, async (req, res) => {
+  const u = await needUser(req, res); if (!u) return;
+  const out = await P.startRun(u, { grade: (req.body || {}).grade, kind: 'placement' });
   if (!out) return res.status(400).json({ error: req.t('errors.api.badRequest') });
   if (out.disabled) return res.status(409).json({ error: 'disabled', placement: out.placement });
   res.json({ runId: out.runId, current: out.current });
 });
-router.post('/api/number-quest/placement/begin', ...api, form, (req, res) => {
-  const u = needUser(req, res); if (!u) return;
-  const p = P.placeAtBeginning(u, (req.body || {}).grade);
+router.post('/api/number-quest/placement/begin', ...api, form, async (req, res) => {
+  const u = await needUser(req, res); if (!u) return;
+  const p = await P.placeAtBeginning(u, (req.body || {}).grade);
   res.json({ placement: p, workshop: P.nodeInfo(p.startNode).workshop });
 });
-router.post('/api/number-quest/placement/answer', ...api, (req, res) => {
-  const u = needUser(req, res); if (!u) return;
-  const out = P.answerRun(u, String((req.body || {}).runId || ''), (req.body || {}).answer || {});
+router.post('/api/number-quest/placement/answer', ...api, async (req, res) => {
+  const u = await needUser(req, res); if (!u) return;
+  const out = await P.answerRun(u, String((req.body || {}).runId || ''), (req.body || {}).answer || {});
   if (!out) return res.status(400).json({ error: req.t('errors.api.badRequest') });
   res.json(out);
 });
-router.post('/api/number-quest/placement/finish', ...api, (req, res) => {
-  const u = needUser(req, res); if (!u) return;
-  const out = P.finishEarly(u, String((req.body || {}).runId || ''));
+router.post('/api/number-quest/placement/finish', ...api, async (req, res) => {
+  const u = await needUser(req, res); if (!u) return;
+  const out = await P.finishEarly(u, String((req.body || {}).runId || ''));
   if (!out) return res.status(400).json({ error: req.t('errors.api.badRequest') });
   res.json(out);
 });
-router.post('/api/number-quest/placement/confirm-retake', ...api, (req, res) => {
-  const u = needUser(req, res); if (!u) return;
-  const p = P.confirmRetake(u, String((req.body || {}).runId || ''));
+router.post('/api/number-quest/placement/confirm-retake', ...api, async (req, res) => {
+  const u = await needUser(req, res); if (!u) return;
+  const p = await P.confirmRetake(u, String((req.body || {}).runId || ''));
   if (!p) return res.status(400).json({ error: req.t('errors.api.badRequest') });
   res.json({ placement: p });
 });
-router.get('/api/number-quest/placement', ...api, (req, res) => {
-  const u = needUser(req, res); if (!u) return;
-  const p = P.getPlacement(u);
-  res.json({ placement: p, testedOut: P.testedOutUnits(u), testedOutByTier: Object.fromEntries(NQT.visibleTiers(u).map(k => [k, P.testedOutUnits(u, k)])), softLand: p && p.softLandNode ? { node: p.softLandNode, workshop: P.nodeInfo(p.softLandNode).workshop } : null });
+router.get('/api/number-quest/placement', ...api, async (req, res) => {
+  const u = await needUser(req, res); if (!u) return;
+  const p = await P.getPlacement(u);
+  res.json({ placement: p, testedOut: await P.testedOutUnits(u), testedOutByTier: Object.fromEntries(await Promise.all(NQT.visibleTiers(u).map(async k => [k, await P.testedOutUnits(u, k)]))), softLand: p && p.softLandNode ? { node: p.softLandNode, workshop: P.nodeInfo(p.softLandNode).workshop } : null });
 });
 /** A check result at the placed start (the soft-landing rule, §4.4); the course step API calls the same
  *  service function, this endpoint keeps the rule usable and testable on its own. */
-router.post('/api/number-quest/placement/check-result', ...api, (req, res) => {
-  const u = needUser(req, res); if (!u) return;
-  const p = P.recordStartCheck(u, String((req.body || {}).step || ''), !!(req.body || {}).passed);
+router.post('/api/number-quest/placement/check-result', ...api, async (req, res) => {
+  const u = await needUser(req, res); if (!u) return;
+  const p = await P.recordStartCheck(u, String((req.body || {}).step || ''), !!(req.body || {}).passed);
   res.json({ placement: p, softLand: p && p.softLandNode ? { node: p.softLandNode, workshop: P.nodeInfo(p.softLandNode).workshop } : null });
 });
 
 // ------------------------------------------------------------------------------------------------- test-out (§4.6)
-router.post('/api/number-quest/testout/start', ...api, (req, res) => {
-  const u = needUser(req, res); if (!u) return;
+router.post('/api/number-quest/testout/start', ...api, async (req, res) => {
+  const u = await needUser(req, res); if (!u) return;
   const unit = Number((req.body || {}).unit);
   // The street the unit is on (Explorer unless the page names another): one this learner may see. The
   // Explorer street offers test-out for Units 1-4, as it always has; another street offers it for every
@@ -128,25 +128,25 @@ router.post('/api/number-quest/testout/start', ...api, (req, res) => {
   const tier = (req.body || {}).tier === undefined ? NQT.DEFAULT_TIER : String((req.body || {}).tier);
   const okUnit = tier === NQT.DEFAULT_TIER ? [1, 2, 3, 4].includes(unit) : NQT.visibleTo(u, tier) && Number.isInteger(unit) && !!P.entryProfile(tier, unit);
   if (!okUnit) return res.status(400).json({ error: req.t('errors.api.badRequest') });
-  const out = P.startRun(u, { kind: 'testout', unit, tier });
+  const out = await P.startRun(u, { kind: 'testout', unit, tier });
   if (!out || !out.current) return res.status(400).json({ error: req.t('errors.api.badRequest') });
   res.json({ runId: out.runId, current: out.current });
 });
-router.post('/api/number-quest/testout/answer', ...api, (req, res) => {
-  const u = needUser(req, res); if (!u) return;
-  const out = P.answerRun(u, String((req.body || {}).runId || ''), (req.body || {}).answer || {});
+router.post('/api/number-quest/testout/answer', ...api, async (req, res) => {
+  const u = await needUser(req, res); if (!u) return;
+  const out = await P.answerRun(u, String((req.body || {}).runId || ''), (req.body || {}).answer || {});
   if (!out) return res.status(400).json({ error: req.t('errors.api.badRequest') });
   res.json(out);
 });
 
 // ------------------------------------------------------------------------------------------------- the note + overrides
-router.get('/number-quest/starting-point', (req, res) => {
-  if (!req.user || req.user.is_guest) return notFound(req, res);
-  const { student, self } = targetOf(req);
-  if (!student || self) return notFound(req, res); // the note is a grown-up view, never the child's
-  const placement = P.getPlacement(student);
+router.get('/number-quest/starting-point', async (req, res) => {
+  if (!req.user || req.user.is_guest) return await notFound(req, res);
+  const { student, self } = await targetOf(req);
+  if (!student || self) return await notFound(req, res); // the note is a grown-up view, never the child's
+  const placement = await P.getPlacement(student);
   const note = placement && placement.rungs && Object.keys(placement.rungs).length ? rebuildNote(placement) : null;
-  page(req, res, { title: 'Starting Point note · Number Quest', active: 'learn', head: CSS,
+  await page(req, res, { title: 'Starting Point note · Number Quest', active: 'learn', head: CSS,
     body: startingPointPage({ child: student, placement, note, canManage: true }) });
 });
 /** The note's words are rebuilt from the stored rungs with the same plain-words builder the game used. */
@@ -168,10 +168,10 @@ function rebuildNote(placement) {
 /** The student's own daily-goal choice (1, 2 or 3 activities, progress service §6.1) from the path home's
  *  picker: a plain form post, answered with a redirect back to the street. Missing a goal stores and costs
  *  nothing — this only ever sets the target the student picked. */
-router.post('/api/number-quest/daily-goal', ...api, form, (req, res) => {
-  const u = req.user || ensureUser(req, res);
+router.post('/api/number-quest/daily-goal', ...api, form, async (req, res) => {
+  const u = req.user || (await ensureUser(req, res));
   const back = String((req.body && req.body.back) || '') === '/courses/number-quest' ? '/courses/number-quest' : '/courses/number-quest';
-  if (u && !isGrownup(u)) NQ.setDailyGoal(u, NQ.COURSE_SLUG, Number((req.body || {}).goal));
+  if (u && !isGrownup(u)) await NQ.setDailyGoal(u, NQ.COURSE_SLUG, Number((req.body || {}).goal));
   res.redirect(303, back);
 });
 
@@ -215,7 +215,7 @@ export function nqFacts(cat) {
   return { streets: (cat.tiers || []).length || 1, units: cat.units.filter(u => u.n >= 1).length, steps: cat.units.reduce((n, u) => n + (u.steps || []).length, 0),
     games: NQ_CREW.filter(c => slugs.has(c.slug)), grades: lo && hi ? `${lo}–${hi}` : '3–5', gradesPlain: lo && hi ? `${lo}-${hi}` : '3-5' };
 }
-router.get('/teachers/number-quest', (req, res) => {
+router.get('/teachers/number-quest', async (req, res) => {
   // The tiers this reader may see: the open ones (a tier that is not open shows to the platform admin only).
   const t = req.t, cat = C.numberQuestCatalogue(req.user);
   const facts = nqFacts(cat);
@@ -227,10 +227,13 @@ router.get('/teachers/number-quest', (req, res) => {
   if (req.query.print === '1') {
     const body = html`<div class="printdoc csq-print"><h1 lang="en" dir="ltr">${ico('🔢', { size: 36 })} Number Quest — ${t(`${K}.print.h`)}</h1>
       <p class="muted" lang="en" dir="ltr">${cat.program.standards}</p>${mapAndNotes(req, cat, el)}</div>`;
-    return page(req, res, { title: `${t(`${K}.title`, fv)} — ${t(`${K}.print.h`)}`, body, head: V.CSS, bare: true, bodyClass: 'printpage', scripts: ['/js/print.js'] });
+    return await page(req, res, { title: `${t(`${K}.title`, fv)} — ${t(`${K}.print.h`)}`, body, head: V.CSS, bare: true, bodyClass: 'printpage', scripts: ['/js/print.js'] });
   }
-  const staff = !!req.user && !req.user.is_guest && S.isSchoolStaff(req.user);
-  const crew = facts.games.map(c => ({ ...c, live: launchGame(c.slug) }));
+  const staff = !!req.user && !req.user.is_guest && (await S.isSchoolStaff(req.user));
+  const crew = await Promise.all(facts.games.map(async c => ({
+    ...c,
+    live: await launchGame(c.slug)
+  })));
   const unitItem = u => html`<li class="panel"><b lang="en" dir="ltr">${manyTiers ? `${NQT.tierName(tierOf(u))} · ` : ''}${u.n === 0 ? u.title : `${t('cs.unit.n', { n: u.n })} · ${u.title}`}</b>${u.stamp ? html` <span class="chip-s">${ico('🏅', { size: 18 })} ${t(`${K}.units.stamp`, { stamp: u.stamp })}</span>` : ''}
     <ol class="csq-lessons" lang="en" dir="ltr">${(u.steps || []).map(s => html`<li>${s.n} ${NQT.stepTitle(tierOf(u), s)}</li>`)}</ol></li>`;
   const faqPairs = [1, 2, 3, 4, 5].map(n => [`${K}.faq.q${n}`, `${K}.faq.a${n}`]).filter(([qk, ak]) => t.own(qk) && t.own(ak));
@@ -274,7 +277,7 @@ router.get('/teachers/number-quest', (req, res) => {
     teaches: [...new Set(cat.units.flatMap(u => (u.steps || []).map(s => NQT.stepTitle(tierOf(u), s))))], audience: { '@type': 'EducationalAudience', educationalRole: 'teacher' },
     educationalAlignment: codes.map(code => ({ '@type': 'AlignmentObject', alignmentType: 'teaches', educationalFramework: 'Common Core State Standards for Mathematics (CCSS-M, 2010)', targetName: code })),
   };
-  page(req, res, {
+  await page(req, res, {
     title: t(`${K}.title`, fv), description: t(`${K}.description`, fv), body, bodyClass: 'lp-page', head: V.CSS,
     seo: {
       index: true, path, langs: seo.langsWithKey(`${K}.h1`), image: '/og/teachers.jpg', imageAlt: t(`${K}.title`, fv),
@@ -286,14 +289,14 @@ router.get('/teachers/number-quest', (req, res) => {
   });
 });
 
-router.post('/api/number-quest/placement/override', ...api, (req, res) => {
+router.post('/api/number-quest/placement/override', ...api, async (req, res) => {
   if (!req.user || req.user.is_guest) return res.status(401).json({ error: req.t('errors.api.signInFirst') });
-  const { student, self } = targetOf(req);
+  const { student, self } = await targetOf(req);
   if (!student || self) return res.status(403).json({ error: req.t('errors.api.notFound') });
   const b = req.body || {};
-  let p = P.getPlacement(student);
-  if (typeof b.disabled === 'boolean') p = P.setPlacementDisabled(student, b.disabled);
-  if (typeof b.node === 'string') p = P.overrideStartNode(student, b.node) || p;
+  let p = await P.getPlacement(student);
+  if (typeof b.disabled === 'boolean') p = await P.setPlacementDisabled(student, b.disabled);
+  if (typeof b.node === 'string') p = (await P.overrideStartNode(student, b.node)) || p;
   if (!p) return res.status(400).json({ error: req.t('errors.api.badRequest') });
   res.json({ placement: p });
 });

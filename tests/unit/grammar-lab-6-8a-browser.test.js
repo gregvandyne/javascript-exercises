@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
 const { config } = await import('../../server/config.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -28,11 +28,11 @@ const SHOTS = process.env.GL_SHOTS || '';
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
-if (!q.get("SELECT 1 FROM games WHERE slug='mistake-hunt'")) {
-  const official = auth.getUserByName('OombaAcademy') || auth.createUser({ username: 'OombaAcademy', password: 'secret123' });
-  const g = games.createGame(official.id, { title: 'Mistake Hunt', source: 'seed', slug: 'mistake-hunt' });
-  const v = games.addVersion(g.id, fs.readFileSync(path.join(ROOT, 'seed-games/mistake-hunt.html'), 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+if (!(await qa.get("SELECT 1 FROM games WHERE slug='mistake-hunt'"))) {
+  const official = (await auth.getUserByName('OombaAcademy')) || (await auth.createUser({ username: 'OombaAcademy', password: 'secret123' }));
+  const g = await games.createGame(official.id, { title: 'Mistake Hunt', source: 'seed', slug: 'mistake-hunt' });
+  const v = await games.addVersion(g.id, fs.readFileSync(path.join(ROOT, 'seed-games/mistake-hunt.html'), 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
 }
 
 let browser = null, server = null, base = '', skip = !pw ? 'needs Playwright' : false;
@@ -47,9 +47,9 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
 
 let n = 0;
-const newKid = () => auth.createUser({ username: `gl68b${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = (u, id) => q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '6-8', 1, 1, 0, NULL, 1)", u.id, id);
-const sessionCookie = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); const at = c.indexOf('='); return { name: c.slice(0, at), value: c.slice(at + 1), url: base }; };
+const newKid = async () => await auth.createUser({ username: `gl68b${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '6-8', 1, 1, 0, NULL, 1)", u.id, id);
+const sessionCookie = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); const at = c.indexOf('='); return { name: c.slice(0, at), value: c.slice(at + 1), url: base }; };
 async function shot(page, tag, name) { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${tag}-${name}.png`, fullPage: false }); }
 async function noSideScroll(page, where) {
   const w = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth,
@@ -207,25 +207,25 @@ for (const size of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) 
   test(`a student plays three 6-8 lessons to mastery at ${size.width} px, one wrong answer in each`, { timeout: 280_000 }, async t => {
     if (skip) return t.skip(skip);
     const ctx = await browser.newContext({ viewport: size, colorScheme: 'light', reducedMotion: 'no-preference' });
-    const kid = newKid();
-    for (const id of ['fanboys-identify', 'subordinating-identify', 'conj-adverbs-identify', 'choosing-fanboys', 'correlative-conjunctions']) master(kid, id);
-    await ctx.addCookies([sessionCookie(kid.id)]);
+    const kid = await newKid();
+    for (const id of ['fanboys-identify', 'subordinating-identify', 'conj-adverbs-identify', 'choosing-fanboys', 'correlative-conjunctions']) await master(kid, id);
+    await ctx.addCookies([await sessionCookie(kid.id)]);
     const page = await ctx.newPage();
     const box = watch(page);
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     try { for (const L of LESSONS) await playLesson(page, box, tag, L); } finally { await ctx.close(); }
     assert.deepEqual(errors, []);
-    for (const L of LESSONS) assert.ok(GL.masteredSet(kid).has(L.topic));
+    for (const L of LESSONS) assert.ok((await GL.masteredSet(kid)).has(L.topic));
   });
 }
 
 test('the other 6-8 formats on a phone, dark, and a sound-alike Mistake Hunt room', { timeout: 200_000 }, async t => {
   if (skip) return t.skip(skip);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
-  const kid = newKid();
+  const kid = await newKid();
   for (const id of ['conj-adverbs-identify', 'conj-adverbs-start', 'complete-or-incomplete', 'sentence-subject', 'pronoun-subjects', 'sentence-verb', 'direct-objects', 'prepositions',
-    'fanboys-identify', 'subordinating-identify', 'adjective-describes', 'adjectives-before-after', 'adverb-describes', 'adverbs-time-place-manner', 'strong-claims']) master(kid, id);
-  await ctx.addCookies([sessionCookie(kid.id)]);
+    'fanboys-identify', 'subordinating-identify', 'adjective-describes', 'adjectives-before-after', 'adverb-describes', 'adverbs-time-place-manner', 'strong-claims']) await master(kid, id);
+  await ctx.addCookies([await sessionCookie(kid.id)]);
   const page = await ctx.newPage();
   const box = watch(page);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -273,5 +273,5 @@ test('the other 6-8 formats on a phone, dark, and a sound-alike Mistake Hunt roo
     assert.match(await page.textContent('#gl-topic-its-and-its'), /Proofread room done/);
   } finally { await ctx.close(); }
   assert.deepEqual(errors, []);
-  assert.ok(GL.roomPassedSet(kid).has('its-and-its'));
+  assert.ok((await GL.roomPassedSet(kid)).has('its-and-its'));
 });

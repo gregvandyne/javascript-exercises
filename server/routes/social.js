@@ -13,7 +13,7 @@ import { libraryHref } from '../services/teacher-tools.js';
 import * as chat from '../services/chat.js';
 import * as games from '../services/games.js';
 import * as presence from '../services/presence.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { tEn, tHtml } from '../i18n/index.js';
 import { ico } from '../views/icon.js';
 
@@ -21,11 +21,11 @@ export const router = Router();
 export const COMMUNITY_CSS = raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}">`);
 
 /** What each friend is playing right now, only if the viewer may see that game. */
-export function playingFor(viewer, ids) {
+export async function playingFor(viewer, ids) {
   const map = presence.playingByUser(ids); const out = {};
   for (const [uidKey, gid] of Object.entries(map)) {
-    const g = games.getGame(gid);
-    if (g && games.canView(viewer, g)) out[uidKey] = { id: g.id, slug: g.slug, title: g.title, icon: g.icon };
+    const g = await games.getGame(gid);
+    if (g && (await games.canView(viewer, g))) out[uidKey] = { id: g.id, slug: g.slug, title: g.title, icon: g.icon };
   }
   return out;
 }
@@ -33,26 +33,28 @@ const miniGame = g => html`<a class="minigame" href="/g/${g.slug}"><span class="
 const playingLine = (t, p) => (p ? html`<a class="playing" href="/g/${p.slug}"><span class="dot" aria-hidden="true"></span>${t('friends.playing', { game: `${p.icon} ${p.title}` })}</a>` : html`<span class="sub">${t('friends.notPlaying')}</span>`);
 const at = u => html`<bdi>@${u.username}</bdi>`;
 
-function needAccountPage(req, res, { title, emoji, text, active }) {
+async function needAccountPage(req, res, { title, emoji, text, active }) {
   const t = req.t;
   const body = html`<h1>${title}</h1>${emptyState({ emoji, title: t('friends.needAccount.title'), text, action: { href: `/signup?next=${encodeURIComponent(req.originalUrl)}`, label: req.user ? t('friends.needAccount.actionGuest') : t('friends.needAccount.action') } })}
     ${!req.user ? html`<p class="center small">${t('auth.page.haveAccount')} <a href="/login?next=${encodeURIComponent(req.originalUrl)}">${t('auth.page.signInLink')}</a></p>` : html`<p class="center small muted">${t('friends.needAccount.guestNote')}</p>`}`;
-  page(req, res, { title, active, body, head: COMMUNITY_CSS });
+  await page(req, res, { title, active, body, head: COMMUNITY_CSS });
 }
 
-router.get('/friends', (req, res) => {
+router.get('/friends', async (req, res) => {
   const t = req.t, f = req.fmt;
   const u = req.user;
-  if (!u || u.is_guest) return needAccountPage(req, res, { title: t('friends.title'), emoji: '👫', text: t('friends.needAccount.text'), active: 'friends' });
+  if (!u || u.is_guest) return await needAccountPage(req, res, { title: t('friends.title'), emoji: '👫', text: t('friends.needAccount.text'), active: 'friends' });
   // Staff have no friends, no requests and no code (services/friends.js): the page says so and points at the team inbox.
-  if (friends.closedToFriends(u)) {
+  if (await friends.closedToFriends(u)) {
     const body = html`<h1>${t('friends.title')}</h1>${emptyState({ emoji: '🛡️', title: t('friends.staff.title'), text: t('friends.staff.text'), action: { href: `/chat/${OFFICIAL}`, label: t('team.name') } })}`;
-    return page(req, res, { title: t('friends.title'), active: 'me', body, head: COMMUNITY_CSS });
+    return await page(req, res, { title: t('friends.title'), active: 'me', body, head: COMMUNITY_CSS });
   }
-  const myCode = friends.codeOf(u);
-  const inc = friends.incoming(u.id), out = friends.outgoing(u.id), mine = friends.list(u.id), blocked = chat.blockedList(u.id);
-  const playing = playingFor(u, mine.map(fr => fr.id));
-  const shared = Object.fromEntries(mine.map(fr => [fr.id, games.listVisible(u, { ownerId: fr.id, limit: 8, order: 'new' })]));
+  const myCode = await friends.codeOf(u);
+  const inc = await friends.incoming(u.id), out = await friends.outgoing(u.id), mine = await friends.list(u.id), blocked = await chat.blockedList(u.id);
+  const playing = await playingFor(u, mine.map(fr => fr.id));
+  const shared = Object.fromEntries(await Promise.all(
+    mine.map(async fr => [fr.id, await games.listVisible(u, { ownerId: fr.id, limit: 8, order: 'new' })])
+  ));
   const body = html`
   <div class="pagehead"><h1>${t('friends.title')}</h1><a class="btn" href="/chat">${ico('💬', { size: 18 })} ${t('friends.chat')}</a></div>
   <div class="friends-top">
@@ -96,32 +98,32 @@ router.get('/friends', (req, res) => {
     <ul class="plain">${blocked.map(b => html`<li class="reqrow">${avatar(b, 40)}<span class="who"><span class="nm">${b.display_name}</span><span class="sub">${at(b)}</span></span>
       <span class="acts"><button class="btn" type="button" data-act="unblock" data-id="${b.id}" data-username="${b.username}" data-name="${b.display_name}">${t('friends.blocked.unblock')}</button></span></li>`)}</ul></section>` : ''}
   ${jsonData('page-data', { friendIds: mine.map(fr => fr.id) })}`;
-  page(req, res, { title: t('friends.title'), active: 'friends', body, head: COMMUNITY_CSS, scripts: ['/js/friends.js'] });
+  await page(req, res, { title: t('friends.title'), active: 'friends', body, head: COMMUNITY_CSS, scripts: ['/js/friends.js'] });
 });
 
 // ---- APIs (accounts only). Grown-ups use them too, for connections with other grown-ups (/family/connections): a
 // friendship never joins a grown-up and a kid (services/friends.js samePair). ----
 /** Staff accounts have no friends: every friend API answers 403 with the reason, before any work (the service refuses
  *  them too). */
-router.use('/api/friends', (req, res, next) => (req.user && !req.user.is_guest && friends.closedToFriends(req.user) ? res.status(403).json({ error: req.t('friends.staff.text'), code: 'staff' }) : next()));
-router.get('/api/friends', requireBuilder, (req, res) => {
-  const mine = friends.list(req.user.id);
-  const playing = playingFor(req.user, mine.map(f => f.id));
+router.use('/api/friends', async (req, res, next) => (req.user && !req.user.is_guest && (await friends.closedToFriends(req.user)) ? res.status(403).json({ error: req.t('friends.staff.text'), code: 'staff' }) : next()));
+router.get('/api/friends', requireBuilder, async (req, res) => {
+  const mine = await friends.list(req.user.id);
+  const playing = await playingFor(req.user, mine.map(f => f.id));
   res.set('Cache-Control', 'no-store').json({
-    code: friends.codeOf(req.user),
+    code: await friends.codeOf(req.user),
     friends: mine.map(f => ({ id: f.id, username: f.username, displayName: f.display_name, avatar: f.avatar, color: f.color, playing: playing[f.id] || null })),
-    incoming: friends.incoming(req.user.id).map(f => ({ id: f.id, username: f.username, displayName: f.display_name })),
-    outgoing: friends.outgoing(req.user.id).map(f => ({ id: f.id, username: f.username, displayName: f.display_name })),
+    incoming: (await friends.incoming(req.user.id)).map(f => ({ id: f.id, username: f.username, displayName: f.display_name })),
+    outgoing: (await friends.outgoing(req.user.id)).map(f => ({ id: f.id, username: f.username, displayName: f.display_name })),
   });
 });
-router.post('/api/friends/add', requireBuilder, rateLimit('friendcode', 15, 600e3, 'friends.api.tooManyTries'), (req, res) => {
-  const r = friends.addByCode(req.user, (req.body || {}).code, req.t);
+router.post('/api/friends/add', requireBuilder, rateLimit('friendcode', 15, 600e3, 'friends.api.tooManyTries'), async (req, res) => {
+  const r = await friends.addByCode(req.user, (req.body || {}).code, req.t);
   if (!r.ok) return res.status(400).json({ error: r.error, field: 'code' });
   res.json({ ok: true, state: r.state, message: r.message, toast: r.message });
 });
-const act = (fn, okKey) => (req, res) => {
-  const other = getUser(req.params.id);
-  if (!other || !fn(req.user, other.id)) return res.status(404).json({ error: req.t('friends.api.gone') });
+const act = (fn, okKey) => async (req, res) => { // db-async: awaited (a route handler)
+  const other = await getUser(req.params.id);
+  if (!other || !(await fn(req.user, other.id))) return res.status(404).json({ error: req.t('friends.api.gone') });
   const message = req.t(okKey, { name: other.display_name });
   res.json({ ok: true, message, toast: message });
 };
@@ -138,39 +140,39 @@ const BADGES = [
   ['player', '🎮'],
   ['friendly', '👫'],
 ];
-export function profileBadges(user, visibleGames, t = tEn) {
+export async function profileBadges(user, visibleGames, t = tEn) {
   const has = {
     builder: visibleGames.length > 0,
     hit: visibleGames.some(g => g.plays >= 100),
     top: visibleGames.some(g => g.rating_count >= 5 && g.rating_sum / g.rating_count >= 4.5),
-    player: q.get('SELECT COUNT(DISTINCT game_id) n FROM plays WHERE user_id=?', user.id).n >= 10,
-    friendly: friends.count(user.id) >= 3,
+    player: (await qa.get('SELECT COUNT(DISTINCT game_id) n FROM plays WHERE user_id=?', user.id)).n >= 10,
+    friendly: (await friends.count(user.id)) >= 3,
   };
   return BADGES.filter(([k]) => has[k]).map(([key, emoji]) => ({ key, emoji, label: t(`profile.badges.${key}.label`), why: t(`profile.badges.${key}.why`) }));
 }
-export const favouriteGames = (viewer, userId, limit = 12) => games.favorites(viewer, userId, limit);
+export const favouriteGames = async (viewer, userId, limit = 12) => await games.favorites(viewer, userId, limit);
 
-router.get('/u/:username', (req, res) => {
+router.get('/u/:username', async (req, res) => {
   const t = req.t, f = req.fmt;
-  const p = getUserByName(req.params.username);
+  const p = await getUserByName(req.params.username);
   // The official account's old names (MagicCups, …) point to its profile now. Only those: a deleted child's reserved
   // name is the normal 404 (auth.isRetiredName also covers reserved names, for sign-up only).
   if (!p && isOfficialOldName(req.params.username)) return res.redirect(301, `/u/${OFFICIAL}`);
   // Grown-up accounts have no public profile.
-  if (!p || p.banned || isGrownup(p)) return notFound(req, res, t('profile.notFound'));
+  if (!p || p.banned || isGrownup(p)) return await notFound(req, res, t('profile.notFound'));
   const viewer = req.user;
   if (p.is_guest) {
     const body = html`<div class="empty">${avatar(p, 96)}<h1 style="margin-top:12px">${p.display_name}</h1><p class="muted">${t('profile.guest.tag')}</p><p>${t('profile.guest.text')}</p><a class="btn btn-primary" href="/">${t('profile.guest.action')}</a></div>`;
-    return page(req, res, { title: p.display_name, active: viewer && viewer.id === p.id ? 'me' : null, body, head: COMMUNITY_CSS });
+    return await page(req, res, { title: p.display_name, active: viewer && viewer.id === p.id ? 'me' : null, body, head: COMMUNITY_CSS });
   }
-  const built = games.listVisible(viewer, { ownerId: p.id, limit: 60, order: 'popular' });
-  const favs = favouriteGames(viewer, p.id);
-  const badges = profileBadges(p, built, t);
+  const built = await games.listVisible(viewer, { ownerId: p.id, limit: 60, order: 'popular' });
+  const favs = await favouriteGames(viewer, p.id);
+  const badges = await profileBadges(p, built, t);
   // (no plays and no favorites count: the owner, 27 Nov 2026)
   const stats = { games: built.length };
   const isMe = viewer && viewer.id === p.id;
-  const rel = viewer && !isMe ? friends.status(viewer.id, p.id) : 'none';
-  const can = rel === 'friends' ? chat.canChat(viewer, p, t) : null;
+  const rel = viewer && !isMe ? await friends.status(viewer.id, p.id) : 'none';
+  const can = rel === 'friends' ? await chat.canChat(viewer, p, t) : null;
   const body = html`
   <div class="profilehead panel">
     ${avatar(p, 96)}
@@ -193,11 +195,11 @@ router.get('/u/:username', (req, res) => {
     <div class="stat"><b>${f.num(stats.games)}</b>${t('profile.stats.games', { count: stats.games })}</div>
   </div>
   <section aria-labelledby="built-h"><h2 id="built-h">${ico('🛠️', { size: 28 })} ${t('profile.gamesBy', { name: p.display_name })}</h2>
-    ${built.length ? cardGrid(built, {}) : emptyState({ emoji: '🧱', title: t('profile.noGames'), text: isMe ? t('profile.noGamesMe') : '', action: isMe ? { href: libraryHref(req.user), label: t('home.empty.action') } : null })}
+    ${built.length ? await cardGrid(built, {}) : emptyState({ emoji: '🧱', title: t('profile.noGames'), text: isMe ? t('profile.noGamesMe') : '', action: isMe ? { href: await libraryHref(req.user), label: t('home.empty.action') } : null })}
   </section>
   <section aria-labelledby="fav-h" style="margin-top:28px"><h2 id="fav-h">${ico('❤️', { size: 28 })} ${t('profile.favorites')}</h2>
-    ${favs.length ? cardGrid(favs, {}) : html`<p class="muted">${t('profile.noFavorites')}</p>`}
+    ${favs.length ? await cardGrid(favs, {}) : html`<p class="muted">${t('profile.noFavorites')}</p>`}
   </section>
-  ${!isMe && viewer && !viewer.is_guest && rel === 'none' && !noFriendsAccount(viewer) && !noFriendsAccount(p) ? html`<p class="small muted" style="margin-top:24px">${tHtml(t, 'profile.beFriends', { link: html`<a href="/friends">${t('nav.friends')}</a>` })}</p>` : ''}`;
-  page(req, res, { title: p.display_name, active: isMe ? 'me' : null, body, head: COMMUNITY_CSS, back: '/', backLabel: t('nav.home'), description: t('profile.description', { name: p.display_name }), scripts: ['/js/profile.js'] });
+  ${!isMe && viewer && !viewer.is_guest && rel === 'none' && !(await noFriendsAccount(viewer)) && !(await noFriendsAccount(p)) ? html`<p class="small muted" style="margin-top:24px">${tHtml(t, 'profile.beFriends', { link: html`<a href="/friends">${t('nav.friends')}</a>` })}</p>` : ''}`;
+  await page(req, res, { title: p.display_name, active: isMe ? 'me' : null, body, head: COMMUNITY_CSS, back: '/', backLabel: t('nav.home'), description: t('profile.description', { name: p.display_name }), scripts: ['/js/profile.js'] });
 });

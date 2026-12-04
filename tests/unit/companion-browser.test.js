@@ -15,7 +15,7 @@ import path from 'node:path';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -34,19 +34,21 @@ const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'nee
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
 // The world: a demo school, a tester teacher (the Teacher plan rule with plans off), a class of grade 4 with students.
-const boss = createUser({ username: 'CompBrowserBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Oomba Academy Demo School' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Demo Teacher', role: 'teacher' }).user.id);
-q.run("UPDATE users SET display_name='Demo Teacher' WHERE id=?", teacher.id);
+const boss = await createUser({ username: 'CompBrowserBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Oomba Academy Demo School' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Demo Teacher', role: 'teacher' })).user.id);
+await qa.run("UPDATE users SET display_name='Demo Teacher' WHERE id=?", teacher.id);
 config.manipulativesUsers = [teacher.username.toLowerCase()];
-const cls = S.createClass(boss, school.id, { name: 'Demo Class', grade: '4', teacherId: teacher.id }).class;
-const kids = ['Bouncy Owl', 'Jolly Dolphin', 'Lucky Gecko', 'Sunny Robin', 'Ada Park'].map(n => { const u = getUser(S.createSchoolAccount(boss, school.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return u; });
+const cls = (await S.createClass(boss, school.id, { name: 'Demo Class', grade: '4', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  ['Bouncy Owl', 'Jolly Dolphin', 'Lucky Gecko', 'Sunny Robin', 'Ada Park'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return u; })
+);
 // Two official games, imported as the seed does (a real game page for "no Oomba while a game plays").
 const { importGame } = await import('../../scripts/import-game.js');
 const { seedOfficial } = await import('../../scripts/seed.js');
-const official = seedOfficial();
-for (const slug of ['fraction-factory', 'mistake-hunt', 'time-master', 'atlas-quest']) if (!G.getGameBySlug(slug)) importGame(`seed-games/${slug}.html`, `seed-games/${slug}.json`, official.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const official = await seedOfficial();
+for (const slug of ['fraction-factory', 'mistake-hunt', 'time-master', 'atlas-quest']) if (!(await G.getGameBySlug(slug))) await importGame(`seed-games/${slug}.html`, `seed-games/${slug}.json`, official.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 /** The stand-in AI: answers by the teacher's last words. */
 function ai() {
@@ -113,7 +115,7 @@ const LAPTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 const PHONE = () => ({ ...devices['iPhone 13'], deviceScaleFactor: 2 });
 async function open(who, p, ctxOpts = LAPTOP, { dark = false } = {}) {
   const ctx = await browser.newContext({ ...ctxOpts, ...(dark ? { colorScheme: 'dark' } : { colorScheme: 'light' }) });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: dark ? 'dark' : 'light', url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: dark ? 'dark' : 'light', url: BASE }]);
   await ctx.grantPermissions(['microphone'], { origin: BASE }).catch(() => {});
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
@@ -176,7 +178,7 @@ test('laptop: the bubble on a teacher page; game search cards; a web answer with
     await page.evaluate(() => { const l = document.getElementById('oc-log'); l.scrollTop = l.scrollHeight; });
     await shot(page, 'j_web');
     assert.deepEqual(errors, []);
-  } finally { await C.allSettled(); CO.reset(teacher); await ctx.close(); }
+  } finally { await C.allSettled(); await CO.reset(teacher); await ctx.close(); }
 });
 
 test('laptop: the dashboard: the bubble ends the layout bar; "add a 5 minute timer and class jobs" applies after a tap, then Undo', { skip }, async () => {
@@ -189,17 +191,17 @@ test('laptop: the dashboard: the bubble ends the layout bar; "add a 5 minute tim
     await page.click('#dash-layouts >> text=Quiet work');
     await page.waitForTimeout(400);
     const layoutId = await page.evaluate(() => { const d = JSON.parse(document.getElementById('page-data').textContent); return d.layouts.find(l => l.name === 'Quiet work').id; });
-    const timer0 = D.getLayout(layoutId).widgets.find(w => w.type === 'timer');
+    const timer0 = (await D.getLayout(layoutId)).widgets.find(w => w.type === 'timer');
     await bubble.click();
     await ask(page, 'Add a 5 minute timer and class jobs');
     const apply = page.locator('.oc-prop button', { hasText: 'Apply' });
     await apply.waitFor({ timeout: 15000 });
     assert.match(await page.locator('.oc-prop').textContent(), /Timer.*5 minutes/s);
-    assert.equal(D.getLayout(layoutId).widgets.filter(w => w.type === 'jobs').length, 0, 'nothing before the tap');
+    assert.equal((await D.getLayout(layoutId)).widgets.filter(w => w.type === 'jobs').length, 0, 'nothing before the tap');
     await apply.click();
     await page.waitForLoadState('load');
     await page.locator('.dash-w.oc-hl').first().waitFor({ timeout: 10000 });
-    const after = D.getLayout(layoutId).widgets;
+    const after = (await D.getLayout(layoutId)).widgets;
     assert.equal(after.find(w => w.id === timer0.id).s.minutes, 5);
     assert.equal(after.filter(w => w.type === 'timer').length, 1, 'the timer changed, not doubled');
     assert.equal(after.filter(w => w.type === 'jobs').length, 1);
@@ -208,7 +210,7 @@ test('laptop: the dashboard: the bubble ends the layout bar; "add a 5 minute tim
     await page.locator('.oc-change button', { hasText: 'Undo' }).click();
     await page.waitForLoadState('load');
     await page.waitForTimeout(800);
-    assert.equal(D.getLayout(layoutId).widgets.filter(w => w.type === 'jobs').length, 0, 'Undo took the jobs off');
+    assert.equal((await D.getLayout(layoutId)).widgets.filter(w => w.type === 'jobs').length, 0, 'Undo took the jobs off');
     // Projector: no Oomba while students can see the screen.
     await page.locator('#oc button[data-c="close"]').click().catch(() => {});
     await page.click('#dash-projector');
@@ -216,7 +218,7 @@ test('laptop: the dashboard: the bubble ends the layout bar; "add a 5 minute tim
     assert.equal(await page.locator('#dash-foot #oc-bubble').isVisible(), false, 'hidden in Projector');
     await page.keyboard.press('Escape').catch(() => {});
     assert.deepEqual(errors.filter(e => !/fullscreen|Permissions check failed/i.test(e)), []);
-  } finally { await C.allSettled(); CO.reset(teacher); await ctx.close(); }
+  } finally { await C.allSettled(); await CO.reset(teacher); await ctx.close(); }
 });
 
 test('laptop: a lesson plan attached becomes a Builder hand-off; the Builder opens with the brief filled in', { skip }, async () => {
@@ -241,7 +243,7 @@ test('laptop: a lesson plan attached becomes a Builder hand-off; the Builder ope
     // The brief lands in the hidden #su-brief box, sent word for word with the plan (decisions.md, audit 3 fixes, #704)
     await page.waitForFunction(() => (document.getElementById('su-brief') || {}).value?.includes('number line'));
     assert.deepEqual(errors, []);
-  } finally { config.companionBuild = wasBuild; await C.allSettled(); CO.reset(teacher); await ctx.close(); }
+  } finally { config.companionBuild = wasBuild; await C.allSettled(); await CO.reset(teacher); await ctx.close(); }
 });
 
 test('laptop: a step that did not work shows a warning, never a tick; the set picker says "(grades 3-5, already assigned)" in the app\'s words', { skip }, async () => {
@@ -249,10 +251,10 @@ test('laptop: a step that did not work shows a warning, never a tick; the set pi
   const GSETS = await import('../../server/services/game-sets.js');
   const SA = await import('../../server/services/set-assign.js');
   const GF = await import('../../server/services/game-folders.js');
-  const g = G.getGameBySlug('time-master');
-  const a = GSETS.save(g.id, teacher.id, [{ b: '35', p: ['l2', 'l4'], n: 4, s: 12 }], null, 'time-master', { title: 'Recheck clocks set' });
-  GSETS.save(g.id, teacher.id, [{ b: '35', p: ['l2', 'l4'], n: 4, s: 50 }], null, 'time-master', { title: 'Recheck KR clocks' });
-  assert.ok(GF.assignGame(teacher, cls.id, g.id, { options: SA.setOptions(a.id), title: 'Recheck clocks set' }).ok);
+  const g = await G.getGameBySlug('time-master');
+  const a = await GSETS.save(g.id, teacher.id, [{ b: '35', p: ['l2', 'l4'], n: 4, s: 12 }], null, 'time-master', { title: 'Recheck clocks set' });
+  await GSETS.save(g.id, teacher.id, [{ b: '35', p: ['l2', 'l4'], n: 4, s: 50 }], null, 'time-master', { title: 'Recheck KR clocks' });
+  assert.ok((await GF.assignGame(teacher, cls.id, g.id, { options: SA.setOptions(a.id), title: 'Recheck clocks set' })).ok);
   const { ctx, page, errors } = await open(teacher, `/class/${cls.id}`);
   try {
     await page.locator('#oc-bubble').click();
@@ -272,12 +274,12 @@ test('laptop: a step that did not work shows a warning, never a tick; the set pi
     await noSideScroll(page);
     await shot(page, 'k_steps_sets');
     assert.deepEqual(errors, []);
-  } finally { await C.allSettled(); CO.reset(teacher); await ctx.close(); }
+  } finally { await C.allSettled(); await CO.reset(teacher); await ctx.close(); }
 });
 
 test('chat history: New chat keeps the chat; 🕘 lists it in the conversation\'s place; open it again; delete one (asked first)', { skip }, async () => {
   ai();
-  q.run("DELETE FROM oomba_chats WHERE owner_id=? AND surface='companion'", teacher.id);
+  await qa.run("DELETE FROM oomba_chats WHERE owner_id=? AND surface='companion'", teacher.id);
   for (const [label, opts] of [['laptop', LAPTOP], ['phone', PHONE()]]) {
     const { ctx, page, errors } = await open(teacher, `/class/${cls.id}`, opts);
     try {
@@ -312,7 +314,7 @@ test('chat history: New chat keeps the chat; 🕘 lists it in the conversation\'
       await page.locator('#oc-hist [data-h="back"]').click();
       assert.equal(await page.locator('#oc-form').isVisible(), true);
       assert.deepEqual(errors, []);
-    } finally { await C.allSettled(); CO.reset(teacher); q.run("DELETE FROM oomba_chats WHERE owner_id=? AND surface='companion'", teacher.id); await ctx.close(); }
+    } finally { await C.allSettled(); await CO.reset(teacher); await qa.run("DELETE FROM oomba_chats WHERE owner_id=? AND surface='companion'", teacher.id); await ctx.close(); }
   }
 });
 
@@ -362,7 +364,7 @@ test('iPhone 13 (dark): the bubble above the tab bar, the panel a sheet with gam
     await page.waitForFunction(() => document.getElementById('oc-in').value.includes('telling time'));
     assert.equal(await page.locator('#oc-listen').isVisible(), false);
     assert.deepEqual(errors, []);
-  } finally { config.sttProvider = 'openai'; config.sttApiKey = ''; await C.allSettled(); CO.reset(teacher); await ctx.close(); }
+  } finally { config.sttProvider = 'openai'; config.sttApiKey = ''; await C.allSettled(); await CO.reset(teacher); await ctx.close(); }
 });
 
 // docs/decisions.md "Chat: Assign greyed until an activity is made (2 Dec 2026)": no saved Atlas Quest activity, so the
@@ -397,22 +399,22 @@ test('iPhone 13: Assign greyed on Atlas Quest\'s card until an activity is made;
     assert.doesNotMatch(await page.locator('#oc-log').textContent(), /first make your own activity/);
     await noSideScroll(page);
     assert.deepEqual(errors, []);
-  } finally { await C.allSettled(); CO.reset(teacher); await ctx.close(); }
+  } finally { await C.allSettled(); await CO.reset(teacher); await ctx.close(); }
 });
 
 test('the school settings section (a school admin)', { skip }, async () => {
-  const head = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Hana Head', role: 'admin' }).user.id);
+  const head = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Hana Head', role: 'admin' })).user.id);
   const { ctx, page, errors } = await open(head, `/school/${school.slug}?tab=settings`);
   try {
     await page.locator('#companion-settings').scrollIntoViewIfNeeded();
     await page.fill('#oc-set-steps', '15');
     await page.locator('#companion-settings button[type=submit]').click();
     await page.locator('#companion-settings .err, #companion-settings [role=alert]').first().waitFor({ timeout: 5000 }).catch(() => {});
-    assert.equal(CO.limitsOf(head).steps, 8, 'out of bounds: not saved');
+    assert.equal((await CO.limitsOf(head)).steps, 8, 'out of bounds: not saved');
     await page.fill('#oc-set-steps', '6');
     await page.locator('#companion-settings button[type=submit]').click();
     await page.waitForTimeout(1200);
-    assert.equal(CO.limitsOf(head).steps, 6);
+    assert.equal((await CO.limitsOf(head)).steps, 6);
     await page.locator('#companion-settings').scrollIntoViewIfNeeded();
     if (SHOTS) { await page.evaluate(() => { document.querySelector('.topbar').style.position = 'static'; document.getElementById('companion-settings').scrollIntoView(); }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(SHOTS, 'k_school_settings.png') }); }
     assert.deepEqual(errors.filter(e => !/400/.test(e)), []);
@@ -441,7 +443,7 @@ test('laptop: the live microphone streams words into the box as the teacher spea
     assert.equal(await page.locator('#oc-in').getAttribute('readonly'), null, 'editable again');
     assert.equal(await page.locator('#oc-listen').isVisible(), false);
     // Nothing kept: no live session left over, nothing uploaded (the final words came over the socket).
-    assert.equal(q.get("SELECT COUNT(*) n FROM stt_live WHERE game_id='companion' AND state='open'").n, 0);
+    assert.equal((await qa.get("SELECT COUNT(*) n FROM stt_live WHERE game_id='companion' AND state='open'")).n, 0);
     // Closing the panel while listening stops it at once (no more words go in).
     await page.click('#oc-mic');
     await page.locator('#oc-listen').waitFor();
@@ -449,5 +451,5 @@ test('laptop: the live microphone streams words into the box as the teacher spea
     await page.waitForTimeout(500);
     assert.equal(await page.locator('#oc-mic').getAttribute('aria-pressed'), 'false');
     assert.deepEqual(errors, []);
-  } finally { Object.assign(config, { sttProvider: prev.p, sttLive: prev.l, sttApiKey: prev.k }); await C.allSettled(); CO.reset(teacher); await ctx.close(); }
+  } finally { Object.assign(config, { sttProvider: prev.p, sttLive: prev.l, sttApiKey: prev.k }); await C.allSettled(); await CO.reset(teacher); await ctx.close(); }
 });

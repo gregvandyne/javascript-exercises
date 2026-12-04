@@ -10,7 +10,7 @@
 // Part 4: the run belongs to its owner (s.owner, the creator), whoever was host at the end; runs that had a co-host keep
 // who ran them (live_run_log: adults' joins, leaves, removals, handoffs and key actions; a class student only in class
 // runs), shown to the run's viewers in "Who ran this game".
-import { q, tx, uid } from '../db.js';
+import { uid, qa, txa } from '../db.js';
 import * as T from './classlive-teams.js';
 import { needsHelp } from './classlive-dash.js';
 import { getUser } from '../auth.js';
@@ -19,6 +19,8 @@ import * as progress from './progress.js';
 import { rankSeats } from './classlive-quiz.js';
 import { register } from './jobs.js';
 import { alert as adminAlert } from './admin-alerts.js';
+
+import { forEachAsync } from '../db/each.js';
 
 const DAY = 86400e3;
 export const KEEP = { classless: 90 * DAY, reports: 365 * DAY };
@@ -102,13 +104,13 @@ export const emptyClassRun = (s, sum = summary(s)) => !s.startedAt && s.audience
  *  (the gradebook, the host's results list, the weekly digest, the teach loop). */
 export const EMPTY_RUN = 'started_at=0';
 export const isEmptyRun = r => !!r && r.started_at === 0;
-export function save(s, sum = summary(s)) {
+export async function save(s, sum = summary(s)) {
   const id = s.id;
   const ownerId = s.owner || s.host.userId;
-  const host = getUser(ownerId);
-  const classRun = s.audience === 'class' && s.classId && host && S.teaches(host, s.classId);
-  tx(() => {
-    q.run(`INSERT OR REPLACE INTO live_runs(id, host_id, class_id, class_lesson_id, step_id, audience, mode, game_id, version_id, set_id, title,
+  const host = await getUser(ownerId);
+  const classRun = s.audience === 'class' && s.classId && host && (await S.teaches(host, s.classId));
+  await txa(async () => {
+    await qa.run(`INSERT OR REPLACE INTO live_runs(id, host_id, class_id, class_lesson_id, step_id, audience, mode, game_id, version_id, set_id, title,
       started_at, ended_at, players, guests, items, scored_by, teams, settings) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     id, ownerId, classRun ? s.classId : null, classRun ? s.clId : null, classRun ? s.stepId : null, s.audience, s.mode,
     s.gameId, s.versionId, s.setId, s.title, s.startedAt || (emptyClassRun(s, sum) ? 0 : s.createdAt), s.endedAt || Date.now(), sum.players.length, sum.guests,
@@ -118,7 +120,7 @@ export function save(s, sum = summary(s)) {
     // n and presets: the whole setup (a team nobody played on is not in list), so "Play again with these teams" rebuilds it
     sum.teams.length ? JSON.stringify({ scoring: sum.scoring, ...(T.setupOf(s) ? { n: T.setupOf(s).n, presets: T.setupOf(s).presets } : {}), list: sum.teams.map(t => ({ k: t.k, p: t.p, sum: t.sum, avg: t.avg, bonus: t.bonus, rank: t.rank, size: t.size })) }) : '',
     JSON.stringify(sum.settings));
-    if (s.cohostEver && Array.isArray(s.log)) saveLog(s, id, classRun);
+    if (s.cohostEver && Array.isArray(s.log)) await saveLog(s, id, classRun);
     if (!classRun) return;
     // A student who somehow held two seats (rows are best first) keeps the better one.
     const done = new Set();
@@ -126,57 +128,66 @@ export function save(s, sum = summary(s)) {
       const userId = sum.userOf.get(p.seat);
       if (!userId || done.has(userId)) continue;
       done.add(userId);
-      const m = S.classMember(s.classId, userId);
+      const m = await S.classMember(s.classId, userId);
       if (!m || m.role !== 'student') continue;
-      q.run('INSERT OR REPLACE INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,?,?,?)', id, userId, p.score, 0, p.correct, p.answered, p.team || 0, p.bonus || 0, p.marks || '');
-      if (s.clId && s.stepId) { const u = getUser(userId); if (u) progress.gameScore(u, s.clId, s.stepId, p.score, 'live'); }
+      await qa.run('INSERT OR REPLACE INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,?,?,?)', id, userId, p.score, 0, p.correct, p.answered, p.team || 0, p.bonus || 0, p.marks || '');
+      if (s.clId && s.stepId) { const u = await getUser(userId); if (u) await progress.gameScore(u, s.clId, s.stepId, p.score, 'live'); }
     }
   });
 }
 
 /** An account that still exists (account deletion leaves a tombstone row named deleted_<id>). */
-const isLive = uid => { const u = getUser(uid); return !!u && u.username !== `deleted_${uid}`; };
+const isLive = async uid => { const u = await getUser(uid); return !!u && u.username !== `deleted_${uid}`; };
 /** The run's log (part 4), inside save()'s transaction: target_user only for a class student of a class run. */
-function saveLog(s, id, classRun) {
-  q.run('DELETE FROM live_run_log WHERE run_id=?', id);
+async function saveLog(s, id, classRun) {
+  await qa.run('DELETE FROM live_run_log WHERE run_id=?', id);
   // An account deleted while the game was open (forgetUser already ran) never comes back into the log: its id is
   // written as NULL, as forgetUser leaves the rows it found ("a former co-host", an unnamed student).
   const known = new Map();
-  const keep = uid => { if (!uid) return null; if (!known.has(uid)) known.set(uid, isLive(uid)); return known.get(uid) ? uid : null; };
-  s.log.forEach((e, i) => {
-    const target = classRun && keep(e.tu) && S.classMember(s.classId, e.tu)?.role === 'student' ? e.tu : null;
+  const keep = async uid => { if (!uid) return null; if (!known.has(uid)) known.set(uid, await isLive(uid)); return known.get(uid) ? uid : null; };
+  await forEachAsync(s.log, async (e, i) => {
+    const target = classRun && (await keep(e.tu)) && (await S.classMember(s.classId, e.tu))?.role === 'student' ? e.tu : null;
     const detail = e.v !== undefined ? String(e.v) : e.k !== undefined ? `k${e.k}` : '';
-    q.run('INSERT INTO live_run_log(run_id, i, at, actor_id, action, target_user, other_id, detail) VALUES (?,?,?,?,?,?,?,?)', id, i, e.at, keep(e.by), e.a, target, keep(e.other), detail);
+    await qa.run('INSERT INTO live_run_log(run_id, i, at, actor_id, action, target_user, other_id, detail) VALUES (?,?,?,?,?,?,?,?)', id, i, e.at, await keep(e.by), e.a, target, await keep(e.other), detail);
   });
 }
 /** A saved run's log with names: [{ at, action, actor (name or ''), target (a student's name or ''), other, detail }].
  *  Deleted accounts come back as '' (the page says "A former co-host"). Adults' names: the school roster name in class
  *  runs, else the display name. */
-export function runLog(run) {
+export async function runLog(run) {
   if (!run) return [];
-  const c = run.class_id && S.getClass(run.class_id);
-  const nameOf = id => {
+  const c = run.class_id && (await S.getClass(run.class_id));
+  const nameOf = async id => {
     if (!id) return '';
-    const m = c && q.get("SELECT roster_name FROM school_members WHERE school_id=? AND user_id=?", c.school_id, id);
+    const m = c && (await qa.get("SELECT roster_name FROM school_members WHERE school_id=? AND user_id=?", c.school_id, id));
     if (m && m.roster_name) return m.roster_name;
-    const u = getUser(id);
+    const u = await getUser(id);
     return u ? u.display_name || u.username : '';
   };
-  return q.all('SELECT at, actor_id, action, target_user, other_id, detail FROM live_run_log WHERE run_id=? ORDER BY i', run.id)
-    .map(r => ({ at: r.at, action: r.action, actor: nameOf(r.actor_id), target: r.target_user ? nameOf(r.target_user) : '', other: nameOf(r.other_id), detail: r.detail }));
+  return await Promise.all(
+    (await qa.all('SELECT at, actor_id, action, target_user, other_id, detail FROM live_run_log WHERE run_id=? ORDER BY i', run.id))
+      .map(async r => ({
+      at: r.at,
+      action: r.action,
+      actor: await nameOf(r.actor_id),
+      target: r.target_user ? await nameOf(r.target_user) : '',
+      other: await nameOf(r.other_id),
+      detail: r.detail
+    }))
+  );
 }
 
 /** A persisted run, for its host or a teacher of its class. -> { run, items, scores } | null */
-export function persisted(u, runId) {
-  const run = q.get('SELECT * FROM live_runs WHERE id=?', String(runId || ''));
+export async function persisted(u, runId) {
+  const run = await qa.get('SELECT * FROM live_runs WHERE id=?', String(runId || ''));
   if (!run || !u) return null;
-  const mayView = run.host_id === u.id || (run.class_id && S.teaches(u, run.class_id)) || S.isPlatformAdmin(u);
+  const mayView = run.host_id === u.id || (run.class_id && (await S.teaches(u, run.class_id))) || S.isPlatformAdmin(u);
   if (!mayView) return null;
   let items = [], teams = null, settings = null;
   try { items = JSON.parse(run.items); } catch { /* none */ }
   try { teams = run.teams ? JSON.parse(run.teams) : null; } catch { /* none */ }
   try { settings = run.settings ? JSON.parse(run.settings) : null; } catch { /* none */ }
-  const scores = run.class_id ? q.all(`SELECT r.user_id, r.score, r.correct, r.answered, r.team, r.bonus, r.marks, u.display_name, u.username FROM live_run_scores r
+  const scores = run.class_id ? await qa.all(`SELECT r.user_id, r.score, r.correct, r.answered, r.team, r.bonus, r.marks, u.display_name, u.username FROM live_run_scores r
     JOIN users u ON u.id=r.user_id WHERE r.run_id=? ORDER BY u.display_name COLLATE NOCASE, u.username`, run.id) : [];
   return { run, items, scores, teams, settings };
 }
@@ -221,66 +232,66 @@ export function csv({ players = [], items = [] }) {
   return rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 /** A class's recent runs (the class progress page's "Live games" panel); teams: the run's team list or ''. */
-export const classRuns = (classId, limit = 10) => q.all('SELECT id, title, mode, started_at, ended_at, players, guests, teams FROM live_runs WHERE class_id=? ORDER BY ended_at DESC LIMIT ?', classId, limit);
-export const hostRuns = (hostId, limit = 20) => q.all(`SELECT id, title, mode, audience, class_id, started_at, ended_at, players, guests FROM live_runs WHERE host_id=? AND NOT (${EMPTY_RUN}) ORDER BY ended_at DESC LIMIT ?`, hostId, limit);
+export const classRuns = async (classId, limit = 10) => await qa.all('SELECT id, title, mode, started_at, ended_at, players, guests, teams FROM live_runs WHERE class_id=? ORDER BY ended_at DESC LIMIT ?', classId, limit);
+export const hostRuns = async (hostId, limit = 20) => await qa.all(`SELECT id, title, mode, audience, class_id, started_at, ended_at, players, guests FROM live_runs WHERE host_id=? AND NOT (${EMPTY_RUN}) ORDER BY ended_at DESC LIMIT ?`, hostId, limit);
 
 // ---------------------------------------------------------------- reports (fixed reasons; never who reported)
 /** A player's report: the host, game and version, set, and the question texts. -> the report id. */
-export function report(s, reason) {
+export async function report(s, reason) {
   const id = uid(12);
   const items = s.items ? JSON.stringify(s.items.map(it => it.q)).slice(0, 20000) : '';
-  q.run('INSERT INTO live_reports(id, host_id, game_id, version_id, set_id, reason, items, created_at) VALUES (?,?,?,?,?,?,?,?)',
+  await qa.run('INSERT INTO live_reports(id, host_id, game_id, version_id, set_id, reason, items, created_at) VALUES (?,?,?,?,?,?,?,?)',
     id, s.owner || s.host.userId, s.gameId, s.versionId, s.setId, REPORT_REASONS.includes(reason) ? reason : 'other', items, Date.now());
-  adminAlert('report', { ref: id, summary: `A live game was reported (${REPORT_REASONS.includes(reason) ? reason : 'other'})`, url: '/admin?tab=live' });
+  await adminAlert('report', { ref: id, summary: `A live game was reported (${REPORT_REASONS.includes(reason) ? reason : 'other'})`, url: '/admin?tab=live' });
   return id;
 }
-export const openReports = (limit = 100) => q.all(`SELECT r.*, g.title game_title, g.slug game_slug, h.username host_name FROM live_reports r LEFT JOIN games g ON g.id=r.game_id
+export const openReports = async (limit = 100) => await qa.all(`SELECT r.*, g.title game_title, g.slug game_slug, h.username host_name FROM live_reports r LEFT JOIN games g ON g.id=r.game_id
   LEFT JOIN users h ON h.id=r.host_id WHERE r.resolved_at IS NULL ORDER BY r.created_at DESC LIMIT ?`, limit);
-export const resolveReport = (by, id) => q.run('UPDATE live_reports SET resolved_at=?, resolved_by=? WHERE id=? AND resolved_at IS NULL', Date.now(), by.id, String(id)).changes > 0;
+export const resolveReport = async (by, id) => (await qa.run('UPDATE live_reports SET resolved_at=?, resolved_by=? WHERE id=? AND resolved_at IS NULL', Date.now(), by.id, String(id))).changes > 0;
 
 // ---------------------------------------------------------------- retention
 /** Runs with no class after 90 days (class runs follow their class), resolved reports after a year. */
-export function retention(t = Date.now()) {
-  const old = q.all('SELECT id FROM live_runs WHERE class_id IS NULL AND ended_at<?', t - KEEP.classless).map(r => r.id);
-  tx(() => {
-    for (const id of old) { q.run('DELETE FROM live_run_scores WHERE run_id=?', id); q.run('DELETE FROM live_run_log WHERE run_id=?', id); q.run('DELETE FROM live_runs WHERE id=?', id); }
-    q.run('DELETE FROM live_reports WHERE resolved_at IS NOT NULL AND resolved_at<?', t - KEEP.reports);
+export async function retention(t = Date.now()) {
+  const old = (await qa.all('SELECT id FROM live_runs WHERE class_id IS NULL AND ended_at<?', t - KEEP.classless)).map(r => r.id);
+  await txa(async () => {
+    for (const id of old) { await qa.run('DELETE FROM live_run_scores WHERE run_id=?', id); await qa.run('DELETE FROM live_run_log WHERE run_id=?', id); await qa.run('DELETE FROM live_runs WHERE id=?', id); }
+    await qa.run('DELETE FROM live_reports WHERE resolved_at IS NOT NULL AND resolved_at<?', t - KEEP.reports);
   });
   return old.length;
 }
-register('live-retention', DAY, () => retention(), { firstAfterMs: 13 * 60e3 });
+register('live-retention', DAY, async () => await retention(), { firstAfterMs: 13 * 60e3 });
 
 /** Account deletion (services/account-delete.js): a player's scores; a host's sets, runs and their scores. Reports keep
  *  only 'deleted' as their host. */
-export function forgetUser(userId) {
-  q.run('DELETE FROM live_run_scores WHERE user_id=?', userId);
+export async function forgetUser(userId) {
+  await qa.run('DELETE FROM live_run_scores WHERE user_id=?', userId);
   // Part 3: saved teams and support of that student; the host's own remembered settings; their name off what they set.
-  q.run('DELETE FROM live_class_teams WHERE user_id=?', userId);
-  q.run('DELETE FROM live_support WHERE user_id=?', userId);
-  q.run('DELETE FROM live_prefs WHERE user_id=?', userId);
-  q.run('UPDATE live_class_team_cfg SET saved_by=NULL WHERE saved_by=?', userId);
-  q.run('UPDATE live_support SET set_by=NULL WHERE set_by=?', userId);
+  await qa.run('DELETE FROM live_class_teams WHERE user_id=?', userId);
+  await qa.run('DELETE FROM live_support WHERE user_id=?', userId);
+  await qa.run('DELETE FROM live_prefs WHERE user_id=?', userId);
+  await qa.run('UPDATE live_class_team_cfg SET saved_by=NULL WHERE saved_by=?', userId);
+  await qa.run('UPDATE live_support SET set_by=NULL WHERE set_by=?', userId);
   // Part 4: in other people's run logs they become "a former co-host" (or an unnamed student).
-  q.run('UPDATE live_run_log SET actor_id=NULL WHERE actor_id=?', userId);
-  q.run('UPDATE live_run_log SET other_id=NULL WHERE other_id=?', userId);
-  q.run('UPDATE live_run_log SET target_user=NULL WHERE target_user=?', userId);
-  for (const r of q.all('SELECT id FROM live_runs WHERE host_id=?', userId)) { q.run('DELETE FROM live_run_scores WHERE run_id=?', r.id); q.run('DELETE FROM live_run_log WHERE run_id=?', r.id); }
-  q.run('DELETE FROM live_runs WHERE host_id=?', userId);
-  q.run('DELETE FROM live_sets WHERE owner_id=?', userId);
-  q.run("UPDATE live_reports SET host_id='deleted' WHERE host_id=?", userId);
+  await qa.run('UPDATE live_run_log SET actor_id=NULL WHERE actor_id=?', userId);
+  await qa.run('UPDATE live_run_log SET other_id=NULL WHERE other_id=?', userId);
+  await qa.run('UPDATE live_run_log SET target_user=NULL WHERE target_user=?', userId);
+  for (const r of await qa.all('SELECT id FROM live_runs WHERE host_id=?', userId)) { await qa.run('DELETE FROM live_run_scores WHERE run_id=?', r.id); await qa.run('DELETE FROM live_run_log WHERE run_id=?', r.id); }
+  await qa.run('DELETE FROM live_runs WHERE host_id=?', userId);
+  await qa.run('DELETE FROM live_sets WHERE owner_id=?', userId);
+  await qa.run("UPDATE live_reports SET host_id='deleted' WHERE host_id=?", userId);
 }
 
 /** A class's saved live data for one student (left the class or the school) or the whole class (deleted): its saved
  *  teams and support (registered with schools.js, so it needs no import of this module). */
-export function forgetClassData({ classId, userId = null }) {
+export async function forgetClassData({ classId, userId = null }) {
   if (!classId) return;
   if (userId) {
-    q.run('DELETE FROM live_class_teams WHERE class_id=? AND user_id=?', classId, userId); q.run('DELETE FROM live_support WHERE class_id=? AND user_id=?', classId, userId);
-    q.run('UPDATE live_run_log SET target_user=NULL WHERE target_user=? AND run_id IN (SELECT id FROM live_runs WHERE class_id=?)', userId, classId);
+    await qa.run('DELETE FROM live_class_teams WHERE class_id=? AND user_id=?', classId, userId); await qa.run('DELETE FROM live_support WHERE class_id=? AND user_id=?', classId, userId);
+    await qa.run('UPDATE live_run_log SET target_user=NULL WHERE target_user=? AND run_id IN (SELECT id FROM live_runs WHERE class_id=?)', userId, classId);
     return;
   }
-  q.run('DELETE FROM live_class_teams WHERE class_id=?', classId); q.run('DELETE FROM live_class_team_cfg WHERE class_id=?', classId);
-  q.run('DELETE FROM live_support WHERE class_id=?', classId);
+  await qa.run('DELETE FROM live_class_teams WHERE class_id=?', classId); await qa.run('DELETE FROM live_class_team_cfg WHERE class_id=?', classId);
+  await qa.run('DELETE FROM live_support WHERE class_id=?', classId);
 }
 S.onClassLeave(forgetClassData);
 
@@ -288,37 +299,37 @@ S.onClassLeave(forgetClassData);
  *  and saved support move with the class membership; where both accounts have a row, the school account's (the class
  *  membership that is kept) wins for teams and support and the own account's wins for run scores; nothing is left on the
  *  switched-off account. */
-export function mergeLiveData({ from, into }) {
+export async function mergeLiveData({ from, into }) {
   if (!from || !into || from === into) return;
   for (const t of ['live_class_teams', 'live_support']) {
-    q.run(`DELETE FROM ${t} WHERE user_id=? AND class_id IN (SELECT class_id FROM ${t} WHERE user_id=?)`, into, from);
-    q.run(`UPDATE ${t} SET user_id=? WHERE user_id=?`, into, from);
+    await qa.run(`DELETE FROM ${t} WHERE user_id=? AND class_id IN (SELECT class_id FROM ${t} WHERE user_id=?)`, into, from);
+    await qa.run(`UPDATE ${t} SET user_id=? WHERE user_id=?`, into, from);
   }
-  q.run('UPDATE OR IGNORE live_run_scores SET user_id=? WHERE user_id=?', into, from);
-  q.run('UPDATE live_run_log SET target_user=? WHERE target_user=?', into, from);
-  q.run('DELETE FROM live_run_scores WHERE user_id=?', from);
+  await qa.run('UPDATE OR IGNORE live_run_scores SET user_id=? WHERE user_id=?', into, from);
+  await qa.run('UPDATE live_run_log SET target_user=? WHERE target_user=?', into, from);
+  await qa.run('DELETE FROM live_run_scores WHERE user_id=?', from);
 }
 S.onAccountMerge(mergeLiveData);
 
 // ---------------------------------------------------------------- saved support (class teachers; LIVE_SAVE_SUPPORT)
 /** A class's saved support: [{ user_id, extra_time, read_aloud, simple, display_name, username }] (active students). */
-export const classSupport = classId => q.all(`SELECT s.user_id, s.extra_time, s.read_aloud, s.simple, u.display_name, u.username FROM live_support s
+export const classSupport = async classId => await qa.all(`SELECT s.user_id, s.extra_time, s.read_aloud, s.simple, u.display_name, u.username FROM live_support s
   JOIN class_members m ON m.class_id=s.class_id AND m.user_id=s.user_id AND m.status='active' JOIN users u ON u.id=s.user_id WHERE s.class_id=? ORDER BY u.display_name COLLATE NOCASE`, classId);
 /** One student's saved support row, or null. */
-export const supportRow = (classId, userId) => q.get('SELECT extra_time, read_aloud, simple FROM live_support WHERE class_id=? AND user_id=?', classId, userId) || null;
+export const supportRow = async (classId, userId) => (await qa.get('SELECT extra_time, read_aloud, simple FROM live_support WHERE class_id=? AND user_id=?', classId, userId)) || null;
 /** Save one student's support for a class ({ time, read, simple }); all off deletes the row. -> saved (bool). Homeroom's
  *  Bigger text (big_text, services/homeroom-supports.js) is its own column: kept as it is here, and a row that still
  *  has it stays. */
-export function saveSupport(classId, userId, { time = 100, read = false, simple = false }, by = null) {
+export async function saveSupport(classId, userId, { time = 100, read = false, simple = false }, by = null) {
   const any = time > 100 || read || simple;
-  if (any) q.run(`INSERT INTO live_support(class_id, user_id, extra_time, read_aloud, simple, set_by, updated_at) VALUES (?,?,?,?,?,?,?)
+  if (any) await qa.run(`INSERT INTO live_support(class_id, user_id, extra_time, read_aloud, simple, set_by, updated_at) VALUES (?,?,?,?,?,?,?)
     ON CONFLICT(class_id, user_id) DO UPDATE SET extra_time=excluded.extra_time, read_aloud=excluded.read_aloud, simple=excluded.simple, set_by=excluded.set_by, updated_at=excluded.updated_at`,
   classId, userId, time, read ? 1 : 0, simple ? 1 : 0, by, Date.now());
   else {
-    q.run('UPDATE live_support SET extra_time=100, read_aloud=0, simple=0, set_by=?, updated_at=? WHERE class_id=? AND user_id=?', by, Date.now(), classId, userId);
-    q.run('DELETE FROM live_support WHERE class_id=? AND user_id=? AND big_text=0', classId, userId);
+    await qa.run('UPDATE live_support SET extra_time=100, read_aloud=0, simple=0, set_by=?, updated_at=? WHERE class_id=? AND user_id=?', by, Date.now(), classId, userId);
+    await qa.run('DELETE FROM live_support WHERE class_id=? AND user_id=? AND big_text=0', classId, userId);
   }
   return any;
 }
 /** "Clear support": every saved row of the class. -> how many. */
-export const clearClassSupport = classId => q.run('DELETE FROM live_support WHERE class_id=?', classId).changes;
+export const clearClassSupport = async classId => (await qa.run('DELETE FROM live_support WHERE class_id=?', classId)).changes;

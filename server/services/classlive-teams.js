@@ -10,7 +10,7 @@
 //   team a seat counts for is taken when a question opens (teamAt), so a move counts from the next question.
 // - The host ranks by the average per player (default: fair for uneven teams) or the total.
 import crypto from 'node:crypto';
-import { q, tx } from '../db.js';
+import { qa, txa } from '../db.js';
 
 export const TEAM_MAX = 6, TEAM_MIN = 2;
 /** The 8 presets. The single source of truth: pages get it in their JSON data, frames in INIT.live.teamPresets. */
@@ -313,28 +313,28 @@ export function uneven(s) {
 
 // ---------------------------------------------------------------- saved class teams (inside the school)
 /** A class's saved teams: { cfg: { n, presets, scoring }, plan: Map(userId -> k) } with active students only, or null. */
-export function loadClassTeams(classId) {
-  const cfg = q.get('SELECT * FROM live_class_team_cfg WHERE class_id=?', String(classId || ''));
+export async function loadClassTeams(classId) {
+  const cfg = await qa.get('SELECT * FROM live_class_team_cfg WHERE class_id=?', String(classId || ''));
   if (!cfg) return null;
   let presets = []; try { presets = JSON.parse(cfg.presets); } catch { /* none */ }
-  const rows = q.all(`SELECT t.user_id, t.team FROM live_class_teams t JOIN class_members m ON m.class_id=t.class_id AND m.user_id=t.user_id
+  const rows = await qa.all(`SELECT t.user_id, t.team FROM live_class_teams t JOIN class_members m ON m.class_id=t.class_id AND m.user_id=t.user_id
     WHERE t.class_id=? AND m.status='active' AND m.role='student'`, cfg.class_id);
   return { cfg: { n: cfg.n, presets, scoring: cfg.scoring }, plan: new Map(rows.filter(r => r.team >= 1 && r.team <= cfg.n).map(r => [r.user_id, r.team])), savedAt: cfg.saved_at };
 }
 /** Save a class's teams (the class teams editor, or the end of a class run): replaces the old ones. plan: Map or
  *  [[userId, k]]; only active students of the class are kept. merge: keep saved students who are not in plan. */
-export function saveClassPlan(classId, cfg, plan, by = null, { merge = false } = {}) {
+export async function saveClassPlan(classId, cfg, plan, by = null, { merge = false } = {}) {
   const n = Number.isInteger(cfg.n) && cfg.n >= TEAM_MIN && cfg.n <= TEAM_MAX ? cfg.n : null;
   if (!n) return false;
   const presets = [...new Set((cfg.presets || []).filter(x => Number.isInteger(x) && x >= 0 && x < PRESET_COUNT))].slice(0, n);
   for (const x of [...DEFAULT_ORDER, 6, 7]) if (presets.length < n && !presets.includes(x)) presets.push(x);
-  const students = new Set(q.all("SELECT user_id FROM class_members WHERE class_id=? AND status='active' AND role='student'", classId).map(r => r.user_id));
-  tx(() => {
+  const students = new Set((await qa.all("SELECT user_id FROM class_members WHERE class_id=? AND status='active' AND role='student'", classId)).map(r => r.user_id));
+  await txa(async () => {
     // merge (the end of a run): students who did not play keep their saved team
-    if (merge) q.run('DELETE FROM live_class_teams WHERE class_id=? AND team>?', classId, n);
-    else q.run('DELETE FROM live_class_teams WHERE class_id=?', classId);
-    for (const [userId, k] of plan) if (students.has(userId) && Number.isInteger(k) && k >= 1 && k <= n) q.run('INSERT OR REPLACE INTO live_class_teams(class_id, user_id, team) VALUES (?,?,?)', classId, userId, k);
-    q.run(`INSERT INTO live_class_team_cfg(class_id, n, presets, scoring, saved_by, saved_at) VALUES (?,?,?,?,?,?)
+    if (merge) await qa.run('DELETE FROM live_class_teams WHERE class_id=? AND team>?', classId, n);
+    else await qa.run('DELETE FROM live_class_teams WHERE class_id=?', classId);
+    for (const [userId, k] of plan) if (students.has(userId) && Number.isInteger(k) && k >= 1 && k <= n) await qa.run('INSERT OR REPLACE INTO live_class_teams(class_id, user_id, team) VALUES (?,?,?)', classId, userId, k);
+    await qa.run(`INSERT INTO live_class_team_cfg(class_id, n, presets, scoring, saved_by, saved_at) VALUES (?,?,?,?,?,?)
       ON CONFLICT(class_id) DO UPDATE SET n=excluded.n, presets=excluded.presets, scoring=excluded.scoring, saved_by=excluded.saved_by, saved_at=excluded.saved_at`,
     classId, n, JSON.stringify(presets), SCORING.includes(cfg.scoring) ? cfg.scoring : 'avg', by, Date.now());
   });
@@ -344,16 +344,16 @@ export function saveClassPlan(classId, cfg, plan, by = null, { merge = false } =
  *  play keep their saved team (a small-group run never wipes the whole class's teams). A run with a different team
  *  count replaces the saved teams only when it had at least as many students as the saved teams; otherwise the saved
  *  teams are left alone. */
-export function saveClassTeams(s) {
+export async function saveClassTeams(s) {
   if (!isOn(s) || s.audience !== 'class' || !s.classId) return false;
   const plan = new Map();
   for (const seat of [...(s.gone || []), ...seats(s)]) if (seat.userId && seat.team) plan.set(seat.userId, seat.team);
   if (!plan.size) return false;
-  const cfg = setupOf(s), had = loadClassTeams(s.classId);
+  const cfg = setupOf(s), had = await loadClassTeams(s.classId);
   if (had && had.cfg.n !== cfg.n && had.plan.size > plan.size) return false;
-  return saveClassPlan(s.classId, cfg, plan, s.owner || s.host.userId, { merge: !!had && had.cfg.n === cfg.n });
+  return await saveClassPlan(s.classId, cfg, plan, s.owner || s.host.userId, { merge: !!had && had.cfg.n === cfg.n });
 }
-export function forgetClassTeams(classId) {
-  tx(() => { q.run('DELETE FROM live_class_teams WHERE class_id=?', classId); q.run('DELETE FROM live_class_team_cfg WHERE class_id=?', classId); });
+export async function forgetClassTeams(classId) {
+  await txa(async () => { await qa.run('DELETE FROM live_class_teams WHERE class_id=?', classId); await qa.run('DELETE FROM live_class_team_cfg WHERE class_id=?', classId); });
   return true;
 }

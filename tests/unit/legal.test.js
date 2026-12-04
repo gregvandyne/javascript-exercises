@@ -19,7 +19,7 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 /** A session cookie for a user. */
-function cookieOf(u) { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return { cookie: c }; }
+async function cookieOf(u) { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return { cookie: c }; }
 const get = async (path, headers = {}) => { const r = await fetch(base + path, { headers, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 /** Billing on (a fake test key; no page here calls Stripe) and public, or back to off. */
 function paid(on, pub = on) {
@@ -93,18 +93,18 @@ test('/privacy is the site\'s privacy text (the /parents sections) plus grown-up
 const BILLING_SECTIONS = ['grownups', 'linking', 'payments', 'schoolBilling', 'billingKeep', 'where'];
 const footOf = t => t.slice(t.indexOf('<footer'));
 test('footer: Privacy on every page; Terms only for grown-ups and school staff (no plan names where a child can see)', async () => {
-  const g = auth.createUser({ username: `LGrown${uid(4)}`, password: 'a-long-password-1', accountType: 'grownup' });
-  const boss = auth.createUser({ username: `LBoss${uid(4)}`, password: 'boss-password-12', role: 'admin' });
-  const s = SC.createSchool(boss, { name: `Legal School ${uid(4)}` }).school;
-  const teacher = SC.createSchoolAccount(boss, s.id, { rosterName: 'Ms T', role: 'teacher' }).user;
-  const student = SC.createSchoolAccount(boss, s.id, { rosterName: 'Stu' }).user;
-  const kid = auth.createUser({ username: `LKid${uid(4)}`, password: 'rainbow-77' });
-  const guest = auth.createGuest();
+  const g = await auth.createUser({ username: `LGrown${uid(4)}`, password: 'a-long-password-1', accountType: 'grownup' });
+  const boss = await auth.createUser({ username: `LBoss${uid(4)}`, password: 'boss-password-12', role: 'admin' });
+  const s = (await SC.createSchool(boss, { name: `Legal School ${uid(4)}` })).school;
+  const teacher = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Ms T', role: 'teacher' })).user;
+  const student = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Stu' })).user;
+  const kid = await auth.createUser({ username: `LKid${uid(4)}`, password: 'rainbow-77' });
+  const guest = await auth.createGuest();
   for (const isPaid of [false, true]) {
     paid(isPaid);
     // Kids, students, guests and the signed-out: Privacy, never Terms, on every page.
     for (const who of [null, kid, student, guest]) {
-      const h = who ? cookieOf(who) : {};
+      const h = who ? await cookieOf(who) : {};
       // (a kid's and a student's '/' is their Home: /home)
       for (const p of [who && who !== guest ? '/home' : '/', '/learn', '/read', '/safety', '/parents', ...(who ? ['/me'] : ['/login']), '/terms', '/refunds', '/privacy']) {
         const foot = footOf((await get(p, h)).text);
@@ -125,7 +125,7 @@ test('footer: Privacy on every page; Terms only for grown-ups and school staff (
     }
     // Grown-ups, school staff and the platform admin: Terms too, and the full /privacy.
     for (const who of [g, teacher, boss]) {
-      const h = cookieOf(who);
+      const h = await cookieOf(who);
       const foot = footOf((await get('/privacy', h)).text);
       assert.match(foot, /<a href="\/terms">Terms<\/a>/, `${who.username}: Terms`); assert.match(foot, /<a href="\/privacy">Privacy<\/a>/);
       const priv = (await get('/privacy', h)).text;

@@ -11,21 +11,21 @@ const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
 const { config } = await import('../../server/config.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const SETS = await import('../../server/services/classlive-sets.js');
 const L = await import('../../server/services/lessons.js');
 const AI = await import('../../server/services/set-ai.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 
-seed({ quiet: true });
-const boss = auth.createUser({ username: 'MakeBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Make Oak' }).school;
-const teacher = S.createSchoolAccount(boss, school.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user;
-const other = S.createSchoolAccount(boss, school.id, { rosterName: 'Otto Other', role: 'teacher' }).user;
-const cls = S.createClass({ id: teacher.id }, school.id, { name: 'Class 4M', grade: '4' }).class;
-const student = S.createSchoolAccount(boss, school.id, { rosterName: 'Sam Student', grade: '4' }).user;
-const kid = auth.createUser({ username: 'MakeKid', password: 'a-long-password-1', displayName: 'Kid' });
+await seed({ quiet: true });
+const boss = await auth.createUser({ username: 'MakeBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Make Oak' })).school;
+const teacher = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user;
+const other = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Otto Other', role: 'teacher' })).user;
+const cls = (await S.createClass({ id: teacher.id }, school.id, { name: 'Class 4M', grade: '4' })).class;
+const student = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Sam Student', grade: '4' })).user;
+const kid = await auth.createUser({ username: 'MakeKid', password: 'a-long-password-1', displayName: 'Kid' });
 
 const LESSON = `Fractions with the same denominator. A fraction has a numerator (the top number) and a denominator (the bottom number).
 The denominator tells how many equal parts the whole is cut into. To add fractions with the same denominator, add the numerators
@@ -53,9 +53,9 @@ test.before(async () => {
 });
 test.after(() => { config.anthropicKey = savedKey; server.close(); fake.close(); });
 test.beforeEach(() => { resetLimits(); asked = null; reply = REPLY; config.anthropicKey = 'test-key'; });
-function cookieOf(u) { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; }
-const get = (path, u) => fetch(base + path, { headers: u ? { cookie: cookieOf(u) } : {}, redirect: 'manual' });
-const post = (path, body, u) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(u ? { cookie: cookieOf(u) } : {}) }, body: JSON.stringify(body), redirect: 'manual' });
+async function cookieOf(u) { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; }
+const get = async (path, u) => fetch(base + path, { headers: u ? { cookie: await cookieOf(u) } : {}, redirect: 'manual' });
+const post = async (path, body, u) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(u ? { cookie: await cookieOf(u) } : {}) }, body: JSON.stringify(body), redirect: 'manual' });
 
 test('the prompt is for a teacher and their lesson: never for a child, never outside facts, never the lesson\'s own instructions', () => {
   const p = AI.lessonPrompt({ lang: 'English (US)', n: 10 });
@@ -86,7 +86,7 @@ test('a draft from a lesson: only that lesson is sent, each question keeps a sho
   assert.equal(b.why.length, 200); assert.equal(b.secs, 30);
   assert.deepEqual(c.choices, ['True', 'False']); assert.equal(c.answer, 1);
   assert.equal(SETS.cleanItems(r.items).ok, true);
-  const made = SETS.createSet(teacher, { title: r.title, items: r.items });
+  const made = await SETS.createSet(teacher, { title: r.title, items: r.items });
   assert.equal(made.ok, true);
   assert.equal(SETS.itemsOf(made.set).some(it => 'why' in it), false, 'the "why" is for checking: it is not saved with the set');
 });
@@ -146,13 +146,13 @@ test('the draft API reports how many of the questions asked for came through the
 });
 
 test('the draft API: the questions come back, nothing is stored, and the log holds only a count', async () => {
-  const sets = q.get('SELECT COUNT(*) AS n FROM live_sets').n;
+  const sets = (await qa.get('SELECT COUNT(*) AS n FROM live_sets')).n;
   const r = await post('/api/teach/make/draft', { text: LESSON, level: 'Grade 4', count: 10 }, teacher);
   assert.equal(r.status, 200);
   const d = await r.json();
   assert.equal(d.items.length, 3); assert.ok(d.items[0].why);
-  assert.equal(q.get('SELECT COUNT(*) AS n FROM live_sets').n, sets, 'a draft is not a saved set');
-  const log = q.get("SELECT * FROM audit_log WHERE action='live.make.draft' ORDER BY rowid DESC LIMIT 1");
+  assert.equal((await qa.get('SELECT COUNT(*) AS n FROM live_sets')).n, sets, 'a draft is not a saved set');
+  const log = await qa.get("SELECT * FROM audit_log WHERE action='live.make.draft' ORDER BY rowid DESC LIMIT 1");
   assert.ok(log); assert.doesNotMatch(JSON.stringify(log), /denominator|Fractions/, 'the lesson and the questions are not logged');
   const short = await post('/api/teach/make/draft', { text: 'too short' }, teacher);
   assert.equal(short.status, 400); assert.equal((await short.json()).code, 'make.lessonShort');
@@ -163,14 +163,14 @@ test('the draft API: the questions come back, nothing is stored, and the log hol
 });
 
 test('assign: the saved set becomes a quiz step for the teacher\'s own class only', async () => {
-  const set = SETS.createSet(teacher, { title: 'Fractions check', items: [{ q: 'What is 1/5 + 2/5?', choices: ['3/5', '3/10'], answer: 0, secs: 20 }] }).set;
+  const set = (await SETS.createSet(teacher, { title: 'Fractions check', items: [{ q: 'What is 1/5 + 2/5?', choices: ['3/5', '3/10'], answer: 0, secs: 20 }] })).set;
   const no = await post('/api/teach/make/assign', { setId: set.id, classId: cls.id }, other);
   assert.ok([400, 404].includes(no.status), 'a colleague cannot assign another teacher\'s private set to a class they do not teach');
   const r = await post('/api/teach/make/assign', { setId: set.id, classId: cls.id, dueAt: '2027-01-15' }, teacher);
   assert.equal(r.status, 200, await r.clone().text());
   const d = await r.json();
   assert.equal(d.redirect, `/class/${cls.id}?tab=lessons`);
-  const steps = L.steps(d.lessonId);
+  const steps = await L.steps(d.lessonId);
   assert.equal(steps.length, 1); assert.equal(steps[0].kind, 'quiz');
   assert.equal((await post('/api/teach/make/assign', { setId: 'nope', classId: cls.id }, teacher)).status, 404);
 });

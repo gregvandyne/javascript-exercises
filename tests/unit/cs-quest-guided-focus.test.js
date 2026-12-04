@@ -33,7 +33,7 @@ function writeDeck(mutate) {
 }
 writeDeck(() => {});
 C.useDeckDir(tmp);
-seed({ quiet: true });
+await seed({ quiet: true });
 const course = C.getCourse('cs-quest');
 const slide1 = () => C.getStep(course, '1b-1.1').slides[0];
 const focusProblems = () => C.deckProblems('1b').filter(p => p.includes('focus was dropped'));
@@ -79,14 +79,14 @@ test('malformed focus is dropped whole and reported, the slide keeps its picture
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const get = async (p, u) => { const r = await fetch(base + p, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0', cookie: cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const get = async (p, u) => { const r = await fetch(base + p, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0', cookie: await cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 let n = 0;
-const newKid = () => auth.createUser({ username: `gfkid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const newKid = async () => await auth.createUser({ username: `gfkid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
 
 test('the step page renders the overlay: boxes in %, the dotted path, cues and the replay button', async () => {
   writeDeck(() => {});
-  const kid = newKid(); C.setBand(kid, course, '1b');
+  const kid = await newKid(); await C.setBand(kid, course, '1b');
   const page = await get('/courses/cs-quest/1b-1.1', kid);
   assert.equal(page.status, 200);
   assert.match(page.text, /<figure class="smedia gf" style="--ar:1.78;--fhr:0.56" data-gf>\s*<div class="sframe">/, 'a guided-focus figure: a 16:9 frame (no crop)');
@@ -109,7 +109,7 @@ test('the step page renders the overlay: boxes in %, the dotted path, cues and t
 
 test('a step whose target sits in the bottom third gets its cue at the top of the picture', async () => {
   writeDeck(d => { d.slides[0].focus = [{ cue: 'The watch pill sits at the very bottom.', box: [11, 94.5, 8.5, 5.3] }]; });
-  const kid = newKid(); C.setBand(kid, course, '1b');
+  const kid = await newKid(); await C.setBand(kid, course, '1b');
   const page = await get('/courses/cs-quest/1b-1.1', kid);
   assert.equal(page.status, 200);
   assert.ok(page.text.includes('<div class="gf-cue gf-cue--top"><span class="gf-cue-n">1</span>The watch pill sits at the very bottom.</div>'), 'top-placed cue chip with its step number');
@@ -118,7 +118,7 @@ test('a step whose target sits in the bottom third gets its cue at the top of th
 
 test('a pictured slide without focus renders the plain figure, no overlay', async () => {
   writeDeck(d => { for (const s of d.slides) delete s.focus; });
-  const kid = newKid(); C.setBand(kid, course, '1b');
+  const kid = await newKid(); await C.setBand(kid, course, '1b');
   const page = await get('/courses/cs-quest/1b-1.1', kid);
   assert.equal(page.status, 200);
   assert.match(page.text, /<figure class="smedia" style="--ar:1.78;--fhr:0.56">\s*<div class="sframe"><img class="simg"/);

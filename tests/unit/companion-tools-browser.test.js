@@ -16,7 +16,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
 const J = await import('../../server/services/oomba-jobs.js');
@@ -32,15 +32,15 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
-const boss = createUser({ username: 'CtBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Tools Oak' }).school;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'CtBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Tools Oak' })).school;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 let tn = 0;
-function teacherNow() {
-  const t = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Rivera ${++tn}`, role: 'teacher' }).user.id);
-  TOOLS.givePlan(t.id);
-  const cls = S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: t.id }).class;
-  for (const n of ['Ada Lin', 'Ben Cho']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
+async function teacherNow() {
+  const t = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Rivera ${++tn}`, role: 'teacher' })).user.id);
+  await TOOLS.givePlan(t.id);
+  const cls = (await S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: t.id })).class;
+  for (const n of ['Ada Lin', 'Ben Cho']) { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }
   return { t, cls };
 }
 const text = t => ({ model: 'x', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: t }] });
@@ -75,7 +75,7 @@ test.after(async () => { CO.hooks.create = null; M.hooks.create = null; F.hooks.
 
 async function pageFor(viewport, scheme, teacher, lang = '') {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: scheme });
-  const c = cookieOf(teacher.id);
+  const c = await cookieOf(teacher.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }, ...(lang ? [{ name: 'lang', value: lang, url: BASE }] : [])]);
   const page = await ctx.newPage();
   const errors = [];
@@ -140,7 +140,7 @@ async function makeOne(page, kind, tag, { words, picks, reload = false }) {
 
 test('make a board and a worksheet in the chat, then open and assign them: phone light, laptop dark, and RTL', { skip, timeout: 300000 }, async () => {
   for (const [vp, scheme, tag, lang] of [[{ width: 390, height: 844 }, 'light', 'phone-light', ''], [{ width: 1280, height: 800 }, 'dark', 'desktop-dark', ''], [{ width: 390, height: 844 }, 'light', 'phone-he', 'he']]) {
-    const { t, cls } = teacherNow();
+    const { t, cls } = await teacherNow();
     const { ctx, page, errors } = await pageFor(vp, scheme, t, lang);
     await page.goto(`${BASE}/teach`);
     await openChat(page);
@@ -154,12 +154,12 @@ test('make a board and a worksheet in the chat, then open and assign them: phone
     const acts = await count(page, '.oc-act [data-act="actionDo"]');
     await done.locator('[data-act="mkAssign"]').click();
     await more(page, '.oc-act [data-act="actionDo"]', acts);
-    const before = q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id).n;
+    const before = (await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n;
     await show(page, '.oc-act'); await fits(page, `${tag} assign`); await shot(page, `board-assign-${tag}`);
     await page.locator('.oc-act [data-act="actionDo"]').last().click();
     await page.waitForFunction(() => document.querySelectorAll('.oc-act [data-act="actionDo"]').length === 0 || [...document.querySelectorAll('.oc-act')].at(-1).classList.contains('done'), null, { timeout: 20000 }).catch(() => {});
-    await new Promise(r => { const t0 = Date.now(); const tick = () => (q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id).n > before || Date.now() - t0 > 15000 ? r() : setTimeout(tick, 50)); tick(); });
-    assert.equal(q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id).n, before + 1, 'assigned to the class on Do it');
+    await new Promise(async r => { const t0 = Date.now(); const tick = async () => ((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n > before || Date.now() - t0 > 15000 ? r() : setTimeout(tick, 50)); await tick(); });
+    assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n, before + 1, 'assigned to the class on Do it');
     // A worksheet: asked the grade, how many and the units.
     done = await makeOne(page, 'sheet', tag, { words: 'a worksheet on area of rectangles', picks: [['grade', '4'], ['count', '4'], ['units', 'cm']] });
     assert.equal(await done.locator('.mk-sq').count(), 3, 'the preview: its questions with figures');
@@ -168,26 +168,26 @@ test('make a board and a worksheet in the chat, then open and assign them: phone
     const acts2 = await count(page, '.oc-act [data-act="actionDo"]');
     await done.locator('[data-act="mkAssign"]').click();
     await more(page, '.oc-act [data-act="actionDo"]', acts2);
-    const b2 = q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id).n;
+    const b2 = (await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n;
     await page.locator('.oc-act [data-act="actionDo"]').last().click();
-    await new Promise(r => { const t0 = Date.now(); const tick = () => (q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id).n > b2 || Date.now() - t0 > 15000 ? r() : setTimeout(tick, 50)); tick(); });
-    assert.equal(q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id).n, b2 + 1, 'the worksheet assigned too');
+    await new Promise(async r => { const t0 = Date.now(); const tick = async () => ((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n > b2 || Date.now() - t0 > 15000 ? r() : setTimeout(tick, 50)); await tick(); });
+    assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cls.id)).n, b2 + 1, 'the worksheet assigned too');
     // Open them: the board on its page with its tasks; the worksheet with its questions.
-    const board = M.listRecent(t)[0];
+    const board = (await M.listRecent(t))[0];
     await page.goto(`${BASE}/manipulatives#board/${board.id}`);
     await page.waitForFunction(() => document.querySelectorAll('[data-k="answer"], .mp-ans, .mp-obj').length > 0, null, { timeout: 20000 });
     await page.goto(BASE + sheetHref);
     await page.waitForFunction(() => /What is the area/.test(document.body.textContent), null, { timeout: 20000 });
-    assert.equal(F.itemsOf(F.listWorksheets(t)[0].id).length, 3);
+    assert.equal((await F.itemsOf((await F.listWorksheets(t))[0].id)).length, 3);
     assert.deepEqual(errors, [], `${tag}: no page errors`);
     await ctx.close();
   }
 });
 
 test('a change from another page: the pick card when several fit, then a new version of the same board, with Undo', { skip, timeout: 180000 }, async () => {
-  const { t } = teacherNow();
-  M.addRecent(t, 'base-ten-blocks', 'Place value warm-up', JSON.stringify({ v: 2, objects: [] }));
-  M.addRecent(t, 'place-value-disks', 'Place value disks', JSON.stringify({ v: 2, objects: [] }));
+  const { t } = await teacherNow();
+  await M.addRecent(t, 'base-ten-blocks', 'Place value warm-up', JSON.stringify({ v: 2, objects: [] }));
+  await M.addRecent(t, 'place-value-disks', 'Place value disks', JSON.stringify({ v: 2, objects: [] }));
   const { ctx, page, errors } = await pageFor({ width: 1280, height: 800 }, 'light', t);
   await page.goto(`${BASE}/figures`);
   await openChat(page);
@@ -205,18 +205,18 @@ test('a change from another page: the pick card when several fit, then a new ver
   await more(page, '.mk-done', dones, 30000);
   const done = page.locator('.mk-done').last();
   assert.match(await done.locator('.ocb-line').textContent(), /Version 2/);
-  assert.equal(M.listRecent(t).length, 2, 'the same board changed, no new one');
-  const st = M.listRecent(t).find(b => b.title !== 'Place value disks');
-  assert.ok(JSON.parse(M.ownBoard(t, st.id).state).objects.length > 0, 'the change landed on that board');
+  assert.equal((await M.listRecent(t)).length, 2, 'the same board changed, no new one');
+  const st = (await M.listRecent(t)).find(b => b.title !== 'Place value disks');
+  assert.ok(JSON.parse((await M.ownBoard(t, st.id)).state).objects.length > 0, 'the change landed on that board');
   await done.locator('[data-act="mkUndo"]').click();
   await page.waitForSelector('.mk-undone', { timeout: 20000 });
-  assert.equal(JSON.parse(M.ownBoard(t, st.id).state).objects.length, 0, 'Undo brings version 1 back');
+  assert.equal(JSON.parse((await M.ownBoard(t, st.id)).state).objects.length, 0, 'Undo brings version 1 back');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('the tool pages\' AI buttons open the chat with the card: the board\'s Draft with AI, Figures\' Describe what you need', { skip, timeout: 120000 }, async () => {
-  const { t } = teacherNow();
+  const { t } = await teacherNow();
   const { ctx, page, errors } = await pageFor({ width: 1280, height: 800 }, 'light', t);
   await page.goto(`${BASE}/manipulatives#clock`);
   await page.waitForSelector('[data-tool="draft"]', { timeout: 20000 });
@@ -228,7 +228,7 @@ test('the tool pages\' AI buttons open the chat with the card: the board\'s Draf
   const n0 = await count(page, '.mk-ask');
   await page.click('#fgd-go');
   await more(page, '.mk-ask', n0);
-  assert.equal(F.listWorksheets(t).length, 0, 'nothing made before Make it');
+  assert.equal((await F.listWorksheets(t)).length, 0, 'nothing made before Make it');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -237,14 +237,14 @@ test('the tool pages\' AI buttons open the chat with the card: the board\'s Draf
 // /api/companion/tools/item/<kind>/<id>, 404) every poll. Now the first 404 is the last: the card says it was deleted, its
 // buttons off. Any other failure is asked again later, each time twice as long, never every 1.5 s.
 test('a done card whose board or worksheet was deleted: one 404, then "This was deleted." and no more asking; other errors back off', { skip, timeout: 240000 }, async () => {
-  const { t } = teacherNow();
+  const { t } = await teacherNow();
   const { ctx, page, errors } = await pageFor({ width: 1280, height: 800 }, 'light', t);
   await page.goto(`${BASE}/teach`);
   await openChat(page);
   await makeOne(page, 'board', 'gone', { words: 'Make a place value board for grade 2', picks: [['count', '4']] });
   await makeOne(page, 'sheet', 'gone', { words: 'a worksheet on area of rectangles', picks: [['grade', '4'], ['count', '4'], ['units', 'cm']] });
-  const board = M.listRecent(t)[0], sheet = F.listWorksheets(t)[0];
-  assert.ok(M.deleteBoard(t, board.id).ok && F.deleteWorksheet(t, sheet.id).ok);
+  const board = (await M.listRecent(t))[0], sheet = (await F.listWorksheets(t))[0];
+  assert.ok((await M.deleteBoard(t, board.id)).ok && (await F.deleteWorksheet(t, sheet.id)).ok);
   const asked = { board: 0, sheet: 0 };
   page.on('request', r => { const m = /\/api\/companion\/tools\/item\/(board|sheet)\/([^/?]+)/.exec(r.url()); if (m && (m[2] === board.id || m[2] === sheet.id)) asked[m[1]]++; });
   await page.reload();
@@ -263,7 +263,7 @@ test('a done card whose board or worksheet was deleted: one 404, then "This was 
   await show(page, '.mk-gone'); await shot(page, 'deleted-cards');
   // another failure (the server busy): asked again later, each time later still, not every tick
   await makeOne(page, 'sheet', 'busy', { words: 'a worksheet on area of rectangles', picks: [['grade', '4'], ['count', '4'], ['units', 'cm']] });
-  const busy = F.listWorksheets(t)[0];
+  const busy = (await F.listWorksheets(t))[0];
   let tries = 0;
   await page.route(`**/api/companion/tools/item/sheet/${busy.id}`, route => { tries++; return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Something went wrong"}' }); });
   await page.reload();

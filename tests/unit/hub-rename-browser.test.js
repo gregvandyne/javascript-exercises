@@ -22,15 +22,17 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'HubbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Hub Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HubbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Hub Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id }).class;
-const kids = ['Ada', 'Ben', 'Cleo'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-H.saveSeats(teacher, cls, { preset: 'pods', seats: {} });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  ['Ada', 'Ben', 'Cleo'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
+await H.saveSeats(teacher, cls, { preset: 'pods', seats: {} });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -43,7 +45,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, path, viewport = { width: 1366, height: 768 }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -78,7 +80,7 @@ test('the teacher\'s Hub, the student desk and the projector: no visible Homeroo
   // Live class: the teacher's bar, then the desk and the projector.
   await T.page.click('[data-hr="golive"]');
   await T.page.waitForSelector('#hr-live:not([hidden])');
-  assert.ok(H.liveOf(cls.id));
+  assert.ok(await H.liveOf(cls.id));
   assert.deepEqual(await homeroomSeen(T.page), [], 'the Hub while live');
   const D = await open(kids[0], `/class/${cls.id}/desk`);
   await D.page.waitForSelector('.hd-desk'); await D.page.waitForTimeout(500);
@@ -90,5 +92,5 @@ test('the teacher\'s Hub, the student desk and the projector: no visible Homeroo
   assert.equal(new URL(SI.page.url()).pathname, `/class/${cls.id}/hub/signin`);
   assert.deepEqual(await homeroomSeen(SI.page), [], 'the sign-in page');
   for (const x of [T, D, P, SI]) { assert.deepEqual(x.errors, []); await x.ctx.close(); }
-  H.setLive(teacher, cls, 'end');
+  await H.setLive(teacher, cls, 'end');
 });

@@ -44,12 +44,12 @@ const headers = res => res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy':
 
 /** May this account reset its password by email? Staff and grown-ups only; never a student, a kid, a guest, a banned
  *  account or the platform admin. */
-export function mayReset(u) {
+export async function mayReset(u) {
   if (!u || u.is_guest || u.banned || u.role === 'admin') return false;
   // accountKind: 'staff' for a teacher or school admin (also one whose account the school made), 'grownup' for a parent;
   // a school's student account is 'student' and a kid's own is 'standard': neither is ever reset by email.
-  const kind = auth.accountKind(u);
-  return (kind === 'staff' || kind === 'grownup') && E.adultRecipient(u);
+  const kind = await auth.accountKind(u);
+  return (kind === 'staff' || kind === 'grownup') && (await E.adultRecipient(u));
 }
 /** A link's token for an account, and the account a token is still good for (null: expired, changed, used, or not ours). */
 export const resetToken = u => auth.signToken({ k: KIND, u: u.id, f: fingerprint(u) }, RESET_MINUTES * 60);
@@ -59,13 +59,13 @@ export const WELCOME_DAYS = 7;
 const WELCOME_KIND = 'pwwelcome';
 export const welcomeToken = u => auth.signToken({ k: WELCOME_KIND, u: u.id, f: fingerprint(u) }, WELCOME_DAYS * 86400);
 /** The account a link is still good for, or null. { welcome: true } when it is a welcome link. */
-export function readLink(tok) {
+export async function readLink(tok) {
   const p = typeof tok === 'string' && tok.length <= 600 ? auth.readToken(tok) : null;
   if (!p || (p.k !== KIND && p.k !== WELCOME_KIND) || typeof p.u !== 'string') return null;
-  const u = auth.getUser(p.u);
-  return u && mayReset(u) && p.f === fingerprint(u) ? { u, welcome: p.k === WELCOME_KIND } : null;
+  const u = await auth.getUser(p.u);
+  return u && (await mayReset(u)) && p.f === fingerprint(u) ? { u, welcome: p.k === WELCOME_KIND } : null;
 }
-export function readResetToken(tok) { const r = readLink(tok); return r ? r.u : null; }
+export async function readResetToken(tok) { const r = await readLink(tok); return r ? r.u : null; }
 
 /** The email: plain words, one button, in the language of the page that asked. */
 export function resetEmail(t, { username, url }) {
@@ -85,25 +85,25 @@ export function resetDoneEmail(t, { username }) {
   return { subject: t('auth.reset.email.doneSubject'), html: body, text: `${lines[0]}\n\n${lines[1]}\n\nOomba Academy\n` };
 }
 
-const box = (req, res, title, inner, status = 200) => {
+const box = async (req, res, title, inner, status = 200) => {
   headers(res);
-  page(req, res, { title, active: 'me', body: html`<div class="authbox"><div class="panel pwreset">${inner}</div></div>`, seo: { index: false } }, status);
+  await page(req, res, { title, active: 'me', body: html`<div class="authbox"><div class="panel pwreset">${inner}</div></div>`, seo: { index: false } }, status);
 };
 /** The way out when no link can be sent or it never arrives: the same contact address the sign-in page gives. */
 const contactLine = (t, key) => html`<p class="small muted">${tHtml(t, key, { email: html`<a href="mailto:${contactEmail()}" dir="ltr">${contactEmail()}</a>` })}</p>`;
 
-router.get('/forgot', (req, res) => {
+router.get('/forgot', async (req, res) => {
   const t = req.t;
   if (req.user && !req.user.is_guest) return res.redirect(302, auth.isGrownup(req.user) ? '/family/account#password' : '/me/settings#password');
   const top = html`<div class="center" style="font-size:3rem" aria-hidden="true">${ico('🔑', { size: 48 })}</div><h1 class="center">${t('auth.reset.title')}</h1>`;
   const kids = html`<p class="small">${ico('🙂', { size: 18 })} ${t('auth.reset.kids')}</p>`;
   const back = html`<p class="center" style="margin:16px 0 0"><a class="btn btn-block" href="/login">${t('auth.reset.backToSignIn')}</a></p>`;
-  if (!E.sendingOn()) return box(req, res, t('auth.reset.title'), html`${top}${contactLine(t, 'auth.reset.off')}${kids}${back}`);
+  if (!E.sendingOn()) return await box(req, res, t('auth.reset.title'), html`${top}${contactLine(t, 'auth.reset.off')}${kids}${back}`);
   if (req.query.sent === '1') {
-    return box(req, res, t('auth.reset.title'), html`${top}<p class="notice good" role="status" id="reset-sent">${t('auth.reset.sent', { minutes: RESET_MINUTES })}</p>
+    return await box(req, res, t('auth.reset.title'), html`${top}<p class="notice good" role="status" id="reset-sent">${t('auth.reset.sent', { minutes: RESET_MINUTES })}</p>
       ${contactLine(t, 'auth.reset.noEmail')}${back}`);
   }
-  box(req, res, t('auth.reset.title'), html`${top}<p class="muted">${t('auth.reset.lead')}</p>
+  await box(req, res, t('auth.reset.title'), html`${top}<p class="muted">${t('auth.reset.lead')}</p>
     <form data-api="/api/auth/forgot" novalidate>
       <div class="field"><label for="fg-username">${t('auth.reset.username')}</label>
         <input class="input" id="fg-username" name="username" dir="ltr" autocomplete="username" required maxlength="16" autocapitalize="off" spellcheck="false">
@@ -122,12 +122,12 @@ router.post('/api/auth/forgot', async (req, res) => {
   if (!name) return res.status(400).json({ error: t('auth.reset.needUsername'), field: 'username' });
   // From here on the answer is the same for every username: nothing says whether the account exists, is a teacher's or
   // a child's, or has an address.
-  const u = auth.getUserByName(name);
-  if (u && mayReset(u) && E.addressOf(u.id) && allow(`pw-forgot-user:${u.id}`, FORGOT_LIMITS.perUserHour, 3600e3)) {
+  const u = await auth.getUserByName(name);
+  if (u && (await mayReset(u)) && (await E.addressOf(u.id)) && allow(`pw-forgot-user:${u.id}`, FORGOT_LIMITS.perUserHour, 3600e3)) {
     // The site's own address (never the request's Host header, which the sender chooses).
     const url = `${E.siteBase()}/reset?t=${encodeURIComponent(resetToken(u))}`;
     const m = resetEmail(t, { username: u.username, url });
-    audit(u.id, 'user.password_reset_request', u.id, { ip });
+    await audit(u.id, 'user.password_reset_request', u.id, { ip });
     // Not awaited: the answer never waits for (or tells) how the send went. It leaves its own email_log row.
     E.send({ userId: u.id, template: 'password_reset', category: 'transactional', subject: m.subject, html: m.html, text: m.text, idemKey: `pwreset-${u.id}-${uid(10)}` })
       .catch(e => log('warn', 'password reset email failed', { user: u.id, error: String(e && e.message).slice(0, 120) }));
@@ -136,17 +136,17 @@ router.post('/api/auth/forgot', async (req, res) => {
   res.json({ ok: true, redirect: '/forgot?sent=1' });
 });
 
-router.get('/reset', (req, res) => {
+router.get('/reset', async (req, res) => {
   const t = req.t, tok = typeof req.query.t === 'string' ? req.query.t : '';
-  const link = readLink(tok), u = link && link.u, welcome = !!(link && link.welcome);
+  const link = await readLink(tok), u = link && link.u, welcome = !!(link && link.welcome);
   const title = welcome ? t('auth.reset.welcomeTitle') : t('auth.reset.newTitle');
   const top = html`<div class="center" style="font-size:3rem" aria-hidden="true">${welcome ? '👋' : '🔑'}</div><h1 class="center">${title}</h1>`;
   if (!u) {
-    return box(req, res, t('auth.reset.newTitle'), html`${top}<p class="notice warn" role="status" id="reset-bad">${t('auth.reset.bad', { minutes: RESET_MINUTES })}</p>
+    return await box(req, res, t('auth.reset.newTitle'), html`${top}<p class="notice warn" role="status" id="reset-bad">${t('auth.reset.bad', { minutes: RESET_MINUTES })}</p>
       <p class="center" style="margin-bottom:0"><a class="btn btn-primary btn-block" href="/forgot">${t('auth.reset.again')}</a></p>`, 400);
   }
   const min = auth.STAFF_PASSWORD_MIN;
-  box(req, res, title, html`${top}<p class="muted center">${tHtml(t, welcome ? 'auth.reset.welcomeFor' : 'auth.reset.forAccount', { username: html`<b dir="ltr">${u.username}</b>` })}</p>
+  await box(req, res, title, html`${top}<p class="muted center">${tHtml(t, welcome ? 'auth.reset.welcomeFor' : 'auth.reset.forAccount', { username: html`<b dir="ltr">${u.username}</b>` })}</p>
     <form data-api="/api/auth/reset" novalidate><input type="hidden" name="token" value="${tok}">
       <input type="text" name="username" value="${u.username}" autocomplete="username" hidden>
       <div class="field"><label for="rs-password">${t('auth.reset.newLabel')}</label>
@@ -159,19 +159,19 @@ router.get('/reset', (req, res) => {
     </form>`);
 });
 
-router.post('/api/auth/reset', (req, res) => {
+router.post('/api/auth/reset', async (req, res) => {
   const t = req.t, ip = ipOf(req), b = req.body || {};
   headers(res);
   if (!allow(`pw-reset:${ip}`, 20, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
-  const link = readLink(b.token), u = link && link.u;
+  const link = await readLink(b.token), u = link && link.u;
   if (!u) return res.status(400).json({ error: t('auth.reset.bad', { minutes: RESET_MINUTES }), code: 'badLink' });
   const pw = String(b.password ?? '');
   const pe = pw.length < auth.STAFF_PASSWORD_MIN ? t('auth.reset.newHint', { min: auth.STAFF_PASSWORD_MIN }) : auth.checkPassword(pw, u.username, t);
   if (pe) return res.status(400).json({ error: pe, field: 'password' });
   // The new hash retires this link and every other one; every session of the account ends (this browser's too).
-  auth.setPassword(u.id, pw, { signOutEverywhere: true });
+  await auth.setPassword(u.id, pw, { signOutEverywhere: true });
   clear(loginLockKey(u.username));
-  audit(u.id, 'user.password_reset', u.id, { ip, via: link.welcome ? 'welcome' : 'email' });
+  await audit(u.id, 'user.password_reset', u.id, { ip, via: link.welcome ? 'welcome' : 'email' });
   // Tell the account's owner (not awaited; its own email_log row). No link in it: nothing to click in a "was this you?".
   // Not after a welcome link: they are choosing their first password, not changing one.
   if (!link.welcome) {
@@ -179,6 +179,6 @@ router.post('/api/auth/reset', (req, res) => {
     E.send({ userId: u.id, template: 'password_changed', category: 'transactional', subject: m.subject, html: m.html, text: m.text, idemKey: `pwdone-${u.id}-${uid(10)}` })
       .catch(e => log('warn', 'password changed email failed', { user: u.id, error: String(e && e.message).slice(0, 120) }));
   }
-  if (req.user) auth.endSession(req, res);
+  if (req.user) await auth.endSession(req, res);
   res.json({ ok: true, redirect: link.welcome ? `/login?welcome=1&u=${encodeURIComponent(u.username)}` : '/login?reset=1' });
 });

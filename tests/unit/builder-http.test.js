@@ -17,7 +17,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const games = await import('../../server/services/games.js');
 const { loadChat } = await import('../../server/builder/chat.js');
-const { q } = await import('../../server/db.js');
+const { q, qa } = await import('../../server/db.js');
 const { deicon } = await import('../support/deicon.js');  // icons read back as the emoji they stand for
 
 const server = createApp().listen(0); server.keepAliveTimeout = 0;
@@ -102,7 +102,7 @@ function holdBuilder({ save = true } = {}) {
   agent.registerProvider('mock', { run: async ctx => {
     g.ctx = ctx; ctx.steps.start('blocks'); ctx.emit('text', { text: 'Working on it. ' }); startIt();
     await Promise.race([g.open, new Promise(r => ctx.signal.addEventListener('abort', r, { once: true }))]);
-    if (save && !ctx.signal.aborted) ctx.tools.exec('write_game', { html: '<title>T</title><canvas></canvas><script>let s = 1;</script>', notes: 'First version' });
+    if (save && !ctx.signal.aborted) await ctx.tools.exec('write_game', { html: '<title>T</title><canvas></canvas><script>let s = 1;</script>', notes: 'First version' });
     return { model: 'mock' };
   } });
   return g;
@@ -110,7 +110,7 @@ function holdBuilder({ save = true } = {}) {
 const realBuilder = () => agent.registerProvider('mock', mock);
 const newGameFor = async c => (await c('/api/studio/new', { method: 'POST', body: {} })).json.id;
 const build = (c, id, text = 'Make a catch game about a fox. Just build it.', extra = {}) => c(`/api/studio/${id}/chat`, { method: 'POST', body: { text, detach: true, ...extra } });
-const idleGame = id => until(() => !runner.isBusy(id), 6000, 'the build to end');
+const idleGame = id => until(async () => !(await runner.isBusy(id)), 6000, 'the build to end');
 async function login(c, username, password = 'secret12') { const r = await c('/api/auth/login', { method: 'POST', body: { username, password } }); assert.equal(r.status, 200, r.text); }
 const pageData = html => JSON.parse(html.match(/<script type="application\/json" id="page-data">([\s\S]*?)<\/script>/)[1]);
 
@@ -129,7 +129,7 @@ let gameId;
 test('Start from a template: version 1 is the template; the Studio uses the player sandbox', async () => {
   const r = await owner('/api/studio/new', { method: 'POST', body: { template: 'catch' } });
   assert.equal(r.status, 200); gameId = r.json.id;
-  const vs = games.listVersions(gameId); assert.equal(vs.length, 1); assert.equal(vs[0].safety_status, 'pass');
+  const vs = await games.listVersions(gameId); assert.equal(vs.length, 1); assert.equal(vs[0].safety_status, 'pass');
   const page = await owner(`/studio/${gameId}`);
   assert.equal(page.status, 200);
   assert.match(page.text, /sandbox="allow-scripts allow-pointer-lock allow-orientation-lock"/);
@@ -190,9 +190,9 @@ test('HTTP-9/11: Restore and Save version wait while the Builder works (409); de
     const events = sse(await res.text()); const names = events.map(e => e[0]);
     assert.equal(names.at(-1), 'done'); assert.ok(names.includes('gone'), 'the stream hears the game is gone');
     for (const x of ['hello', 'caughtup', 'turn']) assert.ok(!names.includes(x), `the streamed POST has no ${x}`);
-    const row = q.get('SELECT status, end_reason, charged_day FROM builder_turns WHERE game_id=?', id);
+    const row = await qa.get('SELECT status, end_reason, charged_day FROM builder_turns WHERE game_id=?', id);
     assert.deepEqual([row.status, row.end_reason, row.charged_day], ['cancelled', 'deleted', null]);
-    assert.equal(games.listVersions(id).length, 1, 'nothing more was built');
+    assert.equal((await games.listVersions(id)).length, 1, 'nothing more was built');
   } finally { agent.hooks.screen = real; }
   runner.life.draining = true;
   try {
@@ -249,7 +249,7 @@ test('HTTP-2 who may watch: a stranger gets 404, a guest 403, signed out 401; an
   const gs = liveOf(guest, id); await gs.opened; assert.equal(gs.status, 403);
   const anon = liveOf(client(), id); await anon.opened; assert.equal(anon.status, 401);
   const admin = await signup('HttpAdmin2');
-  q.run("UPDATE users SET role='admin' WHERE username='HttpAdmin2'");
+  await qa.run("UPDATE users SET role='admin' WHERE username='HttpAdmin2'");
   const w = liveOf(admin, id); await w.opened; assert.equal(w.status, 200);
   try {
     await build(owner, id);
@@ -268,7 +268,7 @@ test('HTTP-3 nobody watching (a closed tab, a locked phone): a detached build st
   const before = (await kid(`/api/studio/${id}`)).json.turnsLeft;
   const r = await build(kid, id); assert.equal(r.status, 202);
   await idleGame(id);
-  const row = turns.lastEnded(id);
+  const row = await turns.lastEnded(id);
   assert.deepEqual([row.status, row.end_reason, row.versions], ['done', 'ok', 1]);
   const st = (await kid(`/api/studio/${id}`)).json;
   // The plan and version 1, then what it said after the card (saved as its own part, as the page draws it).
@@ -298,7 +298,7 @@ test('HTTP-4 signing out mid-build closes that session\'s streams at once (live 
     gate.open.resolve(); gate2.open.resolve();
     await idleGame(id); await idleGame(id2);
   } finally { realBuilder(); w.close(); }
-  assert.equal(turns.lastEnded(id).end_reason, 'ok'); assert.equal(turns.lastEnded(id2).end_reason, 'ok');
+  assert.equal((await turns.lastEnded(id)).end_reason, 'ok'); assert.equal((await turns.lastEnded(id2)).end_reason, 'ok');
   assert.equal((await kid(`/api/studio/${id}`)).status, 401);
   await login(kid, 'HttpSignOut');
   const st = (await kid(`/api/studio/${id}`)).json;
@@ -329,8 +329,8 @@ test('HTTP-6 a sign-in that ends on its own (expired, a school student idle for 
   const a = await signup('HttpExpire');
   const ida = await newGameFor(a);
   const wa = liveOf(a, ida); await wa.opened; await wa.until(s => s.names().includes('caughtup'));
-  q.run('DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE username=?)', 'HttpExpire');
-  live._tick();
+  await qa.run('DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE username=?)', 'HttpExpire');
+  await live._tick();
   await wa.until(s => s.ended, 500); assert.equal(wa.names().at(-1), 'signedout');
   // A school student idle for two hours (students: one hour), mid-build: the build still finishes.
   const b = await signup('HttpStudent');
@@ -339,13 +339,13 @@ test('HTTP-6 a sign-in that ends on its own (expired, a school student idle for 
   const wb = liveOf(b, idb); await wb.opened;
   try {
     await build(b, idb); await gate.started;
-    q.run("UPDATE users SET managed_school='sch-test' WHERE username='HttpStudent'");
-    live._tick(); assert.equal(wb.ended, false, 'still within the hour');
-    q.run('UPDATE sessions SET last_active=? WHERE user_id=(SELECT id FROM users WHERE username=?)', Date.now() - 2 * 3600e3, 'HttpStudent');
-    live._tick();
+    await qa.run("UPDATE users SET managed_school='sch-test' WHERE username='HttpStudent'");
+    await live._tick(); assert.equal(wb.ended, false, 'still within the hour');
+    await qa.run('UPDATE sessions SET last_active=? WHERE user_id=(SELECT id FROM users WHERE username=?)', Date.now() - 2 * 3600e3, 'HttpStudent');
+    await live._tick();
     await wb.until(s => s.ended, 500); assert.equal(wb.names().at(-1), 'signedout');
     gate.open.resolve(); await idleGame(idb);
-    assert.equal(turns.lastEnded(idb).end_reason, 'ok');
+    assert.equal((await turns.lastEnded(idb)).end_reason, 'ok');
   } finally { realBuilder(); wb.close(); }
   // A ban (moderation deletes the sessions with its own SQL): the stream ends at the next check, the build stops.
   const c = await signup('HttpBanned');
@@ -355,18 +355,18 @@ test('HTTP-6 a sign-in that ends on its own (expired, a school student idle for 
   try {
     await build(c, idc); await gate3.started;
     const { banUser } = await import('../../server/services/moderation.js');
-    banUser({ id: 'admin' }, q.get('SELECT id FROM users WHERE username=?', 'HttpBanned').id);
-    live._tick();
+    await banUser({ id: 'admin' }, (await qa.get('SELECT id FROM users WHERE username=?', 'HttpBanned')).id);
+    await live._tick();
     await wc.until(s => s.ended, 500); assert.equal(wc.names().at(-1), 'signedout');
     await gate3.ctx.between(2);   // the next round: the ban stops the build
     await idleGame(idc);
-    assert.deepEqual([turns.lastEnded(idc).status, turns.lastEnded(idc).end_reason], ['cancelled', 'banned']);
+    assert.deepEqual([(await turns.lastEnded(idc)).status, (await turns.lastEnded(idc)).end_reason], ['cancelled', 'banned']);
   } finally { realBuilder(); wc.close(); }
 });
 
 test('HTTP-8 limits: at most 8 streams per game (liveBusy), and 40 connects a minute per builder', async () => {
   const kid = await signup('HttpLimits');
-  const kidId = q.get('SELECT id FROM users WHERE username=?', 'HttpLimits').id;
+  const kidId = (await qa.get('SELECT id FROM users WHERE username=?', 'HttpLimits')).id;
   const id = await newGameFor(kid);
   const open = [];
   for (let i = 0; i < 8; i++) { const w = liveOf(kid, id); await w.opened; assert.equal(w.status, 200); open.push(w); }
@@ -404,7 +404,7 @@ test('HTTP-10 lists and the one-time note: Building… while it runs, then Ready
   r = await kid('/study/mine'); assert.doesNotMatch(r.text, /✨ Ready/);
   // An admin's build in the child's game: no note for the child.
   const admin = await signup('HttpAdmin10');
-  q.run("UPDATE users SET role='admin' WHERE username='HttpAdmin10'");
+  await qa.run("UPDATE users SET role='admin' WHERE username='HttpAdmin10'");
   assert.equal((await build(admin, id, 'Make it harder')).status, 202);
   await idleGame(id);
   r = await kid('/me'); assert.doesNotMatch(r.text, /is ready!|has news/);
@@ -420,7 +420,7 @@ test('HTTP-11 deleting a game mid-build stops the build and tells its live strea
     assert.equal((await kid(`/api/studio/${id}/delete`, { method: 'POST', body: {} })).status, 200);
     await w.until(s => s.ended, 1000); assert.equal(w.names().at(-1), 'gone');
     await idleGame(id);
-    assert.deepEqual([turns.lastEnded(id).status, turns.lastEnded(id).end_reason], ['cancelled', 'deleted']);
+    assert.deepEqual([(await turns.lastEnded(id)).status, (await turns.lastEnded(id)).end_reason], ['cancelled', 'deleted']);
     const again = liveOf(kid, id); await again.opened; assert.equal(again.status, 404);
   } finally { realBuilder(); w.close(); }
 });
@@ -466,8 +466,8 @@ test('HTTP-13 follow-ups over HTTP: 200 with the follow-up, the live stream hear
     const up = (await kid(`/api/studio/${id}/uploads?name=notes.txt`, { method: 'POST', body: Buffer.from('a fox who hops'), headers: { 'content-type': 'application/octet-stream' } })).json.upload;
     const withUp = await build(kid, id, 'use my notes', { uploads: [up.id] });
     assert.deepEqual([withUp.status, withUp.json.code], [409, 'uploads']);
-    assert.equal(q.get('SELECT used_at FROM builder_uploads WHERE id=?', up.id).used_at, null, 'the upload stays unused');
-    const admin = await signup('HttpFuAdmin'); q.run("UPDATE users SET role='admin' WHERE username='HttpFuAdmin'");
+    assert.equal((await qa.get('SELECT used_at FROM builder_uploads WHERE id=?', up.id)).used_at, null, 'the upload stays unused');
+    const admin = await signup('HttpFuAdmin'); await qa.run("UPDATE users SET role='admin' WHERE username='HttpFuAdmin'");
     const a = await build(admin, id, 'make it blue');
     assert.deepEqual([a.status, a.json.code], [409, 'notYours']);
     for (const text of ['make it red', 'add a second level']) assert.equal((await build(kid, id, text)).status, 200);
@@ -488,19 +488,19 @@ test('HTTP-15 list rules: a build stopped by the time cap after saving is "Stopp
   const cap = config.builderTurnMaxMs; config.builderTurnMaxMs = 300;
   agent.registerProvider('mock', { run: async ctx => {
     ctx.steps.start('blocks');
-    ctx.tools.exec('write_game', { html: '<title>T</title><canvas></canvas><script>let s = 1;</script>', notes: 'First version' });
+    await ctx.tools.exec('write_game', { html: '<title>T</title><canvas></canvas><script>let s = 1;</script>', notes: 'First version' });
     await new Promise(r => ctx.signal.addEventListener('abort', r, { once: true }));
     return { model: 'mock' };
   } });
   try { await build(kid, id); await idleGame(id); } finally { config.builderTurnMaxMs = cap; realBuilder(); }
-  const row = turns.lastEnded(id);
+  const row = await turns.lastEnded(id);
   assert.deepEqual([row.status, row.end_reason, row.versions, row.can_continue], ['failed', 'timeout', 1, 1]);
   let r = await kid('/study/mine'); assert.match(r.text, /⚠️ Stopped/); assert.doesNotMatch(r.text, /✨ Ready/);
   assert.match(r.text, /class="notice warn pagenote" role="status">⚠️ “⁨[^⁩]+⁩” stopped before it was finished\./);
   const st = (await kid(`/api/studio/${id}`)).json; assert.equal(st.lastTurn.cont, true);
   // An admin builds in the child's game.
   const admin = await signup('HttpAdmin15');
-  q.run("UPDATE users SET role='admin' WHERE username='HttpAdmin15'");
+  await qa.run("UPDATE users SET role='admin' WHERE username='HttpAdmin15'");
   const gate = holdBuilder();
   try {
     await build(admin, id, 'Make it harder'); await gate.started;
@@ -539,16 +539,16 @@ test('detached POST errors are JSON with a code: empty, no turns left, 2 builds 
   const id = await newGameFor(kid);
   let r = await build(kid, id, '   ');
   assert.equal(r.status, 400); assert.equal(r.json.code, 'empty');
-  const kidId = q.get('SELECT id FROM users WHERE username=?', 'HttpErrors').id;
+  const kidId = (await qa.get('SELECT id FROM users WHERE username=?', 'HttpErrors')).id;
   const { today } = await import('../../server/db.js');
-  q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,999) ON CONFLICT(user_id, day) DO UPDATE SET turns=999', kidId, today());
+  await qa.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,999) ON CONFLICT(user_id, day) DO UPDATE SET turns=999', kidId, today());
   r = await build(kid, id);
   assert.equal(r.status, 429); assert.equal(r.json.code, 'limit'); assert.match(r.json.error, /Builder messages for today/);
   // One message a day reads as one, not "all 1 Builder messages".
   assert.equal(tEn('builder.errors.limit', { count: 1 }), 'You have used your 1 Builder message for today. Come back tomorrow for more!');
   assert.equal(tEn('builder.errors.limit', { count: 7 }), 'You have used all 7 Builder messages for today. Come back tomorrow for more!');
-  assert.equal(q.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', id).n, 0, 'nothing stored');
-  q.run('DELETE FROM builder_usage WHERE user_id=?', kidId);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', id)).n, 0, 'nothing stored');
+  await qa.run('DELETE FROM builder_usage WHERE user_id=?', kidId);
   const gate = holdBuilder();
   try {
     const a = await newGameFor(kid), b = await newGameFor(kid);
@@ -563,7 +563,7 @@ test('meta: text is cleaned; icon must come from the picker', async () => {
   r = await owner(`/api/studio/${gameId}/meta`, { method: 'POST', body: { description: 'email me at kid@example.com' } }); assert.equal(r.status, 400);
   r = await owner(`/api/studio/${gameId}/meta`, { method: 'POST', body: { icon: '<b>' } }); assert.equal(r.status, 400);
   r = await owner(`/api/studio/${gameId}/meta`, { method: 'POST', body: { title: 'Fruit Frenzy', icon: '🍕', category: 'silly', tags: '#fruit, Fast', orientation: 'portrait', players_max: 2, cover: 'mint' } });
-  assert.equal(r.status, 200); const g = games.getGame(gameId);
+  assert.equal(r.status, 200); const g = await games.getGame(gameId);
   assert.deepEqual([g.title, g.icon, g.category, g.tags, g.orientation, g.players_max, g.cover], ['Fruit Frenzy', '🍕', 'silly', 'fruit,fast', 'portrait', 2, 'mint']);
 });
 
@@ -586,11 +586,11 @@ test('uploads: owner-only, signature-checked, metadata stripped, never in versio
   const res = await owner(`/api/studio/${gameId}/chat`, { method: 'POST', body: { text: 'here is my idea', uploads: [up.id] }, raw: true });
   const events = sse(await res.text());
   assert.match(events.filter(e => e[0] === 'text').map(e => e[1].text).join(''), /I love your picture "dragon.png"/);
-  const chat = loadChat(gameId); const json = JSON.stringify(chat.messages);
+  const chat = await loadChat(gameId); const json = JSON.stringify(chat.messages);
   assert.match(json, /"name":"dragon.png"/);
   const b64 = served.toString('base64');
   assert.ok(!json.includes(b64) && !json.includes(b64.slice(0, 40)), 'no bytes in the transcript');
-  for (const v of games.listVersions(gameId)) assert.ok(!games.getVersion(v.id).html.includes(b64.slice(0, 40)), 'never copied into a game');
+  for (const v of await games.listVersions(gameId)) assert.ok(!(await games.getVersion(v.id)).html.includes(b64.slice(0, 40)), 'never copied into a game');
   r = await owner(`/api/studio/${gameId}/uploads/${up.id}`, { method: 'DELETE' }); assert.equal(r.status, 400, 'already sent');
   const r2 = await owner(`/api/studio/${gameId}/uploads?name=tmp.png`, { method: 'POST', body: bytes, headers: { 'content-type': 'application/octet-stream' } });
   r = await owner(`/api/studio/${gameId}/uploads/${r2.json.upload.id}`, { method: 'DELETE' }); assert.equal(r.status, 200);
@@ -604,32 +604,32 @@ test('publish, share and update a live game; public updates wait for review whil
   assert.equal(r.status, 200); assert.match(r.json.message, /Brought back as version 3/); assert.equal(r.json.state.current.number, 3);
   r = await owner(`/api/studio/${gameId}/publish`, { method: 'POST', body: { visibility: 'friends' } });
   assert.equal(r.status, 200); assert.equal(r.json.state.live.number, 3);
-  let g = games.getGame(gameId); assert.equal(g.visibility, 'friends'); const liveV = g.published_version_id;
+  let g = await games.getGame(gameId); assert.equal(g.visibility, 'friends'); const liveV = g.published_version_id;
   r = await owner(`/api/studio/${gameId}/update`, { method: 'POST', body: {} }); assert.equal(r.status, 200, 'update with nothing new is harmless');
   r = await owner(`/api/studio/${gameId}/restore`, { method: 'POST', body: { versionId: v2.id } });
   assert.notEqual(r.json.state.current.id, r.json.state.live.id, 'editing a newer version than the live one');
   r = await owner(`/api/studio/${gameId}/update`, { method: 'POST', body: {} });
-  g = games.getGame(gameId); assert.equal(r.json.state.live.number, r.json.state.current.number, 'friends update goes live at once'); assert.notEqual(g.published_version_id, liveV);
+  g = await games.getGame(gameId); assert.equal(r.json.state.live.number, r.json.state.current.number, 'friends update goes live at once'); assert.notEqual(g.published_version_id, liveV);
   // go public: waits for review (no API key) while friends keep playing
   r = await owner(`/api/studio/${gameId}/visibility`, { method: 'POST', body: { visibility: 'public' } });
-  assert.equal(r.json.state.pending.number, r.json.state.live.number); assert.equal(games.getGame(gameId).visibility, 'friends');
+  assert.equal(r.json.state.pending.number, r.json.state.live.number); assert.equal((await games.getGame(gameId)).visibility, 'friends');
   // edit again, then Update live activity: friends get it now AND the public request moves to the new version
   await (await owner(`/api/studio/${gameId}/chat`, { method: 'POST', body: { text: 'make it easier' }, raw: true })).text();
-  const before = games.getGame(gameId);
+  const before = await games.getGame(gameId);
   r = await owner(`/api/studio/${gameId}/update`, { method: 'POST', body: {} });
-  assert.equal(r.status, 200); const after = games.getGame(gameId);
+  assert.equal(r.status, 200); const after = await games.getGame(gameId);
   assert.equal(after.published_version_id, before.current_version_id); assert.equal(after.pending_version_id, before.current_version_id);
   assert.match(r.json.message, /waiting for its check/);
   const list = await owner('/study/mine'); assert.match(list.text, /Update waiting for review/); assert.match(list.text, /Live: 👫 Friends/);
   // admin approves -> public; then another update goes to review while the old version stays live
   const { approve } = await import('../../server/services/publish.js');
-  approve({ id: 'admin' }, gameId, 'Nice!');
-  assert.equal(games.getGame(gameId).visibility, 'public');
+  await approve({ id: 'admin' }, gameId, 'Nice!');
+  assert.equal((await games.getGame(gameId)).visibility, 'public');
   await (await owner(`/api/studio/${gameId}/chat`, { method: 'POST', body: { text: 'make it harder' }, raw: true })).text();
-  const live = games.getGame(gameId).published_version_id;
+  const live = (await games.getGame(gameId)).published_version_id;
   r = await owner(`/api/studio/${gameId}/update`, { method: 'POST', body: {} });
   assert.equal(r.json.state.live.id, live, 'players keep the old version'); assert.ok(r.json.state.pending, 'update waits for review');
-  assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='game.submit_review' AND target=?", gameId));
+  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='game.submit_review' AND target=?", gameId));
 });
 
 test('My games: rename and delete from /build; a deleted live game is gone for everyone', async () => {
@@ -637,7 +637,7 @@ test('My games: rename and delete from /build; a deleted live game is gone for e
   let r = await owner('/api/studio/new', { method: 'POST', body: {} }); const draft = r.json.id;
   // an empty game nothing was built in is not listed (docs/decisions.md "Builder in the chat and Studio: audit 6")
   r = await owner('/study/mine'); assert.doesNotMatch(r.text, new RegExp(`data-id="${draft}"`));
-  games.addVersion(draft, '<title>Draft</title><p>hi</p>', { createdBy: games.getGame(draft).owner_id, safetyStatus: 'pass' });
+  await games.addVersion(draft, '<title>Draft</title><p>hi</p>', { createdBy: (await games.getGame(draft)).owner_id, safetyStatus: 'pass' });
   r = await owner('/study/mine'); assert.match(r.text, new RegExp(`data-id="${draft}"`)); assert.match(r.text, /data-delete/); assert.match(r.text, /data-rename/);
   r = await owner(`/api/studio/${draft}/meta`, { method: 'POST', body: { title: 'Space Cats' } }); assert.equal(r.json.state.game.title, 'Space Cats');
   r = await stranger(`/api/studio/${draft}/delete`, { method: 'POST', body: {} }); assert.equal(r.status, 404, 'not yours');
@@ -645,23 +645,23 @@ test('My games: rename and delete from /build; a deleted live game is gone for e
   r = await owner('/study/mine'); assert.doesNotMatch(r.text, new RegExp(`data-id="${draft}"`));
   assert.equal((await owner(`/studio/${draft}`)).status, 404); assert.equal((await owner(`/api/studio/${draft}`)).status, 404);
   assert.equal((await owner(`/api/studio/${draft}/delete`, { method: 'POST', body: {} })).status, 404, 'only once');
-  assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='game.delete' AND target=?", draft));
+  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='game.delete' AND target=?", draft));
 
   // the public game from the test above, with an update waiting for review
-  const g = games.getGame(gameId); assert.equal(g.visibility, 'public'); assert.ok(g.pending_version_id);
+  const g = await games.getGame(gameId); assert.equal(g.visibility, 'public'); assert.ok(g.pending_version_id);
   assert.equal((await stranger(`/g/${g.slug}`)).status, 200);
   r = await owner(`/api/studio/${gameId}/delete`, { method: 'POST', body: {} }); assert.equal(r.status, 200);
-  const d = games.getGame(gameId); assert.equal(d.status, 'deleted'); assert.equal(d.pending_version_id, null, 'out of the review queue');
+  const d = await games.getGame(gameId); assert.equal(d.status, 'deleted'); assert.equal(d.pending_version_id, null, 'out of the review queue');
   assert.equal((await stranger(`/g/${g.slug}`)).status, 404); assert.equal((await owner(`/g/${g.slug}`)).status, 404);
-  assert.ok(!games.listVisible(null, { limit: 500 }).some(x => x.id === gameId), 'off every list');
+  assert.ok(!(await games.listVisible(null, { limit: 500 })).some(x => x.id === gameId), 'off every list');
 });
 
 test('starter (seed) games cannot be deleted, even by an admin', async () => {
-  const seed = games.createGame('admin', { title: 'Seedy', source: 'seed' });
-  q.run("UPDATE users SET role='admin' WHERE username=?", 'HttpStranger');
+  const seed = await games.createGame('admin', { title: 'Seedy', source: 'seed' });
+  await qa.run("UPDATE users SET role='admin' WHERE username=?", 'HttpStranger');
   try {
     const r = await stranger(`/api/studio/${seed.id}/delete`, { method: 'POST', body: {} });
     assert.equal(r.status, 400); assert.match(r.json.error, /Starter activities/);
-    assert.notEqual(games.getGame(seed.id).status, 'deleted');
-  } finally { q.run("UPDATE users SET role='player' WHERE username=?", 'HttpStranger'); }
+    assert.notEqual((await games.getGame(seed.id)).status, 'deleted');
+  } finally { await qa.run("UPDATE users SET role='player' WHERE username=?", 'HttpStranger'); }
 });

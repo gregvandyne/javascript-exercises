@@ -31,14 +31,16 @@ const SHOTS = process.env.HRPEN_SHOTS || '';
 const browsers = [];   // [{ name, browser }]
 let skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'HrPenBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Homeroom Pen Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Pen', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HrPenBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Homeroom Pen Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Pen', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: '3A Pen', teacherId: teacher.id }).class;
-const kids = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hal'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return u; });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: '3A Pen', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hal'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return u; })
+);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -51,9 +53,9 @@ test.before(async () => {
 });
 test.after(async () => { for (const b of browsers) await b.browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
-const reset = () => H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [] });
-const area = () => H.roomOf(cls.id).area;
-const until = async (fn, what) => { for (let i = 0; i < 40; i++) { if (fn()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail(`timed out: ${what}`); };
+const reset = async () => await H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [] });
+const area = async () => (await H.roomOf(cls.id)).area;
+const until = async (fn, what) => { for (let i = 0; i < 40; i++) { if (await fn()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail(`timed out: ${what}`); };
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
 const IPHONE = { viewport: { width: 390, height: 664 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
   userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' };
@@ -61,7 +63,7 @@ async function open(browser, opts = {}, who = teacher, url = `/class/${cls.id}/h
   // (isMobile is Chromium's only: WebKit gets the same size and touch without it)
   const o = browser.browserType().name() === 'chromium' ? opts : Object.fromEntries(Object.entries(opts).filter(([k]) => k !== 'isMobile'));
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, ...o });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${url}`);
   return { ctx, page, errors };
@@ -79,43 +81,43 @@ const ring = (b, n = 20) => Array.from({ length: n + 1 }, (_, i) => ({ x: b.x + 
 const box = (page, sel) => page.locator(sel).first().boundingBox();
 const inkCount = page => page.locator('#hr-ink polyline').count();
 
-test('the server keeps board ink (board pixels, palette colors, at least two points), drops the rest; an older board has none', () => {
-  reset();
-  assert.equal(area().ink, undefined, 'an older board (no ink) saves as before');
-  const r = H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [
+test('the server keeps board ink (board pixels, palette colors, at least two points), drops the rest; an older board has none', async () => {
+  await reset();
+  assert.equal((await area()).ink, undefined, 'an older board (no ink) saves as before');
+  const r = await H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [
     { id: 'k1', c: '#E53935', w: 'L', pts: [{ x: 100, y: 900 }, { x: 180.26, y: 940 }, { x: -50, y: 99999 }] },
     { id: 'k<b>', c: 'red', pts: [{ x: 10, y: 10 }, { x: 20, y: 20 }] },
     { pts: [{ x: 5, y: 5 }] }, { pts: 'nope' }, null,
   ] });
   assert.ok(r.ok);
-  const ink = area().ink;
+  const ink = (await area()).ink;
   assert.equal(ink.length, 2, 'a one-point line and junk are dropped');
   assert.deepEqual(ink[0], { id: 'k1', c: '#E53935', w: 'L', pts: [{ x: 100, y: 900 }, { x: 180.3, y: 940 }, { x: 0, y: 6000 }] });
   assert.equal(ink[1].c, '#141414', 'an unknown color is black'); assert.equal(ink[1].id, 'kb');
   const many = Array.from({ length: INK.strokes + 5 }, () => ({ pts: [{ x: 1, y: 1 }, { x: 2, y: 2 }] }));
   assert.equal(cleanInk(many).length, INK.strokes, 'at most INK.strokes lines');
   assert.equal(cleanInk([{ pts: Array.from({ length: INK.points + 50 }, (_, i) => ({ x: i, y: i })) }])[0].pts.length, INK.points);
-  reset(); assert.equal(area().ink, undefined, 'cleared');
+  await reset(); assert.equal((await area()).ink, undefined, 'cleared');
 });
 
 test('the pen draws outside the teacher\'s area: saved, drawn again after a reload, undone, redone, cleared; the area keeps its own lines', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
   for (const { name, browser } of browsers) {
-    reset();
+    await reset();
     const { ctx, page, errors } = await board(browser);
     await boardTools(page); await page.click('[data-hrmode="pen"]');
     // around the first desk (outside the teacher's area)
     const d = await box(page, '.hr-desk');
     await drag(page, ring(d));
-    await until(() => (area().ink || []).length === 1, `${name}: board ink saved`);
-    assert.equal(area().__ann.strokes.length, 0, `${name}: not an area line`);
-    const pts = area().ink[0].pts;
+    await until(async () => ((await area()).ink || []).length === 1, `${name}: board ink saved`);
+    assert.equal((await area()).__ann.strokes.length, 0, `${name}: not an area line`);
+    const pts = (await area()).ink[0].pts;
     assert.ok(pts.length > 5 && pts.every(p => p.y > 420), `${name}: in board pixels, under the area ${JSON.stringify(pts.slice(0, 2))}`);
     // and one in the teacher's area: the area's own line, as before
     const a = await box(page, '.hr-area');
     await drag(page, [{ x: a.x + a.width * 0.3, y: a.y + a.height * 0.5 }, { x: a.x + a.width * 0.5, y: a.y + a.height * 0.6 }]);
-    await until(() => area().__ann.strokes.length === 1, `${name}: area line saved`);
-    assert.equal(area().ink.length, 1, name);
+    await until(async () => (await area()).__ann.strokes.length === 1, `${name}: area line saved`);
+    assert.equal((await area()).ink.length, 1, name);
     assert.equal(await inkCount(page), 1, `${name}: drawn over the desks`);
     // a tap on a desk with the pen draws nothing and opens nothing
     await page.mouse.click(d.x + d.width / 2, d.y + 8);
@@ -129,23 +131,23 @@ test('the pen draws outside the teacher\'s area: saved, drawn again after a relo
     await boardTools(page); await page.click('[data-hrmode="pen"]');
     const d2 = await box(page, '.hr-desk >> nth=3');
     await drag(page, ring(d2, 12));
-    await until(() => (area().ink || []).length === 2, `${name}: second board line`);
+    await until(async () => ((await area()).ink || []).length === 2, `${name}: second board line`);
     await boardTools(page); await page.click('#hr-tools [data-hr="undo"]');
-    await until(() => (area().ink || []).length === 1, `${name}: undone`);
+    await until(async () => ((await area()).ink || []).length === 1, `${name}: undone`);
     assert.equal(await inkCount(page), 1, name);
     await boardTools(page); await page.click('#hr-tools [data-hr="redo"]');
-    await until(() => (area().ink || []).length === 2, `${name}: redone`);
+    await until(async () => ((await area()).ink || []).length === 2, `${name}: redone`);
     await page.click('[data-hr="clearpen"]');
-    await until(() => !area().ink && area().__ann.strokes.length === 0, `${name}: Clear the pen`);
+    await until(async () => !(await area()).ink && (await area()).__ann.strokes.length === 0, `${name}: Clear the pen`);
     assert.equal(await inkCount(page), 0, name);
     await boardTools(page); await page.click('#hr-tools [data-hr="undo"]');
-    await until(() => (area().ink || []).length === 2 && area().__ann.strokes.length === 1, `${name}: Clear the pen undone`);
+    await until(async () => ((await area()).ink || []).length === 2 && (await area()).__ann.strokes.length === 1, `${name}: Clear the pen undone`);
     // Select pans again (a drag on the board moves the view, draws nothing)
     await boardTools(page); await page.click('[data-hrmode="move"]');
     const before = await page.evaluate(() => document.getElementById('hr-world').style.transform);
     await drag(page, [{ x: 700, y: 520 }, { x: 760, y: 470 }]);
     assert.notEqual(await page.evaluate(() => document.getElementById('hr-world').style.transform), before, `${name}: panned`);
-    assert.equal(area().ink.length, 2, name);
+    assert.equal((await area()).ink.length, 2, name);
     assert.deepEqual(errors, [], name);
     await ctx.close();
   }
@@ -154,7 +156,7 @@ test('the pen draws outside the teacher\'s area: saved, drawn again after a relo
 test('a phone: one finger draws anywhere at any zoom, two fingers pan and zoom without drawing', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const chromium = browsers.find(b => b.name === 'chromium'); if (!chromium) return t.skip('needs Chromium');
-  reset();
+  await reset();
   const { ctx, page, errors } = await board(chromium.browser, IPHONE);
   // (a phone: Board tools are the rail's Board tools drawer, which steps aside once a tool is on)
   await boardTools(page); await page.click('[data-hrmode="pen"]');
@@ -162,25 +164,25 @@ test('a phone: one finger draws anywhere at any zoom, two fingers pan and zoom w
   const z0 = await page.locator('#hr-zoom .rm-pct').textContent();
   const d = await box(page, '.hr-desk >> nth=1');
   await touch(ctx, page, ring(d, 14).map(p => [{ x: p.x, y: p.y }]));
-  await until(() => (area().ink || []).length === 1, 'a finger drew around a desk');
+  await until(async () => ((await area()).ink || []).length === 1, 'a finger drew around a desk');
   // two fingers: a pinch (zoom) and a pan, no line
   await touch(ctx, page, [[{ x: 150, y: 290, id: 1 }, { x: 240, y: 290, id: 2 }], [{ x: 140, y: 300, id: 1 }, { x: 260, y: 300, id: 2 }], [{ x: 120, y: 320, id: 1 }, { x: 290, y: 320, id: 2 }]]);
   await page.waitForTimeout(700);
   assert.notEqual(await page.locator('#hr-zoom .rm-pct').textContent(), z0, 'two fingers zoomed');
-  assert.equal((area().ink || []).length, 1, 'and drew nothing');
+  assert.equal(((await area()).ink || []).length, 1, 'and drew nothing');
   assert.equal(await inkCount(page), 1);
   // at the new zoom a finger still draws (below the pen's bar across the board's top)
   const b = await box(page, '#hr-board');
   await touch(ctx, page, [[{ x: b.x + 100, y: b.y + 110 }], [{ x: b.x + 140, y: b.y + 140 }], [{ x: b.x + 180, y: b.y + 110 }]]);
-  await until(() => (area().ink || []).length + area().__ann.strokes.length === 2, 'a second line (the board\'s or the area\'s, wherever the zoom put it)');
+  await until(async () => ((await area()).ink || []).length + (await area()).__ann.strokes.length === 2, 'a second line (the board\'s or the area\'s, wherever the zoom put it)');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('the pen\'s bar on a phone: 40px icons inside the screen, not on each other, the zoom pill or Oomba\'s button; the panel\'s row on a tablet and a laptop', { timeout: 200000 }, async t => {
   if (skip) return t.skip(skip);
-  reset();
-  H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [{ c: '#E53935', pts: [{ x: 500, y: 700 }, { x: 900, y: 760 }] }] });
+  await reset();
+  await H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [{ c: '#E53935', pts: [{ x: 500, y: 700 }, { x: 900, y: 760 }] }] });
   const overlap = (a, b) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
   for (const { name, browser } of browsers) {
     for (const w of [320, 375, 390, 430, 820, 1366]) {
@@ -235,8 +237,8 @@ test('the pen\'s bar on a phone: 40px icons inside the screen, not on each other
 test('a student\'s See the room shows the board\'s pen lines; the projector does not', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const chromium = browsers[0];
-  reset();
-  H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [{ c: '#1E88E5', pts: [{ x: 0.1, y: 0.5 }, { x: 0.4, y: 0.5 }] }] }, shapes: [], ink: [{ c: '#E53935', pts: [{ x: 500, y: 700 }, { x: 900, y: 760 }] }] });
+  await reset();
+  await H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [{ c: '#1E88E5', pts: [{ x: 0.1, y: 0.5 }, { x: 0.4, y: 0.5 }] }] }, shapes: [], ink: [{ c: '#E53935', pts: [{ x: 500, y: 700 }, { x: 900, y: 760 }] }] });
   const { ctx, page, errors } = await open(chromium.browser, {}, kids[0], `/class/${cls.id}/desk`);
   await page.waitForSelector('[data-hd="room"]'); await page.click('[data-hd="room"]');
   await page.waitForSelector('.hd-room .hd-rdesk'); await page.waitForTimeout(300);
@@ -258,7 +260,7 @@ test('a student\'s See the room shows the board\'s pen lines; the projector does
 test('a phone at 14%: a tap near a thin board line selects it; a drag moves it; Delete with Undo; saved', { timeout: 150000 }, async t => {
   if (skip) return t.skip(skip);
   const chromium = browsers.find(b => b.name === 'chromium'); if (!chromium) return t.skip('needs Chromium');
-  H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [{ id: 'k1', c: '#D6457A', pts: [{ x: 300, y: 1180 }, { x: 900, y: 1180 }, { x: 1500, y: 1190 }] }] });
+  await H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [{ id: 'k1', c: '#D6457A', pts: [{ x: 300, y: 1180 }, { x: 900, y: 1180 }, { x: 1500, y: 1190 }] }] });
   const { ctx, page, errors } = await board(chromium.browser, IPHONE);
   const pct = async () => parseFloat(await page.locator('#hr-zoom .rm-pct').textContent());
   for (let i = 0; i < 12 && (await pct()) > 14; i++) { await page.locator('[data-hr="zout"]').tap(); await page.waitForTimeout(120); }
@@ -273,22 +275,22 @@ test('a phone at 14%: a tap near a thin board line selects it; a drag moves it; 
   assert.ok(await page.evaluate(a => !!document.elementFromPoint(a.x, a.y)?.closest('#hr-world'), at), 'the tap lands on the board itself');
   await touch(ctx, page, [[at]]);
   await page.waitForSelector('#hr-seltools:not([hidden]) [data-hrsel="delete"]');
-  assert.ok(await page.locator('.hr-sel .hr-selbox').count() === 1 && await page.locator('.hr-sel .hr-h').count() === 4, 'its box and four corner handles');
+  assert.ok((await page.locator('.hr-sel .hr-selbox').count()) === 1 && (await page.locator('.hr-sel .hr-h').count()) === 4, 'its box and four corner handles');
   await shot(page, 'phone-14-ink-selected');
   // a drag moves it (and the board's view stays where it was)
-  const z = (await pct()) / 100, before = area().ink[0].pts[0];
+  const z = (await pct()) / 100, before = (await area()).ink[0].pts[0];
   await touch(ctx, page, Array.from({ length: 9 }, (_, i) => [{ x: lb.x + lb.width * 0.3, y: lb.y + lb.height / 2 + i * 5 }]));
-  await until(() => area().ink && area().ink[0] && area().ink[0].pts[0].y > before.y + 100, 'the line moved down and was saved');
-  const moved = area().ink[0].pts[0];
+  await until(async () => (await area()).ink && (await area()).ink[0] && (await area()).ink[0].pts[0].y > before.y + 100, 'the line moved down and was saved');
+  const moved = (await area()).ink[0].pts[0];
   assert.ok(Math.abs((moved.y - before.y) - 40 / z) < 30 / z, `moved by the finger's 40 px (${moved.y - before.y} board px at ${z})`);
   assert.ok(Math.abs(moved.x - before.x) < 1, 'straight down');
   // Delete: gone, saved; Undo brings it back
   await page.locator('#hr-seltools [data-hrsel="delete"]').tap();
-  await until(() => !(area().ink || []).length, 'deleted and saved');
+  await until(async () => !((await area()).ink || []).length, 'deleted and saved');
   assert.equal(await inkCount(page), 0);
   await page.waitForSelector('.mp-undo:not([hidden]) .mp-undobtn');
   await page.locator('.mp-undo .mp-undobtn').tap();
-  await until(() => (area().ink || []).length === 1, 'Undo brought it back, saved');
+  await until(async () => ((await area()).ink || []).length === 1, 'Undo brought it back, saved');
   assert.equal(await inkCount(page), 1);
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -297,7 +299,7 @@ test('a phone at 14%: a tap near a thin board line selects it; a drag moves it; 
 test('a phone held sideways: the class bar is one row; the selection\'s toolbar is never under the dock, its Delete takes the line', { timeout: 150000 }, async t => {
   if (skip) return t.skip(skip);
   const chromium = browsers.find(b => b.name === 'chromium'); if (!chromium) return t.skip('needs Chromium');
-  H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [{ id: 'k3', c: '#D6457A', pts: [{ x: 2050, y: 40 }, { x: 2050, y: 340 }, { x: 2050, y: 640 }] }] });
+  await H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [{ id: 'k3', c: '#D6457A', pts: [{ x: 2050, y: 40 }, { x: 2050, y: 340 }, { x: 2050, y: 640 }] }] });
   const { ctx, page, errors } = await board(chromium.browser, { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
   // the class bar: the switcher and the tabs on one row, so the board keeps its height
   const bar = await box(page, '#cv-bar'), bd = await box(page, '#hr-board');
@@ -326,7 +328,7 @@ test('a phone held sideways: the class bar is one row; the selection\'s toolbar 
   assert.ok(m.delOnTop, 'nothing covers Delete');
   await shot(page, 'landscape-ink-selected');
   await page.locator('#hr-seltools [data-hrsel="delete"]').tap();
-  await until(() => !(area().ink || []).length, 'deleted and saved');
+  await until(async () => !((await area()).ink || []).length, 'deleted and saved');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -334,13 +336,13 @@ test('a phone held sideways: the class bar is one row; the selection\'s toolbar 
 test('a laptop: a click near a board line selects it; Delete key takes it; the area\'s own lines and shapes as before', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const chromium = browsers.find(b => b.name === 'chromium'); if (!chromium) return t.skip('needs Chromium');
-  H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [{ id: 'k2', c: '#141414', pts: [{ x: 300, y: 1380 }, { x: 1500, y: 1380 }] }] });
+  await H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [{ id: 'k2', c: '#141414', pts: [{ x: 300, y: 1380 }, { x: 1500, y: 1380 }] }] });
   const { ctx, page, errors } = await board(chromium.browser, {});
   const lb = await box(page, '#hr-ink polyline');
   await page.mouse.click(lb.x + lb.width / 2, lb.y + lb.height / 2 + 8);
   await page.waitForSelector('#hr-seltools:not([hidden]) [data-hrsel="delete"]');
   await page.keyboard.press('Delete');
-  await until(() => !(area().ink || []).length, 'the Delete key took it, saved');
+  await until(async () => !((await area()).ink || []).length, 'the Delete key took it, saved');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

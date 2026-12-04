@@ -25,14 +25,14 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'TzBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Zoo School' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Key', role: 'teacher' }).user.id);
-const cls = S.createClass(boss, school.id, { name: '3c typing', teacherId: teacher.id }).class;
-const kid = S.createSchoolAccount(teacher, school.id, { rosterName: 'Kit Pupil' }).user; S.addToClass(teacher, cls.id, kid.id);
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-const ZOO = importGame(path.join(ROOT, 'seed-games/typing-zoo.html'), path.join(ROOT, 'seed-games/typing-zoo.json'), official.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'TzBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Zoo School' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Key', role: 'teacher' })).user.id);
+const cls = (await S.createClass(boss, school.id, { name: '3c typing', teacherId: teacher.id })).class;
+const kid = (await S.createSchoolAccount(teacher, school.id, { rosterName: 'Kit Pupil' })).user; await S.addToClass(teacher, cls.id, kid.id);
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+const ZOO = await importGame(path.join(ROOT, 'seed-games/typing-zoo.html'), path.join(ROOT, 'seed-games/typing-zoo.json'), official.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -45,7 +45,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(user, viewport = { width: 1280, height: 800 }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, ...(viewport.width < 600 ? { isMobile: true, hasTouch: true } : {}) });
-  const [name, value] = cookieOf(user.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(user.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage();
   const errors = [], blocked = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -83,7 +83,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
 }
 
 test('TZ-2: a student opens a teacher\'s lesson from its class code, with Open and with Enter', { skip, timeout: 120e3 }, async () => {
-  const set = gameSets.save(ZOO.id, teacher.id, [{ t: 'Farm', x: 'the cat sat on the mat and ran', k: 'lesson' }], null, 'typing-zoo', { title: 'Farm' }).id;
+  const set = (await gameSets.save(ZOO.id, teacher.id, [{ t: 'Farm', x: 'the cat sat on the mat and ran', k: 'lesson' }], null, 'typing-zoo', { title: 'Farm' })).id;
   const code = set.replace(/^s-/, '').toUpperCase();
   for (const how of ['click', 'Enter']) {
     const { ctx, page, errors, blocked } = await open(kid);

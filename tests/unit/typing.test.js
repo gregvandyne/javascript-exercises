@@ -15,16 +15,16 @@ const TY = await import('../../server/services/typing.js');
 const { scanVersion } = await import('../../server/services/scanner.js');
 const { cleanText } = await import('../../server/services/textfilter.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const html = fs.readFileSync('seed-games/typing-zoo.html', 'utf8');
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const get = async (who, path) => { const r = await fetch(base + path, { headers: { cookie: cookieFor(who.id) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const get = async (who, path) => { const r = await fetch(base + path, { headers: { cookie: await cookieFor(who.id) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 
-test('the game passes the scanner, starts the way seed games must, and its lessons are the server\'s', () => {
+test('the game passes the scanner, starts the way seed games must, and its lessons are the server\'s', async () => {
   assert.equal(scanVersion(html).status, 'pass');
   assert.match(html, /^<title>Typing Zoo<\/title>\n<style>/);
   const ids = [...html.matchAll(/\{ id: '(l\d\d)'/g)].map(m => m[1]);
@@ -35,7 +35,7 @@ test('the game passes the scanner, starts the way seed games must, and its lesso
   assert.match(html, new RegExp(`SAVE_KEY = '${TY.SAVE_KEY}'`));
   const meta = JSON.parse(fs.readFileSync('seed-games/typing-zoo.json', 'utf8'));
   assert.equal(meta.shelf, 'learn');
-  assert.equal(G.getGameBySlug('typing-zoo').shelf, 'learn');
+  assert.equal((await G.getGameBySlug('typing-zoo')).shelf, 'learn');
 });
 
 test('a save reads back as clean numbers; a tampered one is clamped, never trusted', () => {
@@ -72,19 +72,19 @@ test('a save reads back as clean numbers; a tampered one is clamped, never trust
 });
 
 // A school, a class with two students (one has typed) and a teacher of another class.
-const boss = createUser({ username: 'TypeBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Keys Primary' }).school;
-const head = S.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Keys', role: 'admin' }).user;
-const teacher = S.createSchoolAccount(head, school.id, { rosterName: 'Mr Home Row', role: 'teacher' }).user;
-const other = S.createSchoolAccount(head, school.id, { rosterName: 'Ms Elsewhere', role: 'teacher' }).user;
-const klass = S.createClass(teacher, school.id, { name: 'Typing 3A' }).class;
-S.createClass(other, school.id, { name: 'Other 3B' });
-const ada = S.createSchoolAccount(head, school.id, { rosterName: 'Ada Typer' }).user;
-const ben = S.createSchoolAccount(head, school.id, { rosterName: 'Ben Later' }).user;
-const outsider = S.createSchoolAccount(head, school.id, { rosterName: 'Olly Outside' }).user;
-for (const p of [ada, ben]) assert.ok(S.addToClass(teacher, klass.id, p.id).ok);
-const game = G.getGameBySlug('typing-zoo');
-const putTyping = (u, save) => G.putSave(game.id, u.id, { [TY.SAVE_KEY]: JSON.stringify(save) });
+const boss = await createUser({ username: 'TypeBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Keys Primary' })).school;
+const head = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Keys', role: 'admin' })).user;
+const teacher = (await S.createSchoolAccount(head, school.id, { rosterName: 'Mr Home Row', role: 'teacher' })).user;
+const other = (await S.createSchoolAccount(head, school.id, { rosterName: 'Ms Elsewhere', role: 'teacher' })).user;
+const klass = (await S.createClass(teacher, school.id, { name: 'Typing 3A' })).class;
+await S.createClass(other, school.id, { name: 'Other 3B' });
+const ada = (await S.createSchoolAccount(head, school.id, { rosterName: 'Ada Typer' })).user;
+const ben = (await S.createSchoolAccount(head, school.id, { rosterName: 'Ben Later' })).user;
+const outsider = (await S.createSchoolAccount(head, school.id, { rosterName: 'Olly Outside' })).user;
+for (const p of [ada, ben]) assert.ok((await S.addToClass(teacher, klass.id, p.id)).ok);
+const game = await G.getGameBySlug('typing-zoo');
+const putTyping = async (u, save) => await G.putSave(game.id, u.id, { [TY.SAVE_KEY]: JSON.stringify(save) });
 
 test('no typing yet: no typing panel on the class progress page', async () => {
   const r = await get(teacher, `/class/${klass.id}/progress`);
@@ -93,8 +93,8 @@ test('no typing yet: no typing panel on the class progress page', async () => {
 });
 
 test('the class\'s teacher sees each student\'s typing, including practice outside class; others do not', async () => {
-  putTyping(ada, { v: 1, done: { l01: { s: 3, w: 14, a: 96, n: 1, t: Date.now() } }, pets: { cat: { s: 1 } }, keys: { f: [30, 0], j: [20, 5] }, secs: 240, last: Date.now() });
-  putTyping(outsider, { v: 1, done: { l01: { s: 3, w: 99, a: 99 } } });   // not in the class
+  await putTyping(ada, { v: 1, done: { l01: { s: 3, w: 14, a: 96, n: 1, t: Date.now() } }, pets: { cat: { s: 1 } }, keys: { f: [30, 0], j: [20, 5] }, secs: 240, last: Date.now() });
+  await putTyping(outsider, { v: 1, done: { l01: { s: 3, w: 99, a: 99 } } });   // not in the class
   const r = await get(teacher, `/class/${klass.id}/progress`);
   assert.equal(r.status, 200);
   const panel = r.text.slice(r.text.indexOf('id="typing"'), r.text.indexOf('</details>', r.text.indexOf('id="typing"')));
@@ -111,15 +111,15 @@ test('the class\'s teacher sees each student\'s typing, including practice outsi
 });
 
 test("a class goal: set by the class's teacher only, measured against each student's best timed test", async () => {
-  const post = async (who, body) => { const r = await fetch(`${base}/api/class/${klass.id}/typing-goal`, { method: 'POST', headers: { cookie: cookieFor(who.id), 'content-type': 'application/json', origin: base }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
+  const post = async (who, body) => { const r = await fetch(`${base}/api/class/${klass.id}/typing-goal`, { method: 'POST', headers: { cookie: await cookieFor(who.id), 'content-type': 'application/json', origin: base }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
   assert.equal((await post(other, { wpm: 10 })).status, 404, 'a teacher of another class');
   assert.equal((await post(ada, { wpm: 10 })).status, 404, 'a student');
-  assert.equal(TY.getGoal(klass.id), null);
+  assert.equal(await TY.getGoal(klass.id), null);
   const r = await post(teacher, { wpm: '20', acc: '90' });
-  assert.equal(r.status, 200, JSON.stringify(r.json)); assert.deepEqual(TY.getGoal(klass.id), { wpm: 20, acc: 90, mins: 0, unlockAcc: 0, unlockWpm: 0 });
+  assert.equal(r.status, 200, JSON.stringify(r.json)); assert.deepEqual(await TY.getGoal(klass.id), { wpm: 20, acc: 90, mins: 0, unlockAcc: 0, unlockWpm: 0 });
   assert.deepEqual((await post(teacher, { wpm: 9999, acc: -3 })).json.goal, { wpm: 120, acc: 50, mins: 0, unlockAcc: 0, unlockWpm: 0 }, 'clamped');
   await post(teacher, { wpm: 20, acc: 90 });
-  putTyping(ben, { v: 1, done: {}, tests: { t1: { w: 24, a: 93, n: 1, t: Date.now() } } });
+  await putTyping(ben, { v: 1, done: {}, tests: { t1: { w: 24, a: 93, n: 1, t: Date.now() } } });
   const page = (await get(teacher, `/class/${klass.id}/progress`)).text;
   const panel = page.slice(page.indexOf('id="typing"'), page.indexOf('</details>', page.indexOf('id="typing"')));
   assert.match(panel, /2 of 2 students have typed · goal 20 wpm at 90%: 1 of 2 met/);
@@ -127,26 +127,26 @@ test("a class goal: set by the class's teacher only, measured against each stude
   assert.match(panel, new RegExp(`data-api="/api/class/${klass.id}/typing-goal"`), 'the goal form for the teacher');
   assert.doesNotMatch((await get(head, `/class/${klass.id}/progress`)).text, /^$/);
   assert.equal((await post(teacher, { wpm: '' })).json.goal, null, 'an empty speed clears it');
-  assert.equal(TY.getGoal(klass.id), null);
+  assert.equal(await TY.getGoal(klass.id), null);
 });
 
 test('Assign: pick one lesson or test (checked against the list), or the whole game', async () => {
   const page = (await get(teacher, `/teach/assign?id=${game.id}&class=${klass.id}`)).text;
   assert.match(page, /<select class="input" id="ag-o" name="opts"><option value="">Any lesson \(students pick\)<\/option><option value="chapter=l01&amp;lock=1">Lesson 1: F and J<\/option>/);
   assert.match(page, /<option value="chapter=t3&amp;lock=1">3-minute test<\/option>/);
-  const assign = async opts => { const r = await fetch(`${base}/api/teach/assign-game`, { method: 'POST', headers: { cookie: cookieFor(teacher.id), 'content-type': 'application/json', origin: base }, body: JSON.stringify({ gameId: game.id, classId: klass.id, opts }) }); return { status: r.status, json: await r.json() }; };
+  const assign = async opts => { const r = await fetch(`${base}/api/teach/assign-game`, { method: 'POST', headers: { cookie: await cookieFor(teacher.id), 'content-type': 'application/json', origin: base }, body: JSON.stringify({ gameId: game.id, classId: klass.id, opts }) }); return { status: r.status, json: await r.json() }; };
   { const r = await assign('chapter=evil&lock=1'); assert.equal(r.status, 200, JSON.stringify(r.json)); }   // not on the list: the whole game
   { const r = await assign('chapter=l07&lock=1'); assert.equal(r.status, 200, JSON.stringify(r.json)); }
   { const r = await assign('chapter=t1&lock=1'); assert.equal(r.status, 200, JSON.stringify(r.json)); }
   assert.equal((await assign('chapter=l07&lock=1')).status, 400, 'the same lesson twice');
-  const { q } = await import('../../server/db.js');
-  const steps = q.all("SELECT s.title, s.options FROM lesson_steps s JOIN lessons l ON l.id=s.lesson_id WHERE s.game_id=? ORDER BY l.created_at", game.id);
+  const { q, qa } = await import('../../server/db.js');
+  const steps = await qa.all("SELECT s.title, s.options FROM lesson_steps s JOIN lessons l ON l.id=s.lesson_id WHERE s.game_id=? ORDER BY l.created_at", game.id);
   assert.deepEqual(steps.map(x => [x.title, x.options]), [['Typing Zoo', ''], ['Typing Zoo: Lesson 7: E and I', 'chapter=l07&lock=1'], ['Typing Zoo: 1-minute test', 'chapter=t1&lock=1']]);
 });
 
 // ---------------------------------------------------------------- part 3: teachers' own lessons, pass marks, daily goal
 const SETS = await import('../../server/services/game-sets.js');
-const post = async (who, path, body) => { const r = await fetch(base + path, { method: 'POST', headers: { cookie: cookieFor(who.id), 'content-type': 'application/json', origin: base }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
+const post = async (who, path, body) => { const r = await fetch(base + path, { method: 'POST', headers: { cookie: await cookieFor(who.id), 'content-type': 'application/json', origin: base }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
 
 test('a teacher\'s own lesson: only what the keyboard can type, through the site\'s filter', () => {
   assert.deepEqual(SETS.cleanTypingItems([{ t: 'Week 3', x: 'It’s “fun” to type—really…\r\n\r\n   Two   lines ', k: 'test', n: 3 }]),
@@ -178,8 +178,8 @@ test('saving a lesson: teachers only; a student opens it by its code; Assign ope
   assert.match(page, /name="passAcc"/);
   const a = await post(teacher, '/api/teach/assign-game', { gameId: game.id, classId: klass.id, opts: `chapter=${r.json.id}&lock=1`, passAcc: '90', passWpm: '' });
   assert.equal(a.status, 200, JSON.stringify(a.json));
-  const { q } = await import('../../server/db.js');
-  const step = q.get("SELECT s.title, s.options FROM lesson_steps s WHERE s.game_id=? AND s.options LIKE ?", game.id, `chapter=${r.json.id}%`);
+  const { q, qa } = await import('../../server/db.js');
+  const step = await qa.get("SELECT s.title, s.options FROM lesson_steps s WHERE s.game_id=? AND s.options LIKE ?", game.id, `chapter=${r.json.id}%`);
   assert.deepEqual(step, { title: 'Typing Zoo: Our poem: typing lesson, 32 characters (pass 90%)', options: `chapter=${r.json.id}&mode=a90&lock=1` });
 });
 
@@ -191,8 +191,8 @@ test('pass marks: clamped, either part optional, carried in mode', async () => {
   assert.deepEqual(TY.passMode('', '15'), { acc: null, wpm: 15, mode: 'w15' });
   const a = await post(teacher, '/api/teach/assign-game', { gameId: game.id, classId: klass.id, opts: 'chapter=l03&lock=1', passAcc: '95', passWpm: '12' });
   assert.equal(a.status, 200, JSON.stringify(a.json));
-  const { q } = await import('../../server/db.js');
-  assert.equal(q.get("SELECT options FROM lesson_steps WHERE game_id=? AND options LIKE 'chapter=l03%'", game.id).options, 'chapter=l03&mode=a95-w12&lock=1');
+  const { q, qa } = await import('../../server/db.js');
+  assert.equal((await qa.get("SELECT options FROM lesson_steps WHERE game_id=? AND options LIKE 'chapter=l03%'", game.id)).options, 'chapter=l03&mode=a95-w12&lock=1');
   assert.match(html, /function readPass\(\)/, 'the game reads it');
   assert.match(html, /BRBx\.gameOver\(\{ won: passed, score: wpm \}\)/, 'every run is reported; the server decides');
 });
@@ -206,7 +206,7 @@ test('a daily practice goal: minutes a day, days met in the last week', async ()
   assert.equal(TY.daysMet(sum, { mins: 0, wpm: 20 }), null, 'no daily goal');
   const r = await post(teacher, `/api/class/${klass.id}/typing-goal`, { wpm: '', mins: '10' });
   assert.deepEqual(r.json.goal, { wpm: 0, acc: 90, mins: 10, unlockAcc: 0, unlockWpm: 0 }, 'a daily goal alone');
-  putTyping(ada, { v: 1, done: { l01: { s: 3, w: 14, a: 96 } }, days: { [day(0)]: 900, [day(1)]: 120 } });
+  await putTyping(ada, { v: 1, done: { l01: { s: 3, w: 14, a: 96 } }, days: { [day(0)]: 900, [day(1)]: 120 } });
   const page = (await get(teacher, `/class/${klass.id}/progress`)).text;
   const panel = page.slice(page.indexOf('id="typing"'), page.indexOf('</details>', page.indexOf('id="typing"')));
   assert.match(panel, /daily goal 10 min/);
@@ -223,7 +223,7 @@ test('the game: every locked link opens from the map (a lesson, a test, tricky k
 });
 
 // ---------------------------------------------------------------- part 4: grades from pass marks, unlock minimums, paragraphs
-const { q: qdb } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const SC = await import('../../server/services/scores.js');
 
 test('grades: a pass-mark step is done only by a passing run, and graded by its best run', async () => {
@@ -237,51 +237,51 @@ test('grades: a pass-mark step is done only by a passing run, and graded by its 
 
   const r = await post(teacher, '/api/teach/assign-game', { gameId: game.id, classId: klass.id, opts: 'chapter=l05&lock=1', passAcc: '90', passWpm: '20' });
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  const step = qdb.get("SELECT s.* FROM lesson_steps s WHERE s.game_id=? AND s.options LIKE 'chapter=l05%'", game.id);
-  const cl = qdb.get('SELECT c.id FROM class_lessons c WHERE c.lesson_id=? AND c.class_id=?', step.lesson_id, klass.id);
-  assert.deepEqual(TY.passOfStep(step), pass);
+  const step = await qa.get("SELECT s.* FROM lesson_steps s WHERE s.game_id=? AND s.options LIKE 'chapter=l05%'", game.id);
+  const cl = await qa.get('SELECT c.id FROM class_lessons c WHERE c.lesson_id=? AND c.class_id=?', step.lesson_id, klass.id);
+  assert.deepEqual(await TY.passOfStep(step), pass);
   const run = (score, label, event = 'score') => post(ada, `/api/progress/${cl.id}/${step.id}/game`, { event, score, label });
-  const row = () => qdb.get('SELECT status, score, label FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, step.id, ada.id);
-  const grade = () => (SC.classItems(klass.id, { userId: ada.id }).get(`${ada.id}:${cl.id}`) || []).find(x => x.kind === 'typing');
+  const row = async () => await qa.get('SELECT status, score, label FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, step.id, ada.id);
+  const grade = async () => ((await SC.classItems(klass.id, { userId: ada.id })).get(`${ada.id}:${cl.id}`) || []).find(x => x.kind === 'typing');
   assert.equal((await run(10, 'L5 90% 2* 10 wpm')).status, 200);
-  assert.notEqual(row().status, 'done', 'below the mark: not done');
-  assert.deepEqual([grade().earned, grade().possible], [7.5, 10]);
+  assert.notEqual((await row()).status, 'done', 'below the mark: not done');
+  assert.deepEqual([(await grade()).earned, (await grade()).possible], [7.5, 10]);
   await run(25, 'L5 60% 1* 25 wpm');    // faster but sloppier: a lower grade (80) wins? 50*.667+50 = 83 > 75
-  assert.equal(row().score, 25, 'the better grade is kept');
+  assert.equal((await row()).score, 25, 'the better grade is kept');
   await run(null, '', 'end');
-  assert.notEqual(row().status, 'done', 'a bare game over never finishes it');
+  assert.notEqual((await row()).status, 'done', 'a bare game over never finishes it');
   await run(21, 'L5 92% 3* 21 wpm');
-  assert.equal(row().status, 'done', 'a passing run does');
-  assert.deepEqual([grade().earned, grade().possible], [10, 10]);
+  assert.equal((await row()).status, 'done', 'a passing run does');
+  assert.deepEqual([(await grade()).earned, (await grade()).possible], [10, 10]);
   await run(30, 'L5 50% 1* 30 wpm');
-  assert.equal(row().status, 'done', 'stays done'); assert.equal(row().score, 21, 'and keeps the best grade');
+  assert.equal((await row()).status, 'done', 'stays done'); assert.equal((await row()).score, 21, 'and keeps the best grade');
   // Without a pass mark nothing changes: any run finishes the step and there is no grade.
   await post(teacher, '/api/teach/assign-game', { gameId: game.id, classId: klass.id, opts: 'chapter=l06&lock=1' });
-  const plain = qdb.get("SELECT s.* FROM lesson_steps s WHERE s.game_id=? AND s.options='chapter=l06&lock=1'", game.id);
-  const cl2 = qdb.get('SELECT c.id FROM class_lessons c WHERE c.lesson_id=? AND c.class_id=?', plain.lesson_id, klass.id);
-  assert.equal(TY.passOfStep(plain), null);
+  const plain = await qa.get("SELECT s.* FROM lesson_steps s WHERE s.game_id=? AND s.options='chapter=l06&lock=1'", game.id);
+  const cl2 = await qa.get('SELECT c.id FROM class_lessons c WHERE c.lesson_id=? AND c.class_id=?', plain.lesson_id, klass.id);
+  assert.equal(await TY.passOfStep(plain), null);
   await post(ada, `/api/progress/${cl2.id}/${plain.id}/game`, { event: 'score', score: 3, label: 'L6 40% 1* 3 wpm' });
-  assert.equal(qdb.get('SELECT status FROM step_progress WHERE class_lesson_id=? AND user_id=?', cl2.id, ada.id).status, 'done');
+  assert.equal((await qa.get('SELECT status FROM step_progress WHERE class_lesson_id=? AND user_id=?', cl2.id, ada.id)).status, 'done');
 });
 
 test("unlock minimums: set by the class's teacher, the strictest across a student's classes, sent to the game", async () => {
-  assert.equal(TY.rulesFor(ada.id), null);
+  assert.equal(await TY.rulesFor(ada.id), null);
   const r = await post(teacher, `/api/class/${klass.id}/typing-goal`, { unlockAcc: '85', unlockWpm: '' });
   assert.deepEqual(r.json.goal, { wpm: 0, acc: 90, mins: 0, unlockAcc: 85, unlockWpm: 0 }, 'an unlock rule alone is a goal');
-  assert.deepEqual(TY.rulesFor(ada.id), { acc: 85, wpm: 0 });
-  assert.equal(TY.rulesFor(outsider.id), null, 'not in the class');
-  const k2 = S.createClass(other, school.id, { name: 'Club' }).class; S.addToClass(other, k2.id, ada.id);
-  TY.setGoal(k2.id, { unlockAcc: 80, unlockWpm: 15 });
-  assert.deepEqual(TY.rulesFor(ada.id), { acc: 85, wpm: 15 }, 'the strictest of each');
-  assert.equal(TY.rulesFor(teacher.id), null, 'teachers are never held back');
+  assert.deepEqual(await TY.rulesFor(ada.id), { acc: 85, wpm: 0 });
+  assert.equal(await TY.rulesFor(outsider.id), null, 'not in the class');
+  const k2 = (await S.createClass(other, school.id, { name: 'Club' })).class; await S.addToClass(other, k2.id, ada.id);
+  await TY.setGoal(k2.id, { unlockAcc: 80, unlockWpm: 15 });
+  assert.deepEqual(await TY.rulesFor(ada.id), { acc: 85, wpm: 15 }, 'the strictest of each');
+  assert.equal(await TY.rulesFor(teacher.id), null, 'teachers are never held back');
   const games = fs.readFileSync('server/routes/games.js', 'utf8'), sdk = fs.readFileSync('public/sdk/brb-sdk.js', 'utf8');
   assert.match(games, /classRules: r/); assert.match(sdk, /classRules: INIT\.classRules/);
   assert.match(html, /const unlocked = i => i === 0 \|\| meetsRule\(save\.done\[LESSONS\[i - 1\]\.id\]\)/);
   const page = (await get(teacher, `/class/${klass.id}/progress`)).text;
   assert.match(page, /next lesson needs 85%/);
   assert.match(page, /name="unlockAcc"[^>]*value="85"/);
-  TY.setGoal(klass.id, {}); TY.setGoal(k2.id, {});
-  assert.equal(TY.rulesFor(ada.id), null);
+  await TY.setGoal(klass.id, {}); await TY.setGoal(k2.id, {});
+  assert.equal(await TY.rulesFor(ada.id), null);
 });
 
 test('units 6 and 7: paragraphs only use typable characters', () => {

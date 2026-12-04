@@ -84,22 +84,22 @@ const NOTE = 'Said "shook" for "shocked" and "scared" for "scanned", and skipped
 async function seed(R) {
   const { config } = await import(R + 'server/config.js');
   Object.assign(config, { anthropicKey: '', readingFluency: true });
-  const { q, uid } = await import(R + 'server/db.js');
+  const { q, uid, qa } = await import(R + 'server/db.js');
   const { createUser, getUser } = await import(R + 'server/auth.js');
   const S = await import(R + 'server/services/schools.js');
   const C = await import(R + 'public/js/reading-fluency-core.js');
   const ST = await import(R + 'server/services/reading-fluency-starters.js');
-  const boss = createUser({ username: 'FluencyPromoBoss', password: 'fluency-promo-secret-1', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Juniper Hill Demo School' }).school;
-  const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Okafor', role: 'teacher' }).user.id);
-  q.run("UPDATE users SET display_name='Ms. Okafor', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
-  const cls = S.createClass(boss, school.id, { name: 'Room 7 · Grade 3', grade: '3', teacherId: T.id }).class;
-  S.createClass(boss, school.id, { name: 'Room 9 · Grade 4', grade: '4', teacherId: T.id });
+  const boss = await createUser({ username: 'FluencyPromoBoss', password: 'fluency-promo-secret-1', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Juniper Hill Demo School' })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Okafor', role: 'teacher' })).user.id);
+  await qa.run("UPDATE users SET display_name='Ms. Okafor', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
+  const cls = (await S.createClass(boss, school.id, { name: 'Room 7 · Grade 3', grade: '3', teacherId: T.id })).class;
+  await S.createClass(boss, school.id, { name: 'Room 9 · Grade 4', grade: '4', teacherId: T.id });
   const kids = {};
   for (const n of [READER, ...CLASSMATES]) {
-    const u = getUser(S.createSchoolAccount(boss, school.id, { rosterName: n, grade: '3' }).user.id);
-    S.addToClass(boss, cls.id, u.id);
-    q.run('UPDATE users SET display_name=? WHERE id=?', n, u.id);
+    const u = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: n, grade: '3' })).user.id);
+    await S.addToClass(boss, cls.id, u.id);
+    await qa.run('UPDATE users SET display_name=? WHERE id=?', n, u.id);
     kids[n] = u;
   }
   const kid = kids[READER];
@@ -110,7 +110,7 @@ async function seed(R) {
     const n = C.countWords(st.text), errors = Math.round(n * (1 - acc)), correct = n - errors;
     const marks = Array.from({ length: errors }, (_, i) => ({ w: Math.floor(((i + 0.5) * n) / errors), k: 'e', t: types[i % types.length] }));
     const at = Date.parse(`${day}T14:20:00Z`);
-    q.run(`INSERT INTO reading_fluency(id, class_id, student_id, teacher_id, passage_id, starter_id, passage_title, word_count, attempted, seconds, marks, marked_by, ai, ai_note, passage_levels, class_grade, read_at, updated_at)
+    await qa.run(`INSERT INTO reading_fluency(id, class_id, student_id, teacher_id, passage_id, starter_id, passage_title, word_count, attempted, seconds, marks, marked_by, ai, ai_note, passage_levels, class_grade, read_at, updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, uid(14), cls.id, kid.id, T.id, null, st.id, st.title, n, n, Math.round((correct / wcpm) * 6000) / 100,
     JSON.stringify(marks), 'ai', 'ok', '', JSON.stringify(st.levels), '3', at, at);
   }
@@ -132,7 +132,7 @@ async function main() {
   const { createApp } = await import(R + 'server/app.js');
   const server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;
-  const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c.split('='); };
+  const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c.split('='); };
   const { chromium } = await import('playwright');
   const { launchOptions } = await import(R + 'scripts/chromium.js');
   const browser = await chromium.launch(launchOptions({ args: ['--no-sandbox', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required'] }));
@@ -140,7 +140,7 @@ async function main() {
   const open = async (who, url, { w = PW, h = PH, dpr = DPR, label = '', init = [] } = {}) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, locale: 'en-US', colorScheme: 'light', timezoneId: 'America/New_York' });
     for (const [fn, arg] of init) await ctx.addInitScript(fn, arg);
-    const [n, v] = cookieOf(who.id);
+    const [n, v] = await cookieOf(who.id);
     await ctx.addCookies([{ name: n, value: v, url: BASE }, { name: 'theme', value: 'light', url: BASE }]);
     const page = await ctx.newPage(); page.setDefaultTimeout(20000);
     page.on('pageerror', e => errors.push(`${label}: page error: ${e.message}`));
@@ -328,7 +328,7 @@ async function film({ open, ctxs, errors, W0, R }) {
   await page.selectOption('#rf-class', cls.id);
   await page.waitForTimeout(500);
   /** The phone: what a shot is about goes near the top of the screen (above the reel's headline band). */
-  const reelTop = async (css, off = 24) => { if (REEL) { await scrollTo(await docTop(css) - TOP - off, 600); await page.waitForTimeout(150); } };
+  const reelTop = async (css, off = 24) => { if (REEL) { await scrollTo((await docTop(css)) - TOP - off, 600); await page.waitForTimeout(150); } };
   await reelTop('#rf-setup-h', 12);
 
   const rec = await recorder(page, recDir);
@@ -371,7 +371,7 @@ async function film({ open, ctxs, errors, W0, R }) {
   await page.waitForTimeout(1800);
 
   // ---- 2. hand over the device: Hand over, the student's Start; 3. they read from the screen (large type), Done
-  await scrollTo(await docTop('#rf-go') - PH * (REEL ? 0.3 : 0.55));
+  await scrollTo((await docTop('#rf-go')) - PH * (REEL ? 0.3 : 0.55));
   mark('go');
   frame('go', union(await boxOf('#rf-go'), await boxOf('.rf-model'), await boxOf('.rf-passage-card')), 1.15, 1100);
   await me.click('#rf-go');
@@ -399,7 +399,7 @@ async function film({ open, ctxs, errors, W0, R }) {
   await page.waitForTimeout(800);
 
   // ---- 4. AI marks it, you check it: the note, two slips up close, a tap corrects one, Save
-  await scrollTo(await docTop('.rf-note') - TOP - (REEL ? 60 : 14), 900);
+  await scrollTo((await docTop('.rf-note')) - TOP - (REEL ? 60 : 14), 900);
   await me.park(PW * 0.92, PH * 0.97);
   mark('marks');
   // (in the wide cut the note's first sentence, the slips shown next, fills the frame)
@@ -419,7 +419,7 @@ async function film({ open, ctxs, errors, W0, R }) {
   mark('tapped');
   await page.waitForTimeout(800);
   // (on the phone, Save is further down: the page goes to it)
-  if (REEL) await scrollTo(await docTop('#rf-save-marks') - 300, 500);
+  if (REEL) await scrollTo((await docTop('#rf-save-marks')) - 300, 500);
   await me.click('#rf-save-marks');
   await page.waitForFunction(() => document.getElementById('rf-save-marks')?.disabled);
   mark('saved');
@@ -482,7 +482,7 @@ async function film({ open, ctxs, errors, W0, R }) {
   await page.waitForTimeout(600);
 
   // ---- growth: the chart, its line drawn in; then the student's readings
-  await scrollTo(await docTop('#rf-history') - TOP - 12, 900);
+  await scrollTo((await docTop('#rf-history')) - TOP - 12, 900);
   await page.waitForTimeout(400);
   frame('chart', await boxOf('.rf-chart'), 1.1, 1000);
   frame('history', union(await boxOf('#rf-history h2'), await boxOf('.rf-charts'), await boxOf('.rf-table')), 1.04, 1300);

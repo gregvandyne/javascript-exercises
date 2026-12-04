@@ -24,13 +24,15 @@
 // TABS_MAX own tabs, PAGES_MAX pages. Gone with the account (services/account-delete.js), a class's tab and its pages
 // with the class or the school (services/school-delete.js BY_CLASS, the class-leave hook); moved with a school account
 // merged into the student's own.
-import { q, now, uid, audit } from '../db.js';
+import { now, uid, audit, qa } from '../db.js';
 import { config } from '../config.js';
 import { accountKind } from '../auth.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as AT from './homeroom-attendance.js';
 import { grownupSees } from './homeroom-parents.js';
+
+import { filterAsync, forEachAsync } from '../db/each.js';
 
 const ok = (x = {}) => ({ ok: true, ...x });
 const fail = code => ({ ok: false, code });
@@ -116,139 +118,142 @@ export function textOf(html) {
 }
 
 // ---------------------------------------------------------------- who
-const isKid = u => !!u && !u.is_guest && !u.banned && !['grownup', 'staff'].includes(accountKind(u));
-const studentClasses = userId => q.all(`SELECT c.* FROM class_members m JOIN classrooms c ON c.id=m.class_id
+const isKid = async u => !!u && !u.is_guest && !u.banned && !['grownup', 'staff'].includes(await accountKind(u));
+const studentClasses = async userId => await qa.all(`SELECT c.* FROM class_members m JOIN classrooms c ON c.id=m.class_id
   WHERE m.user_id=? AND m.role='student' AND m.status='active' AND c.archived_at IS NULL ORDER BY m.joined_at`, userId);
 /** The classes of this student that have Homeroom (each gets a class tab). */
-const homeroomClasses = userId => studentClasses(userId).filter(c => H.classHasHomeroom(c));
-const hasNotes = userId => !!q.get('SELECT 1 FROM notebook_tabs WHERE user_id=? LIMIT 1', userId);
+const homeroomClasses = async userId => await filterAsync(await studentClasses(userId), async c => await H.classHasHomeroom(c));
+const hasNotes = async userId => !!(await qa.get('SELECT 1 FROM notebook_tabs WHERE user_id=? LIMIT 1', userId));
 /** May this account keep a notebook? HOMEROOM on; a student (never a grown-up, staff, a guest) in a class with
  *  Homeroom, or one who already has a notebook (it stays theirs to read and write when a plan ends). */
-export function canUse(u) {
-  if (!config.homeroom || !isKid(u)) return false;
-  return hasNotes(u.id) || homeroomClasses(u.id).length > 0;
+export async function canUse(u) {
+  if (!config.homeroom || !(await isKid(u))) return false;
+  return (await hasNotes(u.id)) || (await homeroomClasses(u.id)).length > 0;
 }
 /** Is this student in a class with a teacher (who can read the notebook)? The line at the top says so. */
-const hasTeacher = userId => !!q.get(`SELECT 1 FROM class_members s JOIN class_members t ON t.class_id=s.class_id AND t.role='teacher' AND t.status='active'
-  JOIN classrooms c ON c.id=s.class_id WHERE s.user_id=? AND s.role='student' AND s.status='active' AND c.archived_at IS NULL LIMIT 1`, userId);
+const hasTeacher = async userId => !!(await qa.get(`SELECT 1 FROM class_members s JOIN class_members t ON t.class_id=s.class_id AND t.role='teacher' AND t.status='active'
+  JOIN classrooms c ON c.id=s.class_id WHERE s.user_id=? AND s.role='student' AND s.status='active' AND c.archived_at IS NULL LIMIT 1`, userId));
 /** The class whose tab this viewer may read in this student's notebook, or null: the class asked for (classId), which
  *  the viewer teaches now (class_members role 'teacher': aides in homeroom_aides and subs are never members), the
  *  student is in now, not archived, with the Hub open to the viewer for it (services/homeroom.js canUseClass). */
-export function sharedClass(viewer, studentId, classId) {
-  if (!viewer || viewer.is_guest || viewer.banned || viewer.id === studentId || accountKind(viewer) !== 'staff' || !classId) return null;
-  const c = q.get(`SELECT c.* FROM class_members t JOIN class_members s ON s.class_id=t.class_id JOIN classrooms c ON c.id=t.class_id
-    WHERE c.id=? AND t.user_id=? AND t.role='teacher' AND t.status='active' AND s.user_id=? AND s.role='student' AND s.status='active' AND c.archived_at IS NULL`, String(classId), viewer.id, studentId) || null;
-  return c && H.canUseClass(viewer, c) ? c : null;
+export async function sharedClass(viewer, studentId, classId) {
+  if (!viewer || viewer.is_guest || viewer.banned || viewer.id === studentId || (await accountKind(viewer)) !== 'staff' || !classId) return null;
+  const c = (await qa.get(`SELECT c.* FROM class_members t JOIN class_members s ON s.class_id=t.class_id JOIN classrooms c ON c.id=t.class_id
+    WHERE c.id=? AND t.user_id=? AND t.role='teacher' AND t.status='active' AND s.user_id=? AND s.role='student' AND s.status='active' AND c.archived_at IS NULL`, String(classId), viewer.id, studentId)) || null;
+  return c && (await H.canUseClass(viewer, c)) ? c : null;
 }
 
 // ---------------------------------------------------------------- the notebook
-const tabRow = (userId, id) => q.get('SELECT * FROM notebook_tabs WHERE id=? AND user_id=?', String(id || ''), userId) || null;
-const pageRow = (userId, id) => q.get('SELECT * FROM notebook_pages WHERE id=? AND user_id=?', String(id || ''), userId) || null;
-const used = userId => q.get('SELECT COALESCE(SUM(LENGTH(body)),0) n, COUNT(*) c FROM notebook_pages WHERE user_id=?', userId);
-function addTabRow(userId, { kind = 'own', classId = null, name, color }) {
-  const t = now(), id = uid(12), pos = (q.get('SELECT COALESCE(MAX(position),-1) m FROM notebook_tabs WHERE user_id=?', userId).m) + 1;
-  q.run('INSERT INTO notebook_tabs(id, user_id, kind, class_id, name, color, position, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)', id, userId, kind, classId, name, color, pos, t, t);
+const tabRow = async (userId, id) => (await qa.get('SELECT * FROM notebook_tabs WHERE id=? AND user_id=?', String(id || ''), userId)) || null;
+const pageRow = async (userId, id) => (await qa.get('SELECT * FROM notebook_pages WHERE id=? AND user_id=?', String(id || ''), userId)) || null;
+const used = async userId => await qa.get('SELECT COALESCE(SUM(LENGTH(body)),0) n, COUNT(*) c FROM notebook_pages WHERE user_id=?', userId);
+async function addTabRow(userId, { kind = 'own', classId = null, name, color }) {
+  const t = now(), id = uid(12), pos = ((await qa.get('SELECT COALESCE(MAX(position),-1) m FROM notebook_tabs WHERE user_id=?', userId)).m) + 1;
+  await qa.run('INSERT INTO notebook_tabs(id, user_id, kind, class_id, name, color, position, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)', id, userId, kind, classId, name, color, pos, t, t);
   return id;
 }
-function addPageRow(userId, tab, { title = '', handout = null } = {}) {
+async function addPageRow(userId, tab, { title = '', handout = null } = {}) {
   const t = now(), id = uid(12);
-  q.run('INSERT INTO notebook_pages(id, tab_id, user_id, class_id, class_lesson_id, title, body, text, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+  await qa.run('INSERT INTO notebook_pages(id, tab_id, user_id, class_id, class_lesson_id, title, body, text, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
     id, tab.id, userId, tab.class_id || null, handout, clip(title, LIMITS.title), '', '', t, t);
   return id;
 }
 /** A new notebook gets "My notes"; every class of theirs with Homeroom gets its tab (with its Class notes page). */
-function ensure(u) {
-  if (!q.get('SELECT 1 FROM notebook_tabs WHERE user_id=? LIMIT 1', u.id)) {
-    const id = addTabRow(u.id, { name: '', color: TAB_COLORS[0] });
-    addPageRow(u.id, tabRow(u.id, id));
+async function ensure(u) {
+  if (!(await qa.get('SELECT 1 FROM notebook_tabs WHERE user_id=? LIMIT 1', u.id))) {
+    const id = await addTabRow(u.id, { name: '', color: TAB_COLORS[0] });
+    await addPageRow(u.id, await tabRow(u.id, id));
   }
-  for (const c of homeroomClasses(u.id)) {
-    if (q.get('SELECT 1 FROM notebook_tabs WHERE user_id=? AND class_id=?', u.id, c.id)) continue;
-    const id = addTabRow(u.id, { kind: 'class', classId: c.id, name: clip(c.name, 60), color: TAB_COLORS[5] });
-    addPageRow(u.id, tabRow(u.id, id));
+  for (const c of await homeroomClasses(u.id)) {
+    if (await qa.get('SELECT 1 FROM notebook_tabs WHERE user_id=? AND class_id=?', u.id, c.id)) continue;
+    const id = await addTabRow(u.id, { kind: 'class', classId: c.id, name: clip(c.name, 60), color: TAB_COLORS[5] });
+    await addPageRow(u.id, await tabRow(u.id, id));
   }
 }
 /** The whole notebook as the page draws it: tabs in order, each with its pages (a class tab: Class notes first, then a
  *  page per handout in the order they were started). A class tab shows the class's name as it is now. onlyClass: just
  *  that class's tab (a teacher's view), nothing else of the notebook read at all. */
-function bookOf(userId, onlyClass = null) {
+async function bookOf(userId, onlyClass = null) {
   const tabs = onlyClass
-    ? q.all(`SELECT t.*, c.name class_name FROM notebook_tabs t LEFT JOIN classrooms c ON c.id=t.class_id WHERE t.user_id=? AND t.kind='class' AND t.class_id=?`, userId, onlyClass)
-    : q.all(`SELECT t.*, c.name class_name FROM notebook_tabs t LEFT JOIN classrooms c ON c.id=t.class_id WHERE t.user_id=? ORDER BY t.position, t.created_at`, userId);
+    ? await qa.all(`SELECT t.*, c.name class_name FROM notebook_tabs t LEFT JOIN classrooms c ON c.id=t.class_id WHERE t.user_id=? AND t.kind='class' AND t.class_id=?`, userId, onlyClass)
+    : await qa.all(`SELECT t.*, c.name class_name FROM notebook_tabs t LEFT JOIN classrooms c ON c.id=t.class_id WHERE t.user_id=? ORDER BY t.position, t.created_at`, userId);
   const pages = onlyClass
-    ? q.all('SELECT * FROM notebook_pages WHERE user_id=? AND tab_id IN (SELECT id FROM notebook_tabs WHERE user_id=? AND kind=\'class\' AND class_id=?) ORDER BY (class_lesson_id IS NOT NULL), created_at', userId, userId, onlyClass)
-    : q.all('SELECT * FROM notebook_pages WHERE user_id=? ORDER BY (class_lesson_id IS NOT NULL), created_at', userId);
+    ? await qa.all('SELECT * FROM notebook_pages WHERE user_id=? AND tab_id IN (SELECT id FROM notebook_tabs WHERE user_id=? AND kind=\'class\' AND class_id=?) ORDER BY (class_lesson_id IS NOT NULL), created_at', userId, userId, onlyClass)
+    : await qa.all('SELECT * FROM notebook_pages WHERE user_id=? ORDER BY (class_lesson_id IS NOT NULL), created_at', userId);
   const by = new Map(tabs.map(t => [t.id, []]));
   for (const p of pages) if (by.has(p.tab_id)) { const d = drawingOf(p); by.get(p.tab_id).push({ id: p.id, title: p.title, body: p.body, ...(d.length ? { drawing: d } : {}), handout: p.class_lesson_id || null, updatedAt: p.updated_at }); }
   return tabs.map(t => ({ id: t.id, kind: t.kind, name: t.kind === 'class' ? (t.class_name || t.name) : t.name, color: t.color, ...(t.class_id ? { classId: t.class_id } : {}), pages: by.get(t.id) }));
 }
 const limits = () => ({ page: LIMITS.page, total: LIMITS.total, tabs: LIMITS.tabs, name: LIMITS.name, drawing: { strokes: DRAWING.strokes, points: DRAWING.points, total: DRAWING.total } });
 /** The student's own notebook. -> { ok, tabs, used, limits, teacherReads } */
-export function mine(u) {
-  if (!canUse(u)) return fail('notFound');
-  ensure(u);
+export async function mine(u) {
+  if (!(await canUse(u))) return fail('notFound');
+  await ensure(u);
   // K-2 mode in a class of theirs: the notebook draws or types, with a simpler toolbar and no tabs to manage
   // parentsRead: a linked grown-up sees the class tabs (services/homeroom-parents.js), so the top line says so too
-  return ok({ tabs: bookOf(u.id), used: used(u.id).n, limits: limits(), teacherReads: hasTeacher(u.id), ...(grownupSees(u) ? { parentsRead: true } : {}), ...(AT.k2Anywhere(u) ? { k2: true } : {}) });
+  return ok({ tabs: await bookOf(u.id), used: (await used(u.id)).n, limits: limits(), teacherReads: await hasTeacher(u.id), ...((await grownupSees(u)) ? { parentsRead: true } : {}), ...((await AT.k2Anywhere(u)) ? { k2: true } : {}) });
 }
 /** A student's notebook for their teacher in one class (classId: the Hub it is opened from), read only: that class's
  *  tab only (audited: who read whose notebook in which class, never what it says). -> { ok, tabs, student } | forbidden */
-export function forTeacher(viewer, studentId, classId) {
-  const c = sharedClass(viewer, String(studentId || ''), classId);
+export async function forTeacher(viewer, studentId, classId) {
+  const c = await sharedClass(viewer, String(studentId || ''), classId);
   if (!c) return fail('forbidden');
-  const st = q.get(`SELECT u.display_name, sm.roster_name FROM users u LEFT JOIN school_members sm ON sm.user_id=u.id AND sm.school_id=? WHERE u.id=?`, c.school_id, studentId) || {};
-  audit(viewer.id, 'notebook.read', studentId, { class: c.id });
-  return ok({ tabs: bookOf(studentId, c.id), student: { id: studentId, name: st.roster_name || st.display_name || '' }, classId: c.id });
+  const st = (await qa.get(`SELECT u.display_name, sm.roster_name FROM users u LEFT JOIN school_members sm ON sm.user_id=u.id AND sm.school_id=? WHERE u.id=?`, c.school_id, studentId)) || {};
+  await audit(viewer.id, 'notebook.read', studentId, { class: c.id });
+  return ok({ tabs: await bookOf(studentId, c.id), student: { id: studentId, name: st.roster_name || st.display_name || '' }, classId: c.id });
 }
 
 /** Own tabs: { action: 'add', name } | { action: 'rename', id, name } | { action: 'delete', id } (its pages go too) |
  *  { action: 'move', id, dir: -1 | 1 }. A class tab is named by its class and stays. -> { ok, tabs, tab? } */
-export function tabs(u, { action, id, name, dir } = {}) {
-  if (!canUse(u)) return fail('notFound');
+export async function tabs(u, { action, id, name, dir } = {}) {
+  if (!(await canUse(u))) return fail('notFound');
   const nm = clip(name, LIMITS.name).replace(/\s+/g, ' ').trim();
   if (action === 'add') {
     if (!nm) return fail('tabName');
-    if (q.get("SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=? AND kind='own'", u.id).n >= LIMITS.tabs) return fail('tooManyTabs');
-    if (used(u.id).c >= LIMITS.pages) return fail('notebookFull');
-    const n = q.get("SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=? AND kind='own'", u.id).n;
-    const tid = addTabRow(u.id, { name: nm, color: TAB_COLORS[n % 5] });
-    addPageRow(u.id, tabRow(u.id, tid));
-    return ok({ tabs: bookOf(u.id), tab: tid });
+    if ((await qa.get("SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=? AND kind='own'", u.id)).n >= LIMITS.tabs) return fail('tooManyTabs');
+    if ((await used(u.id)).c >= LIMITS.pages) return fail('notebookFull');
+    const n = (await qa.get("SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=? AND kind='own'", u.id)).n;
+    const tid = await addTabRow(u.id, { name: nm, color: TAB_COLORS[n % 5] });
+    await addPageRow(u.id, await tabRow(u.id, tid));
+    return ok({ tabs: await bookOf(u.id), tab: tid });
   }
-  const t = tabRow(u.id, id);
+  const t = await tabRow(u.id, id);
   if (!t) return fail('notFound');
   if (action === 'move') {
-    const list = q.all('SELECT id FROM notebook_tabs WHERE user_id=? ORDER BY position, created_at', u.id).map(r => r.id);
+    const list = (await qa.all('SELECT id FROM notebook_tabs WHERE user_id=? ORDER BY position, created_at', u.id)).map(r => r.id);
     const at = list.indexOf(t.id), to = at + (Number(dir) < 0 ? -1 : 1);
-    if (to < 0 || to >= list.length) return ok({ tabs: bookOf(u.id) });
+    if (to < 0 || to >= list.length) return ok({ tabs: await bookOf(u.id) });
     [list[at], list[to]] = [list[to], list[at]];
-    list.forEach((x, i) => q.run('UPDATE notebook_tabs SET position=? WHERE id=?', i, x));
-    return ok({ tabs: bookOf(u.id) });
+    await forEachAsync(
+      list,
+      async (x, i) => await qa.run('UPDATE notebook_tabs SET position=? WHERE id=?', i, x)
+    );
+    return ok({ tabs: await bookOf(u.id) });
   }
   if (t.kind !== 'own') return fail('classTab');
   if (action === 'rename') {
     if (!nm) return fail('tabName');
-    q.run('UPDATE notebook_tabs SET name=?, updated_at=? WHERE id=?', nm, now(), t.id);
-    return ok({ tabs: bookOf(u.id) });
+    await qa.run('UPDATE notebook_tabs SET name=?, updated_at=? WHERE id=?', nm, now(), t.id);
+    return ok({ tabs: await bookOf(u.id) });
   }
   if (action === 'delete') {
-    q.run('DELETE FROM notebook_pages WHERE tab_id=?', t.id);
-    q.run('DELETE FROM notebook_tabs WHERE id=?', t.id);
-    if (!q.get('SELECT 1 FROM notebook_tabs WHERE user_id=? LIMIT 1', u.id)) ensure(u);
-    return ok({ tabs: bookOf(u.id) });
+    await qa.run('DELETE FROM notebook_pages WHERE tab_id=?', t.id);
+    await qa.run('DELETE FROM notebook_tabs WHERE id=?', t.id);
+    if (!(await qa.get('SELECT 1 FROM notebook_tabs WHERE user_id=? LIMIT 1', u.id))) await ensure(u);
+    return ok({ tabs: await bookOf(u.id) });
   }
   return fail('badAction');
 }
 
 /** Save a page (autosave): the body cleaned, within the page's and the notebook's limits; drawing (optional): the page's
  *  pen strokes (DRAWING's limits; left as it was when not sent). -> { ok, id, body, drawing, updatedAt, used } */
-export function savePage(u, id, body, drawing = undefined) {
-  if (!canUse(u)) return fail('notFound');
-  const p = pageRow(u.id, id); if (!p) return fail('notFound');
+export async function savePage(u, id, body, drawing = undefined) {
+  if (!(await canUse(u))) return fail('notFound');
+  const p = await pageRow(u.id, id); if (!p) return fail('notFound');
   if (typeof body !== 'string') return fail('badState');
   const clean = cleanHtml(body);
   if (clean.length > LIMITS.page) return fail('pageFull');
-  if (used(u.id).n - (p.body || '').length + clean.length > LIMITS.total) return fail('notebookFull');
+  if ((await used(u.id)).n - (p.body || '').length + clean.length > LIMITS.total) return fail('notebookFull');
   let draw = p.drawing || '';
   if (drawing !== undefined && drawing !== null) {
     const d = H.cleanStrokes(drawing, DRAWING);
@@ -256,49 +261,49 @@ export function savePage(u, id, body, drawing = undefined) {
     draw = d.strokes.length ? JSON.stringify(d.strokes) : '';
   }
   const t = Math.max(now(), p.updated_at + 1);
-  q.run('UPDATE notebook_pages SET body=?, text=?, drawing=?, updated_at=? WHERE id=?', clean, textOf(clean).slice(0, LIMITS.page), draw, t, p.id);
-  q.run('UPDATE notebook_tabs SET updated_at=? WHERE id=?', t, p.tab_id);
-  return ok({ id: p.id, body: clean, drawing: drawingOf({ drawing: draw }), updatedAt: t, used: used(u.id).n });
+  await qa.run('UPDATE notebook_pages SET body=?, text=?, drawing=?, updated_at=? WHERE id=?', clean, textOf(clean).slice(0, LIMITS.page), draw, t, p.id);
+  await qa.run('UPDATE notebook_tabs SET updated_at=? WHERE id=?', t, p.tab_id);
+  return ok({ id: p.id, body: clean, drawing: drawingOf({ drawing: draw }), updatedAt: t, used: (await used(u.id)).n });
 }
 
 /** A handout's note area on the desk: the page in that class's tab titled with the handout's name (made the first
  *  time). Only for a handout on this student's own desk. handouts: their desk's cards (services/homeroom-handouts.js
  *  deskView), passed by the route. -> { ok, tab, page, tabs } */
-export function handoutPage(u, c, handoutId, handouts = []) {
-  if (!canUse(u) || !H.canUseDesk(u, c)) return fail('notFound');
+export async function handoutPage(u, c, handoutId, handouts = []) {
+  if (!(await canUse(u)) || !(await H.canUseDesk(u, c))) return fail('notFound');
   const h = handouts.find(x => x.id === String(handoutId || ''));
   if (!h) return fail('notFound');
-  ensure(u);
-  const tab = q.get('SELECT * FROM notebook_tabs WHERE user_id=? AND class_id=?', u.id, c.id);
+  await ensure(u);
+  const tab = await qa.get('SELECT * FROM notebook_tabs WHERE user_id=? AND class_id=?', u.id, c.id);
   if (!tab) return fail('notFound');
-  let p = q.get('SELECT id FROM notebook_pages WHERE user_id=? AND tab_id=? AND class_lesson_id=?', u.id, tab.id, h.id);
+  let p = await qa.get('SELECT id FROM notebook_pages WHERE user_id=? AND tab_id=? AND class_lesson_id=?', u.id, tab.id, h.id);
   if (!p) {
-    if (used(u.id).c >= LIMITS.pages) return fail('notebookFull');
-    p = { id: addPageRow(u.id, tab, { title: h.title, handout: h.id }) };
+    if ((await used(u.id)).c >= LIMITS.pages) return fail('notebookFull');
+    p = { id: await addPageRow(u.id, tab, { title: h.title, handout: h.id }) };
   }
-  return ok({ tab: tab.id, page: p.id, tabs: bookOf(u.id) });
+  return ok({ tab: tab.id, page: p.id, tabs: await bookOf(u.id) });
 }
 
 // ---------------------------------------------------------------- leaving, deleting, merging
 // A class deleted: its tab and pages in every student's notebook go with it. A student who only leaves the class keeps
 // their notes (theirs, in their own notebook), but the class's teachers can no longer read that tab.
-S.onClassLeave(({ classId, userId = null } = {}) => {
+S.onClassLeave(async ({ classId, userId = null } = {}) => {
   if (!classId || userId) return;
-  q.run('DELETE FROM notebook_pages WHERE class_id=?', classId);
-  q.run('DELETE FROM notebook_tabs WHERE class_id=?', classId);
+  await qa.run('DELETE FROM notebook_pages WHERE class_id=?', classId);
+  await qa.run('DELETE FROM notebook_tabs WHERE class_id=?', classId);
 });
-S.onAccountMerge(({ from, into } = {}) => {
+S.onAccountMerge(async ({ from, into } = {}) => {
   if (!from || !into) return;
   // a class tab both accounts have: the merged one's pages move into the kept tab
-  for (const t of q.all('SELECT id, class_id FROM notebook_tabs WHERE user_id=? AND class_id IS NOT NULL', from)) {
-    const keep = q.get('SELECT id FROM notebook_tabs WHERE user_id=? AND class_id=?', into, t.class_id);
-    if (keep) { q.run('UPDATE notebook_pages SET tab_id=? WHERE tab_id=?', keep.id, t.id); q.run('DELETE FROM notebook_tabs WHERE id=?', t.id); }
+  for (const t of await qa.all('SELECT id, class_id FROM notebook_tabs WHERE user_id=? AND class_id IS NOT NULL', from)) {
+    const keep = await qa.get('SELECT id FROM notebook_tabs WHERE user_id=? AND class_id=?', into, t.class_id);
+    if (keep) { await qa.run('UPDATE notebook_pages SET tab_id=? WHERE tab_id=?', keep.id, t.id); await qa.run('DELETE FROM notebook_tabs WHERE id=?', t.id); }
   }
-  q.run('UPDATE notebook_tabs SET user_id=? WHERE user_id=?', into, from);
-  q.run('UPDATE notebook_pages SET user_id=? WHERE user_id=?', into, from);
+  await qa.run('UPDATE notebook_tabs SET user_id=? WHERE user_id=?', into, from);
+  await qa.run('UPDATE notebook_pages SET user_id=? WHERE user_id=?', into, from);
 });
 /** The account is deleted (services/account-delete.js). */
-export function forget(userId) {
-  q.run('DELETE FROM notebook_pages WHERE user_id=?', userId);
-  q.run('DELETE FROM notebook_tabs WHERE user_id=?', userId);
+export async function forget(userId) {
+  await qa.run('DELETE FROM notebook_pages WHERE user_id=?', userId);
+  await qa.run('DELETE FROM notebook_tabs WHERE user_id=?', userId);
 }

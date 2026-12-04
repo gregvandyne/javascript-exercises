@@ -58,6 +58,7 @@ import { draftQuestions, draftFromLesson, LESSON, KINDS as SET_AI_KINDS } from '
 import * as focus from '../services/game-focus.js';
 import * as LST from '../services/live-start.js';
 import { modeOpen, modeListed, bankChoice, sessionOpts } from '../services/live-setup.js';
+import { filterAsync, someAsync } from '../db/each.js';
 // (the landing form's fields -> a room's options: services/live-setup.js, which the Oomba chat's live setup uses too)
 export { bankChoice, ownStarter, sessionOpts } from '../services/live-setup.js';
 
@@ -67,7 +68,7 @@ const on = (req, res, next) => (LS.liveOn() ? next() : next('router'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const noStore = res => res.set('Cache-Control', 'no-store');
 const apiErr = (req, res, status, code, extra = {}) => res.status(status).json({ error: req.t(`live.api.${code}`), code, ...extra });
-const hostOnly = (req, res, next) => (A.canHost(req.user) ? next() : (req.originalUrl.startsWith('/api/') ? res.status(404).json({ error: req.t('errors.api.notFound') }) : res.redirect(302, '/join')));
+const hostOnly = async (req, res, next) => ((await A.canHost(req.user)) ? next() : (req.originalUrl.startsWith('/api/') ? res.status(404).json({ error: req.t('errors.api.notFound') }) : res.redirect(302, '/join')));
 const CODE_RE = /^\d{7}$/;
 /** Part 4: this account's role in an open session ('host' | 'cohost' | null). */
 const ctlRole = (s, u) => (s && u && s.phase !== 'ended' ? LS.roleOf(s, u.id) : null);
@@ -80,7 +81,7 @@ router.get('/join/:code', (req, res, next) => {
   if (!LS.liveOn() || !CODE_RE.test(digits(req.params.code))) return next();
   res.redirect(302, `/join#${digits(req.params.code)}`);
 });
-router.get('/join', (req, res, next) => {
+router.get('/join', async (req, res, next) => {
   if (!LS.liveOn()) return next();
   const q = req.query;
   if (q.code !== undefined || q.gerr || q.jerr || q.bad) {
@@ -88,13 +89,13 @@ router.get('/join', (req, res, next) => {
     // go=1: from a game page's "Join" box, where the player already pressed Join (the join page goes straight on).
     if (CODE_RE.test(digits(q.code))) return res.redirect(302, `/join#${q.go === '1' ? 'go=' : ''}${digits(q.code)}`);
     if (googleEnabled()) return next();   // a class code: the class flow (routes/google.js)
-    return joinPage(req, res, { bad: true });
+    return await joinPage(req, res, { bad: true });
   }
-  joinPage(req, res);
+  await joinPage(req, res);
 });
-function joinPage(req, res, { bad = false } = {}) {
+async function joinPage(req, res, { bad = false } = {}) {
   noStore(res);
-  page(req, res, { title: req.t('live.join.title'), bare: true, bodyClass: 'lv-body', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
+  await page(req, res, { title: req.t('live.join.title'), bare: true, bodyClass: 'lv-body', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
     body: V.joinBody(req, { googleOn: googleEnabled(), bad, nicks: nicksFor(req.locale) }), scripts: ['/js/live-join.js'] });
 }
 
@@ -122,7 +123,7 @@ router.post('/api/live/join', on, async (req, res) => {
   // "Play as a guest" in a class (or family) room: those rooms seat signed-in players as themselves, so say so rather
   // than seating them as themselves anyway.
   if (req.body && req.body.asGuest && s.audience !== 'open' && !s.shared && req.user && !req.user.is_guest) return err(400, 'onlyYou');
-  const r = LS.join(s, req.user, { asGuest: !!(req.body && req.body.asGuest), useMine: !!(req.body && req.body.useMine), lang: req.locale });
+  const r = await LS.join(s, req.user, { asGuest: !!(req.body && req.body.asGuest), useMine: !!(req.body && req.body.useMine), lang: req.locale });
   if (!r.ok) {
     const status = { signIn: 401, notMember: 403, removed: 403, takenDown: 404, locked: 409, full: 409, ended: 410 }[r.code] || 400;
     // A full room says how many it holds ("This game is full (30 players).").
@@ -141,14 +142,14 @@ router.post('/api/live/reroll', on, (req, res) => {
   res.json(seatInfo(x.s, seat));
 });
 
-router.post('/api/live/report', on, (req, res) => {
+router.post('/api/live/report', on, async (req, res) => {
   noStore(res);
   const x = seatOf(req.body && req.body.tok);
   if (!x) return res.status(404).json({ error: req.t('live.join.ended'), code: 'ended' });
   const reason = String((req.body && req.body.reason) || '');
   if (!R.REPORT_REASONS.includes(reason)) return res.status(400).json({ error: req.t('errors.api.badRequest') });
   if (!allow(`lv-rep:${x.seat.nonce}`, 3, 3600e3)) return res.status(429).json({ error: req.t('live.join.slowDown'), code: 'slowDown' });
-  R.report(x.s, reason);
+  await R.report(x.s, reason);
   x.s.reports++;
   // The host hears about every report (never who sent it); from the third, admins see it flagged in the log too.
   LS.toHost(x.s, { t: 'rp', n: x.s.reports });
@@ -157,15 +158,15 @@ router.post('/api/live/report', on, (req, res) => {
 });
 
 // ---------------------------------------------------------------- /live: the host's landing
-const officialReady = () => games.listVisible(null, { official: true, limit: 100 }).filter(g => !Object.values(A.MODES).includes(g.slug));
-router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
+const officialReady = async () => (await games.listVisible(null, { official: true, limit: 100 })).filter(g => !Object.values(A.MODES).includes(g.slug));
+router.get('/live', on, requireAnyAccount, hostOnly, async (req, res) => {
   const t = req.t, u = req.user;
   // Live games start in the Hub (docs/decisions.md "Live games start in the Hub"; services/live-start.js): /live on its
   // own goes to the class's Hub with the live layer open and the game kept, or asks "Which class?", or says "Make a
   // class" first. The Hub's layer (?in=hr, then the frame's cookie) is the setup page. Never a 404: old links work.
-  const family = isGrownup(u) && familiesOn(req) && !!familyOfOwner(u.id);
+  const family = isGrownup(u) && familiesOn(req) && !!(await familyOfOwner(u.id));
   const inHub = !!req.hrEmbed || req.query.in === 'hr';
-  const to = inHub ? (S.classesOf(u.id, 'teacher').length || family ? null : { none: true }) : LST.startFor(u, req.query, { family });
+  const to = inHub ? ((await S.classesOf(u.id, 'teacher')).length || family ? null : { none: true }) : await LST.startFor(u, req.query, { family });
   // A co-host never loses their invites or the rooms they help run (part 4): "Which class?" and the no-class page list
   // them, and a class's Hub shows them in its live layer (the setup page below, ?in=hr). Someone who only co-hosts (a
   // colleague or a specialist with no class of their own) gets them first, with "Make a class" as the way to run their own.
@@ -174,19 +175,27 @@ router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
   if (to && to.go) { noStore(res); return res.redirect(302, to.go); }
   if (to) {
     noStore(res);
-    return page(req, res, { title: t(to.pick ? 'live.start.pickTitle' : cohosting ? 'live.start.cohostTitle' : 'live.start.noneTitle'), active: 'live', mid: true, head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
-      body: V.startBody(req, { pick: to.pick && to.pick.map(c => ({ ...c, students: S.roster(c.id).filter(m => m.role === 'student').length })), hub: c => LST.hubLive(c.id, req.query), make: S.isSchoolStaff(u) ? '/teach?new=class' : '/signup/teacher/school', cohost }) });
+    return await page(req, res, { title: t(to.pick ? 'live.start.pickTitle' : cohosting ? 'live.start.cohostTitle' : 'live.start.noneTitle'), active: 'live', mid: true, head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
+      body: V.startBody(req, { pick: to.pick && (await Promise.all(to.pick.map(async c => ({
+        ...c,
+        students: (await S.roster(c.id)).filter(m => m.role === 'student').length
+      })))), hub: c => LST.hubLive(c.id, req.query), make: (await S.isSchoolStaff(u)) ? '/teach?new=class' : '/signup/teacher/school', cohost }) });
   }
-  const ready = list => list.filter(g => g.published_version_id && C.gameReady(g)).map(g => { const c = C.liveCheck(g.published_version_id); return { id: g.id, icon: g.icon, title: g.title, quiz: c.quiz, teams: !!c.teams, cap: A.capacityFor({ slug: g.slug, declared: c.maxPlayers }) }; });
-  const mine = games.myGames(u.id, 200).filter(g => g.status === 'published' && !g.hidden_reason);
-  const teaching = S.classesOf(u.id, 'teacher');
+  const ready = async list => await Promise.all(
+    (await filterAsync(list, async g => g.published_version_id && (await C.gameReady(g)))).map(async g => { const c = await C.liveCheck(g.published_version_id); return { id: g.id, icon: g.icon, title: g.title, quiz: c.quiz, teams: !!c.teams, cap: A.capacityFor({ slug: g.slug, declared: c.maxPlayers }) }; })
+  );
+  const mine = (await games.myGames(u.id, 200)).filter(g => g.status === 'published' && !g.hidden_reason);
+  const teaching = await S.classesOf(u.id, 'teacher');
   const sharedSeen = new Set(mine.map(g => g.id));
   const shared = [];
-  for (const c of teaching) for (const g of games.classGames(c.id, { limit: 100 })) if (!sharedSeen.has(g.id)) { sharedSeen.add(g.id); shared.push(g); }
+  for (const c of teaching) for (const g of await games.classGames(c.id, { limit: 100 })) if (!sharedSeen.has(g.id)) { sharedSeen.add(g.id); shared.push(g); }
   // Teachers see no just-for-fun games (A.NOT_FOR_CLASS); a parent hosting for their family may still pick them.
-  const official = ready(officialReady().filter(g => !(A.teacherHost(u) && A.NOT_FOR_CLASS.has(g.slug))));
-  const groups = [...(official.length ? [{ key: 'official', games: official }] : []), { key: 'mine', games: ready(mine) }, ...(teaching.length ? [{ key: 'shared', games: ready(shared) }] : [])];
-  const modes = [
+  const official = await ready(await filterAsync(
+    await officialReady(),
+    async g => !((await A.teacherHost(u)) && A.NOT_FOR_CLASS.has(g.slug))
+  ));
+  const groups = [...(official.length ? [{ key: 'official', games: official }] : []), { key: 'mine', games: await ready(mine) }, ...(teaching.length ? [{ key: 'shared', games: await ready(shared) }] : [])];
+  const modes = (await filterAsync([
     { id: 'quest-race', icon: '🏝️', title: t('live.mode.questRace'), text: t('live.mode.questRaceText') },
     { id: 'battle', icon: '⚡', title: t('live.mode.battle'), text: t('live.mode.battleText') },
     { id: 'board', icon: '🌟', title: t('live.mode.board'), text: t('live.mode.boardText') },
@@ -195,7 +204,7 @@ router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
     // Tug of Math Live is two teams: not offered while teams are switched off (LIVE_TEAMS=0)
     ...(LS.teamsOn() ? [{ id: 'tug', icon: '🪢', title: t('live.mode.tug'), text: t('live.mode.tugText'), own: true }] : []),
     { id: 'doodle', icon: '🦉', title: t('live.mode.doodle'), text: t('live.mode.doodleText'), own: true },
-  ].filter(m => modeListed(u, m.id)).map(m => ({ ...m, cap: A.capacityFor({ mode: m.id }) }));
+  ], async m => await modeListed(u, m.id))).map(m => ({ ...m, cap: A.capacityFor({ mode: m.id }) }));
   const starters = STARTERS.map(id => ({ id, title: t(`live.starter.title.${id.replace('-', '')}`) }));
   const q = req.query;
   // P6 (CS Quest): ?starter= fills the form with a platform starter a lesson plan names (unknown ones are ignored).
@@ -207,15 +216,15 @@ router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
     clId: q.cl ? String(q.cl) : '', stepId: q.step ? String(q.step) : '', starter,
   };
   // From a lesson's "Host live": the class comes from the class lesson.
-  if (pre.clId && !pre.classId) { const cl = L.getClassLesson(pre.clId); if (cl) pre.classId = cl.class_id; }
+  if (pre.clId && !pre.classId) { const cl = await L.getClassLesson(pre.clId); if (cl) pre.classId = cl.class_id; }
   noStore(res);
   // Opened from a class (its "Host a live game" or a lesson): a way back to it, and its name under the heading.
   const forClass = pre.classId ? teaching.find(c => c.id === pre.classId) : null;
   // In steps like the Builder's setup (/build/new): its stylesheet for the shared look (progress, cards, Back / Next).
-  page(req, res, { title: t('live.landing.title'), active: 'live', mid: true, head: `<link rel="stylesheet" href="/css/build-setup.css?v=${VERSION}"><link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-sets.js'],
+  await page(req, res, { title: t('live.landing.title'), active: 'live', mid: true, head: `<link rel="stylesheet" href="/css/build-setup.css?v=${VERSION}"><link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-sets.js'],
     ...(forClass ? { back: `/class/${forClass.id}`, backLabel: forClass.name } : {}),
-    body: V.landingBody(req, { forClass, inHub, modes, groups, sets: SETS.listFor(u), starters, classes: teaching, family, pre, recent: R.hostRuns(u.id, 8), maxPlayers: A.maxPlayersFor(u, 'open', null) === 30 ? 30 : config.liveMaxPlayers, origin: requestOrigin(req),
-      prefs: ST.loadPrefs(u.id), teamsOn: LS.teamsOn(), bank: pickerFor(req.locale), wyr: wyrPicker(req), atlas: atlasPicker(req), tug: LS.teamsOn() && modeListed(u, 'tug') ? tugPicker(req) : null, doodle: doodlePicker(req),
+    body: V.landingBody(req, { forClass, inHub, modes, groups, sets: await SETS.listFor(u), starters, classes: teaching, family, pre, recent: await R.hostRuns(u.id, 8), maxPlayers: (await A.maxPlayersFor(u, 'open', null)) === 30 ? 30 : config.liveMaxPlayers, origin: requestOrigin(req),
+      prefs: await ST.loadPrefs(u.id), teamsOn: LS.teamsOn(), bank: pickerFor(req.locale), wyr: wyrPicker(req), atlas: atlasPicker(req), tug: LS.teamsOn() && (await modeListed(u, 'tug')) ? tugPicker(req) : null, doodle: doodlePicker(req),
       cohost }) });
 });
 
@@ -267,11 +276,11 @@ const doodlePicker = req => {
 /** "Play the missed questions again" and "Play again with these teams" (a saved class run): the run's game, audience,
  *  class, settings and teams; the questions (missed: accuracy under 100 %, lowest first, at most 20) or the team plan.
  *  -> { ok, opts } | { ok: false, status, code } */
-function fromRunOpts(req, b) {
+async function fromRunOpts(req, b) {
   const u = req.user, id = String(b.fromRun || b.againRun || '');
   const mem = LS.get(id);
   const mine = mem && mem.host.userId === u.id && mem.summary ? mem : null;
-  const saved = mine ? null : R.persisted(u, id);
+  const saved = mine ? null : await R.persisted(u, id);
   if (!mine && !saved) return { ok: false, status: 404, code: 'notFound' };
   const run = mine ? { mode: mine.mode, game_id: mine.gameId, audience: mine.audience, class_id: mine.classId, set_id: mine.setId, title: mine.title } : saved.run;
   const settings = mine ? mine.summary.settings : saved.settings;
@@ -313,24 +322,24 @@ function fromRunOpts(req, b) {
   }
   return { ok: true, opts: o };
 }
-router.post('/api/live/sessions', on, requireAnyAccount, hostOnly, rateLimit('lv-new', 30, 3600e3), (req, res) => {
+router.post('/api/live/sessions', on, requireAnyAccount, hostOnly, rateLimit('lv-new', 30, 3600e3), async (req, res) => {
   const b = req.body || {};
   // Play again with the same players (while they linger after the end).
   if (b.again) {
-    const r = LS.rematch(LS.get(String(b.again)), req.user, { shuffle: b.shuffle === true || b.shuffle === '1' });
+    const r = await LS.rematch(LS.get(String(b.again)), req.user, { shuffle: b.shuffle === true || b.shuffle === '1' });
     if (!r.ok) return apiErr(req, res, r.code === 'againGone' ? 410 : 400, r.code === 'againGone' ? 'againGone' : r.code);
     return res.json({ sid: r.session.id, redirect: `/live/host/${r.session.id}`, moved: r.moved });
   }
   let opts;
   if (b.fromRun || b.againRun) {
-    const f = fromRunOpts(req, b);
+    const f = await fromRunOpts(req, b);
     if (!f.ok) return apiErr(req, res, f.status, f.code);
     opts = f.opts;
   } else opts = sessionOpts(b, req);
   // Tug of Math and Question Battle are off the site (game-focus.js removedGames): no new room in their modes, from any
   // form or saved run, unless the host may still open the game (the platform admin, a class with it assigned).
-  if (opts.mode && focus.slugRemoved(A.MODES[opts.mode]) && !modeOpen(req.user, opts.mode)) return apiErr(req, res, 404, 'notFound');
-  const r = LS.createSession(req.user, opts);
+  if (opts.mode && focus.slugRemoved(A.MODES[opts.mode]) && !(await modeOpen(req.user, opts.mode))) return apiErr(req, res, 404, 'notFound');
+  const r = await LS.createSession(req.user, opts);
   if (!r.ok) {
     if (r.code === 'hasOpen') {
       // What the open room is, so the teacher can choose: go back to it, or end it and open the new one.
@@ -344,25 +353,25 @@ router.post('/api/live/sessions', on, requireAnyAccount, hostOnly, rateLimit('lv
   // Remember where the questions came from, for next time (the landing preselects it).
   if (!b.again && !b.fromRun && !b.againRun && b.set) {
     const c = bankChoice(b, b.pick), set = String(b.set);
-    try { ST.saveBankPref(req.user.id, { set: set === 'bank' || set.startsWith('set:') ? set : 'bank', subject: c.subject, level: c.level, count: c.count, ...(c.subs.length >= 2 ? { board: c.subs } : {}) }); } catch { /* not important */ }
+    try { await ST.saveBankPref(req.user.id, { set: set === 'bank' || set.startsWith('set:') ? set : 'bank', subject: c.subject, level: c.level, count: c.count, ...(c.subs.length >= 2 ? { board: c.subs } : {}) }); } catch { /* not important */ }
   }
   res.json({ sid: r.session.id, redirect: `/live/host/${r.session.id}` });
 });
 
 // ---------------------------------------------------------------- the host's page
-router.get('/live/host/:sid', on, requireAnyAccount, (req, res) => {
+router.get('/live/host/:sid', on, requireAnyAccount, async (req, res) => {
   const s = LS.get(req.params.sid);
   if (s && s.phase === 'ended' && (s.host.userId === req.user.id || (s.endCtl && s.endCtl.has(req.user.id)))) return res.redirect(302, `/live/results/${s.id}`);
   // The host, or a co-host (part 4: the projector slot is decided at hello).
   const role = ctlRole(s, req.user);
-  if (!role) return notFound(req, res);
+  if (!role) return await notFound(req, res);
   if (role === 'host') s.host.lang = req.locale; else s.cohosts.get(req.user.id).lang = req.locale;
   noStore(res);
-  page(req, res, { title: req.t('live.host.title'), bare: true, companion: 'live', bodyClass: 'lv-body lv-projector', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
-    body: V.hostBody(req, { s, origin: requestOrigin(req), token: LS.ctlToken(s, req.user.id), nicks: nicksFor(req.locale), classSignIn: s.audience !== 'open',
-      teamsOn: LS.teamsOn(), hasLast: LS.teamsOn() && s.audience === 'class' && !!T.loadClassTeams(s.classId), ctl: ctlInfo(s, req.user),
+  await page(req, res, { title: req.t('live.host.title'), bare: true, companion: 'live', bodyClass: 'lv-body lv-projector', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
+    body: await V.hostBody(req, { s, origin: requestOrigin(req), token: LS.ctlToken(s, req.user.id), nicks: nicksFor(req.locale), classSignIn: s.audience !== 'open',
+      teamsOn: LS.teamsOn(), hasLast: LS.teamsOn() && s.audience === 'class' && !!(await T.loadClassTeams(s.classId)), ctl: ctlInfo(s, req.user),
       // Google Classroom (routes/gclassroom.js): the host of a class game can announce it in the linked Classroom stream.
-      gcAnnounce: role === 'host' ? gcLiveAnnounce(req, s) : '',
+      gcAnnounce: role === 'host' ? await gcLiveAnnounce(req, s) : '',
       // Inside Homeroom (its layer or its projector view: routes/homeroom-liveembed.js): the class's students join from
       // their desks by themselves, so the join box says so and keeps the code small, for anyone not in Homeroom
       inHr: !!req.hrEmbed && s.audience === 'class',
@@ -378,28 +387,28 @@ router.get('/live/host/:sid', on, requireAnyAccount, (req, res) => {
 // that account, never in the address.
 // Part 4: a co-host's Teacher view is this page with their own token; a pending invitee who scans the projector's QR is
 // sent to their invite.
-router.get('/live/host/:sid/dash', on, requireAnyAccount, (req, res) => {
+router.get('/live/host/:sid/dash', on, requireAnyAccount, async (req, res) => {
   const s = LS.get(req.params.sid);
   if (s && s.phase === 'ended' && (s.host.userId === req.user.id || (s.endCtl && s.endCtl.has(req.user.id)))) return res.redirect(302, `/live/results/${s.id}`);
   const role = ctlRole(s, req.user);
   if (!role) {
     if (s && s.phase !== 'ended' && LS.cohostOn() && s.invites.has(req.user.id)) return res.redirect(302, `/live/cohost/${s.id}`);
-    return notFound(req, res);
+    return await notFound(req, res);
   }
   noStore(res);
-  page(req, res, { title: req.t('live.dash.title'), bare: true, bodyClass: 'lv-body lv-dashboard', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
+  await page(req, res, { title: req.t('live.dash.title'), bare: true, bodyClass: 'lv-body lv-dashboard', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
     body: V.dashBody(req, { s, token: LS.ctlToken(s, req.user.id), nicks: nicksFor(req.locale), presets: T.presetsFor(req.t), saveSupport: LS.supportSaveOn(s), ctl: ctlInfo(s, req.user), origin: requestOrigin(req),
-      rosterNames: s.audience === 'class' && rosterNames(req.user, s.classId).size > 0 }), scripts: ['/js/live-dash.js'] });
+      rosterNames: s.audience === 'class' && (await rosterNames(req.user, s.classId)).size > 0 }), scripts: ['/js/live-dash.js'] });
 });
 /** The Teacher view's "Show class-list names": { names: { seat: roster name } } for the seats of a class game, only for a
  *  full-tier controller who manages the class (rosterNames: its teachers, the school's admins). Asked for by the Teacher
  *  view when the teacher presses the button (off by default); never part of the session, so it cannot reach the
  *  projector, a player or a game frame. Everyone else: 404. */
-router.get('/api/live/host/:sid/roster-names', on, requireAnyAccount, (req, res) => {
+router.get('/api/live/host/:sid/roster-names', on, requireAnyAccount, async (req, res) => {
   const s = LS.get(req.params.sid);
   const role = ctlRole(s, req.user);
   if (!role || s.audience !== 'class' || ctlInfo(s, req.user).tier !== 'full') return res.status(404).json({ error: req.t('errors.api.notFound') });
-  const rn = rosterNames(req.user, s.classId);
+  const rn = await rosterNames(req.user, s.classId);
   if (!rn.size) return res.status(404).json({ error: req.t('errors.api.notFound') });
   const names = {};
   for (const seat of s.seats.values()) { const n = seat.userId && rn.get(seat.userId); if (n) names[seat.no] = n; }
@@ -412,129 +421,129 @@ const cohostOn = (req, res, next) => (LS.cohostOn() ? next() : res.status(404).j
 const notFoundJson = (req, res) => res.status(404).json({ error: req.t('errors.api.notFound') });
 const cohostErr = (req, res, status, code) => res.status(status).json({ error: req.t(`live.api.cohost.${code}`), code });
 /** The host's panel: who runs the game, who may be invited (names from lists the host already sees), the link. */
-router.get('/api/live/cohost/:sid', on, cohostOn, requireAnyAccount, (req, res) => {
+router.get('/api/live/cohost/:sid', on, cohostOn, requireAnyAccount, async (req, res) => {
   const s = LS.get(req.params.sid);
   if (!s || s.phase === 'ended' || s.host.userId !== req.user.id) return notFoundJson(req, res);
   if (s.audience === 'open') return cohostErr(req, res, 400, 'cohostRoom');
   noStore(res);
-  res.json(CH.view(s));
+  res.json(await CH.view(s));
 });
-router.post('/api/live/cohost/:sid', on, cohostOn, requireAnyAccount, rateLimit('lv-cohost', 60, 3600e3), (req, res) => {
+router.post('/api/live/cohost/:sid', on, cohostOn, requireAnyAccount, rateLimit('lv-cohost', 60, 3600e3), async (req, res) => {
   const s = LS.get(req.params.sid), b = req.body || {};
   if (!s || s.phase === 'ended' || s.host.userId !== req.user.id) return notFoundJson(req, res);
-  const fn = { invite: CH.invite, cancel: CH.cancel, remove: CH.remove, host: CH.makeHost }[String(b.a || '')];
-  if (!fn) return res.status(400).json({ error: req.t('errors.api.badRequest') });
-  const r = fn(s, req.user, String(b.userId || ''));
+  const a = String(b.a || ''), who = String(b.userId || '');
+  if (!['invite', 'cancel', 'remove', 'host'].includes(a)) return res.status(400).json({ error: req.t('errors.api.badRequest') });
+  const r = a === 'invite' ? await CH.invite(s, req.user, who) : a === 'cancel' ? await CH.cancel(s, req.user, who) : a === 'remove' ? await CH.remove(s, req.user, who) : await CH.makeHost(s, req.user, who);
   if (!r.ok) return r.code === 'notFound' || r.code === 'off' ? notFoundJson(req, res) : cohostErr(req, res, 400, r.code);
   noStore(res);
-  res.json({ ok: true, ...(b.a === 'host' ? {} : CH.view(s)), ...(b.a === 'invite' ? { toast: req.t('live.cohost.toastInvited') } : {}), ...(b.a === 'host' ? { redirect: `/live/host/${s.id}/dash` } : {}) });
+  res.json({ ok: true, ...(b.a === 'host' ? {} : await CH.view(s)), ...(b.a === 'invite' ? { toast: req.t('live.cohost.toastInvited') } : {}), ...(b.a === 'host' ? { redirect: `/live/host/${s.id}/dash` } : {}) });
 });
 const yes = v => v === true || v === 1 || v === '1' || v === 'yes';
-router.post('/api/live/cohost/:sid/answer', on, cohostOn, requireAnyAccount, rateLimit('lv-cohost-ans', 30, 3600e3), (req, res) => {
+router.post('/api/live/cohost/:sid/answer', on, cohostOn, requireAnyAccount, rateLimit('lv-cohost-ans', 30, 3600e3), async (req, res) => {
   const s = LS.get(req.params.sid);
   const want = yes((req.body || {}).yes);
-  const r = CH.answer(s, req.user, want);
+  const r = await CH.answer(s, req.user, want);
   if (!r.ok) return cohostErr(req, res, 410, 'gone');
   noStore(res);
   res.json({ ok: true, redirect: want ? `/live/host/${s.id}/dash` : '/live' });
 });
-router.post('/api/live/cohost/:sid/leave', on, cohostOn, requireAnyAccount, (req, res) => {
+router.post('/api/live/cohost/:sid/leave', on, cohostOn, requireAnyAccount, async (req, res) => {
   const s = LS.get(req.params.sid);
-  const r = CH.leave(s, req.user);
+  const r = await CH.leave(s, req.user);
   if (!r.ok) return notFoundJson(req, res);
   res.json({ ok: true, redirect: '/live', toast: req.t('live.cohost.left') });
 });
 /** The invite page: only for the invited account (anyone else gets the same 404 as an unknown session); a co-host or
  *  the host goes to their Teacher view. */
-router.get('/live/cohost/:sid', on, requireAnyAccount, (req, res) => {
+router.get('/live/cohost/:sid', on, requireAnyAccount, async (req, res) => {
   const s = LS.get(req.params.sid);
-  if (!LS.cohostOn() || !s || s.phase === 'ended') return notFound(req, res);
+  if (!LS.cohostOn() || !s || s.phase === 'ended') return await notFound(req, res);
   if (ctlRole(s, req.user)) return res.redirect(302, `/live/host/${s.id}/dash`);
   CH.prune(s);
   const inv = s.invites.get(req.user.id);
-  if (!inv) return notFound(req, res);
+  if (!inv) return await notFound(req, res);
   noStore(res);
-  page(req, res, { title: req.t('live.cohost.inviteTitle'), bare: true, mid: true, bodyClass: 'lv-body', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
+  await page(req, res, { title: req.t('live.cohost.inviteTitle'), bare: true, mid: true, bodyClass: 'lv-body', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
     body: V.cohostInviteBody(req, { s, from: s.names.get(inv.by) || '', tier: inv.tier }) });
 });
 
 // ---------------------------------------------------------------- remembered settings (part 3)
-router.get('/api/live/prefs', on, requireAnyAccount, hostOnly, (req, res) => { noStore(res); res.json(ST.loadPrefs(req.user.id) || {}); });
-router.post('/api/live/prefs', on, requireAnyAccount, hostOnly, rateLimit('lv-prefs', 60, 3600e3), (req, res) => {
+router.get('/api/live/prefs', on, requireAnyAccount, hostOnly, async (req, res) => { noStore(res); res.json((await ST.loadPrefs(req.user.id)) || {}); });
+router.post('/api/live/prefs', on, requireAnyAccount, hostOnly, rateLimit('lv-prefs', 60, 3600e3), async (req, res) => {
   const b = req.body || {};
   const t = b.teams && typeof b.teams === 'object' ? b.teams : {};
-  const p = ST.savePrefs(req.user.id, { settings: b.settings || {}, teams: { on: !!t.on, n: Number.isInteger(t.n) && t.n >= 2 && t.n <= 6 ? t.n : 2, scoring: t.scoring === 'sum' ? 'sum' : 'avg' } });
+  const p = await ST.savePrefs(req.user.id, { settings: b.settings || {}, teams: { on: !!t.on, n: Number.isInteger(t.n) && t.n >= 2 && t.n <= 6 ? t.n : 2, scoring: t.scoring === 'sum' ? 'sum' : 'avg' } });
   res.json(p);
 });
-router.delete('/api/live/prefs', on, requireAnyAccount, hostOnly, (req, res) => { ST.resetPrefs(req.user.id); res.json({ ok: true }); });
+router.delete('/api/live/prefs', on, requireAnyAccount, hostOnly, async (req, res) => { await ST.resetPrefs(req.user.id); res.json({ ok: true }); });
 
 // ---------------------------------------------------------------- a class's saved teams and support (class teachers)
 /** The class, when the user teaches it (else null: 404). Archived classes only for deleting saved student data
  *  (archived: true), which must stay possible on demand. */
-const taughtClass = (req, { archived = false } = {}) => { const c = S.getClass(String(req.params.classId || '')); return c && (archived || !c.archived_at) && S.teaches(req.user, c.id) ? c : null; };
-const classStudents = classId => S.roster(classId).filter(r => r.role === 'student').map(r => ({ id: r.id, name: r.roster_name || r.display_name || r.username }));
-router.get('/api/live/classes/:classId/teams', on, requireAnyAccount, (req, res) => {
-  const c = taughtClass(req);
+const taughtClass = async (req, { archived = false } = {}) => { const c = await S.getClass(String(req.params.classId || '')); return c && (archived || !c.archived_at) && (await S.teaches(req.user, c.id)) ? c : null; };
+const classStudents = async classId => (await S.roster(classId)).filter(r => r.role === 'student').map(r => ({ id: r.id, name: r.roster_name || r.display_name || r.username }));
+router.get('/api/live/classes/:classId/teams', on, requireAnyAccount, async (req, res) => {
+  const c = await taughtClass(req);
   if (!c || !LS.teamsOn()) return res.status(404).json({ error: req.t('errors.api.notFound') });
   noStore(res);
-  const saved = T.loadClassTeams(c.id);
-  res.json({ classId: c.id, students: classStudents(c.id), saved: saved ? { n: saved.cfg.n, presets: saved.cfg.presets, scoring: saved.cfg.scoring, plan: [...saved.plan], savedAt: saved.savedAt } : null });
+  const saved = await T.loadClassTeams(c.id);
+  res.json({ classId: c.id, students: await classStudents(c.id), saved: saved ? { n: saved.cfg.n, presets: saved.cfg.presets, scoring: saved.cfg.scoring, plan: [...saved.plan], savedAt: saved.savedAt } : null });
 });
-router.put('/api/live/classes/:classId/teams', on, requireAnyAccount, rateLimit('lv-cteams', 120, 3600e3), (req, res) => {
-  const c = taughtClass(req);
+router.put('/api/live/classes/:classId/teams', on, requireAnyAccount, rateLimit('lv-cteams', 120, 3600e3), async (req, res) => {
+  const c = await taughtClass(req);
   if (!c || !LS.teamsOn()) return res.status(404).json({ error: req.t('errors.api.notFound') });
   const b = req.body || {};
   const n = +b.n;
   if (!Number.isInteger(n) || n < 2 || n > 6 || !Array.isArray(b.plan) || b.plan.length > 1000) return res.status(400).json({ error: req.t('errors.api.badRequest') });
   const plan = new Map();
   for (const x of b.plan) if (Array.isArray(x) && typeof x[0] === 'string' && Number.isInteger(x[1]) && x[1] >= 1 && x[1] <= n) plan.set(x[0], x[1]);
-  T.saveClassPlan(c.id, { n, presets: Array.isArray(b.presets) ? b.presets.map(Number) : [], scoring: b.scoring }, plan, req.user.id);
+  await T.saveClassPlan(c.id, { n, presets: Array.isArray(b.presets) ? b.presets.map(Number) : [], scoring: b.scoring }, plan, req.user.id);
   res.json({ ok: true, toast: req.t('live.team.saved') });
 });
 // Deleting saved student data works whatever the feature flags (Oomba Live, teams, LIVE_SAVE_SUPPORT) and for archived
 // classes: data saved while a flag was on must stay deletable on demand after it is turned off (legal-review item 42).
-router.delete('/api/live/classes/:classId/teams', requireAnyAccount, (req, res) => {
-  const c = taughtClass(req, { archived: true });
+router.delete('/api/live/classes/:classId/teams', requireAnyAccount, async (req, res) => {
+  const c = await taughtClass(req, { archived: true });
   if (!c) return res.status(404).json({ error: req.t('errors.api.notFound') });
-  T.forgetClassTeams(c.id);
+  await T.forgetClassTeams(c.id);
   res.json({ ok: true });
 });
 const supportOn = (req, res, next) => (config.liveSaveSupport ? next() : res.status(404).json({ error: req.t('errors.api.notFound') }));
-router.get('/api/live/classes/:classId/support', on, supportOn, requireAnyAccount, (req, res) => {
-  const c = taughtClass(req);
+router.get('/api/live/classes/:classId/support', on, supportOn, requireAnyAccount, async (req, res) => {
+  const c = await taughtClass(req);
   if (!c) return res.status(404).json({ error: req.t('errors.api.notFound') });
   noStore(res);
-  res.json({ classId: c.id, support: R.classSupport(c.id).map(r => ({ userId: r.user_id, name: r.display_name || r.username, time: r.extra_time, read: !!r.read_aloud, simple: !!r.simple })) });
+  res.json({ classId: c.id, support: (await R.classSupport(c.id)).map(r => ({ userId: r.user_id, name: r.display_name || r.username, time: r.extra_time, read: !!r.read_aloud, simple: !!r.simple })) });
 });
-router.post('/api/live/classes/:classId/support', on, supportOn, requireAnyAccount, rateLimit('lv-sup', 300, 3600e3), (req, res) => {
-  const c = taughtClass(req);
+router.post('/api/live/classes/:classId/support', on, supportOn, requireAnyAccount, rateLimit('lv-sup', 300, 3600e3), async (req, res) => {
+  const c = await taughtClass(req);
   if (!c) return res.status(404).json({ error: req.t('errors.api.notFound') });
   const b = req.body || {};
   const userId = String(b.userId || '');
-  const m = S.classMember(c.id, userId);
+  const m = await S.classMember(c.id, userId);
   const time = +b.time;
   if (!m || m.role !== 'student' || ![100, 150, 200].includes(time)) return res.status(400).json({ error: req.t('errors.api.badRequest') });
-  R.saveSupport(c.id, userId, { time, read: !!b.read, simple: !!b.simple }, req.user.id);
+  await R.saveSupport(c.id, userId, { time, read: !!b.read, simple: !!b.simple }, req.user.id);
   res.json({ ok: true });
 });
-router.delete('/api/live/classes/:classId/support', requireAnyAccount, (req, res) => {
-  const c = taughtClass(req, { archived: true });
+router.delete('/api/live/classes/:classId/support', requireAnyAccount, async (req, res) => {
+  const c = await taughtClass(req, { archived: true });
   if (!c) return res.status(404).json({ error: req.t('errors.api.notFound') });
-  res.json({ ok: true, cleared: R.clearClassSupport(c.id) });
+  res.json({ ok: true, cleared: await R.clearClassSupport(c.id) });
 });
 
 // ---------------------------------------------------------------- the player's page
-router.get('/live/play/:sid', on, (req, res) => {
+router.get('/live/play/:sid', on, async (req, res) => {
   const s = LS.get(req.params.sid);
   const open = !!s && s.phase !== 'ended';
   noStore(res);
   // (keyboard: Doodle Hoot Live's guess box; an on-screen keyboard shrinks the page, so the box and the drawing stay in view)
-  page(req, res, { title: s ? s.title : req.t('live.play.title'), bare: true, keyboard: !!(s && s.doodle), bodyClass: 'lv-body lv-player-page', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
-    body: V.playBody(req, { sid: s ? s.id : String(req.params.sid).slice(0, 40), title: s ? s.title : req.t('live.play.title'), nicks: nicksFor(req.locale), open }), scripts: ['/js/live-play.js'] }, open ? 200 : 404);
+  await page(req, res, { title: s ? s.title : req.t('live.play.title'), bare: true, keyboard: !!(s && s.doodle), bodyClass: 'lv-body lv-player-page', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
+    body: await V.playBody(req, { sid: s ? s.id : String(req.params.sid).slice(0, 40), title: s ? s.title : req.t('live.play.title'), nicks: nicksFor(req.locale), open }), scripts: ['/js/live-play.js'] }, open ? 200 : 404);
 });
 
 // ---------------------------------------------------------------- the game frame
-router.get('/live/frame/:token', on, (req, res) => {
+router.get('/live/frame/:token', on, async (req, res) => {
   const t = req.t;
   const tok = readToken(req.params.token);
   if (!tok || !tok.s || !['game', 'lobby'].includes(tok.f)) return sendFrameText(res, 403, t('play.frameExpired'));
@@ -548,7 +557,7 @@ router.get('/live/frame/:token', on, (req, res) => {
   // The frame is same-site, so the sign-in cookie comes along: a signed-in seat's frame is theirs only.
   const u = req.user && !req.user.is_guest ? req.user : null;
   if (tok.u && (!u || u.id !== tok.u)) return sendFrameText(res, 403, t('play.frameExpired'));
-  if (!host && !A.seatCanView(s, tok.u ? u : null)) return sendFrameText(res, 404, t('live.play.takenDown'));
+  if (!host && !(await A.seatCanView(s, tok.u ? u : null))) return sendFrameText(res, 404, t('live.play.takenDown'));
   const lang = normalizeCode(tok.l) || req.locale;
   const nicks = nicksFor(lang);
   const own = host ? '' : LS.nameFor(s, seat, 'player');
@@ -558,7 +567,7 @@ router.get('/live/frame/:token', on, (req, res) => {
     if (!fs.existsSync(LOBBY_FILE)) return sendFrameText(res, 404, t('errors.api.notFound'));
     gameHtml = fs.readFileSync(LOBBY_FILE, 'utf8'); cacheKey = null;
   } else {
-    const v = games.getVersion(s.versionId);
+    const v = await games.getVersion(s.versionId);
     if (!v || v.id !== tok.v) return sendFrameText(res, 404, t('errors.api.notFound'));
     gameHtml = playedHtml(v); cacheKey = v.id;   // an older classroom activity on the newest kit, as in /frame/:token
   }
@@ -588,61 +597,64 @@ router.get('/live/frame/:token', on, (req, res) => {
 // ---------------------------------------------------------------- results
 // Split for a projector (T2): a class-safe part (team podium and table, hardest questions, question review; no student
 // names) and "Student details" (closed): marks, bonus, needs help and the CSV.
-router.get('/live/results/:id', on, requireAnyAccount, (req, res) => {
+router.get('/live/results/:id', on, requireAnyAccount, async (req, res) => {
   const t = req.t, u = req.user;
   const id = String(req.params.id).replace(/\.csv$/, '');
-  if (String(req.params.id).endsWith('.csv')) return resultsCsv(req, res, id);
+  if (String(req.params.id).endsWith('.csv')) return await resultsCsv(req, res, id);
   const s = LS.get(id);
   noStore(res);
   const presets = T.presetsFor(t);
-  const common = { presets, homework: config.liveHomework && S.isStaff(u), sayTeams: LS.teamsOn(), classes: config.liveHomework ? S.classesOf(u.id, 'teacher') : [],
+  const common = { presets, homework: config.liveHomework && (await S.isStaff(u)), sayTeams: LS.teamsOn(), classes: config.liveHomework ? await S.classesOf(u.id, 'teacher') : [],
     // A guest game's results say what is kept; staff who may make a class are offered "Make a class to keep scores".
-    keepScores: S.schoolsOf(u.id).some(x => x.role !== 'student' && S.canCreateClass(u, x.id)) };
+    keepScores: await someAsync(
+      await S.schoolsOf(u.id),
+      async x => x.role !== 'student' && (await S.canCreateClass(u, x.id))
+    ) };
   // Back to the class (its Overview > Progress, "Live games history"), never /live: a class run's results are the class's
   // (docs/decisions.md "Live games start in the Hub"). Only for someone who teaches the class.
-  const backTo = classId => { const c = classId && S.getClass(classId); return c && S.teaches(u, c.id) ? { back: `/class/${c.id}/progress#live-games`, backLabel: c.name } : {}; };
-  const tier = memTier(s, u);
+  const backTo = async classId => { const c = classId && (await S.getClass(classId)); return c && (await S.teaches(u, c.id)) ? { back: `/class/${c.id}/progress#live-games`, backLabel: c.name } : {}; };
+  const tier = await memTier(s, u);
   if (tier) {
     const sum = s.summary, limited = tier !== 'full';
-    const rn = limited ? new Map() : rosterNames(u, s.classId), withRoster = p => ({ ...p, roster: (sum.userOf && rn.get(sum.userOf.get(p.seat))) || '' });
+    const rn = limited ? new Map() : await rosterNames(u, s.classId), withRoster = p => ({ ...p, roster: (sum.userOf && rn.get(sum.userOf.get(p.seat))) || '' });
     // part 4: a limited controller (not a teacher of the class) gets the class-safe part only (no student details, no CSV)
-    return page(req, res, { title: t('live.results.title'), ...backTo(s.classId), head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-results.js'],
+    return await page(req, res, { title: t('live.results.title'), ...(await backTo(s.classId)), head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-results.js'],
       body: V.resultsBody(req, { ...common, id, classId: s.classId, title: sum.title, mode: sum.mode, players: limited ? [] : sum.players.map(withRoster), playerCount: sum.players.length, items: sum.items, teams: sum.teams, scoring: sum.scoring, guests: sum.guests, nicks: nicksFor(req.locale), nameMode: sum.nameMode,
         csv: s.startedAt && !limited ? `/live/results/${id}.csv` : null, gradebook: !!(s.clId && s.stepId && s.audience === 'class'), still: LS.lingering(s), quiz: !!s.quiz, setId: s.setId,
-        againRun: s.audience === 'class' && sum.teams.length > 0, limited, guestRun: s.audience === 'open', hostActs: s.host.userId === u.id, runLog: tier === 'full' && s.cohostEver ? memLog(req, s) : [], logZone: zoneOfClass(s.classId) }) });
+        againRun: s.audience === 'class' && sum.teams.length > 0, limited, guestRun: s.audience === 'open', hostActs: s.host.userId === u.id, runLog: tier === 'full' && s.cohostEver ? memLog(req, s) : [], logZone: await zoneOfClass(s.classId) }) });
   }
-  const p = R.persisted(u, id);
-  if (!p) return notFound(req, res, t('live.results.gone'));
-  const rn = rosterNames(u, p.run.class_id);
+  const p = await R.persisted(u, id);
+  if (!p) return await notFound(req, res, t('live.results.gone'));
+  const rn = await rosterNames(u, p.run.class_id);
   const players = p.scores.map(r => ({ name: r.display_name || r.username, roster: rn.get(r.user_id) || '', score: r.score, bonus: r.bonus, team: r.team, marks: r.marks, correct: r.correct, answered: r.answered, help: r.answered >= 3 && r.correct / r.answered < 0.5 ? 'lowScore' : '' }));
   const teams = p.teams ? p.teams.list.map(x => ({ ...x, score: p.teams.scoring === 'sum' ? x.sum : x.avg })) : [];
-  page(req, res, { title: t('live.results.title'), ...backTo(p.run.class_id), head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-results.js'],
+  await page(req, res, { title: t('live.results.title'), ...(await backTo(p.run.class_id)), head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-results.js'],
     body: V.resultsBody(req, { ...common, id, classId: p.run.class_id, title: p.run.title, mode: p.run.mode, players, items: p.items, teams, scoring: p.teams ? p.teams.scoring : null, guests: p.run.guests, saved: true, csv: `/live/results/${id}.csv`, nameMode: 'accounts', guestRun: p.run.audience === 'open',
       quiz: p.run.scored_by === 'server' || p.items.some(it => R.asItem(it)), setId: p.run.set_id, againRun: !!(p.run.class_id && teams.length),
-      runLog: R.runLog(p.run).map(x => ({ at: x.at, text: logText(req, x, presets, p.teams ? p.teams.list : []) })), logZone: zoneOfClass(p.run.class_id) }) });
+      runLog: (await R.runLog(p.run)).map(x => ({ at: x.at, text: logText(req, x, presets, p.teams ? p.teams.list : []) })), logZone: await zoneOfClass(p.run.class_id) }) });
 });
 /** Roster names (the school's real names) by account, for the teacher-only "Student details" and its CSV: only for
  *  someone who manages the class (its teachers, the school's admins: the people who see the same names on the class's
  *  Students tab and gradebook). An empty Map for everyone else (a host who does not teach the class, the platform admin).
  *  Never part of the session, the big screen, the class-safe results or anything a student's device gets. */
-function rosterNames(u, classId) {
-  const c = classId && S.getClass(classId);
-  if (!c || !S.canManageClass(u, c)) return new Map();
-  return new Map(S.roster(c.id).filter(p => p.role === 'student' && p.roster_name).map(p => [p.id, p.roster_name]));
+async function rosterNames(u, classId) {
+  const c = classId && (await S.getClass(classId));
+  if (!c || !(await S.canManageClass(u, c))) return new Map();
+  return new Map((await S.roster(c.id)).filter(p => p.role === 'student' && p.roster_name).map(p => [p.id, p.roster_name]));
 }
 /** A class's school time zone (IANA) or null. */
-function zoneOfClass(classId) {
-  const c = classId && S.getClass(classId);
-  return c ? S.zoneOf(S.getSchool(c.school_id)) : null;
+async function zoneOfClass(classId) {
+  const c = classId && (await S.getClass(classId));
+  return c ? S.zoneOf(await S.getSchool(c.school_id)) : null;
 }
 /** Part 4: the in-memory results for this account: the owner and everyone who controlled the game at its end, each
  *  with their tier ('full' | 'limited'), or null. */
-function memTier(s, u) {
+async function memTier(s, u) {
   if (!s || !s.summary || !u) return null;
   if (s.endCtl && s.endCtl.has(u.id)) {
     // details only while they still teach the class (access can fall after the end too); the owner keeps theirs
     const was = s.endCtl.get(u.id);
-    return was === 'full' && s.owner !== u.id && A.controlTier(s, u) !== 'full' ? 'limited' : was;
+    return was === 'full' && s.owner !== u.id && (await A.controlTier(s, u)) !== 'full' ? 'limited' : was;
   }
   return s.owner === u.id || s.host.userId === u.id ? 'full' : null;
 }
@@ -661,18 +673,18 @@ function memLog(req, s) {
   return s.log.map(e => ({ at: e.at, text: logText(req, { action: e.a, actor: nm(e.by), other: nm(e.other), target: '', detail: e.v !== undefined ? String(e.v) : e.k !== undefined ? `k${e.k}` : '' }, T.presetsFor(req.t), s.summary ? s.summary.teams : []) }));
 }
 /** CSV: saved class runs (the host and the class's teachers), and in-memory runs (the host, 10 minutes; nicknames). */
-function resultsCsv(req, res, id) {
+async function resultsCsv(req, res, id) {
   const tn = T.presetsFor(req.t);
   const teamName = (k, list) => { const x = list.find(r => r.k === k); return x ? tn[x.p].name : ''; };
   let body;
   const s = LS.get(id);
-  if (s && memTier(s, req.user) === 'full' && s.startedAt) {
-    const sum = s.summary, nicks = nicksFor(req.locale), rn = rosterNames(req.user, s.classId);
+  if (s && (await memTier(s, req.user)) === 'full' && s.startedAt) {
+    const sum = s.summary, nicks = nicksFor(req.locale), rn = await rosterNames(req.user, s.classId);
     body = R.csv({ players: sum.players.map(p => ({ ...p, name: typeof p.name === 'number' ? nicks[p.name] : p.name, roster: (sum.userOf && rn.get(sum.userOf.get(p.seat))) || '', team: teamName(p.team, sum.teams) })), items: sum.items });
   } else {
-    const p = R.persisted(req.user, id);
-    if (!p) return notFound(req, res, req.t('live.results.gone'));
-    const list = p.teams ? p.teams.list : [], rn = rosterNames(req.user, p.run.class_id);
+    const p = await R.persisted(req.user, id);
+    if (!p) return await notFound(req, res, req.t('live.results.gone'));
+    const list = p.teams ? p.teams.list : [], rn = await rosterNames(req.user, p.run.class_id);
     body = R.csv({ players: p.scores.map(r => ({ name: r.display_name || r.username, roster: rn.get(r.user_id) || '', team: teamName(r.team, list), score: r.score, bonus: r.bonus, correct: r.correct, answered: r.answered, marks: r.marks })), items: p.items });
   }
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="live-${id}.csv"`, 'Cache-Control': 'no-store' });
@@ -681,20 +693,20 @@ function resultsCsv(req, res, id) {
 
 // ---------------------------------------------------------------- question sets
 const setErr = (req, res, r) => res.status(r.code === 'notFound' ? 404 : 400).json({ error: req.t(`live.api.set.${r.code}`, { n: (r.at || 0) + 1 }), code: r.code, ...(r.at !== undefined ? { at: r.at } : {}) });
-router.get('/live/sets', on, requireAnyAccount, hostOnly, (req, res) => {
+router.get('/live/sets', on, requireAnyAccount, hostOnly, async (req, res) => {
   noStore(res);
   // (back to Teaching tools, where its card is: /live itself goes to a class's Hub now)
-  page(req, res, { title: req.t('live.sets.title'), active: 'live', back: S.isSchoolStaff(req.user) ? '/tools' : isGrownup(req.user) ? '/family' : '/', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, body: V.setsBody(req, { sets: SETS.listFor(req.user) }), scripts: ['/js/live-sets.js'] });
+  await page(req, res, { title: req.t('live.sets.title'), active: 'live', back: (await S.isSchoolStaff(req.user)) ? '/tools' : isGrownup(req.user) ? '/family' : '/', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, body: V.setsBody(req, { sets: await SETS.listFor(req.user) }), scripts: ['/js/live-sets.js'] });
 });
-router.get('/api/live/sets', on, requireAnyAccount, hostOnly, (req, res) => res.json(SETS.listFor(req.user)));
-router.get('/api/live/sets/:id', on, requireAnyAccount, hostOnly, (req, res) => {
-  const set = SETS.getSet(req.params.id);
-  if (!SETS.canUse(req.user, set)) return res.status(404).json({ error: req.t('errors.api.notFound') });
+router.get('/api/live/sets', on, requireAnyAccount, hostOnly, async (req, res) => res.json(await SETS.listFor(req.user)));
+router.get('/api/live/sets/:id', on, requireAnyAccount, hostOnly, async (req, res) => {
+  const set = await SETS.getSet(req.params.id);
+  if (!(await SETS.canUse(req.user, set))) return res.status(404).json({ error: req.t('errors.api.notFound') });
   res.json({ id: set.id, title: set.title, subject: set.subject, grade: set.grade, shared: !!set.shared, mine: set.owner_id === req.user.id, items: SETS.itemsOf(set) });
 });
-router.post('/api/live/sets', on, requireAnyAccount, hostOnly, rateLimit('lv-set', 120, 3600e3), (req, res) => {
+router.post('/api/live/sets', on, requireAnyAccount, hostOnly, rateLimit('lv-set', 120, 3600e3), async (req, res) => {
   const b = req.body || {};
-  const r = SETS.createSet(req.user, { title: b.title, subject: b.subject, grade: b.grade, items: b.items, shared: !!b.shared, lang: req.locale });
+  const r = await SETS.createSet(req.user, { title: b.title, subject: b.subject, grade: b.grade, items: b.items, shared: !!b.shared, lang: req.locale });
   if (!r.ok) return setErr(req, res, r);
   res.json({ id: r.set.id });
 });
@@ -706,37 +718,37 @@ router.post('/api/live/sets/draft', on, requireAnyAccount, hostOnly, rateLimit('
   try { r = await draftQuestions({ topic: b.topic, level: b.level, count: b.count, kind: SET_AI_KINDS.includes(b.kind) ? b.kind : 'mixed', locale: req.locale, t: req.t }); }
   catch { r = { ok: false, code: 'aiFailed' }; }
   if (!r.ok) return res.status(503).json({ error: req.t(`live.api.set.${r.code}`), code: r.code });
-  audit(req.user.id, 'live.set.draft', '', { count: r.items.length });
+  await audit(req.user.id, 'live.set.draft', '', { count: r.items.length });
   // Checked work (services/verify-change.js): how many of the questions asked for came through the checks.
   res.json({ title: r.title, items: r.items, report: VC.kept({ asked: r.asked || r.items.length, kept: r.items.length, noun: 'questions' }) });
 });
-router.post('/api/live/sets/:id/copy', on, requireAnyAccount, hostOnly, rateLimit('lv-set', 120, 3600e3), (req, res) => {
-  const r = SETS.copySet(req.user, req.params.id);
+router.post('/api/live/sets/:id/copy', on, requireAnyAccount, hostOnly, rateLimit('lv-set', 120, 3600e3), async (req, res) => {
+  const r = await SETS.copySet(req.user, req.params.id);
   if (!r.ok) return setErr(req, res, r);
   res.json({ id: r.set.id, redirect: `/live/sets#${r.set.id}` });
 });
-router.post('/api/live/sets/from-lesson/:lessonId', on, requireAnyAccount, hostOnly, rateLimit('lv-set', 120, 3600e3), (req, res) => {
-  const r = SETS.fromLesson(req.user, req.params.lessonId);
+router.post('/api/live/sets/from-lesson/:lessonId', on, requireAnyAccount, hostOnly, rateLimit('lv-set', 120, 3600e3), async (req, res) => {
+  const r = await SETS.fromLesson(req.user, req.params.lessonId);
   if (!r.ok) return setErr(req, res, r);
   res.json({ id: r.set.id, redirect: `/live/sets#${r.set.id}` });
 });
-router.post('/api/live/sets/:id', on, requireAnyAccount, hostOnly, rateLimit('lv-set', 120, 3600e3), (req, res) => {
+router.post('/api/live/sets/:id', on, requireAnyAccount, hostOnly, rateLimit('lv-set', 120, 3600e3), async (req, res) => {
   const b = req.body || {};
-  const r = SETS.updateSet(req.user, req.params.id, { title: b.title, subject: b.subject, grade: b.grade, items: b.items, shared: b.shared === undefined ? undefined : !!b.shared });
+  const r = await SETS.updateSet(req.user, req.params.id, { title: b.title, subject: b.subject, grade: b.grade, items: b.items, shared: b.shared === undefined ? undefined : !!b.shared });
   if (!r.ok) return setErr(req, res, r);
   res.json({ id: r.set.id });
 });
-router.post('/api/live/sets/:id/archive', on, requireAnyAccount, hostOnly, (req, res) => {
-  const r = SETS.archiveSet(req.user, req.params.id);
+router.post('/api/live/sets/:id/archive', on, requireAnyAccount, hostOnly, async (req, res) => {
+  const r = await SETS.archiveSet(req.user, req.params.id);
   if (!r.ok) return setErr(req, res, r);
   res.json({ ok: true });
 });
 
 // ---------------------------------------------------------------- homework from a question set (LIVE_HOMEWORK, off)
 const homeworkOn = (req, res, next) => (config.liveHomework ? next() : apiErr(req, res, 404, 'homeworkOff'));
-router.post('/api/live/sets/:id/homework', on, homeworkOn, requireAnyAccount, hostOnly, rateLimit('lv-hw', 60, 3600e3), (req, res) => {
+router.post('/api/live/sets/:id/homework', on, homeworkOn, requireAnyAccount, hostOnly, rateLimit('lv-hw', 60, 3600e3), async (req, res) => {
   const b = req.body || {};
-  const r = SETS.homework(req.user, req.params.id, b.classId, { opensAt: b.opensAt || null, dueAt: b.dueAt || null });
+  const r = await SETS.homework(req.user, req.params.id, b.classId, { opensAt: b.opensAt || null, dueAt: b.dueAt || null });
   if (!r.ok) {
     if (r.code === 'noClass' || r.code === 'setIncomplete') return apiErr(req, res, 400, r.code);
     if (r.code === 'notFound') return res.status(404).json({ error: req.t('errors.api.notFound') });
@@ -749,11 +761,11 @@ router.post('/api/live/sets/:id/homework', on, homeworkOn, requireAnyAccount, ho
 // draftFromLesson), they check and edit every one in the question-set editor, save, then host it live or assign it to
 // a class as a quiz step. The lesson goes to the AI for that one call and is never stored or logged; a child can never
 // open any of this (hostOnly: kids never host).
-const makeClasses = u => (config.quizSteps && S.isStaff(u) ? S.classesOf(u.id, 'teacher').filter(c => !c.archived_at) : []);
-router.get('/teach/make', on, requireAnyAccount, hostOnly, (req, res) => {
+const makeClasses = async u => (config.quizSteps && (await S.isStaff(u)) ? (await S.classesOf(u.id, 'teacher')).filter(c => !c.archived_at) : []);
+router.get('/teach/make', on, requireAnyAccount, hostOnly, async (req, res) => {
   noStore(res);
-  page(req, res, { title: req.t('live.make.title'), active: S.isSchoolStaff(req.user) ? 'classes' : 'live', back: S.isSchoolStaff(req.user) ? '/teach' : '/live',
-    head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, body: V.makeBody(req, { classes: makeClasses(req.user), limits: LESSON }), scripts: ['/js/live-sets.js', '/js/teach-make.js'] });
+  await page(req, res, { title: req.t('live.make.title'), active: (await S.isSchoolStaff(req.user)) ? 'classes' : 'live', back: (await S.isSchoolStaff(req.user)) ? '/teach' : '/live',
+    head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, body: V.makeBody(req, { classes: await makeClasses(req.user), limits: LESSON }), scripts: ['/js/live-sets.js', '/js/teach-make.js'] });
 });
 router.post('/api/teach/make/draft', on, requireAnyAccount, hostOnly, rateLimit('lv-make-ai', 20, 3600e3), async (req, res) => {
   const b = req.body || {};
@@ -768,14 +780,14 @@ router.post('/api/teach/make/draft', on, requireAnyAccount, hostOnly, rateLimit(
   catch { r = { ok: false, code: 'aiFailed' }; }
   if (!r.ok) return apiErr(req, res, r.code === 'aiOff' || r.code === 'aiFailed' ? 503 : 400, `make.${r.code}`, { limits: { min: LESSON.min, max: LESSON.max } });
   // Only how many: never the lesson or the questions.
-  audit(req.user.id, 'live.make.draft', '', { count: r.items.length, pdf: !!pdf });
+  await audit(req.user.id, 'live.make.draft', '', { count: r.items.length, pdf: !!pdf });
   res.json({ title: r.title, items: r.items, report: VC.kept({ asked: r.asked || r.items.length, kept: r.items.length, noun: 'questions' }) });
 });
 // Assign the saved set to a class as a lesson with one quiz step (the same as "Set as homework" after a live game).
-router.post('/api/teach/make/assign', on, requireAnyAccount, hostOnly, rateLimit('lv-hw', 60, 3600e3), (req, res) => {
+router.post('/api/teach/make/assign', on, requireAnyAccount, hostOnly, rateLimit('lv-hw', 60, 3600e3), async (req, res) => {
   if (!config.quizSteps) return apiErr(req, res, 404, 'homeworkOff');
   const b = req.body || {};
-  const r = SETS.homework(req.user, String(b.setId || ''), b.classId, { opensAt: null, dueAt: b.dueAt || null });
+  const r = await SETS.homework(req.user, String(b.setId || ''), b.classId, { opensAt: null, dueAt: b.dueAt || null });
   if (!r.ok) {
     if (r.code === 'noClass' || r.code === 'setIncomplete') return apiErr(req, res, 400, r.code);
     if (r.code === 'notFound') return res.status(404).json({ error: req.t('errors.api.notFound') });
@@ -784,15 +796,15 @@ router.post('/api/teach/make/assign', on, requireAnyAccount, hostOnly, rateLimit
   res.json({ ok: true, lessonId: r.lesson.id, classLessonId: r.classLesson.id, redirect: `/class/${r.classLesson.class_id}?tab=lessons` });
 });
 // The student's quiz step: its questions (never the answers) and one answer at a time, checked here.
-router.get('/api/lessons/:clId/steps/:stepId/quiz', on, homeworkOn, requireAnyAccount, (req, res) => {
-  const r = PROG.quizFor(req.user, req.params.clId, req.params.stepId);
+router.get('/api/lessons/:clId/steps/:stepId/quiz', on, homeworkOn, requireAnyAccount, async (req, res) => {
+  const r = await PROG.quizFor(req.user, req.params.clId, req.params.stepId);
   if (!r.ok) return res.status(404).json({ error: req.t('errors.api.notFound') });
   noStore(res);
   res.json({ items: r.items, marks: r.marks });
 });
-router.post('/api/lessons/:clId/steps/:stepId/quiz', on, homeworkOn, requireAnyAccount, rateLimit('lv-quiz', 600, 3600e3), (req, res) => {
+router.post('/api/lessons/:clId/steps/:stepId/quiz', on, homeworkOn, requireAnyAccount, rateLimit('lv-quiz', 600, 3600e3), async (req, res) => {
   const b = req.body || {};
-  const r = PROG.quizAnswer(req.user, req.params.clId, req.params.stepId, +b.i, +b.c);
+  const r = await PROG.quizAnswer(req.user, req.params.clId, req.params.stepId, +b.i, +b.c);
   if (!r.ok) return res.status(r.code === 'notFound' ? 404 : 400).json({ error: req.t(r.code === 'notFound' ? 'errors.api.notFound' : 'errors.api.badRequest'), code: r.code });
   res.json({ ok: r.right, answer: r.answer, next: r.next, score: r.score });
 });
@@ -809,4 +821,4 @@ router.get('/api/live/mine', on, requireAnyAccount, hostOnly, (req, res) => {
 });
 
 /** Is this game live-ready (its published version)? For game pages and the Studio. */
-export const gameLiveReady = game => LS.liveOn() && C.gameReady(game);
+export const gameLiveReady = async game => LS.liveOn() && (await C.gameReady(game));

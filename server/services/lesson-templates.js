@@ -24,7 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { q, tx, audit } from '../db.js';
+import { audit, qa, txa } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
@@ -134,47 +134,47 @@ export function setTitles(l) {
 }
 
 // ---------------------------------------------------------------- the teacher's library
-const isStaffOf = (u, schoolId) => { const r = S.roleIn(u, schoolId); return r === 'admin' || r === 'teacher'; };
+const isStaffOf = async (u, schoolId) => { const r = await S.roleIn(u, schoolId); return r === 'admin' || r === 'teacher'; };
 /** The teacher's copies of a catalogue lesson in a school, newest first (lessons.template_key = key). */
-export const copiesOf = (u, schoolId, key) => (u && schoolId ? q.all('SELECT * FROM lessons WHERE owner_id=? AND school_id=? AND template_key=? AND archived_at IS NULL ORDER BY created_at DESC', u.id, schoolId, normKey(key)) : []);
+export const copiesOf = async (u, schoolId, key) => (u && schoolId ? await qa.all('SELECT * FROM lessons WHERE owner_id=? AND school_id=? AND template_key=? AND archived_at IS NULL ORDER BY created_at DESC', u.id, schoolId, normKey(key)) : []);
 const statusOf = (tpl, copies) => {
   const current = copies[0] || null;
   return { key: tpl.key, version: tpl.version, inLibrary: !!current, current, copies, updateAvailable: !!current && current.template_version < tpl.version };
 };
 /** Is this catalogue lesson in the teacher's library for the school, and at which version?
  *  -> { key, version, inLibrary, current (newest copy | null), copies, updateAvailable } | null (unknown key) */
-export function status(u, schoolId, key) {
+export async function status(u, schoolId, key) {
   const tpl = getTemplate(key); if (!tpl) return null;
-  const st = statusOf(tpl, copiesOf(u, schoolId, key));
-  return { ...st, gamesReady: st.current ? pendingGames(st.current, tpl).length : 0 };
+  const st = statusOf(tpl, await copiesOf(u, schoolId, key));
+  return { ...st, gamesReady: st.current ? (await pendingGames(st.current, tpl)).length : 0 };
 }
 /** The same for every catalogue lesson at once: Map key -> status (one query). */
-export function libraryStatus(u, schoolId) {
-  const rows = u && schoolId ? q.all("SELECT * FROM lessons WHERE owner_id=? AND school_id=? AND template_key LIKE 'csq-%' AND archived_at IS NULL ORDER BY created_at DESC", u.id, schoolId) : [];
+export async function libraryStatus(u, schoolId) {
+  const rows = u && schoolId ? await qa.all("SELECT * FROM lessons WHERE owner_id=? AND school_id=? AND template_key LIKE 'csq-%' AND archived_at IS NULL ORDER BY created_at DESC", u.id, schoolId) : [];
   const by = new Map();
   for (const r of rows) { if (!by.has(r.template_key)) by.set(r.template_key, []); by.get(r.template_key).push(r); }
   return new Map([...catalogue().lessons.values()].map(tpl => [tpl.key, statusOf(tpl, by.get(tpl.key) || [])]));
 }
 
 /** The folder a lesson lands in: "CS Quest" at the top of the library, then "Unit 1 · Think Like a Robot (Grades 3-5)". */
-function ensureFolders(u, schoolId, tpl) {
-  const tree = L.folderTree(u.id, schoolId);
+async function ensureFolders(u, schoolId, tpl) {
+  const tree = await L.folderTree(u.id, schoolId);
   let top = tree.find(f => !f.parent_id && f.name === FOLDER);
-  if (!top) { const r = L.createFolder(u, schoolId, { name: FOLDER }); if (!r.ok) throw Object.assign(new Error('folder'), { code: r.code }); top = r.folder; }
+  if (!top) { const r = await L.createFolder(u, schoolId, { name: FOLDER }); if (!r.ok) throw Object.assign(new Error('folder'), { code: r.code }); top = r.folder; }
   const name = `Unit ${tpl.unit} · ${tpl.unitTitle} (${tpl.grade})`;
   let sub = tree.find(f => f.parent_id === top.id && f.name === name);
-  if (!sub) { const r = L.createFolder(u, schoolId, { name, parentId: top.id }); if (!r.ok) throw Object.assign(new Error('folder'), { code: r.code }); sub = r.folder; }
+  if (!sub) { const r = await L.createFolder(u, schoolId, { name, parentId: top.id }); if (!r.ok) throw Object.assign(new Error('folder'), { code: r.code }); sub = r.folder; }
   return sub.id;
 }
 
 // ---------------------------------------------------------------- derived live sets
 const liveItem = (it, secs = null) => ({ q: it.q, choices: it.choices, answer: it.answer, secs: secs || it.secs, cat: it.cat });
 const reviewItem = it => ({ q: it.q, choices: it.choices, answer: it.answer, secs: it.secs, cat: it.topic });
-const findSet = (u, title) => q.get('SELECT * FROM live_sets WHERE owner_id=? AND subject=? AND title=? AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1', u.id, SET_SUBJECT, title) || null;
+const findSet = async (u, title) => (await qa.get('SELECT * FROM live_sets WHERE owner_id=? AND subject=? AND title=? AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1', u.id, SET_SUBJECT, title)) || null;
 /** One derived set: the teacher's existing one by title (its items refreshed from the bank), or a new one (lesson_id set). */
-function ensureSet(u, lessonId, title, items) {
-  const old = findSet(u, title);
-  const r = old ? SETS.updateSet(u, old.id, { items }) : SETS.createSet(u, { title, subject: SET_SUBJECT, grade: '', lang: 'en', items, lessonId });
+async function ensureSet(u, lessonId, title, items) {
+  const old = await findSet(u, title);
+  const r = old ? await SETS.updateSet(u, old.id, { items }) : await SETS.createSet(u, { title, subject: SET_SUBJECT, grade: '', lang: 'en', items, lessonId });
   if (!r.ok) throw Object.assign(new Error(`set ${title}: ${r.code}`), { code: 'set', set: title, why: r.code });
   return r.set;
 }
@@ -183,52 +183,52 @@ function ensureSet(u, lessonId, title, items) {
  * 15 s), the exit ticket (its three items, cat kept) and the unit review (the whole bank, cat = topic).
  * -> { warmup, exit, review } (null where the lesson has none or the bank is missing), notes: [{ code: 'bankMissing', ... }].
  */
-function derivedSets(u, tpl, lessonId, notes) {
+async function derivedSets(u, tpl, lessonId, notes) {
   const titles = setTitles(tpl), out = { warmup: null, exit: null, review: null };
   const bank = bankOf(tpl.exit.setId);
   if (!bank) { notes.push({ code: 'bankMissing', set: tpl.exit.setId }); return out; }
   if (tpl.warmup) {
     const items = bankItems(tpl.warmup.setId, tpl.warmup.items);
-    if (items) out.warmup = ensureSet(u, lessonId, titles.warmup, items.map(it => liveItem(it, tpl.warmup.secs || 15)));
+    if (items) out.warmup = await ensureSet(u, lessonId, titles.warmup, items.map(it => liveItem(it, tpl.warmup.secs || 15)));
     else notes.push({ code: 'bankMissing', set: tpl.warmup.setId, items: tpl.warmup.items });
   }
   const exit = bankItems(tpl.exit.setId, tpl.exit.items);
-  if (exit) out.exit = ensureSet(u, lessonId, titles.exit, exit.map(it => liveItem(it)));
+  if (exit) out.exit = await ensureSet(u, lessonId, titles.exit, exit.map(it => liveItem(it)));
   else notes.push({ code: 'bankMissing', set: tpl.exit.setId, items: tpl.exit.items });
-  out.review = ensureSet(u, lessonId, titles.review, bank.items.map(reviewItem));
+  out.review = await ensureSet(u, lessonId, titles.review, bank.items.map(reviewItem));
   return out;
 }
 
 // ---------------------------------------------------------------- steps
 /** A published official game by slug (live, public, not hidden), or null: an unpublished game makes a text step instead. */
-export function publishedGame(slug) {
-  const g = games.getGameBySlug(slug);
+export async function publishedGame(slug) {
+  const g = await games.getGameBySlug(slug);
   return g && g.status === 'published' && g.published_version_id && !g.hidden_reason && g.visibility === 'public' ? g : null;
 }
 const rubricFor = (s, tpl) => (s.rubric === 'exit' ? tpl.exit.rubric : Array.isArray(s.rubric) ? s.rubric : undefined);
 const addOrThrow = (r, s) => { if (!r.ok) throw Object.assign(new Error(`step ${s.title}: ${r.code}`), { code: 'step', step: s.title, why: r.code }); return r.step; };
 /** The steps of a lesson file, created on the new lesson in order (see the header for the shapes). */
-function makeSteps(u, lesson, tpl, sets, notes) {
+async function makeSteps(u, lesson, tpl, sets, notes) {
   const made = [];
   for (const s of tpl.steps) {
     const nb = tpl.questCode ? String(tpl.questCode).replace(/ /g, '\u00a0') : null;
     const base = { title: s.title, body: nb ? String(s.body || '').split(tpl.questCode).join(nb) : s.body || '', minutes: s.minutes };
-    if (s.kind === 'text') made.push(addOrThrow(L.addStep(u, lesson.id, { kind: 'text', ...base }), s));
+    if (s.kind === 'text') made.push(addOrThrow(await L.addStep(u, lesson.id, { kind: 'text', ...base }), s));
     else if (s.kind === 'game') {
-      const g = publishedGame(s.gameSlug);
+      const g = await publishedGame(s.gameSlug);
       if (!g) {
         notes.push({ code: 'gameNotPublished', step: s.title, slug: s.gameSlug });
-        made.push(addOrThrow(L.addStep(u, lesson.id, { kind: 'text', ...base, body: `${base.body}\n\n${NOT_YET_NOTE}`.trim() }), s));
-      } else made.push(addOrThrow(L.addStep(u, lesson.id, { kind: 'game', ...base, gameId: g.id, options: s.options || '', standards: s.standards || '' }), s));
+        made.push(addOrThrow(await L.addStep(u, lesson.id, { kind: 'text', ...base, body: `${base.body}\n\n${NOT_YET_NOTE}`.trim() }), s));
+      } else made.push(addOrThrow(await L.addStep(u, lesson.id, { kind: 'game', ...base, gameId: g.id, options: s.options || '', standards: s.standards || '' }), s));
     } else if (s.kind === 'quiz') {
       const items = sets.exit ? SETS.itemsOf(sets.exit) : null;
-      if (config.quizSteps && items && items.length) made.push(addOrThrow(L.addQuizStep(u, lesson.id, { title: s.title, setId: sets.exit.id, items, minutes: s.minutes, body: base.body }), s));
+      if (config.quizSteps && items && items.length) made.push(addOrThrow(await L.addQuizStep(u, lesson.id, { title: s.title, setId: sets.exit.id, items, minutes: s.minutes, body: base.body }), s));
       else {
         if (config.quizSteps) notes.push({ code: 'bankMissing', step: s.title, set: tpl.exit.setId }); else notes.push({ code: 'quizStepsOff', step: s.title });
-        made.push(addOrThrow(L.addStep(u, lesson.id, { kind: 'text', title: PAPER_EXIT_TITLE, body: `${base.body}\n\n${PAPER_EXIT_NOTE}`.trim(), minutes: s.minutes }), s));
+        made.push(addOrThrow(await L.addStep(u, lesson.id, { kind: 'text', title: PAPER_EXIT_TITLE, body: `${base.body}\n\n${PAPER_EXIT_NOTE}`.trim(), minutes: s.minutes }), s));
       }
     } else if (s.kind === 'question' || s.kind === 'build') {
-      made.push(addOrThrow(L.addStep(u, lesson.id, { kind: s.kind, ...base, standards: s.standards || '', rubric: rubricFor(s, tpl), ...(s.kind === 'build' ? { template: s.template || '' } : {}) }), s));
+      made.push(addOrThrow(await L.addStep(u, lesson.id, { kind: s.kind, ...base, standards: s.standards || '', rubric: rubricFor(s, tpl), ...(s.kind === 'build' ? { template: s.template || '' } : {}) }), s));
     } else throw Object.assign(new Error(`step ${s.title}: kind ${s.kind}`), { code: 'step', step: s.title, why: 'stepKind' });
   }
   return made;
@@ -241,24 +241,24 @@ function makeSteps(u, lesson, tpl, sets, notes) {
  * codes: notFound (unknown key, or not staff of the school), set / step (a platform refusal; why says which), folder.
  * The copy the teacher already has at this version is answered as is (created: false) unless again: true.
  */
-export function materialise(u, schoolId, key, { folderId = null, again = false } = {}) {
+export async function materialise(u, schoolId, key, { folderId = null, again = false } = {}) {
   const tpl = getTemplate(key);
-  if (!tpl || !u || !schoolId || !isStaffOf(u, schoolId)) return fail('notFound');
+  if (!tpl || !u || !schoolId || !(await isStaffOf(u, schoolId))) return fail('notFound');
   if (!again) {
-    const have = copiesOf(u, schoolId, tpl.key).find(c => c.template_version === tpl.version);
-    if (have) return ok({ lesson: have, created: false, steps: L.steps(have.id), sets: derivedSetsOf(u, tpl), notes: [] });
+    const have = (await copiesOf(u, schoolId, tpl.key)).find(c => c.template_version === tpl.version);
+    if (have) return ok({ lesson: have, created: false, steps: await L.steps(have.id), sets: await derivedSetsOf(u, tpl), notes: [] });
   }
   const notes = [];
   try {
-    return tx(() => {
-      const folder = folderId || ensureFolders(u, schoolId, tpl);
-      const r = L.createLesson(u, schoolId, { title: tpl.title, folderId: folder, summary: tpl.kidSummary || '', subject: SUBJECT, grade: tpl.grade,
+    return await txa(async () => {
+      const folder = folderId || (await ensureFolders(u, schoolId, tpl));
+      const r = await L.createLesson(u, schoolId, { title: tpl.title, folderId: folder, summary: tpl.kidSummary || '', subject: SUBJECT, grade: tpl.grade,
         objectives: (tpl.iCan || []).map(cap).join('\n'), templateKey: tpl.key, templateVersion: tpl.version });
       if (!r.ok) throw Object.assign(new Error('lesson'), { code: r.code });
-      const sets = derivedSets(u, tpl, r.lesson.id, notes);
-      const steps = makeSteps(u, r.lesson, tpl, sets, notes);
-      audit(u.id, 'lesson.materialise', r.lesson.id, { key: tpl.key, version: tpl.version, school: schoolId, notes: notes.map(n => n.code) });
-      return ok({ lesson: L.getLesson(r.lesson.id), created: true, steps, sets, notes });
+      const sets = await derivedSets(u, tpl, r.lesson.id, notes);
+      const steps = await makeSteps(u, r.lesson, tpl, sets, notes);
+      await audit(u.id, 'lesson.materialise', r.lesson.id, { key: tpl.key, version: tpl.version, school: schoolId, notes: notes.map(n => n.code) });
+      return ok({ lesson: await L.getLesson(r.lesson.id), created: true, steps, sets, notes });
     });
   } catch (e) {
     if (e && e.code) return { ok: false, code: e.code, ...(e.step ? { step: e.step } : {}), ...(e.set ? { set: e.set } : {}), ...(e.why ? { why: e.why } : {}) };
@@ -269,50 +269,50 @@ export function materialise(u, schoolId, key, { folderId = null, again = false }
  * Text steps of a copy that stand in for a game which was not published when the copy was made, and whose game is
  * published now (the catalogue step with the same title is a game step). -> [{ stepId, slug, game, tplStep }]
  */
-export function pendingGames(lesson, tpl = lesson && getTemplate(lesson.template_key)) {
+export async function pendingGames(lesson, tpl = lesson && getTemplate(lesson.template_key)) {
   if (!lesson || !tpl) return [];
   const want = new Map(tpl.steps.filter(s => s.kind === 'game').map(s => [s.title, s]));
   const out = [];
-  for (const st of L.steps(lesson.id)) {
+  for (const st of await L.steps(lesson.id)) {
     const s = st.kind === 'text' && want.get(st.title); if (!s) continue;
-    const g = publishedGame(s.gameSlug); if (g) out.push({ stepId: st.id, slug: s.gameSlug, game: g, tplStep: s });
+    const g = await publishedGame(s.gameSlug); if (g) out.push({ stepId: st.id, slug: s.gameSlug, game: g, tplStep: s });
   }
   return out;
 }
 /** "Switch on the game": those text steps become the catalogue's game steps in place (students' work on the lesson stays).
  *  -> { ok, switched: n } | { ok: false, code } */
-export function switchOnGames(u, lessonId) {
-  const l = L.getLesson(lessonId);
-  if (!l || !L.canEditLesson(u, l) || !getTemplate(l.template_key)) return fail('notFound');
-  const tpl = getTemplate(l.template_key), p = pendingGames(l, tpl);
+export async function switchOnGames(u, lessonId) {
+  const l = await L.getLesson(lessonId);
+  if (!l || !(await L.canEditLesson(u, l)) || !getTemplate(l.template_key)) return fail('notFound');
+  const tpl = getTemplate(l.template_key), p = await pendingGames(l, tpl);
   try {
-    tx(() => { for (const x of p) addOrThrow(L.updateStep(u, x.stepId, { kind: 'game', gameId: x.game.id, body: x.tplStep.body || '', options: x.tplStep.options || '', standards: x.tplStep.standards || '' }), x.tplStep); });
+    await txa(async () => { for (const x of p) addOrThrow(await L.updateStep(u, x.stepId, { kind: 'game', gameId: x.game.id, body: x.tplStep.body || '', options: x.tplStep.options || '', standards: x.tplStep.standards || '' }), x.tplStep); });
   } catch (e) { if (e && e.code) return fail(e.code); throw e; }
-  if (p.length) audit(u.id, 'lesson.switchOnGames', l.id, { key: l.template_key, steps: p.length });
+  if (p.length) await audit(u.id, 'lesson.switchOnGames', l.id, { key: l.template_key, steps: p.length });
   return ok({ switched: p.length });
 }
 /** The teacher's derived sets for a lesson file, by title: { warmup, exit, review } (null where there is none yet). */
-export function derivedSetsOf(u, tpl) { const t = setTitles(tpl); return { warmup: tpl.warmup ? findSet(u, t.warmup) : null, exit: findSet(u, t.exit), review: findSet(u, t.review) }; }
+export async function derivedSetsOf(u, tpl) { const t = setTitles(tpl); return { warmup: tpl.warmup ? await findSet(u, t.warmup) : null, exit: await findSet(u, t.exit), review: await findSet(u, t.review) }; }
 /** Several keys in order (a unit, a path): each through materialise(); a failure skips that key and the rest go on.
  *  -> { ok: true, lessons: [{ key, lesson, created, notes }], skipped: [{ key, code }] } */
-export function materialiseMany(u, schoolId, keys, opts = {}) {
+export async function materialiseMany(u, schoolId, keys, opts = {}) {
   const lessons = [], skipped = [];
   for (const key of keys) {
-    const r = materialise(u, schoolId, key, opts);
+    const r = await materialise(u, schoolId, key, opts);
     if (r.ok) lessons.push({ key: normKey(key), lesson: r.lesson, created: r.created, notes: r.notes });
     else skipped.push({ key: normKey(key), code: r.code });
   }
   return ok({ lessons, skipped });
 }
 /** A whole unit for a band -> materialiseMany's answer plus missing (keys without a file yet); notFound for an unknown unit / band. */
-export function materialiseUnit(u, schoolId, n, band, opts = {}) {
+export async function materialiseUnit(u, schoolId, n, band, opts = {}) {
   const k = unitKeys(n, band); if (!k) return fail('notFound');
-  return { ...materialiseMany(u, schoolId, k.keys, opts), missing: k.missing };
+  return { ...(await materialiseMany(u, schoolId, k.keys, opts)), missing: k.missing };
 }
 /** A published path for a band (Core 10 (no Builder), Full, CS Ed Week, Device-first) -> as materialiseUnit. */
-export function materialisePath(u, schoolId, id, band, opts = {}) {
+export async function materialisePath(u, schoolId, id, band, opts = {}) {
   const k = pathKeys(id, band); if (!k) return fail('notFound');
-  return { ...materialiseMany(u, schoolId, k.keys, opts), missing: k.missing };
+  return { ...(await materialiseMany(u, schoolId, k.keys, opts)), missing: k.missing };
 }
 /**
  * Reset to the CS Quest version (P21): a fresh copy of the lesson's catalogue version, assigned to the same classes with
@@ -320,23 +320,23 @@ export function materialisePath(u, schoolId, id, band, opts = {}) {
  * comes back if it is assigned again). Classes the teacher does not manage keep the old copy (reported in kept).
  * -> { ok, lesson (the new copy), old, moved: [{ classId, classLesson }], kept: [classIds], notes } | { ok: false, code }
  */
-export function resetLesson(u, lessonId) {
-  const old = L.getLesson(lessonId);
-  if (!old || !L.canEditLesson(u, old) || !getTemplate(old.template_key)) return fail('notFound');
-  const r = materialise(u, old.school_id, old.template_key, { folderId: old.owner_id === u.id ? old.folder_id || null : null, again: true });
+export async function resetLesson(u, lessonId) {
+  const old = await L.getLesson(lessonId);
+  if (!old || !(await L.canEditLesson(u, old)) || !getTemplate(old.template_key)) return fail('notFound');
+  const r = await materialise(u, old.school_id, old.template_key, { folderId: old.owner_id === u.id ? old.folder_id || null : null, again: true });
   if (!r.ok) return r;
   const moved = [], kept = [];
-  tx(() => { for (const cl of q.all('SELECT * FROM class_lessons WHERE lesson_id=? AND removed_at IS NULL ORDER BY position, assigned_at', old.id)) {
+  await txa(async () => { for (const cl of await qa.all('SELECT * FROM class_lessons WHERE lesson_id=? AND removed_at IS NULL ORDER BY position, assigned_at', old.id)) {
     // Assigned to some students: the new copy goes to the same ones (those still in the class).
-    const was = L.studentsOfLesson(cl.id), inClass = was.length ? new Set(S.roster(cl.class_id).filter(p => p.role === 'student').map(p => p.id)) : null;
+    const was = await L.studentsOfLesson(cl.id), inClass = was.length ? new Set((await S.roster(cl.class_id)).filter(p => p.role === 'student').map(p => p.id)) : null;
     const students = inClass ? was.filter(id => inClass.has(id)) : [];
     if (was.length && !students.length) { kept.push(cl.class_id); continue; }
-    const a = L.assign(u, cl.class_id, r.lesson.id, { unitId: cl.unit_id, opensAt: cl.opens_at ? isoDay(cl.opens_at) : null, dueAt: cl.due_at ? isoDay(cl.due_at) : null, students });
+    const a = await L.assign(u, cl.class_id, r.lesson.id, { unitId: cl.unit_id, opensAt: cl.opens_at ? isoDay(cl.opens_at) : null, dueAt: cl.due_at ? isoDay(cl.due_at) : null, students });
     if (!a.ok) { kept.push(cl.class_id); continue; }
-    L.unassign(u, cl.id);
+    await L.unassign(u, cl.id);
     moved.push({ classId: cl.class_id, classLesson: a.classLesson });
   } });
-  audit(u.id, 'lesson.reset', r.lesson.id, { from: old.id, key: old.template_key, moved: moved.length, kept: kept.length });
+  await audit(u.id, 'lesson.reset', r.lesson.id, { from: old.id, key: old.template_key, moved: moved.length, kept: kept.length });
   return ok({ lesson: r.lesson, old, moved, kept, notes: r.notes });
 }
 

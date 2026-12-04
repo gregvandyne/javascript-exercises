@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, MIGRATIONS } = await import('../../server/db.js');
+const { MIGRATIONS, qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -23,9 +23,9 @@ const { createApp } = await import('../../server/app.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { DC._setFeedFetch(null); server.close(); });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body } = {}) => {
-  const headers = { ...(who ? { cookie: cookieFor(who.id) } : {}) };
+  const headers = { ...(who ? { cookie: await cookieFor(who.id) } : {}) };
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
@@ -34,22 +34,22 @@ const as = who => async (p, { method = 'GET', body } = {}) => {
 const POST = (body = {}) => ({ method: 'POST', body });
 const pageData = html => JSON.parse(/<script[^>]*id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)[1].replace(/\\u003c/g, '<'));
 
-const boss = createUser({ username: 'SchedBoss', password: 'secret123', role: 'admin' });
+const boss = await createUser({ username: 'SchedBoss', password: 'secret123', role: 'admin' });
 let worlds = 0;
-function world() {
+async function world() {
   const k = ++worlds;
-  const oak = S.createSchool(boss, { name: `Sched Oak ${k}` }).school;
-  const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user.id);
-  const T2 = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' }).user.id);
-  const A = S.createClass(T, oak.id, { name: '5A' }).class, B = S.createClass(T2, oak.id, { name: '5B' }).class;
-  const kid = (name, c) => { const u = S.createSchoolAccount(T, oak.id, { rosterName: name }).user; if (c) S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-  const a1 = kid('Ada Apple', A), a2 = kid('Abe Acorn', A), a3 = kid('Ali Aspen', A), b1 = kid('Bea Bloom', B);
-  const stranger = createUser({ username: `SchedStr${k}`, password: 'secret123' });
+  const oak = (await S.createSchool(boss, { name: `Sched Oak ${k}` })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user.id);
+  const T2 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' })).user.id);
+  const A = (await S.createClass(T, oak.id, { name: '5A' })).class, B = (await S.createClass(T2, oak.id, { name: '5B' })).class;
+  const kid = async (name, c) => { const u = (await S.createSchoolAccount(T, oak.id, { rosterName: name })).user; if (c) await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+  const a1 = await kid('Ada Apple', A), a2 = await kid('Abe Acorn', A), a3 = await kid('Ali Aspen', A), b1 = await kid('Bea Bloom', B);
+  const stranger = await createUser({ username: `SchedStr${k}`, password: 'secret123' });
   return { oak, T, T2, A, B, a1, a2, a3, b1, stranger, REAL: /Ada Apple|Abe Acorn|Ali Aspen|Bea Bloom|Tia Teacher/ };
 }
 async function layout(w, widgets) {
   await as(w.T)(`/class/${w.A.id}/dashboard`);
-  const l = D.layoutsOf(w.A.id, w.T.id)[0];
+  const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
   const r = await as(w.T)(`/api/dash/${w.A.id}/layouts/${l.id}`, POST({ widgets }));
   assert.equal(r.status, 200, r.text);
   return r.json.layout;
@@ -149,7 +149,7 @@ test('a standard week is kept per weekday; a calendar setting keeps only an id a
 });
 
 test('connecting a calendar: the class teacher only, the address never leaves the server, today reaches the screens', async () => {
-  const w = world();
+  const w = await world();
   const asked = [];
   DC._setFeedFetch(async url => { asked.push(url); if (url.includes('page')) return '<html>a web page</html>'; if (url.includes('down')) throw new Error('down'); return ICS(); });
   const conn = (who, url, c = w.A) => as(who)(`/api/dash/${c.id}/feeds`, POST({ url }));
@@ -172,18 +172,18 @@ test('connecting a calendar: the class teacher only, the address never leaves th
     for (const who of [w.T, w.a1]) assert.ok(!(await as(who)(p)).text.includes('private-0123456789abcdef'), `${p} leaks the address`);
   }
   // Another class's widget pointing at this calendar reads nothing.
-  const other = D.liveState(w.B, w.T2, 'teacher');
+  const other = await D.liveState(w.B, w.T2, 'teacher');
   assert.deepEqual(other.agenda, {});
-  assert.deepEqual(DC.feedDay(w.B, feed, '2026-11-18', 'UTC', D.cleanUrl), { resting: true });
+  assert.deepEqual(await DC.feedDay(w.B, feed, '2026-11-18', 'UTC', D.cleanUrl), { resting: true });
   // Disconnect: another teacher can't; the class teacher can, and then the widget falls back to its typed schedule.
   assert.equal((await as(w.T2)(`/api/dash/${w.A.id}/feeds/${feed.id}/delete`, POST())).status, 404);
   assert.equal((await as(w.T)(`/api/dash/${w.A.id}/feeds/${feed.id}/delete`, POST())).status, 200);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_feeds WHERE id=?', feed.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_feeds WHERE id=?', feed.id)).n, 0);
   assert.deepEqual((await as(w.T)(`/api/dash/${w.A.id}/live`)).json.agenda.sc, { resting: true });
   // A teacher's account going takes their calendars with it.
   const again = (await conn(w.T, SECRET)).json.feed;
-  D.forgetUser(w.T.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_feeds WHERE id=?', again.id).n, 0);
+  await D.forgetUser(w.T.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_feeds WHERE id=?', again.id)).n, 0);
 });
 
 test('every new schedule string is in every locale, with no prices or "Pro"', () => {

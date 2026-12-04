@@ -17,9 +17,9 @@ export function madeSees(req, t = req.t) {
  *  as Me and /family), OK, and "This isn't my grown-up" (to Report on Me). Only while madeOn and the link made with the
  *  account is still on; fixed words only. In a sign-in a grown-up's Switch started, OK hides it for that sign-in only
  *  (req.madeCardOk; routes/family.js made-seen): the child still gets it when they sign in themselves. */
-export function madeCard(req, t = req.t) {
+export async function madeCard(req, t = req.t) {
   const u = req.user;
-  if (!F.madeOn(req) || !F.isChildAccount(u) || !u.made_by || u.made_note_seen_at || !F.madeLinkOf(u)) return '';
+  if (!F.madeOn(req) || !(await F.isChildAccount(u)) || !u.made_by || u.made_note_seen_at || !(await F.madeLinkOf(u))) return '';
   if (req.sessionVia === 'switch' && req.madeCardOk) return '';
   const say = (key, s) => (t.own(key) ? s : html`<span lang="en" dir="ltr">${s}</span>`);
   return html`<section class="notice pagenote madecard" role="status" aria-labelledby="madecard-h">
@@ -35,9 +35,9 @@ export function madeCard(req, t = req.t) {
  *  Switch started (the grown-up who just set the password must not be the one who reads it). Not behind madeOn: once a
  *  grown-up has set a password, the child is told even if parent-made accounts were switched off since
  *  (docs/decisions.md "Parent-made child accounts", the protections that stay). */
-export function pwResetNote(req, t = req.t) {
+export async function pwResetNote(req, t = req.t) {
   const u = req.user;
-  if (!F.isChildAccount(u) || !u.made_by || !u.pw_reset_note_at || req.sessionVia === 'switch' || !F.takePwResetNote(u.id)) return '';
+  if (!(await F.isChildAccount(u)) || !u.made_by || !u.pw_reset_note_at || req.sessionVia === 'switch' || !(await F.takePwResetNote(u.id))) return '';
   const key = 'me.family.madePwReset';
   return html`<p class="notice pagenote" role="status"${t.own(key) ? '' : raw(' lang="en" dir="ltr"')}><span aria-hidden="true">🔑</span> ${t(key)}</p>`;
 }

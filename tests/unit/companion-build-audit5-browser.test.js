@@ -20,7 +20,7 @@ const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
 const PT = await import('../../server/services/playthrough.js');
 const { templateHtml } = await import('../../server/builder/catalog.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
@@ -30,24 +30,24 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'A5Boss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Audit Five Oak' }).school;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'A5Boss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Audit Five Oak' })).school;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 let tn = 0;
-function teacherNow() {
-  const t = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Vega ${++tn}`, role: 'teacher' }).user.id);
-  TOOLS.givePlan(t.id);
+async function teacherNow() {
+  const t = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Vega ${++tn}`, role: 'teacher' })).user.id);
+  await TOOLS.givePlan(t.id);
   config.manipulativesUsers = [...(config.manipulativesUsers || []), t.username.toLowerCase()];
-  q.run('UPDATE users SET builder_enabled=1 WHERE id=?', t.id);
-  const cls = S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: t.id }).class;
-  const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Lin' }).user.id); S.addToClass(boss, cls.id, u.id);
-  return { t: getUser(t.id), cls };
+  await qa.run('UPDATE users SET builder_enabled=1 WHERE id=?', t.id);
+  const cls = (await S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: t.id })).class;
+  const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Lin' })).user.id); await S.addToClass(boss, cls.id, u.id);
+  return { t: await getUser(t.id), cls };
 }
 const PLAIN = '<!doctype html><title>Farm Carry Stars</title><style>html,body{margin:0;background:#FFF6D8;font-family:system-ui}h1{padding:20px}</style><h1>Farm Carry Stars</h1><button>Carry</button><script>document.querySelector("button").onclick = () => BRB.gameOver({ won: true, score: 1 });</script>';
-const gameOf = (u, html, title) => {
-  const g = games.createGame(u.id, { title, icon: '🎮' });
-  games.addVersion(g.id, html, { notes: 'Made it', createdBy: u.id, safetyStatus: 'pass' });
-  return games.getGame(g.id);
+const gameOf = async (u, html, title) => {
+  const g = await games.createGame(u.id, { title, icon: '🎮' });
+  await games.addVersion(g.id, html, { notes: 'Made it', createdBy: u.id, safetyStatus: 'pass' });
+  return await games.getGame(g.id);
 };
 
 let server, BASE;
@@ -62,7 +62,7 @@ test.after(async () => { PT.hooks.run = null; if (browser) await browser.close()
 
 async function open(viewport, scheme, user) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: scheme });
-  const c = cookieOf(user.id);
+  const c = await cookieOf(user.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }]);
   const p = await ctx.newPage();
   const errors = [];
@@ -73,8 +73,8 @@ const noScroll = p => p.evaluate(() => document.documentElement.scrollWidth <= w
 
 for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'laptop light'], [{ width: 390, height: 844 }, 'dark', 'phone dark']]) {
   test(`/build in Chromium, ${label}: a draft card has Play and Assign; Assign shares it with the class, then assigns it`, { skip, timeout: 120000 }, async () => {
-    const { t, cls } = teacherNow();
-    const g = gameOf(t, PLAIN, 'Farm Carry Stars');
+    const { t, cls } = await teacherNow();
+    const g = await gameOf(t, PLAIN, 'Farm Carry Stars');
     const { ctx, page: p, errors } = await open(vp, scheme, t);
     // The old All my lessons address opens My library's Games, a teacher's Build list (docs/decisions.md "My library:
     // no All my lessons row, drag into collections (29 Nov)"); Play is in the row's ⋯.
@@ -90,18 +90,18 @@ for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'lapt
     await assign.click();
     await p.waitForSelector('#ag-share');
     assert.match(await p.textContent('#ag-share'), /It isn't shared with a class yet\. Assign shares it only with the class you pick \(never with everyone\), then assigns it\./);
-    assert.equal(games.getGame(g.id).status, 'draft', 'nothing shared before Assign');
+    assert.equal((await games.getGame(g.id)).status, 'draft', 'nothing shared before Assign');
     await p.click('#ag-go');
     await p.waitForURL(new RegExp(`/class/${cls.id}`), { timeout: 15000 });
-    const after = games.getGame(g.id);
-    assert.equal(after.visibility, 'class'); assert.equal(games.gameLiveInClass(g.id, cls.id), true);
+    const after = await games.getGame(g.id);
+    assert.equal(after.visibility, 'class'); assert.equal(await games.gameLiveInClass(g.id, cls.id), true);
     assert.deepEqual(errors, [], 'no page errors');
     await ctx.close();
   });
 
   test(`Studio in Chromium, ${label}: no live offer for a game that cannot be live; a Canvas game says game`, { skip, timeout: 120000 }, async () => {
-    const { t } = teacherNow();
-    const plain = gameOf(t, PLAIN, 'Farm Carry Stars');
+    const { t } = await teacherNow();
+    const plain = await gameOf(t, PLAIN, 'Farm Carry Stars');
     const { ctx, page: p, errors } = await open(vp, scheme, t);
     await p.goto(`${BASE}/studio/${plain.id}`);
     await p.frameLocator('#st-frame').locator('h1', { hasText: 'Farm Carry Stars' }).waitFor({ timeout: 15000 });
@@ -112,7 +112,7 @@ for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'lapt
     // An Oomba Canvas game (On the board): "Activity · on the board" and "Edit game", never "Classroom activity".
     const { html } = await templateHtml('canvas');
     const boardHtml = html.replace(/"config"\s*:\s*\{/, '"config": { "board": true,');
-    const canvas = gameOf(t, boardHtml, 'Carry on the board');
+    const canvas = await gameOf(t, boardHtml, 'Carry on the board');
     await p.goto(`${BASE}/studio/${canvas.id}`);
     await p.waitForSelector('#st-acts .st-cap[data-kind="activity"]', { state: 'attached', timeout: 15000 });
     const cap = (await p.textContent('#st-acts .st-cap[data-kind="activity"]')).trim();

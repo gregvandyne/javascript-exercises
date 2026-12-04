@@ -18,8 +18,10 @@
 // - Applied in one transaction with Oomba's reply (the engine), by question id, so a question the teacher edited or
 //   deleted while Oomba was thinking is left alone. Undo puts back only the questions that are still as Oomba left them.
 // - Limits: at most LIMITS.draftMax (12) questions added in one answer, LIMITS.items (40) on a worksheet.
-import { q, now, audit } from '../db.js';
+import { now, audit, qa } from '../db.js';
 import * as F from './figures.js';
+
+import { forEachAsync } from '../db/each.js';
 
 /** The old per-worksheet chat's surface name (its rows are pruned by services/companion.js). */
 export const SURFACE = 'figures';
@@ -27,28 +29,34 @@ export const UNITS = Object.freeze(['mm', 'cm', 'm', 'km', 'in', 'ft', 'yd', 'mi
 const S = F._sheet;
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 const clip = (s, n) => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, n);
-const fine = (u, s) => !!s && !F.textProblem(s) && !F.namesIn(u, s);
+const fine = async (u, s) => !!s && !F.textProblem(s) && !(await F.namesIn(u, s));
 const sheetName = w => (w.purpose === 'test' ? 'test' : w.purpose === 'lesson' ? "lesson's figure questions" : 'worksheet');
 
 // ---------------------------------------------------------------- the worksheet, as the AI may see it
 /** One question as the AI sees it (numbered from 1). */
-function itemContext(u, it, i) {
-  const q0 = fine(u, it.question) ? it.question : it.question ? '(left out)' : '';
+async function itemContext(u, it, i) {
+  const q0 = (await fine(u, it.question)) ? it.question : it.question ? '(left out)' : '';
   return {
     n: i + 1, kind: it.kind, question: q0, data: it.data, answerType: it.answerType,
-    ...(it.answerType === 'choice' ? { choices: it.choices.map(o => (fine(u, o) ? o : '(left out)')), correct: it.correct } : { answerKey: it.answerKey || (it.gen ? '(from its generator)' : '') }),
+    ...(it.answerType === 'choice' ? { choices: await Promise.all(it.choices.map(async o => ((await fine(u, o)) ? o : '(left out)'))), correct: it.correct } : { answerKey: it.answerKey || (it.gen ? '(from its generator)' : '') }),
     ...(it.gen ? { generator: it.gen } : {}), answer: it.answer || '',
   };
 }
-export function sheetContext(u, w, items = F.itemsOf(w.id)) {
+export async function sheetContext(u, w, items) {
+  if (items === undefined)
+    items = await F.itemsOf(w.id);
+
   return {
-    kind: sheetName(w), title: fine(u, w.title) ? w.title : '(left out)', grade: w.grade || '', language: F.LANG_NAMES[F.genLang(w.lang)] || 'English (US)',
-    questions: items.map((it, i) => itemContext(u, it, i)),
+    kind: sheetName(w), title: (await fine(u, w.title)) ? w.title : '(left out)', grade: w.grade || '', language: F.LANG_NAMES[F.genLang(w.lang)] || 'English (US)',
+    questions: await Promise.all(items.map(async (it, i) => await itemContext(u, it, i))),
   };
 }
 
 /** The page workflow's rules for the companion's system prompt (only on this worksheet's page). */
-export function workflowRules(u, w, items = F.itemsOf(w.id)) {
+export async function workflowRules(u, w, items) {
+  if (items === undefined)
+    items = await F.itemsOf(w.id);
+
   const test = w.purpose === 'test';
   const gens = F.genCatalog({ grade: w.grade });
   return [
@@ -68,7 +76,7 @@ export function workflowRules(u, w, items = F.itemsOf(w.id)) {
     `Generators:\n${gens.map(g => `- ${g.id} (figure ${g.kind}; ${g.subject}; grades ${g.grades.join(', ')}; ${g.type} answer): ${g.question}`).join('\n')}`,
     `Figure catalog:\n${F.draftCatalog()}`,
     `The ${sheetName(w)} now (questions numbered from 1; "answer" is what the app worked out):`,
-    `<sheet>\n${JSON.stringify(sheetContext(u, w, items))}\n</sheet>`,
+    `<sheet>\n${JSON.stringify(await sheetContext(u, w, items))}\n</sheet>`,
   ].join('\n');
 }
 // ---------------------------------------------------------------- the answer, checked
@@ -221,16 +229,19 @@ export function readAnswer(raw, w, items, { facts = {} } = {}) {
 // ---------------------------------------------------------------- reading back what is on the worksheet
 /** One question as the teacher sees it on the page now (numbered from 1): what the tool's result and the check after
  *  writing compare. */
-export function shownItem(u, it, i) {
-  const q0 = fine(u, it.question) ? clip(it.question, 160) : it.question ? '(left out)' : '';
-  return { n: i + 1, kind: it.kind, question: q0, answerType: it.answerType, ...(it.answerType === 'choice' ? { choices: it.choices.map(o => (fine(u, o) ? o : '(left out)')), correct: it.correct } : {}), answer: clip(it.answer || '', 60) };
+export async function shownItem(u, it, i) {
+  const q0 = (await fine(u, it.question)) ? clip(it.question, 160) : it.question ? '(left out)' : '';
+  return { n: i + 1, kind: it.kind, question: q0, answerType: it.answerType, ...(it.answerType === 'choice' ? { choices: await Promise.all(it.choices.map(async o => ((await fine(u, o)) ? o : '(left out)'))), correct: it.correct } : {}), answer: clip(it.answer || '', 60) };
 }
 /** The worksheet as it is now: its title, grade and every question as shown, with each question's id (server-side
  *  only: never sent to the AI). */
-export function readBack(u, w0) {
-  const w = F.ownWorksheet(u, w0.id); if (!w) return null;
-  const items = F.itemsOf(w.id);
-  return { title: fine(u, w.title) ? w.title : '', grade: w.grade || '', count: items.length, items: items.map((it, i) => ({ id: it.id, ...shownItem(u, it, i) })) };
+export async function readBack(u, w0) {
+  const w = await F.ownWorksheet(u, w0.id); if (!w) return null;
+  const items = await F.itemsOf(w.id);
+  return { title: (await fine(u, w.title)) ? w.title : '', grade: w.grade || '', count: items.length, items: await Promise.all(items.map(async (it, i) => ({
+    id: it.id,
+    ...(await shownItem(u, it, i))
+  }))) };
 }
 const sameShown = (a, b) => !!a && !!b && JSON.stringify({ ...a, n: 0, id: 0 }) === JSON.stringify({ ...b, n: 0, id: 0 });
 /**
@@ -287,12 +298,15 @@ export function verifyResult(v, back) {
 
 // ---------------------------------------------------------------- applying and undoing (inside the engine's transaction)
 const ROW_COLS = ['kind', 'data', 'gen', 'seed', 'hide', 'question', 'answer_key', 'answer', 'work', 'answer_type', 'choices', 'correct', 'points'];
-const rowOf = id => q.get('SELECT * FROM question_set_items WHERE id=?', id) || null;
+const rowOf = async id => (await qa.get('SELECT * FROM question_set_items WHERE id=?', id)) || null;
 const snap = r => Object.fromEntries(ROW_COLS.map(k => [k, r[k]]));
 /** What a question is now, for "still as Oomba left it". */
 const hashOf = r => (r ? JSON.stringify(['kind', 'data', 'gen', 'seed', 'hide', 'question', 'answer_key', 'answer_type', 'choices', 'correct'].map(k => r[k] ?? null)) : '');
-const putRow = (id, s0) => q.run(`UPDATE question_set_items SET ${ROW_COLS.map(k => `${k}=?`).join(', ')} WHERE id=?`, ...ROW_COLS.map(k => s0[k]), id);
-const renumber = (setId, ids) => ids.forEach((id, i) => q.run('UPDATE question_set_items SET pos=? WHERE id=? AND set_id=?', i, id, setId));
+const putRow = async (id, s0) => await qa.run(`UPDATE question_set_items SET ${ROW_COLS.map(k => `${k}=?`).join(', ')} WHERE id=?`, ...ROW_COLS.map(k => s0[k]), id);
+const renumber = async (setId, ids) => await forEachAsync(
+  ids,
+  async (id, i) => await qa.run('UPDATE question_set_items SET pos=? WHERE id=? AND set_id=?', i, id, setId)
+);
 /** A figure in other units, worked out again (null when it takes no unit, already has it, or cannot be redone). */
 function inUnits(it, unit, w) {
   const K = F.kindOf(it.kind); if (!K) return null;
@@ -311,49 +325,58 @@ function inUnits(it, unit, w) {
  * The plan written to the worksheet. -> { change, undo } (change: what the chat shows; undo: what Undo needs).
  * A question named by an edit that is gone (deleted while Oomba thought) is skipped.
  */
-export function applyPlan(u, w0, plan, { first = false } = {}) {
-  const w = F.ownWorksheet(u, w0.id); if (!w) return { code: 'notFound' };
-  let order = F.itemsOf(w.id).map(it => it.id);
+export async function applyPlan(u, w0, plan, { first = false } = {}) {
+  const w = await F.ownWorksheet(u, w0.id); if (!w) return { code: 'notFound' };
+  let order = (await F.itemsOf(w.id)).map(it => it.id);
   const before = new Map(), adds = new Set(), removed = [], changed = new Set(), reunit = new Set();
   const oldNum = new Map(order.map((id, i) => [id, i + 1]));
-  const remember = id => { if (!before.has(id) && !adds.has(id)) { const r = rowOf(id); if (r) before.set(id, { ...snap(r), pos: r.pos }); } };
+  const remember = async id => { if (!before.has(id) && !adds.has(id)) { const r = await rowOf(id); if (r) before.set(id, { ...snap(r), pos: r.pos }); } };
   for (const o of plan.ops) {
     if (o.op === 'remove') {
       if (!order.includes(o.id)) continue;
-      remember(o.id);
-      q.run('DELETE FROM question_set_items WHERE id=?', o.id);
+      await remember(o.id);
+      await qa.run('DELETE FROM question_set_items WHERE id=?', o.id);
       order = order.filter(x => x !== o.id); if (!adds.has(o.id)) removed.push(o.id); adds.delete(o.id); changed.delete(o.id); reunit.delete(o.id);
     } else if (o.op === 'replace') {
       if (!order.includes(o.id)) continue;
-      remember(o.id);
-      q.run('UPDATE question_set_items SET kind=? WHERE id=?', o.item.kind, o.id);
-      S.rewrite(o.id, o.item);
+      await remember(o.id);
+      await qa.run('UPDATE question_set_items SET kind=? WHERE id=?', o.item.kind, o.id);
+      await S.rewrite(o.id, o.item);
       if (!adds.has(o.id)) changed.add(o.id);
     } else if (o.op === 'add') {
       if (order.length >= F.LIMITS.items) continue;
-      const id = S.storeItem(w.id, order.length, o.item, o.newId);
+      const id = await S.storeItem(w.id, order.length, o.item, o.newId);
       adds.add(id);
       const at = o.after === 'start' ? 0 : o.after === 'end' || !order.includes(o.after) ? order.length : order.indexOf(o.after) + 1;
       order.splice(at, 0, id);
     }
   }
   if (plan.units) {
-    for (const it of F.itemsOf(w.id)) {
+    for (const it of await F.itemsOf(w.id)) {
       const next = inUnits(it, plan.units, w); if (!next) continue;
-      remember(it.id);
-      S.rewrite(it.id, next);
+      await remember(it.id);
+      await S.rewrite(it.id, next);
       reunit.add(it.id);
     }
   }
-  renumber(w.id, order);
+  await renumber(w.id, order);
   const sheet = {};
-  if (plan.title && plan.title !== w.title) { sheet.title = { before: w.title, after: plan.title }; q.run('UPDATE question_sets SET title=? WHERE id=?', plan.title, w.id); }
-  if (plan.grade && plan.grade !== w.grade) { sheet.grade = { before: w.grade, after: plan.grade }; q.run('UPDATE question_sets SET grade=? WHERE id=?', plan.grade, w.id); }
-  S.resubject(w.id); S.touch(w.id);
+  if (plan.title && plan.title !== w.title) { sheet.title = { before: w.title, after: plan.title }; await qa.run('UPDATE question_sets SET title=? WHERE id=?', plan.title, w.id); }
+  if (plan.grade && plan.grade !== w.grade) { sheet.grade = { before: w.grade, after: plan.grade }; await qa.run('UPDATE question_sets SET grade=? WHERE id=?', plan.grade, w.id); }
+  await S.resubject(w.id); await S.touch(w.id);
   const num = id => order.indexOf(id) + 1;
   const undoItems = [
-    ...[...before].map(([id, b]) => ({ id, before: b, after: hashOf(rowOf(id)), gone: !order.includes(id) })),
-    ...[...adds].map(id => ({ id, added: true, after: hashOf(rowOf(id)) })),
+    ...(await Promise.all([...before].map(async ([id, b]) => ({
+      id,
+      before: b,
+      after: hashOf(await rowOf(id)),
+      gone: !order.includes(id)
+    })))),
+    ...(await Promise.all([...adds].map(async id => ({
+      id,
+      added: true,
+      after: hashOf(await rowOf(id))
+    })))),
   ];
   const change = {
     first, added: [...adds].map(num).sort((a, b) => a - b), changed: [...changed].filter(id => order.includes(id)).map(num).sort((a, b) => a - b),
@@ -362,37 +385,37 @@ export function applyPlan(u, w0, plan, { first = false } = {}) {
     ids: [...adds, ...changed].filter(id => order.includes(id)), count: order.length,
   };
   const any = undoItems.length || sheet.title || sheet.grade;
-  audit(u.id, 'figures.chat.change', w.id, { added: change.added.length, changed: change.changed.length, removed: change.removed.length, units: !!change.units, repaired: change.repaired, dropped: change.dropped });
+  await audit(u.id, 'figures.chat.change', w.id, { added: change.added.length, changed: change.changed.length, removed: change.removed.length, units: !!change.units, repaired: change.repaired, dropped: change.dropped });
   return any ? { change, undo: { items: undoItems, sheet } } : {};
 }
 /** Undo a turn's change: each question still as Oomba left it goes back; others (edited since) stay. -> { ok, kept, skipped } */
-export function undoPlan(u, w0, data) {
-  const w = F.ownWorksheet(u, w0.id); if (!w) return { ok: false, code: 'notFound' };
-  let order = F.itemsOf(w.id).map(it => it.id), skipped = 0;
+export async function undoPlan(u, w0, data) {
+  const w = await F.ownWorksheet(u, w0.id); if (!w) return { ok: false, code: 'notFound' };
+  let order = (await F.itemsOf(w.id)).map(it => it.id), skipped = 0;
   // Questions taken off go back last, in their old order (lowest place first), so several taken off at once (a whole
   // set replaced: services/companion-tools.js) come back where they were.
   const items = [...(data.items || [])].reverse();
   items.sort((a, b) => (a.gone && b.gone ? (a.before.pos || 0) - (b.before.pos || 0) : a.gone ? 1 : b.gone ? -1 : 0));
   for (const x of items) {
-    const cur = rowOf(x.id);
-    if (x.added) { if (cur && cur.set_id === w.id && hashOf(cur) === x.after) { q.run('DELETE FROM question_set_items WHERE id=?', x.id); order = order.filter(i => i !== x.id); } else if (cur) skipped++; continue; }
+    const cur = await rowOf(x.id);
+    if (x.added) { if (cur && cur.set_id === w.id && hashOf(cur) === x.after) { await qa.run('DELETE FROM question_set_items WHERE id=?', x.id); order = order.filter(i => i !== x.id); } else if (cur) skipped++; continue; }
     if (x.gone) {
       if (cur) { skipped++; continue; }
       if (order.length >= F.LIMITS.items) { skipped++; continue; }
       const { pos, ...b } = x.before;
-      q.run(`INSERT INTO question_set_items(id, set_id, pos, ${ROW_COLS.join(', ')}) VALUES (?,?,?,${ROW_COLS.map(() => '?').join(',')})`, x.id, w.id, order.length, ...ROW_COLS.map(k => b[k]));
+      await qa.run(`INSERT INTO question_set_items(id, set_id, pos, ${ROW_COLS.join(', ')}) VALUES (?,?,?,${ROW_COLS.map(() => '?').join(',')})`, x.id, w.id, order.length, ...ROW_COLS.map(k => b[k]));
       order.splice(Math.min(pos, order.length), 0, x.id);
       continue;
     }
     if (!cur || cur.set_id !== w.id || hashOf(cur) !== x.after) { skipped++; continue; }
-    putRow(x.id, x.before);
+    await putRow(x.id, x.before);
   }
-  renumber(w.id, order);
-  const s0 = data.sheet || {}, now0 = F.ownWorksheet(u, w.id);
-  if (s0.title) { if (now0.title === s0.title.after) q.run('UPDATE question_sets SET title=? WHERE id=?', s0.title.before, w.id); else skipped++; }
-  if (s0.grade) { if (now0.grade === s0.grade.after) q.run('UPDATE question_sets SET grade=? WHERE id=?', s0.grade.before, w.id); else skipped++; }
-  S.resubject(w.id); S.touch(w.id);
-  audit(u.id, 'figures.chat.undo', w.id, { skipped });
+  await renumber(w.id, order);
+  const s0 = data.sheet || {}, now0 = await F.ownWorksheet(u, w.id);
+  if (s0.title) { if (now0.title === s0.title.after) await qa.run('UPDATE question_sets SET title=? WHERE id=?', s0.title.before, w.id); else skipped++; }
+  if (s0.grade) { if (now0.grade === s0.grade.after) await qa.run('UPDATE question_sets SET grade=? WHERE id=?', s0.grade.before, w.id); else skipped++; }
+  await S.resubject(w.id); await S.touch(w.id);
+  await audit(u.id, 'figures.chat.undo', w.id, { skipped });
   return { ok: true, skipped };
 }
 
@@ -407,15 +430,15 @@ export function jsonIn(text) {
 
 // ---------------------------------------------------------------- the companion's calls
 /** "Ask Oomba about this": a question of the teacher's own worksheet, as the message quotes it. */
-export function quoteOf(u, w, itemId) {
-  const items = F.itemsOf(w.id), i = items.findIndex(x => x.id === String(itemId || ''));
+export async function quoteOf(u, w, itemId) {
+  const items = await F.itemsOf(w.id), i = items.findIndex(x => x.id === String(itemId || ''));
   if (i < 0) return null;
-  return { ref: `${w.id}:${items[i].id}`, sheetId: w.id, n: i + 1, text: fine(u, items[i].question) ? clip(items[i].question, 160) : '' };
+  return { ref: `${w.id}:${items[i].id}`, sheetId: w.id, n: i + 1, text: (await fine(u, items[i].question)) ? clip(items[i].question, 160) : '' };
 }
 /** "Add a starter set instead" after a first draft Oomba couldn't make: the generators the words point at, without the
  *  AI, written like a plan (the companion adds it as a turn with Undo). Only for an empty worksheet. -> plan | null */
-export function starterPlan(w, words) {
-  if (F.itemsOf(w.id).length) return null;
+export async function starterPlan(w, words) {
+  if ((await F.itemsOf(w.id)).length) return null;
   const items = w.purpose === 'test' ? F.templateTest({ topic: words, grade: w.grade, count: 8, lang: w.lang }) : F.templateItems({ brief: words, grade: w.grade, count: 8, lang: w.lang });
   return items.length ? { ops: items.map(item => ({ op: 'add', after: 'end', item })), title: '', grade: '', units: '' } : null;
 }

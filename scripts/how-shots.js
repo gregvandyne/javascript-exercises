@@ -42,7 +42,10 @@ const STUDENTS = [['Pixel Panda', 'CosmicPanda21'], ['Rocket Otter', 'SwiftOtter
 
 // ---------------------------------------------------------------- seed (a child process, with the temp env set)
 async function seedMode() {
-  const { q } = await import('../server/db.js');
+  const {
+    q,
+    qa
+  } = await import('../server/db.js');
   const { config } = await import('../server/config.js');
   const { createUser, getUserByName, setPassword } = await import('../server/auth.js');
   const friends = await import('../server/services/friends.js');
@@ -52,53 +55,53 @@ async function seedMode() {
   const { seedDemoLessons, seedDemoQuestions, seedDemoProgress } = await import('./seed.js');
   const must = (r, what) => { if (!r || r.ok === false) throw new Error(`seed: ${what} failed: ${JSON.stringify(r)}`); return r; };
 
-  const admin = getUserByName(config.adminUsername);
+  const admin = await getUserByName(config.adminUsername);
   // Kids with their own accounts, friends with each other.
-  const panda = createUser({ username: 'PixelPanda', password: PASS, displayName: 'Pixel Panda', avatar: '🐼', color: '#16a34a' });
-  const otter = createUser({ username: 'RocketOtter', password: PASS, displayName: 'Rocket Otter', avatar: '🦦', color: '#2f6bff' });
-  const gecko = createUser({ username: 'StarGecko', password: PASS, displayName: 'Star Gecko', avatar: '🦎', color: '#f59e0b' });
-  must(friends.addByCode(panda, otter.friend_code), 'friend request');
-  if (!friends.accept(otter, panda.id)) throw new Error('seed: friend accept failed');
+  const panda = await createUser({ username: 'PixelPanda', password: PASS, displayName: 'Pixel Panda', avatar: '🐼', color: '#16a34a' });
+  const otter = await createUser({ username: 'RocketOtter', password: PASS, displayName: 'Rocket Otter', avatar: '🦦', color: '#2f6bff' });
+  const gecko = await createUser({ username: 'StarGecko', password: PASS, displayName: 'Star Gecko', avatar: '🦎', color: '#f59e0b' });
+  must(await friends.addByCode(panda, otter.friend_code), 'friend request');
+  if (!(await friends.accept(otter, panda.id))) throw new Error('seed: friend accept failed');
   // The grown-up (linked to Pixel Panda later, in the browser, after the /me code shot).
-  createUser({ username: 'PandaGrownup', password: PASS, displayName: 'PandaGrownup', avatar: '🦉', color: '#8b5cf6', accountType: 'grownup' });
+  await createUser({ username: 'PandaGrownup', password: PASS, displayName: 'PandaGrownup', avatar: '🦉', color: '#8b5cf6', accountType: 'grownup' });
 
   // The school, a teacher, a class with five school accounts.
-  const school = must(schools.createSchool(admin, { name: 'Sunny Hill Demo School' }), 'school').school;
-  const teacher = createUser({ username: 'MsRivera', password: PASS, displayName: 'Ms. Rivera', avatar: '🍎', color: '#ec4899' });
-  must(schools.addMember(admin, school.id, teacher.id, 'teacher', { rosterName: 'Ms. Rivera' }), 'teacher');
-  const cls = must(schools.createClass(teacher, school.id, { name: "Ms. Rivera's Class", grade: '4' }), 'class').class;
+  const school = must(await schools.createSchool(admin, { name: 'Sunny Hill Demo School' }), 'school').school;
+  const teacher = await createUser({ username: 'MsRivera', password: PASS, displayName: 'Ms. Rivera', avatar: '🍎', color: '#ec4899' });
+  must(await schools.addMember(admin, school.id, teacher.id, 'teacher', { rosterName: 'Ms. Rivera' }), 'teacher');
+  const cls = must(await schools.createClass(teacher, school.id, { name: "Ms. Rivera's Class", grade: '4' }), 'class').class;
   const kids = {};
   for (const [rosterName, username] of STUDENTS) {
-    const r = must(schools.createSchoolAccount(teacher, school.id, { rosterName, grade: '4' }), 'school account');
+    const r = must(await schools.createSchoolAccount(teacher, school.id, { rosterName, grade: '4' }), 'school account');
     // Fixed usernames, so the shots are the same every run.
-    q.run('UPDATE users SET username=?, display_name=?, avatar=?, color=? WHERE id=?', username, username, ['🐼', '🦦', '🦊', '🐨', '🐸'][Object.keys(kids).length], '#2f6bff', r.user.id);
-    must(schools.addToClass(teacher, cls.id, r.user.id), 'add to class');
+    await qa.run('UPDATE users SET username=?, display_name=?, avatar=?, color=? WHERE id=?', username, username, ['🐼', '🦦', '🦊', '🐨', '🐸'][Object.keys(kids).length], '#2f6bff', r.user.id);
+    must(await schools.addToClass(teacher, cls.id, r.user.id), 'add to class');
     kids[rosterName] = r.user.id;
   }
   // Every school account can sign in (the live group joins a class room as each of them).
-  for (const id of Object.values(kids)) setPassword(id, PASS);
+  for (const id of Object.values(kids)) await setPassword(id, PASS);
   // A second, smaller class, so My classes looks like a real week.
-  const club = must(schools.createClass(teacher, school.id, { name: 'Coding Club', grade: '5' }), 'class 2').class;
-  for (const n of ['Comet Fox', 'Maple Koala', 'Nova Newt']) must(schools.addToClass(teacher, club.id, kids[n]), 'add to club');
-  const readers = must(schools.createClass(teacher, school.id, { name: 'Reading Rockets', grade: '4' }), 'class 3').class;
-  for (const n of ['Pixel Panda', 'Rocket Otter', 'Maple Koala']) must(schools.addToClass(teacher, readers.id, kids[n]), 'add to readers');
-  must(schools.requestJoin(gecko, cls.join_code || schools.getClass(cls.id).join_code), 'join request');
+  const club = must(await schools.createClass(teacher, school.id, { name: 'Coding Club', grade: '5' }), 'class 2').class;
+  for (const n of ['Comet Fox', 'Maple Koala', 'Nova Newt']) must(await schools.addToClass(teacher, club.id, kids[n]), 'add to club');
+  const readers = must(await schools.createClass(teacher, school.id, { name: 'Reading Rockets', grade: '4' }), 'class 3').class;
+  for (const n of ['Pixel Panda', 'Rocket Otter', 'Maple Koala']) must(await schools.addToClass(teacher, readers.id, kids[n]), 'add to readers');
+  must(await schools.requestJoin(gecko, cls.join_code || (await schools.getClass(cls.id)).join_code), 'join request');
 
   // The sample lessons, questions and progress from scripts/seed.js.
-  seedDemoLessons(teacher, school, cls);
-  seedDemoQuestions(teacher, school);
-  seedDemoProgress(teacher, cls);
+  await seedDemoLessons(teacher, school, cls);
+  await seedDemoQuestions(teacher, school);
+  await seedDemoProgress(teacher, cls);
   // Pixel Panda (school account) is part-way through lesson 1: the first two steps done and the game played (with a
   // score); the build-a-game step and the written question next.
-  const plan = lessons.classPlan(cls.id).flatMap(g => g.lessons);
+  const plan = (await lessons.classPlan(cls.id)).flatMap(g => g.lessons);
   const first = plan.find(cl => cl.title === 'Adding fractions with the same denominator') || plan[0];
-  const pp = q.get('SELECT * FROM users WHERE id=?', kids['Pixel Panda']);
-  for (const cl of plan) q.run('DELETE FROM step_progress WHERE class_lesson_id=? AND user_id=?', cl.id, pp.id);
-  const st = lessons.steps(first.lesson_id);
-  for (const s of st.slice(0, 2)) must(progress.markDone(pp, first.id, s.id), 'mark done');
+  const pp = await qa.get('SELECT * FROM users WHERE id=?', kids['Pixel Panda']);
+  for (const cl of plan) await qa.run('DELETE FROM step_progress WHERE class_lesson_id=? AND user_id=?', cl.id, pp.id);
+  const st = await lessons.steps(first.lesson_id);
+  for (const s of st.slice(0, 2)) must(await progress.markDone(pp, first.id, s.id), 'mark done');
   const gameStep = st.find(s => s.kind === 'game');
   if (!gameStep) throw new Error('seed: lesson 1 has no game step');
-  must(progress.gameStarted(pp, first.id, gameStep.id), 'game started'); must(progress.gameScore(pp, first.id, gameStep.id, 47), 'game score');
+  must(await progress.gameStarted(pp, first.id, gameStep.id), 'game started'); must(await progress.gameScore(pp, first.id, gameStep.id, 47), 'game score');
   process.stdout.write(JSON.stringify({ classId: cls.id, lessonId: first.lesson_id, classLessonId: first.id, gameStepId: gameStep.id, pandaSchool: 'CosmicPanda21' }));
 }
 
@@ -142,27 +145,27 @@ async function main() {
     browser = await chromium.launch(exe ? { executablePath: exe } : {});
     const shooter = makeShooter({ browser, BASE, PNG });
     const made = [];
-    if (!only || only === 'parents') made.push(...await parentShots(shooter, ids));
-    if (!only || only === 'teachers') made.push(...await teacherShots(shooter, ids));
-    if (!only || only === 'live') made.push(...await liveShots(shooter, ids));
+    if (!only || only === 'parents') made.push(...(await parentShots(shooter, ids)));
+    if (!only || only === 'teachers') made.push(...(await teacherShots(shooter, ids)));
+    if (!only || only === 'live') made.push(...(await liveShots(shooter, ids)));
     if (!only || only === 'dash') {
       // A school morning on the dashboard's clock and schedule: the same database, the server's clock moved to 9:20 in
       // the school's time zone on the next weekday (scripts/how-clock.mjs; the page takes its time from the server).
       await stop(app);
       const morning = nextSchoolMorning();
       app = await startApp({ ...env, HOW_CLOCK: morning, NODE_OPTIONS: `--import ${path.join(ROOT, 'scripts', 'how-clock.mjs')}` });
-      made.push(...await dashShots(shooter, ids, morning));
+      made.push(...(await dashShots(shooter, ids, morning)));
     }
     if (!only || only === 'tools') {
       await stop(app);
       app = await startApp({ ...env, MANIPULATIVES_USERS: 'msrivera', NODE_OPTIONS: `--import ${path.join(ROOT, 'scripts', 'how-ai-standin.mjs')}` });
-      made.push(...await toolShots(shooter, ids));
+      made.push(...(await toolShots(shooter, ids)));
     }
     if (!only || only === 'hub') {
       // The Hub (HOMEROOM, on for Ms. Rivera; its first-run guide left out): a live game started from inside it.
       await stop(app);
       app = await startApp({ ...env, HOMEROOM: '1', HOMEROOM_USERS: 'msrivera', HOMEROOM_ONBOARDING: '0' });
-      made.push(...await hubShots(shooter, ids));
+      made.push(...(await hubShots(shooter, ids)));
     }
     if (!only || only === 'parents') {
       // The same database, now with paid-plan pages on, for the family step.
@@ -170,7 +173,7 @@ async function main() {
       procs.push(spawn(process.execPath, ['tests/support/fake-stripe.js', '--port', String(STRIPE_PORT), '--secret', 'whsec_how', '--webhook', `${BASE}/api/billing/webhook`], { cwd: ROOT, stdio: 'ignore' }));
       await up(`http://127.0.0.1:${STRIPE_PORT}/v1/tax/settings`);
       app = await startApp(paidEnv);
-      made.push(...await familyShots(shooter));
+      made.push(...(await familyShots(shooter)));
     }
     await browser.close(); browser = null;
     const slug = args.includes('--slug') ? args[args.indexOf('--slug') + 1] : null;
@@ -222,7 +225,7 @@ function makeShooter({ browser, BASE, PNG }) {
     const text = await page.evaluate(() => document.body.innerText);
     if (PRICE.test(text)) throw new Error(`${name}: the page shows a price: ${text.match(PRICE)[0]}`);
     // Plans is in the menu only while paid-plan pages are on: only the family step may show it.
-    if (!plans && await page.locator('a[href="/plans"]:visible').count()) throw new Error(`${name}: the menu shows Plans`);
+    if (!plans && (await page.locator('a[href="/plans"]:visible').count())) throw new Error(`${name}: the menu shows Plans`);
     if (names) {
       const shown = await page.evaluate(() => [...document.querySelectorAll('.pp b, bdi')].filter(e => e.offsetParent).map(e => e.textContent.trim().replace(/^@/, '')).filter(Boolean));
       const odd = shown.filter(n => !NAMES.includes(n) && !TITLES.includes(n) && !STUDENTS.some(([, u]) => u === n) && !/^@?(PixelPanda|RocketOtter|StarGecko|MsRivera|PandaGrownup)$/.test(n));

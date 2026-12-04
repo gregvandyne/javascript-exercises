@@ -11,7 +11,7 @@ const items = n => Array.from({ length: n }, (_, i) => ({ q: `Q${i + 1}: pick ye
 const close = (...cs) => { for (const c of cs) c.ws.close(); };
 
 test('roster names for the Teacher view: the class\'s teacher only, by seat; nothing on the projector, the players or the wire', async () => {
-  const s = open(teacher, { mode: 'battle', items: items(2), audience: 'class', classId: cls.id });
+  const s = await open(teacher, { mode: 'battle', items: items(2), audience: 'class', classId: cls.id });
   const h = await hostSocket(s, teacher);
   const a = await player(s, mia), b = await player(s, leo);
   await sleep(50);
@@ -27,7 +27,7 @@ test('roster names for the Teacher view: the class\'s teacher only, by seat; not
     assert.equal(x.status, 404, u.username); assert.doesNotMatch(x.text, /Pupil/);
   }
   // a guest has no account: refused before the route (the same answer as every other /live host API)
-  const g0 = await call(api, { user: auth.createGuest() });
+  const g0 = await call(api, { user: await auth.createGuest() });
   assert.ok([401, 403, 404].includes(g0.status), `guest ${g0.status}`); assert.doesNotMatch(g0.text, /Pupil/);
   const out = await call(api);
   assert.ok([401, 302, 404].includes(out.status)); assert.doesNotMatch(out.text, /Pupil/);
@@ -45,7 +45,7 @@ test('roster names for the Teacher view: the class\'s teacher only, by seat; not
 });
 
 test('an open room (guests) has no roster names: no button, and the API answers 404', async () => {
-  const s = open(teacher, { mode: 'battle', items: items(2), audience: 'open' });
+  const s = await open(teacher, { mode: 'battle', items: items(2), audience: 'open' });
   const h = await hostSocket(s, teacher);
   const g = await player(s);
   assert.equal((await call(`/api/live/host/${s.id}/roster-names`, { user: teacher })).status, 404);

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -25,22 +25,24 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { CO.hooks.create = null; server.close(); });
 test.beforeEach(() => RL._reset());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body } = {}) => {
-  const headers = { cookie: cookieFor(who.id) };
+  const headers = { cookie: await cookieFor(who.id) };
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json };
 };
-const boss = createUser({ username: 'NavBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Nav Oak' }).school;
+const boss = await createUser({ username: 'NavBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Nav Oak' })).school;
 let k = 0;
-function teacher({ classes = 1 } = {}) {
-  const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `Greg Teacher${++k}`, role: 'admin' }).user.id);
+async function teacher({ classes = 1 } = {}) {
+  const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Greg Teacher${++k}`, role: 'admin' })).user.id);
   config.manipulativesUsers = [...config.manipulativesUsers, u.username.toLowerCase()];
-  const cs = Array.from({ length: classes }, (_, i) => S.createClass(boss, oak.id, { name: `${3 + i}B-${k}`, grade: String(3 + i), teacherId: u.id }).class);
-  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Quinn Marsh' }).user.id); S.addToClass(boss, cs[0].id, kid.id);
+  const cs = await Promise.all(
+    Array.from({ length: classes }, async (_, i) => (await S.createClass(boss, oak.id, { name: `${3 + i}B-${k}`, grade: String(3 + i), teacherId: u.id })).class)
+  );
+  const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Quinn Marsh' })).user.id); await S.addToClass(boss, cs[0].id, kid.id);
   return { u, cs, kid };
 }
 /** The stand-in AI: script(params) -> [tool, input] to call first, or null; then reply. */
@@ -56,7 +58,7 @@ function standIn(script, reply = 'Okay.') {
   return calls;
 }
 const chatOf = async who => (await as(who)('/api/companion/chat')).json.chat;
-const reset = async who => { await C.allSettled(); CO.reset(who); };
+const reset = async who => { await C.allSettled(); await CO.reset(who); };
 const DASH_ASK = 'add a 5 minute timer and class jobs to my dashboard';
 
 test('the greeting: the part of the day by the teacher\'s local hour, the same all day, their own name, every language, no em dashes', async () => {
@@ -79,7 +81,7 @@ test('the greeting: the part of the day by the teacher\'s local hour, the same a
     for (const key of ['morning', 'afternoon', 'evening', 'night', 'back', 'hi', 'friday', 'monday', 'weekend']) assert.doesNotMatch(tl(`js.companion-greet.${key}`, { name: 'Ana' }) + tl(`js.companion-greet.${key}Plain`), /—/, `${code} ${key}`);
   }
   // The name is the teacher's own, as the site shows it in their header: never a student's.
-  const { u, cs } = teacher();
+  const { u, cs } = await teacher();
   const page = await as(u)(`/class/${cs[0].id}`);
   const oc = JSON.parse(/data-oc="([^"]*)"/.exec(page.text)[1].replace(/&quot;/g, '"'));
   assert.equal(oc.me, 'Greg');
@@ -92,7 +94,7 @@ test('the greeting: the part of the day by the teacher\'s local hour, the same a
 });
 
 test('navigate-then-do: one dashboard fits: a Go there card; the request runs once on that exact page, never elsewhere, gone after 10 minutes', async () => {
-  const { u, cs } = teacher();
+  const { u, cs } = await teacher();
   const calls = standIn(p => (/"school" page/.test(p.system) ? ['proposeNavigation', { pageType: 'dashboard' }] : null), 'I\'ll do that on your dashboard.');
   try {
     const r = await as(u)('/api/companion/chat', { body: { text: DASH_ASK, page: { type: 'school' } } });
@@ -107,7 +109,7 @@ test('navigate-then-do: one dashboard fits: a Go there card; the request runs on
     const go = await as(u)('/api/companion/chat/act', { body: { turnId: turn.id, act: 'go' } });
     assert.equal(go.status, 200); assert.equal(go.json.href, `/class/${cs[0].id}/dashboard`);
     assert.equal(go.json.chat.turns.find(x => x.id === turn.id).note.nav.state, 'going');
-    assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='companion.nav' AND target=?", cs[0].id));
+    assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.nav' AND target=?", cs[0].id));
     assert.equal((await as(u)('/api/companion/chat?peek=1')).json.pending, true);
     // Another page: nothing runs, and it stays pending.
     const n0 = calls.length;
@@ -125,15 +127,15 @@ test('navigate-then-do: one dashboard fits: a Go there card; the request runs on
     await as(u)('/api/companion/chat', { body: { text: DASH_ASK, page: { type: 'school' } } }); await C.allSettled();
     const t2 = (await chatOf(u)).turns.at(-1);
     await as(u)('/api/companion/chat/act', { body: { turnId: t2.id, act: 'go' } });
-    const row = q.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion'", u.id), opts = JSON.parse(row.opts);
-    opts.pending.at = now() - CO.NAV_KEEP_MS - 1000; q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify(opts), row.id);
+    const row = await qa.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion'", u.id), opts = JSON.parse(row.opts);
+    opts.pending.at = now() - CO.NAV_KEEP_MS - 1000; await qa.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify(opts), row.id);
     const late = await as(u)('/api/companion/resume', { body: { page: { type: 'dashboard', classId: cs[0].id } } });
     assert.equal(late.json.resumed, false); assert.equal((await as(u)('/api/companion/chat?peek=1')).json.pending, false);
   } finally { await reset(u); }
 });
 
 test('Not now leaves nothing pending; a card older than 10 minutes opens nothing', async () => {
-  const { u } = teacher();
+  const { u } = await teacher();
   standIn(p => (/"school" page/.test(p.system) ? ['proposeNavigation', { pageType: 'dashboard' }] : null));
   try {
     await as(u)('/api/companion/chat', { body: { text: DASH_ASK, page: { type: 'school' } } }); await C.allSettled();
@@ -144,15 +146,15 @@ test('Not now leaves nothing pending; a card older than 10 minutes opens nothing
     assert.equal((await as(u)('/api/companion/chat/act', { body: { turnId: turn.id, act: 'go' } })).status, 404, 'a declined card stays declined');
     await as(u)('/api/companion/chat', { body: { text: DASH_ASK, page: { type: 'school' } } }); await C.allSettled();
     const t2 = (await chatOf(u)).turns.at(-1);
-    const row = q.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion'", u.id), turns = JSON.parse(row.turns);
-    turns.find(x => x.id === t2.id).note.nav.at = now() - CO.NAV_KEEP_MS - 1000; q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+    const row = await qa.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion'", u.id), turns = JSON.parse(row.turns);
+    turns.find(x => x.id === t2.id).note.nav.at = now() - CO.NAV_KEEP_MS - 1000; await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
     const old = await as(u)('/api/companion/chat/act', { body: { turnId: t2.id, act: 'go' } });
     assert.equal(old.json.href, undefined); assert.equal(old.json.chat.turns.find(x => x.id === t2.id).note.nav.state, 'expired');
   } finally { await reset(u); }
 });
 
 test('several dashboards fit: a choice card first, each option carrying its target; the tap makes the Go there card', async () => {
-  const { u, cs } = teacher({ classes: 2 });
+  const { u, cs } = await teacher({ classes: 2 });
   standIn(p => (/"school" page/.test(p.system) ? ['proposeNavigation', { pageType: 'dashboard' }] : null), 'Which class?');
   try {
     await as(u)('/api/companion/chat', { body: { text: DASH_ASK, page: { type: 'school' } } }); await C.allSettled();
@@ -172,12 +174,12 @@ test('several dashboards fit: a choice card first, each option carrying its targ
 });
 
 test('scope: only the teacher\'s own classes, worksheets and boards; another teacher\'s class id makes nothing', async () => {
-  const { u, cs } = teacher();
-  const other = teacher();
-  assert.deepEqual(CO.navTargets(u, 'dashboard').map(x => x.id), [cs[0].id]);
-  assert.equal(CO.navTarget(u, 'dashboard', other.cs[0].id), null);
-  assert.equal(CO.navTarget(u, 'class', other.cs[0].id), null);
-  assert.equal(CO.navTargets(other.kid, 'class').length, 0, 'a student has none');
+  const { u, cs } = await teacher();
+  const other = await teacher();
+  assert.deepEqual((await CO.navTargets(u, 'dashboard')).map(x => x.id), [cs[0].id]);
+  assert.equal(await CO.navTarget(u, 'dashboard', other.cs[0].id), null);
+  assert.equal(await CO.navTarget(u, 'class', other.cs[0].id), null);
+  assert.equal((await CO.navTargets(other.kid, 'class')).length, 0, 'a student has none');
   standIn(p => (/"school" page/.test(p.system) ? ['proposeNavigation', { pageType: 'dashboard', id: other.cs[0].id }] : null));
   try {
     await as(u)('/api/companion/chat', { body: { text: DASH_ASK, page: { type: 'school' } } }); await C.allSettled();
@@ -192,7 +194,7 @@ test('scope: only the teacher\'s own classes, worksheets and boards; another tea
 });
 
 test('askChoice: a compact card with 2 to 5 options (names taken out); a tap comes back as the teacher\'s answer', async () => {
-  const { u } = teacher();
+  const { u } = await teacher();
   standIn(() => ['askChoice', { question: 'Which grade is this for?', options: ['Grade 2', 'Grade 3', 'Grade 3', 'Quinn Marsh grade 4'] }], 'Which grade?');
   try {
     await as(u)('/api/companion/chat', { body: { text: 'find a fractions game', page: { type: 'teach' } } }); await C.allSettled();

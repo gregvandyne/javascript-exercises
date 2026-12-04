@@ -21,22 +21,22 @@ process.env.GOOGLE_CLASSROOM = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const GC = await import('../../server/services/gclassroom.js');
 const T = await import('../../server/routes/teachers.js');
 const { makeT } = await import('../../server/i18n/index.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { server.close(); await fake.close(); });
 test.beforeEach(() => { process.env.LANDING_AT_ROOT = '1'; config.googleClassroom = true; resetLimits(); });
 
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function get(path, u = null) {
-  const h = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' }; if (u) h.cookie = cookieFor(u.id);
+  const h = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' }; if (u) h.cookie = await cookieFor(u.id);
   const r = await fetch(base + path, { headers: h, redirect: 'manual' });
   return { status: r.status, text: await r.text() };
 }
@@ -121,7 +121,7 @@ test('/teachers with paid plans off: no free line, no trial; the first button ma
 });
 
 test('footer line: "Learn, play and build" on every page with the site footer, kids too, in every language; never a plan, price or "free"', async () => {
-  const kid = auth.createUser({ username: 'FootKid', password: 'a-long-password-1', displayName: 'Foot Kid' });
+  const kid = await auth.createUser({ username: 'FootKid', password: 'a-long-password-1', displayName: 'Foot Kid' });
   for (const [path, u] of [['/compliance', null], ['/me', kid]]) {
     const s = (await get(path, u)).text, foot = s.slice(s.lastIndexOf('<footer class="foot">'));
     assert.match(foot, /<span>© Oomba Academy · Learn, play and build<\/span>/, path);
@@ -162,9 +162,9 @@ test('teacher quotes: no quotes ship, so /teachers has no quotes section; only a
   assert.deepEqual([...T.TEACHER_QUOTES], [], 'no quote is written in the code');
   const out = (await get('/teachers?quotes=preview')).text;
   assert.doesNotMatch(out, /id="teachers-say"|What teachers say|\[Owner:/, 'nothing for visitors, even with ?quotes=preview');
-  const admin = auth.createUser({ username: 'MarketBoss', password: 'a-long-password-1' });
-  q.run("UPDATE users SET role='admin' WHERE id=?", admin.id);
-  const a = auth.getUser(admin.id);
+  const admin = await auth.createUser({ username: 'MarketBoss', password: 'a-long-password-1' });
+  await qa.run("UPDATE users SET role='admin' WHERE id=?", admin.id);
+  const a = await auth.getUser(admin.id);
   assert.doesNotMatch((await get('/teachers', a)).text, /id="teachers-say"/, 'an admin without ?quotes=preview: hidden too');
   const pv = (await get('/teachers?quotes=preview', a)).text;
   assert.match(pv, /id="teachers-say"/);

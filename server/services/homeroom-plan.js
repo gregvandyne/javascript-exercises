@@ -29,7 +29,7 @@
 // - Privacy: aiContext is all the AI sees of a class: the grade, how many students, the group names and how many are in
 //   each, the teacher's lesson and game titles, and recent handouts' results as counts. Never a student's name, id or
 //   work. The projector and desks get only part names and the timer (publicView).
-import { q, uid, now, audit } from '../db.js';
+import { uid, now, audit, qa } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
@@ -43,6 +43,8 @@ import { timing, MORE_MS, EXTRA_MAX } from '../../public/js/homeroom-plan-time.j
 import { ARITH, ALGEBRA, fill, suggest, leanOf, groupIdent } from '../../public/js/homeroom-lesson-make.js';
 import { DEFAULT_GROUPS } from '../../public/js/homeroom-seats.js';
 import * as HW from './homeroom-week.js';
+
+import { filterAsync } from '../db/each.js';
 
 export const KINDS = Object.freeze(['slides', 'work', 'break', 'exit']);
 /** Minutes each kind may take (clamped into this), and the starting plan's. */
@@ -64,7 +66,7 @@ const words = s => fold(s).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2);
 
 // ---------------------------------------------------------------- groups and names
 export const groupLabel = (g, lang = 'en') => (g && g.name) || (g && g.key ? tFor(lang)(`js.homeroom.groups.${g.key}`) : '') || tFor(lang)('js.homeroom.groups.unnamed');
-export const roomGroups = c => H.roomOf(c.id).groups;
+export const roomGroups = async c => (await H.roomOf(c.id)).groups;
 /** The class's group a word means: its id, its name or its default key, any case. */
 function groupFor(groups, raw, lang) {
   const v = fold(clip(raw, 40));
@@ -92,39 +94,39 @@ function cleanNote(raw, names) {
 // ---------------------------------------------------------------- picks: what a part hands out
 /** A pick as the AI or a saved plan wrote it, checked for this teacher: their own lesson, a game they may hand out, or
  *  a new lesson the builder can make. -> a pick | null */
-export function pickOf(u, raw) {
+export async function pickOf(u, raw) {
   if (!raw || typeof raw !== 'object') return null;
   if (raw.type === 'lesson' || raw.lessonId) {
-    const l = HL.getMine(u, String(raw.lessonId || raw.id || ''));
-    return l && HO.handable(u, games.getGame(l.game_id)) ? { type: 'lesson', id: l.id } : null;
+    const l = await HL.getMine(u, String(raw.lessonId || raw.id || ''));
+    return l && (await HO.handable(u, await games.getGame(l.game_id))) ? { type: 'lesson', id: l.id } : null;
   }
   const mk = raw.type === 'make' ? raw : raw.make && typeof raw.make === 'object' ? raw.make : null;
   if (mk) {
-    const slug = String(mk.slug || ''), g = MAKE_SLUGS.includes(slug) ? HL.lessonGame(slug) : null;
-    if (!g || !HO.handable(u, g)) return null;
+    const slug = String(mk.slug || ''), g = MAKE_SLUGS.includes(slug) ? await HL.lessonGame(slug) : null;
+    if (!g || !(await HO.handable(u, g))) return null;
     const s = slug === 'arithmetic-lab' ? { op: ARITH.ops.includes(mk.op) ? mk.op : 'add' } : { mode: ALGEBRA.modes.includes(mk.mode) ? mk.mode : 'solve' };
-    return { type: 'make', slug, ...s, title: cleanTitle(mk.title, { names: studentNames(u) }) };
+    return { type: 'make', slug, ...s, title: cleanTitle(mk.title, { names: await studentNames(u) }) };
   }
   const gid = raw.type === 'game' ? raw.id : raw.gameId ?? raw.game;
   if (gid !== undefined && gid !== null && gid !== '') {
-    const g = games.getGame(String(gid)) || games.getGameBySlug(String(gid));
-    return g && HO.handable(u, g) ? { type: 'game', id: g.id } : null;
+    const g = (await games.getGame(String(gid))) || (await games.getGameBySlug(String(gid)));
+    return g && (await HO.handable(u, g)) ? { type: 'game', id: g.id } : null;
   }
   return null;
 }
 const samePick = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
 /** What a pick is called (the teacher's language for an Oomba game). */
-export function pickTitle(u, p, lang = 'en') {
+export async function pickTitle(u, p, lang = 'en') {
   if (!p) return '';
-  if (p.type === 'lesson') { const l = HL.getMine(u, p.id); return l ? l.title : ''; }
-  if (p.type === 'make') { const g = HL.lessonGame(p.slug); return p.title || (g ? games.localizeGame(g, lang).title : p.slug); }
-  const g = games.getGame(p.id); return g ? games.localizeGame(g, lang).title : '';
+  if (p.type === 'lesson') { const l = await HL.getMine(u, p.id); return l ? l.title : ''; }
+  if (p.type === 'make') { const g = await HL.lessonGame(p.slug); return p.title || (g ? games.localizeGame(g, lang).title : p.slug); }
+  const g = await games.getGame(p.id); return g ? games.localizeGame(g, lang).title : '';
 }
-function pickIcon(u, p) {
+async function pickIcon(u, p) {
   if (!p) return '';
-  if (p.type === 'lesson') { const l = HL.getMine(u, p.id), g = l && games.getGame(l.game_id); return (g && g.icon) || '📄'; }
+  if (p.type === 'lesson') { const l = await HL.getMine(u, p.id), g = l && (await games.getGame(l.game_id)); return (g && g.icon) || '📄'; }
   if (p.type === 'make') return '✨';
-  const g = games.getGame(p.id); return (g && g.icon) || '🎮';
+  const g = await games.getGame(p.id); return (g && g.icon) || '🎮';
 }
 
 // ---------------------------------------------------------------- checking a plan
@@ -133,8 +135,11 @@ function pickIcon(u, p) {
  * [{ kind, minutes, title, instructions | note, gameId | lessonId | make | pick, groups: [{ group, gameId | lessonId |
  * make | pick }] | versions }] }. -> { plan, notes: [{ k, part?, ... }] } (notes: what was changed or left out)
  */
-export function cleanPlan(u, c, raw, { lang = 'en', names = studentNames(u), id = null, totalMax = TOTAL_MAX } = {}) {
-  const groups = roomGroups(c), notes = [];
+export async function cleanPlan(u, c, raw, { lang = 'en', names, id = null, totalMax = TOTAL_MAX } = {}) {
+  if (names === undefined)
+    names = await studentNames(u);
+
+  const groups = await roomGroups(c), notes = [];
   const src = raw && typeof raw === 'object' ? raw : {};
   const list = Array.isArray(src.parts) ? src.parts : [];
   const parts = [];
@@ -161,17 +166,17 @@ export function cleanPlan(u, c, raw, { lang = 'en', names = studentNames(u), id 
     const note = PICK_KINDS.has(kind) ? cleanNote(p.instructions ?? p.note, names) : '';
     let versions = [];
     if (PICK_KINDS.has(kind)) {
-      const all = pickOf(u, p.pick || p);
+      const all = await pickOf(u, p.pick || p);
       if (hasPick(p.pick || p) && !all) notes.push({ k: 'pick', part: n });
       const listed = Array.isArray(p.groups) ? p.groups : Array.isArray(p.versions) ? p.versions : [];
       const seen = new Set();
       for (const v of listed.slice(0, 8)) {
         if (!v || typeof v !== 'object') continue;
-        if (v.group === '' || v.group === undefined) { const pk = pickOf(u, v.pick || v); if (pk && !all) versions.push({ group: '', pick: pk }); continue; }
+        if (v.group === '' || v.group === undefined) { const pk = await pickOf(u, v.pick || v); if (pk && !all) versions.push({ group: '', pick: pk }); continue; }
         const g = groupFor(groups, String(v.group), lang);
         if (!g) { notes.push({ k: 'group', part: n, group: clip(v.group, 40) }); continue; }
         if (seen.has(g.id)) continue;
-        const pk = pickOf(u, v.pick || v);
+        const pk = await pickOf(u, v.pick || v);
         if (!pk) { if (hasPick(v.pick || v)) notes.push({ k: 'pick', part: n, group: groupLabel(g, lang) }); continue; }
         seen.add(g.id); versions.push({ group: g.id, pick: pk });
       }
@@ -193,42 +198,64 @@ export function cleanPlan(u, c, raw, { lang = 'en', names = studentNames(u), id 
 const hasPick = p => !!p && typeof p === 'object' && !!(p.gameId || p.game || p.lessonId || p.make || p.type);
 
 /** The plan as the AI is told it landed (and the card shows it): kinds, minutes, titles, what each group gets. */
-export function readBack(u, c, plan, lang = 'en') {
-  const groups = roomGroups(c);
+export async function readBack(u, c, plan, lang = 'en') {
+  const groups = await roomGroups(c);
   return {
     name: plan.name || '', topic: plan.topic || '', totalMinutes: plan.parts.reduce((s, p) => s + p.minutes, 0),
-    parts: plan.parts.map((p, i) => ({ n: i + 1, kind: p.kind, minutes: p.minutes, title: p.title || '', ...(p.note ? { instructions: p.note } : {}),
-      handouts: p.versions.map(v => ({ for: v.group ? groupLabel(groups.find(g => g.id === v.group), lang) : p.versions.length > 1 ? 'everyone else' : 'whole class', type: v.pick.type === 'make' ? 'new lesson' : v.pick.type, title: pickTitle(u, v.pick, lang) })) })),
+    parts: await Promise.all(plan.parts.map(async (p, i) => ({
+      n: i + 1,
+      kind: p.kind,
+      minutes: p.minutes,
+      title: p.title || '',
+      ...(p.note ? { instructions: p.note } : {}),
+
+      handouts: await Promise.all(p.versions.map(async v => ({
+        for: v.group ? groupLabel(groups.find(g => g.id === v.group), lang) : p.versions.length > 1 ? 'everyone else' : 'whole class',
+        type: v.pick.type === 'make' ? 'new lesson' : v.pick.type,
+        title: await pickTitle(u, v.pick, lang)
+      })))
+    }))),
   };
 }
 
 // ---------------------------------------------------------------- what the AI sees
 /** Everything the AI is told about the class for planning: never a student's name, id or work. */
-export function aiContext(u, c, { lang = 'en', draft = null } = {}) {
-  const names = studentNames(u), room = H.roomOf(c.id);
+export async function aiContext(u, c, { lang = 'en', draft = null } = {}) {
+  const names = await studentNames(u), room = await H.roomOf(c.id);
   const safe = s => scrub(clip(s, 80), names).text;
   const count = gid => Object.values(room.members).filter(x => x === gid).length;
-  const board = HO.boardView(c, lang, { assigned: false }), since = now() - 14 * 86400e3;
+  const board = await HO.boardView(c, lang, { assigned: false }), since = now() - 14 * 86400e3;
   const recent = board.handouts.filter(h => (h.at || 0) >= since).slice(-10).map(h => {
     let finished = 0, of = 0;
     for (const cards of Object.values(board.desks)) { const x = cards.find(k => k.id === h.id); if (x) { of++; if (x.done) finished++; } }
     return { title: safe(h.title), finished, of };
   });
-  const oomba = games.listVisible(u, { shelf: 'learn', official: true, order: 'plays', limit: 16 }).filter(g => HO.listable(u, g)).map(g => ({ gameId: g.id, title: safe(games.localizeGame(g, lang).title) }));
-  const mine = games.myGames(u.id, 12).filter(g => g.status !== 'deleted' && HO.listable(u, g)).map(g => ({ gameId: g.id, title: safe(g.title) }));
-  const today = todayOf(c);
+  const oomba = (await filterAsync(
+    await games.listVisible(u, { shelf: 'learn', official: true, order: 'plays', limit: 16 }),
+    async g => await HO.listable(u, g)
+  )).map(g => ({ gameId: g.id, title: safe(games.localizeGame(g, lang).title) }));
+  const mine = (await filterAsync(
+    await games.myGames(u.id, 12),
+    async g => g.status !== 'deleted' && (await HO.listable(u, g))
+  )).map(g => ({ gameId: g.id, title: safe(g.title) }));
+  const today = await todayOf(c);
   return {
     class: { grade: clip(c.grade, 20), subject: clip(c.subject, 40), students: room.students.length },
     groups: room.groups.map(g => ({ name: groupLabel(g, lang), students: count(g.id) })),
-    lessons: HL.listMine(u, lang).slice(0, 20).map(l => ({ lessonId: l.id, title: safe(l.title), game: safe(l.game), problems: l.n, groupVersions: l.versions.map(v => v.label) })),
+    lessons: (await HL.listMine(u, lang)).slice(0, 20).map(l => ({ lessonId: l.id, title: safe(l.title), game: safe(l.game), problems: l.n, groupVersions: l.versions.map(v => v.label) })),
     oombaGames: oomba, myGames: mine,
-    canBuild: MAKE_SLUGS.filter(s => HL.lessonGame(s)).map(s => (s === 'arithmetic-lab' ? { slug: s, ops: ARITH.ops } : { slug: s, modes: ALGEBRA.modes })),
+    canBuild: (await filterAsync(MAKE_SLUGS, async s => await HL.lessonGame(s))).map(s => (s === 'arithmetic-lab' ? { slug: s, ops: ARITH.ops } : { slug: s, modes: ALGEBRA.modes })),
     recentHandouts: recent,
     // Simpler wording (step 3c): handouts with instructions, by id, for writeSimplerWording (names taken out).
-    handoutsWithInstructions: board.handouts.filter(h => h.instructions).slice(-12).map(h => ({ handoutId: h.id, title: safe(h.title), instructions: scrub(clip(h.instructions, 300), names).text, ...(SUP.simpleOf(h.id) ? { simplerNow: scrub(SUP.simpleOf(h.id), names).text } : {}) })),
-    savedPlans: listSaved(u).slice(0, 10).map(p => ({ name: p.name, minutes: p.minutes })),
+    handoutsWithInstructions: await Promise.all(board.handouts.filter(h => h.instructions).slice(-12).map(async h => ({
+      handoutId: h.id,
+      title: safe(h.title),
+      instructions: scrub(clip(h.instructions, 300), names).text,
+      ...((await SUP.simpleOf(h.id)) ? { simplerNow: scrub(await SUP.simpleOf(h.id), names).text } : {})
+    }))),
+    savedPlans: (await listSaved(u)).slice(0, 10).map(p => ({ name: p.name, minutes: p.minutes })),
     ...(today ? { todaysPlan: { name: today.name, state: stateOf(today) } } : {}),
-    ...(draft ? { draftOnCard: readBack(u, c, draft, lang) } : {}),
+    ...(draft ? { draftOnCard: await readBack(u, c, draft, lang) } : {}),
     minutes: RANGE, totalMax: TOTAL_MAX, breakIdeas: BREAKS,
   };
 }
@@ -253,15 +280,21 @@ export function topicOf(text) {
 }
 /** A starting plan from what the teacher already has: a lesson of theirs that fits the topic, else an Oomba game that
  *  fits, else their newest lesson, else the most played Oomba game; slides, a brain break and an exit check around it. */
-export function startingPlan(u, c, { topic = '', lang = 'en' } = {}) {
+export async function startingPlan(u, c, { topic = '', lang = 'en' } = {}) {
   const tw = words(topic), fits = s => tw.length && words(s).some(w => tw.some(x => w.startsWith(x) || x.startsWith(w)));
-  const lessons = HL.listMine(u, lang).filter(l => HO.listable(u, games.getGame(l.gameId)));
-  const oomba = games.listVisible(u, { shelf: 'learn', official: true, order: 'plays', limit: 24 }).filter(g => HO.listable(u, g));
+  const lessons = await filterAsync(
+    await HL.listMine(u, lang),
+    async l => await HO.listable(u, await games.getGame(l.gameId))
+  );
+  const oomba = await filterAsync(
+    await games.listVisible(u, { shelf: 'learn', official: true, order: 'plays', limit: 24 }),
+    async g => await HO.listable(u, g)
+  );
   const lesson = lessons.find(l => fits(l.title) || fits(l.game));
   const game = !lesson ? oomba.find(g => fits(games.localizeGame(g, lang).title) || fits(g.tags)) : null;
   const pick = lesson ? { lessonId: lesson.id } : game ? { gameId: game.id } : lessons[0] ? { lessonId: lessons[0].id } : oomba[0] ? { gameId: oomba[0].id } : null;
   const t = tFor(lang);
-  return cleanPlan(u, c, {
+  return await cleanPlan(u, c, {
     name: topic ? t('js.companion.plan.dayOf', { topic }) : '', topic,
     parts: [
       { kind: 'slides', minutes: DEFAULT_MIN.slides, title: topic || '' },
@@ -274,7 +307,7 @@ export function startingPlan(u, c, { topic = '', lang = 'en' } = {}) {
 const PART_WORDS = [['break', /brain\s*break|\bbreak\b/i], ['exit', /exit(\s*check)?|\bcheck\b/i], ['slides', /slides?|intro/i], ['work', /work(\s*time)?|practice/i]];
 /** A small change to a plan in the teacher's words, without the AI: "make work time 20 minutes", "swap the brain
  *  break". -> { plan, did: 'minutes' | 'break' } | null */
-export function quickEdit(u, c, plan, text, { lang = 'en' } = {}) {
+export async function quickEdit(u, c, plan, text, { lang = 'en' } = {}) {
   const s = String(text || '');
   if (!plan || !Array.isArray(plan.parts) || !plan.parts.length) return null;
   const parts = plan.parts.map(p => ({ ...p, versions: p.versions.map(v => ({ ...v })) }));
@@ -283,34 +316,34 @@ export function quickEdit(u, c, plan, text, { lang = 'en' } = {}) {
   if (which && mins) {
     const p = parts.find(x => x.kind === which[0]); if (!p) return null;
     p.minutes = Number(mins[1]);
-    const r = cleanPlan(u, c, { ...plan, parts }, { lang, id: plan.id });
+    const r = await cleanPlan(u, c, { ...plan, parts }, { lang, id: plan.id });
     return { ...r, did: 'minutes' };
   }
   if (/\b(swap|change|another|different|new|other)\b/i.test(s) && /break/i.test(s)) {
     const p = parts.find(x => x.kind === 'break'); if (!p) return null;
     const i = BREAKS.indexOf(p.title);
     p.title = BREAKS[(i + 1) % BREAKS.length];
-    return { ...cleanPlan(u, c, { ...plan, parts }, { lang, id: plan.id }), did: 'break' };
+    return { ...(await cleanPlan(u, c, { ...plan, parts }, { lang, id: plan.id })), did: 'break' };
   }
   return null;
 }
 /** Without the AI: a saved plan the words name, a change to the newest draft, or a starting plan. -> { plan, notes,
  *  how: 'saved' | 'minutes' | 'break' | 'start' } */
-export function fallbackDraft(u, c, text, { lang = 'en', draft = null } = {}) {
+export async function fallbackDraft(u, c, text, { lang = 'en', draft = null } = {}) {
   if (/\b(again|saved|use my|reuse)\b/i.test(String(text || ''))) {
-    const s = findSaved(u, text);
-    if (s) { const r = fromSaved(u, c, s, { lang }); return { ...r, how: 'saved' }; }
+    const s = await findSaved(u, text);
+    if (s) { const r = await fromSaved(u, c, s, { lang }); return { ...r, how: 'saved' }; }
   }
-  const e = draft ? quickEdit(u, c, draft, text, { lang }) : null;
+  const e = draft ? await quickEdit(u, c, draft, text, { lang }) : null;
   if (e) return { plan: e.plan, notes: e.notes, how: e.did };
-  return { ...startingPlan(u, c, { topic: topicOf(text), lang }), how: 'start' };
+  return { ...(await startingPlan(u, c, { topic: topicOf(text), lang })), how: 'start' };
 }
 
 // ---------------------------------------------------------------- saved plans
-const savedRow = (u, id) => q.get('SELECT * FROM homeroom_day_plans WHERE id=? AND owner_id=?', String(id || ''), u.id) || null;
+const savedRow = async (u, id) => (await qa.get('SELECT * FROM homeroom_day_plans WHERE id=? AND owner_id=?', String(id || ''), u.id)) || null;
 /** Group ids -> the groups' identities (a name, or an unnamed default group's key), for another class or later. */
-export function portable(c, plan) {
-  const groups = roomGroups(c);
+export async function portable(c, plan) {
+  const groups = await roomGroups(c);
   return plan.parts.map(p => ({ ...p, versions: p.versions.map(v => ({ ...v, group: v.group ? groupIdent(groups.find(g => g.id === v.group)) || '' : '' })) }));
 }
 /** A group identity's name ('n:stretch' -> stretch, 'k:onTrack' -> On track in the teacher's language). */
@@ -324,8 +357,8 @@ export function groupByIdent(groups, ident, lang = 'en') {
 /** A portable plan's parts for this class: each version's group found by its identity or name; a version whose group the
  *  class doesn't have is left out (noted), or, with everyone (copying to another class), goes to everyone else when the
  *  part has no such version yet ("no Stretch group in 5C: goes to everyone"). -> raw parts for cleanPlan */
-function forClass(c, parts, notes, { everyone = false, lang = 'en', day = undefined } = {}) {
-  const groups = roomGroups(c);
+async function forClass(c, parts, notes, { everyone = false, lang = 'en', day = undefined } = {}) {
+  const groups = await roomGroups(c);
   return (Array.isArray(parts) ? parts : []).map((p, i) => {
     let open = everyone && !(p.versions || []).some(v => !v.group);
     const versions = [];
@@ -342,34 +375,34 @@ function forClass(c, parts, notes, { everyone = false, lang = 'en', day = undefi
   });
 }
 /** The teacher's saved plans, newest first: [{ id, name, parts, minutes, updated }]. */
-export function listSaved(u) {
-  return q.all('SELECT * FROM homeroom_day_plans WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?', u.id, SAVED_MAX).map(r => {
+export async function listSaved(u) {
+  return (await qa.all('SELECT * FROM homeroom_day_plans WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?', u.id, SAVED_MAX)).map(r => {
     const parts = json(r.parts, []);
     return { id: r.id, name: r.name, parts: parts.length, minutes: parts.reduce((s, p) => s + (Number(p.minutes) || 0), 0), updated: r.updated_at };
   });
 }
 /** Save Plan: by name (the same name again replaces it). -> { ok, saved: { id, name } } */
-export function savePlan(u, c, plan, name) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
-  const n = cleanTitle(name, { names: studentNames(u), max: NAME_MAX });
+export async function savePlan(u, c, plan, name) {
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
+  const n = cleanTitle(name, { names: await studentNames(u), max: NAME_MAX });
   if (!n) return fail(String(name || '').trim() ? 'planName' : 'needName');
   if (!plan || !Array.isArray(plan.parts) || !plan.parts.length) return fail('noPlan');
-  const t = now(), same = q.get('SELECT id FROM homeroom_day_plans WHERE owner_id=? AND lower(name)=lower(?)', u.id, n);
-  const body = JSON.stringify(portable(c, plan));
-  if (same) q.run('UPDATE homeroom_day_plans SET name=?, topic=?, parts=?, updated_at=? WHERE id=?', n, plan.topic || '', body, t, same.id);
+  const t = now(), same = await qa.get('SELECT id FROM homeroom_day_plans WHERE owner_id=? AND lower(name)=lower(?)', u.id, n);
+  const body = JSON.stringify(await portable(c, plan));
+  if (same) await qa.run('UPDATE homeroom_day_plans SET name=?, topic=?, parts=?, updated_at=? WHERE id=?', n, plan.topic || '', body, t, same.id);
   else {
-    if (q.get('SELECT COUNT(*) n FROM homeroom_day_plans WHERE owner_id=?', u.id).n >= SAVED_MAX) return fail('tooManyPlans');
-    q.run('INSERT INTO homeroom_day_plans(id, owner_id, name, topic, parts, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', uid(10), u.id, n, plan.topic || '', body, t, t);
+    if ((await qa.get('SELECT COUNT(*) n FROM homeroom_day_plans WHERE owner_id=?', u.id)).n >= SAVED_MAX) return fail('tooManyPlans');
+    await qa.run('INSERT INTO homeroom_day_plans(id, owner_id, name, topic, parts, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', uid(10), u.id, n, plan.topic || '', body, t, t);
   }
-  const row = q.get('SELECT id, name FROM homeroom_day_plans WHERE owner_id=? AND lower(name)=lower(?)', u.id, n);
-  audit(u.id, 'homeroom.planSave', row.id, { parts: plan.parts.length });
+  const row = await qa.get('SELECT id, name FROM homeroom_day_plans WHERE owner_id=? AND lower(name)=lower(?)', u.id, n);
+  await audit(u.id, 'homeroom.planSave', row.id, { parts: plan.parts.length });
   return ok({ saved: { id: row.id, name: row.name } });
 }
 /** The saved plan the words mean ("use my Fractions day plan again"): the most name words in common. */
-export function findSaved(u, text) {
+export async function findSaved(u, text) {
   const tw = new Set(words(text).filter(w => !['use', 'again', 'plan', 'day', 'saved', 'reuse', 'please', 'today', 'my'].includes(w)));
   let best = null, score = 0;
-  for (const r of q.all('SELECT * FROM homeroom_day_plans WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?', u.id, SAVED_MAX)) {
+  for (const r of await qa.all('SELECT * FROM homeroom_day_plans WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?', u.id, SAVED_MAX)) {
     const n = words(r.name).filter(w => tw.has(w) || [...tw].some(x => x.length > 3 && (w.startsWith(x) || x.startsWith(w)))).length;
     if (n > score) { best = r; score = n; }
   }
@@ -377,86 +410,107 @@ export function findSaved(u, text) {
 }
 export const savedById = savedRow;
 /** A saved plan as a new draft for this class. -> { plan, notes } */
-export function fromSaved(u, c, row, { lang = 'en' } = {}) {
+export async function fromSaved(u, c, row, { lang = 'en' } = {}) {
   const notes = [];
-  const parts = forClass(c, json(row.parts, []), notes);
-  const r = cleanPlan(u, c, { name: row.name, topic: row.topic, parts }, { lang });
+  const parts = await forClass(c, json(row.parts, []), notes);
+  const r = await cleanPlan(u, c, { name: row.name, topic: row.topic, parts }, { lang });
   return { plan: r.plan, notes: [...notes, ...r.notes], savedFrom: { id: row.id, name: row.name } };
 }
 /** A plan made for one class, for another class of the same teacher (a copy): the groups found there by name or
  *  default key; a group it doesn't have gets the "everyone" version. Lessons and handouts are not made here: they are
  *  made in that class when the plan is used (usePlan). -> { plan, notes } */
-export function planFor(u, from, to, plan, { lang = 'en', day = undefined, totalMax = TOTAL_MAX } = {}) {
+export async function planFor(
+  u,
+  from,
+  to,
+  plan,
+  { lang = 'en', day = undefined, totalMax = TOTAL_MAX } = {}
+) {
   const notes = [];
-  const parts = forClass(to, portable(from, plan), notes, { everyone: true, lang, day });
-  const r = cleanPlan(u, to, { name: plan.name, topic: plan.topic, parts }, { lang, totalMax });
+  const parts = await forClass(to, await portable(from, plan), notes, { everyone: true, lang, day });
+  const r = await cleanPlan(u, to, { name: plan.name, topic: plan.topic, parts }, { lang, totalMax });
   // a version given to everyone that the check then left out (every group there has its own): left out, said so
   for (const n of notes) if (n.k === 'groupEveryone' && !(r.plan.parts[n.part - 1] && r.plan.parts[n.part - 1].versions.some(v => !v.group))) n.k = 'group';
   return { plan: r.plan, notes: [...notes, ...r.notes] };
 }
 /** Copy a plan to another class of the same teacher (a section): the groups found there by name. -> { ok, plan, notes, c } */
-export function copyTo(u, from, plan, toId, { lang = 'en' } = {}) {
-  const to = S.getClass(String(toId || ''));
-  if (!H.canUseClass(u, from) || !to || !H.canUseClass(u, to) || to.id === from.id) return fail('notFound');
-  return ok({ ...planFor(u, from, to, plan, { lang }), c: to });
+export async function copyTo(u, from, plan, toId, { lang = 'en' } = {}) {
+  const to = await S.getClass(String(toId || ''));
+  if (!(await H.canUseClass(u, from)) || !to || !(await H.canUseClass(u, to)) || to.id === from.id) return fail('notFound');
+  return ok({ ...(await planFor(u, from, to, plan, { lang })), c: to });
 }
 /** What a copy would do in the other class, before it is made (the copy preview): each part with what it hands out to
  *  whom there, and the groups that class doesn't have ("no Stretch group in 5C: goes to everyone"). Nothing is changed.
  *  -> { parts: [{ n, kind, title, minutes, give: [{ who, what, type }] }], missing: [{ group, to: 'everyone' | 'none' }] } */
-export function previewOf(u, to, plan, notes, lang = 'en') {
-  const groups = roomGroups(to), seen = new Set(), missing = [];
+export async function previewOf(u, to, plan, notes, lang = 'en') {
+  const groups = await roomGroups(to), seen = new Set(), missing = [];
   for (const n of notes) {
     if ((n.k !== 'group' && n.k !== 'groupEveryone') || seen.has(`${n.group}:${n.k}`)) continue;
     seen.add(`${n.group}:${n.k}`); missing.push({ group: n.group, to: n.k === 'groupEveryone' ? 'everyone' : 'none' });
   }
   return {
-    parts: plan.parts.map((p, i) => ({ n: i + 1, kind: p.kind, title: p.title || '', minutes: p.minutes,
-      give: p.versions.map(v => ({ who: v.group ? groupLabel(groups.find(g => g.id === v.group), lang) : '', everyone: !v.group, others: !v.group && p.versions.length > 1, what: pickTitle(u, v.pick, lang), type: v.pick.type })) })),
+    parts: await Promise.all(plan.parts.map(async (p, i) => ({
+      n: i + 1,
+      kind: p.kind,
+      title: p.title || '',
+      minutes: p.minutes,
+
+      give: await Promise.all(p.versions.map(async v => ({
+        who: v.group ? groupLabel(groups.find(g => g.id === v.group), lang) : '',
+        everyone: !v.group,
+        others: !v.group && p.versions.length > 1,
+        what: await pickTitle(u, v.pick, lang),
+        type: v.pick.type
+      })))
+    }))),
     missing: missing.filter(m => m.to === 'everyone' || !seen.has(`${m.group}:groupEveryone`)),
   };
 }
 /** The other classes of this teacher a plan can be copied to. */
-export const copyTargets = (u, c) => H.switchable(u).filter(x => x.id !== c.id && H.canUseClass(u, S.getClass(x.id)));
+export const copyTargets = async (u, c) => await filterAsync(
+  await H.switchable(u),
+  async x => x.id !== c.id && (await H.canUseClass(u, await S.getClass(x.id)))
+);
 
 // ---------------------------------------------------------------- the class's plan of today
-const roomRow = classId => q.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', classId) || null;
+const roomRow = async classId => (await qa.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', classId)) || null;
 /** Today's plan of the class, or null (none, or from an earlier day). */
-export function todayOf(c, at = now()) {
-  const r = roomRow(c.id), p = r ? json(r.day_plan, null) : null;
+export async function todayOf(c, at = now()) {
+  const r = await roomRow(c.id), p = r ? json(r.day_plan, null) : null;
   if (!p || !Array.isArray(p.parts) || !p.usedAt || at - p.usedAt > KEEP_MS) return null;
   return p;
 }
-function write(classId, plan) {
+async function write(classId, plan) {
   // (as the teacher's desk: updated_at is left alone, so desks and the projector don't fetch the teacher's area again)
   const t = now();
-  q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
-  q.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', plan ? JSON.stringify(plan) : '', classId);
+  await qa.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
+  await qa.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', plan ? JSON.stringify(plan) : '', classId);
 }
 export const stateOf = p => (!p ? 'none' : p.finishedAt ? 'finished' : !p.run ? 'ready' : p.run.done ? 'done' : 'running');
 
 /** One pick on desks for some students: a game (handOut), a lesson of the teacher's (handOutLesson), or a lesson the
  *  builder makes first (saveLesson with the builder's defaults and a version per group). -> { ok, ids } | fail */
-function giveOne(u, c, pick, to, { note = '', lang = 'en', kind = 'work' } = {}) {
+async function giveOne(u, c, pick, to, { note = '', lang = 'en', kind = 'work' } = {}) {
   if (pick.type === 'game') {
-    const r = HO.handOut(u, c, { gameId: pick.id, to, instructions: note, order: 'any', grade: 'completion' });
+    const r = await HO.handOut(u, c, { gameId: pick.id, to, instructions: note, order: 'any', grade: 'completion' });
     return r.ok ? ok({ ids: [r.classLesson.id] }) : r;
   }
   let lessonId = pick.id;
   if (pick.type === 'make') {
-    const g = HL.lessonGame(pick.slug);
+    const g = await HL.lessonGame(pick.slug);
     if (!g) return fail('pickGame');
     const base = fill(pick.slug, pick.slug === 'arithmetic-lab' ? { op: pick.op, count: 10 } : { mode: pick.mode });
-    const groups = roomGroups(c).filter(x => groupIdent(x));
+    const groups = (await roomGroups(c)).filter(x => groupIdent(x));
     const versions = groups.length > 1 ? groups.map((x, i) => ({ key: groupIdent(x), label: groupLabel(x, lang), s: suggest(pick.slug, base, leanOf(i, groups.length)) })) : [];
     const title = pick.title || `${games.localizeGame(g, lang).title}: ${tFor(lang)(kind === 'exit' ? 'js.companion.plan.kind.exit' : 'js.companion.plan.kind.work')}`;
-    const r = HL.saveLesson(u, { slug: pick.slug, title: title.slice(0, HL.TITLE_MAX), instructions: note, base, versions });
+    const r = await HL.saveLesson(u, { slug: pick.slug, title: title.slice(0, HL.TITLE_MAX), instructions: note, base, versions });
     if (!r.ok) return r;
     lessonId = r.lesson.id;
     // from now on the plan names the lesson it made (a desk after this one, a saved copy, a copy for another class)
     for (const k of Object.keys(pick)) delete pick[k];
     Object.assign(pick, { type: 'lesson', id: lessonId });
   }
-  const r = HL.handOutLesson(u, c, { lessonId, to, order: 'any', grade: 'score' });
+  const r = await HL.handOutLesson(u, c, { lessonId, to, order: 'any', grade: 'score' });
   return r.ok ? ok({ ids: r.classLessons.map(x => x.id) }) : r;
 }
 /**
@@ -464,15 +518,15 @@ function giveOne(u, c, pick, to, { note = '', lang = 'en', kind = 'work' } = {})
  * in no group gets the "everyone else" version, else the first), and the plan is the class's plan of today. Refused
  * while another plan is running (finish it first). -> { ok, plan, given, already, failed: [{ part, code }] }
  */
-export function usePlan(u, c, plan, { lang = 'en' } = {}) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
-  const cur = todayOf(c);
+export async function usePlan(u, c, plan, { lang = 'en' } = {}) {
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
+  const cur = await todayOf(c);
   if (cur && ['running', 'done'].includes(stateOf(cur)) && cur.id !== plan.id) return fail('planRunning');
   if (cur && cur.id === plan.id) return fail('planUsed');
-  const r0 = cleanPlan(u, c, plan, { lang, id: plan.id });
+  const r0 = await cleanPlan(u, c, plan, { lang, id: plan.id });
   const p = r0.plan;
   if (!p.parts.length) return fail('noPlan');
-  const room = H.roomOf(c.id);
+  const room = await H.roomOf(c.id);
   let given = 0, already = 0;
   const failed = [];
   for (const [i, part] of p.parts.entries()) {
@@ -488,14 +542,14 @@ export function usePlan(u, c, plan, { lang = 'en' } = {}) {
       if (!part.only) for (const s of room.students) if (!listed.has(room.members[s.id])) jobs.push({ pick: rest.pick, to: { kind: 'desk', id: s.id } });
     }
     for (const j of jobs) {
-      const r = giveOne(u, c, j.pick, j.to, { note: part.note, lang, kind: part.kind });
+      const r = await giveOne(u, c, j.pick, j.to, { note: part.note, lang, kind: part.kind });
       if (r.ok) { part.handouts.push(...r.ids); given += r.ids.length; } else if (r.code === 'alreadyOnDesk' || r.code === 'lessonOnDesk') already++;
       else if (r.code !== 'emptyGroup') failed.push({ part: i + 1, code: r.code });
     }
   }
   const today = { ...p, usedAt: now(), by: u.id, run: null };
-  write(c.id, today);
-  audit(u.id, 'homeroom.planUse', c.id, { plan: p.id, parts: p.parts.length, given, already, failed: failed.length });
+  await write(c.id, today);
+  await audit(u.id, 'homeroom.planUse', c.id, { plan: p.id, parts: p.parts.length, given, already, failed: failed.length });
   return ok({ plan: today, given, already, failed });
 }
 
@@ -505,27 +559,27 @@ export function usePlan(u, c, plan, { lang = 'en' } = {}) {
 /** What a sub may do with the plan's timer (docs/decisions.md "Homeroom: supports, aides and sub links"): Start, +5 min
  *  and Next; never Finish (its summary counts finished work) or Clear. */
 export const SUB_ACTIONS = Object.freeze(['start', 'more', 'next']);
-export function runAction(u, c, action, at = now()) {
-  if (!H.canUseClass(u, c)) {
-    const role = H.helperRole(u, c);
+export async function runAction(u, c, action, at = now()) {
+  if (!(await H.canUseClass(u, c))) {
+    const role = await H.helperRole(u, c);
     if (!role) return fail('notFound');
     if (role !== 'sub' || !SUB_ACTIONS.includes(action)) return fail('forbidden');
   }
   // A day of a week plan (services/homeroom-week.js) waits for the teacher: Put on desks (use) or Start (both) is theirs.
-  let p = todayOf(c, at), put = null;
+  let p = await todayOf(c, at), put = null;
   if (action === 'use' || (action === 'start' && !p)) {
-    const d = p ? null : HW.datedToday(c, at);
+    const d = p ? null : await HW.datedToday(c, at);
     if (action === 'use' && p) return ok({ plan: p });
     if (!d) return fail('noPlan');
-    if (!H.canUseClass(u, c)) return fail('forbidden');
-    put = usePlan(u, c, d);
+    if (!(await H.canUseClass(u, c))) return fail('forbidden');
+    put = await usePlan(u, c, d);
     if (!put.ok) return put;
     if (action === 'use') return ok({ plan: put.plan, put });
-    p = todayOf(c, at);
+    p = await todayOf(c, at);
   }
   if (!p) return fail('noPlan');
   const st = stateOf(p);
-  if (action === 'clear') { write(c.id, null); audit(u.id, 'homeroom.plan', c.id, { action }); return ok({ plan: null }); }
+  if (action === 'clear') { await write(c.id, null); await audit(u.id, 'homeroom.plan', c.id, { action }); return ok({ plan: null }); }
   if (action === 'start') {
     if (st === 'running' || st === 'done') return ok({ plan: p });
     p.run = { idx: 0, startedAt: at, partAt: at, extra: 0, log: [] };
@@ -542,17 +596,17 @@ export function runAction(u, c, action, at = now()) {
     if (st === 'ready' || st === 'finished') return fail(st === 'finished' ? 'planFinished' : 'notRunning');
     if (!p.run.done) p.run.log.push({ idx: p.run.idx, start: p.run.partAt, end: at, open: true });
     p.finishedAt = at;
-    p.summary = summaryOf(c, p);
+    p.summary = await summaryOf(c, p);
   } else return fail('badAction');
-  write(c.id, p);
-  audit(u.id, 'homeroom.plan', c.id, { action, part: p.run ? p.run.idx : null });
+  await write(c.id, p);
+  await audit(u.id, 'homeroom.plan', c.id, { action, part: p.run ? p.run.idx : null });
   return ok({ plan: p, ...(put ? { put } : {}), ...(action === 'finish' ? { summary: p.summary } : {}) });
 }
 /** Finish class: each part with its planned and used minutes and, for a part that handed something out, how many of
  *  its handouts' cards are finished out of how many desks got one (counts only: no names, no order of students). */
-export function summaryOf(c, p) {
+export async function summaryOf(c, p) {
   // (students marked absent today are counted on their own, never as unfinished: "2 absent")
-  const board = HO.boardView(c, 'en', { assigned: false }), att = board.att || {}, absent = Object.values(att).filter(x => x === 'absent').length;
+  const board = await HO.boardView(c, 'en', { assigned: false }), att = board.att || {}, absent = Object.values(att).filter(x => x === 'absent').length;
   const byLog = new Map((p.run && p.run.log || []).map(x => [x.idx, x]));
   const parts = p.parts.map((part, i) => {
     const l = byLog.get(i);
@@ -567,11 +621,11 @@ export function summaryOf(c, p) {
 
 // ---------------------------------------------------------------- what pages see
 /** The board's plan pill: today's plan with every part and the timer. The class's teachers only (the Homeroom gate). */
-export function teacherView(c, at = now()) {
-  const p = todayOf(c, at), week = HW.stripOf(c, at);
+export async function teacherView(c, at = now()) {
+  const p = await todayOf(c, at), week = await HW.stripOf(c, at);
   if (!p) {
     // today's day of a week plan, not on desks yet: the pill says Today with Start (week: the strip in its menu)
-    const d = HW.datedToday(c, at);
+    const d = await HW.datedToday(c, at);
     if (!d) return week ? { state: 'none', now: at, week } : null;
     return { id: d.id, name: d.name || '', state: 'planned', now: at, half: !!d.half, parts: d.parts.map(x => ({ id: x.id, kind: x.kind, title: x.title || '', minutes: x.minutes, handouts: 0 })),
       run: null, behindMin: 0, endsAt: null, timesUp: false, ...(week ? { week } : {}) };
@@ -583,8 +637,8 @@ export function teacherView(c, at = now()) {
 }
 /** The projector's and the desks' Now / Next: only part kinds, titles and the timer, while a plan runs. Never a name, a
  *  group, a hand or anyone's progress. */
-export function publicView(c, at = now()) {
-  const p = todayOf(c, at);
+export async function publicView(c, at = now()) {
+  const p = await todayOf(c, at);
   if (!p || !p.run || p.finishedAt) return null;
   const tm = timing(p.parts, p.run, at), one = x => (x ? { kind: x.kind, title: x.title || '' } : null);
   return { now: at, done: tm.done, part: one(tm.part), next: one(tm.next), endsAt: tm.endsAt, timesUp: tm.timesUp };
@@ -593,10 +647,10 @@ export function publicView(c, at = now()) {
 /** A desk's Now / Next (publicView) and, for a student with extra time (services/homeroom-supports.js), their own
  *  longer clock for the part on now: mine: { endsAt, time } (the part's start plus its minutes and any +5 min, times
  *  their extra time). Their own only; nobody else's desk shows it. */
-export function deskView(c, sup = null, at = now()) {
-  const v = publicView(c, at);
+export async function deskView(c, sup = null, at = now()) {
+  const v = await publicView(c, at);
   if (!v || v.done || !v.endsAt || !sup || !(sup.time > 100)) return v;
-  const p = todayOf(c, at);
+  const p = await todayOf(c, at);
   return { ...v, mine: { endsAt: p.run.partAt + Math.round((v.endsAt - p.run.partAt) * (sup.time / 100)), time: sup.time } };
 }
 
@@ -604,18 +658,29 @@ export function deskView(c, sup = null, at = now()) {
 /** A plan card for the chat (services/companion.js note.plan): the class it is for and the plan. */
 export const newCard = (c, r, lang = 'en', extra = {}) => ({ id: uid(10), classId: c.id, plan: r.plan, notes: (r.notes || []).slice(0, 10), state: 'draft', lang, ...extra });
 /** A plan's parts as a card draws them: kind, title, minutes, the note, and what each group gets (the groups' names). */
-export function partsView(u, c, plan, tt, lang = 'en') {
-  const groups = roomGroups(c), lab = g => (g && g.name) || (g && g.key ? tt(`js.homeroom.groups.${g.key}`) : tt('js.homeroom.groups.unnamed'));
-  return plan.parts.map(p => ({ kind: p.kind, title: p.title || '', minutes: p.minutes, note: p.note || '',
-    give: p.versions.map(v => ({ who: v.group ? lab(groups.find(g => g.id === v.group)) : p.versions.length > 1 ? tt('js.companion.plan.everyoneElse') : '', what: pickTitle(u, v.pick, lang), icon: pickIcon(u, v.pick), type: v.pick.type })) }));
+export async function partsView(u, c, plan, tt, lang = 'en') {
+  const groups = await roomGroups(c), lab = g => (g && g.name) || (g && g.key ? tt(`js.homeroom.groups.${g.key}`) : tt('js.homeroom.groups.unnamed'));
+  return await Promise.all(plan.parts.map(async p => ({
+    kind: p.kind,
+    title: p.title || '',
+    minutes: p.minutes,
+    note: p.note || '',
+
+    give: await Promise.all(p.versions.map(async v => ({
+      who: v.group ? lab(groups.find(g => g.id === v.group)) : p.versions.length > 1 ? tt('js.companion.plan.everyoneElse') : '',
+      what: await pickTitle(u, v.pick, lang),
+      icon: await pickIcon(u, v.pick),
+      type: v.pick.type
+    })))
+  })));
 }
 /** The card as the teacher's page draws it (services/companion.js dress): names of what each part hands out, the
  *  groups' names, where the class's plan of today stands, the saved plans and the classes it can be copied to. tt: the
  *  page's own strings (req.t). Only for the card's own teacher, who teaches the class. */
-export function cardView(u, card, tt) {
-  const c = card && S.getClass(card.classId);
-  if (!c || !H.canUseClass(u, c)) return { id: card && card.id, gone: true };
-  const lang = card.lang || 'en', today = todayOf(c);
+export async function cardView(u, card, tt) {
+  const c = card && (await S.getClass(card.classId));
+  if (!c || !(await H.canUseClass(u, c))) return { id: card && card.id, gone: true };
+  const lang = card.lang || 'en', today = await todayOf(c);
   const plan = card.plan || { parts: [] };
   const mine = today && today.id === plan.id;
   const state = mine ? stateOf(today) : card.state === 'used' ? 'past' : 'draft';
@@ -623,10 +688,10 @@ export function cardView(u, card, tt) {
     id: card.id, classId: c.id, className: c.name, name: plan.name || '', topic: plan.topic || '', state, savedAs: card.savedAs || null, from: card.from || null, how: card.how || '',
     total: plan.parts.reduce((s, p) => s + p.minutes, 0), changed: (card.notes || []).length,
     otherRunning: !mine && !!today && ['running', 'done'].includes(stateOf(today)),
-    parts: partsView(u, c, plan, tt, lang).map((x, i) => ({ ...x,
+    parts: (await partsView(u, c, plan, tt, lang)).map((x, i) => ({ ...x,
       now: mine && today.run && !today.finishedAt && !today.run.done && today.run.idx === i,
       done: mine && !!today.run && (today.run.done || today.run.idx > i) })),
-    saved: listSaved(u).slice(0, 6).map(s => ({ id: s.id, name: s.name, minutes: s.minutes })),
-    copy: copyTargets(u, c).slice(0, 8),
+    saved: (await listSaved(u)).slice(0, 6).map(s => ({ id: s.id, name: s.name, minutes: s.minutes })),
+    copy: (await copyTargets(u, c)).slice(0, 8),
   };
 }

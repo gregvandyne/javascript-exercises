@@ -14,22 +14,24 @@ const TOOLS = await import('./_tools-plan.js');
 const { deicon } = await import('../support/deicon.js');
 TOOLS.plansOn();
 
-const boss = auth.createUser({ username: 'SimpleBoss', password: 'boss-password-1', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Admin University' }).school;
-const greg = auth.getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Greg Room', role: 'teacher' }).user.id);
-const pat = auth.getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Pat Plain', role: 'teacher' }).user.id);
-const listed = auth.getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Lee Listed', role: 'teacher' }).user.id);
-TOOLS.givePlan(greg.id);
-const classes = Object.fromEntries([greg, pat, listed].map(u => [u.id, [S.createClass(boss, school.id, { name: '4B Math', teacherId: u.id }).class, S.createClass(boss, school.id, { name: '5C Art', teacherId: u.id }).class]]));
+const boss = await auth.createUser({ username: 'SimpleBoss', password: 'boss-password-1', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Admin University' })).school;
+const greg = await auth.getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Greg Room', role: 'teacher' })).user.id);
+const pat = await auth.getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Pat Plain', role: 'teacher' })).user.id);
+const listed = await auth.getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Lee Listed', role: 'teacher' })).user.id);
+await TOOLS.givePlan(greg.id);
+const classes = Object.fromEntries(await Promise.all(
+  [greg, pat, listed].map(async u => [u.id, [(await S.createClass(boss, school.id, { name: '4B Math', teacherId: u.id })).class, (await S.createClass(boss, school.id, { name: '5C Art', teacherId: u.id })).class]])
+));
 // Greg is on the list with the Teacher plan; Lee is on the list without it (both pass the Hub's gate); Pat is on neither.
 Object.assign(config, { homeroom: true, homeroomUsers: [greg.username.toLowerCase(), listed.username.toLowerCase()] });
-const kid = auth.createUser({ username: 'SimpleKid', password: 'rainbow-77' });
+const kid = await auth.createUser({ username: 'SimpleKid', password: 'rainbow-77' });
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.closeAllConnections(); server.close(); });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const get = async (path, u) => { const r = await fetch(base + path, { headers: { accept: 'text/html', cookie: cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()) }; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const get = async (path, u) => { const r = await fetch(base + path, { headers: { accept: 'text/html', cookie: await cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()) }; };
 const cardViews = (text, c) => {
   const at = text.indexOf(`<b>${c.name}</b>`), card = text.slice(at, text.indexOf('</nav>', at));
   return [...card.matchAll(/<a class="btn btn-sm cc-view" href="([^"]+)" data-view="([^"]+)">/g)].map(m => `${m[2]} ${m[1]}`);
@@ -81,7 +83,7 @@ test('what left /teach is still reachable: the summary, live activities in the H
   assert.equal((await get('/build', pat)).status, 302, 'staff: /build is Teaching tools');
   assert.match((await get('/tools', pat)).text, /<h1>Teaching tools<\/h1>/);
   // A kid's /build is My activities in Study tools (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)").
-  const kr = await fetch(base + '/build', { headers: { accept: 'text/html', cookie: cookieFor(kid.id) }, redirect: 'manual' });
+  const kr = await fetch(base + '/build', { headers: { accept: 'text/html', cookie: await cookieFor(kid.id) }, redirect: 'manual' });
   assert.equal(kr.status, 302); assert.equal(kr.headers.get('location'), '/study/mine');
   const k = await get('/study/mine', kid); assert.equal(k.status, 200);
   assert.match(k.text, /<h1>Study tools<\/h1>/); assert.ok(!k.text.includes('Build lessons'));

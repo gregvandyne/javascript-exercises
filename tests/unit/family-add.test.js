@@ -2,7 +2,7 @@
 // what /family's Children panel opens. Make my child's account (only while PARENT_MADE_CHILDREN is on, with the direct
 // notice and both boxes exactly as on /family/children/new) or Link my child's existing account (the code form), each
 // through the existing APIs, back to the step; Done / "I'll do this later"; FAMILY_MAX_CHILDREN; the fence.
-import { config, auth, F, q, uid, PW, KID_PW, call, as, kid, grownup, famOf, linkByCode, fresh, LEGAL_UPDATED } from './_made.js';
+import { config, auth, F, q, uid, PW, KID_PW, call, as, kid, grownup, famOf, linkByCode, fresh, LEGAL_UPDATED, qa } from './_made.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { grownupMay, ADD_AFTER } = await import('../../server/routes/family.js');
@@ -11,7 +11,7 @@ const main = s => (s.match(/<main[\s\S]*<\/main>/) || [''])[0];
 const decode = s => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const step = async (g, qs = '') => { const r = await as(g)(`/family/add${qs}`); assert.equal(r.status, 200, r.text); return decode(main(r.text)); };
 const madeBody = (over = {}) => ({ username: `Sprout${fresh()}`, newPassword: KID_PW, newConfirm: KID_PW, ack: '1', guardian: '1', password: PW, then: 'add', ...over });
-const grant = (g, plan = 'family') => q.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', famOf(g).id, plan, Date.now() + 86400e3, Date.now());
+const grant = async (g, plan = 'family') => await qa.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', (await famOf(g)).id, plan, Date.now() + 86400e3, Date.now());
 
 test('sign-up lands on "Add your kids" (a plan picked on /plans still goes to paying first; a grown-up ?next= still wins)', async () => {
   const name = `Signup${fresh()}`;
@@ -29,10 +29,10 @@ test('sign-up lands on "Add your kids" (a plan picked on /plans still goes to pa
 });
 
 test('back from Checkout with the plan on: /family goes on to the step, which says thank you; while it waits, the wait goes there too', async () => {
-  const g = grownup();
+  const g = await grownup();
   const waiting = (await as(g)('/family?checkout=cs_test_wait')).text;
   assert.match(waiting, /data-checkout-wait="cs_test_wait" data-back="\/family\/add\?from=checkout"/);
-  grant(g);
+  await grant(g);
   for (const qs of ['?checkout=cs_test_done', '?welcome=1']) {
     const r = await as(g)(`/family${qs}`);
     assert.equal(r.status, 302, qs); assert.equal(r.location, ADD_AFTER.checkout, qs);
@@ -41,13 +41,13 @@ test('back from Checkout with the plan on: /family goes on to the step, which sa
   assert.match(page, /🎉<\/span> Your Family plan is on\. Thank you!/);
   assert.doesNotMatch(page, /grown-up account is ready/);
   // A made-up ?from=checkout without a plan says no thank-you.
-  assert.doesNotMatch(await step(grownup(), '?from=checkout'), /Thank you/);
+  assert.doesNotMatch(await step(await grownup(), '?from=checkout'), /Thank you/);
   // /family itself (no checkout) stays /family.
   assert.equal((await as(g)('/family')).status, 200);
 });
 
 test('flag on: two choices side by side, nothing open until one is picked; Make shows the notice and both boxes unchanged', async () => {
-  const g = grownup();
+  const g = await grownup();
   const page = await step(g, '?from=signup');
   assert.match(page, /Make an account for your child, or link the account they already have\./);
   assert.match(page, /<h2 id="addkids-pick-h">How would you like to add your child\?<\/h2>/);
@@ -72,7 +72,7 @@ test('flag on: two choices side by side, nothing open until one is picked; Make 
 
 test('flag off: nothing about making an account, the code form open straight away; ?how=make is ignored', async () => {
   config.parentMadeChildren = false;
-  const g = grownup();
+  const g = await grownup();
   for (const qs of ['', '?how=make', '?how=link', '?from=signup']) {
     const page = await step(g, qs);
     assert.doesNotMatch(page, /Make my child|children\/new|made-notice|addkids-choices|how=make|Make an account/, qs);
@@ -85,14 +85,14 @@ test('flag off: nothing about making an account, the code form open straight awa
 });
 
 test('skip: "I\'ll do this later" goes to /family, which never sends the grown-up back; Done once a child is added', async () => {
-  const g = grownup();
+  const g = await grownup();
   const page = await step(g, '?from=signup');
   assert.match(page, /<a class="btn" href="\/family">I'll do this later<\/a><span class="small muted">You can add your children any time from Your family\.<\/span>/);
   assert.doesNotMatch(page, />Done</);
   const fam = await as(g)('/family');
   assert.equal(fam.status, 200);
   assert.match(decode(main(fam.text)), /<a class="btn btn-primary" href="\/family\/add">➕ Add a child<\/a>/, 'reachable any time');
-  await linkByCode(g, kid());
+  await linkByCode(g, await kid());
   const after = await step(g);
   assert.match(after, /<a class="btn btn-primary" href="\/family">Done<\/a>/);
   assert.doesNotMatch(after, /I'll do this later/);
@@ -100,8 +100,8 @@ test('skip: "I\'ll do this later" goes to /family, which never sends the grown-u
 });
 
 test('link path: the code from the step comes back to the step; waiting, then the child\'s display name (never to anyone else)', async () => {
-  const g = grownup(), child = kid(`Linky${fresh()}`);
-  q.run('UPDATE users SET display_name=? WHERE id=?', 'Linky Star', child.id);
+  const g = await grownup(), child = await kid(`Linky${fresh()}`);
+  await qa.run('UPDATE users SET display_name=? WHERE id=?', 'Linky Star', child.id);
   const c = await as(child)('/api/me/family/code', { method: 'POST', body: {} });
   const r = await as(g)('/api/family/link', { method: 'POST', body: { code: c.json.code, then: 'add' } });
   assert.equal(r.status, 200, r.text);
@@ -109,7 +109,7 @@ test('link path: the code from the step comes back to the step; waiting, then th
   assert.match(r.json.toast, /Request sent/);
   // Without then=add it is /family as before.
   assert.equal((await as(g)('/api/family/link', { method: 'POST', body: { code: 'ZZZ-ZZZZ' } })).status, 400);
-  const other = kid();
+  const other = await kid();
   const c2 = await as(other)('/api/me/family/code', { method: 'POST', body: {} });
   const plainLink = await as(g)('/api/family/link', { method: 'POST', body: { code: c2.json.code } });
   assert.equal(plainLink.status, 200, plainLink.text);
@@ -121,16 +121,16 @@ test('link path: the code from the step comes back to the step; waiting, then th
   page = await step(g);
   assert.match(page, /<b><bdi>Linky Star<\/bdi><\/b>/);
   assert.doesNotMatch(page, new RegExp(`@${child.username}`), 'display names only');
-  assert.doesNotMatch(await step(grownup()), /Linky Star|Added so far/, 'another grown-up sees nothing');
+  assert.doesNotMatch(await step(await grownup()), /Linky Star|Added so far/, 'another grown-up sees nothing');
 });
 
 test('make path: the account made from the step comes back to the step, with the same notice record as /family/children/new', async () => {
-  const g = grownup();
+  const g = await grownup();
   const body = madeBody();
   const r = await as(g)('/api/family/children/new', { method: 'POST', body });
   assert.equal(r.status, 200, r.text);
   assert.match(r.json.redirect, /^\/family\/add\?made=[^&#]+$/);
-  const child = auth.getUserByName(body.username);
+  const child = await auth.getUserByName(body.username);
   assert.equal(child.made_by, g.id);
   // The ?made= handoff carries through the step: ready, then Switch / Done to /family?made=… where Switch is open.
   const tok = r.json.redirect.split('made=')[1];
@@ -142,10 +142,10 @@ test('make path: the account made from the step comes back to the step, with the
   assert.match(fam, /<details class="famkid-act" id="made-switch" open><summary class="btn btn-primary">Switch to /);
   // Somebody else's or a made-up token: no ready line, plain Done.
   for (const bad of ['nope', tok]) {
-    const other = await step(bad === tok ? grownup() : g, `?made=${bad}`);
+    const other = await step(bad === tok ? await grownup() : g, `?made=${bad}`);
     assert.doesNotMatch(other, /famkid-ready|made-switch/, bad);
   }
-  const ack = q.get('SELECT * FROM family_notice_acks WHERE child_id=?', child.id);
+  const ack = await qa.get('SELECT * FROM family_notice_acks WHERE child_id=?', child.id);
   assert.equal(ack.notice_version, LEGAL_UPDATED); assert.equal(ack.method, F.NOTICE_METHOD); assert.equal(ack.guardian_statement, 1);
   assert.match(await step(g), new RegExp(`<b><bdi>${child.display_name}</bdi></b>`));
   // The step's form refuses what the page refuses: both boxes, the step-up.
@@ -162,11 +162,11 @@ test('FAMILY_MAX_CHILDREN: at the most, the step says so and offers no choice or
   const was = config.familyMaxChildren;
   try {
     config.familyMaxChildren = 2;
-    const g = grownup();
-    await linkByCode(g, kid());
+    const g = await grownup();
+    await linkByCode(g, await kid());
     let page = await step(g, '?how=link');
     assert.match(page, /addkids-choices/, 'room for one more');
-    await linkByCode(g, kid());
+    await linkByCode(g, await kid());
     for (const qs of ['', '?how=make', '?how=link']) {
       page = await step(g, qs);
       assert.match(page, /<p class="notice" role="status">You have linked 2 children, the most for one family\.<\/p>/, qs);
@@ -174,12 +174,12 @@ test('FAMILY_MAX_CHILDREN: at the most, the step says so and offers no choice or
       assert.match(page, /href="\/family">Done</, qs);
     }
     // The APIs still refuse a third (the step adds no way around them).
-    const c = await as(kid())('/api/me/family/code', { method: 'POST', body: {} });
+    const c = await as(await kid())('/api/me/family/code', { method: 'POST', body: {} });
     assert.equal(c.status, 200);
     assert.equal((await as(g)('/api/family/children/new', { method: 'POST', body: madeBody() })).status, 409);
     // Basic: one child.
-    const b = grownup(); grant(b, 'basic');
-    await linkByCode(b, kid());
+    const b = await grownup(); await grant(b, 'basic');
+    await linkByCode(b, await kid());
     assert.match(await step(b), /Your Basic plan covers 1 child\./);
   } finally { config.familyMaxChildren = was; }
 });
@@ -187,24 +187,24 @@ test('FAMILY_MAX_CHILDREN: at the most, the step says so and offers no choice or
 test('the fence: grown-ups only; signed out -> grown-up sign-in; families off -> 404', async () => {
   assert.equal(grownupMay('GET', '/family/add'), true);
   assert.equal(grownupMay('POST', '/family/add'), false);
-  for (const u of [kid(), auth.createGuest()]) assert.equal((await as(u)('/family/add')).status, u.is_guest ? 302 : 404);
+  for (const u of [await kid(), await auth.createGuest()]) assert.equal((await as(u)('/family/add')).status, u.is_guest ? 302 : 404);
   const out = await call(null, '/family/add?from=signup');
   assert.equal(out.status, 302); assert.equal(out.location, '/login?next=%2Ffamily%2Fadd%3Ffrom%3Dsignup');
-  const g = grownup();
+  const g = await grownup();
   config.stripeApiKey = '';
   assert.equal((await as(g)('/family/add')).status, 404);
 });
 
 test('translated: the step in German, with no English left; and the English marked as English only while a language lacks it', async () => {
-  const g = grownup();
-  q.run("UPDATE users SET lang='de' WHERE id=?", g.id);
+  const g = await grownup();
+  await qa.run("UPDATE users SET lang='de' WHERE id=?", g.id);
   const de = (await import('../../server/i18n/index.js')).dictionary('de');
-  const page = main((await as(auth.getUser(g.id))('/family/add?from=signup&how=make')).text);
+  const page = main((await as(await auth.getUser(g.id))('/family/add?from=signup&how=make')).text);
   for (const k of ['heading', 'intro', 'accountReady', 'pick', 'later']) assert.ok(page.includes(de[`family.add.${k}`].replace(/'/g, '&#39;')) || page.includes(de[`family.add.${k}`]), k);
   assert.doesNotMatch(page, /lang="en"|Add your kids|Make my child/);
   const { withoutKeys } = await import('../support/i18n-gaps.js');
   await withoutKeys('de', ['family.add'], async () => {
-    const gap = main((await as(auth.getUser(g.id))('/family/add')).text);
+    const gap = main((await as(await auth.getUser(g.id))('/family/add')).text);
     assert.match(gap, /<h1 lang="en" dir="ltr">Add your kids<\/h1>/);
   });
 });

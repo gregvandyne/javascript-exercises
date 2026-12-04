@@ -61,10 +61,10 @@ async function columnsOf(c, since) {
   for (const r of rows) {
     const key = r.batch || r.id;
     if (!by.has(key)) {
-      if (!cache.has(r.game_id)) cache.set(r.game_id, r.game_id ? games.getGame(r.game_id) : null);
+      if (!cache.has(r.game_id)) cache.set(r.game_id, r.game_id ? await games.getGame(r.game_id) : null);
       const g = cache.get(r.game_id);
       by.set(key, { key, id: r.id, ids: [], grade: r.grade, kind: r.lkind === 'story' ? 'reading' : r.hl ? 'lesson' : g && g.source !== 'seed' ? 'mine' : 'game', at: r.created_at,
-        ...(r.due_at ? { due: r.due_at, dueMin: Number.isInteger(r.due_min) ? r.due_min : null, dueBy: HO.dueByOf(c, r.due_at, r.due_min, r.due_zone) } : {}) });
+        ...(r.due_at ? { due: r.due_at, dueMin: Number.isInteger(r.due_min) ? r.due_min : null, dueBy: await HO.dueByOf(c, r.due_at, r.due_min, r.due_zone) } : {}) });
     }
     by.get(key).ids.push(r.id);
   }
@@ -91,18 +91,18 @@ function cellOf(col, x, clId) {
  * trend }] (alphabetical), summary: { finishedPct | null, support, month }, weeks }
  */
 export async function overview(c, { t = now(), locale = 'en' } = {}) {
-  const since = t - WEEKS * 7 * DAY, cols = await columnsOf(c, since), excused = new Set(AT.missedPairs(c.id, t));
-  const gb = P.classProgress(c.id, t), at = new Map(gb.lessons.map((l, i) => [l.id, i]));
+  const since = t - WEEKS * 7 * DAY, cols = await columnsOf(c, since), excused = new Set(await AT.missedPairs(c.id, t));
+  const gb = await P.classProgress(c.id, t), at = new Map(gb.lessons.map((l, i) => [l.id, i]));
   const title = new Map(gb.lessons.map(l => [l.id, l.title]));
   // Students by their roster name (else their display name: the gradebook's name), in the teacher's language's order.
-  const names = new Map(H.studentsOf(c.id).map(s => [s.id, s.name]));
+  const names = new Map((await H.studentsOf(c.id)).map(s => [s.id, s.name]));
   const coll = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
   const rows = gb.students.map(p => ({ p, name: names.get(p.id) || p.display_name || p.username || '' })).sort((a, b) => coll.compare(a.name, b.name) || (a.p.id < b.p.id ? -1 : 1));
   const columns = cols.filter(col => col.ids.some(id => at.has(id))).map(col => ({ key: col.key, id: col.ids.find(id => at.has(id)), ids: col.ids, title: title.get(col.ids.find(id => at.has(id))) || '', kind: col.kind, grade: col.grade, versions: col.ids.length, at: col.at, due: col.due || null, dueMin: col.dueMin ?? null, dueBy: col.dueBy || null }));
   let cells = 0, finished = 0;
   // A Reading column (docs/decisions.md "Homeroom: reading from the desk"): the quiz's first try beside the cell, whatever
   // the grading, so a Completion column still shows how the quiz went.
-  const rd = columns.some(col => col.kind === 'reading') ? HR.infosOf(c.id) : new Map();
+  const rd = columns.some(col => col.kind === 'reading') ? await HR.infosOf(c.id) : new Map();
   const students = rows.map(({ p, name }) => {
     const out = columns.map(col => {
       // Their own version: the one of this handout assigned to them (the others are "not assigned" for them).

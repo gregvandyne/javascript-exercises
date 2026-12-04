@@ -20,7 +20,7 @@ const CSS = raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}"><
 const b = req => req.body || {};
 const err = (req, res, code, status = 400) => res.status(status).json({ error: req.t(`school.errors.${code}`, { max: SE.MAX_OPEN }) });
 const fieldErr = (res, field, error) => res.status(400).json({ error, field });
-const no = (req, res) => (req.path.startsWith('/api/') ? res.status(404).json({ error: req.t('school.errors.notFound') }) : notFound(req, res, req.t('school.errors.notFound')));
+const no = async (req, res) => (req.path.startsWith('/api/') ? res.status(404).json({ error: req.t('school.errors.notFound') }) : await notFound(req, res, req.t('school.errors.notFound')));
 const noStore = res => res.set({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' });
 
 // ---- the link shown once to its inviter when no email went out (in memory, an hour, the inviter only)
@@ -37,16 +37,16 @@ const takeLink = (req, s) => {
   return v && v.by === req.user.id && v.schoolId === s.id && v.exp >= Date.now() ? v : null;
 };
 /** Where the inviter sees the list: the People tab (admins), else the teacher's invite page. */
-const panelHref = (u, s) => (S.canManageSchool(u, s.id) ? `/school/${s.slug}?tab=people` : `/school/${s.slug}/invite`);
+const panelHref = async (u, s) => ((await S.canManageSchool(u, s.id)) ? `/school/${s.slug}?tab=people` : `/school/${s.slug}/invite`);
 
 /** The email's language: the one chosen on the form, else the page's (English for a language the site doesn't have). */
 const langOf = (req, v) => (CODES.includes(v) ? v : CODES.includes(req.locale) ? req.locale : 'en');
 
 /** "Invite by email": the form and the open invites (with Resend and Cancel). Teachers: Teachers only, their own invites. */
-export function emailInvitesPanel(req, s) {
-  const t = req.t, u = req.user, who = SE.inviterRole(u, s.id);
+export async function emailInvitesPanel(req, s) {
+  const t = req.t, u = req.user, who = await SE.inviterRole(u, s.id);
   if (!who) return '';
-  const list = SE.listFor(u, s.id), shown = takeLink(req, s);
+  const list = await SE.listFor(u, s.id), shown = takeLink(req, s);
   const lang = langOf(req, '');
   return html`<section class="panel" id="email-invites" aria-labelledby="ei-h"><h3 id="ei-h">${ico('✉️', { size: 18 })} ${t('school.emailInvite.h')}</h3>
     <p class="small muted">${t('school.emailInvite.text', { school: s.name, days: SE.INVITE_DAYS })}</p>
@@ -74,17 +74,17 @@ export function emailInvitesPanel(req, s) {
 /** After making or renewing an invite: the email, and the reply (a toast, or the page with the link to copy). */
 async function sendAndReply(req, res, s, inv, token, toastKey) {
   const r = await SE.sendInvite(tFor(inv.lang || 'en'), inv, token).catch(() => ({ status: 'failed' }));
-  const back = panelHref(req.user, s);
+  const back = await panelHref(req.user, s);
   if (r.status === 'sent') return res.json({ ok: true, toast: req.t(toastKey, { email: inv.email }), redirect: `${back}#email-invites` });
   const k = keepLink(req.user, inv, token, r.status === 'off' ? 'off' : 'failed');
   res.json({ ok: true, redirect: `${back}${back.includes('?') ? '&' : '?'}invlink=${k}#email-invites` });
 }
 const inviteLimit = rateLimit('staff-email-invite', SE.PER_INVITER_HOUR, 3600e3);
 router.post('/api/schools/:id/email-invites', requireUser, inviteLimit, async (req, res) => {
-  const s = S.getSchool(req.params.id);
-  if (!s || !SE.inviterRole(req.user, s.id)) return no(req, res);
+  const s = await S.getSchool(req.params.id);
+  if (!s || !(await SE.inviterRole(req.user, s.id))) return await no(req, res);
   const x = b(req);
-  const r = SE.createInvite(req.user, s.id, { email: x.email, rosterName: x.rosterName, role: x.role || 'teacher', lang: langOf(req, x.lang) });
+  const r = await SE.createInvite(req.user, s.id, { email: x.email, rosterName: x.rosterName, role: x.role || 'teacher', lang: langOf(req, x.lang) });
   if (!r.ok) {
     if (r.code === 'badEmail' || r.code === 'emailStaff' || r.code === 'alreadyInvited') return fieldErr(res, 'email', req.t(`school.errors.${r.code}`));
     if (r.code === 'staffName') return fieldErr(res, 'rosterName', req.t('school.errors.staffName'));
@@ -94,75 +94,75 @@ router.post('/api/schools/:id/email-invites', requireUser, inviteLimit, async (r
   await sendAndReply(req, res, s, r.invite, r.token, 'school.emailInvite.sent');
 });
 router.post('/api/schools/:id/email-invites/:iid/resend', requireUser, inviteLimit, async (req, res) => {
-  const s = S.getSchool(req.params.id);
-  if (!s || !SE.inviterRole(req.user, s.id)) return no(req, res);
-  const r = SE.renewInvite(req.user, s.id, String(req.params.iid));
+  const s = await S.getSchool(req.params.id);
+  if (!s || !(await SE.inviterRole(req.user, s.id))) return await no(req, res);
+  const r = await SE.renewInvite(req.user, s.id, String(req.params.iid));
   if (!r.ok) return err(req, res, r.code, r.code === 'notFound' ? 404 : 400);
   await sendAndReply(req, res, s, r.invite, r.token, 'school.emailInvite.resent');
 });
-router.post('/api/schools/:id/email-invites/:iid/cancel', requireUser, (req, res) => {
-  const s = S.getSchool(req.params.id);
-  if (!s || !SE.inviterRole(req.user, s.id)) return no(req, res);
-  const r = SE.cancelInvite(req.user, s.id, String(req.params.iid));
+router.post('/api/schools/:id/email-invites/:iid/cancel', requireUser, async (req, res) => {
+  const s = await S.getSchool(req.params.id);
+  if (!s || !(await SE.inviterRole(req.user, s.id))) return await no(req, res);
+  const r = await SE.cancelInvite(req.user, s.id, String(req.params.iid));
   if (!r.ok) return err(req, res, r.code, 404);
   res.json({ ok: true, toast: req.t('school.people.inviteCancelled') });
 });
 
 // ---- a teacher's page for their school: invite a teacher (admins have this on the People tab)
-router.get('/school/:slug/invite', requireUser, (req, res) => {
-  const s = S.getSchoolBySlug(req.params.slug);
-  const who = s && SE.inviterRole(req.user, s.id);
-  if (!who) return no(req, res);
+router.get('/school/:slug/invite', requireUser, async (req, res) => {
+  const s = await S.getSchoolBySlug(req.params.slug);
+  const who = s && (await SE.inviterRole(req.user, s.id));
+  if (!who) return await no(req, res);
   if (who === 'admin') return res.redirect(302, `/school/${s.slug}?tab=people${req.query.invlink ? `&invlink=${encodeURIComponent(String(req.query.invlink))}` : ''}#email-invites`);
   const t = req.t;
   noStore(res);
   const body = html`<div class="pagehead"><div><span class="small muted">${s.name}</span><h1>${ico('✉️', { size: 36 })} ${t('school.emailInvite.teacherTitle')}</h1></div></div>
-    ${emailInvitesPanel(req, s)}`;
-  page(req, res, { title: t('school.emailInvite.teacherTitle'), active: 'classes', body, head: CSS, scripts: ['/js/schools.js'], back: '/teach', backLabel: t('school.teach.title') });
+    ${await emailInvitesPanel(req, s)}`;
+  await page(req, res, { title: t('school.emailInvite.teacherTitle'), active: 'classes', body, head: CSS, scripts: ['/js/schools.js'], back: '/teach', backLabel: t('school.teach.title') });
 });
 
 // ---- the link in the email
 const J = key => `school.joinStaff.${key}`;
-function joinBox(req, res, title, inner, status = 200) {
+async function joinBox(req, res, title, inner, status = 200) {
   noStore(res);
-  page(req, res, { title, active: 'me', body: html`<div class="authbox"><div class="panel joinstaff" id="join-staff">${inner}</div></div>`, head: CSS, seo: { index: false } }, status);
+  await page(req, res, { title, active: 'me', body: html`<div class="authbox"><div class="panel joinstaff" id="join-staff">${inner}</div></div>`, head: CSS, seo: { index: false } }, status);
 }
-router.get('/join-staff/:token', (req, res) => {
+router.get('/join-staff/:token', async (req, res) => {
   const t = req.t, u = req.user && !req.user.is_guest ? req.user : null;
   const tok = String(req.params.token);
-  const inv = SE.byToken(tok), s = inv && S.getSchool(inv.school_id);
+  const inv = await SE.byToken(tok), s = inv && (await S.getSchool(inv.school_id));
   const top = emoji => html`<div class="center" style="font-size:3rem" aria-hidden="true">${emoji}</div>`;
-  if (!inv || !s || s.archived_at) return joinBox(req, res, t(J('title')), html`${top('🔗')}<h1 class="center">${t(J('badH'))}</h1><p id="join-state" data-state="notFound">${t(J('notFound'))}</p>`, 404);
+  if (!inv || !s || s.archived_at) return await joinBox(req, res, t(J('title')), html`${top('🔗')}<h1 class="center">${t(J('badH'))}</h1><p id="join-state" data-state="notFound">${t(J('notFound'))}</p>`, 404);
   const st = SE.stateOf(inv);
-  if (st !== 'open') return joinBox(req, res, t(J('title')), html`${top(st === 'expired' ? '⏳' : '🔗')}<h1 class="center">${t(J('badH'))}</h1><p id="join-state" data-state="${st}">${t(J(st), { school: s.name })}</p>
+  if (st !== 'open') return await joinBox(req, res, t(J('title')), html`${top(st === 'expired' ? '⏳' : '🔗')}<h1 class="center">${t(J('badH'))}</h1><p id="join-state" data-state="${st}">${t(J(st), { school: s.name })}</p>
     ${u ? '' : html`<p class="center"><a class="btn" href="/login">${t(J('signIn'))}</a></p>`}`, 410);
   const role = t(`school.roles.${inv.role}`);
   const head = html`${top('🏫')}<h1 class="center" id="join-h">${t(J('heading'), { school: s.name, role })}</h1>
-    <p class="center">${t(J('from'), { name: SE.inviterName(inv) || t('school.emailInvite.mail.someone') })}</p>`;
+    <p class="center">${t(J('from'), { name: (await SE.inviterName(inv)) || t('school.emailInvite.mail.someone') })}</p>`;
   const next = encodeURIComponent(SE.joinPath(tok));
   if (!u) {
-    return joinBox(req, res, t(J('title')), html`${head}
+    return await joinBox(req, res, t(J('title')), html`${head}
       <p class="small muted center">${t(J('useAddress'), { email: maskEmail(inv.email) })}</p>
       <p><a class="btn btn-primary btn-block btn-big" id="join-signin" href="/login?next=${next}">${t(J('signIn'))}</a></p>
       <p><a class="btn btn-block" id="join-signup" href="/signup/teacher?next=${next}">${t(J('create'))}</a></p>`);
   }
-  const c = SE.checkAnswer(u, inv);
+  const c = await SE.checkAnswer(u, inv);
   if (c && c.code) {
     const why = c.code === 'emailMismatch' ? t(J('mismatch'), { email: maskEmail(inv.email), name: u.username }) : t(`school.errors.${c.code}`);
-    return joinBox(req, res, t(J('title')), html`${head}
+    return await joinBox(req, res, t(J('title')), html`${head}
       <div class="notice warn" id="join-refused" data-code="${c.code}"><p style="margin-top:0">${why}</p>
       ${c.code === 'emailMismatch' || c.code === 'childAccount' || c.code === 'staffAccountOnly' ? html`<form data-api="/api/auth/logout"><input type="hidden" name="next" value="/login?next=${SE.joinPath(tok)}"><button class="btn" type="submit" id="join-signout">${t(J('signOut'))}</button></form>` : ''}</div>`);
   }
-  joinBox(req, res, t(J('title')), html`${head}
+  await joinBox(req, res, t(J('title')), html`${head}
     ${c && c.claim ? html`<p class="small muted" id="join-claim">${t(J('claim'), { email: maskEmail(inv.email) })}</p>` : ''}
     <p class="small inv-warn">${ico('⚠️', { size: 18 })} ${t('school.invite.warn')}</p>
     <form data-api="/api/join-staff/${tok}/accept" novalidate><p class="err form-err" aria-live="polite"></p><button class="btn btn-primary btn-block btn-big" type="submit" id="join-accept">${ico('✅', { size: 18 })} ${t('school.invite.accept')}</button></form>
     <form data-api="/api/join-staff/${tok}/decline" data-confirm="${t(J('declineConfirm'), { school: s.name })}"><p><button class="btn btn-block" type="submit" id="join-decline">${t('school.invite.decline')}</button></p></form>`);
 });
-router.post('/api/join-staff/:token/:answer', requireUser, rateLimit('join-staff', 30, 3600e3), (req, res) => {
+router.post('/api/join-staff/:token/:answer', requireUser, rateLimit('join-staff', 30, 3600e3), async (req, res) => {
   const accept = req.params.answer === 'accept';
-  if (!accept && req.params.answer !== 'decline') return no(req, res);
-  const r = SE.answer(req.user, String(req.params.token), accept);
+  if (!accept && req.params.answer !== 'decline') return await no(req, res);
+  const r = await SE.answer(req.user, String(req.params.token), accept);
   if (!r.ok) {
     if (['expired', 'used', 'cancelled'].includes(r.code)) return res.status(410).json({ error: req.t(J(r.code)) });
     if (r.code === 'emailMismatch') return err(req, res, r.code, 403);

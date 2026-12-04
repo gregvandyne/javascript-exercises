@@ -11,8 +11,8 @@ const SETS = await import('../../server/services/classlive-sets.js');
 const { parsePasted } = await import('../../public/js/live-paste.js');
 const { starterItems } = await import('../../server/live/starters.js');
 
-publish(official, liveHtml("live.on('question', () => {});", { quiz: true }), { source: 'seed', slug: 'brain-board', title: 'Brain Board' });
-const sunvale = publish(official, liveHtml(''), { source: 'seed', slug: 'hero-of-sunvale', title: 'Hero of Sunvale' });
+await publish(official, liveHtml("live.on('question', () => {});", { quiz: true }), { source: 'seed', slug: 'brain-board', title: 'Brain Board' });
+const sunvale = await publish(official, liveHtml(''), { source: 'seed', slug: 'hero-of-sunvale', title: 'Hero of Sunvale' });
 const item = (q, cat) => ({ q, choices: ['right', 'wrong'], answer: 0, secs: 20, ...(cat ? { cat } : {}) });
 
 test('the board: categories in the order they appear, 5 a column, values by row; numbered columns for the rest', () => {
@@ -51,7 +51,7 @@ test('points: the tile\'s value plus up to 20% for speed, doubled on a Lucky Sta
 test('a live board: only between questions, only an unopened tile, the host (or the player whose turn it is) picks', async () => {
   reset();
   const items = [item('Q1', 'Cats'), item('Q2', 'Cats'), item('Q3', 'Dogs'), item('Q4', 'Dogs')];
-  const s = open(teacher, { mode: 'board', items, audience: 'open' });
+  const s = await open(teacher, { mode: 'board', items, audience: 'open' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s);
   h.send({ t: 'h', a: 'start' });
@@ -95,18 +95,18 @@ test('a live board: only between questions, only an unopened tile, the host (or 
 test('a cleared board ends by itself; Next between tiles does nothing until then', async () => {
   reset();
   const saved = B.END_MS;
-  const s = open(teacher, { mode: 'board', items: [item('Only one')], audience: 'open' });
+  const s = await open(teacher, { mode: 'board', items: [item('Only one')], audience: 'open' });
   const h = await hostSocket(s, teacher);
   const a = await player(s);
   h.send({ t: 'h', a: 'start' });
   await a.next('ph', m => m.phase === 'loading'); a.send({ t: 'rdy', view: '2d' });
   await a.next('ph', m => m.phase === 'between');
-  assert.equal(LS.hostAction(s, 'next', { at: s.seq }), false);
+  assert.equal(await LS.hostAction(s, 'next', { at: s.seq }), false);
   assert.equal(LS.boardPick(s, 0, 0), true);
   const qm = await a.next('q');
   a.send({ t: 'an', i: qm.i, c: 0, e: 50 });
   await a.next('st', m => m.d.bb && m.d.bb.left === 0);
-  assert.equal(LS.hostAction(s, 'next', { at: s.seq }), true, 'Next ends a cleared board');
+  assert.equal(await LS.hostAction(s, 'next', { at: s.seq }), true, 'Next ends a cleared board');
   assert.equal(s.phase, 'ended');
   assert.equal(saved, B.END_MS);
   for (const c of [h, a]) c.ws.close();
@@ -131,9 +131,9 @@ test('paste: a Category column (by its header) and "# Category" lines in typed q
 test('Hero of Sunvale is for fun, not for class: never hosted to a class room, left out of a teacher\'s picker', async () => {
   reset();
   assert.ok(A.NOT_FOR_CLASS.has('hero-of-sunvale'));
-  assert.equal(A.hostable(teacher, sunvale, 'class', { classId: cls.id }).code, 'notForClass');
-  assert.equal(A.hostable(mum, sunvale, 'open').ok, true, 'a parent may still host it for an open room');
-  const r = LS.createSession(teacher, { mode: 'game', gameId: sunvale.id, audience: 'class', classId: cls.id });
+  assert.equal((await A.hostable(teacher, sunvale, 'class', { classId: cls.id })).code, 'notForClass');
+  assert.equal((await A.hostable(mum, sunvale, 'open')).ok, true, 'a parent may still host it for an open room');
+  const r = await LS.createSession(teacher, { mode: 'game', gameId: sunvale.id, audience: 'class', classId: cls.id });
   assert.equal(r.ok, false); assert.equal(r.code, 'notForClass');
   const page = await call('/live', { user: teacher });
   assert.equal(page.status, 200);

@@ -7,6 +7,8 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { forEachAsync } from '../../server/db/each.js';
+
 const { startFakeStripe } = await import('../support/fake-stripe.js');
 const SECRET = 'whsec_fake_plans';
 const fake = await startFakeStripe({ webhookSecret: SECRET, apiKey: 'rk_test_fake' });
@@ -16,7 +18,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { q, uid, today, tx } = await import('../../server/db.js');
+const { uid, today, qa, txa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const B = await import('../../server/services/billing.js');
@@ -43,8 +45,8 @@ const defaults = { stripeApiKey: 'rk_test_fake', stripeWebhookSecret: SECRET, st
 test.beforeEach(() => { Object.assign(config, defaults); resetLimits(); fake.violations.length = 0; });
 
 // ---------------------------------------------------------------- helpers
-function signIn(u) {
-  let c = ''; const sid = auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id);
+async function signIn(u) {
+  let c = ''; const sid = await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id);
   return { cookie: c, sid };
 }
 async function call(who, path, { method = 'GET', body, redirect = 'manual' } = {}) {
@@ -54,61 +56,61 @@ async function call(who, path, { method = 'GET', body, redirect = 'manual' } = {
   return { status: r.status, text, json, location: r.headers.get('location') };
 }
 let n = 0;
-const kid = () => auth.createUser({ username: `Pl${++n}${uid(4)}`, password: 'rainbow-77' });
-function grownup({ tester = true } = {}) {
-  const u = auth.createUser({ username: `Gp${++n}${uid(4)}`, password: PW, accountType: 'grownup' });
-  F.ensureFamily(u);
-  if (tester) q.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
-  return auth.getUser(u.id);
+const kid = async () => await auth.createUser({ username: `Pl${++n}${uid(4)}`, password: 'rainbow-77' });
+async function grownup({ tester = true } = {}) {
+  const u = await auth.createUser({ username: `Gp${++n}${uid(4)}`, password: PW, accountType: 'grownup' });
+  await F.ensureFamily(u);
+  if (tester) await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
+  return await auth.getUser(u.id);
 }
 /** Links a child to a family the way the child's Yes does (linked_at in order). */
-function link(fam, child, at = Date.now()) {
-  q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, at, at);
+async function link(fam, child, at = Date.now()) {
+  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, at, at);
 }
 /** A grown-up with no child yet, signed in, password typed again. */
-function parent(opts) {
-  const g = grownup(opts); const fam = F.familyOfOwner(g.id); const who = signIn(g); C.markReauth(who.sid);
+async function parent(opts) {
+  const g = await grownup(opts); const fam = await F.familyOfOwner(g.id); const who = await signIn(g); await C.markReauth(who.sid);
   return { g, fam, who };
 }
 const checkout = (who, body) => call(who, '/api/billing/family/checkout', { method: 'POST', body });
 async function pay(url) { const r = await fetch(url, { redirect: 'manual' }); assert.equal(r.status, 302, await r.text()); return r.headers.get('location'); }
 /** A family that paid for a plan through the fake Checkout (no child needed). -> { …parent(), subId } */
 async function paying(plan = 'family', interval = 'month') {
-  const p = parent();
+  const p = await parent();
   const r = await checkout(p.who, { plan, interval });
   assert.equal(r.status, 200, r.text);
   await pay(r.json.redirect);
-  const op = B.ownerPlan('family', p.fam.id);
+  const op = await B.ownerPlan('family', p.fam.id);
   assert.equal(op.entitled, true); assert.equal(op.plan, plan);
   return { ...p, subId: op.subscription.stripe_subscription_id };
 }
-function build(user) {
-  return tx(() => {
-    const c = usage.takeTurn(user, today());
+async function build(user) {
+  return await txa(async () => {
+    const c = await usage.takeTurn(user, today());
     if (!c) return false;
-    turns.create({ gameId: uid(10), userId: user.id, status: 'done', chargedDay: today(), chargedTo: c.source, weight: c.weight });
+    await turns.create({ gameId: uid(10), userId: user.id, status: 'done', chargedDay: today(), chargedTo: c.source, weight: c.weight });
     return c;
   });
 }
-const audits = (action, target) => q.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
+const audits = async (action, target) => await qa.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
 const main = html => html.slice(html.indexOf('<main'), html.indexOf('</main>'));
 const decode = s => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-const boss = auth.createUser({ username: `PBoss${uid(4)}`, password: 'boss-password-12', role: 'admin' });
-function school() {
-  const s = SC.createSchool(boss, { name: `Plans School ${++n} ${uid(4)}` }).school;
-  const admin = SC.createSchoolAccount(boss, s.id, { rosterName: 'Ms Admin', role: 'admin' }).user;
-  const teacher = SC.createSchoolAccount(boss, s.id, { rosterName: 'Mr Teach', role: 'teacher' }).user;
-  const student = SC.createSchoolAccount(admin, s.id, { rosterName: 'Stu' }).user;
-  return { s: SC.getSchool(s.id), admin: auth.getUser(admin.id), teacher: auth.getUser(teacher.id), student: auth.getUser(student.id) };
+const boss = await auth.createUser({ username: `PBoss${uid(4)}`, password: 'boss-password-12', role: 'admin' });
+async function school() {
+  const s = (await SC.createSchool(boss, { name: `Plans School ${++n} ${uid(4)}` })).school;
+  const admin = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Ms Admin', role: 'admin' })).user;
+  const teacher = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Mr Teach', role: 'teacher' })).user;
+  const student = (await SC.createSchoolAccount(admin, s.id, { rosterName: 'Stu' })).user;
+  return { s: await SC.getSchool(s.id), admin: await auth.getUser(admin.id), teacher: await auth.getUser(teacher.id), student: await auth.getUser(student.id) };
 }
 
 // ---------------------------------------------------------------- the page and the menu
 test('/plans and its links: the account menu for adults, the footer signed out, never a kid\'s or a student\'s; gone while paid-plan pages are off', async () => {
-  const k = kid(), g = grownup(), { teacher, student } = school();
+  const k = await kid(), g = await grownup(), { teacher, student } = await school();
   const acct = s => (/<details class="acctpick" data-acctpick>[\s\S]*?<\/details>/.exec(s) || [''])[0];
   const foot = s => (/<footer class="foot">[\s\S]*?<\/footer>/.exec(s) || [''])[0];
   const bars = s => (/<header class="topbar">[\s\S]*?<\/header>/.exec(s) || [''])[0].replace(acct(s), '') + (/<nav class="tabbar"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
-  for (const [who, where] of [[null, 'foot'], [signIn(auth.createGuest()), 'foot'], [signIn(g), 'menu'], [signIn(teacher), 'menu'], [signIn(k), null], [signIn(student), null]]) {
+  for (const [who, where] of [[null, 'foot'], [await signIn(await auth.createGuest()), 'foot'], [await signIn(g), 'menu'], [await signIn(teacher), 'menu'], [await signIn(k), null], [await signIn(student), null]]) {
     // Learn (Play and Learn are one page): every role may open it.
     const home = (await call(who, '/learn')).text;
     assert.doesNotMatch(bars(home), /href="\/plans"/, 'never in the top bar or the phone tab bar');
@@ -124,7 +126,7 @@ test('/plans and its links: the account menu for adults, the footer signed out, 
   for (const off of [{ billingPublic: false }, { stripeApiKey: '' }]) {
     Object.assign(config, off);
     for (const p of ['/plans', '/plans/schools']) assert.equal((await call(null, p)).status, 404, `${JSON.stringify(off)} ${p}`);
-    assert.doesNotMatch((await call(signIn(k), '/')).text, /href="\/plans"/);
+    assert.doesNotMatch((await call(await signIn(k), '/')).text, /href="\/plans"/);
     Object.assign(config, defaults);
   }
   // The preview cookie opens it before BILLING_PUBLIC, like the other paid-plan pages.
@@ -132,7 +134,7 @@ test('/plans and its links: the account menu for adults, the footer signed out, 
   assert.equal((await call({ cookie: `${F.PREVIEW_COOKIE}=${'x'.repeat(30)}` }, '/plans')).status, 200);
   // A grown-up account may open it (the fence).
   assert.ok(grownupMay('GET', '/plans') && grownupMay('GET', '/plans/schools'));
-  assert.equal(viewerOf(null), 'out'); assert.equal(viewerOf(g), 'grownup'); assert.equal(viewerOf(teacher), 'staff'); assert.equal(viewerOf(k), 'kid'); assert.equal(viewerOf(student), 'kid');
+  assert.equal(await viewerOf(null), 'out'); assert.equal(await viewerOf(g), 'grownup'); assert.equal(await viewerOf(teacher), 'staff'); assert.equal(await viewerOf(k), 'kid'); assert.equal(await viewerOf(student), 'kid');
 });
 
 test('five cards like a pricing page: Free, Basic, Family (recommended), Teacher, School, with prices from Stripe and a monthly / yearly switch', async () => {
@@ -213,8 +215,8 @@ test('prices follow Stripe\'s Price objects (by lookup key, cached), never a num
 });
 
 test('a kid sees the plans but can\'t buy: a calm "a grown-up buys plans" panel, no sign-up links, no countdown', async () => {
-  const k = kid();
-  const who = signIn(k);
+  const k = await kid();
+  const who = await signIn(k);
   let m = main(decode((await call(who, '/plans')).text));
   assert.doesNotMatch(m, /href="\/(grown-ups|family)/);
   assert.match(m, /href="\/plans\?interval=month&ask=basic#ask">How to get it</);
@@ -230,17 +232,17 @@ test('a kid sees the plans but can\'t buy: a calm "a grown-up buys plans" panel,
   assert.doesNotMatch(m, /plan-badge|Recommended|plan-card recommended/);
   // A kid whose family pays: their plan is marked, and the buttons still don't sell.
   const f = await paying('basic');
-  const c = kid(); link(f.fam, c);
-  m = main(decode((await call(signIn(c), '/plans')).text));
+  const c = await kid(); await link(f.fam, c);
+  m = main(decode((await call(await signIn(c), '/plans')).text));
   assert.match(m, /id="plan-basic"[\s\S]*<span class="plan-yours">Your plan<\/span>[\s\S]*id="plan-family"/);
   assert.doesNotMatch(m, /id="plan-free"[\s\S]*plan-yours[\s\S]*id="plan-basic"/);
   // A school student (a class context): no plan marked at all.
-  const { student, teacher } = school();
-  m = main(decode((await call(signIn(student), '/plans?ask=basic')).text));
+  const { student, teacher } = await school();
+  m = main(decode((await call(await signIn(student), '/plans?ask=basic')).text));
   assert.doesNotMatch(m, /plan-yours/);
   assert.match(m, /A grown-up buys plans/);
   // A teacher: Basic and Family are for families; the School card.
-  m = main(decode((await call(signIn(teacher), '/plans?ask=basic')).text));
+  m = main(decode((await call(await signIn(teacher), '/plans?ask=basic')).text));
   assert.match(m, /Basic and Family are for families/);
   assert.doesNotMatch(m, /plan-badge|Recommended/);
   assert.match(m, /href="#plan-teacher">See the Teacher plan</);
@@ -249,11 +251,11 @@ test('a kid sees the plans but can\'t buy: a calm "a grown-up buys plans" panel,
 });
 
 test('School: a school admin goes to their Billing tab; everyone else to the "for schools" page with the contact email', async () => {
-  const { s, admin, teacher } = school();
-  const m = main(decode((await call(signIn(admin), '/plans')).text));
+  const { s, admin, teacher } = await school();
+  const m = main(decode((await call(await signIn(admin), '/plans')).text));
   assert.match(m, new RegExp(`href="/school/${s.slug}\\?tab=billing">Get a school plan<`));
-  assert.match(main(decode((await call(signIn(boss), '/plans')).text)), /href="\/admin\/billing">Get a school plan</);
-  const page = decode((await call(signIn(teacher), '/plans/schools')).text);
+  assert.match(main(decode((await call(await signIn(boss), '/plans')).text)), /href="\/admin\/billing">Get a school plan</);
+  const page = decode((await call(await signIn(teacher), '/plans/schools')).text);
   assert.match(page, /Oomba Academy for schools/);
   assert.match(page, /\$119\.00 per teacher per year, with no per-student charge/);
   assert.match(page, /href="\/trial\?seats=1">Start free trial</);
@@ -261,7 +263,7 @@ test('School: a school admin goes to their Billing tab; everyone else to the "fo
   assert.match(page, /<a href="mailto:help@example\.com" dir="ltr">help@example\.com<\/a>/, 'Questions? still names the address');
   assert.match(page, /href="\/teachers#start"/, 'setting up is the form on the teacher page');
   assert.doesNotMatch(page, /tab=billing/, 'a teacher gets no Billing tab link');
-  assert.match(decode((await call(signIn(admin), '/plans/schools')).text), new RegExp(`href="/school/${s.slug}\\?tab=billing">Go to your school's Billing tab<`));
+  assert.match(decode((await call(await signIn(admin), '/plans/schools')).text), new RegExp(`href="/school/${s.slug}\\?tab=billing">Go to your school's Billing tab<`));
 });
 
 // ---------------------------------------------------------------- pay first, link kids after
@@ -281,9 +283,9 @@ test('signed out → pick a plan → grown-up sign-up keeps it → /family asks 
   const r = await call(null, '/api/grown-ups/signup', { method: 'POST', body: { username: name, password: PW, confirm: PW, adult: '1', plan: 'family', interval: 'year' } });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.redirect, '/family?plan=family&interval=year');
-  const g = auth.getUserByName(name);
-  q.run('UPDATE users SET billing_tester=1 WHERE id=?', g.id);
-  const who = signIn(auth.getUser(g.id));
+  const g = await auth.getUserByName(name);
+  await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', g.id);
+  const who = await signIn(await auth.getUser(g.id));
   // The picked plan first on /family: the yearly button first and primary, the password field, no child needed.
   const page = decode((await call(who, '/family?plan=family&interval=year')).text);
   assert.ok(page.indexOf('id="plan"') < page.indexOf('id="kids-h"'), 'the plan to pay for comes first');
@@ -299,9 +301,9 @@ test('signed out → pick a plan → grown-up sign-up keeps it → /family asks 
   assert.equal(ok.status, 200, ok.text);
   const back = await pay(ok.json.redirect);
   assert.match(back, /\/family\?checkout=cs_test_/);
-  const fam = F.familyOfOwner(g.id);
-  assert.equal(B.ownerPlan('family', fam.id).plan, 'family');
-  assert.equal(JSON.parse(audits('billing.checkout.start', `family:${fam.id}`)[0].details).plan, 'family');
+  const fam = await F.familyOfOwner(g.id);
+  assert.equal((await B.ownerPlan('family', fam.id)).plan, 'family');
+  assert.equal(JSON.parse((await audits('billing.checkout.start', `family:${fam.id}`))[0].details).plan, 'family');
   // Back on /family with the plan on: on to "Add your kids", which says thank you and has the code form.
   const ret = await call(who, new URL(back).pathname + new URL(back).search);
   assert.equal(ret.status, 302); assert.equal(ret.location, '/family/add?from=checkout');
@@ -321,14 +323,14 @@ test('signed out → pick a plan → grown-up sign-up keeps it → /family asks 
   assert.match(done, /data-api="\/api\/billing\/portal"/);
   assert.match(done, /href="\/plans">Change plan</);
   // The waiting page goes on to "Add your kids".
-  const s2 = parent();
+  const s2 = await parent();
   const open = await checkout(s2.who, { plan: 'basic', interval: 'month' });
   const sid = open.json.redirect.split('/pay/')[1];
   assert.match((await call(s2.who, `/family?checkout=${sid}`)).text, /data-back="\/family\/add\?from=checkout"/);
 });
 
 test('a grown-up on /plans: their plan is marked; paying goes through /family; switching goes through Manage billing', async () => {
-  const p = parent();
+  const p = await parent();
   let m = main(decode((await call(p.who, '/plans?interval=year')).text));
   assert.match(m, /id="plan-free"[\s\S]*plan-yours[\s\S]*id="plan-basic"/);
   assert.match(m, /href="\/family\?plan=basic&interval=year#checkout">Choose Basic</);
@@ -348,17 +350,17 @@ test('a grown-up on /plans: their plan is marked; paying goes through /family; s
 // ---------------------------------------------------------------- the Basic plan
 test('Basic: one child, BASIC_EXTRA_MESSAGES a month, its own AI backstop; a second child can\'t be linked', async () => {
   const f = await paying('basic');
-  assert.equal(F.maxChildrenFor(f.fam.id), 1);
-  const a = kid(); link(f.fam, a);
+  assert.equal(await F.maxChildrenFor(f.fam.id), 1);
+  const a = await kid(); await link(f.fam, a);
   // Free daily messages first (3), then the Basic plan's 2 extras.
-  for (let i = 0; i < 3; i++) assert.equal(build(a).source, 'free');
-  assert.equal(build(a).source, `family:${f.fam.id}`);
-  assert.equal(build(a).source, `family:${f.fam.id}`);
-  assert.equal(build(a), false, 'the month\'s 2 extras are used');
-  assert.equal(usage.allowanceFor(a).extraLeft, 0);
+  for (let i = 0; i < 3; i++) assert.equal((await build(a)).source, 'free');
+  assert.equal((await build(a)).source, `family:${f.fam.id}`);
+  assert.equal((await build(a)).source, `family:${f.fam.id}`);
+  assert.equal(await build(a), false, 'the month\'s 2 extras are used');
+  assert.equal((await usage.allowanceFor(a)).extraLeft, 0);
   // Linking a second child is refused while the plan is Basic.
-  const b = kid();
-  const code = F.createCode(b).code;
+  const b = await kid();
+  const code = (await F.createCode(b)).code;
   const r = await call(f.who, '/api/family/link', { method: 'POST', body: { code } });
   assert.equal(r.status, 409); assert.match(r.json.error, /Basic plan covers 1 child/);
   const page = decode((await call(f.who, '/family')).text);
@@ -369,85 +371,85 @@ test('Basic: one child, BASIC_EXTRA_MESSAGES a month, its own AI backstop; a sec
   assert.doesNotMatch(page, /href="\/family\/link">➕/);
   assert.match(page, /Extra messages come from your Basic plan\./);
   // The AI backstop is BASIC_MONTHLY_AI_USD.
-  const g2 = await paying('basic'); const c = kid(); link(g2.fam, c);
-  for (let i = 0; i < 3; i++) build(c);
-  assert.equal(build(c).source, `family:${g2.fam.id}`);
-  q.run('UPDATE builder_turns SET usd=2.6 WHERE user_id=? AND charged_to=?', c.id, `family:${g2.fam.id}`);
-  assert.equal(usage.allowanceFor(c).extraLeft, 0, 'past $2.50 this month: no more extras');
+  const g2 = await paying('basic'); const c = await kid(); await link(g2.fam, c);
+  for (let i = 0; i < 3; i++) await build(c);
+  assert.equal((await build(c)).source, `family:${g2.fam.id}`);
+  await qa.run('UPDATE builder_turns SET usd=2.6 WHERE user_id=? AND charged_to=?', c.id, `family:${g2.fam.id}`);
+  assert.equal((await usage.allowanceFor(c)).extraLeft, 0, 'past $2.50 this month: no more extras');
   config.basicMonthlyAiUsd = 5;
-  assert.equal(usage.allowanceFor(c).extraLeft, 1);
+  assert.equal((await usage.allowanceFor(c)).extraLeft, 1);
 });
 
 test('the paid AI pool counts each family with its own plan\'s backstop', async () => {
-  const before = B.paidFamiliesUsd();
-  const nBefore = B.paidFamiliesThisMonth();
+  const before = await B.paidFamiliesUsd();
+  const nBefore = await B.paidFamiliesThisMonth();
   await paying('basic'); await paying('family');
-  assert.equal(B.paidFamiliesThisMonth(), nBefore + 2);
-  assert.equal(B.paidFamiliesUsd(), before + 2.5 + 4);
-  assert.ok(aiBudget.paidMonthly() >= 6.5);
+  assert.equal(await B.paidFamiliesThisMonth(), nBefore + 2);
+  assert.equal(await B.paidFamiliesUsd(), before + 2.5 + 4);
+  assert.ok((await aiBudget.paidMonthly()) >= 6.5);
   assert.deepEqual(B.planLimits('basic'), { plan: 'basic', extra: 2, maxChildren: 1, aiUsd: 2.5 });
   assert.deepEqual(B.planLimits('family'), { plan: 'family', extra: 5, maxChildren: 4, aiUsd: 4 });
 });
 
 test('Family → Basic in the Portal (same subscription, new price): the plan changes, links stay, only the first child keeps extras, and /family says so', async () => {
   const f = await paying('family');
-  const first = kid(), second = kid();
-  link(f.fam, first, Date.now() - 60e3); link(f.fam, second, Date.now());
-  assert.equal(usage.familyOf(first.id), f.fam.id); assert.equal(usage.familyOf(second.id), f.fam.id);
+  const first = await kid(), second = await kid();
+  await link(f.fam, first, Date.now() - 60e3); await link(f.fam, second, Date.now());
+  assert.equal(await usage.familyOf(first.id), f.fam.id); assert.equal(await usage.familyOf(second.id), f.fam.id);
   // The Portal switch: customer.subscription.updated with the Basic price.
   fake.switchPrice(f.subId, 'oomba_basic_monthly');
   const r = await fake.emit('customer.subscription.updated', f.subId);
   assert.equal(r.status, 200);
-  const row = q.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', f.subId);
+  const row = await qa.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', f.subId);
   assert.equal(row.plan, 'basic'); assert.equal(row.price_lookup_key, 'oomba_basic_monthly');
-  assert.equal(B.ownerPlan('family', f.fam.id).plan, 'basic');
-  assert.equal(B.ownerPlan('family', f.fam.id).entitled, true);
-  const a = audits('billing.plan.change', `family:${f.fam.id}`);
+  assert.equal((await B.ownerPlan('family', f.fam.id)).plan, 'basic');
+  assert.equal((await B.ownerPlan('family', f.fam.id)).entitled, true);
+  const a = await audits('billing.plan.change', `family:${f.fam.id}`);
   assert.equal(a.length, 1); assert.deepEqual({ from: JSON.parse(a[0].details).from, to: JSON.parse(a[0].details).to }, { from: 'family', to: 'basic' });
   // Both links stay; the extras are the first linked child's only.
-  assert.equal(F.childrenOf(f.fam.id).filter(k => k.status === 'linked').length, 2);
-  assert.equal(usage.familyOf(first.id), f.fam.id);
-  assert.equal(usage.familyOf(second.id), null);
-  for (let i = 0; i < 3; i++) build(second);
-  assert.equal(build(second), false, 'the second child has the free messages, like anyone');
-  assert.deepEqual(usage.coveredChildren(f.fam.id, 'basic'), [first.id]);
+  assert.equal((await F.childrenOf(f.fam.id)).filter(k => k.status === 'linked').length, 2);
+  assert.equal(await usage.familyOf(first.id), f.fam.id);
+  assert.equal(await usage.familyOf(second.id), null);
+  for (let i = 0; i < 3; i++) await build(second);
+  assert.equal(await build(second), false, 'the second child has the free messages, like anyone');
+  assert.deepEqual(await usage.coveredChildren(f.fam.id, 'basic'), [first.id]);
   const page = decode((await call(f.who, '/family')).text);
   assert.match(page, new RegExp(`Your Basic plan covers one child: <b><bdi>${first.display_name}</bdi></b>\\. Your other linked children build with the free daily messages`));
   assert.match(page, /Extra messages come from your Basic plan\.[\s\S]*Uses the free daily messages\./);
   // And back: Basic → Family covers both again, and more children can be linked.
   fake.switchPrice(f.subId, 'oomba_family_yearly');
   await fake.emit('customer.subscription.updated', f.subId);
-  assert.equal(B.ownerPlan('family', f.fam.id).plan, 'family');
-  assert.equal(usage.familyOf(second.id), f.fam.id);
-  assert.equal(F.maxChildrenFor(f.fam.id), 4);
+  assert.equal((await B.ownerPlan('family', f.fam.id)).plan, 'family');
+  assert.equal(await usage.familyOf(second.id), f.fam.id);
+  assert.equal(await F.maxChildrenFor(f.fam.id), 4);
   assert.doesNotMatch(decode((await call(f.who, '/family')).text), /id="basic-note"/);
-  assert.equal(audits('billing.plan.change', `family:${f.fam.id}`).length, 2);
+  assert.equal((await audits('billing.plan.change', `family:${f.fam.id}`)).length, 2);
 });
 
 test('one plan per family: a Basic and a Family plan both paid → the second is cancelled and refunded', async () => {
-  const p = parent();
+  const p = await parent();
   const a = await checkout(p.who, { plan: 'basic', interval: 'month' });
   const b = await checkout(p.who, { plan: 'family', interval: 'month' });   // expires the first session
   assert.equal(b.status, 200);
   await pay(b.json.redirect);
-  assert.equal(B.ownerPlan('family', p.fam.id).plan, 'family');
+  assert.equal((await B.ownerPlan('family', p.fam.id)).plan, 'family');
   // The first session, paid anyway at Stripe (e.g. in another tab before it expired).
   const sid = a.json.redirect.split('/pay/')[1];
   const s = fake.st.sessions.get(sid);
   const sub = fake.subscription({ customer: s.customer, lookupKey: 'oomba_basic_monthly', metadata: s.metadata });
   Object.assign(s, { status: 'complete', payment_status: 'paid', subscription: sub.id });
   await fake.emit('checkout.session.completed', sid);
-  const row = q.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', sub.id);
+  const row = await qa.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', sub.id);
   assert.equal(row.flag, 'duplicate');
   assert.equal(fake.st.subscriptions.get(sub.id).status, 'canceled');
-  assert.equal(B.ownerPlan('family', p.fam.id).plan, 'family');
+  assert.equal((await B.ownerPlan('family', p.fam.id)).plan, 'family');
 });
 
 // ---------------------------------------------------------------- review fixes (wording, dead ends)
 test('the Basic checkout names no other plan; more than one child already linked is said before paying', async () => {
   // No child: the "add them after paying" line; the terms name no plan; the daily cap is stated only below the plan's
   // own monthly extras (Basic: 2 a month, so a 4-a-day cap would read like a promise).
-  const p = parent();
+  const p = await parent();
   let page = decode((await call(p.who, '/family?plan=basic&interval=month')).text);
   assert.match(page, /Start your Basic plan/);
   assert.match(page, /You add your children after paying/);
@@ -457,10 +459,10 @@ test('the Basic checkout names no other plan; more than one child already linked
   assert.doesNotMatch(page, /id="basic-many"/);
   assert.match(decode((await call(p.who, '/family?plan=family&interval=month')).text), /One child can use up to 4 extra messages a day\./);
   // Three children linked first, then Basic: which child it covers, the others keep the free messages, Family one tap away.
-  const kids = [kid(), kid(), kid()];
-  kids.forEach((c, i) => link(p.fam, c, Date.now() - (3 - i) * 1000));
+  const kids = [await kid(), await kid(), await kid()];
+  await forEachAsync(kids, async (c, i) => await link(p.fam, c, Date.now() - (3 - i) * 1000));
   page = decode((await call(p.who, '/family?plan=basic&interval=year')).text);
-  const first = auth.getUser(kids[0].id).display_name;
+  const first = (await auth.getUser(kids[0].id)).display_name;
   assert.match(page, new RegExp(`<div class="notice warn" id="basic-many"><p style="margin-top:0">Basic covers one child: <b><bdi>${first}</bdi></b>\\. Your other children keep only the free daily messages\\.</p><p style="margin-bottom:0"><a href="/family\\?plan=family&interval=year#checkout">Cover all your children with the Family plan</a>`));
   assert.ok(page.indexOf('id="basic-many"') < page.indexOf('id="pw-checkout"'), 'before the password');
   assert.doesNotMatch(page, /no need to link them first/);
@@ -472,7 +474,7 @@ test('the Basic checkout names no other plan; more than one child already linked
 });
 
 test('back from Checkout: no "family plan" toast ("Add your kids" names the plan); the Children panel opens "Add your kids"', async () => {
-  const s2 = parent();
+  const s2 = await parent();
   const open = await checkout(s2.who, { plan: 'basic', interval: 'month' });
   const sid = open.json.redirect.split('/pay/')[1];
   const wait = (await call(s2.who, `/family?checkout=${sid}`)).text;
@@ -488,7 +490,7 @@ test('back from Checkout: no "family plan" toast ("Add your kids" names the plan
 
 test('/plans without the "Family" payment method configuration: Basic and Family are not on sale, even to a tester', async () => {
   config.stripePmcFamily = '';
-  const p = parent();
+  const p = await parent();
   const m = main(decode((await call(p.who, '/plans')).text));
   assert.match(m, /id="soon"[\s\S]*Basic and Family plans can't be bought yet\.[\s\S]*id="plan-free"/);
   assert.match(m, /id="plan-basic"[\s\S]*Price coming soon[\s\S]*Coming soon[\s\S]*id="plan-family"[\s\S]*Price coming soon[\s\S]*Coming soon[\s\S]*id="plan-school"/);
@@ -500,8 +502,8 @@ test('/plans without the "Family" payment method configuration: Basic and Family
 });
 
 test('a plan we gave (a grant, no Stripe customer): no "Switch to this plan" that ends at a missing Manage billing', async () => {
-  const p = parent();
-  q.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', p.fam.id, 'family', Date.now() + 86400e3, Date.now());
+  const p = await parent();
+  await qa.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', p.fam.id, 'family', Date.now() + 86400e3, Date.now());
   const m = main(decode((await call(p.who, '/plans')).text));
   assert.match(m, /id="plan-family"[\s\S]*plan-yours/);
   assert.doesNotMatch(m, /Switch to this plan/);
@@ -531,9 +533,9 @@ test('/grown-ups is now /parents#families (a 301), and the parent page names no 
 // ---------------------------------------------------------------- prices stay on /plans
 test('prices are on /plans only: kid pages (Studio, Me, games, Build, Home) carry none, only the menu\'s Plans link', async () => {
   const f = await paying('family');
-  const c = kid(); link(f.fam, c);
-  for (let i = 0; i < 20 && build(c); i++);   // at the limit
-  const who = signIn(c);
+  const c = await kid(); await link(f.fam, c);
+  for (let i = 0; i < 20 && (await build(c)); i++);   // at the limit
+  const who = await signIn(c);
   const studio = await call(who, '/study/mine');   // a kid's Build
   for (const p of ['/home', '/me', '/study', '/study/mine', '/me/settings', '/search', '/friends', '/safety']) {
     const r = await call(who, p);

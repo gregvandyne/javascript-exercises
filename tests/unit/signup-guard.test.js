@@ -52,10 +52,10 @@ test('a kid\'s sign-up: refused with no token, too fast, or the honeypot filled;
   assert.equal(r.status, 400, 'too fast');
   r = await post('/api/auth/signup', { ...body, sg: G.formToken(Date.now() - 5000), website: 'x' });
   assert.equal(r.status, 400, 'the honeypot');
-  assert.equal(auth.getUserByName('GuardKid1'), null, 'no account made');
+  assert.equal(await auth.getUserByName('GuardKid1'), null, 'no account made');
   r = await post('/api/auth/signup', { ...body, sg: G.formToken(Date.now() - 5000) });
   assert.equal(r.status, 200, await r.text());
-  assert.ok(auth.getUserByName('GuardKid1'));
+  assert.ok(await auth.getUserByName('GuardKid1'));
 });
 
 test('the grown-up, teacher, host and old trial sign-ups refuse a request with no token', async () => {

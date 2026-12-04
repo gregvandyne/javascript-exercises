@@ -15,16 +15,16 @@ let server, base;
 test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => resetLimits());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const get = async (path, u) => { const r = await fetch(base + path, { redirect: 'manual', headers: u ? { cookie: cookieFor(u.id) } : {} }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const get = async (path, u) => { const r = await fetch(base + path, { redirect: 'manual', headers: u ? { cookie: await cookieFor(u.id) } : {} }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
 const nav = text => (text.match(/<nav class="setnav"[\s\S]*?<\/nav>/) || [''])[0];
 const hrefs = text => [...nav(text).matchAll(/href="#([^"]+)"/g)].map(m => m[1]);
 
-const boss = auth.createUser({ username: 'SetBoss', password: 'boss-password-12', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Settings School' }).school;
-const teacher = auth.createUser({ username: 'SetTeach', password: 'teach-password-12' });
-S.addMember(boss, school.id, teacher.id, 'teacher', { rosterName: 'Ms Set' });
-const kid = auth.createUser({ username: 'SetKid', password: 'rainbow-77' });
+const boss = await auth.createUser({ username: 'SetBoss', password: 'boss-password-12', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Settings School' })).school;
+const teacher = await auth.createUser({ username: 'SetTeach', password: 'teach-password-12' });
+await S.addMember(boss, school.id, teacher.id, 'teacher', { rosterName: 'Ms Set' });
+const kid = await auth.createUser({ username: 'SetKid', password: 'rainbow-77' });
 
 test('the Me page has a Settings tile and no settings forms; name, look, chat, the weekly summary and Google stay', async () => {
   for (const u of [teacher, kid]) {
@@ -56,13 +56,13 @@ test('/me/settings: the sections in order with their nav; a kid has no plan sect
   const t = await get('/me/settings', teacher);
   assert.deepEqual(hrefs(t.text), ['language-sec', 'appearance-sec', 'brand-sec', 'password-sec', 'signout-sec']);
   // A guest: no password section.
-  const g = auth.createGuest();
+  const g = await auth.createGuest();
   assert.deepEqual(hrefs((await get('/me/settings', g)).text), ['language-sec', 'appearance-sec', 'signout-sec']);
   const out = await get('/me/settings'); assert.equal(out.status, 302); assert.match(out.location, /^\/login/);
 });
 
 test('grown-ups go to their own settings page; old links lead to /me/settings', async () => {
-  const g = auth.createUser({ username: 'SetGrown', password: 'a-long-password-1', accountType: 'grownup' });
+  const g = await auth.createUser({ username: 'SetGrown', password: 'a-long-password-1', accountType: 'grownup' });
   const r = await get('/me/settings', g); assert.equal(r.status, 302); assert.equal(r.location, '/family/account');
   // The footer's language link and the short-password notice point here.
   assert.match((await get('/learn', kid)).text, /href="\/me\/settings#language"/);

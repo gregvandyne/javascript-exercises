@@ -31,39 +31,39 @@ function atDesks(classId) {
   if (!m.size) seen.delete(classId);
   return out;
 }
-const iconOf = s => (s.mode === 'game' ? (games.getGame(s.gameId) || {}).icon || '🎮' : ICONS[s.mode] || '📡');
+const iconOf = async s => (s.mode === 'game' ? ((await games.getGame(s.gameId)) || {}).icon || '🎮' : ICONS[s.mode] || '📡');
 
 /** What the board shows: the title, players connected, the class's students in it, how many of the class are in
  *  Homeroom (here: on their desks or in the game), those on their desks who have not joined (waiting), and whether
  *  this teacher hosts it. */
-export function boardView(c, u) {
+export async function boardView(c, u) {
   const s = gameOf(c); if (!s) return null;
-  const kids = new Set(H.studentsOf(c.id).map(x => x.id));
+  const kids = new Set((await H.studentsOf(c.id)).map(x => x.id));
   const seats = [...s.seats.values()];
   const role = u ? LS.roleOf(s, u.id) : null;
   const inIds = seats.filter(x => x.conn && x.userId && kids.has(x.userId)).map(x => x.userId);
   const isIn = new Set(inIds), waiting = atDesks(c.id).filter(id => kids.has(id) && !isIn.has(id));
-  return { sid: s.id, title: s.title, icon: iconOf(s), phase: s.phase, players: seats.filter(x => x.conn).length,
+  return { sid: s.id, title: s.title, icon: await iconOf(s), phase: s.phase, players: seats.filter(x => x.conn).length,
     in: inIds, here: inIds.length + waiting.length, waiting, host: role === 'host', ctl: !!role, shared: !!s.shared };
 }
 /** The projector: the game's title, and its host screen's address only for its host or a co-host (their own sign-in). */
-export function projectorView(c, u) {
+export async function projectorView(c, u) {
   const s = gameOf(c); if (!s) return null;
   const role = u ? LS.roleOf(s, u.id) : null;
-  return { sid: s.id, title: s.title, icon: iconOf(s), shared: !!s.shared, ...(role ? { host: `/live/host/${s.id}` } : {}) };
+  return { sid: s.id, title: s.title, icon: await iconOf(s), shared: !!s.shared, ...(role ? { host: `/live/host/${s.id}` } : {}) };
 }
 /** A desk: the game to join (title, icon, and whether it is still in its lobby; the seat comes from join). Nothing
  *  opens by itself: the desk shows a banner with Join while the game runs. */
-export function deskView(c, u) {
+export async function deskView(c, u) {
   const s = gameOf(c); if (!s || !u) return null;
   if (s.banned.has(u.id)) return null;
   sawDesk(c.id, u.id);
-  return { sid: s.id, title: s.title, icon: iconOf(s), lobby: s.phase === 'lobby', seated: s.byUser.has(u.id) };
+  return { sid: s.id, title: s.title, icon: await iconOf(s), lobby: s.phase === 'lobby', seated: s.byUser.has(u.id) };
 }
 /** A student of the class joins the class's live game as themselves (no code): -> { ok, sid, tok, play } | { ok: false, code } */
-export function join(c, u, lang = 'en') {
+export async function join(c, u, lang = 'en') {
   const s = gameOf(c); if (!s) return { ok: false, code: 'noLiveGame' };
-  const r = LS.join(s, u, { lang });
+  const r = await LS.join(s, u, { lang });
   if (!r.ok) return { ok: false, code: r.code === 'full' ? 'liveFull' : r.code === 'locked' ? 'liveLocked' : 'noLiveGame' };
   return { ok: true, sid: s.id, tok: r.token, play: `/live/play/${s.id}` };
 }
@@ -78,9 +78,9 @@ export function share(c, u) {
   return { ok: true, sid: s.id, code: s.code };
 }
 /** Its host ends it from the board's pill (the same end as the host page's End). */
-export function end(c, u) {
+export async function end(c, u) {
   const s = gameOf(c);
   if (!s || !u || LS.roleOf(s, u.id) !== 'host') return { ok: false, code: 'notFound' };
-  LS.endSession(s.id, 'ended');
+  await LS.endSession(s.id, 'ended');
   return { ok: true, sid: s.id };
 }

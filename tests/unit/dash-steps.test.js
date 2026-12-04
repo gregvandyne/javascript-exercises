@@ -27,19 +27,19 @@ test('Steps: every shown step keeps its words; Back a step and Clear the steps t
   const D = await import('../../server/services/dash.js');
   const { createApp } = await import('../../server/app.js');
   const { tFor } = await import('../../server/i18n/index.js');
-  const boss = createUser({ username: 'StepBoss', password: 'secret123', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Steps School' }).school;
-  const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' }).user.id);
-  const C = S.createClass(T, school.id, { name: 'Class 5A' }).class;
-  D.ensureLayouts(T, C, tFor('en'));
-  const first = D.layoutsOf(C.id, T.id)[0];
+  const boss = await createUser({ username: 'StepBoss', password: 'secret123', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Steps School' })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' })).user.id);
+  const C = (await S.createClass(T, school.id, { name: 'Class 5A' })).class;
+  await D.ensureLayouts(T, C, tFor('en'));
+  const first = (await D.layoutsOf(C.id, T.id))[0];
   // Small on purpose: little room for the picture turns on the panel's tight mode.
-  D.updateLayout(T, C, first.id, { name: 'Steps', widgets: [{ id: 'wfrac', type: 'fractions', x: 0, y: 0, w: 6, h: 5,
+  await D.updateLayout(T, C, first.id, { name: 'Steps', widgets: [{ id: 'wfrac', type: 'fractions', x: 0, y: 0, w: 6, h: 5,
     s: { state: { tab: 'ops', mode: 'add', a: { n: 3, d: 2 }, b: { n: 4, d: 2 } } } }] });
-  D.useLayout(T, C, first.id);
+  await D.useLayout(T, C, first.id);
   const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  let cookie = ''; startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, T.id);
+  let cookie = ''; await startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, T.id);
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   env = { browser, server };
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
@@ -51,7 +51,7 @@ test('Steps: every shown step keeps its words; Back a step and Clear the steps t
   await page.waitForSelector('[data-id="wfrac"]');
   const w = '[data-id="wfrac"]';
   const steps = () => page.locator(`${w} .dt-stepsl li`).evaluateAll(ls => ls.map(l => l.textContent.replace(/^\d+/, '').trim()));
-  const saved = async want => { for (let i = 0; i < 40; i++) { const s = D.getLayout(first.id).widgets[0].s.state; if ((s.step ?? 0) === want) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
+  const saved = async want => { for (let i = 0; i < 40; i++) { const s = (await D.getLayout(first.id)).widgets[0].s.state; if ((s.step ?? 0) === want) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
 
   await page.locator(`${w} [data-k="steps"]`).click();   // the Steps panel starts closed
   await page.locator(`${w} [data-k="step"]`).click();

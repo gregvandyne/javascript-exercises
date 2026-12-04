@@ -118,11 +118,11 @@ test('report: a score that never changes is a soft finding (it may be a calm gam
   assert.ok(weird.forModel.length <= 3801);
 });
 
-test('rounds: trusted makers (admin, school staff) get 3 fix rounds, everyone else 1', () => {
-  const kid = auth.createUser({ username: 'AtKid', password: 'secret1' });
-  const admin = auth.createUser({ username: 'AtAdmin', password: 'secret1', role: 'admin' });
-  assert.equal(trustedMaker(kid), false); assert.equal(fixRounds(kid), 1);
-  assert.equal(trustedMaker(admin), true); assert.equal(fixRounds(admin), 3);
+test('rounds: trusted makers (admin, school staff) get 3 fix rounds, everyone else 1', async () => {
+  const kid = await auth.createUser({ username: 'AtKid', password: 'secret1' });
+  const admin = await auth.createUser({ username: 'AtAdmin', password: 'secret1', role: 'admin' });
+  assert.equal(await trustedMaker(kid), false); assert.equal(await fixRounds(kid), 1);
+  assert.equal(await trustedMaker(admin), true); assert.equal(await fixRounds(admin), 3);
 });
 
 // ---- the fix loop ---------------------------------------------------------------------------------------------------
@@ -134,7 +134,7 @@ const soft = () => { const flat = { hook: true, state: { scene: 'play', hero: { 
 
 /** Run one build with these browser results in turn (the last repeats). -> { events, calls (streamed requests), runs } */
 async function build(user, text, results) {
-  const g = games.createGame(user.id, {});
+  const g = await games.createGame(user.id, {});
   let runs = 0;
   hooks.raw = async () => { const r = results[Math.min(runs, results.length - 1)]; runs++; return typeof r === 'function' ? r() : r; };
   const before = requests.length, events = [];
@@ -149,7 +149,7 @@ const textOf = events => events.filter(e => e[0] === 'text').map(e => e[1].text)
 const stepsOf = (events, key) => events.filter(e => e[0] === 'step' && e[1].key === key).map(e => e[1]);
 
 test('loop: a problem goes back to the AI once, the fixed version is played again, and a clean playtest ends the build', async () => {
-  const kid = auth.createUser({ username: 'AtLoop1', password: 'secret1' });
+  const kid = await auth.createUser({ username: 'AtLoop1', password: 'secret1' });
   script.push([write], [{ type: 'text', text: 'Your game is ready!' }], [edit('speed = 1', 'speed = 2')], [{ type: 'text', text: 'I fixed the error.' }]);
   const { events, calls, runs } = await build(kid, 'a hopping game', [bad(), good()]);
   assert.equal(runs, 2, 'played after the build and after the fix');
@@ -164,7 +164,7 @@ test('loop: a problem goes back to the AI once, the fixed version is played agai
 });
 
 test('loop: a kid gets one fix round; a problem still there afterwards is said honestly at the end', async () => {
-  const kid = auth.createUser({ username: 'AtLoop2', password: 'secret1' });
+  const kid = await auth.createUser({ username: 'AtLoop2', password: 'secret1' });
   script.push([write], [{ type: 'text', text: 'Ready!' }], [edit('speed = 1', 'speed = 2')], [{ type: 'text', text: 'Fixed.' }]);
   const { events, calls, runs } = await build(kid, 'a hopping game', [bad()]);
   assert.equal(runs, 2); assert.equal(calls.length, 4);
@@ -173,7 +173,7 @@ test('loop: a kid gets one fix round; a problem still there afterwards is said h
 });
 
 test('loop: a trusted maker gets up to 3 fix rounds', async () => {
-  const admin = auth.createUser({ username: 'AtLoopAdmin', password: 'secret1', role: 'admin' });
+  const admin = await auth.createUser({ username: 'AtLoopAdmin', password: 'secret1', role: 'admin' });
   script.push([write], [{ type: 'text', text: 'Ready!' }],
     [edit('speed = 1', 'speed = 2')], [{ type: 'text', text: 'Fixed 1.' }],
     [edit('speed = 2', 'speed = 3')], [{ type: 'text', text: 'Fixed 2.' }],
@@ -183,7 +183,7 @@ test('loop: a trusted maker gets up to 3 fix rounds', async () => {
 });
 
 test('loop: a soft finding (the score check) gets one look, and is never sent again', async () => {
-  const admin = auth.createUser({ username: 'AtLoopSoft', password: 'secret1', role: 'admin' });
+  const admin = await auth.createUser({ username: 'AtLoopSoft', password: 'secret1', role: 'admin' });
   script.push([write], [{ type: 'text', text: 'Ready!' }], [edit('speed = 1', 'speed = 2')], [{ type: 'text', text: 'Points now count.' }]);
   const { events, calls, runs } = await build(admin, 'a hopping game', [soft()]);
   assert.equal(runs, 2); assert.equal(calls.filter(reportSent).length, 1); assert.equal(calls.length, 4);
@@ -195,7 +195,7 @@ test('loop: a soft finding (the score check) gets one look, and is never sent ag
 });
 
 test('loop: no playtest without a new version; none when the time is nearly up; no fix round once the AI budget is spent', async () => {
-  const kid = auth.createUser({ username: 'AtLoop3', password: 'secret1' });
+  const kid = await auth.createUser({ username: 'AtLoop3', password: 'secret1' });
   script.push([{ type: 'text', text: 'Hi! What should we make?' }]);
   assert.equal((await build(kid, 'hello', [bad()])).runs, 0, 'a chat answer is not played');
 
@@ -207,17 +207,17 @@ test('loop: no playtest without a new version; none when the time is nearly up; 
   } finally { config.builderTurnMaxMs = cap; }
 
   // The budget runs out while the game is being played: the report is kept (said honestly), no fix round is paid for.
-  const spend = () => { aiBudget.recordUsage('unknown-model', { output_tokens: 50_000_000 }); return bad(); };
+  const spend = async () => { await aiBudget.recordUsage('unknown-model', { output_tokens: 50_000_000 }); return bad(); };
   script.push([write], [{ type: 'text', text: 'Ready!' }]);
-  const r = await build(kid, 'a hopping game', [spend]);
+  const r = await build(kid, 'a hopping game', [spend]); // db-async: awaited (hooks.raw returns what it gives)
   assert.equal(r.runs, 1); assert.equal(r.calls.length, 2, 'no fix round');
   assert.match(textOf(r.events), /Heads up/);
 });
 
 test('loop: a build that ends with a question (ask_user) is still played, and the fix round sees the tool results first', async () => {
   // a new day of budget: the test before spent it
-  const { q } = await import('../../server/db.js'); q.run('DELETE FROM ai_spend'); q.run('DELETE FROM ai_spend_pool');
-  const kid = auth.createUser({ username: 'AtLoop4', password: 'secret1' });
+  const { qa } = await import('../../server/db.js'); await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool');
+  const kid = await auth.createUser({ username: 'AtLoop4', password: 'secret1' });
   script.push([write, { type: 'tool_use', name: 'ask_user', input: { question: 'What next?', options: ['Harder', 'Faster', 'Bigger'] } }],
     [edit('speed = 1', 'speed = 2')], [{ type: 'text', text: 'Fixed the error.' }]);
   const { calls, runs, events } = await build(kid, 'a hopping game', [bad(), good()]);

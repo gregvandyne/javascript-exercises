@@ -12,7 +12,7 @@ import path from 'node:path';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -25,16 +25,16 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.PICTURE_BOOK_SHOTS || '';
 
-const boss = createUser({ username: 'PicBookBrowserBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Oomba Academy Demo School' }).school;
+const boss = await createUser({ username: 'PicBookBrowserBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Oomba Academy Demo School' })).school;
 let k = 0;
-function teacher(name) {
-  const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
+async function teacher(name) {
+  const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' })).user.id);
   config.manipulativesUsers = [...config.manipulativesUsers, u.username.toLowerCase()];
-  S.createClass(boss, oak.id, { name: `2B ${++k}`, grade: '2', teacherId: u.id });
+  await S.createClass(boss, oak.id, { name: `2B ${++k}`, grade: '2', teacherId: u.id });
   return u;
 }
-const cookieOf = id => { let c = ''; startSession({ append: (kk, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (kk, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 const old = { on: config.storyBuilder, books: config.storyPictureBooks };
@@ -47,13 +47,13 @@ test.before(async () => {
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 });
 test.after(async () => { config.storyBuilder = old.on; config.storyPictureBooks = old.books; if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
-test.beforeEach(() => { RL._reset(); q.run('DELETE FROM made_book_ai_days'); });
+test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); });
 
 const LAPTOP = { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 };
 const PHONE = () => ({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 async function open(who, p, ctxOpts) {
   const ctx = await browser.newContext({ ...ctxOpts, colorScheme: 'light' });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: 'light', url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: 'light', url: BASE }]);
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -66,7 +66,7 @@ const bookCard = page => page.locator('.oc-book:not(.done)').last();
 const IDEA = 'A shy turtle who finds the way home across the coral reef';
 
 test('laptop: a teacher sees three choices; a picture book hides the video\'s choices; the hand-off opens the chat card pre-filled', { skip }, async () => {
-  const u = teacher('Pia Pages');
+  const u = await teacher('Pia Pages');
   const { ctx, page, errors } = await open(u, '/stories/new', LAPTOP);
   try {
     const cards = page.locator('#sb-make .sb-choice');
@@ -95,11 +95,11 @@ test('laptop: a teacher sees three choices; a picture book hides the video\'s ch
     await noSideScroll(page);
     await shot(page, 'sp-3-handoff');
     assert.deepEqual(errors.filter(e => !/Permissions check failed/i.test(e)), []);
-  } finally { CO.reset(u); await ctx.close(); }
+  } finally { await CO.reset(u); await ctx.close(); }
 });
 
 test('laptop: a kid sees the video story form only', { skip }, async () => {
-  const kid = getUser(createUser({ username: 'PicKidBrowser', password: 'rainbow-77' }).id);
+  const kid = await getUser((await createUser({ username: 'PicKidBrowser', password: 'rainbow-77' })).id);
   const { ctx, page, errors } = await open(kid, '/stories/new', LAPTOP);
   try {
     assert.equal(await page.locator('#sb-make').count(), 0);
@@ -113,7 +113,7 @@ test('laptop: a kid sees the video story form only', { skip }, async () => {
 });
 
 test('phone (390 px): the three choices fit, one under the other', { skip }, async () => {
-  const u = teacher('Pia Phone');
+  const u = await teacher('Pia Phone');
   const { ctx, page, errors } = await open(u, '/stories/new', PHONE());
   try {
     const boxes = await page.locator('#sb-make .sb-choice').evaluateAll(els => els.map(e => e.getBoundingClientRect()).map(r => ({ x: r.x, y: r.y, w: r.width })));

@@ -16,10 +16,12 @@ const post = (path, body, cookie) => fetch(base + path, { method: 'POST', header
 const cookieOf = r => (r.headers.getSetCookie().find(c => c.startsWith('brb_session=') && !c.startsWith('brb_session=;')) || '').split(';')[0];
 const login = (username, password, cookie) => post('/api/auth/login', { username, password }, cookie);
 
-const boss = createUser({ username: 'LimitsBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Limits Primary' }).school;
-const teacher = S.createSchoolAccount(boss, school.id, { rosterName: 'Tess Teach', role: 'teacher' }).user;
-const kids = Array.from({ length: 30 }, (_, i) => S.createSchoolAccount(teacher, school.id, { rosterName: `Kid ${i}` }));
+const boss = await createUser({ username: 'LimitsBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Limits Primary' })).school;
+const teacher = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Tess Teach', role: 'teacher' })).user;
+const kids = await Promise.all(
+  Array.from({ length: 30 }, async (_, i) => await S.createSchoolAccount(teacher, school.id, { rosterName: `Kid ${i}` }))
+);
 
 test('a whole class signs in from one address, typos and all', async () => {
   for (const [i, k] of kids.entries()) {
@@ -47,7 +49,7 @@ test('spaces around the name are ignored, share one lock, and a teacher reset li
   assert.equal((await login(` ${k.username} `, k.password)).status, 200);
   for (let i = 0; i < LOGIN.userFails; i++) assert.equal((await login(i % 2 ? `${k.username} ` : k.username.toLowerCase(), 'wrong')).status, 400);
   assert.equal((await login(k.username, k.password)).status, 429, 'locked, whatever the spacing or case');
-  const r = S.resetSchoolPassword(teacher, school.id, k.user.id); assert.ok(r.ok);
+  const r = await S.resetSchoolPassword(teacher, school.id, k.user.id); assert.ok(r.ok);
   assert.equal((await login(`${k.username} `, r.password)).status, 200);
 });
 

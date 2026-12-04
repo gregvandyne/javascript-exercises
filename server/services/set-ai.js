@@ -46,7 +46,7 @@ function cleanItems(list, { tf, board = false, why = false }) {
 
 /** { topic, level, count (1-30), kind, locale, t } -> { ok, title, items: [{ q, choices, answer, secs }] } | { ok: false, code } */
 export async function draftQuestions({ topic, level = '', count = 10, kind = 'mixed', locale = 'en', t = null }) {
-  const client = anthropic();
+  const client = await anthropic();
   if (!client) return { ok: false, code: 'aiOff' };
   // A board (Brain Board): 5 or 6 categories of 5 questions each, easiest first.
   const board = kind === 'board';
@@ -68,7 +68,7 @@ ${shape}
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     messages: [{ role: 'user', content: `Topic: ${String(topic).slice(0, 300)}\nLevel: ${String(level).slice(0, 60) || 'not given (aim for ages 8-14)'}\nNumber of questions: ${n}` }],
   }, { timeout: 90000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+  await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
   const block = (res.content || []).find(c => c.type === 'text');
   let d; try { d = JSON.parse(block ? block.text : '{}'); } catch { d = null; }
   if (!d || !Array.isArray(d.items) || !d.items.length) return { ok: false, code: 'aiFailed' };
@@ -122,7 +122,7 @@ export async function draftFromLesson({ text = '', pdf = null, level = '', count
     if (!Buffer.isBuffer(pdf) || pdf.length > LESSON.pdfBytes || pdf.subarray(0, 5).toString('latin1') !== '%PDF-') return { ok: false, code: 'pdfBad' };
   } else if (lesson.length < LESSON.min) return { ok: false, code: 'lessonShort' };
   if (lesson.length > LESSON.max) return { ok: false, code: 'lessonLong' };
-  const ai = client === undefined ? anthropic() : client;
+  const ai = client === undefined ? await anthropic() : client;
   if (!ai) return { ok: false, code: 'aiOff' };
   const n = Math.max(1, Math.min(20, Math.round(+count) || 10));
   const lang = LANGS[localeInfo(locale).code] || 'English (US)';
@@ -139,7 +139,7 @@ export async function draftFromLesson({ text = '', pdf = null, level = '', count
     output_config: { effort: 'medium', format: { type: 'json_schema', schema: LESSON_SCHEMA } },
     messages: [{ role: 'user', content }],
   }, { timeout: 120000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+  await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
   const block = (res.content || []).find(c => c.type === 'text');
   let d; try { d = JSON.parse(block ? block.text : '{}'); } catch { d = null; }
   if (!d || !Array.isArray(d.items)) return { ok: false, code: 'aiFailed' };
@@ -173,7 +173,7 @@ Return "word" exactly as given and its "clue".`;
 export async function draftClues({ words = [], level = '', locale = 'en', client = undefined }) {
   const list = (Array.isArray(words) ? words : []).map(w => String(w || '').replace(/\s+/g, ' ').trim().slice(0, CLUES.word)).filter(Boolean).slice(0, CLUES.max);
   if (!list.length) return { ok: false, code: 'words' };
-  const ai = client === undefined ? anthropic() : client;
+  const ai = client === undefined ? await anthropic() : client;
   if (!ai) return { ok: false, code: 'aiOff' };
   const lang = LANGS[localeInfo(locale).code] || 'English (US)';
   const res = await ai.messages.create({
@@ -182,7 +182,7 @@ export async function draftClues({ words = [], level = '', locale = 'en', client
     output_config: { effort: 'low', format: { type: 'json_schema', schema: CLUE_SCHEMA } },
     messages: [{ role: 'user', content: `<words>\n${list.map(w => w.replace(/<\/?words>/gi, '')).join('\n')}\n</words>\nLevel: ${String(level).replace(/\s+/g, ' ').slice(0, 60) || 'not given (aim for ages 8-14)'}` }],
   }, { timeout: 90000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+  await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
   const block = (res.content || []).find(c => c.type === 'text');
   let d; try { d = JSON.parse(block ? block.text : '{}'); } catch { d = null; }
   if (!d || !Array.isArray(d.clues)) return { ok: false, code: 'aiFailed' };
@@ -238,7 +238,7 @@ export async function draftWordsFromDoc({ text = '', pdf = null, level = '', foc
   if (pdf) { if (!Buffer.isBuffer(pdf) || pdf.length > DOC.pdfBytes || pdf.subarray(0, 5).toString('latin1') !== '%PDF-') return { ok: false, code: 'docBad' }; }
   else if (doc.length < 3) return { ok: false, code: 'docEmpty' };
   if (doc.length > DOC.textMax) return { ok: false, code: 'docBig' };
-  const ai = client === undefined ? anthropic() : client;
+  const ai = client === undefined ? await anthropic() : client;
   if (!ai) return { ok: false, code: 'aiOff' };
   const lang = LANGS[localeInfo(locale).code] || 'English (US)';
   const want = focusLine(focus);
@@ -253,7 +253,7 @@ export async function draftWordsFromDoc({ text = '', pdf = null, level = '', foc
     output_config: { effort: 'low', format: { type: 'json_schema', schema: DOC_SCHEMA } },
     messages: [{ role: 'user', content }],
   }, { timeout: 120000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+  await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
   const block = (res.content || []).find(c => c.type === 'text');
   let d; try { d = JSON.parse(block ? block.text : '{}'); } catch { d = null; }
   if (!d || !Array.isArray(d.words)) return { ok: false, code: 'aiFailed' };
@@ -306,7 +306,7 @@ export async function draftGeoQuiz({ text = '', pdf = null, level = '', locale =
   if (pdf) { if (!Buffer.isBuffer(pdf) || pdf.length > GEO.pdfBytes || pdf.subarray(0, 5).toString('latin1') !== '%PDF-') return { ok: false, code: 'docBad' }; }
   else if (doc.length < 3) return { ok: false, code: 'docEmpty' };
   if (doc.length > GEO.textMax) return { ok: false, code: 'docBig' };
-  const ai = client === undefined ? anthropic() : client;
+  const ai = client === undefined ? await anthropic() : client;
   if (!ai) return { ok: false, code: 'aiOff' };
   const lang = LANGS[localeInfo(locale).code] || 'English (US)';
   const ask = `Level: ${String(level).replace(/\s+/g, ' ').slice(0, 60) || 'not given (match the lesson)'}`;
@@ -320,7 +320,7 @@ export async function draftGeoQuiz({ text = '', pdf = null, level = '', locale =
     output_config: { effort: 'low', format: { type: 'json_schema', schema: GEO_SCHEMA } },
     messages: [{ role: 'user', content }],
   }, { timeout: 120000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+  await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
   const block = (res.content || []).find(c => c.type === 'text');
   let d; try { d = JSON.parse(block ? block.text : '{}'); } catch { d = null; }
   if (!d || !Array.isArray(d.items)) return { ok: false, code: 'aiFailed' };
@@ -374,7 +374,7 @@ export const topicLine = v => focusLine(v);
 export async function draftCards({ topic = '', level = '', count = 10, locale = 'en', client = undefined }) {
   const line = topicLine(topic);
   if (line.length < 2) return { ok: false, code: 'topic' };
-  const ai = client === undefined ? anthropic() : client;
+  const ai = client === undefined ? await anthropic() : client;
   if (!ai) return { ok: false, code: 'aiOff' };
   const n = CARDS.counts.includes(+count) ? +count : 10;
   const lang = LANGS[localeInfo(locale).code] || 'English (US)';
@@ -384,7 +384,7 @@ export async function draftCards({ topic = '', level = '', count = 10, locale = 
     output_config: { effort: 'low', format: { type: 'json_schema', schema: CARDS_SCHEMA } },
     messages: [{ role: 'user', content: `<topic>\n${line}\n</topic>\nLevel: ${String(level).replace(/[<>]/g, ' ').replace(/\s+/g, ' ').slice(0, 60) || 'not given (aim for grades 3-5)'}\nNumber of cards: ${n}` }],
   }, { timeout: 90000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+  await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
   const block = (res.content || []).find(c => c.type === 'text');
   let d; try { d = JSON.parse(block ? block.text : '{}'); } catch { d = null; }
   if (!d || !Array.isArray(d.cards)) return { ok: false, code: 'aiFailed' };
@@ -442,7 +442,7 @@ Write ${n} different problems that fit the request, in a sensible teaching order
  *  { ok, title, problems: [[n, d, w]] | [[a, b]], food? , asked } | { ok: false, code: 'aiOff' | 'aiFailed' } */
 export async function draftFractions({ ask = '', kind = 'whole', count = 10, client = undefined }) {
   const { fractionOk, productOk, factorTidy } = await import('./game-sets.js');
-  const ai = client === undefined ? anthropic() : client;
+  const ai = client === undefined ? (await anthropic()) : client;
   if (!ai) return { ok: false, code: 'aiOff' };
   const k = kind === 'multiply' ? 'multiply' : 'whole';
   const n = FRACTIONS.counts.includes(+count) ? +count : 10;
@@ -453,7 +453,7 @@ export async function draftFractions({ ask = '', kind = 'whole', count = 10, cli
     output_config: { effort: 'low', format: { type: 'json_schema', schema: fractionsSchema(k) } },
     messages: [{ role: 'user', content: `<ask>\n${line}\n</ask>\nNumber of problems: ${n}` }],
   }, { timeout: 90000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+  await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
   const block = (res.content || []).find(c => c.type === 'text');
   let d; try { d = JSON.parse(block ? block.text : '{}'); } catch { d = null; }
   if (!d || !Array.isArray(d.problems)) return { ok: false, code: 'aiFailed' };

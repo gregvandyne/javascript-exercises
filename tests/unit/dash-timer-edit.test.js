@@ -13,7 +13,7 @@ process.env.BRB_DATA_DIR = fs.mkdtempSync(`${os.tmpdir()}/brb-dashtimeredit-`);
 const W = await import('../../public/js/dash-widgets.js');
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -43,62 +43,62 @@ test('retime (page and server alike): back to full at the new length; a running 
 });
 
 // ---------------------------------------------------------------- a class
-const boss = createUser({ username: 'TimerEditBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Timer Edit School' }).school;
-const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' }).user.id);
-const C = S.createClass(T, school.id, { name: 'Class 2C' }).class;
-D.ensureLayouts(T, C, tFor('en'));
-const first = D.layoutsOf(C.id, T.id)[0];
+const boss = await createUser({ username: 'TimerEditBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Timer Edit School' })).school;
+const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' })).user.id);
+const C = (await S.createClass(T, school.id, { name: 'Class 2C' })).class;
+await D.ensureLayouts(T, C, tFor('en'));
+const first = (await D.layoutsOf(C.id, T.id))[0];
 const WIDGETS = [
   { id: 'tring', type: 'timer', x: 0, y: 0, w: 4, h: 5, s: { mode: 'timer', minutes: 8, view: 'ring', chime: false, bar: true } },
   { id: 'tdig', type: 'timer', x: 4, y: 0, w: 4, h: 4, s: { mode: 'timer', minutes: 5, view: 'digits', bar: true } },
   { id: 'tsw', type: 'timer', x: 8, y: 0, w: 4, h: 4, s: { mode: 'stopwatch', minutes: 5 } },
 ];
-const reset = () => { D.updateLayout(T, C, first.id, { name: 'Test', widgets: structuredClone(WIDGETS) }); q.run('UPDATE dash_class SET timers=? WHERE class_id=?', '{}', C.id); };
-reset(); D.useLayout(T, C, first.id);
-const runs = () => JSON.parse(D.classState(C.id).timers || '{}');
-const wOf = id => D.getLayout(first.id).widgets.find(w => w.id === id);
-const withMinutes = (id, m) => D.getLayout(first.id).widgets.map(w => (w.id === id ? { ...w, s: { ...w.s, minutes: m } } : w));
+const reset = async () => { await D.updateLayout(T, C, first.id, { name: 'Test', widgets: structuredClone(WIDGETS) }); await qa.run('UPDATE dash_class SET timers=? WHERE class_id=?', '{}', C.id); };
+await reset(); await D.useLayout(T, C, first.id);
+const runs = async () => JSON.parse((await D.classState(C.id)).timers || '{}');
+const wOf = async id => (await D.getLayout(first.id)).widgets.find(w => w.id === id);
+const withMinutes = async (id, m) => (await D.getLayout(first.id)).widgets.map(w => (w.id === id ? { ...w, s: { ...w.s, minutes: m } } : w));
 
-test('server: new Starting minutes take over a run that has been used (stopped or running); untouched timers keep theirs', () => {
-  reset();
+test('server: new Starting minutes take over a run that has been used (stopped or running); untouched timers keep theirs', async () => {
+  await reset();
   const t0 = Date.now();
-  D.timerAction(T, C, 'tring', { action: 'start' }, t0);
-  D.timerAction(T, C, 'tring', { action: 'reset' }, t0 + 5e3);
-  D.timerAction(T, C, 'tdig', { action: 'start' }, t0);
-  assert.equal(runs().tring.dur, 8 * 60e3);
-  assert.equal(runs().tring.m, 8, 'the run says which Starting minutes it follows');
+  await D.timerAction(T, C, 'tring', { action: 'start' }, t0);
+  await D.timerAction(T, C, 'tring', { action: 'reset' }, t0 + 5e3);
+  await D.timerAction(T, C, 'tdig', { action: 'start' }, t0);
+  assert.equal((await runs()).tring.dur, 8 * 60e3);
+  assert.equal((await runs()).tring.m, 8, 'the run says which Starting minutes it follows');
   // Stopped: the new time, waiting.
-  D.updateLayout(T, C, first.id, { widgets: withMinutes('tring', 12) });
-  assert.deepEqual({ dur: runs().tring.dur, on: runs().tring.on, base: runs().tring.base, m: runs().tring.m }, { dur: 12 * 60e3, on: false, base: 0, m: 12 });
-  assert.equal(runs().tdig.on, true, 'the other timer was not touched');
-  assert.equal(runs().tdig.dur, 5 * 60e3);
+  await D.updateLayout(T, C, first.id, { widgets: await withMinutes('tring', 12) });
+  assert.deepEqual({ dur: (await runs()).tring.dur, on: (await runs()).tring.on, base: (await runs()).tring.base, m: (await runs()).tring.m }, { dur: 12 * 60e3, on: false, base: 0, m: 12 });
+  assert.equal((await runs()).tdig.on, true, 'the other timer was not touched');
+  assert.equal((await runs()).tdig.dur, 5 * 60e3);
   // Running: the new time, still running.
-  D.updateLayout(T, C, first.id, { widgets: withMinutes('tdig', 3) });
-  assert.equal(runs().tdig.dur, 3 * 60e3);
-  assert.equal(runs().tdig.on, true);
+  await D.updateLayout(T, C, first.id, { widgets: await withMinutes('tdig', 3) });
+  assert.equal((await runs()).tdig.dur, 3 * 60e3);
+  assert.equal((await runs()).tdig.on, true);
   // An old run saved before "m" was kept: still retimed when the minutes change (the layout says what changed).
-  const all = runs(); delete all.tring.m; all.tring.dur = 60e3; q.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify(all), C.id);
-  D.updateLayout(T, C, first.id, { widgets: withMinutes('tring', 9) });
-  assert.equal(runs().tring.dur, 9 * 60e3);
+  const all = await runs(); delete all.tring.m; all.tring.dur = 60e3; await qa.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify(all), C.id);
+  await D.updateLayout(T, C, first.id, { widgets: await withMinutes('tring', 9) });
+  assert.equal((await runs()).tring.dur, 9 * 60e3);
   // The same minutes saved again: nothing changes (a preset run stays).
-  D.timerAction(T, C, 'tring', { action: 'set', ms: 90e3 });
-  D.updateLayout(T, C, first.id, { widgets: D.getLayout(first.id).widgets });
-  assert.equal(runs().tring.dur, 90e3);
+  await D.timerAction(T, C, 'tring', { action: 'set', ms: 90e3 });
+  await D.updateLayout(T, C, first.id, { widgets: (await D.getLayout(first.id)).widgets });
+  assert.equal((await runs()).tring.dur, 90e3);
 });
 
-test('server: set with run keeps a running timer running from the new time; without, it stops at it; limits as before', () => {
-  reset();
+test('server: set with run keeps a running timer running from the new time; without, it stops at it; limits as before', async () => {
+  await reset();
   const t0 = Date.now();
-  D.timerAction(T, C, 'tring', { action: 'start' }, t0);
-  let r = D.timerAction(T, C, 'tring', { action: 'set', ms: 510e3, run: true }, t0 + 10e3);
+  await D.timerAction(T, C, 'tring', { action: 'start' }, t0);
+  let r = await D.timerAction(T, C, 'tring', { action: 'set', ms: 510e3, run: true }, t0 + 10e3);
   assert.deepEqual({ dur: r.timer.dur, on: r.timer.on, start: r.timer.start, base: r.timer.base }, { dur: 510e3, on: true, start: t0 + 10e3, base: 0 });
-  r = D.timerAction(T, C, 'tring', { action: 'set', ms: 300e3 }, t0 + 20e3);
+  r = await D.timerAction(T, C, 'tring', { action: 'set', ms: 300e3 }, t0 + 20e3);
   assert.deepEqual({ dur: r.timer.dur, on: r.timer.on }, { dur: 300e3, on: false });
-  assert.equal(D.timerAction(T, C, 'tring', { action: 'set', ms: 180 * 60e3 + 1000 }).error, 'timer');
-  assert.equal(D.timerAction(T, C, 'tring', { action: 'set', ms: 500 }).error, 'timer');
+  assert.equal((await D.timerAction(T, C, 'tring', { action: 'set', ms: 180 * 60e3 + 1000 })).error, 'timer');
+  assert.equal((await D.timerAction(T, C, 'tring', { action: 'set', ms: 500 })).error, 'timer');
   // Run on a stopped timer: it stays stopped.
-  r = D.timerAction(T, C, 'tring', { action: 'set', ms: 60e3, run: true });
+  r = await D.timerAction(T, C, 'tring', { action: 'set', ms: 60e3, run: true });
   assert.equal(r.timer.on, false);
 });
 
@@ -131,12 +131,12 @@ async function setup() {
   if (env) return env;
   const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+  const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   // desk: a laptop with a mouse; ipad: a tablet with touch (1024 x 768).
   const open = async (kind = 'desk') => {
     const ctx = await browser.newContext({ ...(kind === 'ipad' ? { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 800 } }), reducedMotion: 'reduce' });
-    const [cn, cv] = cookieFor(T.id).split('=');
+    const [cn, cv] = (await cookieFor(T.id)).split('=');
     await ctx.addCookies([{ name: cn, value: cv, url: base }, { name: 'lang', value: 'en', url: base }]);
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -148,23 +148,23 @@ async function setup() {
   return env;
 }
 test.after(async () => { if (env) await env.done(); });
-const until = async (f, ms = 5000) => { const end = Date.now() + ms; while (Date.now() < end) { if (f()) return true; await new Promise(r => setTimeout(r, 100)); } return f(); };
+const until = async (f, ms = 5000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await f()) return true; await new Promise(r => setTimeout(r, 100)); } return f(); };
 const press = (page, kind, loc) => (kind === 'ipad' ? loc.tap() : loc.click());
 const digitsOf = (page, id) => page.locator(`[data-id="${id}"] .dw-digits`).first().textContent();
 /** The digits once they show this (a time set on the server shows when its answer comes). */
-const shows = async (page, id, want) => { for (let i = 0; i < 40; i++) { if (await digitsOf(page, id) === want) return want; await page.waitForTimeout(100); } return digitsOf(page, id); };
+const shows = async (page, id, want) => { for (let i = 0; i < 40; i++) { if ((await digitsOf(page, id)) === want) return want; await page.waitForTimeout(100); } return digitsOf(page, id); };
 
 test('settings sheet: new Starting minutes on a timer that has run are kept and shown, however the sheet closes (mouse and touch)', { skip, timeout: 240e3 }, async () => {
   const E = await setup();
   let n = 10;
   for (const kind of ['desk', 'ipad']) {
     for (const how of ['x', 'escape', 'backdrop', 'done', 'x-no-blur']) {
-      reset();
+      await reset();
       const { page, ctx, errors } = await E.open(kind);
       const w = page.locator('[data-id="tring"]');
       // The timer has run (Start, Reset): this is what the old page lost.
       await press(page, kind, w.locator('.dw-go')); await page.waitForTimeout(300); await press(page, kind, w.locator('.dw-reset'));
-      await until(() => runs().tring && !runs().tring.on);
+      await until(async () => (await runs()).tring && !(await runs()).tring.on);
       await press(page, kind, w.locator('.dash-wgear'));
       const inp = page.locator('#dset-tring-minutes'); await inp.waitFor();
       const want = ++n;
@@ -176,10 +176,10 @@ test('settings sheet: new Starting minutes on a timer that has run are kept and 
       // As Safari does on a tap: the button takes no focus, the field keeps it (and fires no change by itself).
       else await page.evaluate(() => { document.querySelector('.sheet .close').click(); });
       assert.equal(await page.locator('.sheet').count(), 0, `${kind} ${how}: closed`);
-      assert.ok(await until(() => wOf('tring').s.minutes === want), `${kind} ${how}: saved ${wOf('tring').s.minutes}`);
+      assert.ok(await until(async () => (await wOf('tring')).s.minutes === want), `${kind} ${how}: saved ${(await wOf('tring')).s.minutes}`);
       assert.equal(await digitsOf(page, 'tring'), `${want}:00`, `${kind} ${how}: shown at once`);
       await page.locator('.toast', { hasText: 'Saved' }).first().waitFor({ timeout: 3000 });
-      assert.ok(await until(() => runs().tring.dur === want * 60e3), `${kind} ${how}: the run took the new time`);
+      assert.ok(await until(async () => (await runs()).tring.dur === want * 60e3), `${kind} ${how}: the run took the new time`);
       await page.reload(); await page.waitForSelector('[data-id="tring"] .dw-digits');
       assert.equal(await digitsOf(page, 'tring'), `${want}:00`, `${kind} ${how}: kept after a reload`);
       assert.deepEqual(errors, []);
@@ -190,7 +190,7 @@ test('settings sheet: new Starting minutes on a timer that has run are kept and 
 
 test('settings sheet: Done sits next to Undo, says "Saved" once the server has the change, and closes to the gear', { skip, timeout: 120e3 }, async () => {
   const E = await setup();
-  reset();
+  await reset();
   const { page, ctx, errors } = await E.open('ipad');
   await page.locator('[data-id="tdig"] .dash-wgear').tap();
   const sheet = page.locator('.sheet.dash-setsheet');
@@ -203,14 +203,14 @@ test('settings sheet: Done sits next to Undo, says "Saved" once the server has t
   // Typed, not left: kept as it is typed (no change event needed), and "Saved" shows.
   await sheet.locator('#dset-tdig-minutes').tap(); await sheet.locator('#dset-tdig-minutes').fill('7');
   await status.filter({ hasText: 'Saved' }).waitFor({ timeout: 4000 });
-  assert.equal(wOf('tdig').s.minutes, 7);
+  assert.equal((await wOf('tdig')).s.minutes, 7);
   assert.equal(await digitsOf(page, 'tdig'), '7:00');
   // Out of range while typing waits; leaving the field brings it into range.
   await sheet.locator('#dset-tdig-minutes').fill('999');
   await page.waitForTimeout(900);
-  assert.equal(wOf('tdig').s.minutes, 7);
+  assert.equal((await wOf('tdig')).s.minutes, 7);
   await done.tap();
-  assert.ok(await until(() => wOf('tdig').s.minutes === 180));
+  assert.ok(await until(async () => (await wOf('tdig')).s.minutes === 180));
   await page.locator('.toast', { hasText: 'Saved' }).first().waitFor();
   assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('dash-wgear') && document.activeElement.closest('.dash-w').dataset.id), 'tdig');
   // Nothing changed: no "Saved" toast.
@@ -225,7 +225,7 @@ test('settings sheet: Done sits next to Undo, says "Saved" once the server has t
 
 test('tap the time: the digits become a field; Enter sets it, Escape keeps the old one, a bad time says what to type', { skip, timeout: 120e3 }, async () => {
   const E = await setup();
-  reset();
+  await reset();
   const { page, ctx, errors } = await E.open('ipad');
   const w = page.locator('[data-id="tring"]');
   const dig = w.locator('button.dw-digbtn');
@@ -264,12 +264,12 @@ test('tap the time: the digits become a field; Enter sets it, Escape keeps the o
   await f.fill('8:30'); await page.keyboard.press('Enter');
   assert.equal(await f.count(), 0);
   assert.equal(await shows(page, 'tring', '8:30'), '8:30');
-  assert.ok(await until(() => runs().tring && runs().tring.dur === 510e3));
-  assert.equal(wOf('tring').s.minutes, 8);
+  assert.ok(await until(async () => (await runs()).tring && (await runs()).tring.dur === 510e3));
+  assert.equal((await wOf('tring')).s.minutes, 8);
   // Whole minutes: the Starting minutes change (saved with the layout).
   await dig.tap(); await f.fill('12'); await page.keyboard.press('Enter');
   assert.equal(await digitsOf(page, 'tring'), '12:00');
-  assert.ok(await until(() => wOf('tring').s.minutes === 12 && runs().tring.dur === 12 * 60e3));
+  assert.ok(await until(async () => (await wOf('tring')).s.minutes === 12 && (await runs()).tring.dur === 12 * 60e3));
   // Leaving the field with a good time sets it; with a bad one keeps the old time.
   await dig.tap(); await f.fill('4:15'); await w.locator('.dash-wh').tap();
   assert.equal(await shows(page, 'tring', '4:15'), '4:15');
@@ -278,10 +278,10 @@ test('tap the time: the digits become a field; Enter sets it, Escape keeps the o
   assert.equal(await digitsOf(page, 'tring'), '4:15');
   // Running: set and keep running from the new time.
   await w.locator('.dw-go').tap();
-  assert.ok(await until(() => runs().tring.on));
+  assert.ok(await until(async () => (await runs()).tring.on));
   await dig.tap(); await f.fill('6'); await page.keyboard.press('Enter');
-  assert.ok(await until(() => wOf('tring').s.minutes === 6 && runs().tring.dur === 6 * 60e3));
-  assert.equal(runs().tring.on, true, 'still running');
+  assert.ok(await until(async () => (await wOf('tring')).s.minutes === 6 && (await runs()).tring.dur === 6 * 60e3));
+  assert.equal((await runs()).tring.on, true, 'still running');
   assert.match(await digitsOf(page, 'tring'), /^[56]:\d\d$/);
   // After a reload: the time set.
   await page.reload(); await page.waitForSelector('[data-id="tring"] .dw-digits');
@@ -302,7 +302,7 @@ test('tap the time: the digits become a field; Enter sets it, Escape keeps the o
 
 test('tap the time with a mouse and the keyboard on the digits look; students never get the button', { skip, timeout: 120e3 }, async () => {
   const E = await setup();
-  reset();
+  await reset();
   const { page, ctx, errors } = await E.open('desk');
   const dig = page.locator('[data-id="tdig"] button.dw-digbtn');
   await dig.focus(); await page.keyboard.press('Enter');
@@ -310,7 +310,7 @@ test('tap the time with a mouse and the keyboard on the digits look; students ne
   await f.waitFor();
   await page.keyboard.press('Control+a'); await page.keyboard.type('2:05'); await page.keyboard.press('Enter');
   assert.equal(await shows(page, 'tdig', '2:05'), '2:05');
-  assert.ok(await until(() => runs().tdig && runs().tdig.dur === 125e3));
+  assert.ok(await until(async () => (await runs()).tdig && (await runs()).tdig.dur === 125e3));
   assert.deepEqual(errors, []);
   await ctx.close();
   // The page's own rule: only the teacher's countdown, never a copy, edit mode, a pinned widget (students) or the stopwatch.

@@ -10,7 +10,7 @@
 import './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { call, publish, official, teacher, teacher2, cls, mia, leo, kid, q, RL, config } from './_live.js';
+import { call, publish, official, teacher, teacher2, cls, mia, leo, kid, q, RL, config, qa } from './_live.js';
 import * as A from '../../server/services/proof-ai.js';
 import * as PC from '../../server/services/proof-chat.js';
 import * as PI from '../../server/services/proof-insights.js';
@@ -21,7 +21,7 @@ import * as L from '../../server/services/lessons.js';
 import * as TOOLS from './_tools-plan.js';
 
 const P = proofCore();
-const MH = q.get("SELECT id FROM games WHERE slug='mistake-hunt'") || publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
+const MH = (await qa.get("SELECT id FROM games WHERE slug='mistake-hunt'")) || (await publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' }));
 PC._resetGame();
 const X1 = "A volcano is an opening in Earth's crust. Hot melted rock, called magma, rises from deep underground. When magma reaches the surface, it is called lava. Some volcanoes erupt with a loud boom, while others ooze lava slowly.";
 const X2 = 'Scientists who study volcanoes watch for small earthquakes. They look for changes in the ground, and they measure the gases. These clues help them warn people to leave their homes in time.';
@@ -38,18 +38,18 @@ const chatOf = async (user, setId = '') => (await call(`/api/games/${MH.id}/proo
 const turn = async (user, body) => { const r = await say(user, body); assert.equal(r.status, 200, JSON.stringify(r.json)); await PC.settled(r.json.chat.id); return chatOf(user, body.setId || ''); };
 const fixes = (x, m) => P.key(x, m).map(k => ({ a: k.a, b: k.b, s: k.right }));
 const keyOk = (x, m) => { assert.equal(P.problem(x, m), ''); assert.equal(P.applyEdits(x, m, fixes(x, m)), x, 'the key fixes the passage back to its own text'); };
-const wipe = () => q.run('DELETE FROM proof_chats');
+const wipe = async () => await qa.run('DELETE FROM proof_chats');
 
-TOOLS.plansOn(); TOOLS.givePlan(teacher.id);
-test.beforeEach(() => { RL._reset(); logs = []; callHooks.log = (msg, line) => logs.push({ msg, line }); PC._reset(); wipe(); });
+TOOLS.plansOn(); await TOOLS.givePlan(teacher.id);
+test.beforeEach(async () => { RL._reset(); logs = []; callHooks.log = (msg, line) => logs.push({ msg, line }); PC._reset(); await wipe(); });
 test.after(() => { A.hooks.create = null; callHooks.log = null; TOOLS.plansOn(false); });
 
 test('migration 0105: after 0104, the chat and insight tables', async () => {
   const { MIGRATIONS } = await import('../../server/db.js');
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0105_mistake_hunt_chat') > names.indexOf('0104_mistake_hunt_shelf'));
-  assert.ok(q.all('PRAGMA table_info(proof_chats)').some(c => c.name === 'pending_id'));
-  assert.ok(q.all('PRAGMA table_info(proof_insights)').some(c => c.name === 'handed'));
+  assert.ok((await qa.all('PRAGMA table_info(proof_chats)')).some(c => c.name === 'pending_id'));
+  assert.ok((await qa.all('PRAGMA table_info(proof_insights)')).some(c => c.name === 'handed'));
 });
 
 test('chat: a reply-only turn; the AI sees the set and its planted mistakes, never a student', async () => {
@@ -123,12 +123,12 @@ test('chat: "fewer comma mistakes" caps commas, "only spelling" plants only spel
   const two = draft({ p: [{ t: 'Inside a volcano', x: X1, m: M1 }, { t: 'Library day', x: X3, m: P.plant(X3, { types: TYPES, n: 5, seed: 9 }) }] });
   let s = (await turn(teacher, { text: 'No comma mistakes', set: two })).turns[1].change.set;
   for (const p of s.p) { keyOk(p.x, p.m); assert.ok(!p.m.some(m => PC.FAMILIES.commas.includes(m.k)), 'no comma mistakes'); assert.ok(p.m.length >= 3); }
-  wipe();
+  await wipe();
   fake(() => answer({ reply: 'Only spelling.', action: { op: 'replace', set: { kinds: ['sp-common', 'sp-double', 'sp-suffix', 'sp-ie'], perPassage: 3, passages: [{ keep: 1 }, { keep: 2 }] } } }));
   s = (await turn(teacher, { text: 'Only spelling', set: two })).turns[1].change.set;
   assert.deepEqual(s.types, ['sp-common', 'sp-double', 'sp-suffix', 'sp-ie']);
   for (const p of s.p) { keyOk(p.x, p.m); assert.ok(p.m.every(m => P.BY[m.k].g === 'spell')); }
-  wipe();
+  await wipe();
   const EASY = 'Volcanoes are mountains with hot rock inside. Sometimes the rock comes out. It is called lava, and it is very hot. People who study volcanoes keep everyone safe.';
   fake(() => answer({ reply: 'Passage 2 is shorter now.', action: { op: 'replace', set: { kinds: TYPES, perPassage: 5, passages: [{ keep: 1 }, { title: 'Hot rock', text: EASY, count: 3 }] } } }));
   s = (await turn(teacher, { text: 'Make passage 2 easier', set: two })).turns[1].change.set;
@@ -140,7 +140,7 @@ test('chat: passages the filter refuses are left out; nothing usable leaves the 
   fake(() => answer({ reply: 'Here.', action: { op: 'replace', set: { kinds: TYPES, passages: [{ keep: 1 }, { title: 'x', text: `${X2} This part is shit.` }, { title: 'y', text: 'Too short.' }] } } }));
   let ch = (await turn(teacher, { text: 'Add two passages' })).turns[1].change;
   assert.equal(ch.passages, 1); assert.equal(ch.dropped, 2);
-  wipe();
+  await wipe();
   fake(() => answer({ reply: 'Here.', action: { op: 'replace', set: { kinds: TYPES, passages: [{ title: 'x', text: 'Too short.' }] } } }));
   const t = (await turn(teacher, { text: 'Rewrite it' })).turns[1];
   assert.equal(t.change, undefined); assert.equal(t.note, 'notBuilt');
@@ -153,13 +153,13 @@ test('chat: a partial or failed change is reported truthfully after Oomba\'s wor
   let t = (await turn(teacher, { text: 'Add two passages' })).turns[1];
   assert.equal(t.text, 'I added two passages. 2 passages were left out: they didn’t pass the checks.');
   assert.deepEqual(t.verify, { ok: false, landed: 1, notLanded: [{ code: 'filtered', count: 2 }] });
-  wipe();
+  await wipe();
   fake(() => answer({ reply: 'Done, I rewrote it.', action: { op: 'replace', set: { kinds: TYPES, passages: [{ title: 'x', text: 'Too short.' }] } } }));
   t = (await turn(teacher, { text: 'Rewrite it' })).turns[1];
   assert.equal(t.change, undefined);
   assert.match(t.text, /^Done, I rewrote it\. Nothing in the set changed: none of the passages passed the checks\./);
   assert.deepEqual(t.verify, { ok: false, landed: 0, notLanded: [{ code: 'notBuilt' }] });
-  wipe();
+  await wipe();
 });
 
 test('chat: bad JSON and a timeout fall back calmly, the words kept, Try again; one warn line without the words', async () => {
@@ -194,9 +194,9 @@ test('chat: Teacher plan only; free teachers get the plan answer; students, kids
   for (const u of [mia, kid]) { r = await say(u, { text: 'Fewer comma mistakes' }); assert.equal(r.status, 403); assert.equal(r.json.code, 'notAllowed'); }
   assert.equal((await call(`/api/games/${MH.id}/proof/chat`, { user: mia })).status, 403);
   assert.equal(calls.length, 0);
-  assert.equal(PC.chatAccess(teacher), 'yes'); assert.equal(PC.chatAccess(teacher2), 'plan'); assert.equal(PC.chatAccess(mia), null);
+  assert.equal(await PC.chatAccess(teacher), 'yes'); assert.equal(await PC.chatAccess(teacher2), 'plan'); assert.equal(await PC.chatAccess(mia), null);
   TOOLS.plansOn(false);
-  try { assert.equal(PC.chatAccess(teacher2), null, 'no plan note while plans are off'); assert.equal((await say(teacher2, { text: 'Fewer commas' })).json.code, 'notAllowed'); }
+  try { assert.equal(await PC.chatAccess(teacher2), null, 'no plan note while plans are off'); assert.equal((await say(teacher2, { text: 'Fewer commas' })).json.code, 'notAllowed'); }
   finally { TOOLS.plansOn(); }
 });
 
@@ -208,7 +208,7 @@ test('chat: one turn at a time; a restart ends the turn as failed', async () => 
   assert.equal(busy.status, 409); assert.equal(busy.json.code, 'chatBusy');
   release(); await PC.settled(r.json.chat.id);
   // a restart: the pending turn is not running in this process
-  q.run("UPDATE proof_chats SET pending_id='gone', pending_at=? WHERE id=?", Date.now(), r.json.chat.id);
+  await qa.run("UPDATE proof_chats SET pending_id='gone', pending_at=? WHERE id=?", Date.now(), r.json.chat.id);
   const chat = await chatOf(teacher);
   assert.equal(chat.pending, null); assert.equal(chat.turns.at(-1).failed, 'restart');
 });
@@ -221,18 +221,18 @@ test('chat: follows its set (a new set\'s chat is taken over on save), goes with
   const setId = s.json.id;
   const chat = await chatOf(teacher, setId);
   assert.equal(chat.turns.length, 2, 'the saved set took the new set\'s chat');
-  assert.ok(q.get('SELECT 1 FROM proof_chats WHERE owner_id=? AND set_key=?', teacher.id, setId));
+  assert.ok(await qa.get('SELECT 1 FROM proof_chats WHERE owner_id=? AND set_key=?', teacher.id, setId));
   // another teacher can't read it through the set's id
-  TOOLS.givePlan(teacher2.id);
+  await TOOLS.givePlan(teacher2.id);
   assert.equal((await chatOf(teacher2, setId)).turns.length, 0);
   // the set is deleted: its chat goes
   const del = await call(`/api/games/${MH.id}/sets/${setId}`, { method: 'DELETE', user: teacher });
   assert.ok(del.status === 200 || del.status === 204, del.text);
-  assert.equal(q.get('SELECT COUNT(*) n FROM proof_chats WHERE set_key=?', setId).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM proof_chats WHERE set_key=?', setId)).n, 0);
   // the account goes: every chat of theirs
   await turn(teacher, { text: 'Another' });
-  G.forgetUser(teacher.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM proof_chats WHERE owner_id=?', teacher.id).n, 0);
+  await G.forgetUser(teacher.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM proof_chats WHERE owner_id=?', teacher.id)).n, 0);
 });
 
 // ---------------------------------------------------------------- class insights
@@ -243,7 +243,7 @@ async function assigned() {
   const r = await call('/api/teach/assign-proofread', { method: 'POST', body: { setId: s.json.id, classId: cls.id }, user: teacher });
   assert.equal(r.status, 200, r.text);
   const clId = /progress\/([^/?#]+)/.exec(r.json.redirect)[1];
-  const cl = L.getClassLesson(clId), step = L.steps(cl.lesson_id)[0];
+  const cl = await L.getClassLesson(clId), step = (await L.steps(cl.lesson_id))[0];
   return { cl, step, api: `/api/progress/${cl.id}/${step.id}/proofread`, ins: `/api/proof/insights/${cl.id}/${step.id}`, page: `/class/${cls.id}/progress/${cl.id}` };
 }
 
@@ -299,14 +299,14 @@ test('insights: the code\'s read names the kinds missed most, no ranking; plan n
   assert.ok(!JSON.stringify(c).includes('Mia'), 'no names in the facts or the read');
   // a teacher without the plan (another class's teacher can't see it at all)
   assert.equal((await call(w.ins, { user: teacher2 })).status, 404);
-  q.run("UPDATE billing_subscriptions SET status='canceled', current_period_end=? WHERE owner_id=?", Date.now() - 1000, String(teacher.id));
+  await qa.run("UPDATE billing_subscriptions SET status='canceled', current_period_end=? WHERE owner_id=?", Date.now() - 1000, String(teacher.id));
   try {
     const g = await call(w.ins, { user: teacher });
     assert.equal(g.json.access, 'plan'); assert.equal(g.json.facts, undefined);
     assert.equal((await call(w.ins, { method: 'POST', user: teacher })).json.code, 'teacherPlan');
     const pg = await call(w.page, { user: teacher });
     assert.match(pg.text, /part of the Teacher plan/); assert.match(pg.text, /href="\/trial"/); assert.doesNotMatch(pg.text, /Ask Oomba/);
-  } finally { TOOLS.givePlan(teacher.id); }
+  } finally { await TOOLS.givePlan(teacher.id); }
   // students: never
   assert.equal((await call(w.ins, { user: mia })).status, 404);
   assert.equal((await call(w.ins, { method: 'POST', user: mia })).status, 404);

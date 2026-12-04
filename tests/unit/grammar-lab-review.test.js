@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -27,17 +27,17 @@ const OVERRIDES = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-lessons/gramm
 let server, base;
 test.before(async () => { config.grammarLab = true; config.grammarLabUsers = ['*']; server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (p, u, { cookie = null, headers = {} } = {}) => { const r = await fetch(base + p, { headers: { ...H, ...headers, ...(cookie || u ? { cookie: cookie || cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
+const get = async (p, u, { cookie = null, headers = {} } = {}) => { const r = await fetch(base + p, { headers: { ...H, ...headers, ...(cookie || u ? { cookie: cookie || (await cookieFor(u.id)) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
 const post = async (p, u, body, { cookie = null } = {}) => {
-  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(cookie || u ? { cookie: cookie || cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
+  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(cookie || u ? { cookie: cookie || (await cookieFor(u.id)) } : {}) }, body: JSON.stringify(body) });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, json, text };
 };
 let n = 0;
-const newKid = (name = 'rvkid') => auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = (u, id) => q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
+const newKid = async (name = 'rvkid') => await auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
 const API = id => `/api/courses/grammar-lab/topic/${id}`;
 const itemOf = (topic, id) => GL.topic(topic).items.find(it => it.id === id);
 /** A wrong pick for the question on screen. */
@@ -49,11 +49,11 @@ const wordsAt = it => it.answer.map(i => tokenize(it.text)[i].t).join(' ');
 
 // ------------------------------------------------------------------------------------------------- copy and counts
 test('copy and counts: every topic\'s intro says the real rule and its counts; the header and mastery screen say them the same way', async () => {
-  const kid = newKid();
+  const kid = await newKid();
   for (const b of GL.bands()) for (const p of GL.pathwaysOf(b.id)) {
     // every topic: the rule with its per-level count, and the total with "plus one for each miss"
     for (const id of p.topics) {
-      if (p.topics.indexOf(id) > 0) master(kid, p.topics[p.topics.indexOf(id) - 1]);
+      if (p.topics.indexOf(id) > 0) await master(kid, p.topics[p.topics.indexOf(id) - 1]);
       const tp = GL.topic(id), per = tp.levels[0], total = tp.levels.reduce((a, x) => a + x, 0);
       const page = await get(`/courses/grammar-lab/${b.id}/${p.id}/${id}`, kid);
       assert.equal(page.status, 200, `${b.id}/${p.id}/${id}`);
@@ -64,7 +64,7 @@ test('copy and counts: every topic\'s intro says the real rule and its counts; t
   }
   // every topic in the course has 3 levels of 4, so the intro's numbers hold for all of them (Identifying Action Verbs too)
   for (const [id, t] of Object.entries(PLAN.topics)) assert.deepEqual(t.levels, [4, 4, 4], id);
-  const verbs = await get('/courses/grammar-lab/k-2/kinds-of-words/identifying-action-verbs', (() => { const k = newKid(); master(k, 'identifying-common-nouns'); return k; })());
+  const verbs = await get('/courses/grammar-lab/k-2/kinds-of-words/identifying-action-verbs', await (async () => { const k = await newKid(); await master(k, 'identifying-common-nouns'); return k; })());
   assert.match(verbs.text, /id="gl-rule">Each level has 4 questions\./); assert.match(verbs.text, /id="gl-count">12 questions, plus one for each miss\.</);
   // the header: what misses added, as a number the page shows next to the count
   const s = M.newRun({ items: 12, seed: 'copy' });
@@ -136,7 +136,7 @@ test('the reported repeats: the counter and the question change together (the pa
 
 // ------------------------------------------------------------------------------------------------- accuracy, progress
 test('the first-try line and partial progress: a topic\'s level, a unit\'s and a band\'s in-progress counts', async () => {
-  const kid = newKid(), U = 'capital-letters', T = 'capitalizing-names-and-dates';
+  const kid = await newKid(), U = 'capital-letters', T = 'capitalizing-names-and-dates';
   let r = await post(`${API(T)}/start`, kid, { unit: U, band: 'k-2' });
   // a topic in progress: its level on its tile, and the unit and band count it
   let unit = await get(`/courses/grammar-lab/k-2/${U}`, kid);
@@ -171,20 +171,20 @@ test('the first-try line and partial progress: a topic\'s level, a unit\'s and a
 // ------------------------------------------------------------------------------------------------- locks
 test('locks are consistent: every unit of every band opens its topics in order; a shared topic says where else it counts', async () => {
   for (const b of GL.bands()) for (const p of GL.pathwaysOf(b.id)) {
-    const kid = newKid('lock');
-    const states = () => GL.unitStates(kid, p);
+    const kid = await newKid('lock');
+    const states = async () => await GL.unitStates(kid, p);
     // a fresh student: the first topic open, every other one locked ("Master the one before first")
-    assert.deepEqual(states().map(s => s.open), p.topics.map((_, i) => i === 0), `${b.id}/${p.id} fresh`);
+    assert.deepEqual((await states()).map(s => s.open), p.topics.map((_, i) => i === 0), `${b.id}/${p.id} fresh`);
     // mastering in order opens exactly the next one
     for (let i = 0; i < p.topics.length - 1; i++) {
-      master(kid, p.topics[i]);
-      assert.deepEqual(states().map(s => s.open), p.topics.map((_, k) => k <= i + 1), `${b.id}/${p.id} after ${i + 1}`);
+      await master(kid, p.topics[i]);
+      assert.deepEqual((await states()).map(s => s.open), p.topics.map((_, k) => k <= i + 1), `${b.id}/${p.id} after ${i + 1}`);
     }
   }
   // the 3-5 Sound-alike Words unit: one topic, open; nothing else in it
   assert.deepEqual(GL.pathway('sound-alike-words', '3-5').topics, ['your-and-youre']);
   // the locked tile says why, and the API refuses a locked topic
-  const kid = newKid();
+  const kid = await newKid();
   const unit = await get('/courses/grammar-lab/3-5/fixing-sentences', kid);
   assert.match(unit.text, /class="gl-tile gl-locked" id="gl-topic-recognizing-fragments">[\s\S]*?Master the one before first/);
   assert.equal((await post(`${API('recognizing-fragments')}/start`, kid, { unit: 'fixing-sentences', band: '3-5' })).status, 403);
@@ -198,7 +198,7 @@ test('locks are consistent: every unit of every band opens its topics in order; 
 
 // ------------------------------------------------------------------------------------------------- resync
 test('a failed try re-syncs: a stale page, a run finished on another device, a topic whose items changed, a sign-in that ended', async () => {
-  const kid = newKid(), U = 'adjectives-and-adverbs', T = 'identifying-adjectives';
+  const kid = await newKid(), U = 'adjectives-and-adverbs', T = 'identifying-adjectives';
   let r = await post(`${API(T)}/start`, kid, { unit: U });
   const first = r.json.question;
   // the state endpoint: the run in progress, its question and summary
@@ -217,17 +217,17 @@ test('a failed try re-syncs: a stale page, a run finished on another device, a t
   r = await post(`${API(T)}/answer`, kid, { unit: U, id: now.id, marked: [0] });
   assert.equal(r.status, 409); assert.equal(r.json.mastered, true);
   assert.equal(r.json.closing.answered, 12); assert.equal(r.json.closing.next.title, 'Identifying Adverbs');
-  assert.ok(GL.masteredSet(kid).has(T));
+  assert.ok((await GL.masteredSet(kid)).has(T));
   st = await post(`${API(T)}/state`, kid, { unit: U });
   assert.equal(st.json.mastered, true);
   // a run kept across a change to its topic's items: an item place the topic no longer has is swapped, progress stays
-  const k2 = newKid();
+  const k2 = await newKid();
   r = await post(`${API(T)}/start`, k2, { unit: U });
   qn = r.json.question;
   for (let i = 0; i < 5; i++) { r = await post(`${API(T)}/answer`, k2, { unit: U, id: qn.id, marked: itemOf(T, qn.id).answer }); qn = r.json.question; }
-  const row = q.get('SELECT state FROM grammar_lab_quiz WHERE user_id=? AND topic=?', k2.id, T), s = JSON.parse(row.state);
+  const row = await qa.get('SELECT state FROM grammar_lab_quiz WHERE user_id=? AND topic=?', k2.id, T), s = JSON.parse(row.state);
   Object.assign(s, { items: 14 }); s.cur.item = 13; s.queue.push(12, 13);
-  q.run('UPDATE grammar_lab_quiz SET state=? WHERE user_id=? AND topic=?', JSON.stringify(s), k2.id, T);
+  await qa.run('UPDATE grammar_lab_quiz SET state=? WHERE user_id=? AND topic=?', JSON.stringify(s), k2.id, T);
   st = await post(`${API(T)}/state`, k2, { unit: U });
   assert.equal(st.status, 200, 'never a server error');
   assert.ok(GL.topic(T).items.some(it => it.id === st.json.question.id), 'a question the topic has');
@@ -238,11 +238,11 @@ test('a failed try re-syncs: a stale page, a run finished on another device, a t
   assert.equal((await get(`/courses/grammar-lab/k-2/${U}/${T}`, k2)).status, 200);
   // a sign-in that ended (idle too long, or ended on another device): the API says so (401, signedOut) and the page
   // sends the player to sign in again, never on as a new guest (which looked like the lesson starting over at level 1)
-  const k3 = newKid();
-  const cookie = cookieFor(k3.id);
+  const k3 = await newKid();
+  const cookie = await cookieFor(k3.id);
   await post(`${API(T)}/start`, k3, { unit: U }, { cookie });
-  const sid = q.get('SELECT id FROM sessions WHERE user_id=? ORDER BY created_at DESC', k3.id).id;
-  q.run('UPDATE sessions SET expires_at=1 WHERE id=?', sid);
+  const sid = (await qa.get('SELECT id FROM sessions WHERE user_id=? ORDER BY created_at DESC', k3.id)).id;
+  await qa.run('UPDATE sessions SET expires_at=1 WHERE id=?', sid);
   const res = await fetch(`${base}${API(T)}/answer`, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie }, body: JSON.stringify({ unit: U, id: 'x', marked: [0] }) });
   assert.equal(res.status, 401); assert.equal((await res.json()).signedOut, true);
   const ended = (res.headers.get('set-cookie') || '').match(/brb_ended=[^;]+/);
@@ -253,7 +253,7 @@ test('a failed try re-syncs: a stale page, a run finished on another device, a t
   const api2 = await post(`${API(T)}/state`, null, { unit: U }, { cookie: ended[0] });
   assert.equal(api2.status, 401); assert.equal(api2.json.signedOut, true);
   // the run waits on the account
-  assert.equal(GL.currentRun(k3, T).presented, 1);
+  assert.equal((await GL.currentRun(k3, T)).presented, 1);
   // with the flag off it is still a 404 for everyone
   config.grammarLab = false;
   assert.equal((await post(`${API(T)}/state`, null, { unit: U }, { cookie: ended[0] })).status, 404);
@@ -289,7 +289,7 @@ test('the adverb topics: both parse; each band\'s Adjectives and Adverbs has 2 t
   assert.deepEqual(GL.unitsWith('identifying-adverbs').map(p => `${p.band}/${p.id}`), ['k-2/adjectives-and-adverbs']);
   assert.deepEqual(GL.unitsWith('adverbs-how-when-where').map(p => `${p.band}/${p.id}`), ['3-5/adjectives-and-adverbs']);
   // the course page counts 2 topics in each band's unit
-  const kid = newKid();
+  const kid = await newKid();
   for (const b of ['k-2', '3-5']) {
     const course = await get(`/courses/grammar-lab?band=${b}`, kid);
     assert.match(course.text, new RegExp(`<section class="gl-bandsec gl-band-${b}"[\\s\\S]*?id="gl-unit-adjectives-and-adverbs">\\s*<span class="gl-ring" role="img" aria-label="0 of 2 topics mastered"`), b);
@@ -301,18 +301,18 @@ test('the adverb topics: both parse; each band\'s Adjectives and Adverbs has 2 t
   // a topic of the other band's unit is not in this band's unit
   assert.equal((await get('/courses/grammar-lab/k-2/adjectives-and-adverbs/adverbs-how-when-where', kid)).status, 404);
   assert.equal((await post(`${API('identifying-adverbs')}/start`, kid, { unit: 'adjectives-and-adverbs', band: '3-5' })).status, 404);
-  master(kid, 'identifying-adjectives');
-  for (const b of ['k-2', '3-5']) assert.deepEqual(GL.unitStates(kid, GL.pathway('adjectives-and-adverbs', b)).map(s => [s.mastered, s.open]), [[true, true], [false, true]], b);
+  await master(kid, 'identifying-adjectives');
+  for (const b of ['k-2', '3-5']) assert.deepEqual((await GL.unitStates(kid, GL.pathway('adjectives-and-adverbs', b))).map(s => [s.mastered, s.open]), [[true, true], [false, true]], b);
   // mastering the K-2 adverbs does not master the 3-5 one: they are different topics
   let r = await post(`${API('identifying-adverbs')}/start`, kid, { unit: 'adjectives-and-adverbs', band: 'k-2' });
   let qn = r.json.question;
   assert.equal(qn.ask, 'Tap the adverb.'); assert.equal(qn.need, 1);
   for (let i = 0; i < 40 && !(r.json && r.json.mastered); i++) { r = await post(`${API('identifying-adverbs')}/answer`, kid, { unit: 'adjectives-and-adverbs', band: 'k-2', id: qn.id, marked: itemOf('identifying-adverbs', qn.id).answer }); qn = r.json.question; }
   assert.equal(r.json.mastered, true);
-  assert.ok(GL.masteredSet(kid).has('identifying-adverbs'));
-  assert.ok(!GL.masteredSet(kid).has('adverbs-how-when-where'));
-  assert.deepEqual(GL.unitProgress(kid, GL.pathway('adjectives-and-adverbs', 'k-2')), { done: 2, total: 2, started: 0 });
-  assert.deepEqual(GL.unitProgress(kid, GL.pathway('adjectives-and-adverbs', '3-5')), { done: 1, total: 2, started: 0 });
+  assert.ok((await GL.masteredSet(kid)).has('identifying-adverbs'));
+  assert.ok(!(await GL.masteredSet(kid)).has('adverbs-how-when-where'));
+  assert.deepEqual(await GL.unitProgress(kid, GL.pathway('adjectives-and-adverbs', 'k-2')), { done: 2, total: 2, started: 0 });
+  assert.deepEqual(await GL.unitProgress(kid, GL.pathway('adjectives-and-adverbs', '3-5')), { done: 1, total: 2, started: 0 });
   // both are read aloud (K-2 and 3-5)
   assert.equal(GL.readsAloud(GL.topic('identifying-adverbs'), GL.pathway('adjectives-and-adverbs', 'k-2')), true);
   assert.equal(GL.readsAloud(GL.topic('adverbs-how-when-where'), GL.pathway('adjectives-and-adverbs', '3-5')), true);

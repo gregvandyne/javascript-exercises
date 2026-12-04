@@ -32,16 +32,16 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
-const boss = createUser({ username: 'CbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Build Oak' }).school;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'CbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Build Oak' })).school;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 let tn = 0;
-function teacherNow() {
-  const t = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Reyes ${++tn}`, role: 'teacher' }).user.id);
-  TOOLS.givePlan(t.id);
+async function teacherNow() {
+  const t = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Reyes ${++tn}`, role: 'teacher' })).user.id);
+  await TOOLS.givePlan(t.id);
   config.manipulativesUsers = [...(config.manipulativesUsers || []), t.username.toLowerCase()];
-  const cls = S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: t.id }).class;
-  for (const n of ['Ada Lin', 'Ben Cho']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
+  const cls = (await S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: t.id })).class;
+  for (const n of ['Ada Lin', 'Ben Cho']) { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }
   return t;
 }
 
@@ -113,7 +113,7 @@ test.after(async () => { CO.hooks.create = null; CB.hooks.provider = null; autot
 
 async function pageFor(viewport, scheme, teacher) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: scheme });
-  const c = cookieOf(teacher.id);
+  const c = await cookieOf(teacher.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }]);
   const page = await ctx.newPage();
   const errors = [];
@@ -133,7 +133,7 @@ const wide = page => page.evaluate(() => {
 test('ask, plan, building and done cards on a laptop and a phone, light and dark', { skip, timeout: 240000 }, async () => {
   for (const [vp, tag] of [[{ width: 1280, height: 800 }, '1280x800'], [{ width: 390, height: 844 }, '390x844']]) {
     for (const scheme of ['light', 'dark']) {
-      const teacher = teacherNow();
+      const teacher = await teacherNow();
       const { ctx, page, errors } = await pageFor(vp, scheme, teacher);
       await page.goto(`${BASE}/teach`);
       await page.click('#oc-bubble');
@@ -204,7 +204,7 @@ const frameOf = (page, key) => page.evaluate(k => {
 }, key);
 
 test('the preview survives a redraw (a new message, a job ending); version 2 loads fresh', { skip, timeout: 180000 }, async () => {
-  const teacher = teacherNow();
+  const teacher = await teacherNow();
   const { ctx, page, errors } = await pageFor({ width: 1280, height: 800 }, 'light', teacher);
   await page.goto(`${BASE}/teach`);
   await page.click('#oc-bubble');
@@ -257,7 +257,7 @@ test('the preview survives a redraw (a new message, a job ending); version 2 loa
 // Scrolling the chat over it still scrolls the chat.
 test('the preview is a still picture: a tap on it plays the game full screen, a scroll over it scrolls the chat', { skip, timeout: 240000 }, async () => {
   for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
-    const teacher = teacherNow();
+    const teacher = await teacherNow();
     const { ctx, page, errors } = await pageFor(vp, 'light', teacher);
     await page.goto(`${BASE}/teach`);
     await page.click('#oc-bubble');
@@ -319,7 +319,7 @@ test('the preview is a still picture: a tap on it plays the game full screen, a 
 /** The building card's rows as "done done now+ todo todo" (+: the row has its second line), read in the page. */
 const rowsIn = () => window.__rowsIn();
 test('the build card never goes back through a repair loop: Playtesting stays current with a calm note', { skip, timeout: 180000 }, async () => {
-  const teacher = teacherNow();
+  const teacher = await teacherNow();
   const { ctx, page, errors } = await pageFor({ width: 390, height: 844 }, 'light', teacher);
   await page.goto(`${BASE}/teach`);
   await page.click('#oc-bubble');
@@ -376,7 +376,7 @@ test('the build card never goes back through a repair loop: Playtesting stays cu
 // at a 360px chat and a 560px chat. COMPANION_SHOTS=<dir> saves the two cards.
 test('the done card\'s buttons: Play full screen across the card, the rest in an even grid at 360px and 560px chats', { skip, timeout: 240000 }, async () => {
   for (const [vp, chatW] of [[{ width: 360, height: 780 }, 360], [{ width: 1280, height: 860 }, 560]]) {
-    const teacher = teacherNow();
+    const teacher = await teacherNow();
     const { ctx, page, errors } = await pageFor(vp, 'light', teacher);
     await page.goto(`${BASE}/teach`);
     if (vp.width > 900) await page.addStyleTag({ content: `:root{--oc-w:${chatW}px !important}` });
@@ -427,7 +427,7 @@ const studioBtn = page => page.evaluate(() => {
   return { w: Math.round(b.getBoundingClientRect().width), lines: shown.getClientRects().length, h: Math.round(shown.getBoundingClientRect().height), lh, visible: shown.textContent.trim(), full: lg.textContent.trim(), cut: b.scrollWidth > b.clientWidth + 1, href: b.getAttribute('href'), lbl: !!lbl };
 });
 test('a pick survives a reload; the plan says what it sends; Open in Studio stays on one line at a 360px chat', { skip, timeout: 300000 }, async () => {
-  const teacher = teacherNow();
+  const teacher = await teacherNow();
   const { ctx, page, errors } = await pageFor({ width: 360, height: 780 }, 'light', teacher);
   await page.goto(`${BASE}/teach`);
   await page.click('#oc-bubble');
@@ -472,7 +472,7 @@ test('a pick survives a reload; the plan says what it sends; Open in Studio stay
   await ctx.close();
   // the longest translations, at the same 360px chat
   for (const [lang, short] of [['de', 'Studio'], ['ru', 'Студия'], ['fr', 'Studio']]) {
-    const t2 = teacherNow();
+    const t2 = await teacherNow();
     const o = await pageFor({ width: 360, height: 780 }, 'light', t2);
     await o.ctx.addCookies([{ name: 'lang', value: lang, url: BASE }]);
     await o.page.goto(`${BASE}/teach`);

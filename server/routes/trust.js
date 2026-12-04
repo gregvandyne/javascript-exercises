@@ -69,7 +69,7 @@ const CSS = raw(`<style>
 </style>`);
 
 // ---------------------------------------------------------------------------------------------------- /research
-router.get('/research', (req, res) => {
+router.get('/research', async (req, res) => {
   const t = req.t; const path = '/research';
   const card = r => html`<li class="panel" id="${r.key}" aria-labelledby="${r.key}-h">
     ${el(t, 'h3', `research.${r.key}.h`, {}, ` id="${r.key}-h"`)}
@@ -104,7 +104,7 @@ router.get('/research', (req, res) => {
       <li><a class="chip" href="${lp(req, '/compliance')}">${ico('🔒', { size: 18 })}${t('compliance.name')}</a></li>
     </ul>
   </div>`;
-  page(req, res, {
+  await page(req, res, {
     title: t('research.title'), description: t('research.description'), body, bodyClass: 'lp-page',
     seo: {
       index: true, path, langs: seo.langsWithKey('research.h1'), image: '/og/research.jpg', imageAlt: t('research.h1'), type: 'article',
@@ -120,7 +120,7 @@ router.get('/research', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------------------------------- /compliance
-router.get('/compliance', (req, res) => {
+router.get('/compliance', async (req, res) => {
   const t = req.t; const path = '/compliance';
   const google = googleEnabled();
   const vars = { email: mailLink(), privacy: '/privacy', safety: lp(req, '/safety'), count: availableLocales().length };
@@ -155,7 +155,7 @@ router.get('/compliance', (req, res) => {
       <li><a class="chip" href="${lp(req, '/research')}">${ico('📚', { size: 18 })}${t('research.name')}</a></li>
     </ul>
   </div>`;
-  page(req, res, {
+  await page(req, res, {
     title: t('compliance.title'), description: t('compliance.description'), body, bodyClass: 'lp-page',
     seo: {
       index: true, path, langs: seo.langsWithKey('compliance.h1'), image: '/og/compliance.jpg', imageAlt: t('compliance.h1'),

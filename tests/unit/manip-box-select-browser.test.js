@@ -15,7 +15,7 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -23,8 +23,8 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'BoxBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'BoxBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -40,7 +40,7 @@ const LAPTOP = () => ({ viewport: { width: 1280, height: 860 }, deviceScaleFacto
 const PHONE = () => ({ ...devices['iPhone 13'], deviceScaleFactor: 2 });
 async function open(who, hash, ctxOpts = LAPTOP()) {
   const ctx = await browser.newContext(ctxOpts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives${hash}`);
   const cdp = ctxOpts.hasTouch ? await ctx.newCDPSession(page) : null;
@@ -49,7 +49,7 @@ async function open(who, hash, ctxOpts = LAPTOP()) {
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
 /** A saved board opened through its share code, the board at the top of the window, everything fitted into it. */
 async function load(page, tool, state) {
-  const code = M.saveBoard(boss, { tool, title: 'Box test', state: { v: 2, ...state } }).board.code;
+  const code = (await M.saveBoard(boss, { tool, title: 'Box test', state: { v: 2, ...state } })).board.code;
   await page.waitForSelector('#mp-redeem-in');
   await page.fill('#mp-redeem-in', code); await page.press('#mp-redeem-in', 'Enter');
   await page.waitForFunction(() => document.querySelectorAll('#mp-content .mp-piece').length > 0);
@@ -213,15 +213,15 @@ test('on a phone: one finger still pans, a hold on empty space then a drag draws
 });
 
 test('the live room: a student box-selects in their own square, moves them together and deletes them (saved), never in a classmate\'s', { skip }, async () => {
-  const oak = S.createSchool(boss, { name: 'Box Oak' }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Box' });
-  const A = S.createClass(boss, oak.id, { name: 'Box 4A' }).class;
-  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Apple' }).user.id); S.addToClass(boss, A.id, kid.id);
-  const s = M.createSession(boss, { classId: A.id, tool: 'two-color-counters', title: 'Box room' }).session;
-  assert.ok(M.join(kid, { code: s.code }).ok);
+  const oak = (await S.createSchool(boss, { name: 'Box Oak' })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Box' });
+  const A = (await S.createClass(boss, oak.id, { name: 'Box 4A' })).class;
+  const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Apple' })).user.id); await S.addToClass(boss, A.id, kid.id);
+  const s = (await M.createSession(boss, { classId: A.id, tool: 'two-color-counters', title: 'Box room' })).session;
+  assert.ok((await M.join(kid, { code: s.code })).ok);
   const C = (id, x, y, extra = {}) => ({ id, kind: 'pos', x, y, w: 48, h: 48, rot: 0, filled: true, label: '+1', value: 1, color: '#FFD23F', ...extra });
-  assert.ok(M.saveArea(boss, s.id, kid.id, { v: 2, objects: [], pieces: [C('c1', 60, 80), C('c2', 130, 80), C('c3', 200, 80), C('c4', 60, 260), { ...C('tl', 130, 260), locked: true }] }).ok);
-  const saved = () => JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id).state);
+  assert.ok((await M.saveArea(boss, s.id, kid.id, { v: 2, objects: [], pieces: [C('c1', 60, 80), C('c2', 130, 80), C('c3', 200, 80), C('c4', 60, 260), { ...C('tl', 130, 260), locked: true }] })).ok);
+  const saved = async () => JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id)).state);
   const { ctx, page, errors } = await open(kid, `#live/${s.id}`);
   const rp = id => `.rm-area.mine .mp-piece[data-pid="${id}"]`;
   await page.waitForSelector(rp('c1')); await page.waitForTimeout(500);
@@ -237,11 +237,11 @@ test('the live room: a student box-selects in their own square, moves them toget
   const c2 = mid(await box(page, rp('c2')));
   await mdrag(page, c2, [c2[0] + 80, c2[1] + 120]);
   await page.waitForTimeout(1100);
-  const st = saved(), dy = Math.round(120 / z);
+  const st = await saved(), dy = Math.round(120 / z);
   for (const [id, x0] of [['c1', 60], ['c2', 130], ['c3', 200]]) { const p = st.pieces.find(x => x.id === id); assert.ok(Math.abs(p.x - x0 - Math.round(80 / z)) <= 2 && Math.abs(p.y - 80 - dy) <= 2, `${id} moved with the others and was saved (${p.x},${p.y})`); }
   assert.deepEqual([st.pieces.find(x => x.id === 'c4').y, st.pieces.find(x => x.id === 'tl').y], [260, 260], 'the others stayed');
   await page.keyboard.press('Backspace'); await page.waitForTimeout(1100);
-  assert.deepEqual(saved().pieces.map(p => p.id).sort(), ['c4', 'tl'], 'Backspace deleted the three, saved');
+  assert.deepEqual((await saved()).pieces.map(p => p.id).sort(), ['c4', 'tl'], 'Backspace deleted the three, saved');
   assert.equal(await page.isVisible('#rm-selpill'), false);
   // Off the student's own square (the room's background), a drag still pans the room.
   const v0 = await page.$eval('#rm-world', e => new DOMMatrix(getComputedStyle(e).transform).e);
@@ -252,5 +252,5 @@ test('the live room: a student box-selects in their own square, moves them toget
   assert.ok(Math.abs(v1 - v0 + 60) < 3, `the room panned (${v1 - v0})`);
   assert.deepEqual(errors, []);
   await ctx.close();
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });

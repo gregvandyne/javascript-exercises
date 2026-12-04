@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { call, publish, official, teacher, teacher2, mia, kid, mum, boss, school, auth, q, RL, config } from './_live.js';
+import { call, publish, official, teacher, teacher2, mia, kid, mum, boss, school, auth, q, RL, config, qa } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import * as FP from '../../server/services/flash-pics.js';
 import * as SB from '../../server/services/storybook.js';
@@ -26,14 +26,14 @@ import * as S from '../../server/services/schools.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const HTML = fs.readFileSync(path.join(ROOT, 'seed-games/flashcards.html'), 'utf8');
-const GAME = publish(official, HTML, { source: 'seed', slug: 'flashcards', title: 'Flashcards' });
+const GAME = await publish(official, HTML, { source: 'seed', slug: 'flashcards', title: 'Flashcards' });
 const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
 const base = `/api/games/${GAME.id}`;
 const up = (user, data = JPG) => call(`${base}/flash-pics`, { method: 'POST', user, body: { data: Buffer.from(data).toString('base64') } });
 const cards = (a = '', b = '') => [['habitat', 'where an animal lives', a, ...(b ? [b] : [])], ['predator', 'an animal that hunts others', '🦁']];
 let fake;
-test.beforeEach(() => {
-  RL._reset(); q.run('DELETE FROM made_book_ai_days'); D._resetPace();
+test.beforeEach(async () => {
+  RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); D._resetPace();
   Object.assign(config, { storybookPicturesFreePerDay: 40, storybookPicturesPlanPerDay: 40, storybookDrawAtOnce: 2, geminiKey: '', aiDailyBudgetUsd: 1000, aiMonthlyBudgetUsd: 100000 });
   SB.hooks.screenImage = async () => 'allow'; D.hooks.screenImage = async () => 'allow';
   fake = fakeGemini(GM);
@@ -56,7 +56,7 @@ test('cleanFlashItems: our own picture refs on the front, the back or both; neve
 });
 
 test('upload: the Storybook\'s own checks (JPEG only, size, no person, nothing private or unsafe); refused pictures are never kept', async () => {
-  q.run('DELETE FROM flash_pics');
+  await qa.run('DELETE FROM flash_pics');
   const verdicts = { person: 'imgPerson', personal_info: 'imgPersonal', unsafe: 'imgUnsafe' };
   for (const [v, code] of Object.entries(verdicts)) {
     SB.hooks.screenImage = async () => v;
@@ -66,7 +66,7 @@ test('upload: the Storybook\'s own checks (JPEG only, size, no person, nothing p
   }
   SB.hooks.screenImage = async () => 'resting';
   assert.equal((await up(teacher)).json.code, 'imgResting');
-  assert.equal(q.get('SELECT COUNT(*) n FROM flash_pics').n, 0, 'nothing refused is kept');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM flash_pics')).n, 0, 'nothing refused is kept');
   SB.hooks.screenImage = async () => 'allow';
   const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108020000009077', 'hex');
   assert.equal((await up(teacher, png)).json.code, 'imgType', 'a JPEG only, as book pictures');
@@ -74,21 +74,21 @@ test('upload: the Storybook\'s own checks (JPEG only, size, no person, nothing p
   assert.equal((await up(teacher, big)).status, 413, 'the book pictures\' size limit');
   const r = await up(teacher);
   assert.equal(r.status, 200, r.text); assert.match(r.json.ref, /^img:[A-Za-z0-9]{16}$/);
-  const row = q.get('SELECT * FROM flash_pics WHERE id=?', r.json.ref.slice(4));
+  const row = await qa.get('SELECT * FROM flash_pics WHERE id=?', r.json.ref.slice(4));
   assert.equal(row.owner_id, teacher.id); assert.equal(row.kind, 'upload'); assert.equal(row.state, 'done');
   // the daily count of picture checks is the book maker's own
-  assert.ok(q.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day LIKE ?', teacher.id, '%:pic').n >= 1);
+  assert.ok((await qa.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day LIKE ?', teacher.id, '%:pic')).n >= 1);
 });
 
 test('who may add pictures: Storybook\'s rule; a student, a child, a guest, a family grown-up and signed out may not upload or paint', async () => {
-  const guest = auth.createGuest();
-  for (const u of [teacher, boss, mia, kid, guest]) assert.equal(FP.canPicture(u), SB.canMake(u) && !auth.isGrownup(u), u.username);
-  assert.equal(FP.canPicture(teacher), true); assert.equal(FP.canPicture(mia), false); assert.equal(FP.canPicture(kid), false);
+  const guest = await auth.createGuest();
+  for (const u of [teacher, boss, mia, kid, guest]) assert.equal(await FP.canPicture(u), (await SB.canMake(u)) && !auth.isGrownup(u), u.username);
+  assert.equal(await FP.canPicture(teacher), true); assert.equal(await FP.canPicture(mia), false); assert.equal(await FP.canPicture(kid), false);
   const was = config.storyPictureBooks;
   config.storyPictureBooks = ['teacher', 'parent'];
   try {
-    assert.equal(SB.canMake(mum), true, 'Storybook lets a family grown-up make books with this flag');
-    assert.equal(FP.canPicture(mum), false, 'but their flashcards live in their own save only: no pictures');
+    assert.equal(await SB.canMake(mum), true, 'Storybook lets a family grown-up make books with this flag');
+    assert.equal(await FP.canPicture(mum), false, 'but their flashcards live in their own save only: no pictures');
     for (const [who, u, status] of [['student', mia, 403], ['child', kid, 403], ['guest', guest, 403], ['family grown-up (the fence: 404)', mum, 404], ['signed out', null, 401]]) {
       assert.equal((await up(u)).status, status, `${who} upload`);
       assert.equal((await call(`${base}/flash-pics/paint`, { method: 'POST', user: u, body: { asks: [{ subject: 'cat' }] } })).status, status, `${who} paint`);
@@ -101,11 +101,11 @@ test('who may add pictures: Storybook\'s rule; a student, a child, a guest, a fa
 });
 
 test('a set shows only its owner\'s pictures; who sees one: its owner, and anyone with a set of theirs that names it', async () => {
-  q.run('DELETE FROM flash_pics'); q.run('DELETE FROM game_sets');
+  await qa.run('DELETE FROM flash_pics'); await qa.run('DELETE FROM game_sets');
   const mine = (await up(teacher)).json.ref, theirs = (await up(teacher2)).json.ref;
   const s = await call(`${base}/sets`, { method: 'POST', user: teacher, body: { items: [{ t: 'Habitats', c: cards(mine, theirs) }] } });
   assert.equal(s.status, 200, s.text);
-  assert.deepEqual(G.get(GAME.id, s.json.id).items[0].c[0], ['habitat', 'where an animal lives', mine], 'another teacher\'s picture is left off');
+  assert.deepEqual((await G.get(GAME.id, s.json.id)).items[0].c[0], ['habitat', 'where an animal lives', mine], 'another teacher\'s picture is left off');
   const get = (u, ref, set = '') => call(`${base}/flash-pics/${ref.slice(4)}${set ? `?set=${set}` : ''}`, { user: u });
   assert.equal((await get(teacher, mine)).status, 200);
   assert.equal((await get(teacher, mine)).headers.get('content-type'), 'image/jpeg');
@@ -122,44 +122,44 @@ test('a set shows only its owner\'s pictures; who sees one: its owner, and anyon
 });
 
 test('Oomba paints it: queued with a placeholder, painted through the book pictures\' path (house style, the daily pictures, the check)', async () => {
-  q.run('DELETE FROM flash_pics');
+  await qa.run('DELETE FROM flash_pics');
   const r = await call(`${base}/flash-pics/paint`, { method: 'POST', user: teacher, body: { asks: [{ subject: 'habitat', note: 'a pond with frogs' }, { subject: 'predator' }] } });
   assert.equal(r.status, 200, r.text); assert.equal(r.json.refs.length, 2); assert.ok(r.json.refs.every(x => /^img:/.test(x)));
   const [a, b] = r.json.refs;
   // until it is painted, a placeholder (202)
   const first = await call(`${base}/flash-pics/${a.slice(4)}`, { user: teacher });
   assert.ok(first.status === 202 || first.status === 200);
-  for (let k = 0; k < 400 && q.get("SELECT COUNT(*) n FROM flash_pics WHERE state IN ('queued','drawing')").n; k++) { FP.kick(); await new Promise(res => setTimeout(res, 25)); }
+  for (let k = 0; k < 400 && (await qa.get("SELECT COUNT(*) n FROM flash_pics WHERE state IN ('queued','drawing')")).n; k++) { await FP.kick(); await new Promise(res => setTimeout(res, 25)); }
   await FP.settle();
-  for (const ref of [a, b]) assert.equal(q.get('SELECT state FROM flash_pics WHERE id=?', ref.slice(4)).state, 'done');
+  for (const ref of [a, b]) assert.equal((await qa.get('SELECT state FROM flash_pics WHERE id=?', ref.slice(4))).state, 'done');
   assert.equal((await call(`${base}/flash-pics/${a.slice(4)}`, { user: teacher })).status, 200);
   const prompts = fake.calls.map(c => c.body.contents[0].parts[0].text);
   assert.equal(prompts.length, 2);
   assert.ok(prompts.every(p => p.includes(GM.HOUSE_STYLE)), 'the Storybook\'s house style');
   assert.match(prompts[0], /What the picture shows: habitat\./); assert.match(prompts[0], /a pond with frogs/);
   assert.equal(fake.calls[0].body.generationConfig.imageConfig.aspectRatio, '4:3');
-  assert.equal(q.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day LIKE ?', teacher.id, '%:draw').n, 2, 'the same daily pictures as books');
-  assert.deepEqual(FP.stateOf(teacher, [a]), { [a]: { state: 'done', reason: '' } }); assert.deepEqual(FP.stateOf(mia, [a]), {});
+  assert.equal((await qa.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day LIKE ?', teacher.id, '%:draw')).n, 2, 'the same daily pictures as books');
+  assert.deepEqual(await FP.stateOf(teacher, [a]), { [a]: { state: 'done', reason: '' } }); assert.deepEqual(await FP.stateOf(mia, [a]), {});
   // words the book maker refuses are refused here too; the day's pictures used: nothing more is queued
   assert.equal((await call(`${base}/flash-pics/paint`, { method: 'POST', user: teacher, body: { asks: [{ subject: 'call 555-123-4567' }] } })).status, 400);
   config.storybookPicturesFreePerDay = 3;
   const more = await call(`${base}/flash-pics/paint`, { method: 'POST', user: teacher, body: { asks: [{ subject: 'prey' }, { subject: 'erosion' }] } });
   assert.equal(more.status, 200); assert.equal(more.json.refs.filter(Boolean).length, 1); assert.equal(more.json.more, 1);
-  config.storybookPicturesFreePerDay = 2; q.run("UPDATE made_book_ai_days SET n=2 WHERE user_id=? AND day LIKE '%:draw'", teacher.id);
+  config.storybookPicturesFreePerDay = 2; await qa.run("UPDATE made_book_ai_days SET n=2 WHERE user_id=? AND day LIKE '%:draw'", teacher.id);
   assert.equal((await call(`${base}/flash-pics/paint`, { method: 'POST', user: teacher, body: { asks: [{ subject: 'prey' }] } })).json.code, 'limit');
   // a painting our picture check refuses is never kept
-  config.storybookPicturesFreePerDay = 40; q.run('DELETE FROM made_book_ai_days');
+  config.storybookPicturesFreePerDay = 40; await qa.run('DELETE FROM made_book_ai_days');
   D.hooks.screenImage = async () => 'person';
   const no = (await call(`${base}/flash-pics/paint`, { method: 'POST', user: teacher, body: { asks: [{ subject: 'tiger' }] } })).json.refs[0];
-  for (let k = 0; k < 400 && q.get("SELECT COUNT(*) n FROM flash_pics WHERE state IN ('queued','drawing')").n; k++) { FP.kick(); await new Promise(res => setTimeout(res, 25)); }
+  for (let k = 0; k < 400 && (await qa.get("SELECT COUNT(*) n FROM flash_pics WHERE state IN ('queued','drawing')")).n; k++) { await FP.kick(); await new Promise(res => setTimeout(res, 25)); }
   await FP.settle();
-  const row = q.get('SELECT * FROM flash_pics WHERE id=?', no.slice(4));
+  const row = await qa.get('SELECT * FROM flash_pics WHERE id=?', no.slice(4));
   assert.equal(row.state, 'fallback'); assert.equal(row.reason, 'refused'); assert.equal(row.bytes, null);
   assert.equal((await call(`${base}/flash-pics/${no.slice(4)}`, { user: teacher })).status, 404);
 });
 
 test('print: the cut-out cards and the study sheet carry the pictures this viewer may see, from our own route only', async () => {
-  q.run('DELETE FROM flash_pics'); q.run('DELETE FROM game_sets');
+  await qa.run('DELETE FROM flash_pics'); await qa.run('DELETE FROM game_sets');
   const ref = (await up(teacher)).json.ref, back = (await up(teacher)).json.ref;
   const s = (await call(`${base}/sets`, { method: 'POST', user: teacher, body: { items: [{ t: 'Habitats', c: cards(ref, back) }] } })).json.id;
   const doc = as => ({ t: 'Habitats', c: cards(ref, back), as, set: s });
@@ -181,27 +181,27 @@ test('print: the cut-out cards and the study sheet carry the pictures this viewe
 });
 
 test('deleting: a set takes the pictures only it used; the account takes them all; pictures no saved set uses go after keepDays', async () => {
-  q.run('DELETE FROM flash_pics'); q.run('DELETE FROM game_sets');
+  await qa.run('DELETE FROM flash_pics'); await qa.run('DELETE FROM game_sets');
   const a = (await up(teacher)).json.ref, b = (await up(teacher)).json.ref;
   const s1 = (await call(`${base}/sets`, { method: 'POST', user: teacher, body: { items: [{ t: 'One', c: cards(a, b) }] } })).json.id;
   const s2 = (await call(`${base}/sets`, { method: 'POST', user: teacher, body: { items: [{ t: 'Two', c: cards(b) }] } })).json.id;
-  const has = ref => !!q.get('SELECT 1 FROM flash_pics WHERE id=?', ref.slice(4));
+  const has = async ref => !!(await qa.get('SELECT 1 FROM flash_pics WHERE id=?', ref.slice(4)));
   assert.equal((await call(`${base}/sets/${s1}`, { method: 'DELETE', user: teacher })).status, 200);
-  assert.equal(has(a), false, 'a picture only the deleted set used goes with it'); assert.equal(has(b), true, 'one another set uses stays');
+  assert.equal(await has(a), false, 'a picture only the deleted set used goes with it'); assert.equal(await has(b), true, 'one another set uses stays');
   // a picture taken off a set when it is saved again goes too
   await call(`${base}/sets`, { method: 'POST', user: teacher, body: { id: s2, items: [{ t: 'Two', c: cards() }] } });
-  assert.equal(has(b), false);
+  assert.equal(await has(b), false);
   // an unsaved draft's picture: kept for keepDays, then gone
   const c = (await up(teacher)).json.ref;
-  assert.equal(FP.pruneUnused(), 0); assert.equal(has(c), true);
-  assert.equal(FP.pruneUnused(Date.now() + (FP.LIMITS.keepDays + 1) * 864e5), 1); assert.equal(has(c), false);
+  assert.equal(await FP.pruneUnused(), 0); assert.equal(await has(c), true);
+  assert.equal(await FP.pruneUnused(Date.now() + (FP.LIMITS.keepDays + 1) * 864e5), 1); assert.equal(await has(c), false);
   // the account: every picture of theirs
-  const tmp = S.createSchoolAccount(boss, school.id, { rosterName: 'Temp Teacher', role: 'teacher' }).user;
+  const tmp = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Temp Teacher', role: 'teacher' })).user;
   const d = (await up(tmp)).json.ref;
   await call(`${base}/sets`, { method: 'POST', user: tmp, body: { items: [{ t: 'Mine', c: cards(d) }] } });
-  assert.equal(has(d), true);
-  const del = deleteAccount(tmp.id, boss, { by: 'admin', leaveSchools: true });
+  assert.equal(await has(d), true);
+  const del = await deleteAccount(tmp.id, boss, { by: 'admin', leaveSchools: true });
   assert.equal(del.ok, true, JSON.stringify(del));
-  assert.equal(has(d), false, 'the account\'s pictures go with it');
-  assert.equal(q.get('SELECT COUNT(*) n FROM flash_pics WHERE owner_id=?', tmp.id).n, 0);
+  assert.equal(await has(d), false, 'the account\'s pictures go with it');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM flash_pics WHERE owner_id=?', tmp.id)).n, 0);
 });

@@ -16,7 +16,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
 config.liveClassroom = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -32,8 +32,8 @@ TOOLS.plansOn();
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
-test.after(() => { for (const s of LS.openSessions()) LS.endSession(s.id); server.close(); });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+test.after(async () => { for (const s of LS.openSessions()) await LS.endSession(s.id); server.close(); });
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function call(p, { body, cookie = '', headers = {} } = {}) {
   const h = { ...headers, ...(cookie ? { cookie } : {}) };
   if (body !== undefined) h['content-type'] = 'application/json';
@@ -41,29 +41,29 @@ async function call(p, { body, cookie = '', headers = {} } = {}) {
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json, headers: r.headers };
 }
-const as = who => (p, o = {}) => call(p, { ...o, cookie: `${cookieFor(who.id)}${o.cookie ? `; ${o.cookie}` : ''}` });
+const as = who => async (p, o = {}) => call(p, { ...o, cookie: `${await cookieFor(who.id)}${o.cookie ? `; ${o.cookie}` : ''}` });
 
-const boss = createUser({ username: 'HlgsBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Live Oak' }).school;
-const staff = n => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n, role: 'teacher' }).user.id);
-const reyes = staff('Ms Reyes'), other = staff('Mr Other');
-TOOLS.givePlan(reyes.id);
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: reyes.id }).class;
-const cls2 = S.createClass(boss, oak.id, { name: 'Room 10', teacherId: other.id }).class;
-const kid = (n, c = cls) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-const [ada, ben] = ['Ada', 'Ben'].map(n => kid(n));
-const zed = kid('Zed', cls2);
+const boss = await createUser({ username: 'HlgsBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Live Oak' })).school;
+const staff = async n => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n, role: 'teacher' })).user.id);
+const reyes = await staff('Ms Reyes'), other = await staff('Mr Other');
+await TOOLS.givePlan(reyes.id);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: reyes.id })).class;
+const cls2 = (await S.createClass(boss, oak.id, { name: 'Room 10', teacherId: other.id })).class;
+const kid = async (n, c = cls) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+const [ada, ben] = await Promise.all(['Ada', 'Ben'].map(async n => await kid(n)));
+const zed = await kid('Zed', cls2);
 Object.assign(config, { homeroom: true, homeroomUsers: [reyes.username.toLowerCase()], manipulativesUsers: [reyes.username.toLowerCase()] });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon, htmlText) {
-  const g = games.createGame(official.id, { title });
-  const v = games.addVersion(g.id, htmlText, { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
-  return games.getGame(g.id);
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon, htmlText) {
+  const g = await games.createGame(official.id, { title });
+  const v = await games.addVersion(g.id, htmlText, { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
+  return await games.getGame(g.id);
 }
-made('Brain Board', 'brain-board', '🌟', fs.readFileSync('seed-games/brain-board.html', 'utf8'));
-made('Typing Zoo', 'typing-zoo', '⌨️', '<title>Typing Zoo</title><h1>Typing Zoo</h1>');
-made('Sum Racer', 'sum-racer', '🏎️', '<title>Sum Racer</title><h1>Sum Racer</h1>');
+await made('Brain Board', 'brain-board', '🌟', fs.readFileSync('seed-games/brain-board.html', 'utf8'));
+await made('Typing Zoo', 'typing-zoo', '⌨️', '<title>Typing Zoo</title><h1>Typing Zoo</h1>');
+await made('Sum Racer', 'sum-racer', '🏎️', '<title>Sum Racer</title><h1>Sum Racer</h1>');
 const C = `/api/homeroom/${cls.id}`;
 const FRAMED = { 'sec-fetch-dest': 'iframe' };
 
@@ -82,7 +82,7 @@ test('Find lessons: Games, Live games, Teaching tools, then lessons; a live game
 
 test('the class\'s live game: the board, the projector, a desk joins as themselves, End by its host only', async () => {
   assert.equal((await as(reyes)(`${C}/livegame`)).json.game, null);
-  const r = LS.createSession(reyes, { mode: 'board', audience: 'class', classId: cls.id, starter: 'bank:board:a8:math+science' });
+  const r = await LS.createSession(reyes, { mode: 'board', audience: 'class', classId: cls.id, starter: 'bank:board:a8:math+science' });
   assert.ok(r.ok, r.code);
   const s = r.session;
   let g = (await as(reyes)(`${C}/livegame`)).json.game;
@@ -117,11 +117,11 @@ test('the class\'s live game: the board, the projector, a desk joins as themselv
   assert.equal(LS.openForClass(cls.id), null);
   assert.equal((await as(ada)(`/api/desk/${cls.id}/state`)).json.livegame, null);
   assert.equal((await as(ada)(`/api/desk/${cls.id}/livegame`, { body: {} })).status, 404);
-  assert.equal(LG.end(cls, reyes).ok, false);
+  assert.equal((await LG.end(cls, reyes)).ok, false);
 });
 
 test('the live pages in Homeroom\'s frame: no chrome, framed by this site only; on their own as before', async () => {
-  const r = LS.createSession(reyes, { mode: 'board', audience: 'class', classId: cls.id, starter: 'bank:board:a8:math+science', replace: true });
+  const r = await LS.createSession(reyes, { mode: 'board', audience: 'class', classId: cls.id, starter: 'bank:board:a8:math+science', replace: true });
   assert.ok(r.ok, r.code);
   const s = r.session;
   // the landing, framed with ?in=hr: bare, frame-ancestors 'self', the cookie for the next pages in the frame
@@ -147,13 +147,13 @@ test('the live pages in Homeroom\'s frame: no chrome, framed by this site only; 
   // a framed page that is not a live page is not opened up
   const other = await as(reyes)('/join?in=hr', { headers: FRAMED });
   assert.equal(other.headers.get('x-frame-options'), 'DENY');
-  LS.endSession(s.id);
+  await LS.endSession(s.id);
 });
 
 test('QA round 2: a closing page\'s last pulse clears the desk at once (N8); a set opened reads as opened (Started)', async () => {
-  H.setLive(reyes, cls, 'start');
-  const g = games.getGameBySlug('sum-racer');
-  const h = HO.handOut(reyes, cls, { gameId: g.id, to: { kind: 'desk', id: ben.id } });
+  await H.setLive(reyes, cls, 'start');
+  const g = await games.getGameBySlug('sum-racer');
+  const h = await HO.handOut(reyes, cls, { gameId: g.id, to: { kind: 'desk', id: ben.id } });
   assert.ok(h.ok, h.code);
   const cl = h.classLesson.id;
   const p1 = await as(ben)(`/api/desk/${cls.id}/pulse`, { body: { where: 'game', on: cl, idle: 0 } });
@@ -166,6 +166,6 @@ test('QA round 2: a closing page\'s last pulse clears the desk at once (N8); a s
   // a practice set opened in the player (the desk's pulse: a tool, that set): opened, until class ends
   OP.mark(cls.id, ada.id, 'clX');
   assert.ok(OP.has(cls.id, ada.id, 'clX'));
-  H.setLive(reyes, cls, 'end');
+  await H.setLive(reyes, cls, 'end');
   assert.equal(OP.has(cls.id, ada.id, 'clX'), false);
 });

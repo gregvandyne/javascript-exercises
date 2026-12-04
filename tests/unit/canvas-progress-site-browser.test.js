@@ -14,7 +14,7 @@ const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
 const L = await import('../../server/services/lessons.js');
 const P = await import('../../server/services/progress.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { canvasTag, CANVAS_LATEST } = await import('../../server/services/canvaskit.js');
 
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
@@ -23,11 +23,11 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'BarnBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Barnyard Primary' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Mr Field', role: 'teacher' }).user.id);
-const cls = S.createClass(boss, school.id, { name: '3c maths', teacherId: teacher.id }).class;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'BarnBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Barnyard Primary' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Mr Field', role: 'teacher' })).user.id);
+const cls = (await S.createClass(boss, school.id, { name: '3c maths', teacherId: teacher.id })).class;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 // "Barnyard Add-Up": column addition, Guided, fixed problems (the tens carry into the hundreds in two of them)
 const PROBLEMS = [[64, 58], [93, 19], [27, 15], [46, 38]].map(([a, b]) => ({ tool: 'digits.add', a, b, story: 'The barn has {a} hens and {b} ducks. How many birds?' }));
@@ -37,9 +37,9 @@ const DATA = {
   problems: PROBLEMS, gen: null, steps: {}, hints: {},
 };
 const PAGE = `<title>Barnyard Add-Up</title>\n${canvasTag()}\n<div id="oc-app"></div>\n<script type="application/json" id="oc-activity">\n${JSON.stringify(DATA)}\n</script>\n<script>Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent));</script>`;
-const game = games.createGame(teacher.id, { title: 'Barnyard Add-Up', icon: '🐄', cover: 'mint', category: 'learning' });
-const ver = games.addVersion(game.id, PAGE, { notes: 'Builder: made', createdBy: teacher.id, safetyStatus: 'pass' });
-q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", ver.id, game.id);
+const game = await games.createGame(teacher.id, { title: 'Barnyard Add-Up', icon: '🐄', cover: 'mint', category: 'learning' });
+const ver = await games.addVersion(game.id, PAGE, { notes: 'Builder: made', createdBy: teacher.id, safetyStatus: 'pass' });
+await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", ver.id, game.id);
 
 let server, BASE;
 test.before(async () => {
@@ -52,19 +52,19 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 test('a student who answers every problem and leaves before the end card is done, with the score; the teacher sees it', { skip, timeout: 180e3 }, async () => {
   assert.equal(CANVAS_LATEST, '1.7.0');
-  const lesson = L.createLesson(teacher, school.id, { title: 'Barnyard Add-Up' }).lesson;
-  const step = L.addStep(teacher, lesson.id, { kind: 'game', gameId: game.id, body: 'Play it' }).step;
-  const cl = L.assign(teacher, cls.id, lesson.id, {}).classLesson;
-  const kid = S.createSchoolAccount(teacher, school.id, { rosterName: 'Jamie Lee' }).user; S.addToClass(teacher, cls.id, kid.id);
+  const lesson = (await L.createLesson(teacher, school.id, { title: 'Barnyard Add-Up' })).lesson;
+  const step = (await L.addStep(teacher, lesson.id, { kind: 'game', gameId: game.id, body: 'Play it' })).step;
+  const cl = (await L.assign(teacher, cls.id, lesson.id, {})).classLesson;
+  const kid = (await S.createSchoolAccount(teacher, school.id, { rosterName: 'Jamie Lee' })).user; await S.addToClass(teacher, cls.id, kid.id);
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const [name, value] = cookieOf(kid.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(kid.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${BASE}/play/${games.getGame(game.id).slug}?lesson=${cl.id}&step=${step.id}`);
+  await page.goto(`${BASE}/play/${(await games.getGame(game.id)).slug}?lesson=${cl.id}&step=${step.id}`);
   const f = page.frameLocator('#gameframe');
   await f.locator('.oc-dbox').first().waitFor({ timeout: 60e3 });
-  const row = () => P.get(cl.id, step.id, kid.id) || {};
-  const waitFor = async ok => { for (let i = 0; i < 50 && !ok(row()); i++) await page.waitForTimeout(100); return row(); };
+  const row = async () => (await P.get(cl.id, step.id, kid.id)) || {};
+  const waitFor = async ok => { for (let i = 0; i < 50 && !ok(await row()); i++) await page.waitForTimeout(100); return await row(); };
   for (const [n, p] of PROBLEMS.entries()) {
     // the keyboard only: the ones box, then the digits (the kit moves to the tens, then the hundreds)
     await f.locator('.oc-dbox[data-col="0"]').click();
@@ -87,7 +87,7 @@ test('a student who answers every problem and leaves before the end card is done
   await ctx.close();
   // the teacher's Progress page: done, with the score (never 0/1 and "–")
   const t = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const [tn, tv] = cookieOf(teacher.id).split('='); await t.addCookies([{ name: tn, value: tv, url: BASE }]);
+  const [tn, tv] = (await cookieOf(teacher.id)).split('='); await t.addCookies([{ name: tn, value: tv, url: BASE }]);
   const tp = await t.newPage();
   await tp.goto(`${BASE}/class/${cls.id}/progress/${cl.id}`);
   const tr = tp.locator('tr', { hasText: 'Jamie Lee' }).first();

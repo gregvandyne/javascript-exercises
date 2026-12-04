@@ -32,9 +32,9 @@ import { teacherPlan } from './teacher-plan.js';
 
 /** Where someone's library is (docs/decisions.md "Teaching tools holds Build and My library"): Teaching tools' My library
  *  for school staff, Build for everyone else, with the same query (qs: 'type=boards', 'folder=<id>', 'view=oomba'...). */
-export function libraryHref(u, qs = '') {
+export async function libraryHref(u, qs = '') {
   const q = /(^|&)(view|folder)=/.test(qs) ? qs : qs ? `view=library&${qs}` : '';
-  return S.isSchoolStaff(u) ? `/tools?${q || 'view=library'}` : `/build${q ? `?${q}` : ''}`;
+  return (await S.isSchoolStaff(u)) ? `/tools?${q || 'view=library'}` : `/build${q ? `?${q}` : ''}`;
 }
 /** Are paid plans on for everyone (not only behind the preview cookie)? The same for every request and every job. */
 export const plansOn = () => billingOn() && !!config.billingPublic;
@@ -42,22 +42,22 @@ export const plansOn = () => billingOn() && !!config.billingPublic;
 export const isTester = u => !!u && config.manipulativesUsers.includes(String(u.username || '').toLowerCase());
 /** The free teaching tools (Figures, the Manipulatives) for this account, behind a tool's switch (on): 'yes' (school
  *  staff and the platform admin) or null (the normal 404). Never 'plan': these tools need no plan. */
-export function freeToolAccess(u, on = true) {
+export async function freeToolAccess(u, on = true) {
   if (!on || !u || u.is_guest || u.banned || isGrownup(u)) return null;
-  return S.isPlatformAdmin(u) || S.isSchoolStaff(u) ? 'yes' : null;
+  return S.isPlatformAdmin(u) || (await S.isSchoolStaff(u)) ? 'yes' : null;
 }
 /** Where a staff member without a Teacher plan tool goes to get it: /plans while paid plans are on for everyone, else ''
  *  (no page to send them to: the button only says it is part of the Teacher plan). null when they have it. */
-export const planLink = (u, on = true) => (toolAccess(u, on) === 'yes' ? null : plansOn() ? '/plans' : '');
+export const planLink = async (u, on = true) => ((await toolAccess(u, on)) === 'yes' ? null : plansOn() ? '/plans' : '');
 /**
  * A Teacher plan tool (Oomba, the tools' AI drafting) for this account, behind a switch (on): 'yes' (may use it), 'plan' (school staff without
  * the Teacher plan, while plans are on) or null (the normal 404).
  */
-export function toolAccess(u, on = true) {
+export async function toolAccess(u, on = true) {
   if (!on || !u || u.is_guest || u.banned || isGrownup(u)) return null;
   if (S.isPlatformAdmin(u)) return 'yes';
-  if (!S.isSchoolStaff(u)) return null;
+  if (!(await S.isSchoolStaff(u))) return null;
   if (isTester(u)) return 'yes';
   if (!plansOn()) return null;
-  return teacherPlan(u.id).entitled ? 'yes' : 'plan';
+  return (await teacherPlan(u.id)).entitled ? 'yes' : 'plan';
 }

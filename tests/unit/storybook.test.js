@@ -11,7 +11,7 @@
 import './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { call, teacher, teacher2, mia, zed, kid, mum, boss, cls, cls2, q, RL, config, S, cookieFor, ctx } from './_live.js';
+import { call, teacher, teacher2, mia, zed, kid, mum, boss, cls, cls2, q, RL, config, S, cookieFor, ctx, qa } from './_live.js';
 import * as SB from '../../server/services/storybook.js';
 import * as C from '../../server/services/oomba-chat.js';
 import * as CORE from '../../public/js/storybook-core.js';
@@ -41,8 +41,8 @@ async function start(user = teacher, setup = SETUP) {
   await settle();
   return r.json.redirect.split('/').pop();
 }
-test.beforeEach(() => {
-  RL._reset(); q.run('DELETE FROM made_book_ai_days'); SB._resetPrune();
+test.beforeEach(async () => {
+  RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); SB._resetPrune();
   config.storybookFreePerDay = 50; config.storybookPlanPerDay = 50;
   SB.hooks.create = null; SB.hooks.classify = async () => null; SB.hooks.screen = null; SB.hooks.screenImage = null;
 });
@@ -68,7 +68,7 @@ test('teachers only: students, kids, grown-ups and signed-out visitors are refus
   // the library: Make a book only for teachers
   assert.match((await call('/read', { user: teacher })).text, /id="lb-make"/);
   for (const who of [mia, kid, mum, null]) assert.doesNotMatch((await call('/read', { user: who })).text, /lb-make|\/library\/make/);
-  assert.ok(SB.canMake(boss) && SB.canMake(teacher) && !SB.canMake(mia) && !SB.canMake(kid) && !SB.canMake(mum) && !SB.canMake(null));
+  assert.ok((await SB.canMake(boss)) && (await SB.canMake(teacher)) && !(await SB.canMake(mia)) && !(await SB.canMake(kid)) && !(await SB.canMake(mum)) && !(await SB.canMake(null)));
 });
 
 // ---------------------------------------------------------------- the book's rules
@@ -265,7 +265,7 @@ test('the check step shows exactly what is sent: names, emails and phones taken 
   fake(() => answer({ reply: 'x', book: ADV }));
   r = await call('/api/library/make/start', { method: 'POST', user: teacher, body: { setup: { ...SETUP, about: 'A battle story' } } });
   assert.equal(r.status, 400); assert.equal(r.json.code, 'blocked'); assert.equal(calls.length, 0); assert.match(screened, /A battle story/);
-  const used = (q.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', teacher.id, new Date().toISOString().slice(0, 10)) || {}).n;
+  const used = ((await qa.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', teacher.id, new Date().toISOString().slice(0, 10))) || {}).n;
   assert.equal(used, 1, 'only the first book spent a turn');
   r = await call('/api/library/make/check', { method: 'POST', user: teacher, body: { setup: { ...SETUP, about: 'A battle story' } } });
   assert.equal(r.json.ok, false); assert.equal(r.json.blocked, 'Not that one.');
@@ -301,12 +301,12 @@ test('the daily cap lives in the database: refused before the AI, survives the i
   r = await call(`/api/library/make/${id}/save`, { method: 'POST', user: teacher, body: { book: api.book, rev: api.rev } });
   assert.equal(r.status, 200);
   // another teacher has their own count
-  assert.equal(SB.left(teacher2), 3);
+  assert.equal(await SB.left(teacher2), 3);
   // a message the words check refuses costs nothing
   config.storybookFreePerDay = 10; config.storybookPlanPerDay = 10;
-  const was = SB.left(teacher);
+  const was = await SB.left(teacher);
   r = await call(`/api/library/make/${id}/chat`, { method: 'POST', user: teacher, body: { text: 'This is shit' } });
-  assert.equal(r.status, 400); assert.equal(SB.left(teacher), was);
+  assert.equal(r.status, 400); assert.equal(await SB.left(teacher), was);
 });
 
 // ---------------------------------------------------------------- sharing and reading
@@ -331,7 +331,7 @@ test('reader: a student of a shared class reads with choices, Back, The End and 
   // the place is remembered (and the ending found)
   r = await call(`/api/library/made/${id}/progress`, { method: 'POST', user: mia, body: { page: 'p4', trail: ['p1', 'p3'] } });
   assert.equal(r.status, 200);
-  const rd = SB.readOf(mia.id, id); assert.equal(rd.page_id, 'p4'); assert.equal(rd.trail, 'p1,p3'); assert.equal(rd.endings, 'p4'); assert.ok(rd.finished_at);
+  const rd = await SB.readOf(mia.id, id); assert.equal(rd.page_id, 'p4'); assert.equal(rd.trail, 'p1,p3'); assert.equal(rd.endings, 'p4'); assert.ok(rd.finished_at);
   r = await call(`/library/made/${id}/read`, { user: mia });
   assert.match(r.text, /They became friends\./, 'opens where they stopped');
   assert.equal((await call(`/api/library/made/${id}/progress`, { method: 'POST', user: mia, body: { page: 'nope' } })).status, 400);
@@ -369,9 +369,9 @@ test('pictures the teacher adds: cleaned, checked for people, kept with the book
   const id = await start();
   // a tiny valid JPEG (1x1)
   const jpg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
-  const up = verdict => { SB.hooks.screenImage = async () => verdict; return fetch(`${ctx.base}/api/library/make/${id}/pic?name=me.jpg`, { method: 'POST', headers: { cookie: cookieFor(teacher.id), 'content-type': 'image/jpeg', origin: ctx.base }, body: jpg }); };
+  const up = async verdict => { SB.hooks.screenImage = async () => verdict; return fetch(`${ctx.base}/api/library/make/${id}/pic?name=me.jpg`, { method: 'POST', headers: { cookie: await cookieFor(teacher.id), 'content-type': 'image/jpeg', origin: ctx.base }, body: jpg }); };
   let r = await up('person'); assert.equal(r.status, 422); assert.equal((await r.json()).code, 'imgPerson');
-  assert.equal(q.get('SELECT COUNT(*) n FROM made_book_pics WHERE book_id=?', id).n, 0, 'a refused picture is never kept');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM made_book_pics WHERE book_id=?', id)).n, 0, 'a refused picture is never kept');
   r = await up('allow'); assert.equal(r.status, 200);
   const picId = (await r.json()).pic.id;
   const api = (await call(`/api/library/make/${id}`, { user: teacher })).json;
@@ -392,23 +392,23 @@ test('delete lists: a deleted class takes its shares, the school delete lists th
   assert.ok(BY_CLASS.includes('made_book_classes'));
   fake(() => answer({ reply: 'Here.', book: ADV }));
   const id = await start(teacher2);
-  const c = S.createClass(teacher2, cls2.school_id, { name: 'Gone soon' }).class;
+  const c = (await S.createClass(teacher2, cls2.school_id, { name: 'Gone soon' })).class;
   await call(`/api/library/make/${id}/share`, { method: 'POST', user: teacher2, body: { classIds: [c.id, cls2.id] } });
-  assert.equal(q.get('SELECT COUNT(*) n FROM made_book_classes WHERE book_id=?', id).n, 2);
-  S.classDeleted(c.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM made_book_classes WHERE book_id=?', id).n, 1);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM made_book_classes WHERE book_id=?', id)).n, 2);
+  await S.classDeleted(c.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM made_book_classes WHERE book_id=?', id)).n, 1);
   // the teacher deletes the book: shares, readers' places and the chat go
   await call(`/api/library/made/${id}/progress`, { method: 'POST', user: zed, body: { page: 'p1' } });
   const r = await call(`/api/library/make/${id}/delete`, { method: 'POST', user: teacher2 });
   assert.equal(r.status, 200);
-  for (const t of ['made_books WHERE id=?', 'made_book_classes WHERE book_id=?', 'made_book_reads WHERE book_id=?']) assert.equal(q.get(`SELECT COUNT(*) n FROM ${t}`, id).n, 0, t);
-  assert.equal(q.get("SELECT COUNT(*) n FROM oomba_chats WHERE surface='storybook' AND ctx_key=?", id).n, 0);
+  for (const t of ['made_books WHERE id=?', 'made_book_classes WHERE book_id=?', 'made_book_reads WHERE book_id=?']) assert.equal((await qa.get(`SELECT COUNT(*) n FROM ${t}`, id)).n, 0, t);
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM oomba_chats WHERE surface='storybook' AND ctx_key=?", id)).n, 0);
   // an account deleted: its books and reading places go
   const S2 = await import('../../server/services/schools.js');
-  const tmp = S2.createSchoolAccount(boss, cls2.school_id, { rosterName: 'Temp Teacher', role: 'teacher' }).user;
+  const tmp = (await S2.createSchoolAccount(boss, cls2.school_id, { rosterName: 'Temp Teacher', role: 'teacher' })).user;
   const id2 = await start(tmp);
-  assert.ok(q.get('SELECT 1 FROM made_books WHERE id=?', id2));
-  const del = deleteAccount(tmp.id, boss, { by: 'admin', leaveSchools: true });
+  assert.ok(await qa.get('SELECT 1 FROM made_books WHERE id=?', id2));
+  const del = await deleteAccount(tmp.id, boss, { by: 'admin', leaveSchools: true });
   assert.equal(del.ok, true, JSON.stringify(del));
-  assert.equal(q.get('SELECT COUNT(*) n FROM made_books WHERE owner_id=?', tmp.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM made_books WHERE owner_id=?', tmp.id)).n, 0);
 });

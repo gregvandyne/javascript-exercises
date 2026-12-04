@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { createApp } = await import('../../server/app.js');
 const { config } = await import('../../server/config.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
 const M = await import('../../server/services/grammar-lab-mastery.js');
@@ -33,11 +33,11 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 const BAND = 'k-2', UNIT = 'commas', T = 'commas-in-a-series';
 let n = 0;
-const newKid = () => auth.createUser({ username: `gla7${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const sessionCookie = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); const at = c.indexOf('='); return { name: c.slice(0, at), value: c.slice(at + 1), url: base }; };
-const master = (u, id) => q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
-const openUp = u => { const p = GL.pathway(UNIT, BAND); for (const id of p.topics.slice(0, p.topics.indexOf(T))) master(u, id); };
-const onScreen = u => GL.questionFor(GL.topic(T), GL.currentRun(u, T));
+const newKid = async () => await auth.createUser({ username: `gla7${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const sessionCookie = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); const at = c.indexOf('='); return { name: c.slice(0, at), value: c.slice(at + 1), url: base }; };
+const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
+const openUp = async u => { const p = GL.pathway(UNIT, BAND); for (const id of p.topics.slice(0, p.topics.indexOf(T))) await master(u, id); };
+const onScreen = async u => GL.questionFor(GL.topic(T), await GL.currentRun(u, T));
 const itemOf = id => GL.topic(T).items.find(x => x.id === id);
 
 test('the mastery rule: a question that ends a level on two right in a row is not a miss', () => {
@@ -60,13 +60,13 @@ test('the mastery rule: a question that ends a level on two right in a row is no
 
 /** One tap on a gap that takes no comma: a wrong answer. */
 async function answerWrong(page, u) {
-  const qn = onScreen(u), it = itemOf(qn.id), ok = new Set([...it.answer, ...(it.optional || [])]);
+  const qn = await onScreen(u), it = itemOf(qn.id), ok = new Set([...it.answer, ...(it.optional || [])]);
   const g = [...Array(qn.words.length - 1).keys()].find(k => !ok.has(k));
   await page.click(`#gl-sentence .gl-gap[data-g="${g}"]`);
   await page.click('#gl-submit');
 }
 async function answerRight(page, u) {
-  const it = itemOf(onScreen(u).id);
+  const it = itemOf((await onScreen(u)).id);
   for (const g of it.answer) await page.click(`#gl-sentence .gl-gap[data-g="${g}"]`);
   await page.click('#gl-submit');
 }
@@ -76,7 +76,7 @@ async function play(page, u, { miss, hint = [] }) {
   const seen = [];
   for (let i = 0; i < 40; i++) {
     if (await page.isVisible('#gl-done')) return seen;
-    const sm = GL.summaryOf(GL.currentRun(u, T));
+    const sm = GL.summaryOf(await GL.currentRun(u, T));
     const answered = page.waitForResponse(r => r.url().endsWith(`/topic/${T}/answer`));
     if (miss.includes(sm.counter) && !sm.missed) {
       await answerWrong(page, u); await answered;
@@ -96,7 +96,7 @@ async function play(page, u, { miss, hint = [] }) {
 }
 async function pageAs(user, viewport) {
   const ctx = await browser.newContext({ viewport, ...(viewport.width < 600 ? { isMobile: true, hasTouch: true } : {}) });
-  await ctx.addCookies([sessionCookie(user.id)]);
+  await ctx.addCookies([await sessionCookie(user.id)]);
   await ctx.addInitScript(() => { try { localStorage.setItem('gl:tip-seen', '1'); } catch { /* storage off */ } });
   const page = await ctx.newPage();
   const errors = [];
@@ -109,7 +109,7 @@ const lookBack = async page => {
 };
 
 test('GL-1, GL-2: one miss on a level\'s last question, fixed without the hint', { skip, timeout: 180e3 }, async () => {
-  const kid = newKid(); openUp(kid);
+  const kid = await newKid(); await openUp(kid);
   const { ctx, page, errors } = await pageAs(kid, { width: 390, height: 844 });
   await page.goto(`${base}/courses/grammar-lab/${BAND}/${UNIT}/${T}`);
   await page.click('#gl-go'); await page.click('#gl-card-go');
@@ -124,14 +124,14 @@ test('GL-1, GL-2: one miss on a level\'s last question, fixed without the hint',
 });
 
 test('GL-1, GL-2: three misses, the hint opened for one of them', { skip, timeout: 240e3 }, async () => {
-  const kid = newKid(); openUp(kid);
+  const kid = await newKid(); await openUp(kid);
   const { ctx, page, errors } = await pageAs(kid, { width: 1280, height: 800 });
   await page.goto(`${base}/courses/grammar-lab/${BAND}/${UNIT}/${T}`);
   await page.click('#gl-go'); await page.click('#gl-card-go');
   await page.waitForSelector('#gl-quiz:not([hidden])');
   const seen = await play(page, kid, { miss: [2, 7, 9], hint: [7] });
   assert.deepEqual([...new Set(seen)], ['+1 for a miss', '+2 for misses', '+3 for misses']);
-  const sm = GL.summaryOf(GL.currentRun(kid, T));
+  const sm = GL.summaryOf(await GL.currentRun(kid, T));
   assert.equal(sm.misses, 3);
   const row = sm.extra ? ` and ${sm.extra} to end ${sm.extra === 1 ? 'a level' : 'levels'} on two right in a row` : '';
   assert.equal(await page.textContent('#gl-done-n'), `You answered ${sm.counter} questions. That is 12 questions, plus 3 for misses${row}.`);

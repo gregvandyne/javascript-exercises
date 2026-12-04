@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const HF = await import('../../server/services/hub-files.js');
 const OP = await import('../../server/services/office-pdf.js');
@@ -24,16 +24,16 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => { RL._reset(); config.slidesToPdf = true; });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
-const boss = createUser({ username: 'OpBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Slides Oak' }).school;
-const lane = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Slide', role: 'teacher' }).user.id);
-TOOLS.givePlan(lane.id);
+const boss = await createUser({ username: 'OpBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Slides Oak' })).school;
+const lane = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Slide', role: 'teacher' })).user.id);
+await TOOLS.givePlan(lane.id);
 config.homeroom = true; config.homeroomUsers = [...(config.homeroomUsers || []), lane.username.toLowerCase()];
-const A = S.createClass(boss, oak.id, { name: 'Room 9', grade: '4', teacherId: lane.id }).class;
-const upload = (bytes, name) => fetch(`${base}/api/homeroom/${A.id}/files`, { method: 'POST', headers: { cookie: cookieFor(lane.id), 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) }, body: bytes });
-const get = p => fetch(base + p, { headers: { cookie: cookieFor(lane.id) } });
+const A = (await S.createClass(boss, oak.id, { name: 'Room 9', grade: '4', teacherId: lane.id })).class;
+const upload = async (bytes, name) => fetch(`${base}/api/homeroom/${A.id}/files`, { method: 'POST', headers: { cookie: await cookieFor(lane.id), 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) }, body: bytes });
+const get = async p => fetch(base + p, { headers: { cookie: await cookieFor(lane.id) } });
 
 test('a PowerPoint deck dropped on the Hub opens as a PDF, a slide a page, under its own name', { skip, timeout: 120000 }, async () => {
   assert.ok(DECK && HF.sniff(DECK).code === 'pptx', 'the test deck is a real .pptx');
@@ -46,7 +46,7 @@ test('a PowerPoint deck dropped on the Hub opens as a PDF, a slide a page, under
   const pdf = Buffer.from(await f.arrayBuffer());
   assert.equal(pdf.subarray(0, 5).toString('latin1'), '%PDF-');
   assert.equal(pagesOf(pdf), 3, 'one page per slide');
-  const a = q.get("SELECT details FROM audit_log WHERE action='hub.file' ORDER BY rowid DESC LIMIT 1");
+  const a = await qa.get("SELECT details FROM audit_log WHERE action='hub.file' ORDER BY rowid DESC LIMIT 1");
   assert.equal(JSON.parse(a.details).from, 'pptx', 'the audit row says what it came from');
   // the words follow: the drawer says decks open
   assert.match(await (await get(`/class/${A.id}/hub`)).text(), /hr-cuploadhint">Or drop a file on the Hub: PDFs, PowerPoint slides, pictures and Word files open here/);

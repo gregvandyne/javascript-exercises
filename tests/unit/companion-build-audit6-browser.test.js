@@ -15,7 +15,7 @@ const { createUser, startSession, getUser } = await import('../../server/auth.js
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
 const PT = await import('../../server/services/playthrough.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
@@ -25,17 +25,17 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'A6Boss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Audit Six Oak' }).school;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'A6Boss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Audit Six Oak' })).school;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 let tn = 0;
-function teacherNow() {
-  const t = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Vega ${++tn}`, role: 'teacher' }).user.id);
-  TOOLS.givePlan(t.id);
+async function teacherNow() {
+  const t = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Vega ${++tn}`, role: 'teacher' })).user.id);
+  await TOOLS.givePlan(t.id);
   config.manipulativesUsers = [...(config.manipulativesUsers || []), t.username.toLowerCase()];
-  q.run('UPDATE users SET builder_enabled=1 WHERE id=?', t.id);
-  S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: t.id });
-  return getUser(t.id);
+  await qa.run('UPDATE users SET builder_enabled=1 WHERE id=?', t.id);
+  await S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: t.id });
+  return await getUser(t.id);
 }
 const page = n => `<!doctype html><title>Fruit Market</title><style>html,body{margin:0;background:#FFF6D8;font-family:system-ui}h1{padding:20px}</style><h1>Fruit Market ${n}</h1><button>Sell</button><script>document.querySelector("button").onclick = () => BRB.gameOver({ won: true, score: 1 });</script>`;
 
@@ -51,7 +51,7 @@ test.after(async () => { PT.hooks.run = null; if (browser) await browser.close()
 
 async function open(viewport, scheme, user) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: scheme });
-  const c = cookieOf(user.id);
+  const c = await cookieOf(user.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }]);
   const p = await ctx.newPage();
   const errors = [];
@@ -63,10 +63,10 @@ const versionOf = src => { const tok = String(src || '').split('/frame/')[1] || 
 
 for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'laptop light'], [{ width: 390, height: 844 }, 'dark', 'phone dark']]) {
   test(`Studio in Chromium, ${label}: after Save the preview shows the saved version`, { skip, timeout: 120000 }, async () => {
-    const t = teacherNow();
-    const g = games.createGame(t.id, { title: 'Fruit Market', icon: '🍎' });
-    games.addVersion(g.id, page(1), { notes: 'First', createdBy: t.id, safetyStatus: 'pass' });
-    const v2 = games.addVersion(g.id, page(2), { notes: 'Second', createdBy: t.id, safetyStatus: 'pass' });
+    const t = await teacherNow();
+    const g = await games.createGame(t.id, { title: 'Fruit Market', icon: '🍎' });
+    await games.addVersion(g.id, page(1), { notes: 'First', createdBy: t.id, safetyStatus: 'pass' });
+    const v2 = await games.addVersion(g.id, page(2), { notes: 'Second', createdBy: t.id, safetyStatus: 'pass' });
     const { ctx, page: p, errors } = await open(vp, scheme, t);
     await p.goto(`${BASE}/studio/${g.id}`);
     await p.frameLocator('#st-frame').locator('h1', { hasText: 'Fruit Market 2' }).waitFor({ timeout: 15000 });
@@ -75,7 +75,7 @@ for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'lapt
     await p.fill('#save-note', 'Ready for class');
     await p.click('#saveform button[type="submit"]');
     await p.waitForFunction(() => /Saved as version 3/.test(document.body.innerText), null, { timeout: 15000 });
-    const v3 = games.getGame(g.id).current_version_id;
+    const v3 = (await games.getGame(g.id)).current_version_id;
     assert.notEqual(v3, v2.id);
     await p.waitForFunction(id => { const s = document.getElementById('st-frame').getAttribute('src') || ''; try { return JSON.parse(atob(s.split('/frame/')[1].split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).v === id; } catch { return false; } }, v3, { timeout: 10000 });
     assert.equal(versionOf(await p.getAttribute('#st-frame', 'src')), v3, 'the preview shows version 3 without a reload');
@@ -93,9 +93,11 @@ for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'lapt
 const srcVersion = id => { const s = document.getElementById('st-frame').getAttribute('src') || ''; try { return JSON.parse(atob(s.split('/frame/')[1].split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).v === id; } catch { return false; } };
 for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'laptop light'], [{ width: 390, height: 844 }, 'dark', 'phone dark']]) {
   test(`Studio in Chromium, ${label}: Save with an older version in the preview shows the saved version everywhere`, { skip, timeout: 120000 }, async () => {
-    const t = teacherNow();
-    const g = games.createGame(t.id, { title: 'Fruit Market', icon: '🍎' });
-    const vs = [1, 2, 3, 4].map(n => games.addVersion(g.id, page(n), { notes: `Version ${n}`, createdBy: t.id, safetyStatus: 'pass' }));
+    const t = await teacherNow();
+    const g = await games.createGame(t.id, { title: 'Fruit Market', icon: '🍎' });
+    const vs = await Promise.all(
+      [1, 2, 3, 4].map(async n => await games.addVersion(g.id, page(n), { notes: `Version ${n}`, createdBy: t.id, safetyStatus: 'pass' }))
+    );
     const { ctx, page: p, errors } = await open(vp, scheme, t);
     await p.goto(`${BASE}/studio/${g.id}`);
     await p.frameLocator('#st-frame').locator('h1', { hasText: 'Fruit Market 4' }).waitFor({ timeout: 15000 });
@@ -109,9 +111,9 @@ for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'lapt
     assert.match(older, /The preview shows version 3\. Save keeps the newest, version 4, as version 5\. To keep version 3 instead, use "Bring back" in Versions\./);
     await p.click('#saveform button[type="submit"]');
     await p.waitForFunction(() => /Saved as version 5/.test(document.body.innerText), null, { timeout: 15000 });
-    const v5 = games.getGame(g.id).current_version_id;
-    assert.equal(games.getVersion(v5).number, 5);
-    assert.equal(games.getVersion(v5).html, page(4), 'Save kept the newest version (4), not the one in the preview');
+    const v5 = (await games.getGame(g.id)).current_version_id;
+    assert.equal((await games.getVersion(v5)).number, 5);
+    assert.equal((await games.getVersion(v5)).html, page(4), 'Save kept the newest version (4), not the one in the preview');
     await p.waitForFunction(srcVersion, v5, { timeout: 10000 });
     await p.frameLocator('#st-frame').locator('h1', { hasText: 'Fruit Market 4' }).waitFor({ timeout: 15000 });
     assert.match(await p.locator('#st-vsel').evaluate(s => s.options[s.selectedIndex].textContent), /Version 5 of 5/, 'the picker');

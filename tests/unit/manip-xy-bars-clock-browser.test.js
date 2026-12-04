@@ -19,8 +19,8 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 let chromium = null; try { ({ chromium } = await import('playwright-core')); } catch { /* not installed */ }
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 
-const boss = createUser({ username: 'XbcBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'XbcBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -33,7 +33,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(hash) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
-  const [name, value] = cookieOf(boss.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(boss.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives${hash}`);
   await page.waitForSelector('#mp-board');
@@ -41,7 +41,7 @@ async function open(hash) {
 }
 /** A saved board opened through its share code, the board at the top of the window, everything fitted into it. */
 async function load(page, tool, state) {
-  const code = M.saveBoard(boss, { tool, title: 'Xbc test', state: { v: 2, ...state } }).board.code;
+  const code = (await M.saveBoard(boss, { tool, title: 'Xbc test', state: { v: 2, ...state } })).board.code;
   await page.waitForSelector('#mp-redeem-in');
   await page.fill('#mp-redeem-in', code); await page.press('#mp-redeem-in', 'Enter');
   await page.waitForFunction(() => document.querySelectorAll('#mp-content .mp-obj').length > 0);
@@ -178,7 +178,7 @@ test('bar models: tap a part to select it, then Delete removes it (never one tap
     return [r.x + 8, r.y + 6];
   };
   assert.equal(await page.locator(`${BAR} .mp-segdel`).count(), 0);
-  await page.mouse.click(...await edge(0, 1)); await page.waitForTimeout(150);
+  await page.mouse.click(...(await edge(0, 1))); await page.waitForTimeout(150);
   assert.equal(await page.locator(`${BAR} .mp-seg.on`).count(), 1, 'selected');
   assert.deepEqual(await parts(page), ['Dogs=4,Cats=4', 'Blue=3'], 'selecting deletes nothing');
   assert.equal(await page.textContent(`${BAR} .mp-segdel`), '🗑 Delete Cats');
@@ -191,12 +191,12 @@ test('bar models: tap a part to select it, then Delete removes it (never one tap
   await undo(page);
   assert.deepEqual(await parts(page), ['Dogs=4,Cats=4', 'Blue=3'], 'Undo brings it back');
   // The bar's last part takes the bar with it.
-  await page.mouse.click(...await edge(1, 0)); await page.waitForTimeout(150);
+  await page.mouse.click(...(await edge(1, 0))); await page.waitForTimeout(150);
   await page.click(`${BAR} .mp-segdel`); await page.waitForTimeout(150);
   assert.deepEqual(await parts(page), ['Dogs=4,Cats=4']);
   // Tap the selected part again: no longer selected.
-  await page.mouse.click(...await edge(0, 0)); await page.waitForTimeout(150);
-  await page.mouse.click(...await edge(0, 0)); await page.waitForTimeout(150);
+  await page.mouse.click(...(await edge(0, 0))); await page.waitForTimeout(150);
+  await page.mouse.click(...(await edge(0, 0))); await page.waitForTimeout(150);
   assert.equal(await page.locator(`${BAR} .mp-seg.on`).count(), 0);
   // Light green: dark text; purple: white.
   await undo(page); await undo(page); await undo(page);
@@ -219,8 +219,8 @@ const hourAngle = page => page.$eval(`${FACE} line[stroke="#E53935"][stroke-widt
 async function sweep(page, m0, m1, r = 78) {
   // Round the face in small steps (the way a hand is dragged), from minute m0 to m1 (m1 < m0: backwards).
   const n = Math.max(6, Math.abs(m1 - m0));
-  await page.mouse.move(...await dial(page, m0, r)); await page.mouse.down();
-  for (let i = 1; i <= n; i++) { await page.mouse.move(...await dial(page, m0 + ((m1 - m0) * i) / n, r)); await page.waitForTimeout(10); }
+  await page.mouse.move(...(await dial(page, m0, r))); await page.mouse.down();
+  for (let i = 1; i <= n; i++) { await page.mouse.move(...(await dial(page, m0 + ((m1 - m0) * i) / n, r))); await page.waitForTimeout(10); }
   await page.mouse.up(); await page.waitForTimeout(200);
 }
 
@@ -239,7 +239,7 @@ test('the clock: the minute hand carries the hour past 12, both ways; the hour h
 
   // At 10:30 the hour hand is halfway between 10 and 11.
   await load(page, 'clock', clock(10, 30));
-  assert.ok(Math.abs(await hourAngle(page) - 315) < 0.5, `10:30: ${await hourAngle(page)}°, wanted 315°`);
+  assert.ok(Math.abs((await hourAngle(page)) - 315) < 0.5, `10:30: ${await hourAngle(page)}°, wanted 315°`);
   // The hour hand moves the time on in 5-minute steps (the minute hand follows) and stays between the numbers.
   await sweep(page, 52.5, 57.5, 40);   // the hour hand from 10:30 toward 11:30
   const t = /Clock showing (\d+):(\d\d)/.exec(await shows(page));
@@ -247,7 +247,7 @@ test('the clock: the minute hand carries the hour past 12, both ways; the hour h
   const h = +t[1], m = +t[2];
   assert.equal(m % 5, 0, `5-minute steps: ${h}:${m}`);
   assert.ok((h === 11 && m >= 15) || (h === 11 && m <= 45), `about 11:30: ${h}:${m}`);
-  assert.ok(Math.abs(await hourAngle(page) - ((h % 12) + m / 60) * 30) < 0.5, 'the hour hand matches the minutes');
+  assert.ok(Math.abs((await hourAngle(page)) - ((h % 12) + m / 60) * 30) < 0.5, 'the hour hand matches the minutes');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

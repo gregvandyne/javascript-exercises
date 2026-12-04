@@ -9,6 +9,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { forEachAsync } from '../../server/db/each.js';
 const C = await import('../../server/services/courses.js');
 const NQ = await import('../../server/services/number-quest-progress.js');
 const auth = await import('../../server/auth.js');
@@ -19,16 +20,16 @@ const { current } = await import('../../server/i18n/index.js');
 
 const course = C.getCourse('number-quest');
 let n = 0;
-const newKid = () => auth.createUser({ username: `nqp${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const newKid = async () => await auth.createUser({ username: `nqp${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
 
-test('the course is registered: a learner sees the Launchpad, Explorer and Pro bands, 23 steps each, no deck problems, other courses untouched', () => {
+test('the course is registered: a learner sees the Launchpad, Explorer and Pro bands, 23 steps each, no deck problems, other courses untouched', async () => {
   assert.ok(course);
   assert.equal(course.teacherPath, '/teachers/number-quest');
   // The bands a learner is offered: Launchpad, Explorer and Pro, in path order. (Launchpad opened on 2026-11-13,
   // Pro on 2026-11-15.)
   assert.deepEqual(C.bandsFor(course), ['launchpad', 'explorer', 'pro']);
-  assert.deepEqual(C.bandsFor(course, newKid()), ['launchpad', 'explorer', 'pro']);
-  assert.equal(C.defaultBand(course, newKid()), 'explorer', 'a viewer with no band and no placement is still shown the Explorer street');
+  assert.deepEqual(C.bandsFor(course, await newKid()), ['launchpad', 'explorer', 'pro']);
+  assert.equal(C.defaultBand(course, await newKid()), 'explorer', 'a viewer with no band and no placement is still shown the Explorer street');
   assert.equal(C.steps(course, 'launchpad').length, 23);
   assert.equal(C.steps(course, 'launchpad')[0].key, 'launchpad-0.1'); assert.equal(C.steps(course, 'launchpad').at(-1).key, 'launchpad-7.4');
   assert.deepEqual(C.deckProblems('launchpad', 'number-quest'), []);
@@ -44,18 +45,18 @@ test('the course is registered: a learner sees the Launchpad, Explorer and Pro b
   assert.equal(C.getStep(course, '2-4.3'), null, 'no Pro band exists yet');
   assert.equal(C.getStep(course, 'pro-7.4').game.slug, 'launch-lab', 'the Pro finale is built: a step played in Launch Lab');
   assert.deepEqual(C.steps(course, 'pro').map(s => s.key), ['pro-0.1', 'pro-1.1', 'pro-1.2', 'pro-1.3', 'pro-2.1', 'pro-2.2', 'pro-2.3', 'pro-3.1', 'pro-3.2', 'pro-3.3', 'pro-4.1', 'pro-4.2', 'pro-4.3', 'pro-5.1', 'pro-5.2', 'pro-5.3', 'pro-6.1', 'pro-6.2', 'pro-6.3', 'pro-7.1', 'pro-7.2', 'pro-7.3', 'pro-7.4'], 'the Pro street is its welcome step, all seven units and the finale');
-  assert.equal(C.stepFor(newKid(), course, 'pro-0.1').key, 'pro-0.1', 'and a learner can open it: the street is open');
+  assert.equal(C.stepFor(await newKid(), course, 'pro-0.1').key, 'pro-0.1', 'and a learner can open it: the street is open');
   // Cyber Defenders was completed by Phase 2 on main (Units 5-6 + finale): 20 steps per band, not the 13 of its Phase 1.
   assert.equal(C.steps(C.getCourse('cyber-defenders'), '1b').length, 20);
   // Band choice is per course: '2' is refused for Number Quest, 'explorer' for CS Quest.
-  const kid = newKid();
-  assert.equal(C.setBand(kid, course, '2'), false);
-  assert.equal(C.setBand(kid, course, 'pro'), true, 'an open tier is a band a learner may pick (Pro, since 2026-11-15)');
-  assert.equal(C.getBand(kid, course), 'pro');
-  assert.equal(C.setBand(kid, course, 'launchpad'), true, 'an open tier is a band a learner may pick');
-  assert.equal(C.getBand(kid, course), 'launchpad');
-  assert.equal(C.setBand(kid, course, 'explorer'), true);
-  assert.equal(C.getBand(kid, course), 'explorer');
+  const kid = await newKid();
+  assert.equal(await C.setBand(kid, course, '2'), false);
+  assert.equal(await C.setBand(kid, course, 'pro'), true, 'an open tier is a band a learner may pick (Pro, since 2026-11-15)');
+  assert.equal(await C.getBand(kid, course), 'pro');
+  assert.equal(await C.setBand(kid, course, 'launchpad'), true, 'an open tier is a band a learner may pick');
+  assert.equal(await C.getBand(kid, course), 'launchpad');
+  assert.equal(await C.setBand(kid, course, 'explorer'), true);
+  assert.equal(await C.getBand(kid, course), 'explorer');
 });
 
 test('the catalogue carries the locked map: 53 Explorer statements, every cited code locked in its own tier, practices named', () => {
@@ -111,23 +112,23 @@ test('tally bundles group marks in fives, the five-bar gate drawn across', () =>
   assert.match(String(tallyBundles(1)), /1 Tally Mark</);
 });
 
-test('the path home renders the street: HUD, nodes, lap words, stones, all seven workshops and the Vault', () => {
-  const kid = newKid();
-  C.setBand(kid, course, 'explorer');
+test('the path home renders the street: HUD, nodes, lap words, stones, all seven workshops and the Vault', async () => {
+  const kid = await newKid();
+  await C.setBand(kid, course, 'explorer');
   // Walk the intro and Unit 1 the win-gated way, earning what the step APIs award (check, mission, lap 1).
-  const finish = key => {
+  const finish = async key => {
     const step = C.getStep(course, key);
-    C.markRead(kid, course, step);
-    C.recordCheck(kid, course, step, { score: 3, passed: true });
-    NQ.awardCheckPassed(kid, course, key);
-    if (step.game) { C.markPlayed(kid, course, step); C.markCompleted(kid, course, step); NQ.awardMissionCompleted(kid, course, key); }
+    await C.markRead(kid, course, step);
+    await C.recordCheck(kid, course, step, { score: 3, passed: true });
+    await NQ.awardCheckPassed(kid, course, key);
+    if (step.game) { await C.markPlayed(kid, course, step); await C.markCompleted(kid, course, step); await NQ.awardMissionCompleted(kid, course, key); }
   };
-  ['explorer-0.1', 'explorer-1.1', 'explorer-1.2', 'explorer-1.3'].forEach(finish);
-  NQ.completeLap(kid, course, 'explorer', 1, 1);
-  const ov = C.overview(kid, course, 'explorer');
+  await forEachAsync(['explorer-0.1', 'explorer-1.1', 'explorer-1.2', 'explorer-1.3'], finish);
+  await NQ.completeLap(kid, course, 'explorer', 1, 1);
+  const ov = await C.overview(kid, course, 'explorer');
   const html = String(pathPage({ course, ov, units: C.numberQuestCatalogue().tiers.find(t => t.key === 'explorer').units,
-    marks: NQ.totalMarks(kid, course), daily: NQ.dailyStatus(kid, course),
-    laps: Object.fromEntries(NQ.lapsForTier(kid, course, 'explorer').map(l => [l.unit, l])),
+    marks: await NQ.totalMarks(kid, course), daily: await NQ.dailyStatus(kid, course),
+    laps: Object.fromEntries((await NQ.lapsForTier(kid, course, 'explorer')).map(l => [l.unit, l])),
     placement: null, testedOut: [], canPick: true, bandSet: true, hasProgress: true }));
   assert.match(html, /130 Tally Marks/, 'checks 40 + missions 60 + lap 30');
   assert.match(html, /<span class="nqp-t5">/, 'tally bundles are real markup, never escaped text');
@@ -145,11 +146,11 @@ test('the path home renders the street: HUD, nodes, lap words, stones, all seven
   assert.doesNotMatch(html, /🔒<\/span>\s*<span class="nqp-node-t">Big numbers/, 'a done step never shows as locked');
 });
 
-test('a fresh student gets the level picker and the Sorting Game invitation, and no false progress', () => {
-  const kid = newKid();
-  const ov = C.overview(kid, course, 'explorer');
+test('a fresh student gets the level picker and the Sorting Game invitation, and no false progress', async () => {
+  const kid = await newKid();
+  const ov = await C.overview(kid, course, 'explorer');
   const html = String(pathPage({ course, ov, units: C.numberQuestCatalogue().tiers.find(t => t.key === 'explorer').units,
-    marks: 0, daily: NQ.dailyStatus(kid, course), laps: {}, placement: null, testedOut: [],
+    marks: 0, daily: await NQ.dailyStatus(kid, course), laps: {}, placement: null, testedOut: [],
     canPick: true, bandSet: false, hasProgress: false }));
   assert.match(html, /id="band-explorer"/);
   assert.match(html, /Sorting Game/);

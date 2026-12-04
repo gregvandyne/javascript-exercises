@@ -18,23 +18,23 @@ const IN = await import('../../server/services/homeroom-intro.js');
 const CS = await import('../../server/services/companion-settings.js');
 const TOOLS = await import('./_tools-plan.js');
 
-const boss = createUser({ username: 'HonBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Oomba Note Oak' }).school;
-const staff = name => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
-const planned = staff('Ms Plan'), free = staff('Mr Free'), tester = staff('Ms Tester'), aide = staff('Mr Aide');
-TOOLS.givePlan(planned.id);
+const boss = await createUser({ username: 'HonBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Oomba Note Oak' })).school;
+const staff = async name => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' })).user.id);
+const planned = await staff('Ms Plan'), free = await staff('Mr Free'), tester = await staff('Ms Tester'), aide = await staff('Mr Aide');
+await TOOLS.givePlan(planned.id);
 for (const u of [planned, free, tester, aide]) await IN.setSeen(u, 'tour');
 Object.assign(config, { homeroom: true, homeroomUsers: ['*'], manipulativesUsers: [tester.username.toLowerCase()] });
-const clsOf = u => S.createClass(boss, oak.id, { name: `Room ${u.username}`, teacherId: u.id }).class;
-const pc = clsOf(planned), fc = clsOf(free), tc = clsOf(tester);
-assert.ok(HA.addStaff(free, fc, aide.id).ok);
+const clsOf = async u => (await S.createClass(boss, oak.id, { name: `Room ${u.username}`, teacherId: u.id })).class;
+const pc = await clsOf(planned), fc = await clsOf(free), tc = await clsOf(tester);
+assert.ok((await HA.addStaff(free, fc, aide.id)).ok);
 
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 let server, BASE;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); BASE = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.closeAllConnections(); server.close(); });
 async function hub(u, c) {
-  const r = await fetch(`${BASE}/class/${c.id}/hub`, { headers: { cookie: cookieOf(u.id) }, redirect: 'manual' });
+  const r = await fetch(`${BASE}/class/${c.id}/hub`, { headers: { cookie: await cookieOf(u.id) }, redirect: 'manual' });
   assert.equal(r.status, 200, `${u.username} opens the Hub`);
   const h = await r.text();
   const data = JSON.parse(/<script type="application\/json" id="page-data">([\s\S]*?)<\/script>/.exec(h)[1]);
@@ -67,13 +67,13 @@ test('plans off or not public: nobody gets the note', async () => {
   TOOLS.plansOn(true);
 });
 
-test('the check: the same rule as the chat (toolAccess "plan"), with COMPANION on', () => {
+test('the check: the same rule as the chat (toolAccess "plan"), with COMPANION on', async () => {
   TOOLS.plansOn(true);
-  assert.equal(CS.companionPlanNote(free), true);
-  assert.equal(CS.companionPlanNote(planned), false);
-  assert.equal(CS.companionPlanNote(tester), false);
-  assert.equal(CS.companionPlanNote(null), false);
+  assert.equal(await CS.companionPlanNote(free), true);
+  assert.equal(await CS.companionPlanNote(planned), false);
+  assert.equal(await CS.companionPlanNote(tester), false);
+  assert.equal(await CS.companionPlanNote(null), false);
   config.companion = false;
-  assert.equal(CS.companionPlanNote(free), false, 'COMPANION off: nothing to offer');
+  assert.equal(await CS.companionPlanNote(free), false, 'COMPANION off: nothing to offer');
   config.companion = true;
 });

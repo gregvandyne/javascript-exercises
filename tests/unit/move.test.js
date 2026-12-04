@@ -189,7 +189,7 @@ test('completion: a guest stores nothing, a signed-in user stores once, mid-epis
   } finally { await close(); }
 });
 
-test('the logo pre-roll and the kind British narrator are pinned (Greg, 2026-11-05)', () => {
+test('the logo pre-roll and the kind British narrator are pinned (Greg, 2026-11-05)', async () => {
   // Pre-roll mechanics, pinned in the player source: the card shows before the master clock
   // moves, the music bed starts underneath it, narration never pumps over it, and the hold
   // is about 3.5s (1.5s under reduced motion). The behaviour itself is played in e2e.
@@ -218,11 +218,11 @@ test('the logo pre-roll and the kind British narrator are pinned (Greg, 2026-11-
   const moveCtx = ttsRoute.slice(ttsRoute.indexOf("b.ctx === 'move'"), ttsRoute.indexOf("return { error: [400, 'ctx'] }"));
   assert.ok(moveCtx.includes('voice: line.voice') && moveCtx.includes('accent: line.accent'), 'ctx move passes the pinned voice and accent through resolve');
   const line = lines.moveLine(EP.id, 0, 0);
-  const p = tts.plan({ text: line.text, locale: 'en', role: line.role, voice: line.voice, accent: line.accent });
+  const p = await tts.plan({ text: line.text, locale: 'en', role: line.role, voice: line.voice, accent: line.accent });
   assert.equal(p.voice, 'fable', 'a move line plans in fable');
   assert.ok(p.instructions.includes('British') && !p.instructions.includes('American'), 'the steering matches the voice: British, not American');
-  const plain = tts.plan({ text: 'Hello.', locale: 'en', role: 'narrator' });
-  assert.equal(plain.voice, V.voiceFor('narrator', 'en'), 'every other context keeps the admin/default narrator voice');
+  const plain = await tts.plan({ text: 'Hello.', locale: 'en', role: 'narrator' });
+  assert.equal(plain.voice, await V.voiceFor('narrator', 'en'), 'every other context keeps the admin/default narrator voice');
   assert.ok(plain.instructions.includes('American English'), 'every other context keeps its own accent steering');
 });
 

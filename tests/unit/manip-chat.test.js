@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, MIGRATIONS } = await import('../../server/db.js');
+const { MIGRATIONS, qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
@@ -19,23 +19,23 @@ const TOOLS = await import('./_tools-plan.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { M.hooks.create = null; AI.hooks.log = null; server.close(); });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body } = {}) => {
-  const headers = who ? { cookie: cookieFor(who.id) } : {};
+  const headers = who ? { cookie: await cookieFor(who.id) } : {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   let json = null; try { json = await r.json(); } catch { /* not json */ }
   return { status: r.status, json };
 };
 let n = 0;
-function world() {
+async function world() {
   const k = ++n;
-  const boss = createUser({ username: `ChatBoss${k}`, password: 'secret123', role: 'admin' });
-  const oak = S.createSchool(boss, { name: `Chat Oak ${k}` }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-  const A = S.createClass(boss, oak.id, { name: `4C-${k}` }).class;
-  const kid = name => { const u = S.createSchoolAccount(boss, oak.id, { rosterName: name }).user; S.addToClass(boss, A.id, u.id); return getUser(u.id); };
-  return { boss, oak, A, kids: [kid('Quinn Marsh'), kid('Bea Tumble')] };
+  const boss = await createUser({ username: `ChatBoss${k}`, password: 'secret123', role: 'admin' });
+  const oak = (await S.createSchool(boss, { name: `Chat Oak ${k}` })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+  const A = (await S.createClass(boss, oak.id, { name: `4C-${k}` })).class;
+  const kid = async name => { const u = (await S.createSchoolAccount(boss, oak.id, { rosterName: name })).user; await S.addToClass(boss, A.id, u.id); return await getUser(u.id); };
+  return { boss, oak, A, kids: [await kid('Quinn Marsh'), await kid('Bea Tumble')] };
 }
 /** The stand-in AI: answers with answer() (an object becomes JSON text), or throws, or never answers. */
 function standIn(answer) {
@@ -54,22 +54,22 @@ const clockBoard = () => {
 const say = (who, body) => as(who)('/api/manipulatives/chat', { method: 'POST', body: { tool: 'clock', title: 'Half hours', state: clockBoard(), ...body } });
 const chatOf = async (who, extra = '') => (await as(who)(`/api/manipulatives/chat?tool=clock${extra}`)).json.chat;
 
-test('migration 0103: after 0102, the chats table with one conversation per teacher and board', () => {
+test('migration 0103: after 0102, the chats table with one conversation per teacher and board', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0103_manipulatives_chat') > names.indexOf('0102_version_playthrough'));
-  assert.ok(q.all('PRAGMA table_info(manip_chats)').some(c => c.name === 'pending_id'));
-  assert.ok(q.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='manip_chats_board'"));
+  assert.ok((await qa.all('PRAGMA table_info(manip_chats)')).some(c => c.name === 'pending_id'));
+  assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='manip_chats_board'"));
 });
 
-test('the old per-board conversations go with their board and the account (no longer written: one chat everywhere)', () => {
-  const { boss } = world();
-  const b = M.autosave(boss, { tool: 'clock', title: 'Half hours', state: clockBoard() }).board;
-  q.run("INSERT INTO manip_chats(id, owner_id, board_key, tool, grade, turns, updated_at) VALUES ('mc1',?,?,'clock','','[]',?)", boss.id, b.id, Date.now());
-  M.deleteBoard(boss, b.id);
-  assert.equal(q.get("SELECT COUNT(*) n FROM manip_chats WHERE id='mc1'").n, 0);
-  q.run("INSERT INTO manip_chats(id, owner_id, board_key, tool, grade, turns, updated_at) VALUES ('mc2',?,'new:clock','clock','','[]',?)", boss.id, Date.now() - 61 * 86400e3);
-  C.prune();
-  assert.equal(q.get("SELECT COUNT(*) n FROM manip_chats WHERE id='mc2'").n, 0, 'after 60 days');
+test('the old per-board conversations go with their board and the account (no longer written: one chat everywhere)', async () => {
+  const { boss } = await world();
+  const b = (await M.autosave(boss, { tool: 'clock', title: 'Half hours', state: clockBoard() })).board;
+  await qa.run("INSERT INTO manip_chats(id, owner_id, board_key, tool, grade, turns, updated_at) VALUES ('mc1',?,?,'clock','','[]',?)", boss.id, b.id, Date.now());
+  await M.deleteBoard(boss, b.id);
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_chats WHERE id='mc1'")).n, 0);
+  await qa.run("INSERT INTO manip_chats(id, owner_id, board_key, tool, grade, turns, updated_at) VALUES ('mc2',?,'new:clock','clock','','[]',?)", boss.id, Date.now() - 61 * 86400e3);
+  await C.prune();
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_chats WHERE id='mc2'")).n, 0, 'after 60 days');
 });
 
 test('the board context: drafted items in the practice-set form, a hand-made board as "free", no typed text', () => {

@@ -26,13 +26,13 @@ const ok = (x = {}) => ({ ok: true, ...x });
 const fail = code => ({ ok: false, code });
 
 /** The Flashcards set a lesson step opens ({ id, items } of the official game's set), or null. step: a lesson_steps row. */
-export function setOfStep(step) {
+export async function setOfStep(step) {
   if (!step || step.kind !== 'game' || !step.game_id) return null;
-  const g = games.getGame(step.game_id);
+  const g = await games.getGame(step.game_id);
   if (!g || g.source !== 'seed' || g.slug !== SLUG) return null;
   const ch = parseParams(String(step.options || '')).chapter;
   if (!ch || !gameSets.SET_ID.test(ch)) return null;
-  const s = gameSets.get(g.id, ch);
+  const s = await gameSets.get(g.id, ch);
   return s && Array.isArray(s.items) && s.items[0] && Array.isArray(s.items[0].c) ? s : null;
 }
 
@@ -59,12 +59,12 @@ export function cleanCards(cards, n) {
 /** A student's card states on their assigned step. -> { ok, mastered, n } | fail('notFound'|'badRequest'). The row is
  *  started (as opening the game does) when there is none yet; its status, score and time are left to the game events. */
 export async function record(u, clId, stepId, cards) {
-  const c = P.context(u, clId, stepId); if (!c.ok) return c;
-  const s = setOfStep(c.step); if (!s) return fail('notFound');
+  const c = await P.context(u, clId, stepId); if (!c.ok) return c;
+  const s = await setOfStep(c.step); if (!s) return fail('notFound');
   const n = s.items[0].c.length, got = cleanCards(cards, n);
   if (!got) return fail('badRequest');
-  if (!P.get(clId, stepId, u.id)) { const r = P.gameStarted(u, clId, stepId); if (!r.ok) return r; }
-  const old = readMarks((P.get(clId, stepId, u.id) || {}).marks, n);
+  if (!(await P.get(clId, stepId, u.id))) { const r = await P.gameStarted(u, clId, stepId); if (!r.ok) return r; }
+  const old = readMarks(((await P.get(clId, stepId, u.id)) || {}).marks, n);
   const misses = got.misses.map((m, i) => Math.max(m, old.misses[i]));
   await qa.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', writeMarks(got.levels, misses), clId, stepId, u.id);
   return ok({ mastered: got.levels.filter(l => l === '3').length, n });

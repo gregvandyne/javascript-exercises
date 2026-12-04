@@ -23,7 +23,7 @@ import * as games from '../services/games.js';
 import { getUser } from '../auth.js';
 import { register } from '../services/jobs.js';
 import { log } from '../services/log.js';
-import { audit, tx, today, uid } from '../db.js';
+import { audit, today, uid, txa } from '../db.js';
 import { tEn, tFor } from '../i18n/index.js';
 import * as turns from './turns.js';
 import * as eta from './eta.js';
@@ -38,6 +38,7 @@ import { maxStepsFor } from './claude.js';
 import { executeTurn, endBuild, refundable, providerName, providerKind, hooks, MAX_INPUT } from './agent.js';
 import { normalisePlan, planSentence } from './plan.js';
 import { scrubPlan, scrub, studentNames } from './lesson.js';
+import { background } from '../db/background.js';
 export { registerProvider } from './agent.js';
 
 export const LIMITS = {
@@ -61,7 +62,7 @@ const CARDS = new Set(['ask', 'version', 'meta', 'notes', 'playtest']);
 const NOT_COMPAT = new Set(['hello', 'caughtup', 'turn']);   // the streamed POST (old pages, runTurn) never gets these
 const TEXT_SLACK = 8 * 1024;  // the open text is trimmed back to segTextMax once it is this far over (not every chunk)
 
-export const isBusy = gameId => jobs.has(gameId) || !!turns.liveFor(gameId);
+export const isBusy = async gameId => jobs.has(gameId) || !!(await turns.liveFor(gameId));
 /** Builds running now (a shutdown waits for them, even when nobody is watching). */
 export const busyCount = () => jobs.size;
 export const jobFor = gameId => jobs.get(gameId) || null;
@@ -69,7 +70,7 @@ export const jobFor = gameId => jobs.get(gameId) || null;
 // ---------------------------------------------------------------------------------------------------- jobs
 /** The AI money pool a charged row's message is paid from (builder_turns.charged_to): 'free', else 'paid'. */
 export const poolOf = chargedTo => (chargedTo && chargedTo !== 'free' ? 'paid' : 'free');
-function newJob(row, { attempt = row.attempt } = {}) {
+async function newJob(row, { attempt = row.attempt } = {}) {
   const t0 = Date.now();
   const request = row.request || {};
   const job = {
@@ -81,7 +82,8 @@ function newJob(row, { attempt = row.attempt } = {}) {
     open: false, hold: null,                               // text is streaming; the follow-up the open reply goes before
     waiting: [], reading: [], fu: { accepted: 0, refused: 0 }, read: 0, waiters: [],   // follow-ups (see the header)
     accepting: Promise.resolve(), inflight: 0,             // follow-ups are accepted one at a time, in arrival order
-    est: null, firstV: 0, versions: 0, state: null, usage: null, ctx: null, provider: providerKind(providerName(poolOf(row.charged_to))), pool: poolOf(row.charged_to),
+    stores: new Set(),                                     // follow-ups past their screening, being stored (caughtUp)
+    est: null, firstV: 0, versions: 0, state: null, usage: null, ctx: null, provider: providerKind(await providerName(poolOf(row.charged_to))), pool: poolOf(row.charged_to),
     handedOff: false, ended: false, next: null,
   };
   job.screened = new Promise(r => { job.resolveScreened = r; });
@@ -93,18 +95,18 @@ function newJob(row, { attempt = row.attempt } = {}) {
   };
   job.steps = stepRecorder((n, d) => job.emit(n, d), t0);
   // Not unref'd: every way a build ends clears its timers, and a build must not be dropped because nothing else runs.
-  job.timers.cap = setTimeout(() => cancel(job, 'timeout'), Math.max(1, turnCapMs(row.user_id)));
+  job.timers.cap = setTimeout(() => cancel(job, 'timeout'), Math.max(1, await turnCapMs(row.user_id)));
   return job;
 }
 function start(job, opts) {
   setImmediate(() => {
-    executeTurn(job, opts).catch(e => {
+    executeTurn(job, opts).catch(async e => {
       log('error', 'builder turn failed', { turn: job.id, error: e.message });
       if (job.ended || job.handedOff) return;
-      try { endBuild(job, { usage: { ...(job.usage || {}), error: e.message } }); } catch (e2) {
+      try { await endBuild(job, { usage: { ...(job.usage || {}), error: e.message } }); } catch (e2) {
         log('error', 'builder turn could not end cleanly', { turn: job.id, error: e2.message });
-        try { turns.finish(job.id, { status: 'failed', end: 'error', durationMs: Date.now() - job.t0 }); } catch { /* the database is gone */ }
-        ended(job, { ok: false, error: 'error', turnsLeft: 0 });
+        try { await turns.finish(job.id, { status: 'failed', end: 'error', durationMs: Date.now() - job.t0 }); } catch { /* the database is gone */ }
+        await ended(job, { ok: false, error: 'error', turnsLeft: 0 });
       }
     });
   });
@@ -133,7 +135,7 @@ export async function submit({ user, game, text = '', pro = false, uploadIds = [
   // 1. Checks, in the order the Builder always had.
   if (!user.builder_enabled) return err(403, 'builder.errors.disabled', 'disabled');
   // Trusted makers (the admin, school staff, class teachers) always build with the Pro model (usage.js trustedMaker).
-  if (trustedMaker(user)) pro = true;
+  if (await trustedMaker(user)) pro = true;
   // The teacher-only classroom types (a class survey, an exit ticket) come only from staff and class teachers.
   // A game started by /build/new's "I'll just describe it" with Classroom activity picked (routes/studio.js POST
   // /api/studio/new describe): an empty game whose Builder state keeps the plan it starts with (state.start: the
@@ -141,19 +143,21 @@ export async function submit({ user, game, text = '', pro = false, uploadIds = [
   // save is Version 1; no starter is saved for a game the teacher has not built yet (docs/decisions.md "Builder in the
   // chat and Studio: audit 6").
   if (!plan && !continueOf && !game.current_version_id && !jobs.has(game.id)) {
-    const st = loadChat(game.id).state;
+    const st = (await loadChat(game.id)).state;
     if (st && st.start && typeof st.start === 'object' && st.start.kind === 'activity') plan = { ...st.start, told: String(text || '') };
   }
   // An activity's, or a game plan's that carries a brief from Oomba's chat (brief: true, chat audit 3: the brief is the
   // first message, word for word); any other game plan still sends its own sentence.
   const told = plan && typeof plan.told === 'string' && (plan.kind === 'activity' || plan.brief === true) ? plan.told.replace(/\r\n/g, '\n').trim().slice(0, MAX_INPUT) : '';
-  plan = plan && !game.current_version_id && !jobs.has(game.id) ? normalisePlan(plan, { forKid: !teacherHost(user) }) : null;
+  plan = plan && !game.current_version_id && !jobs.has(game.id) ? normalisePlan(plan, { forKid: !(await teacherHost(user)) }) : null;
   // A classroom activity's typed words and lesson: the names of this teacher's students, emails, phone numbers and links
   // taken out, and a lesson that fails the Builder's pre-filter left out (builder/lesson.js). The row keeps this plan.
-  if (plan) plan = scrubPlan(plan, user).plan;
+  if (plan) plan = (await scrubPlan(plan, user)).plan;
   text = String(text || '').replace(/\r\n/g, '\n').trim().slice(0, MAX_INPUT);
-  const wanted = (Array.isArray(uploadIds) ? uploadIds : []).slice(0, UPLOADS.perMessage).map(getUpload).filter(u => u && u.game_id === game.id && !u.used_at);
-  if (plan) text = told ? scrub(told, studentNames(user), { contacts: false }).text : planSentence(plan, t, { files: wanted.length }).slice(0, MAX_INPUT);
+  const wanted = (await Promise.all(
+    (Array.isArray(uploadIds) ? uploadIds : []).slice(0, UPLOADS.perMessage).map(getUpload)
+  )).filter(u => u && u.game_id === game.id && !u.used_at);
+  if (plan) text = told ? scrub(told, await studentNames(user), { contacts: false }).text : planSentence(plan, t, { files: wanted.length }).slice(0, MAX_INPUT);
   if (!text && !wanted.length) return err(400, 'builder.errors.empty', 'empty');
   cid = typeof cid === 'string' && CID.test(cid) ? cid : null;
   // 2. Shutting down: the text goes back in the box.
@@ -167,19 +171,21 @@ export async function submit({ user, game, text = '', pro = false, uploadIds = [
     return followUp(cur, { user, game, text, cid, wanted, pro, t, provider, one });
   }
   // A follow-up sent again after its build ended (its answer was lost): it was stored then, so it gets that answer.
-  const had = cid && !compat && sent(game.id, cid, user.id); if (had) return had;
-  return begin({ user, game, text, pro, wanted, cid, continueOf, t, provider, compat, plan, one });
+  const had = cid && !compat && (await sent(game.id, cid, user.id)); if (had) return had;
+  return await begin({ user, game, text, pro, wanted, cid, continueOf, t, provider, compat, plan, one });
 }
 /** submit steps 3b-8: a new build for an idle game. prescreened: a follow-up's screening, when its build ended meanwhile. */
-function begin({ user, game, text, pro, wanted, cid, continueOf, t, provider, compat, prescreened = null, plan = null, one = false }) {
+async function begin(
+  { user, game, text, pro, wanted, cid, continueOf, t, provider, compat, prescreened = null, plan = null, one = false }
+) {
   const err = (status, key, code, vars) => fail(t, status, key, code, vars);
   // 3b. Builds no longer need an open tab: at most 2 at once per builder.
   let mine = 0; for (const j of jobs.values()) if (j.userId === user.id) mine++;
   if (mine >= LIMITS.maxPerUser) return err(429, 'builder.errors.tooMany', 'tooMany');
   // The site's AI budget is spent for today (or this month): no build at all (the simple building blocks would ask
   // questions it can't follow up on). Nothing is stored or charged; the page says when the AI is back, in local time.
-  const allowance = allowanceFor(user);
-  const until = provider ? null : restingUntil(allowance.pool);
+  const allowance = await allowanceFor(user);
+  const until = provider ? null : await restingUntil(allowance.pool);
   if (until) return { status: 503, body: { error: t('builder.errors.resting'), code: 'resting', resting: { until } }, code: 'resting' };
   // No turns left today: said before anything is stored, so the page puts the message back in the box (the charge
   // itself is still checked when screening passes). The streamed POST keeps its old order: screening first.
@@ -187,21 +193,21 @@ function begin({ user, game, text, pro, wanted, cid, continueOf, t, provider, co
   // 4. "Carry on building": only the game's last build, only when it offers it, only once.
   let orig = null;
   if (continueOf) {
-    orig = turns.lastEnded(game.id);
+    orig = await turns.lastEnded(game.id);
     if (!orig || orig.id !== String(continueOf) || !orig.can_continue || !orig.request.text) return err(409, 'studio.api.cantContinue', 'cantContinue');
   }
   // 5. The row (queued, not charged yet).
   let row;
   try {
-    row = turns.create({ gameId: game.id, userId: user.id, request: { text, uploadIds: wanted.map(u => u.id), cid, ...(orig ? { continueOf: orig.id } : {}), ...(plan ? { plan } : {}), ...(one ? { one: true } : {}) }, locale: t.locale || 'en', pro });
+    row = await turns.create({ gameId: game.id, userId: user.id, request: { text, uploadIds: wanted.map(u => u.id), cid, ...(orig ? { continueOf: orig.id } : {}), ...(plan ? { plan } : {}), ...(one ? { one: true } : {}) }, locale: t.locale || 'en', pro });
   } catch (e) {
     if (/UNIQUE/i.test(e.message)) return err(409, 'studio.api.builderWorking', 'builderWorking');
     throw e;
   }
-  if (orig) turns.setContinue(orig.id, 0);
+  if (orig) await turns.setContinue(orig.id, 0);
   // 6-7. The job; executeTurn starts on the next turn of the event loop, after the caller attached its subscriber.
-  const job = newJob(row);
-  job.provider = providerKind(provider || providerName(allowance.pool)); job.providerArg = provider;
+  const job = await newJob(row);
+  job.provider = providerKind(provider || (await providerName(allowance.pool))); job.providerArg = provider;
   jobs.set(game.id, job);
   job.emit('turn', {});
   start(job, { user, game, text, pro, wanted, t, provider, continueOf: orig, prescreened, plan });
@@ -221,47 +227,54 @@ function followUp(job, o) {
   return p;
 }
 async function accept(job, o) {
-  const early = check(job, o); if (early) return early;
+  const early = await check(job, o); if (early) return early;
   // A message sent while the first one is still being screened waits for it, so it lands after it in the chat.
   await job.screened;
-  const s = o.screened || await hooks.screen(o.text, { t: o.t });
+  const s = o.screened || (await hooks.screen(o.text, { t: o.t }));
   // The build may have ended, been handed off or carried on into a new build during the two awaits.
   if (life.draining) return fail(o.t, 503, 'studio.api.restarting', 'restarting');
   const cur = jobs.get(o.game.id);
-  if (!cur) return begin({ ...o, continueOf: null, compat: false, prescreened: s });   // it ended: this message is the next build
+  if (!cur) return await begin({ ...o, continueOf: null, compat: false, prescreened: s });   // it ended: this message is the next build
   // A newer build (carried on, or started by another message, maybe still screening): join it like any follow-up, after
   // its screening. If it ends before that, this message is the next build (above), screened only once.
   if (cur !== job) return followUp(cur, { ...o, screened: s });
-  return check(cur, o) || store(cur, o.user, o.text, o.cid, s);
+  return storing(cur, async () => (await check(cur, o)) || (await store(cur, o.user, o.text, o.cid, s)));
+}
+/** Past its screening, a follow-up is stored before the build can end or read its next round (caughtUp): one sync
+ *  step before the database became async. Registered with no await after jobs.get, so ended() can't miss it. */
+function storing(job, fn) {
+  const p = fn();
+  job.stores.add(p); p.then(() => job.stores.delete(p), () => job.stores.delete(p));
+  return p;
 }
 /** Who may add to this build, and how many more. -> an answer, or null to go on. */
-function check(job, { user, cid, wanted, t }) {
+async function check(job, { user, cid, wanted, t }) {
   if (job.userId !== user.id) return fail(t, 409, 'builder.followUps.notYours', 'notYours');   // an admin can't spend a child's turns
   if (wanted.length) return fail(t, 409, 'builder.followUps.noUploads', 'uploads');
-  const had = cid && sent(job.gameId, cid, job.userId, job); if (had) return had;            // a retry: no second screening
+  const had = cid && (await sent(job.gameId, cid, job.userId, job)); if (had) return had;            // a retry: no second screening
   if (job.fu.accepted >= LIMITS.maxFollowUps) return fail(t, 429, 'builder.followUps.cap', 'cap', { max: LIMITS.maxFollowUps });
   if (job.fu.refused >= LIMITS.maxRefused) return fail(t, 429, 'builder.followUps.refusedCap', 'refusedCap');
   return null;
 }
 const leftFor = job => Math.max(0, LIMITS.maxFollowUps - job.fu.accepted);
 /** The follow-up already stored with this cid (its answer was lost), as it was answered then. job: the running build. */
-function sent(gameId, cid, userId, job = null) {
-  const msgs = loadChat(gameId).messages;
+async function sent(gameId, cid, userId, job = null) {
+  const msgs = (await loadChat(gameId)).messages;
   const k = msgs.findIndex(m => m.followUp && m.cid === cid); if (k < 0) return null;
   const m = msgs[k];
   if (m.refused) return { status: 200, body: { refused: { message: (msgs[k + 1] && msgs[k + 1].refused && msgs[k + 1].text) || '', suggestion: '' } } };
-  return { status: 200, body: { followUp: { id: m.id, cid, status: m.status }, left: job ? leftFor(job) : 0, turnsLeft: turnsLeft(userId) } };
+  return { status: 200, body: { followUp: { id: m.id, cid, status: m.status }, left: job ? leftFor(job) : 0, turnsLeft: await turnsLeft(userId) } };
 }
-/** Store a screened follow-up (synchronous, so its place in the transcript is exact). s: the screening result. */
-function store(job, user, text, cid, s) {
+/** Store a screened follow-up (its transcript write is queued before any await, so its place is exact). s: the screening result. */
+async function store(job, user, text, cid, s) {
   const at = Date.now();
   if (s && !s.ok) {
     // Refused: the kind reply (no idea chips: a chip tapped mid-build would be another follow-up). Never queued, never
     // sent to the model, no turn used.
-    audit(user.id, 'builder.refused', job.gameId, { category: s.category, by: s.by, followUp: true, text: text.slice(0, 300) });
+    await audit(user.id, 'builder.refused', job.gameId, { category: s.category, by: s.by, followUp: true, text: text.slice(0, 300) });
     job.fu.refused++;
-    const id = uid(12); below(job, id);
-    appendChat(job.gameId, job.userId, [
+    const id = uid(12); below(job, id);   // the reply so far is queued for saving first (appendChat takes the lock in call order)
+    await appendChat(job.gameId, job.userId, [
       { role: 'user', id, cid, text, at, followUp: true, refused: true, turn: job.id },
       { role: 'assistant', text: `${s.message} ${s.suggestion}`, at, refused: true, events: [], turn: job.id },
     ]);
@@ -271,11 +284,14 @@ function store(job, user, text, cid, s) {
   job.fu.accepted++;
   const entry = { role: 'user', id: uid(12), cid, text, at, followUp: true, status: 'waiting', turn: job.id };
   below(job, entry.id);
-  appendChat(job.gameId, job.userId, [entry]);
+  // Waiting at once (the build may read it next round). The reply so far was queued for saving first (flush): appendChat's
+  // transaction takes the lock in call order, so it is written above this one.
+  const saving = appendChat(job.gameId, job.userId, [entry]);
   job.waiting.push({ ...entry });
+  await saving;
   job.emit('inbox', { status: 'waiting', entry, left: leftFor(job) });
   wake(job);
-  return { status: 200, body: { followUp: { id: entry.id, cid, status: 'waiting' }, left: leftFor(job), turnsLeft: turnsLeft(user.id) } };
+  return { status: 200, body: { followUp: { id: entry.id, cid, status: 'waiting' }, left: leftFor(job), turnsLeft: await turnsLeft(user.id) } };
 }
 /** A follow-up (entry id) goes after the reply so far. In the middle of a sentence it waits below it instead, and the
  *  reply is written in front of it once the sentence ends (capture), so a sentence is never cut in two. */
@@ -288,7 +304,10 @@ function below(job, id) {
 function flush(job) {
   const text = job.seg.text.trim();
   if (text || job.seg.events.length) {
-    appendChat(job.gameId, job.userId, [{ role: 'assistant', text, at: Date.now(), events: [...job.lead, ...job.seg.events], part: true, turn: job.id }], { before: job.hold });
+    // capture() stays sync (every event goes through it): the part is saved in the background, in order (appendChat's
+    // transaction takes the lock in call order), and ended() waits for it before the build is done.
+    const entry = { role: 'assistant', text, at: Date.now(), events: [...job.lead, ...job.seg.events], part: true, turn: job.id }, before = job.hold;
+    job.saved = Promise.all([job.saved, background('builder reply', async () => await appendChat(job.gameId, job.userId, [entry], { before }))]);
     job.lead = [];
   }
   job.seg = { text: '', events: [] }; job.hold = null;
@@ -296,18 +315,27 @@ function flush(job) {
   job.bytes = job.buf.reduce((n, e) => n + e[2], 0); job.textChars = 0;
 }
 /** Change follow-up entries in the transcript (an undefined value removes that field). */
-function mark(gameId, ids, patch) {
-  updateChat(gameId, ms => {
+async function mark(gameId, ids, patch) {
+  await updateChat(gameId, ms => {
     for (const m of ms) {
       if (!m.followUp || !ids.has(m.id)) continue;
       for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete m[k]; else m[k] = v; }
     }
   });
 }
+/** The events sent so far have reached every viewer of the game (deliver), and the follow-ups accepted meanwhile are
+ *  stored: what was one synchronous step before the database became async. */
+export async function caughtUp(job) {
+  for (const sub of [...(channels.get(job.gameId) || [])]) await delivered(sub);
+  while (job.stores.size) await Promise.allSettled([...job.stores]);
+}
 /** Tests: store a follow-up as if its screening had just passed (s), so a test picks the checkpoint it reaches. */
-export function _acceptScreened(gameId, user, text, cid = null, s = { ok: true }) {
+export async function _acceptScreened(gameId, user, text, cid = null, s = { ok: true }) {
   const job = jobs.get(gameId); if (!job) return null;
-  return check(job, { user, cid, wanted: [], t: tEn }) || store(job, user, String(text).trim().slice(0, MAX_INPUT), cid, s);
+  // As a real follow-up past its screening: in arrival order, and stored before the build reads on or ends (caughtUp).
+  const p = storing(job, () => job.accepting.then(async () => (await check(job, { user, cid, wanted: [], t: tEn })) || (await store(job, user, String(text).trim().slice(0, MAX_INPUT), cid, s))));
+  job.accepting = p.then(() => {}, () => {});
+  return p;
 }
 
 /**
@@ -320,11 +348,12 @@ export function _acceptScreened(gameId, user, text, cid = null, s = { ok: true }
  */
 export async function between(job, round, { waitMs = 0, hold = false } = {}) {
   if (job.ac.signal.aborted) return { stop: String(job.ac.signal.reason), add: [] };
-  const g = games.getGame(job.gameId);
+  const g = await games.getGame(job.gameId);
   if (!g || g.status === 'deleted') { cancel(job, 'deleted'); return { stop: 'deleted', add: [] }; }
-  const u = getUser(job.userId);
+  const u = await getUser(job.userId);
   if (!u || u.banned) { cancel(job, 'banned'); return { stop: 'banned', add: [] }; }
   if (!u.builder_enabled) { cancel(job, 'disabled'); return { stop: 'disabled', add: [] }; }
+  await caughtUp(job);   // what a viewer sent back to the events before this checkpoint is handed over now
   if (!job.waiting.length && waitMs > 0) {
     await new Promise(r => { const tm = setTimeout(r, waitMs); job.waiters.push(() => { clearTimeout(tm); r(); }); });
     if (job.ac.signal.aborted) return { stop: String(job.ac.signal.reason), add: [] };
@@ -334,20 +363,20 @@ export async function between(job, round, { waitMs = 0, hold = false } = {}) {
   const add = job.waiting.splice(0);
   if (add.length) {
     job.reading.push(...add);
-    mark(job.gameId, new Set(add.map(e => e.id)), { status: 'reading', round, readTurn: job.id });
+    await mark(job.gameId, new Set(add.map(e => e.id)), { status: 'reading', round, readTurn: job.id });
     job.emit('inbox', { status: 'reading', ids: add.map(e => e.id), n: round });
     // A change takes a little longer. Round 1's messages were there when the estimate was made (a follow-on or resumed
     // build's own messages), so they don't move it.
-    const m = round > 1 && eta.onFollowUp(job.est, Date.now() - job.t0); if (m) job.emit('eta', m);
+    const m = round > 1 && (await eta.onFollowUp(job.est, Date.now() - job.t0)); if (m) job.emit('eta', m);
   }
   return { stop: null, add };
 }
 /** ctx.settle(): the model answered the round that carried what between() handed over, so it really read them. A round
  *  that fails never settles: its messages go back to waiting at the end (dropped, or read again after a restart). */
-export function settle(job) {
+export async function settle(job) {
   if (!job.reading.length || job.ended || job.handedOff) return;
   const done = job.reading.splice(0);
-  mark(job.gameId, new Set(done.map(e => e.id)), { status: 'read', by: job.provider });
+  await mark(job.gameId, new Set(done.map(e => e.id)), { status: 'read', by: job.provider });
   job.read += done.length;
   job.emit('inbox', { status: 'read', ids: done.map(e => e.id) });
 }
@@ -357,25 +386,31 @@ export const historyFor = (job, messages) => (messages || []).filter(m => m.turn
 
 /** The build ended (agent.endBuild, after 'done'; job.end says how). Synchronous from 'done' to the carry-over
  *  decision, so no follow-up slips in between. result: what runTurn resolves to. */
-export function ended(job, result) {
-  if (job.ended) return;
-  job.phase = 'ending'; job.ended = true;
+export async function ended(job, result) {
+  if (job.ended || job.ending) return;
+  job.ending = true;
   clearTimers(job);
+  // 'done' has reached every viewer, and what they sent back meanwhile is waiting: from here to the carry-over decision
+  // nothing awaits, so no follow-up slips in between.
+  await caughtUp(job);
+  job.phase = 'ending'; job.ended = true;
   if (jobs.get(job.gameId) === job) jobs.delete(job.gameId);
   job.resolveScreened(false); wake(job);
   // Handed to the model but never answered: not read. They wait again, in order, with the others.
   if (job.reading.length) job.waiting.unshift(...job.reading.splice(0));
-  if (job.waiting.length) {
-    try { carryOver(job); } catch (e) { log('error', 'builder follow-ups could not be carried over', { turn: job.id, error: e.message }); }
+  const carry = job.waiting.length > 0;   // decided now (sync from 'done'); then the reply's parts are saved first
+  await job.saved;
+  if (carry) {
+    try { await carryOver(job); } catch (e) { log('error', 'builder follow-ups could not be carried over', { turn: job.id, error: e.message }); }
   }
   job.resolveDone(result);
 }
 /** Follow-ups still waiting at the end: a build that finished well starts the next build with them (one turn, at most
  *  maxChain in a row, only while the builder may still build); otherwise they are dropped, with why. */
-function carryOver(job) {
+async function carryOver(job) {
   const list = job.waiting.splice(0); const ids = new Set(list.map(e => e.id));
   const end = job.end || 'error';
-  const g = games.getGame(job.gameId), u = getUser(job.userId);
+  const g = await games.getGame(job.gameId), u = await getUser(job.userId);
   // A refused first message doesn't stop the follow-ups that passed: they are the next build (spec decision 21).
   let why = end !== 'ok' && end !== 'refused' ? (end === 'error' ? 'error' : 'stopped')
     : job.chain >= LIMITS.maxChain ? 'chain'
@@ -383,30 +418,30 @@ function carryOver(job) {
   let row = null;
   if (!why) {
     const day = today();
-    row = tx(() => {
+    row = await txa(async () => {
       const id = uid(16);
-      const charge = takeTurn(job.userId, day, { pro: !!job.pro, turnId: id });
+      const charge = await takeTurn(job.userId, day, { pro: !!job.pro, turnId: id });
       // The provider follows the pool this message is charged to (a forced provider, e.g. in tests, stays).
-      const kind = job.providerArg ? job.provider : providerKind(providerName(charge ? charge.pool : 'free'));
-      return charge ? turns.create({ id, gameId: job.gameId, userId: job.userId, status: 'running', request: { followUpIds: [...ids], ...(job.request && job.request.one ? { one: true } : {}) }, locale: job.locale, pro: job.pro,
-        chain: job.chain + 1, attempt: 1, chargedDay: day, provider: kind, baseVersion: turns.newestVersion(job.gameId), startedAt: Date.now(),
+      const kind = job.providerArg ? job.provider : providerKind(await providerName(charge ? charge.pool : 'free'));
+      return charge ? await turns.create({ id, gameId: job.gameId, userId: job.userId, status: 'running', request: { followUpIds: [...ids], ...(job.request && job.request.one ? { one: true } : {}) }, locale: job.locale, pro: job.pro,
+        chain: job.chain + 1, attempt: 1, chargedDay: day, provider: kind, baseVersion: await turns.newestVersion(job.gameId), startedAt: Date.now(),
         chargedTo: charge.source, weight: charge.weight }) : null;
     });
     if (!row) why = 'limit';
   }
   const clear = { round: undefined, readTurn: undefined, by: undefined };
   if (why) {
-    mark(job.gameId, ids, { ...clear, status: 'dropped', why });
+    await mark(job.gameId, ids, { ...clear, status: 'dropped', why });
     publish(job.gameId, 'inbox', { status: 'dropped', ids: [...ids], why }, null);
-    if (why === 'limit') publish(job.gameId, 'error', { message: limitMessage(job.userId, tFor(job.locale)), code: 'limit' }, null);
+    if (why === 'limit') publish(job.gameId, 'error', { message: await limitMessage(job.userId, tFor(job.locale)), code: 'limit' }, null);
     return;
   }
-  mark(job.gameId, ids, { ...clear, status: 'carried' });
+  await mark(job.gameId, ids, { ...clear, status: 'carried' });
   publish(job.gameId, 'inbox', { status: 'carried', ids: [...ids] }, null);
   // The next build: no screening (each message was screened when it arrived), no second charge; round 1 reads them.
-  const next = newJob(row);
+  const next = await newJob(row);
   next.phase = 'running'; next.resolveScreened(true);
-  next.provider = job.providerArg ? job.provider : providerKind(providerName(next.pool)); next.providerArg = job.providerArg;
+  next.provider = job.providerArg ? job.provider : providerKind(await providerName(next.pool)); next.providerArg = job.providerArg;
   next.carried = list.length; next.lead = [['carried', { n: list.length }]];
   next.waiting = list.map(e => ({ ...e, status: 'carried' }));
   job.next = next; jobs.set(job.gameId, next);
@@ -417,7 +452,12 @@ function carryOver(job) {
 export function idle(target) {
   const job = typeof target === 'string' ? jobs.get(target) : target;
   if (!job) return Promise.resolve(null);
-  return job.done.then(r => (job.next ? idle(job.next) : r));
+  return job.done.then(async r => {
+    if (job.next) return idle(job.next);
+    // Its last events (done looks up the turns left) have reached every subscriber of the game.
+    for (const sub of [...(channels.get(job.gameId) || [])]) await delivered(sub);
+    return r;
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------- cancel
@@ -431,18 +471,18 @@ export function cancel(target, reason = 'stopped') {
   if (job && !job.ended && !job.handedOff) {
     if (!job.ac.signal.aborted) job.ac.abort(reason);
     wake(job);
-    if (!job.timers.backstop) job.timers.backstop = setTimeout(() => backstop(job), LIMITS.backstopMs);
+    if (!job.timers.backstop) job.timers.backstop = setTimeout(async () => await backstop(job), LIMITS.backstopMs);
     hit = true;
   }
   if (reason === 'deleted' && gameId) { publish(gameId, 'gone', {}, job); closeAll(gameId, { live: true }); }
   return hit;
 }
-function backstop(job) {
+async function backstop(job) {
   if (job.ended || job.handedOff) return;
   log('warn', 'builder turn ignored its stop: ended by the runner', { turn: job.id, reason: String(job.ac.signal.reason) });
-  try { endBuild(job, { usage: job.usage || {} }); } catch (e) {
+  try { await endBuild(job, { usage: job.usage || {} }); } catch (e) {
     log('error', 'builder turn could not end cleanly', { turn: job.id, error: e.message });
-    ended(job, { ok: false, error: String(job.ac.signal.reason), turnsLeft: 0 });
+    await ended(job, { ok: false, error: String(job.ac.signal.reason), turnsLeft: 0 });
   }
 }
 
@@ -504,13 +544,19 @@ function dropOldest(job) {
 }
 
 /** One event for one viewer: version previews and turnsLeft are theirs (frame tokens are bound to the viewer). */
-function tailor(name, data, sub, job) {
+// 'version' (its preview link), 'done' (the turns left) and 'turn' (the build's messages) are looked up in the
+// database for each subscriber.
+const LOOKS_UP = new Set(['version', 'done', 'turn']);
+async function tailorLater(name, data, sub, job) {
   if (name === 'version') {
-    const v = games.getVersion(data.id); const g = v && games.getGame(v.game_id);
+    const v = await games.getVersion(data.id); const g = v && (await games.getGame(v.game_id));
     return { ...data, preview: v && g ? previewUrl(v, g, sub.userId, sub.locale) : undefined };
   }
-  if (name === 'done') return { ...data, ...counter(sub.userId) };
-  if (name === 'turn') return publicTurn(job, sub);
+  if (name === 'done') return { ...data, ...(await counter(sub.userId)) };
+  if (name === 'turn') return await publicTurn(job, sub);
+  return tailor(name, data, sub, job);
+}
+function tailor(name, data, sub, job) {
   if (name === 'inbox' && data.left !== undefined && !(job && sub.userId === job.userId)) return { ...data, left: 0 };
   if (name === 'step' && sub.compat) { const { at, ...rest } = data; void at; return rest; }
   return { ...data };
@@ -520,8 +566,18 @@ function publish(gameId, name, data, job = jobs.get(gameId)) {
   for (const sub of [...subs]) {
     if (sub.compat && NOT_COMPAT.has(name)) continue;
     if (name === 'turn' && !job) continue;
-    try { sub.send(name, tailor(name, data, sub, job)); } catch (e) { log('warn', 'builder subscriber failed', { error: e.message }); detach(sub); }
+    deliver(sub, name, data, job);
   }
+}
+/** One event to one subscriber, in order: one that needs a lookup (LOOKS_UP), and anything behind it, waits in the
+ *  subscriber's queue; the rest goes at once (publish and attach stay sync: capture and the replay never split). */
+function deliver(sub, name, data, job) {
+  const send = d => { try { sub.send(name, d); } catch (e) { log('warn', 'builder subscriber failed', { error: e.message }); detach(sub); } };
+  if (!LOOKS_UP.has(name) && !sub.queue) { send(tailor(name, data, sub, job)); return; }
+  const q = (sub.queue || Promise.resolve()).then(() => tailorLater(name, data, sub, job)).then(send)
+    .catch(e => log('warn', 'builder subscriber failed', { error: e && e.message }));
+  sub.queue = q;
+  q.then(() => { if (sub.queue === q) sub.queue = null; });
 }
 /** Close a game's subscribers (live streams; with live: false also the streamed POSTs of runTurn). */
 function closeAll(gameId, { live = false } = {}) {
@@ -538,12 +594,12 @@ function closeAll(gameId, { live = false } = {}) {
  * one synchronous run (so nothing is missed or sent twice): hello {now, turn}, the replay of the running build,
  * caughtup; then live events. It stays in the channel with or without a build, so the next build reaches it too.
  */
-export function attach(gameId, sub) {
+export async function attach(gameId, sub) {
   const job = jobs.get(gameId);
   if (!sub.compat) {
-    sub.send('hello', { now: Date.now(), turn: job ? publicTurn(job, sub) : null });
-    if (job) for (const [n, d] of job.buf) if (!(job.hold && n === 'text')) sub.send(n, tailor(n, d, sub, job));   // held: in hello
-    sub.send('caughtup', {});
+    sub.send('hello', { now: Date.now(), turn: job ? await publicTurn(job, sub) : null });
+    if (job) for (const [n, d] of job.buf) if (!(job.hold && n === 'text')) deliver(sub, n, d, job);   // held: in hello
+    deliver(sub, 'caughtup', {}, job);
   }
   let set = channels.get(gameId); if (!set) channels.set(gameId, (set = new Set()));
   set.add(sub); sub.gameId = gameId;
@@ -553,25 +609,27 @@ export function detach(sub) {
   const set = channels.get(sub.gameId); if (!set) return;
   set.delete(sub); if (!set.size) channels.delete(sub.gameId);
 }
+/** Resolves when every event queued for one subscriber (deliver: the ones that look something up) has been sent. */
+export async function delivered(sub) { while (sub.queue) await sub.queue; }
 /** runTurn's compat subscriber: a function that gets the build's events (no hello/caughtup/turn) until the game is idle. */
-export function attachFn(gameId, fn, { userId, locale = 'en' } = {}) {
+export async function attachFn(gameId, fn, { userId, locale = 'en' } = {}) {
   const job = jobs.get(gameId);
   const sub = { userId, locale, compat: true, send: (n, d) => fn(n, d), close: () => {} };
   if (!job) return sub;
-  attach(gameId, sub);
+  await attach(gameId, sub);
   idle(job).then(() => detach(sub));
   return sub;
 }
 
 /** The running build as one viewer sees it (hello, turn, the Studio state). viewer: a subscriber or a user. */
-export function publicTurn(target, viewer = null) {
+export async function publicTurn(target, viewer = null) {
   const job = typeof target === 'string' ? jobs.get(target) : target;
   if (!job) return null;
   const vid = viewer && (viewer.userId || viewer.id);
   const mine = !!vid && vid === job.userId;
-  let entries = loadChat(job.gameId).messages.filter(m => m.turn === job.id);
+  let entries = (await loadChat(job.gameId)).messages.filter(m => m.turn === job.id);
   if (job.phase === 'screening' && !entries.some(m => m.role === 'user')) {
-    const uploads = (job.request.uploadIds || []).map(getUpload).filter(Boolean).map(u => ({ id: u.id, name: u.name, kind: u.kind, mime: u.mime }));
+    const uploads = (await Promise.all((job.request.uploadIds || []).map(getUpload))).filter(Boolean).map(u => ({ id: u.id, name: u.name, kind: u.kind, mime: u.mime }));
     entries = [{ role: 'user', text: job.request.text || '', at: job.createdAt, uploads, turn: job.id }, ...entries];
   }
   if (job.hold) {
@@ -588,12 +646,12 @@ export function publicTurn(target, viewer = null) {
 }
 /** The game's last finished build: { id, end, refunded, cid, cont, putBack? }. putBack (the owner only): the text of a
  *  message that was never screened because the server kept stopping, until their next build starts. */
-export function lastTurn(gameId, viewer = null) {
-  const r = turns.lastEnded(gameId); if (!r) return null;
-  const vid = viewer && (viewer.userId || viewer.id); const g = games.getGame(gameId);
+export async function lastTurn(gameId, viewer = null) {
+  const r = await turns.lastEnded(gameId); if (!r) return null;
+  const vid = viewer && (viewer.userId || viewer.id); const g = await games.getGame(gameId);
   const out = { id: r.id, end: r.end_reason, refunded: !!r.refunded, cid: r.request.cid || null, cont: !!r.can_continue && !!r.request.text };
   if (r.started_at == null && r.status === 'failed' && r.end_reason === 'restart' && r.request.text && g && vid === g.owner_id
-    && !jobs.has(gameId) && !turns.hasNewer(gameId, r)) out.putBack = r.request.text;
+    && !jobs.has(gameId) && !(await turns.hasNewer(gameId, r))) out.putBack = r.request.text;
   return out;
 }
 
@@ -606,7 +664,7 @@ export function drain() {
 }
 /** A few seconds before the grace ends: save every running build for the next boot. Synchronous (better-sqlite3), so
  *  it is done before the database closes. -> the number of builds handed off. */
-export function handOff() {
+export async function handOff() {
   const list = [...jobs.values()];
   for (const job of list) {
     job.handedOff = true; clearTimers(job);
@@ -620,8 +678,9 @@ export function handOff() {
         const text = job.seg.text.trim();
         const state = job.state ? { ...job.state } : undefined; if (state) delete state.scanFails;
         const entries = text || job.seg.events.length ? [{ role: 'assistant', text, at: Date.now(), events: [...job.lead, ...job.seg.events, ...(rec ? [['steps', rec]] : [])], turn: job.id, interrupted: true }] : [];
-        if (entries.length || state) appendChat(job.gameId, job.userId, entries, { ...(state ? { state } : {}), before: job.hold });
-        turns.interrupt(job.id, { durationMs: Date.now() - job.t0, modelCalls: rec ? rec.r : 0, versions: turns.versionsSince(job.gameId, job.base).length });
+        await job.saved;
+        if (entries.length || state) await appendChat(job.gameId, job.userId, entries, { ...(state ? { state } : {}), before: job.hold });
+        await turns.interrupt(job.id, { durationMs: Date.now() - job.t0, modelCalls: rec ? rec.r : 0, versions: (await turns.versionsSince(job.gameId, job.base)).length });
       }
     } catch (e) { log('error', 'builder hand-off failed', { turn: job.id, error: e.message }); }
     job.ac.abort('restart');
@@ -629,7 +688,7 @@ export function handOff() {
     job.resolveScreened(false); wake(job);
     publish(job.gameId, 'restart', { retryMs: 5000, resume }, job);
     closeAll(job.gameId);
-    let left = 0; try { left = turnsLeft(job.userId); } catch { /* database closing */ }
+    let left = 0; try { left = await turnsLeft(job.userId); } catch { /* database closing */ }
     job.resolveDone({ ok: false, error: 'restart', turnsLeft: left });
   }
   return list.length;
@@ -641,99 +700,99 @@ export function handOff() {
  * screened again, once; a running or interrupted row is carried on once, within 6 hours, on the same kind of Builder.
  * Otherwise it stops: the turn is given back when nothing was saved, and the chat offers "Carry on building".
  */
-export function recover() {
+export async function recover() {
   const out = { resumed: 0, rerun: 0, stopped: 0, cancelled: 0 };
-  for (const row of turns.live()) {
+  for (const row of await turns.live()) {
     try {
       if (jobs.has(row.game_id)) continue;
       if (row.status === 'queued') {
-        if (row.attempt >= 1) { giveUpQueued(row); out.stopped++; continue; }   // a second boot found it queued
-        turns.bump(row.id);                                                    // counted before it runs
-        if (runQueued({ ...row, attempt: row.attempt + 1 })) out.rerun++; else out.cancelled++;
+        if (row.attempt >= 1) { await giveUpQueued(row); out.stopped++; continue; }   // a second boot found it queued
+        await turns.bump(row.id);                                                    // counted before it runs
+        if (await runQueued({ ...row, attempt: row.attempt + 1 })) out.rerun++; else out.cancelled++;
         continue;
       }
-      const g = games.getGame(row.game_id), u = getUser(row.user_id);
+      const g = await games.getGame(row.game_id), u = await getUser(row.user_id);
       const why = !g || g.status === 'deleted' ? 'deleted' : !u || u.banned ? 'banned' : !u.builder_enabled ? 'disabled'
         : row.attempt >= 2 ? 'restart'                                          // carried on once already
         : Date.now() - row.created_at > LIMITS.resumeWithinMs ? 'restart'
-        : row.provider === 'ai' && providerName(poolOf(row.charged_to)) !== 'claude' ? 'ai'          // the AI is resting or its key is gone
+        : row.provider === 'ai' && (await providerName(poolOf(row.charged_to))) !== 'claude' ? 'ai'          // the AI is resting or its key is gone
         : null;
-      if (why) { stopRow(row, why); out[why === 'restart' || why === 'ai' ? 'stopped' : 'cancelled']++; } else { resume(row, g, u); out.resumed++; }
+      if (why) { await stopRow(row, why); out[why === 'restart' || why === 'ai' ? 'stopped' : 'cancelled']++; } else { await resume(row, g, u); out.resumed++; }
     } catch (e) {
       log('error', 'builder recover failed', { turn: row.id, error: e.message });
       // Never leave a row unfinished with no job: the game would look busy for ever.
-      if (!jobs.has(row.game_id)) try { turns.finish(row.id, { status: 'failed', end: 'error' }); } catch { /* the database is gone */ }
+      if (!jobs.has(row.game_id)) try { await turns.finish(row.id, { status: 'failed', end: 'error' }); } catch { /* the database is gone */ }
     }
   }
   if (out.resumed + out.rerun + out.stopped + out.cancelled) log('info', 'recovered Builder turns', out);
   return out;
 }
-function runQueued(row) {
-  const g = games.getGame(row.game_id), u = getUser(row.user_id);
+async function runQueued(row) {
+  const g = await games.getGame(row.game_id), u = await getUser(row.user_id);
   const why = !g || g.status === 'deleted' ? 'deleted' : !u || u.banned ? 'banned' : !u.builder_enabled ? 'disabled' : null;
-  if (why) { turns.finish(row.id, { status: 'cancelled', end: why }); dropUnread(row); return false; }   // never charged: nothing to give back
-  const job = newJob(row);
+  if (why) { await turns.finish(row.id, { status: 'cancelled', end: why }); await dropUnread(row); return false; }   // never charged: nothing to give back
+  const job = await newJob(row);
   // Follow-ups stored while it was screening wait again (read in round 1, or carried on if it is refused now).
-  job.waiting = followUpsOf(row).map(m => ({ ...m, status: 'waiting' }));
+  job.waiting = (await followUpsOf(row)).map(m => ({ ...m, status: 'waiting' }));
   job.fu.accepted = job.waiting.length;
   jobs.set(row.game_id, job);
   job.emit('turn', {});
-  const wanted = (row.request.uploadIds || []).map(getUpload).filter(x => x && x.game_id === row.game_id && !x.used_at);
-  const orig = row.request.continueOf ? turns.get(row.request.continueOf) : null;
+  const wanted = (await Promise.all((row.request.uploadIds || []).map(getUpload))).filter(x => x && x.game_id === row.game_id && !x.used_at);
+  const orig = row.request.continueOf ? await turns.get(row.request.continueOf) : null;
   start(job, { user: u, game: g, text: row.request.text || '', pro: !!row.pro, wanted, t: tFor(row.locale), continueOf: orig, plan: normalisePlan(row.request.plan) });
   return true;
 }
-function giveUpQueued(row) {
+async function giveUpQueued(row) {
   // Never screened, so never written as a user entry: the owner gets "Put it back in the box" (lastTurn.putBack).
-  turns.finish(row.id, { status: 'failed', end: 'restart' });
-  appendChat(row.game_id, row.user_id, [{ role: 'assistant', text: '', at: Date.now(), events: [['stopped', { why: 'restart' }]], turn: row.id }]);
-  dropUnread(row);
+  await turns.finish(row.id, { status: 'failed', end: 'restart' });
+  await appendChat(row.game_id, row.user_id, [{ role: 'assistant', text: '', at: Date.now(), events: [['stopped', { why: 'restart' }]], turn: row.id }]);
+  await dropUnread(row);
 }
-function stopRow(row, why) {
-  const versions = turns.versionsSince(row.game_id, row.base_version).length;
+async function stopRow(row, why) {
+  const versions = (await turns.versionsSince(row.game_id, row.base_version)).length;
   const cancelled = why === 'deleted' || why === 'banned' || why === 'disabled';
   const status = cancelled ? 'cancelled' : 'failed', end = cancelled ? why : 'restart';
-  turns.finish(row.id, { status, end, versions, durationMs: row.duration_ms || 0, canContinue: !cancelled && !!row.request.text });
-  if (!cancelled) appendChat(row.game_id, row.user_id, [{ role: 'assistant', text: '', at: Date.now(), events: [['stopped', { why }]], turn: row.id }]);
-  if (refundable(status, end, versions)) turns.refund(row.id);
-  dropUnread(row);
+  await turns.finish(row.id, { status, end, versions, durationMs: row.duration_ms || 0, canContinue: !cancelled && !!row.request.text });
+  if (!cancelled) await appendChat(row.game_id, row.user_id, [{ role: 'assistant', text: '', at: Date.now(), events: [['stopped', { why }]], turn: row.id }]);
+  if (refundable(status, end, versions)) await turns.refund(row.id);
+  await dropUnread(row);
 }
 /** A build that won't run again: its follow-ups not read yet are dropped (stopped), never left waiting. */
-function dropUnread(row) {
-  const unread = followUpsOf(row).filter(m => m.status !== 'read');
-  if (unread.length) mark(row.game_id, new Set(unread.map(m => m.id)), { status: 'dropped', why: 'stopped', round: undefined, readTurn: undefined, by: undefined });
+async function dropUnread(row) {
+  const unread = (await followUpsOf(row)).filter(m => m.status !== 'read');
+  if (unread.length) await mark(row.game_id, new Set(unread.map(m => m.id)), { status: 'dropped', why: 'stopped', round: undefined, readTurn: undefined, by: undefined });
 }
 /** The follow-ups a build carries (a follow-on build's carried messages first), then every follow-up sent during it or
  *  handed to it that is read, being read or waiting, in transcript order, without duplicates. */
-function followUpsOf(row) {
-  const msgs = loadChat(row.game_id).messages.filter(m => m.followUp && !m.refused && m.id);
+async function followUpsOf(row) {
+  const msgs = (await loadChat(row.game_id)).messages.filter(m => m.followUp && !m.refused && m.id);
   const out = [], seen = new Set();
   const add = m => { if (m && !seen.has(m.id)) { seen.add(m.id); out.push(m); } };
   for (const id of row.request.followUpIds || []) add(msgs.find(m => m.id === id && m.status !== 'dropped'));
   for (const m of msgs) if ((m.readTurn === row.id || m.turn === row.id) && ['read', 'reading', 'waiting'].includes(m.status)) add(m);
   return out;
 }
-function resume(row, g, u) {
-  const name = providerName(poolOf(row.charged_to));
-  turns.resumeRow(row.id, providerKind(name));                              // the attempt is counted first
-  const job = newJob(row, { attempt: row.attempt + 1 });
+async function resume(row, g, u) {
+  const name = await providerName(poolOf(row.charged_to));
+  await turns.resumeRow(row.id, providerKind(name));                              // the attempt is counted first
+  const job = await newJob(row, { attempt: row.attempt + 1 });
   job.provider = providerKind(name); job.phase = 'running'; job.resolveScreened(true);
   jobs.set(row.game_id, job);
   job.emit('turn', {});
-  const cur = turns.newestVersion(row.game_id);
+  const cur = await turns.newestVersion(row.game_id);
   job.steps.start('resume', cur ? { v: cur } : {});
   job.lead = [['resumed', cur ? { v: cur } : {}]];
   // Its follow-ups are read again in round 1 (the model's answer to them was cut off with the rest); the ones it
   // accepted still count against its cap.
-  job.waiting = followUpsOf(row).map(m => ({ ...m }));
-  job.fu.accepted = loadChat(row.game_id).messages.filter(m => m.followUp && !m.refused && m.turn === row.id).length;
+  job.waiting = (await followUpsOf(row)).map(m => ({ ...m }));
+  job.fu.accepted = (await loadChat(row.game_id)).messages.filter(m => m.followUp && !m.refused && m.turn === row.id).length;
   job.carried = row.chain ? (row.request.followUpIds || []).length : 0;
-  const orig = row.request.continueOf ? turns.get(row.request.continueOf) : null;
+  const orig = row.request.continueOf ? await turns.get(row.request.continueOf) : null;
   start(job, {
     user: u, game: g, text: row.request.text || '', pro: !!row.pro, t: tFor(row.locale), plan: normalisePlan(row.request.plan),
-    uploads: (row.request.uploadIds || []).map(getUpload).filter(x => x && x.game_id === row.game_id),
-    resume: { versions: turns.versionsSince(row.game_id, row.base_version), ...(orig && orig.request.text ? { original: orig.request.text, cont: true } : {}) },
-    maxRounds: Math.max(LIMITS.maxRoundsOnResume, maxStepsFor(trustedMaker(u)) - (row.model_calls || 0)),
+    uploads: (await Promise.all((row.request.uploadIds || []).map(getUpload))).filter(x => x && x.game_id === row.game_id),
+    resume: { versions: await turns.versionsSince(row.game_id, row.base_version), ...(orig && orig.request.text ? { original: orig.request.text, cont: true } : {}) },
+    maxRounds: Math.max(LIMITS.maxRoundsOnResume, maxStepsFor(await trustedMaker(u)) - (row.model_calls || 0)),
   });
 }
 
@@ -742,7 +801,7 @@ let started = false;
 /** Registers the retention job (call before services/jobs.startJobs). */
 export function startRunner() {
   if (started) return; started = true;
-  register('builder-turns-retention', 6 * 3600e3, () => turns.forget());
+  register('builder-turns-retention', 6 * 3600e3, async () => await turns.forget());
 }
 /** Tests: forget every job, stream and setting. */
 export function _reset() {

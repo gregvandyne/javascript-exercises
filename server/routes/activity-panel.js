@@ -31,10 +31,10 @@ export const _panelSaves = lastSave;   // tests age a save past the minute
 router.post('/api/studio/:id/activity', requireBuilder, rateLimit('studio-activity', 30, 60e3), async (req, res) => {
   const t = req.t, b = req.body || {};
   const fail = (status, code, extra = {}) => res.status(status).json({ error: t(`studio.activity.errors.${code}`, { n: extra.at || 1 }), code, ...extra });
-  const g = games.getGame(req.params.id);
+  const g = await games.getGame(req.params.id);
   if (!g || !games.canEdit(req.user, g)) return res.status(404).json({ error: t('game.api.notFound') });
-  if (isBusy(g.id)) return fail(409, 'busy');
-  const cur = g.current_version_id ? games.getVersion(g.current_version_id) : null;
+  if (await isBusy(g.id)) return fail(409, 'busy');
+  const cur = g.current_version_id ? await games.getVersion(g.current_version_id) : null;
   const was = cur && panelOf(cur.html);
   if (!was) return fail(400, 'notActivity');
   if (String(b.base || '') !== cur.id) return fail(409, 'changed');
@@ -46,12 +46,12 @@ router.post('/api/studio/:id/activity', requireBuilder, rateLimit('studio-activi
   const typed = newTexts(was.data, c.data);
   if (typed.length) {
     if (hasMarkup(typed)) return fail(400, 'html');
-    const names = studentNames(req.user), joined = typed.join('\n');
+    const names = await studentNames(req.user), joined = typed.join('\n');
     const r = scrub(joined, names);
     if (Object.values(r.removed).some(Boolean)) return fail(400, 'personal');
     const s = await hooks.screen(joined, { t });
     if (!s.ok) {
-      audit(req.user.id, 'builder.refused', g.id, { category: s.category, by: s.by, panel: true, text: joined.slice(0, 300) });
+      await audit(req.user.id, 'builder.refused', g.id, { category: s.category, by: s.by, panel: true, text: joined.slice(0, 300) });
       return res.status(400).json({ error: `${s.message} ${s.suggestion}`.trim(), code: 'screen', category: s.category });
     }
   }
@@ -69,9 +69,9 @@ router.post('/api/studio/:id/activity', requireBuilder, rateLimit('studio-activi
   const changes = cleanChanges([...(join ? last.changes : []), ...cleanChanges(b.changes)]);
   const notes = noteFor(changes, t);
   const v = join
-    ? games.replaceVersion(cur.id, html, { notes, safetyStatus: report.status, safetyReport: report })
-    : games.addVersion(g.id, html, { notes, createdBy: req.user.id, safetyStatus: report.status, safetyReport: report });
+    ? await games.replaceVersion(cur.id, html, { notes, safetyStatus: report.status, safetyReport: report })
+    : await games.addVersion(g.id, html, { notes, createdBy: req.user.id, safetyStatus: report.status, safetyReport: report });
   lastSave.set(g.id, { versionId: v.id, userId: req.user.id, at: now, changes });
-  audit(req.user.id, 'studio.activity_panel', g.id, { version: v.number, joined: join, changes: changes.length, screened: typed.length });
-  res.json({ ok: true, joined: join, version: { id: v.id, number: v.number, notes: v.notes }, message: t(join ? 'studio.activity.savedJoined' : 'studio.activity.saved', { number: v.number }), state: studioState(req.user, g.id, t, req) });
+  await audit(req.user.id, 'studio.activity_panel', g.id, { version: v.number, joined: join, changes: changes.length, screened: typed.length });
+  res.json({ ok: true, joined: join, version: { id: v.id, number: v.number, notes: v.notes }, message: t(join ? 'studio.activity.savedJoined' : 'studio.activity.saved', { number: v.number }), state: await studioState(req.user, g.id, t, req) });
 });

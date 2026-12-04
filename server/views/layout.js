@@ -59,17 +59,17 @@ export function tabKey(t, k) {
 }
 /** Pages the signed-out "Grown-ups" tab stands for (it is current on them). */
 const GROWNUP_PAGES = ['parents', 'teachers', 'grownups'];
-export const legalReader = u => !!u && !u.is_guest && (isGrownup(u) || isPlatformAdmin(u) || isSchoolStaff(u));
+export const legalReader = async u => !!u && !u.is_guest && (isGrownup(u) || isPlatformAdmin(u) || (await isSchoolStaff(u)));
 
 /** Where '/' takes a signed-in person whose first tab is not Learn (docs/decisions.md "Play and Learn", "Learn and
  *  Read"): a student to their Class tab, a teacher to their Classroom, a school admin to their School, a grown-up to
  *  Family; null for everyone who lands on Learn (signed out, guests, kids, the platform admin). auth.js homeFor uses it
  *  too, so sign-in and '/' agree. */
-export function landingFor(u) {
+export async function landingFor(u) {
   if (signedOut(u)) return null;
   if (isGrownup(u)) return '/family';
   // A school admin lands on their School, unless they are its only staff member (a solo teacher: the Classroom home).
-  if (isSchoolStaff(u)) return adminSchools(u).length && !soloSchoolAdmin(u) ? '/school' : '/teach';
+  if (await isSchoolStaff(u)) return (await adminSchools(u)).length && !(await soloSchoolAdmin(u)) ? '/school' : '/teach';
   if (isPlatformAdmin(u)) return null;
   // Students and kids: their Home (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)").
   return HOME;
@@ -104,7 +104,7 @@ export const kidShell = shell => !!shell && (shell.role === 'student' || shell.r
  * would make six it is in the account menu on phones instead (storiesInMenu). Staff have no Build tab: Teaching tools
  * holds it (Make, My library, Find Oomba lessons); everyone else keeps Build.
  */
-export function shellFor(u) {
+export async function shellFor(u) {
   const [, , build] = NAV;
   const learn = ['learn', '/learn', '💡'];
   const read = ['read', '/read', '📚'];
@@ -126,7 +126,7 @@ export function shellFor(u) {
     const top = [['family', '/family', '👪'], learn, read, build, ...stories];
     return { role: 'grownup', ...phone(top, ['account', '/family/account', '⚙️']), top, meHref: '/family/account' };
   }
-  if (isSchoolStaff(u)) {
+  if (await isSchoolStaff(u)) {
     // Classroom · Teaching tools: no Learn, Play or Build for staff (docs/decisions.md "Teachers' top bar: Classroom,
     // Build, Live" and "Teaching tools holds Build and My library"), and no Live: live games start in a class's Hub
     // (docs/decisions.md "Live games start in the Hub"). Teaching tools (/tools) holds the Builder, every tool, My
@@ -134,7 +134,7 @@ export function shellFor(u) {
     // and Me, so the phone's tab bar always has room for it ("Tools", nav.toolsTab, under its icon).
     const top = [classroom, TOOLS, ...stories];
     // A school admin: School is in the account menu (accountMenu); otherwise the teacher's bars.
-    return { role: adminSchools(u).length > 0 ? 'schoolAdmin' : 'teacher', tabs: [...top, me], top, meHref: '/me' };
+    return { role: (await adminSchools(u)).length > 0 ? 'schoolAdmin' : 'teacher', tabs: [...top, me], top, meHref: '/me' };
   }
   if (isPlatformAdmin(u)) {
     // No Friends tab: the platform admin is staff, and staff have no friends (services/schools.js noFriendsAccount).
@@ -143,7 +143,7 @@ export function shellFor(u) {
   }
   // Students (in a school) and kids: Home · Study tools · Me, the same on phone and desktop.
   const kidTabs = [['home', HOME, '🏠'], ['study', '/study', '🧰'], me];
-  return { role: inAnySchool(u) ? 'student' : 'kid', tabs: kidTabs, top: kidTabs, meHref: '/me', storiesInMenu: false };
+  return { role: (await inAnySchool(u)) ? 'student' : 'kid', tabs: kidTabs, top: kidTabs, meHref: '/me', storiesInMenu: false };
 }
 /** Where a signed-out visitor's games are: /learn where '/' is the teacher landing page (routes/landing.js, on unless
  *  LANDING_AT_ROOT=0), else '/' (which shows the Learn page). */
@@ -211,7 +211,7 @@ export function themeLinks(req, { cls = 'theme-list', labelledby = '' } = {}) {
 /** Who sees Plans in the account menu and on the settings page: grown-ups, school staff and the platform admin (the
  *  adults, legalReader), only while paid-plan pages are on (familiesOn). Never a kid or a student: kids are never sold
  *  to (they can still open /plans, which tells them a grown-up buys plans). */
-export const plansInMenu = (u, req) => legalReader(u) && familiesOn(req);
+export const plansInMenu = async (u, req) => (await legalReader(u)) && familiesOn(req);
 
 /**
  * The account menu behind the avatar (signed in only; signed out the avatar is the Sign in link), a <details> of plain
@@ -220,22 +220,22 @@ export const plansInMenu = (u, req) => legalReader(u) && familiesOn(req);
  *   Settings: Theme (Light, Dark, Same as my device), Plans (adults, plansInMenu), All settings (/me/settings or
  *   /family/account).
  */
-export function accountMenu(req, { shell, name, badge, active, unread = 0, news = null }) {
+export async function accountMenu(req, { shell, name, badge, active, unread = 0, news = null }) {
   const t = tReq(req); const u = req.user;
-  if (shell.role === 'teacher' || shell.role === 'schoolAdmin') return staffMenu(req, { name, badge, active, unread, news });
+  if (shell.role === 'teacher' || shell.role === 'schoolAdmin') return await staffMenu(req, { name, badge, active, unread, news });
   const storiesKey = tabKey(t, 'stories');
   const grownup = shell.role === 'grownup';
   const settingsHref = grownup ? '/family/account' : '/me/settings';
   const en = key => (t.own(key) ? '' : raw(' lang="en" dir="ltr"'));
   const plansKey = tabKey(t, 'plans');
-  const school = !grownup && adminSchools(u).length > 0;
+  const school = !grownup && (await adminSchools(u)).length > 0;
   // on: the page being shown is this item's (aria-current, as in the bars).
   // emo: an icon's emoji (drawn as the icon); avatar: the person's own avatar, kept as it is.
   const item = (href, emo, label, { on = req.path === href, attr = '', extra = '', avatar: own = false } = {}) => html`<li><a href="${href}" ${on ? raw('aria-current="page"') : ''}${attr}><span class="theme-ico" aria-hidden="true">${own ? emo : ico(emo, { size: 20 })}</span><span>${label}</span>${extra}</a></li>`;
   return html`<details class="acctpick" data-acctpick>
     <summary class="me-btn${active ? ' is-current' : ''}" aria-label="${t('layout.meLabel', { name })}">${avatar(u, 38)}<span class="name">${name}</span>${badge('me')}</summary>
     <div class="acct-menu">
-      ${grownup ? '' : newsList(req, news)}
+      ${grownup ? '' : await newsList(req, news)}
       ${grownup ? '' : html`<ul class="acct-list">
         ${item('/me', u.photo_at ? '🙂' : u.avatar, t('nav.me'), { extra: badge('me'), avatar: !u.photo_at })}
         ${school ? item('/school', '🏛️', t('me.tiles.school'), { on: req.path === '/school' || req.path.startsWith('/school/') }) : ''}
@@ -245,7 +245,7 @@ export function accountMenu(req, { shell, name, badge, active, unread = 0, news 
       <p class="acct-sub" id="acct-theme-head">${t('layout.theme.title')}</p>
       ${themeLinks(req, { cls: 'acct-list acct-themes', labelledby: 'acct-theme-head' })}
       <ul class="acct-list" aria-labelledby="acct-set-head">
-        ${plansInMenu(u, req) ? item('/plans', '⭐', t(plansKey), { attr: en(plansKey) }) : ''}
+        ${(await plansInMenu(u, req)) ? item('/plans', '⭐', t(plansKey), { attr: en(plansKey) }) : ''}
         ${item(settingsHref, '⚙️', t('layout.acct.allSettings'))}
       </ul>
     </div>
@@ -256,11 +256,11 @@ export function accountMenu(req, { shell, name, badge, active, unread = 0, news 
  *  new messages open the thread they are in (the inbox when they are from more than one
  *  person), friend requests open Friends. Before, the menu only had Me, and Me only had Friends, and Friends had the
  *  chat: three pages to find one message. */
-function newsList(req, news) {
+async function newsList(req, news) {
   if (!news || !req.user) return '';
   const t = tReq(req);
   const row = (href, emo, label, n) => html`<li><a href="${href}"><span class="theme-ico" aria-hidden="true">${ico(emo, { size: 20 })}</span><span>${label}</span><span class="badge" aria-hidden="true">${n > 9 ? '9+' : n}</span></a></li>`;
-  const items = [news.unread ? row(unreadHref(req.user), '💬', t('layout.acct.newMessages', { count: news.unread }), news.unread) : '',
+  const items = [news.unread ? row(await unreadHref(req.user), '💬', t('layout.acct.newMessages', { count: news.unread }), news.unread) : '',
     news.requests ? row('/friends', '👫', t('me.tiles.requests', { count: news.requests }), news.requests) : ''].filter(Boolean);
   return items.length ? html`<ul class="acct-list acct-news" data-acct-news>${items}</ul>` : '';
 }
@@ -271,11 +271,11 @@ function newsList(req, news) {
  * (a school admin), Plans (plansInMenu), Settings and Sign out, and the theme as one Auto / Light / Dark switch at the
  * bottom (plain links, as in themeLinks, so it works with no JavaScript; app.js switches at once).
  */
-function staffMenu(req, { name, badge, active, unread, news }) {
+async function staffMenu(req, { name, badge, active, unread, news }) {
   const t = tReq(req); const u = req.user;
   const en = key => (t.own(key) ? '' : raw(' lang="en" dir="ltr"'));
-  const school = (schoolsOf(u.id)[0] || {}).name || '';
-  const admin = adminSchools(u).length > 0;
+  const school = ((await schoolsOf(u.id))[0] || {}).name || '';
+  const admin = (await adminSchools(u)).length > 0;
   const plansKey = tabKey(t, 'plans'), learnKey = tabKey(t, 'learn'), readKey = tabKey(t, 'read');
   const here = href => req.path === href || req.path.startsWith(`${href}/`);
   const item = (href, emo, label, { on = here(href), attr = '', cls = '' } = {}) => html`<li${cls ? html` class="${cls}"` : ''}><a href="${href}" ${on ? raw('aria-current="page"') : ''}${attr}><span class="theme-ico" aria-hidden="true">${ico(emo, { size: 20 })}</span><span>${label}</span></a></li>`;
@@ -285,14 +285,14 @@ function staffMenu(req, { name, badge, active, unread, news }) {
     <summary class="me-btn${active ? ' is-current' : ''}" aria-label="${t('layout.meLabel', { name })}">${avatar(u, 38)}<span class="name">${name}</span>${badge('me')}</summary>
     <div class="acct-menu acct-staff">
       <a class="acct-card" href="/me" ${req.path === '/me' ? raw('aria-current="page"') : ''}>${avatar(u, 48)}<span class="acct-card-t"><b dir="auto">${name}</b>${school ? html`<small dir="auto">${school}</small>` : ''}</span></a>
-      ${newsList(req, news || { unread })}
+      ${await newsList(req, news || { unread })}
       <div class="acct-tiles">
         <a href="/learn" ${here('/learn') ? raw('aria-current="page"') : ''}${en(learnKey)}><span class="acct-tile-e" aria-hidden="true">${ico('💡', { size: 32 })}</span>${t(learnKey)}</a>
         <a href="/read" ${here('/read') ? raw('aria-current="page"') : ''}${en(readKey)}><span class="acct-tile-e" aria-hidden="true">${ico('📚', { size: 32 })}</span>${t(readKey)}</a>
       </div>
       <ul class="acct-list acct-links">
         ${admin ? item('/school', '🏛️', t('me.tiles.school')) : ''}
-        ${plansInMenu(u, req) ? item('/plans', '⭐', t(plansKey), { attr: en(plansKey) }) : ''}
+        ${(await plansInMenu(u, req)) ? item('/plans', '⭐', t(plansKey), { attr: en(plansKey) }) : ''}
         ${item('/me/settings', '⚙️', t('me.settings.title'))}
         <li><form data-api="/api/auth/logout" data-next="/"><button type="submit" class="acct-out"><span class="theme-ico" aria-hidden="true">${ico('🚪', { size: 20 })}</span><span>${t('me.signOut.button')}</span></button></form></li>
       </ul>
@@ -305,7 +305,10 @@ function staffMenu(req, { name, badge, active, unread, news }) {
  *  feature's routes (routes/homeroom.js), so this module imports none of them. */
 const everyPage = [];
 export const onEveryPage = fn => { if (!everyPage.includes(fn)) everyPage.push(fn); };
-export function layout(req, { title = '', active = null, body = '', scripts = [], head = '', back = null, backLabel = null, bodyClass = '', description = null, bare = false, themedBar = false, mid = false, i18n = [], seo = null, keyboard = false, signinPage = false, companion = null } = {}) {
+export async function layout(
+  req,
+  { title = '', active = null, body = '', scripts = [], head = '', back = null, backLabel = null, bodyClass = '', description = null, bare = false, themedBar = false, mid = false, i18n = [], seo = null, keyboard = false, signinPage = false, companion = null } = {}
+) {
   const t = tReq(req);
   const locale = req.locale || DEFAULT_LOCALE; const info = localeInfo(locale);
   const u = req.user;
@@ -318,13 +321,13 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
   if (inHr && req.hrWin && !scripts.includes('/js/hr-window-page.js')) scripts = [...scripts, '/js/hr-window-page.js'];
   // The menus for this person's role (shellFor). Signed out means signed out or a guest: a parent who plays one game
   // becomes a guest (routes/games.js) and must keep every grown-up door.
-  const shell = shellFor(u, req);
+  const shell = await shellFor(u, req);
   const out = shell.role === 'out', grownup = shell.role === 'grownup';
   const staff = shell.role === 'schoolAdmin' || shell.role === 'teacher';
   const meHref = shell.meHref;
   // School staff see the real name their school gave them (their own header only), not a made-up sign-in name.
-  const myName = u ? (staff && staffName(u)) || u.display_name : '';
-  const badges = u ? { ...navBadges(u) } : { friends: 0 };
+  const myName = u ? (staff && (await staffName(u))) || u.display_name : '';
+  const badges = u ? { ...(await navBadges(u)) } : { friends: 0 };
   // Staff have no Friends tab and no friends: unread Oomba team messages count on Me (/me links to that inbox).
   // Students have Friends in the top bar but not in their tab bar: theirs count on Me too.
   // Students and kids have Friends under Me: theirs count on Me as well.
@@ -375,7 +378,7 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
       ${shell.top.map(([k, href, emo]) => { const l = label(k); return html`<a class="navlink" href="${href}" ${cur(k)}${l.attr}>${k === 'me' ? html`<span class="emo">${avatar(u, 30)}</span>` : html`<span class="emo" aria-hidden="true">${ico(emo, { size: 28 })}</span>`}${t(l.key)}${badge(k)}</a>`; })}
     </nav>`}
     ${langPicker(req)}
-    ${quiet || kids ? '' : u && !out ? accountMenu(req, { shell, name: myName, badge, active: !!cur(grownup ? 'account' : 'me'), unread: badges.me || 0, news: { unread: badges.unread || 0, requests: staff ? 0 : badges.requests || 0 } }) : html`<a class="me-btn" href="${meHref}" data-signin ${req.path === '/me' ? '' : cur('me')} aria-label="${signIn}"><span class="avatar" style="--s:38px;--c:var(--hover)" aria-hidden="true">🙂</span><span class="name">${signIn}</span></a>`}
+    ${quiet || kids ? '' : u && !out ? await accountMenu(req, { shell, name: myName, badge, active: !!cur(grownup ? 'account' : 'me'), unread: badges.me || 0, news: { unread: badges.unread || 0, requests: staff ? 0 : badges.requests || 0 } }) : html`<a class="me-btn" href="${meHref}" data-signin ${req.path === '/me' ? '' : cur('me')} aria-label="${signIn}"><span class="avatar" style="--s:38px;--c:var(--hover)" aria-hidden="true">🙂</span><span class="name">${signIn}</span></a>`}
     ${joinNow}
   </header>
   <nav class="tabbar" aria-label="${t('layout.mainNav')}">
@@ -384,19 +387,19 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
   </nav>`;
   // A footer word still in English on this language's page reads left to right.
   const fb = key => (t.own(key) ? '' : raw(' lang="en" dir="ltr"'));
-  const foot = chromeless ? '' : html`<footer class="foot"><span>${t('layout.footer.tagline')}</span><a href="/safety">${t('layout.footer.safety')}</a><a href="/parents"${fb('layout.footer.parents')}>${t('layout.footer.parents')}</a>${out || staff ? html`<a href="/teachers"${fb('layout.footer.teachers')}>${t('layout.footer.teachers')}</a>` : ''}${out ? html`<a href="/teachers#start"${fb('layout.footer.schools')}>${t('layout.footer.schools')}</a>` : ''}${out || staff ? html`<a href="/research"${fb('research.footer')}>${t('research.footer')}</a><a href="/compliance"${fb('compliance.footer')}>${t('compliance.footer')}</a>` : ''}${config.contactEmail ? html`<a href="/parents#contact">${t('layout.footer.contact')}</a>` : ''}${grownup ? '' : html`<a href="/sdk/">${t('layout.footer.builders')}</a>`}${legalReader(u) ? html`<a href="/terms"${fb('layout.footer.terms')}>${t('layout.footer.terms')}</a>` : ''}<a href="/privacy"${fb('layout.footer.privacy')}>${t('layout.footer.privacy')}</a>${out && familiesOn(req) ? html`<a href="/plans"${fb(tabKey(t, 'plans'))}>${t(tabKey(t, 'plans'))}</a>` : ''}<a href="${grownup ? '/family/account#language' : '/me/settings#language'}" class="foot-lang">${ico('🌐', { size: 16 })} ${info.name}</a>${out ? html`<div class="foot-theme"><span id="foot-theme-head">${t('layout.theme.title')}:</span>${themeLinks(req, { cls: 'foot-themes', labelledby: 'foot-theme-head' })}</div>` : ''}</footer>`;
+  const foot = chromeless ? '' : html`<footer class="foot"><span>${t('layout.footer.tagline')}</span><a href="/safety">${t('layout.footer.safety')}</a><a href="/parents"${fb('layout.footer.parents')}>${t('layout.footer.parents')}</a>${out || staff ? html`<a href="/teachers"${fb('layout.footer.teachers')}>${t('layout.footer.teachers')}</a>` : ''}${out ? html`<a href="/teachers#start"${fb('layout.footer.schools')}>${t('layout.footer.schools')}</a>` : ''}${out || staff ? html`<a href="/research"${fb('research.footer')}>${t('research.footer')}</a><a href="/compliance"${fb('compliance.footer')}>${t('compliance.footer')}</a>` : ''}${config.contactEmail ? html`<a href="/parents#contact">${t('layout.footer.contact')}</a>` : ''}${grownup ? '' : html`<a href="/sdk/">${t('layout.footer.builders')}</a>`}${(await legalReader(u)) ? html`<a href="/terms"${fb('layout.footer.terms')}>${t('layout.footer.terms')}</a>` : ''}<a href="/privacy"${fb('layout.footer.privacy')}>${t('layout.footer.privacy')}</a>${out && familiesOn(req) ? html`<a href="/plans"${fb(tabKey(t, 'plans'))}>${t(tabKey(t, 'plans'))}</a>` : ''}<a href="${grownup ? '/family/account#language' : '/me/settings#language'}" class="foot-lang">${ico('🌐', { size: 16 })} ${info.name}</a>${out ? html`<div class="foot-theme"><span id="foot-theme-head">${t('layout.theme.title')}:</span>${themeLinks(req, { cls: 'foot-themes', labelledby: 'foot-theme-head' })}</div>` : ''}</footer>`;
   const backHtml = back ? html`<a class="backlink" href="${back}"><span class="flip" aria-hidden="true">←</span> ${backLabel || t('layout.back')}</a>` : '';
   // A sign-in that just ended (timed out, or ended on another device) is mentioned once, on whatever page comes next; the
   // sign-in page says it itself.
   const ended = !chromeless && req.sessionEnded && req.path !== '/login' ? html`<p class="notice warn pagenote" role="status">${tHtml(t, 'layout.signedOut', { href: `/login?next=${encodeURIComponent(req.originalUrl)}` })}</p>` : '';
   // A build that ended while the builder was away (the page was closed, or they signed out) is mentioned once, on the next
   // page they open. Only for builds they sent themselves; opening that game's Studio first counts as seeing it.
-  const news = !chromeless && u && !u.is_guest ? buildNews(t, u) : '';
+  const news = !chromeless && u && !u.is_guest ? await buildNews(t, u) : '';
   // A parent-made account: the first-sign-in card until the child answers it, and the one-time "new password" note.
-  const made = !chromeless && u && !u.is_guest ? html`${pwResetNote(req, t)}${madeCard(req, t)}` : '';
+  const made = !chromeless && u && !u.is_guest ? html`${await pwResetNote(req, t)}${await madeCard(req, t)}` : '';
   // Staff (and the platform admin) who signed in with a short password are asked for a longer one on every page.
-  const shortPw = !chromeless && u && u.password_short && longPasswordKind(u) ? html`<p class="notice warn pagenote">${tHtml(t, accountKind(u) === 'grownup' ? 'layout.shortPasswordGrownup' : 'layout.shortPassword', { min: STAFF_PASSWORD_MIN, href: grownup ? '/family/account#password' : '/me/settings#password' })}</p>` : '';
-  const oc = u && !u.is_guest ? companionPage(req, { bare: chromeless, companion, scripts }) : null;
+  const shortPw = !chromeless && u && u.password_short && (await longPasswordKind(u)) ? html`<p class="notice warn pagenote">${tHtml(t, (await accountKind(u)) === 'grownup' ? 'layout.shortPasswordGrownup' : 'layout.shortPassword', { min: STAFF_PASSWORD_MIN, href: grownup ? '/family/account#password' : '/me/settings#password' })}</p>` : '';
+  const oc = u && !u.is_guest ? await companionPage(req, { bare: chromeless, companion, scripts }) : null;
   // The companion's microphone (tap to speak) needs this page, and only this page, to allow it ('self', never '*'):
   // only for Teacher plan staff on a page with the bubble; every other page keeps the site's microphone=().
   if (oc && req.res && !req.res.headersSent) { const pp = String(req.res.get('Permissions-Policy') || ''); if (pp.includes('microphone=()')) req.res.set('Permissions-Policy', pp.replace('microphone=()', 'microphone=(self)')); }
@@ -405,12 +408,12 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
   // name there). It is for the page only: the server keeps only the page's kind and ids (companion.js pageOf).
   if (oc) {
     oc.me = String(myName || '').trim().split(/\s+/)[0].slice(0, 40);
-    const cl = oc.classId ? getClass(oc.classId) : null;
-    if (cl && !cl.archived_at && teaches(u, cl.id)) oc.name = String(cl.name || '').slice(0, 80);
+    const cl = oc.classId ? await getClass(oc.classId) : null;
+    if (cl && !cl.archived_at && (await teaches(u, cl.id))) oc.name = String(cl.name || '').slice(0, 80);
   }
   if (oc) { scripts = [...scripts, '/js/companion.js']; i18n = [...i18n, 'js.oomba-chat', 'js.companion-greet', 'js.companion-build', 'js.companion-tools', 'js.companion-assign']; head = `${head}<link rel="stylesheet" href="/css/oomba-chat.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion-build.css?v=${VERSION}">`; }
   // Scripts a feature adds to every page for some people (onEveryPage: Homeroom's "Your class is in Homeroom" prompt).
-  if (u && !u.is_guest && !chromeless) for (const fn of everyPage) { const s = fn(req); if (s && !scripts.includes(s)) scripts = [...scripts, s]; }
+  if (u && !u.is_guest && !chromeless) for (const fn of everyPage) { const s = await fn(req); if (s && !scripts.includes(s)) scripts = [...scripts, s]; }
   const prefixes = ['js.app', ...scripts.map(s => (s.match(/^\/js\/([\w-]+)\.js$/) || [])[1]).filter(Boolean).map(n => `js.${n}`), ...i18n];
   // An explicit Light or Dark choice is on <html> before any CSS loads, so the first paint is right (no flash, no JS).
   const theme = req.theme === 'light' || req.theme === 'dark' ? req.theme : null;
@@ -475,11 +478,11 @@ const NO_COMPANION = /(^|\/)print(\/|$)|^\/class\/[^/]+\/lessons\/|^\/play\/|^\/
 const STUDIO = /^\/studio(\/|$)/;
 const OWN_CHAT = [];
 /** The page as the companion's first message describes it (checked again on the server: services/companion.js pageOf). */
-export function companionPage(req, { bare = false, companion = null, scripts = [] } = {}) {
+export async function companionPage(req, { bare = false, companion = null, scripts = [] } = {}) {
   if (companion === false || (bare && companion !== 'dash' && companion !== 'live')) return null;
   const p = req.path || '';
   if (NO_COMPANION.test(p) || scripts.some(x => OWN_CHAT.includes(x))) return null;
-  if (!companionFor(req.user)) return null;
+  if (!(await companionFor(req.user))) return null;
   if (STUDIO.test(p)) {
     const st = companion === 'studio' ? /^\/studio\/([A-Za-z0-9_-]{1,64})$/.exec(p) : null;
     return st ? { type: 'game', gameId: st[1] } : null;
@@ -505,13 +508,13 @@ export function companionPage(req, { bare = false, companion = null, scripts = [
   return { type, ...(cls ? { classId: cls } : {}) };
 }
 /** The one-time "✨ Your game “X” is ready!" note (builder/turns.js notices), marked as told once drawn. */
-function buildNews(t, u) {
+async function buildNews(t, u) {
   let list = [];
-  try { list = notices(u.id); } catch { return ''; }   // never break a page over a note
+  try { list = await notices(u.id); } catch { return ''; }   // never break a page over a note
   if (!list.length) return '';
-  markNotified(list.map(n => n.id));
+  await markNotified(list.map(n => n.id));
   const one = list.length === 1 ? list[0] : null;
-  const msg = one ? tHtml(t, `layout.build.${one.kind}`, { title: `\u2068${one.title}\u2069`, href: `/studio/${one.gameId}` }) : tHtml(t, 'layout.build.many', { href: isSchoolStaff(u) ? '/tools?view=library' : '/build' });
+  const msg = one ? tHtml(t, `layout.build.${one.kind}`, { title: `\u2068${one.title}\u2069`, href: `/studio/${one.gameId}` }) : tHtml(t, 'layout.build.many', { href: (await isSchoolStaff(u)) ? '/tools?view=library' : '/build' });
   const emo = { ready: '✨', question: '💬', stopped: '⚠️' }[one ? one.kind : 'ready'] || '✨';
   return html`<p class="notice ${one && one.kind === 'stopped' ? 'warn' : 'good'} pagenote" role="status">${ico(emo, { size: 20 })} ${msg}</p>`;
 }
@@ -530,13 +533,13 @@ export function viewFragment(req, { title = '', body = '', scripts = [], head = 
   return { title: title ? t('layout.titleWith', { title }) : t('layout.titleHome'), body: String(body), head: String(head || ''), bodyClass,
     scripts: scripts.map(s => `${s}?v=${VERSION}`), strings: clientStrings(locale, [...new Set(prefixes)], { teacher: !!req.teacherWords }) };
 }
-export const page = (req, res, opts, status = 200) => {
-  const v = viewShell && req.classView && status === 200 ? viewShell(req, res, opts) : null;
+export const page = async (req, res, opts, status = 200) => {
+  const v = viewShell && req.classView && status === 200 ? await viewShell(req, res, opts) : null;
   if (v) res.vary('X-View');
   if (v && v.fragment) return res.set('Cache-Control', 'no-store').json({ ...viewFragment(req, v.opts), ...v.extra });
-  return res.status(status).type('html').send(layout(req, v ? v.opts : opts));
+  return res.status(status).type('html').send(await layout(req, v ? v.opts : opts));
 };
-export function notFound(req, res, msg = null) {
+export async function notFound(req, res, msg = null) {
   const t = tReq(req);
-  return page(req, res, { title: t('errors.notFound.title'), body: html`<div class="empty"><div class="emo">${ico('🧭', { size: 64 })}</div><h1>${t('errors.notFound.heading')}</h1><p>${msg || t('errors.notFound.text')}</p><a class="btn btn-primary" href="/">${t('errors.goHome')}</a></div>` }, 404);
+  return await page(req, res, { title: t('errors.notFound.title'), body: html`<div class="empty"><div class="emo">${ico('🧭', { size: 64 })}</div><h1>${t('errors.notFound.heading')}</h1><p>${msg || t('errors.notFound.text')}</p><a class="btn btn-primary" href="/">${t('errors.goHome')}</a></div>` }, 404);
 }

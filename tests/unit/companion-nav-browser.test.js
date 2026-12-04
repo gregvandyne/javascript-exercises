@@ -27,16 +27,18 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.COMPANION_NAV_SHOTS || '';
 
-const boss = createUser({ username: 'NavBrowserBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Oomba Academy Demo School' }).school;
-function teacher(name, classes) {
-  const u = getUser(S.createSchoolAccount(boss, school.id, { rosterName: name, role: 'admin' }).user.id);
+const boss = await createUser({ username: 'NavBrowserBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Oomba Academy Demo School' })).school;
+async function teacher(name, classes) {
+  const u = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: name, role: 'admin' })).user.id);
   config.manipulativesUsers = [...config.manipulativesUsers, u.username.toLowerCase()];
-  const cs = classes.map((c, i) => S.createClass(boss, school.id, { name: c, grade: String(3 + i), teacherId: u.id }).class);
-  for (const c of cs) for (const n of ['Bouncy Owl', 'Jolly Dolphin', 'Ada Park']) { const k = S.createSchoolAccount(boss, school.id, { rosterName: `${n} K${c.id}` }).user; S.addToClass(boss, c.id, k.id); }
+  const cs = await Promise.all(
+    classes.map(async (c, i) => (await S.createClass(boss, school.id, { name: c, grade: String(3 + i), teacherId: u.id })).class)
+  );
+  for (const c of cs) for (const n of ['Bouncy Owl', 'Jolly Dolphin', 'Ada Park']) { const k = (await S.createSchoolAccount(boss, school.id, { rosterName: `${n} K${c.id}` })).user; await S.addToClass(boss, c.id, k.id); }
   return { u, cs };
 }
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const ASK = 'add a 5 minute timer and class jobs to my dashboard';
 
 /** The stand-in AI: on the School page it offers the dashboard; on the dashboard it proposes the change. */
@@ -69,7 +71,7 @@ const LAPTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 const PHONE = () => ({ ...devices['iPhone 13'], deviceScaleFactor: 2 });
 async function open(who, p, ctxOpts, dark) {
   const ctx = await browser.newContext({ ...ctxOpts, colorScheme: dark ? 'dark' : 'light' });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: dark ? 'dark' : 'light', url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: dark ? 'dark' : 'light', url: BASE }]);
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -84,7 +86,7 @@ const RUNS = [['laptop', LAPTOP, false], ['iPhone 13 (dark)', null, true], ...(S
 for (const [label, opts, dark] of RUNS) {
   const tag = `${label.startsWith('laptop') ? '1440' : '390'}${dark ? 'd' : ''}`;
   test(`${label}: a greeting with no example prompts; "add a timer and class jobs to my dashboard" from the School page: Go there, the request continues there, Apply, Undo`, { skip }, async () => {
-    const one = teacher(`Greg ${tag}`, [`3B ${tag}`]);
+    const one = await teacher(`Greg ${tag}`, [`3B ${tag}`]);
     ai();
     const { ctx, page, errors } = await open(one.u, `/school/${school.slug}`, opts || PHONE(), dark);
     try {
@@ -109,26 +111,26 @@ for (const [label, opts, dark] of RUNS) {
       assert.ok(await page.locator('#oc:not([hidden])').isVisible());
       assert.match(await page.locator('.oc-msg.me').last().textContent(), /add a 5 minute timer and class jobs/);
       await shot(page, `resumed-${tag}`);
-      const lid = D.currentLayout(one.u, one.cs[0]).id;
-      const sum = () => JSON.stringify(D.getLayout(lid).widgets.map(w => [w.type, w.s && w.s.minutes]));
-      const before = sum();
-      const jobs0 = D.getLayout(lid).widgets.filter(w => w.type === 'jobs').length;
+      const lid = (await D.currentLayout(one.u, one.cs[0])).id;
+      const sum = async () => JSON.stringify((await D.getLayout(lid)).widgets.map(w => [w.type, w.s && w.s.minutes]));
+      const before = await sum();
+      const jobs0 = (await D.getLayout(lid)).widgets.filter(w => w.type === 'jobs').length;
       await apply.click();
       await page.waitForLoadState('load');
       await page.locator('.oc-change button', { hasText: 'Undo' }).waitFor({ timeout: 15000 });
-      const after = D.getLayout(lid).widgets;
+      const after = (await D.getLayout(lid)).widgets;
       assert.ok(after.some(w => w.type === 'timer' && w.s.minutes === 5), 'a 5 minute timer');
       assert.equal(after.filter(w => w.type === 'jobs').length, Math.max(1, jobs0), 'class jobs');
-      assert.notEqual(sum(), before, 'the dashboard changed');
+      assert.notEqual(await sum(), before, 'the dashboard changed');
       await page.locator('.oc-change button', { hasText: 'Undo' }).click();
       await page.waitForLoadState('load'); await page.waitForTimeout(800);
-      assert.equal(sum(), before, 'Undo put it back');
+      assert.equal(await sum(), before, 'Undo put it back');
       assert.deepEqual(errors.filter(e => !/fullscreen|Permissions check failed/i.test(e)), []);
-    } finally { await C.allSettled(); CO.reset(one.u); await ctx.close(); }
+    } finally { await C.allSettled(); await CO.reset(one.u); await ctx.close(); }
   });
 
   test(`${label}: with two classes a choice card comes first; the tap makes the Go there card; Not now leaves nothing pending`, { skip }, async () => {
-    const two = teacher(`Gina ${tag}`, [`4A ${tag}`, `5C ${tag}`]);
+    const two = await teacher(`Gina ${tag}`, [`4A ${tag}`, `5C ${tag}`]);
     ai();
     const { ctx, page, errors } = await open(two.u, `/school/${school.slug}`, opts || PHONE(), dark);
     try {
@@ -152,6 +154,6 @@ for (const [label, opts, dark] of RUNS) {
       assert.equal(r.pending, false, 'nothing pending');
       assert.match(page.url(), /\/school\//, 'still here');
       assert.deepEqual(errors, []);
-    } finally { await C.allSettled(); CO.reset(two.u); await ctx.close(); }
+    } finally { await C.allSettled(); await CO.reset(two.u); await ctx.close(); }
   });
 }

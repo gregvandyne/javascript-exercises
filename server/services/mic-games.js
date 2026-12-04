@@ -29,8 +29,8 @@ export const builderMicOn = () => config.micGames !== false && config.micBuilder
  * BRB.loudness and it is not hidden. Either way it is the same page-side listening: a tap, the browser's prompt, the
  * page's own Listening pill, one number at a time to the game, nothing recorded or sent.
  */
-export function micGame(g, html = null) {
+export async function micGame(g, html = null) {
   if (config.micGames === false || !g || g.hidden_reason) return false;
-  if (MIC_GAMES.has(g.slug) && g.status === 'published' && g.published_version_id && isOfficial(g)) return true;
+  if (MIC_GAMES.has(g.slug) && g.status === 'published' && g.published_version_id && (await isOfficial(g))) return true;
   return builderMicOn() && typeof html === 'string' && USES_LOUDNESS.test(html);
 }

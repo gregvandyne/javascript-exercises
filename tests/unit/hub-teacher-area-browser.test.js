@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -32,31 +32,31 @@ const SHOTS = process.env.HUB_AREA_SHOTS || '';
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
-const boss = createUser({ username: 'HtaBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Area Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Area', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HtaBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Area Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Area', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 await IN.setSeen(teacher, 'tour');
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], hubWindows: true, hubWindowsUsers: [] });
-const empty = S.createClass(boss, oak.id, { name: 'Area Empty', teacherId: teacher.id }).class;
-const cls = S.createClass(boss, oak.id, { name: 'Area Room', teacherId: teacher.id }).class;
-const kids = ['Ava', 'Ben', 'Cleo', 'Dev'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon) {
-  const g = games.createGame(official.id, { title, icon });
-  const v = games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+const empty = (await S.createClass(boss, oak.id, { name: 'Area Empty', teacherId: teacher.id })).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Area Room', teacherId: teacher.id })).class;
+const kids = await Promise.all(['Ava', 'Ben', 'Cleo', 'Dev'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return getUser(u.id); }));
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon) {
+  const g = await games.createGame(official.id, { title, icon });
+  const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
   return games.getGame(g.id);
 }
-const clocks = made('Clock Match', 'clock-match-hta', '⏰');
-const shares = made('Fair Shares', 'fair-shares-hta', '🧩');
-const ladder = made('Word Ladder', 'word-ladder-hta', '🪜');
-const later = made('Number Hop', 'number-hop-hta', '🐸');
-const room = H.roomOf(cls.id);
-H.saveGroups(teacher, cls, { groups: room.groups, members: { [kids[0].id]: room.groups[0].id, [kids[1].id]: room.groups[0].id } });
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const give = (g, to, dueAt = null) => { const r = HO.handOut(teacher, cls, { gameId: g.id, to, instructions: '', dueAt }); assert.ok(r.ok, r.code); return r.classLesson.id; };
+const clocks = await made('Clock Match', 'clock-match-hta', '⏰');
+const shares = await made('Fair Shares', 'fair-shares-hta', '🧩');
+const ladder = await made('Word Ladder', 'word-ladder-hta', '🪜');
+const later = await made('Number Hop', 'number-hop-hta', '🐸');
+const room = await H.roomOf(cls.id);
+await H.saveGroups(teacher, cls, { groups: room.groups, members: { [kids[0].id]: room.groups[0].id, [kids[1].id]: room.groups[0].id } });
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const give = async (g, to, dueAt = null) => { const r = await HO.handOut(teacher, cls, { gameId: g.id, to, instructions: '', dueAt }); assert.ok(r.ok, r.code); return r.classLesson.id; };
 const yesterday = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
 
 let server, BASE;
@@ -70,7 +70,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(c, viewport = { width: 1280, height: 820 }, { touch = false, query = '', ctx: had = null } = {}) {
   const ctx = had || await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch && viewport.width < 600 });
-  if (!had) { const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
+  if (!had) { const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   page.on('dialog', d => { errors.push(`browser dialog: ${d.message()}`); d.dismiss(); });
   await page.goto(`${BASE}/class/${c.id}/hub${query}`);
@@ -98,11 +98,11 @@ test('cards: who, progress, after due, Ready last; a tap opens the preview in a 
   if (skip) return t.skip(skip);
   for (const x of await HS.stagedFor(teacher, cls)) await HS.unstage(teacher, cls, x.id);
   await HS.stage(teacher, cls, { pick: later.id });
-  const all = give(clocks, { kind: 'all' });
-  give(shares, { kind: 'group', id: room.groups[0].id }, yesterday);
-  give(ladder, { kind: 'desk', id: kids[3].id });
-  const st = q.get('SELECT s.id FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=?', all);
-  q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, done_at, updated_at) VALUES (?,?,?,'done',?,?,?)", all, st.id, kids[0].id, Date.now(), Date.now(), Date.now());
+  const all = await give(clocks, { kind: 'all' });
+  await give(shares, { kind: 'group', id: room.groups[0].id }, yesterday);
+  await give(ladder, { kind: 'desk', id: kids[3].id });
+  const st = await qa.get('SELECT s.id FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=?', all);
+  await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, done_at, updated_at) VALUES (?,?,?,'done',?,?,?)", all, st.id, kids[0].id, Date.now(), Date.now(), Date.now());
 
   const { ctx, page, errors } = await open(cls);
   const titles = await page.locator('#hr-area-panel .ha-card .ha-t').allInnerTexts();
@@ -146,7 +146,7 @@ test('cards: who, progress, after due, Ready last; a tap opens the preview in a 
   assert.match(await dlg.innerText(), /Take back Word Ladder/);
   await dlg.locator('[data-ob="ok"]').click();
   await page.waitForFunction(() => ![...document.querySelectorAll('#hr-area-panel .ha-t')].some(x => x.textContent === 'Word Ladder'));
-  assert.ok(!HO.boardView(cls).handouts.some(h => h.title === 'Word Ladder'));
+  assert.ok(!(await HO.boardView(cls)).handouts.some(h => h.title === 'Word Ladder'));
 
   // the rail's Assigned: the board zooms to the Teacher Area (its cards are on the board)
   await page.evaluate(() => { const v = document.querySelector('#hr-world'); v.dataset.before = v.style.transform; });
@@ -185,15 +185,15 @@ test('a worksheet card opens the lesson in a window; a tool card opens the tool 
   const Fig = await import('../../server/services/figures.js');
   const HT = await import('../../server/services/homeroom-tools.js');
   Object.assign(config, { manipulatives: true, manipulativesUsers: [teacher.username.toLowerCase()] });
-  const lc = S.createClass(boss, oak.id, { name: 'Area Lessons', teacherId: teacher.id }).class;
-  S.addToClass(boss, lc.id, kids[0].id);
-  const ws = Fig.createWorksheet(teacher, { title: 'Angle sheet', grade: '4' });
-  assert.ok(Fig.addItem(teacher, ws.id, Fig.starterItem('rectangle')).ok);
+  const lc = (await S.createClass(boss, oak.id, { name: 'Area Lessons', teacherId: teacher.id })).class;
+  await S.addToClass(boss, lc.id, kids[0].id);
+  const ws = await Fig.createWorksheet(teacher, { title: 'Angle sheet', grade: '4' });
+  assert.ok((await Fig.addItem(teacher, ws.id, Fig.starterItem('rectangle'))).ok);
   const ctxA = await browser.newContext({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 1 });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctxA.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctxA.addCookies([{ name, value, url: BASE }]);
   const a = await ctxA.request.post(`${BASE}/api/figures/worksheets/${ws.id}/assign`, { data: { classId: lc.id } });
   assert.equal(a.status(), 200, await a.text());
-  assert.ok(HT.handOutTool(teacher, lc, { tool: 'base-ten-blocks', to: { kind: 'all' } }).ok);
+  assert.ok((await HT.handOutTool(teacher, lc, { tool: 'base-ten-blocks', to: { kind: 'all' } })).ok);
 
   const { page, errors } = await open(lc, undefined, { ctx: ctxA });
   await card(page, 'Angle sheet').locator('.ha-open').click();

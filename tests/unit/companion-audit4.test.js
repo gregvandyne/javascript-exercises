@@ -14,10 +14,11 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { someAsync } from '../../server/db/each.js';
 const H = await import('./_companion-actions-harness.js');
 const { config } = await import('../../server/config.js');
 config.companionTools = false;   // Oomba's own makeBoard (COMPANION_TOOLS=0): the chat's draft flow is tests/unit/companion-tools.test.js
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
 const LS = await import('../../server/services/classlive-sessions.js');
@@ -30,18 +31,18 @@ const games = await import('../../server/services/games.js');
 const GSETS = await import('../../server/services/game-sets.js');
 const CO = await import('../../server/services/companion.js');
 const { scrub, namesFrom, studentNames } = await import('../../server/builder/lesson.js');
-H.boot();
+await H.boot();
 test.after(() => LS._reset());
 
 const read = p => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const html = async (p, cookie) => { const r = await H.get(p, cookie); assert.equal(r.status, 200, p); return r.text(); };
-const grade4 = x => S.createClass({ id: x.teacher.id }, x.s.id, { name: '4b math', grade: '4' }).class;
+const grade4 = async x => (await S.createClass({ id: x.teacher.id }, x.s.id, { name: '4b math', grade: '4' })).class;
 const DIV = { k: 'divide', p: [[84, 4], [96, 3], [75, 5]], l: 'guided' };
 
 // ---------------------------------------------------------------- 1a. a lesson plan made in the chat, then assigned
 test('1a/4. "make a lesson plan on regrouping" on a grade 4 class page takes grade 4; "assign the regrouping lesson plan" finds it and assigns it', async () => {
-  const x = H.world();
-  const E = grade4(x);
+  const x = await H.world();
+  const E = await grade4(x);
   const page = { type: 'class', classId: E.id };
   let calls = H.standIn((p, i) => (i === 0 ? H.toolUse('makeLesson', { topic: 'regrouping' }) : 'Here is your lesson plan.'));
   await H.say(x, 'Make a lesson plan on regrouping', page);
@@ -52,51 +53,54 @@ test('1a/4. "make a lesson plan on regrouping" on a grade 4 class page takes gra
   assert.equal(r0.grade, '4', 'the page class\'s grade');
   const made = (await H.lastBot(x)).note.made;
   assert.equal(made.kind, 'lesson');
-  assert.equal(L.getLesson(made.id).grade, '4');
+  assert.equal((await L.getLesson(made.id)).grade, '4');
   // findLesson lists the teacher's own lesson plans, labelled as lesson plans
   calls = H.standIn((p, i) => (i === 0 ? H.toolUse('findLesson', { name: 'the regrouping lesson plan' }) : 'Found it.'));
   await H.say(x, 'Assign the regrouping lesson plan', page);
   const f = H.resultOf(calls);
-  assert.ok(f.lessonPlans && f.lessonPlans.some(l => l.title === L.getLesson(made.id).title && l.type === 'lesson plan'), JSON.stringify(f));
+  assert.ok(f.lessonPlans && (await someAsync(
+    f.lessonPlans,
+    async l => l.title === (await L.getLesson(made.id)).title && l.type === 'lesson plan'
+  )), JSON.stringify(f));
   assert.match(f.note, /assignLesson/);
   // and the action card assigns it (words, not the exact title)
   const c = await H.ask(x, 'assignLesson', { lesson: 'the regrouping lesson plan' }, page, 'Assign the regrouping lesson plan');
   assert.ok(!c.r.error, JSON.stringify(c.r));
   const done = await H.doIt(x, c.bot);
-  assert.equal(L.classLessons(E.id).filter(cl => cl.lesson_id === made.id).length, 1, JSON.stringify(done.change));
+  assert.equal((await L.classLessons(E.id)).filter(cl => cl.lesson_id === made.id).length, 1, JSON.stringify(done.change));
 });
 
 test('1a. "the lesson plan you just made": with words that fit none, the one made in this conversation is the one meant', async () => {
-  const x = H.world();
-  const E = grade4(x);
+  const x = await H.world();
+  const E = await grade4(x);
   const page = { type: 'class', classId: E.id };
   H.standIn((p, i) => (i === 0 ? H.toolUse('makeLesson', { topic: 'regrouping', grade: '4' }) : 'Here it is.'));
   await H.say(x, 'Make a lesson plan on regrouping', page);
   await H.act(x, (await H.lastBot(x)).id, 'makeDo');
   const made = (await H.lastBot(x)).note.made;
-  L.createLesson(x.teacher, x.s.id, { title: 'Fractions day' });
+  await L.createLesson(x.teacher, x.s.id, { title: 'Fractions day' });
   const c = await H.ask(x, 'assignLesson', { lesson: 'the lesson plan you just made' }, page, 'Assign the lesson plan you just made');
   assert.ok(!c.r.error, JSON.stringify(c.r));
-  assert.ok(c.r.what.includes(L.getLesson(made.id).title), c.r.what);
+  assert.ok(c.r.what.includes((await L.getLesson(made.id)).title), c.r.what);
   assert.doesNotMatch(c.r.what, /Fractions day/);
 });
 
 test('1a. assignLesson offers only lesson plans: an assigned game\'s own row is never one of "their lesson plans"', async () => {
-  const x = H.world();
-  const wh = games.getGameBySlug('word-hunt');
+  const x = await H.world();
+  const wh = await games.getGameBySlug('word-hunt');
   const GF = await import('../../server/services/game-folders.js');
-  assert.equal(GF.assignGame(x.teacher, x.A.id, wh.id, {}).ok, true);
+  assert.equal((await GF.assignGame(x.teacher, x.A.id, wh.id, {})).ok, true);
   const r = await H.refused(x, 'assignLesson', { lesson: 'word' }, /no lesson plans/i);
   assert.doesNotMatch(r.error, /Word Hunt/);
 });
 
 // ---------------------------------------------------------------- 1b. Arithmetic Lab: the teacher's own activities
 test('1b. Arithmetic Lab: the teacher\'s saved activities are offered and the one picked is assigned as its Assign page does', async () => {
-  const x = H.world();
-  const g = games.getGameBySlug('arithmetic-lab');
+  const x = await H.world();
+  const g = await games.getGameBySlug('arithmetic-lab');
   assert.ok(g, 'seeded');
-  const a1 = GSETS.save(g.id, x.teacher.id, [DIV], null, 'arithmetic-lab', { title: 'Test 881 Assign' });
-  GSETS.save(g.id, x.teacher.id, [{ ...DIV, p: [[48, 2]] }], null, 'arithmetic-lab', { title: 'Warm up' });
+  const a1 = await GSETS.save(g.id, x.teacher.id, [DIV], null, 'arithmetic-lab', { title: 'Test 881 Assign' });
+  await GSETS.save(g.id, x.teacher.id, [{ ...DIV, p: [[48, 2]] }], null, 'arithmetic-lab', { title: 'Warm up' });
   const page = { type: 'class', classId: x.A.id };
   // findLesson: the activity by its own title
   let calls = H.standIn((p, i) => (i === 0 ? H.toolUse('findLesson', { name: 'Test 881 Assign' }) : 'Found it.'));
@@ -119,17 +123,17 @@ test('1b. Arithmetic Lab: the teacher\'s saved activities are offered and the on
   const res = await H.act(x, bot.id, 'assign'); assert.equal(res.status, 200, await res.clone().text());
   const done = await H.lastBot(x);
   assert.equal(done.change.kind, 'assign');
-  const cl = L.classLessons(x.A.id).find(y => y.id === done.change.clId);
+  const cl = (await L.classLessons(x.A.id)).find(y => y.id === done.change.clId);
   assert.equal(cl.title, 'Test 881 Assign', 'named after the activity, as the Assign page names it');
   assert.equal(cl.summary, 'Long division, 3 problems, Guided');
-  assert.equal(L.steps(cl.lesson_id)[0].options, `chapter=${a1.id}&lock=1`, 'the same options as the Assign page');
+  assert.equal((await L.steps(cl.lesson_id))[0].options, `chapter=${a1.id}&lock=1`, 'the same options as the Assign page');
   // Undo takes it off again
   await H.undo(x, done.id);
-  assert.equal(L.classLessons(x.A.id).some(y => y.id === done.change.clId), false);
+  assert.equal((await L.classLessons(x.A.id)).some(y => y.id === done.change.clId), false);
 });
 
 test('1b. Arithmetic Lab with no activity saved: refused, with the activity editor to open', async () => {
-  const x = H.world();
+  const x = await H.world();
   const calls = H.standIn((p, i) => (i === 0 ? H.toolUse('assign', { kind: 'game', id: 'arithmetic-lab' }) : 'You have none yet.'));
   await H.say(x, 'Assign Arithmetic Lab', { type: 'class', classId: x.A.id });
   const r = H.resultOf(calls);
@@ -140,7 +144,7 @@ test('1b. Arithmetic Lab with no activity saved: refused, with the activity edit
 
 // ---------------------------------------------------------------- 1c. audit 3's Grammar Lab assign still works
 test('1c. regression: "Identifying Adjectives" (Grammar Lab) is still found and assigned from the chat', async () => {
-  const x = H.world();
+  const x = await H.world();
   const was = { on: config.grammarLab, users: config.grammarLabUsers };
   config.grammarLab = true; config.grammarLabUsers = [x.teacher.username.toLowerCase()];
   try {
@@ -171,41 +175,41 @@ test('2. a surname that is a common English word is not taken out on its own; fi
 });
 
 test('2. in the chat: the rename and the activity title reach the AI as typed; the student\'s full name does not', async () => {
-  const x = H.world();
+  const x = await H.world();
   const admin = { id: x.admin.id };
-  const kid = S.createSchoolAccount(admin, x.s.id, { rosterName: 'Jamie Test', grade: '3' }).user;
-  S.addToClass(admin, x.A.id, kid.id, 'student');
-  assert.equal(CO.cleanText(x.teacher, 'Test 881 Assign'), 'Test 881 Assign');
+  const kid = (await S.createSchoolAccount(admin, x.s.id, { rosterName: 'Jamie Test', grade: '3' })).user;
+  await S.addToClass(admin, x.A.id, kid.id, 'student');
+  assert.equal(await CO.cleanText(x.teacher, 'Test 881 Assign'), 'Test 881 Assign');
   const calls = H.standIn(() => 'OK.');
   await H.say(x, 'rename 4b math to 4b math test', { type: 'teach' });
   const sent = H.sentToAi(calls);
   assert.match(sent, /rename 4b math to 4b math test/);
-  assert.ok(!sent.includes(S.getClass(x.A.id) && kid.username), 'never the username');
+  assert.ok(!sent.includes((await S.getClass(x.A.id)) && kid.username), 'never the username');
   const c2 = H.standIn(() => 'OK.');
   await H.say(x, 'Give Jamie Test a point', { type: 'teach' });
   const sent2 = H.sentToAi(c2);
   assert.ok(!sent2.includes('Jamie'), 'the full name is taken out');
   assert.match(sent2, /\[student \d+\] a point/);
-  assert.ok(studentNames(x.teacher).every(n => n.name.toLowerCase() !== 'test'), 'the surname alone is not on the list');
+  assert.ok((await studentNames(x.teacher)).every(n => n.name.toLowerCase() !== 'test'), 'the surname alone is not on the list');
 });
 
 // ---------------------------------------------------------------- 3. a live game that nobody joined
 test('3. a class live game ended with nobody in it is in the Live activities history ("Ended, no one joined"), not in scores or the gradebook', async () => {
-  const x = H.world();
+  const x = await H.world();
   if (!LS.liveOn()) return;
-  const r = QL.openQuick(x.teacher, x.A, QL.quickPlan(x.teacher, x.A, {}), 'en');
+  const r = await QL.openQuick(x.teacher, x.A, await QL.quickPlan(x.teacher, x.A, {}), 'en');
   assert.equal(r.ok, true);
   const s = LS.hostSession(x.teacher.id);
   assert.match(await html(`/class/${x.A.id}/progress`, x.tc), /A live activity is open now/);
-  LS.endSession(s.id, 'ended');
-  const run = q.get('SELECT * FROM live_runs WHERE id=?', s.id);
+  await LS.endSession(s.id, 'ended');
+  const run = await qa.get('SELECT * FROM live_runs WHERE id=?', s.id);
   assert.ok(run, 'the run is kept'); assert.equal(run.class_id, x.A.id); assert.equal(run.players, 0);
   const page = await html(`/class/${x.A.id}/progress`, x.tc);
   assert.doesNotMatch(page, /No live activities with this class yet/);
   assert.match(page, /Ended, no one joined/);
   assert.ok(!page.includes(`/live/results/${s.id}`), 'no results page to open');
-  assert.equal(SC.classLive(x.A.id).runs.some(y => y.id === s.id), false, 'not a gradebook column');
-  assert.equal(R.hostRuns(x.teacher.id).some(y => y.id === s.id), false, 'not in the host\'s results list');
+  assert.equal((await SC.classLive(x.A.id)).runs.some(y => y.id === s.id), false, 'not a gradebook column');
+  assert.equal((await R.hostRuns(x.teacher.id)).some(y => y.id === s.id), false, 'not in the host\'s results list');
 });
 
 // ---------------------------------------------------------------- 5. the board's read-back and Undo
@@ -219,7 +223,7 @@ test('5. the read-back lists each item\'s label, so "+ 15" can be checked', () =
 });
 
 test('5. a board made in the chat has Undo (the board is taken off My boards again)', async () => {
-  const x = H.world();
+  const x = await H.world();
   H.standIn((p, i) => (i === 0 ? H.toolUse('makeBoard', { tool: 'base-ten-blocks', ...BOARD }) : 'The board has 5 problems.'));
   await H.say(x, 'Make a board with 5 add 15 problems', { type: 'teach' });
   // (made on the teacher's Make it: chat audit 7b)
@@ -227,9 +231,9 @@ test('5. a board made in the chat has Undo (the board is taken off My boards aga
   const bot = await H.lastBot(x);
   assert.equal(bot.note.made.kind, 'board');
   assert.ok(bot.change && bot.change.canUndo, JSON.stringify(bot.change));
-  assert.ok(M.ownBoard(x.teacher, bot.note.made.id));
+  assert.ok(await M.ownBoard(x.teacher, bot.note.made.id));
   await H.undo(x, bot.id);
-  assert.equal(M.ownBoard(x.teacher, bot.note.made.id), null, 'gone again');
+  assert.equal(await M.ownBoard(x.teacher, bot.note.made.id), null, 'gone again');
 });
 
 test('5. a change on the open board: its Undo survives a reload (the page keeps the board before the change)', () => {
@@ -239,7 +243,7 @@ test('5. a change on the open board: its Undo survives a reload (the page keeps 
 });
 
 test('5/7. the rounds a board change takes: the stand-in checks the labels in the read-back and stops at the first call that shows them', async () => {
-  const x = H.world();
+  const x = await H.world();
   const st = MC.buildChange({ title: '', steps: [], items: [] }, 'base-ten-blocks').change;
   const page = { type: 'manip', tool: 'base-ten-blocks' };
   const times = [];
@@ -260,7 +264,7 @@ test('5/7. the rounds a board change takes: the stand-in checks the labels in th
   assert.equal(r.status, 200);
   const { allSettled } = await import('../../server/services/oomba-chat.js'); await allSettled();
   const bot = await H.lastBot(x);
-  assert.equal(calls.length, 2, `one changeBoard round and the reply (was up to ${CO.limitsOf(x.teacher).steps + 1})`);
+  assert.equal(calls.length, 2, `one changeBoard round and the reply (was up to ${(await CO.limitsOf(x.teacher)).steps + 1})`);
   assert.equal(bot.note.perf.calls, 2);
   assert.match(bot.text, /labelled \+ 15/);
   // where the time went, from perf (the stand-in's own time is ~0 ms: the rest is the server's work)
@@ -269,7 +273,7 @@ test('5/7. the rounds a board change takes: the stand-in checks the labels in th
 
 // ---------------------------------------------------------------- 6. vocabulary: lesson plans are lesson plans
 test('6. findLesson for a lesson plan: lesson plans under lessonPlans; a game is labelled a game and never "the closest lesson plan"', async () => {
-  const x = H.world();
+  const x = await H.world();
   const calls = H.standIn((p, i) => (i === 0 ? H.toolUse('findLesson', { name: 'Arithmetic Lab lesson plan' }) : 'No lesson plan by that name.'));
   await H.say(x, 'Find my Arithmetic Lab lesson plan', { type: 'class', classId: x.A.id });
   const r = H.resultOf(calls);
@@ -286,10 +290,10 @@ test('6. findLesson for a lesson plan: lesson plans under lessonPlans; a game is
 // the model and the tools took and how big the prompt is. The class's name stays out of the first call (the privacy
 // rule of tests/unit/companion-points.test.js: the AI gets it only by asking with getPageContext).
 test('7. perf: a find-then-assign answer is 3 model calls; the server\'s own tool time is small; the prompt sizes are counted', async () => {
-  const x = H.world();
-  const E = grade4(x);
+  const x = await H.world();
+  const E = await grade4(x);
   const page = { type: 'class', classId: E.id };
-  L.createLesson(x.teacher, x.s.id, { title: 'Regrouping with addition', grade: '4' });
+  await L.createLesson(x.teacher, x.s.id, { title: 'Regrouping with addition', grade: '4' });
   const MODEL_MS = 40;
   const calls = H.standIn(async (p, i) => {
     await new Promise(r => setTimeout(r, MODEL_MS));

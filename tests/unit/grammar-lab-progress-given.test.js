@@ -13,19 +13,19 @@ const GL = await import('../../server/services/grammar-lab.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (p, u, lang = '') => (await fetch(base + p, { headers: { ...H, ...(lang ? { 'accept-language': lang } : {}), cookie: cookieFor(u.id) } })).text();
+const get = async (p, u, lang = '') => (await fetch(base + p, { headers: { ...H, ...(lang ? { 'accept-language': lang } : {}), cookie: await cookieFor(u.id) } })).text();
 const post = async (p, u, body) => {
-  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie: cookieFor(u.id) }, body: JSON.stringify(body) });
+  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie: await cookieFor(u.id) }, body: JSON.stringify(body) });
   return { status: r.status, text: await r.text() };
 };
 
-const boss = auth.createUser({ username: 'GlGivenBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Given Oak' }).school;
-const tess = auth.getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tess Given', role: 'teacher', username: 'glgiven' }).user.id);
-const cls = S.createClass(boss, oak.id, { name: '2G', grade: '2', teacherId: tess.id }).class;
-for (const n of ['Kim Given', 'Lee Given']) S.addToClass(boss, cls.id, S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id);
+const boss = await auth.createUser({ username: 'GlGivenBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Given Oak' })).school;
+const tess = await auth.getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tess Given', role: 'teacher', username: 'glgiven' })).user.id);
+const cls = (await S.createClass(boss, oak.id, { name: '2G', grade: '2', teacherId: tess.id })).class;
+for (const n of ['Kim Given', 'Lee Given']) await S.addToClass(boss, cls.id, (await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id);
 /** The panel's line under its heading. */
 const line = html => { const m = /id="course-grammar-lab"[\s\S]*?<p class="small muted">([\s\S]*?)<\/p>/.exec(html); return m ? m[1].replace(/&nbsp;| /g, ' ').replace(/\s+/g, ' ').trim() : null; };
 

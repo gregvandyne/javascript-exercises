@@ -19,7 +19,7 @@ const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on thi
 const { frameCsp, SANDBOX } = await import('../../server/services/frame.js');
 const { grownupMay, fenceLets } = await import('../../server/routes/family.js');
 const HTML = fs.readFileSync(path.join(ROOT, 'seed-games/crossword.html'), 'utf8');
-const cw = publish(official, HTML, { source: 'seed', slug: 'crossword', title: 'Crossword' });
+const cw = await publish(official, HTML, { source: 'seed', slug: 'crossword', title: 'Crossword' });
 
 /** The frame document a viewer gets for the Crossword, and its init. */
 async function frameFor(u) {
@@ -32,12 +32,12 @@ async function frameFor(u) {
 }
 const withAi = async fn => { const was = config.anthropicKey; config.anthropicKey = 'test-key'; try { return await fn(); } finally { config.anthropicKey = was; } };
 
-test('the fence decides: a grown-up may print and save their game, not ask for AI clues, read a document, save a set or look up a code', () => {
+test('the fence decides: a grown-up may print and save their game, not ask for AI clues, read a document, save a set or look up a code', async () => {
   assert.equal(grownupMay('POST', `/api/games/${cw.id}/print`), true);
   assert.equal(grownupMay('POST', `/api/games/${cw.id}/save`), true);
   for (const [m, p] of [['POST', 'clues'], ['POST', 'words-from-doc'], ['POST', 'sets'], ['GET', 'sets/ABCDE12345']]) assert.equal(grownupMay(m, `/api/games/${cw.id}/${p}`), false, `${m} ${p}`);
-  assert.equal(fenceLets(auth.getUser(mum.id), 'POST', `/api/games/${cw.id}/clues`), false);
-  for (const u of [teacher, kid, null]) assert.equal(fenceLets(u && auth.getUser(u.id), 'POST', `/api/games/${cw.id}/clues`), true, 'the fence is for grown-ups only');
+  assert.equal(fenceLets(await auth.getUser(mum.id), 'POST', `/api/games/${cw.id}/clues`), false);
+  for (const u of [teacher, kid, null]) assert.equal(fenceLets(u && await auth.getUser(u.id), 'POST', `/api/games/${cw.id}/clues`), true, 'the fence is for grown-ups only');
 });
 
 test('the frame: a family grown-up gets Print but no AI clues, no set saving and no class code lookup; a teacher gets them all', async () => withAi(async () => {

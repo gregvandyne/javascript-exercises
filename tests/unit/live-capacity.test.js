@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const A = await import('../../server/services/classlive-access.js');
 const lint = await import('../../server/services/classlive-lint.js');
 
-publish(official, liveHtml("live.on('question', () => {});", { quiz: true }), { source: 'seed', slug: 'brain-board', title: 'Brain Board' });
+await publish(official, liveHtml("live.on('question', () => {});", { quiz: true }), { source: 'seed', slug: 'brain-board', title: 'Brain Board' });
 test.beforeEach(() => reset());
 
 test('each built-in game has its number; LIVE_MAX_PLAYERS stays the ceiling', () => {
@@ -36,25 +36,25 @@ test('a Builder game: 30 unless it says otherwise in ready({ maxPlayers }), neve
   assert.equal(C.checkHtml(liveHtml('', { lobby: true }).replace('live.ready({', 'live.ready({ maxPlayers: 12,')).maxPlayers, 12);
 });
 
-test('rooms are capped at their game; the host may ask for fewer, never more', () => {
-  assert.equal(open(teacher, { mode: 'quest-race', starter: 'math-8', audience: 'open', maxPlayers: 100 }).settings.maxPlayers, Math.min(40, config.liveMaxPlayers));
-  assert.equal(open(teacher, { mode: 'board', starter: 'math-8', audience: 'open', maxPlayers: 100, replace: true }).settings.maxPlayers, Math.min(40, config.liveMaxPlayers));
-  assert.equal(open(teacher, { mode: 'battle', starter: 'math-8', audience: 'open', replace: true }).settings.maxPlayers, Math.min(60, config.liveMaxPlayers));
-  assert.equal(open(teacher, { mode: 'battle', starter: 'math-8', audience: 'open', maxPlayers: 12, replace: true }).settings.maxPlayers, 12);
-  assert.equal(open(mum, { mode: 'battle', starter: 'math-8', audience: 'open', maxPlayers: 60 }).settings.maxPlayers, 30, 'a grown-up\'s open room: 30');
-  const small = publish(teacher, liveHtml('').replace('live.ready({', 'live.ready({ maxPlayers: 6,'), { title: 'Tiny arena' });
-  assert.equal(open(teacher, { mode: 'game', gameId: small.id, audience: 'open', maxPlayers: 30, replace: true }).settings.maxPlayers, 6);
-  const plain = publish(teacher, liveHtml(''), { title: 'Plain' });
-  assert.equal(open(teacher, { mode: 'game', gameId: plain.id, audience: 'open', replace: true }).settings.maxPlayers, Math.min(30, config.liveMaxPlayers));
+test('rooms are capped at their game; the host may ask for fewer, never more', async () => {
+  assert.equal((await open(teacher, { mode: 'quest-race', starter: 'math-8', audience: 'open', maxPlayers: 100 })).settings.maxPlayers, Math.min(40, config.liveMaxPlayers));
+  assert.equal((await open(teacher, { mode: 'board', starter: 'math-8', audience: 'open', maxPlayers: 100, replace: true })).settings.maxPlayers, Math.min(40, config.liveMaxPlayers));
+  assert.equal((await open(teacher, { mode: 'battle', starter: 'math-8', audience: 'open', replace: true })).settings.maxPlayers, Math.min(60, config.liveMaxPlayers));
+  assert.equal((await open(teacher, { mode: 'battle', starter: 'math-8', audience: 'open', maxPlayers: 12, replace: true })).settings.maxPlayers, 12);
+  assert.equal((await open(mum, { mode: 'battle', starter: 'math-8', audience: 'open', maxPlayers: 60 })).settings.maxPlayers, 30, 'a grown-up\'s open room: 30');
+  const small = await publish(teacher, liveHtml('').replace('live.ready({', 'live.ready({ maxPlayers: 6,'), { title: 'Tiny arena' });
+  assert.equal((await open(teacher, { mode: 'game', gameId: small.id, audience: 'open', maxPlayers: 30, replace: true })).settings.maxPlayers, 6);
+  const plain = await publish(teacher, liveHtml(''), { title: 'Plain' });
+  assert.equal((await open(teacher, { mode: 'game', gameId: plain.id, audience: 'open', replace: true })).settings.maxPlayers, Math.min(30, config.liveMaxPlayers));
 });
 
 test('a full room says how many it holds', async () => {
-  const s = open(teacher, { mode: 'battle', starter: 'math-8', audience: 'open', maxPlayers: 2 });
+  const s = await open(teacher, { mode: 'battle', starter: 'math-8', audience: 'open', maxPlayers: 2 });
   for (let i = 0; i < 2; i++) assert.equal((await call('/api/live/join', { method: 'POST', body: { code: s.code }, headers: { 'x-forwarded-for': `10.4.4.${i + 1}` } })).status, 200);
   const full = await call('/api/live/join', { method: 'POST', body: { code: s.code } });
   assert.equal(full.status, 409); assert.equal(full.json.code, 'full'); assert.equal(full.json.max, 2);
   assert.match(full.json.error, /full \(2 players\)/);
-  LS.endSession(s.id);
+  await LS.endSession(s.id);
 });
 
 test('the host\'s landing shows each game\'s number and clamps "Most players"; so does the teachers\' page', async () => {

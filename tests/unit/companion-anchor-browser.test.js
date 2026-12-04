@@ -24,7 +24,7 @@ const CO = await import('../../server/services/companion.js');
 const C = await import('../../server/services/oomba-chat.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
-seed({ quiet: true });
+await seed({ quiet: true });
 
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1243/chrome-linux/chrome', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
@@ -33,12 +33,12 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
-const boss = createUser({ username: 'AnchorBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Anchor Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Anchor', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
-const cls = S.createClass(boss, oak.id, { name: 'Room 4 Anchors', grade: '3', teacherId: teacher.id }).class;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'AnchorBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Anchor Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Anchor', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 4 Anchors', grade: '3', teacherId: teacher.id })).class;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -51,7 +51,7 @@ test.after(async () => { CO.hooks.create = null; if (browser) await browser.clos
 
 async function pageFor(viewport, { locale = 'en', noStorage = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, locale });
-  const c = cookieOf(teacher.id);
+  const c = await cookieOf(teacher.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }, { name: 'lang', value: locale, url: BASE }]);
   if (noStorage) await ctx.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
   const page = await ctx.newPage();
@@ -99,7 +99,7 @@ test('a fresh browser: the round bubble at the bottom corner with its Minimize b
 
 test('Minimize: a small pill in the corner, kept after a reload; a tap opens the chat with its conversation and the typed words', { skip }, async () => {
   for (const [vp, tag] of VIEWS) {
-    CO.reset(teacher);
+    await CO.reset(teacher);
     CO.hooks.create = async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Hello from the stand-in.' }] });
     const { ctx, page, errors } = await pageFor(vp);
     await page.goto(`${BASE}/class/${cls.id}?view=assigned`);
@@ -131,7 +131,7 @@ test('Minimize: a small pill in the corner, kept after a reload; a tap opens the
     await page.click('#oc-bubble');
     await page.waitForSelector('#oc-in', { state: 'visible' });
     assert.equal(await page.inputValue('#oc-in'), 'A draft I have not sent', `${tag}: the typed words are still there`);
-    assert.ok(await page.locator('.oc-msg.me:has-text("Hello Oomba")').count() === 1, `${tag}: the conversation is still there`);
+    assert.ok((await page.locator('.oc-msg.me:has-text("Hello Oomba")').count()) === 1, `${tag}: the conversation is still there`);
     assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('oc-tuck:')).length), 0, 'restored: no longer minimized');
     // Close: the round bubble with its Minimize; the bubble's own Minimize makes the pill again.
     await page.click('#oc [data-c="close"]');

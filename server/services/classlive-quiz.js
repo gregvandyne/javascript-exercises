@@ -28,12 +28,15 @@ const keepOrder = s => isVote(s) || isMap(s);
  * The questions for a session: a saved set the host may use, a starter set, or items given directly (a quick set the
  * host typed, checked like a saved one). -> { ok: true, items, setId? } | { ok: false, code: 'noSet'|'setIncomplete' }
  */
-export function loadItems(host, { setId = null, starter = null, items = null, lang = 'en', trusted = null } = {}) {
+export async function loadItems(
+  host,
+  { setId = null, starter = null, items = null, lang = 'en', trusted = null } = {}
+) {
   // Play again in Would You Rather Live or Atlas Quest Live: the platform's own questions, carried over as they were.
   if (Array.isArray(trusted) && trusted.length) return { ok: true, items: trusted.map(it => ({ ...it })) };
   if (setId) {
-    const set = sets.getSet(setId);
-    if (!set || !sets.canUse(host, set)) return { ok: false, code: 'noSet' };
+    const set = await sets.getSet(setId);
+    if (!set || !(await sets.canUse(host, set))) return { ok: false, code: 'noSet' };
     const list = sets.itemsOf(set);
     if (!list.length || list.some(it => !sets.complete(it))) return { ok: false, code: 'setIncomplete' };
     return { ok: true, items: list, setId: set.id };
@@ -96,8 +99,8 @@ function sendQuestion(s, io) {
 }
 
 /** Open question i: choices shuffled once (the same order on every device), unless the host turned that off. */
-export function ask(s, io, i) {
-  if (!s.items || i >= s.items.length) return io.end(s, 'ended');
+export async function ask(s, io, i) {
+  if (!s.items || i >= s.items.length) return await io.end(s, 'ended');
   const it = s.items[i];
   const order = keepOrder(s) || (s.settings && s.settings.shuffleA === false) ? [...it.choices.keys()] : shuffle(it.choices.length);
   const at = io.now();
@@ -128,12 +131,12 @@ function lastDeadline(s) {
 function armDeadline(s, io, at = s.qz.cur.deadline) {
   clearTimeout(s.timers.deadline);
   const ms = Math.max(0, at - io.now());
-  s.timers.deadline = setTimeout(() => {
+  s.timers.deadline = setTimeout(async () => {
     s.timers.deadline = null;
     if (s.phase !== 'playing' || !s.qz.cur) return;
     const later = lastDeadline(s);
     if (later > io.now() + 5) return armDeadline(s, io, later);
-    reveal(s, io);
+    await reveal(s, io);
   }, ms);
   s.timers.deadline.unref?.();
 }
@@ -150,7 +153,7 @@ export function extend(s, io, secs) {
 }
 
 /** An answer: once per seat per question, while it is open and before the seat's own deadline. -> true when accepted. */
-export function answer(s, io, seat, m, recvAt = io.now()) {
+export async function answer(s, io, seat, m, recvAt = io.now()) {
   const c = s.qz && s.qz.cur;
   if (!c || s.phase !== 'playing' || m.i !== c.i || s.qz.answers.has(seat.no) || m.c >= c.choices.length) return false;
   const limit = limitOf(c, seat);
@@ -164,15 +167,15 @@ export function answer(s, io, seat, m, recvAt = io.now()) {
   io.toSeat(s, seat.no, { t: 'ack', i: c.i });
   io.toHosts(s, { t: 'ac', i: c.i, n: s.qz.answers.size });
   io.toDash(s, D.dqMsg(s));
-  maybeAllAnswered(s, io);
+  await maybeAllAnswered(s, io);
   return true;
 }
 
 /** Everyone connected and ready has answered: reveal now. */
-export function maybeAllAnswered(s, io) {
+export async function maybeAllAnswered(s, io) {
   if (!s.quiz || s.phase !== 'playing' || !s.qz || !s.qz.cur) return;
   const waiting = [...s.seats.values()].filter(seat => seat.conn && seat.ready);
-  if (waiting.length && waiting.every(seat => s.qz.answers.has(seat.no))) reveal(s, io);
+  if (waiting.length && waiting.every(seat => s.qz.answers.has(seat.no))) await reveal(s, io);
 }
 
 /** Points for a right answer: 500 to 1000 by speed (elapsed of secs), plus a streak bonus. Accuracy only: 1000. */
@@ -182,7 +185,7 @@ export const points = (elapsed, secs, streak, { accuracy = false } = {}) => (acc
 
 /** Close the question: score it, bank team points, tell everyone the answer and the counts, and each player their own
  *  result. Team scores (ts) go out before the reveal, so a game's reveal event already has them. */
-export function reveal(s, io) {
+export async function reveal(s, io) {
   const c = s.qz && s.qz.cur;
   if (!c) return;
   clearTimeout(s.timers.deadline); s.timers.deadline = null;
@@ -229,7 +232,7 @@ export function reveal(s, io) {
     s.itemStats.set(c.i, { q: c.q, choices: [c.choices[c.answer], ...wrong.map(([i]) => c.choices[i])].map(cc => name(cc, s.lang)), answer: 0, secs: c.own, counts: [right, ...wrong.map(([, k]) => k)], right, answered, topWrong: topWrong === null ? null : name(c.choices[topWrong], s.lang), map: true });
   } else s.itemStats.set(c.i, { q: c.q, choices: c.choices, answer: c.answer, secs: c.own, counts, right, answered, topWrong: topWrong === null ? null : c.choices[topWrong], ...(isVote(s) ? { vote: true } : {}) });
   // Would You Rather Live: count the votes in the game's all-time poll, then share everyone's split (shared state wyr).
-  if (isVote(s) && io.voted) io.voted(s, c, s.qz.answers);
+  if (isVote(s) && io.voted) await io.voted(s, c, s.qz.answers);
   if (s.board) B.closeTile(s, s.qz.answers);
   s.qz.cur = null;
   s.scoresDirty = false;
