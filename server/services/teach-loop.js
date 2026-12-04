@@ -8,7 +8,7 @@
 //   feedback an answer they marked reviewed, with or without written feedback (step_progress.reviewed_by)
 // The only thing kept for this feature is one row in the settings table per teacher who has opened a Check page or hidden
 // the card: key "teach.loop:<user id>", value JSON { check: ms, hidden: ms }. No new table, no migration.
-import { q, setting, now } from '../db.js';
+import { setting, now, qa } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
@@ -29,15 +29,15 @@ function save(userId, patch) {
 }
 
 /** What this teacher has done: { plan, play, check, feedback } (booleans), how many, all four, and whether they hid the card. */
-export function loopState(u) {
+export async function loopState(u) {
   if (!u) return null;
-  const has = (sql, ...p) => !!q.get(sql, ...p);
+  const has = async (sql, ...p) => !!(await qa.get(sql, ...p));
   const kept = stored(u.id);
   const done = {
-    plan: has('SELECT 1 FROM lessons WHERE owner_id=? LIMIT 1', u.id) || has("SELECT 1 FROM games WHERE owner_id=? AND status!='deleted' LIMIT 1", u.id) || has('SELECT 1 FROM game_folders WHERE owner_id=? LIMIT 1', u.id),
-    play: has('SELECT 1 FROM class_lessons WHERE assigned_by=? AND removed_at IS NULL LIMIT 1', u.id) || has('SELECT 1 FROM live_runs WHERE host_id=? AND started_at<>0 LIMIT 1', u.id),
+    plan: (await has('SELECT 1 FROM lessons WHERE owner_id=? LIMIT 1', u.id)) || (await has("SELECT 1 FROM games WHERE owner_id=? AND status!='deleted' LIMIT 1", u.id)) || (await has('SELECT 1 FROM game_folders WHERE owner_id=? LIMIT 1', u.id)),
+    play: (await has('SELECT 1 FROM class_lessons WHERE assigned_by=? AND removed_at IS NULL LIMIT 1', u.id)) || (await has('SELECT 1 FROM live_runs WHERE host_id=? AND started_at<>0 LIMIT 1', u.id)),
     check: !!kept.check,
-    feedback: has('SELECT 1 FROM step_progress WHERE reviewed_by=? LIMIT 1', u.id),
+    feedback: await has('SELECT 1 FROM step_progress WHERE reviewed_by=? LIMIT 1', u.id),
   };
   const count = STEPS.filter(s => done[s]).length;
   return { done, count, all: count === STEPS.length, hidden: !!kept.hidden };

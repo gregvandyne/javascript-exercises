@@ -42,7 +42,7 @@ function on(locales = ['en']) {
 const off = () => { config.ttsEnabled = false; config.ttsProvider = 'openai'; };
 test.beforeEach(() => { reset(); usage._resetQuota(); sent.length = 0; q.run('DELETE FROM tts_cache'); q.run('DELETE FROM tts_usage'); q.run('DELETE FROM ai_spend'); q.run('DELETE FROM ai_spend_pool'); });
 test.afterEach(() => off());
-const say = (user, card, text, extra = {}) => call('/api/tts', { method: 'POST', user, body: { ctx: 'game', tok: R.playData(user, GAME).tok, text, lang: 'en', role: 'narrator', rate: 1, card, ...extra } });
+const say = async (user, card, text, extra = {}) => call('/api/tts', { method: 'POST', user, body: { ctx: 'game', tok: (await R.playData(user, GAME)).tok, text, lang: 'en', role: 'narrator', rate: 1, card, ...extra } });
 
 // ---------------------------------------------------------------- the skip rule
 test('Read aloud: a card\'s words without its phonics notes, a blank read as "blank"', () => {
@@ -108,7 +108,7 @@ test('a ready-made card: read by the AI voice (narrator, English), only its sent
   // the term side
   assert.equal((await say(mia, { lib: 'heart-1', i: 0, side: 't' }, 'the')).status, 200);
   // a guest or a signed-out page has no token: no AI voice at all
-  assert.equal(R.playData(null, GAME), null);
+  assert.equal(await R.playData(null, GAME), null);
   for (const t of sent) assert.doesNotMatch(t, /Sounds:|Heart part|\//);
 });
 
@@ -169,9 +169,9 @@ test('a student\'s or a child\'s own set is never read by the AI voice: not for 
 
 test('the rest of the rules still hold: the language must be on, the token is the player\'s own, the device\'s voice when off', async () => {
   on([]);
-  assert.equal(R.playData(mia, GAME), null, 'no language on: no token');
+  assert.equal(await R.playData(mia, GAME), null, 'no language on: no token');
   on(['en']);
-  const tok = R.playData(mia, GAME).tok;
+  const tok = (await R.playData(mia, GAME)).tok;
   assert.equal((await call('/api/tts', { method: 'POST', user: leo, body: { ctx: 'game', tok, text: 'I see blank sun.', lang: 'en', card: { lib: 'heart-1', i: 0, side: 'd' } } })).status, 403, 'another player\'s token');
   assert.equal((await say(mia, { lib: 'heart-1', i: 0, side: 'd' }, 'I see blank sun.', { lang: 'de' })).status, 404, 'a language that is off');
   // without a card the cards' words are not the game's own lines (as before): refused

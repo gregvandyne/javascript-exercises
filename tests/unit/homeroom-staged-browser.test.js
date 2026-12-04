@@ -96,7 +96,7 @@ test('a tablet, a class with no students: stage on My desk, preview, hand out to
     await page.tap('#hr-givebar [data-hrto="me"]');
     await page.waitForFunction(n => document.querySelectorAll('.hr-tdesk [data-hrstaged]').length === n, id === pizza.id ? 3 : 2);
   }
-  assert.deepEqual(HS.storedOf(empty.id).map(x => x.kind), ['game', 'lesson', 'game']);
+  assert.deepEqual((await HS.storedOf(empty.id)).map(x => x.kind), ['game', 'lesson', 'game']);
   assert.equal(classLessons(empty), 0, 'staged, not assigned');
   assert.ok(await noSideways(page));
   await settle(page); await shot(page, 'empty-class-tablet');
@@ -162,7 +162,7 @@ test('a mouse at 1366 x 768: drag onto My desk, drag a card onto a student\'s de
   await page.mouse.move(from.x + 80, from.y + 30, { steps: 4 }); await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();
   await page.waitForSelector('.hr-tdesk [data-hrstaged]');
-  assert.equal(HS.storedOf(full.id).length, 1);
+  assert.equal((await HS.storedOf(full.id)).length, 1);
   // drag the card onto Ben's desk: Ben's hand-out sheet
   const card = await page.locator('.hr-tdesk [data-hrstaged]').first().boundingBox(), ben = await page.locator(`.hr-desk[data-sid="${kids[1].id}"]`).boundingBox();
   await page.mouse.move(card.x + 20, card.y + card.height / 2); await page.mouse.down();
@@ -182,7 +182,7 @@ test('a mouse at 1366 x 768: drag onto My desk, drag a card onto a student\'s de
   await page.waitForSelector('.hr-smenu');
   await page.click('.hr-smenu [data-sm="off"]');
   await page.waitForSelector('.hr-tdeskempty');
-  assert.equal(HS.storedOf(full.id).length, 0);
+  assert.equal((await HS.storedOf(full.id)).length, 0);
   // the board's Select / handles model still works: a note placed in the area is selected with its handles
   await boardTools(page); await page.click('[data-hrmode="note"]');
   const area = await page.locator('.hr-area').boundingBox();

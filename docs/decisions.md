@@ -21784,6 +21784,26 @@ own engine.
 - Guidance: companion-help.js `win` steps in hub-assigned, hub-handout, hub-tool-start and hub-windows; companion.js
   HUB_WINDOWS_LINE; CLAUDE.md. Still to come (plan PRs 4 to 6): windows for lesson plans, worksheets and Manipulatives;
   due date from a card; the tour's My desk step; retiring the drawer's code.
+## Zero-downtime deploys: the codemod (4 Dec 2026)
+PR 2c of docs/plans/zero-downtime-deploys.md: `scripts/db-async-codemod.js` (jscodeshift, a dev dependency only) and the
+first 13 services moved to the async database API with it, in two batches, each batch's tests green.
+- **Why a codemod that follows callers.** A function that starts awaiting the database becomes async, and every caller
+  that used its value must await it too, in any file. Done by hand across ~5,000 sites that is where a missed `await`
+  hides (a Promise is truthy, so `if (seen(u))` silently changes meaning). The codemod resolves imports (named,
+  namespace, `await import()`), so it follows a function to its real callers, tests included, until nothing changes.
+- **It never guesses.** Where an `await` can't simply be added (an array callback other than `map`, a callback of
+  something not known to await it, a method, getter or generator, `assert.throws`, a function passed as a value) it
+  writes nothing and prints the place. Those are fixed by hand or the module waits for its callers (2d). Only functions
+  it changed are followed: one that was already async keeps its callers, some of which start it without waiting on
+  purpose.
+- **`.map(cb)` becomes `await Promise.all(list.map(async cb))`**: same order, every item waited for. Reads run
+  concurrently there; on SQLite they still run one at a time.
+- **Read-modify-write is listed, not fixed.** Each batch prints the functions that read then write outside one
+  transaction (within the file, through its own helpers); a cross-module one is added by hand. They are atomic today
+  only because SQLite runs on one connection with sync calls; 2e makes each one an atomic update, an upsert or a `txa`.
+  The list is in the plan.
+- **Express 5** passes a rejected async handler to the error handler, so routes that became async need no wrapper.
+- Behaviour is unchanged: the same SQL on the same connection; `scripts/check-awaits.js` passes.
 
 ## Hub: lessons, worksheets and Manipulatives in windows (4 Dec 2026)
 
@@ -21811,3 +21831,24 @@ own engine.
 - Still to come in plan PR 4: the owner's decisions 7 and 8 (one behaviour for Manipulatives and Figures, retiring the
   board takeovers "Start with my class" and Figures' "Show on my screen"; only the Hub or the Dashboard on the class
   screen). They reverse earlier decisions and remove working features, so they come as their own pull request.
+
+## Hub: activities in windows on Safari; no toast for a resized Teacher Area (4 Dec 2026)
+
+- On Safari an activity opened in a Hub window stayed black: the play page loaded, but its sandboxed game frame was never
+  requested (production logs: no /frame request after /play?in=hr). The "Oomba is updating" worker (public/sw-updating.js)
+  took every GET navigation, a frame's included; Safari does not load a sandboxed frame nested in a frame through it. The
+  worker now answers only whole-page loads (destination 'document'); loads inside any frame go to the network as if
+  there were no worker. The updating screen was only ever meant for whole pages. tests/unit/updating.test.js covers it.
+- Resizing the yellow area on the teacher's board no longer shows a "Teacher's area resized" toast (the owner: not
+  needed); it is saved as before.
+
+## Fraction Lab shown: on the site and in Teaching tools (4 Dec 2026)
+
+- The owner: "make sure that fractions lab is live for everyone on the site and shows under teaching tools." Fraction
+  Lab leaves the hidden list (services/game-focus.js HIDDEN_GAMES), so it is on the Learn shelf, the math hub, search,
+  the sitemap and the chat's activity picks like every shown official game ("Fraction Lab", Hidden, is superseded).
+- Teaching tools' Make (routes/tools-home.js toolCards) has a Fraction Lab card after Flashcards: "Make a fraction
+  activity", opening the game (/play/fraction-lab), whose first screen has the teacher's activity maker, as the other
+  activity cards do. Its words in every language (toolsHome.cards.fractionLab). A HIDDEN_GAMES env list that names it
+  would still hide it and its card.
+- Tests: tests/unit/tools-home.test.js (the card, its words in every language).

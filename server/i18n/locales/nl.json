@@ -18624,6 +18624,10 @@
         "name": "Leesvloeiendheid",
         "desc": "Een leerling leest een tekst hardop voor. Krijg goede woorden per minuut, nauwkeurigheid en een geschat leesniveau.",
         "go": "Leesbeurt starten"
+      },
+      "fractionLab": {
+        "desc": "Breuken die je ziet: labmonsters in gelijke groepen en doorzichtige vellen om breuken te vermenigvuldigen.",
+        "go": "Maak een breukenactiviteit"
       }
     },
     "recent": {

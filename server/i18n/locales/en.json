@@ -20256,6 +20256,10 @@
         "name": "Reading fluency",
         "desc": "A student reads a passage aloud. Get words correct per minute, accuracy and an estimated reading level.",
         "go": "Run a reading"
+      },
+      "fractionLab": {
+        "desc": "Fractions students can see: lab samples split into equal groups, and overlays to multiply fractions.",
+        "go": "Make a fraction activity"
       }
     },
     "recent": {

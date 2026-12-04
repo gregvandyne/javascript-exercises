@@ -18624,6 +18624,10 @@
         "name": "Leseflüssigkeit",
         "desc": "Ein Kind liest einen Text laut vor. Sie erhalten richtige Wörter pro Minute, Genauigkeit und ein geschätztes Leseniveau.",
         "go": "Lesung starten"
+      },
+      "fractionLab": {
+        "desc": "Brüche zum Anschauen: Laborproben in gleiche Gruppen teilen und Brüche mit Folien multiplizieren.",
+        "go": "Bruch-Aktivität erstellen"
       }
     },
     "recent": {

@@ -36,7 +36,7 @@ const boss = createUser({ username: 'HtaBoss', password: 'secret123', role: 'adm
 const oak = S.createSchool(boss, { name: 'Area Oak' }).school;
 const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Area', role: 'teacher' }).user.id);
 TOOLS.givePlan(teacher.id);
-IN.setSeen(teacher, 'tour');
+await IN.setSeen(teacher, 'tour');
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], hubWindows: true, hubWindowsUsers: [] });
 const empty = S.createClass(boss, oak.id, { name: 'Area Empty', teacherId: teacher.id }).class;
 const cls = S.createClass(boss, oak.id, { name: 'Area Room', teacherId: teacher.id }).class;
@@ -96,8 +96,8 @@ test('the empty state, and no My desk on the board', { timeout: 120000 }, async 
 
 test('cards: who, progress, after due, Ready last; a tap opens the preview in a window; Take back; See all; fold', { timeout: 180000 }, async t => {
   if (skip) return t.skip(skip);
-  for (const x of HS.stagedFor(teacher, cls)) HS.unstage(teacher, cls, x.id);
-  HS.stage(teacher, cls, { pick: later.id });
+  for (const x of await HS.stagedFor(teacher, cls)) await HS.unstage(teacher, cls, x.id);
+  await HS.stage(teacher, cls, { pick: later.id });
   const all = give(clocks, { kind: 'all' });
   give(shares, { kind: 'group', id: room.groups[0].id }, yesterday);
   give(ladder, { kind: 'desk', id: kids[3].id });

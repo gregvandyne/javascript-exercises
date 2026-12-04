@@ -334,8 +334,8 @@ test('HUB_WINDOWS off: Open big is the viewer over the board, as before', { time
 const sudoku = games.getGameBySlug('sudoku');
 /** The Hub, with Sudoku on My desk (no board files needed). */
 async function hubFor(vp = { width: 1280, height: 820 }) {
-  for (const x of HS.stagedFor(teacher, cls)) HS.unstage(teacher, cls, x.id);
-  HS.stage(teacher, cls, { pick: sudoku.id });
+  for (const x of await HS.stagedFor(teacher, cls)) await HS.unstage(teacher, cls, x.id);
+  await HS.stage(teacher, cls, { pick: sudoku.id });
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
   const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
@@ -497,7 +497,7 @@ test('HUB_WINDOWS off: a My desk game and the live setup open in the layers, as 
     await playSudoku(page);
     await page.waitForSelector('.hr-player iframe');
     assert.deepEqual(await frameOf(page, '.hr-player iframe'), { src: '/play/sudoku?in=hr', allow: 'fullscreen; autoplay; microphone' });
-    assert.equal(new URL(page.url()).hash, `#play=${encodeURIComponent(HS.stagedFor(teacher, cls)[0].id)}`);
+    assert.equal(new URL(page.url()).hash, `#play=${encodeURIComponent((await HS.stagedFor(teacher, cls))[0].id)}`);
     assert.equal(await page.locator('#hw-layer, .hw-win').count(), 0);
     await page.click('.hr-playback'); await page.waitForSelector('.hr-player', { state: 'detached' });
     await page.goto(`${BASE}/class/${cls.id}/hub?live=mode%3Dboard`);

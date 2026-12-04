@@ -49,8 +49,8 @@ const pupil = S.createSchoolAccount(head, oak.id, { rosterName: 'Tools Pupil' })
 const kid = auth.createUser({ username: 'ToolsKid', password: 'rainbow-77' });
 const mum = auth.createUser({ username: 'ToolsMum', password: 'a-long-password-1', accountType: 'grownup' }); F.ensureFamily(mum);
 
-// The four activities Make links to, as the site has them (official games, published).
-for (const [slug, title] of [['crossword', 'Crossword'], ['mistake-hunt', 'Mistake Hunt'], ['typing-zoo', 'Typing Zoo'], ['flashcards', 'Flashcards']]) {
+// The activities Make links to, as the site has them (official games, published).
+for (const [slug, title] of [['crossword', 'Crossword'], ['mistake-hunt', 'Mistake Hunt'], ['typing-zoo', 'Typing Zoo'], ['flashcards', 'Flashcards'], ['fraction-lab', 'Fraction Lab']]) {
   if (games.getGameBySlug(slug)) continue;
   const g = games.createGame(boss.id, { title, source: 'seed', slug });
   const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
@@ -114,6 +114,7 @@ test('Make: the title, lead, three tabs (Make current), the Builder card, one ca
     ['mistakeHunt', 'Mistake Hunt', '/play/mistake-hunt', 'Make a passage'],
     ['typing', 'Typing Zoo', '/play/typing-zoo', 'Make a typing lesson'],
     ['flashcards', 'Flashcards', '/play/flashcards', 'Make flashcards'],
+    ['fractionLab', 'Fraction Lab', '/play/fraction-lab', 'Make a fraction activity'],
     ['liveQuestions', 'Live activity questions', '/live/sets', 'My question sets'],
   ]);
   // Live activity questions: My question sets, and Turn your notes into a lesson (docs/decisions.md "Live games start in the Hub")
@@ -211,7 +212,7 @@ test('Figures and Manipulatives lead back with "← Teaching tools" (no sub-tabs
 
 test('every language has Teaching tools\' words, with no dashes', () => {
   const keys = ['toolsHome.lead', 'toolsHome.tabs.make', 'toolsHome.build.title', 'toolsHome.build.text', 'toolsHome.recent.seeAll', 'toolsHome.recent.open', 'toolsHome.recent.empty',
-    ...['figures', 'manip', 'crossword', 'mistakeHunt', 'typing', 'flashcards'].flatMap(c => [`toolsHome.cards.${c}.desc`, `toolsHome.cards.${c}.go`]),
+    ...['figures', 'manip', 'crossword', 'mistakeHunt', 'typing', 'flashcards', 'fractionLab'].flatMap(c => [`toolsHome.cards.${c}.desc`, `toolsHome.cards.${c}.go`]),
     'js.companion.nav.toolsMake', 'js.companion.nav.toolsLibrary', 'js.companion.nav.toolsOomba'];
   for (const code of CODES.filter(c => c !== 'en-GB')) {
     const t = tFor(code);

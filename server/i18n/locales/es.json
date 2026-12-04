@@ -18623,6 +18623,10 @@
         "name": "Fluidez lectora",
         "desc": "Un estudiante lee un texto en voz alta. Obtén palabras correctas por minuto, precisión y un nivel de lectura estimado.",
         "go": "Hacer una lectura"
+      },
+      "fractionLab": {
+        "desc": "Fracciones que se ven: muestras de laboratorio en grupos iguales y láminas para multiplicar fracciones.",
+        "go": "Crear una actividad de fracciones"
       }
     },
     "recent": {

@@ -716,7 +716,7 @@ function nextDue(classId, t = Date.now()) {
   return L.classLessons(classId).filter(cl => cl.due_at && L.isOpen(cl, t) && ['today', 'upcoming'].includes(L.dueState(cl, t)) && cl.due_at - t < 7 * DAY_MS)
     .sort((a, z) => a.due_at - z.due_at)[0] || null;
 }
-function classroomHome(req) {
+async function classroomHome(req) {
   const t = req.t, u = req.user;
   const schools = S.schoolsOf(u.id).filter(x => x.role !== 'student');
   const mine = S.classesOf(u.id, 'teacher'), old = S.classesOf(u.id, 'teacher', { archived: true });
@@ -749,7 +749,7 @@ function classroomHome(req) {
   };
   // The teaching loop (docs/decisions.md "The teaching loop"): the card until each step is done once (or it is hidden),
   // then a small "How Oomba fits your week" link under the heading.
-  const loop = TL.loopState(u), showLoop = TL.showCard(loop);
+  const loop = await TL.loopState(u), showLoop = TL.showCard(loop);
   const summary = [t('teach.home.classesN', { count: mine.length }), answers ? t('teach.home.waitingN', { count: answers }) : ''].filter(Boolean).join(' · ');
   return html`
   <div class="pagehead th-head"><div><h1>👋 ${t('teach.home.hello', { name })}</h1><p class="muted th-sum">${summary}</p></div>
@@ -768,7 +768,7 @@ function classroomHome(req) {
   </section>
 `;
 }
-router.get('/teach', requireUser, (req, res) => {
+router.get('/teach', requireUser, async (req, res) => {
   const t = req.t; const u = req.user;
   // The platform admin who isn't staff of a school works from Schools, not from an empty teacher page.
   if (!S.isSchoolStaff(u)) return S.isPlatformAdmin(u) ? res.redirect('/admin/schools') : notFound(req, res, t('school.errors.notTeacher'));
@@ -781,7 +781,7 @@ router.get('/teach', requireUser, (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     return res.redirect(302, `/class/${one.id}`);
   }
-  page(req, res, { title: t('nav.classroom'), active: 'classes', body: html`${classroomHome(req)}${aiding}`, head: html`${CSS}${LOOP_CSS}` });
+  page(req, res, { title: t('nav.classroom'), active: 'classes', body: html`${await classroomHome(req)}${aiding}`, head: html`${CSS}${LOOP_CSS}` });
 });
 router.post('/api/classes', requireUser, rateLimit('class-new', 60, 3600e3), (req, res) => {
   const t = req.t; const { schoolId, name, subject, grade, teacherId } = b(req);
@@ -851,9 +851,9 @@ const loadClass = (req, res, manage = true) => {
   if (!c || !(manage ? S.canManageClass(req.user, c) : S.canViewClass(req.user, c))) { no(req, res); return null; }
   return c;
 };
-router.get('/class/:id', requireUser, (req, res) => {
+router.get('/class/:id', requireUser, async (req, res) => {
   const c = S.getClass(req.params.id);
-  if (c && S.canManageClass(req.user, c)) return teacherClass(req, res, c);
+  if (c && S.canManageClass(req.user, c)) return await teacherClass(req, res, c);
   if (c && S.canViewClass(req.user, c)) return studentClass(req, res, c);
   no(req, res);
 });
@@ -998,7 +998,7 @@ function gamesShelfCtx(req, c, people) {
   const gc = gcLessonsButton(req, c);
   return { kind: 'class', base: `/class/${c.id}`, c, staff: staff && !c.archived_at, folders: staff, assigned: assignedPane(req, c, { tools: gc }), students: classGamesPane(req, c, people), gc };
 }
-function teacherClass(req, res, c) {
+async function teacherClass(req, res, c) {
   const t = req.t; const s = S.getSchool(c.school_id); const st = S.settingsOf(s);
   const tab = ['students', 'settings'].includes(req.query.tab) ? req.query.tab : 'lessons';
   const people = S.roster(c.id), teachers = people.filter(p => p.role === 'teacher'), students = people.filter(p => p.role === 'student');
@@ -1026,6 +1026,10 @@ function teacherClass(req, res, c) {
       <span class="err form-err" role="alert"></span>
       <div><button class="btn btn-primary" type="submit">${ico('➕', { size: 18 })} ${t('school.class.addToClass')}</button></div>
     </form></details>` : '';
+  // The Google ways in, one card under New school accounts (the way most classes start): invites by school Google
+  // account, and Google Classroom's import at its foot. The import alone (Google sign-in off) is a card of its own.
+  const gcHint = gcRosterHint(req, c);
+  const googlePanel = classInvitesPanel(req, c, s, gcHint) || (gcHint ? html`<section class="panel" id="gc-import">${gcHint}</section>` : '');
   // Login cards this teacher made for this class in the last day, still here to print (only for them).
   const myCards = [...CARDS.entries()].filter(([, v]) => v.by === req.user.id && v.classId === c.id && v.exp > Date.now()).sort((a, z) => z[1].exp - a[1].exp);
   const studentsTab = html`
@@ -1040,8 +1044,6 @@ function teacherClass(req, res, c) {
       ${students.map(p => studentRow(req, c, s, p, others, ginfo))}
     </tbody></table></div></section>`
     : emptyState({ emoji: '👩‍🎓', title: t('school.class.noStudents'), text: `${pickFirst ? t('school.class.noStudentsPick', { school: s.name }) : t('school.class.noStudentsText')}${st.allowOwnAccounts ? ` ${t('school.class.noStudentsCode')}` : ''}` })}
-  ${classInvitesPanel(req, c, s)}
-  ${gcRosterHint(req, c)}
   ${pickFirst ? pickPanel : ''}
   <section class="panel" id="add-students"><h2>${ico('🪪', { size: 28 })} ${t('school.class.newAccounts')}</h2>
     <form class="formgrid" data-api="/api/classes/${c.id}/students" novalidate>
@@ -1049,6 +1051,7 @@ function teacherClass(req, res, c) {
       <div class="field"><label for="as-g">${optional(t, t('school.people.grade'))}</label><input class="input" id="as-g" name="grade" maxlength="12" value="${c.grade}"></div>
       <div class="formacts"><button class="btn btn-primary" type="submit">${ico('🪪', { size: 18 })} ${t('school.class.createCards')}</button></div>
     </form></section>
+  ${googlePanel}
   ${schoolStudents.length && !pickFirst ? pickPanel : ''}
   <section class="panel joincode" id="class-code"><div><h2>${ico('🔑', { size: 28 })} ${t('school.class.joinCode')}</h2><p class="small muted">${st.allowOwnAccounts ? t('school.class.joinCodeTextOn', { school: s.name }) : t('school.class.joinCodeTextOff', { school: s.name })}</p></div>
     <div class="jc-code" dir="ltr">${c.join_code}</div>
@@ -1083,8 +1086,8 @@ function teacherClass(req, res, c) {
 
   // A teacher of one class lands here from My classes (/teach opens their one class): the teaching loop's card, while it
   // shows, comes with them, on the Lessons tab.
-  const loopHere = tab === 'lessons' && (onlyClass(req.user) || {}).id === c.id && TL.showCard(TL.loopState(req.user));
-  const loopCard = loopHere ? teacherLoop(t, { variant: 'compact', links: TL.loopLinks(req.user), state: TL.loopState(req.user), live: liveOn() && liveCanHost(req.user) }) : '';
+  const loopHere = tab === 'lessons' && (onlyClass(req.user) || {}).id === c.id && TL.showCard(await TL.loopState(req.user));
+  const loopCard = loopHere ? teacherLoop(t, { variant: 'compact', links: TL.loopLinks(req.user), state: await TL.loopState(req.user), live: liveOn() && liveCanHost(req.user) }) : '';
   // Teams for live games live on the Students tab (owner, 18 Nov 2026), next to the roster they are made from.
   const teams = tab === 'students' ? classTeamsSection(req, c) : { html: '', scripts: [] };
   const gamesCtx = tab === 'lessons' ? gamesShelfCtx(req, c, people) : null;

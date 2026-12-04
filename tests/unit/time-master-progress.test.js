@@ -38,7 +38,7 @@ test('assigned: started at the first settled problem, done with its score at the
   const lp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
   assert.match(lp.text, /st-score[^>]*>3\/4</, 'done with its score out of the set at the last problem, no end screen');
   // the lesson's play is the lesson's: it is not "Also played"
-  assert.equal(alsoPlayed(cls.id).get(mia.id), undefined);
+  assert.equal((await alsoPlayed(cls.id)).get(mia.id), undefined);
 });
 
 test('assigned Plan Ahead: progress after each of its 10 problems, done with its score at the last', async () => {
@@ -74,7 +74,7 @@ test('Also played: a Learn game played on the student\'s own shows on the class 
   // a play from before Mia joined the class does not count
   const joined = q.get('SELECT joined_at FROM class_members WHERE class_id=? AND user_id=?', cls.id, mia.id).joined_at;
   q.run("INSERT INTO plays(id, game_id, user_id, started_at, via) VALUES ('old-play', ?, ?, ?, '')", g.id, mia.id, joined - 86400e3);
-  const map = alsoPlayed(cls.id);
+  const map = await alsoPlayed(cls.id);
   const mine = map.get(mia.id);
   assert.deepEqual(mine.map(x => x.slug).sort(), ['sum-spotter', 'time-master']);
   const t = mine.find(x => x.slug === 'time-master');
@@ -145,7 +145,7 @@ test('assigned Time Master is a lesson column with its completion and score out 
   // Mia then plays Time Master on her own and sets a best: Also played, never Work done or the Score
   await play(g, mia); await score(g, mia, 10, '10/10');
   assert.deepEqual({ work: row(mia).overall, score: row(mia).score }, before, 'free play changes neither');
-  assert.equal(alsoPlayed(cls.id).get(mia.id).find(x => x.slug === 'time-master').label, '10/10');
+  assert.equal((await alsoPlayed(cls.id)).get(mia.id).find(x => x.slug === 'time-master').label, '10/10');
 });
 
 test('the student\'s page: under Time Master\'s "Also played", the levels the student reached with their stars, by band, from the game\'s own save; staff of the class only', async () => {
@@ -159,13 +159,13 @@ test('the student\'s page: under Time Master\'s "Also played", the levels the st
     'k2.zz': { best: 3, max: 3 }, 'xx.k1': { best: 3, max: 3 }, 'k2.k4': '<b>', // unknown or broken: not shown
   } };
   q.run('INSERT OR REPLACE INTO saves(game_id, user_id, data, updated_at) VALUES (?,?,?,?)', g.id, mia.id, JSON.stringify({ 'time-master-v1': JSON.stringify(save) }), Date.now());
-  const lv = timeMasterLevels(g.id, mia.id, 'en');
+  const lv = await timeMasterLevels(g.id, mia.id, 'en');
   assert.deepEqual(lv.map(b => [b.band, b.name, b.levels.map(l => [l.id, l.name, l.stars, `${l.best}/${l.max}`])]), [
     ['k2', 'Grades K to 2', [['k1', "O'clock", 3, '24/24'], ['k2', 'Half past', 2, '18/24']]],
     ['35', 'Grades 3 to 5', [['l6', 'Plan Ahead', 3, '30/30']]],
   ]);
-  assert.equal(timeMasterLevels(g.id, mia.id, 'fr')[0].levels[1].name, 'Et demie', 'in the page\'s language');
-  assert.deepEqual(timeMasterLevels(g.id, leo.id, 'en'), [], 'no save: nothing');
+  assert.equal((await timeMasterLevels(g.id, mia.id, 'fr'))[0].levels[1].name, 'Et demie', 'in the page\'s language');
+  assert.deepEqual(await timeMasterLevels(g.id, leo.id, 'en'), [], 'no save: nothing');
   for (const bad of ['', 'x', '{}', JSON.stringify({ 'time-master-v1': '{' }), JSON.stringify({ 'time-master-v1': JSON.stringify({ prog: [] }) })]) assert.equal(progOf(bad), null, bad);
 
   const sp = await call(`/class/${cls.id}/student/${mia.id}`, { user: teacher });

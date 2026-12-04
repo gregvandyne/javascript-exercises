@@ -18,7 +18,7 @@
 //   daily quotas and the TTS budget still run in routes/tts.js. No warm-up: a line is made the first time it is played.
 // The allowlist is computed on demand and cached per version id (a version's HTML never changes), so there is no
 // migration and a newly published version is used at once.
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { config } from '../config.js';
 import { tidy } from './tts.js';
 import { sourceItems, whyNot } from './tts-games.js';
@@ -51,34 +51,34 @@ export function fixedLines(html) {
   return out;
 }
 
-const versionRow = id => (id ? q.get('SELECT id, game_id, safety_status FROM game_versions WHERE id=?', id) : null) || null;
+const versionRow = async id => (id ? await qa.get('SELECT id, game_id, safety_status FROM game_versions WHERE id=?', id) : null) || null;
 /** Did the game's published version pass the safety scanner (its stored result)? */
-export function passed(g) {
-  const v = g && versionRow(g.published_version_id);
+export async function passed(g) {
+  const v = g && (await versionRow(g.published_version_id));
   return !!v && v.game_id === g.id && v.safety_status === 'pass';
 }
 /** May this game's fixed lines be read by the AI voice: a Builder game (never an official one), published, not hidden,
  *  its maker in good standing, its published version passed by the scanner. Never a draft or a preview. */
-export const allowed = g => !!config.ttsBuiltGames && !!g && g.status === 'published' && !!g.published_version_id && !g.hidden_reason
-  && !whyNot(g) && passed(g);
+export const allowed = async g => !!config.ttsBuiltGames && !!g && g.status === 'published' && !!g.published_version_id && !g.hidden_reason
+  && !whyNot(g) && (await passed(g));
 
 const cache = new Map();   // published version id -> Set of fixed lines
 /** The fixed lines of a game's published version (cached per version id), or null. */
-export function linesFor(g) {
-  if (!passed(g)) return null;
+export async function linesFor(g) {
+  if (!(await passed(g))) return null;
   const vid = g.published_version_id;
   let a = cache.get(vid);
   if (!a) {
-    const v = q.get('SELECT html FROM game_versions WHERE id=? AND game_id=?', vid, g.id); if (!v) return null;
+    const v = await qa.get('SELECT html FROM game_versions WHERE id=? AND game_id=?', vid, g.id); if (!v) return null;
     a = fixedLines(v.html);
     cache.set(vid, a); if (cache.size > CACHE_N) cache.delete(cache.keys().next().value);
   }
   return a;
 }
 /** Is this exactly one of the game's fixed lines? -> the text to read, or null. */
-export function allowedText(g, text) {
+export async function allowedText(g, text) {
   if (typeof text !== 'string') return null;
-  const a = linesFor(g); if (!a) return null;
+  const a = await linesFor(g); if (!a) return null;
   const s = tidy(text);
   return s && a.has(s.toLowerCase()) ? s : null;
 }

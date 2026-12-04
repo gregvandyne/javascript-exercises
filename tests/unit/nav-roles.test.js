@@ -134,7 +134,11 @@ test('the kid\'s and the student\'s bars: Home · Study tools · Me, big labelle
   const unread = q.all('SELECT from_id FROM chat_messages WHERE to_id=? AND read_at IS NULL', kid.id);
   assert.deepEqual(unread.map(m => m.from_id), [official.id], 'the team\'s welcome is the kid\'s only unread message');
   assert.match(tabbar((await get(kid, '/home')).text), /href="\/me" [^>]*>[\s\S]*?<span class="tab-t">Me<\/span><span class="badge" aria-label="1 new">1<\/span>/);
+  // Me says where the badge comes from: "1 new message" first, one tap from the thread it is in (the team's)
+  const me = (await get(kid, '/me')).text;
+  assert.match(me, new RegExp(`<ul class="me-list">\\s*<li><a class="me-row" href="/chat/${auth.OFFICIAL}" id="me-unread">[\\s\\S]*?<span>1 new message</span>`));
   q.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND read_at IS NULL', Date.now(), kid.id);
+  assert.doesNotMatch((await get(kid, '/me')).text, /id="me-unread"/, 'read: the row is gone');
   for (const u of [kid, pupil]) {
     const got = await get(u, '/home'), page = got.text;
     assert.equal(got.status, 200, u.username);
@@ -302,8 +306,12 @@ test('staff have no Friends tab and no friend requests (only unread Oomba team m
   assert.doesNotMatch(tabbar((await get(boss, '/learn')).text) + topnav((await get(boss, '/learn')).text), /href="\/friends"/, 'the platform admin has no Friends tab either');
   const team = await import('../../server/services/team.js');
   q.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES ('rolesteam1',?,?,'A note','team','ok',?)", team.teamUser().id, teacher.id, Date.now());
-  assert.match(tabbar((await get(teacher, '/learn')).text), /href="\/me" [^>]*>[\s\S]*?<span class="badge" aria-label="[^"]*">1<\/span><\/a>/, 'an unread message from the Oomba team is the teacher\'s Me badge');
+  const tp = (await get(teacher, '/learn')).text;
+  assert.match(tabbar(tp), /href="\/me" [^>]*>[\s\S]*?<span class="badge" aria-label="[^"]*">1<\/span><\/a>/, 'an unread message from the Oomba team is the teacher\'s Me badge');
+  // and the account menu says so under its card, one tap from the team's thread
+  assert.match(tp, new RegExp(`<a class="acct-card"[\\s\\S]*?</a>\\s*<ul class="acct-list acct-news" data-acct-news><li><a href="/chat/${auth.OFFICIAL}">[\\s\\S]*?<span>1 new message</span>`));
   q.run("DELETE FROM chat_messages WHERE id='rolesteam1'");
+  assert.doesNotMatch((await get(teacher, '/learn')).text, /data-acct-news/, 'nothing new: no line');
   const st = (await get(ownKid, '/learn')).text;
   assert.doesNotMatch(tabbar(st), /href="\/friends"/, 'a student has no Friends tab');
   assert.match(tabbar(st), /href="\/me" [^>]*>[\s\S]*?<span class="badge" aria-label="[^"]*">1<\/span><\/a>/, 'the student\'s Me tab has the badge');
@@ -311,6 +319,7 @@ test('staff have no Friends tab and no friend requests (only unread Oomba team m
   const k = tabbar((await get(kid, '/home')).text);
   assert.doesNotMatch(k, /href="\/friends"/, 'a kid has no Friends tab either');
   assert.match(k, /href="\/me" [^>]*>[\s\S]*?<span class="badge" aria-label="[^"]*">1<\/span><\/a>/, 'the kid\'s Me tab has the badge');
+  assert.match((await get(kid, '/me')).text, /<a class="me-row" href="\/friends" id="me-friends">[\s\S]*?<small>1 friend request<\/small>/, 'Me: the request is on Friends');
   q.run('DELETE FROM friends WHERE user_id=?', pal.id);
 });
 

@@ -175,7 +175,7 @@ test('changing the students later: work by a student taken off stops counting; W
   assert.equal(cal.cells[0].na, true);
   assert.equal(P.hasOpenWork(cal), false);
   assert.equal(cal.score, null, 'Score: nothing'); assert.equal(cal.lateCount, 0, 'late: nothing'); assert.equal(cal.overall, 0);
-  const rep = studentReport(x.c.id, x.cal.id);
+  const rep = await studentReport(x.c.id, x.cal.id);
   assert.equal(rep.workDone, null); assert.equal(rep.score, null); assert.equal(rep.lateCount, 0);
   assert.match((await get(`/class/${x.c.id}/student/${x.cal.id}`, x.teacher)).text, /<span class="sr-only">Not assigned<\/span>/);
   const ann = P.classProgress(x.c.id).students.find(p => p.id === x.ann.id);

@@ -17,3 +17,11 @@ export function navBadges(user) {
   const asks = familiesOn() && user.account_type === 'grownup' ? unseenAsks(user.id) : 0;
   return { friends: reqs + unread, requests: reqs, unread, me, review, asks };
 }
+
+/** Where a "new messages" link takes this person: straight into the thread when every unread message is from one
+ *  person (a friend, or the Oomba team), else the chat inbox. So a badge is one tap from what lit it. */
+export function unreadHref(user) {
+  if (!user) return '/chat';
+  const from = q.all("SELECT DISTINCT u.username FROM chat_messages m JOIN users u ON u.id=m.from_id WHERE m.to_id=? AND m.read_at IS NULL AND m.status='ok' LIMIT 2", user.id);
+  return from.length === 1 ? `/chat/${encodeURIComponent(from[0].username)}` : '/chat';
+}

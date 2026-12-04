@@ -13,7 +13,7 @@
 // device does not wipe them); the level is the latest. Only the student the step is assigned to writes their own row
 // (progress.context); the teacher reads it on the lesson's page (routes/progress.js, views/flash-step.js), never
 // another student. No names here: the page that shows it already has the teacher's roster.
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import * as P from './progress.js';
 import * as games from './games.js';
 import * as gameSets from './game-sets.js';
@@ -58,7 +58,7 @@ export function cleanCards(cards, n) {
 
 /** A student's card states on their assigned step. -> { ok, mastered, n } | fail('notFound'|'badRequest'). The row is
  *  started (as opening the game does) when there is none yet; its status, score and time are left to the game events. */
-export function record(u, clId, stepId, cards) {
+export async function record(u, clId, stepId, cards) {
   const c = P.context(u, clId, stepId); if (!c.ok) return c;
   const s = setOfStep(c.step); if (!s) return fail('notFound');
   const n = s.items[0].c.length, got = cleanCards(cards, n);
@@ -66,7 +66,7 @@ export function record(u, clId, stepId, cards) {
   if (!P.get(clId, stepId, u.id)) { const r = P.gameStarted(u, clId, stepId); if (!r.ok) return r; }
   const old = readMarks((P.get(clId, stepId, u.id) || {}).marks, n);
   const misses = got.misses.map((m, i) => Math.max(m, old.misses[i]));
-  q.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', writeMarks(got.levels, misses), clId, stepId, u.id);
+  await qa.run('UPDATE step_progress SET marks=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', writeMarks(got.levels, misses), clId, stepId, u.id);
   return ok({ mastered: got.levels.filter(l => l === '3').length, n });
 }
 

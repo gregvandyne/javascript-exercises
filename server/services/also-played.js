@@ -13,14 +13,14 @@
 //   - a best score counts only when it was set while they were in the class (scores.created_at), so a score from
 //     before they joined is never shown; a game played without a score shows the plays alone.
 // Students appear only as account ids here; their names come from the page's roster.
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { localizeGame } from './games.js';
 import { gameHidden } from './game-focus.js';
 
 /** The Learn games played on their own by a class's active students: Map userId -> [{ gameId, slug, title, icon, plays,
  *  last, score, label }] (each student's games, the last played first). userId: one student only. */
-export function alsoPlayed(classId, { userId = null } = {}) {
-  const rows = q.all(`SELECT p.user_id u, g.id gid, g.slug, g.title, g.icon, g.l10n, g.source, COUNT(*) n, MAX(p.started_at) last,
+export async function alsoPlayed(classId, { userId = null } = {}) {
+  const rows = await qa.all(`SELECT p.user_id u, g.id gid, g.slug, g.title, g.icon, g.l10n, g.source, COUNT(*) n, MAX(p.started_at) last,
       (SELECT s.score FROM scores s WHERE s.game_id=g.id AND s.user_id=p.user_id AND s.created_at>=m.joined_at ORDER BY s.score DESC LIMIT 1) score,
       (SELECT s.label FROM scores s WHERE s.game_id=g.id AND s.user_id=p.user_id AND s.created_at>=m.joined_at ORDER BY s.score DESC LIMIT 1) label
     FROM plays p

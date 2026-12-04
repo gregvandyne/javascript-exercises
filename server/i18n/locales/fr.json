@@ -18623,6 +18623,10 @@
         "name": "Fluence en lecture",
         "desc": "Un élève lit un texte à voix haute. Obtenez les mots corrects par minute, la précision et un niveau de lecture estimé.",
         "go": "Faire une lecture"
+      },
+      "fractionLab": {
+        "desc": "Des fractions qu'on voit : des échantillons partagés en parts égales et des calques pour multiplier.",
+        "go": "Créer une activité de fractions"
       }
     },
     "recent": {

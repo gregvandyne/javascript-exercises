@@ -76,7 +76,7 @@ test.after(async () => { for (const b of browsers) await b.browser.close(); if (
 const blank = { __ann: { notes: [], texts: [], strokes: [] }, shapes: [] };
 const reset = () => { H.saveArea(teacher, cls, blank); H.saveSeats(teacher, cls, { preset: 'rows', seats: Object.fromEntries(SEATS.layout('rows', kids.length).map((p, i) => [kids[i].id, p])) }); };
 const area = () => H.roomOf(cls.id).area;
-const until = async (fn, what) => { for (let i = 0; i < 60; i++) { if (fn()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail(`timed out: ${what}`); };
+const until = async (fn, what) => { for (let i = 0; i < 60; i++) { if (await fn()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail(`timed out: ${what}`); };
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
 const IPHONE = { viewport: { width: 390, height: 664 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true,
   userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' };
@@ -100,7 +100,7 @@ const line = (a, b, n = 12) => Array.from({ length: n + 1 }, (_, i) => ({ x: a.x
 /** One finger through the browser's own touch events (Chromium's CDP): down, moves (waiting between them), and up unless
  *  keep. -> the CDP session, to end it later */
 async function finger(ctx, page, pts, { wait = 16, holdMs = 0, keep = false, cdp = null } = {}) {
-  const s = cdp || await ctx.newCDPSession(page);
+  const s = cdp || (await ctx.newCDPSession(page));
   if (!cdp) await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pts[0].x, y: pts[0].y }] });
   if (holdMs) await page.waitForTimeout(holdMs);
   for (const p of pts.slice(cdp ? 0 : 1)) { await s.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p.x, y: p.y }] }); await page.waitForTimeout(wait); }
@@ -199,7 +199,7 @@ test('an iPhone: a finger drags out of the Lessons drawer and out of the Find le
   // groups, lesson plans, Reading and the tools: docs/decisions.md "Hub layout: rail, drawers and dock")
   const item = '#hr-panel [data-hritem="R:"]';
   const show = async () => {
-    if (await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed') !== 'true') await page.locator('#hr-rail [data-hrrail="lessons"]').tap();
+    if ((await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed')) !== 'true') await page.locator('#hr-rail [data-hrrail="lessons"]').tap();
     await page.evaluate(sel => { const el = document.querySelector(sel), p = document.getElementById('hr-panel'); p.scrollTop = Math.max(0, el.offsetTop - 260); }, item);
     await page.waitForTimeout(200);
   };
@@ -243,7 +243,7 @@ test('an iPhone: a finger drags out of the Lessons drawer and out of the Find le
   assert.equal(await page.locator('.hr-csheet').isVisible(), false, 'the sheet stepped aside');
   await shot(page, 'drag-phone-sheet-390');
   await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await until(() => HS.storedOf(cls.id).length === 1, 'on My desk');
+  await until(async () => (await HS.storedOf(cls.id)).length === 1, 'on My desk');
   await page.waitForSelector('.hr-tdesk [data-hrstaged]');
   assert.equal(await page.locator('.hr-csheet').count(), 0, 'the sheet closed');
   // a card on My desk, by a finger, onto Cleo's desk
@@ -475,7 +475,7 @@ test('a note and a shape outside the teacher\'s area: saved, moved, copied and p
     await st.page.waitForSelector('#hd-roombox .hd-robjs');
     assert.equal(await st.page.locator('#hd-roombox .hd-robj .mp-sticky').count(), 1, `${name}: the note in See the room`);
     assert.match(await st.page.locator('#hd-roombox .hd-robj').innerText(), /Line up here/);
-    assert.ok(await st.page.locator('#hd-roombox .hd-robjsvg > *').count() >= 1, `${name}: the shape in See the room`);
+    assert.ok((await st.page.locator('#hd-roombox .hd-robjsvg > *').count()) >= 1, `${name}: the shape in See the room`);
     assert.equal(await st.page.locator('#hd-window .mp-sticky').count(), 0, `${name}: not on the desk's window on the area`);
     await st.ctx.close();
     assert.deepEqual(errors, [], name);
@@ -537,7 +537,7 @@ test('students drawing on the room: the teacher\'s toggle in the ⋯ menu, a stu
     await s.page.waitForSelector('[data-hd="room"]'); await s.page.click('.hd-dock [data-hd="room"]');
     await s.page.waitForSelector('#hd-roomtools:not([hidden])'); await s.page.waitForTimeout(800);
     await shot(s.page, `room-draw-${w}`);
-    if (w === '820') assert.ok(await s.page.locator('#hd-roombox .hd-rmarks polyline').count() >= 1, 'Ben sees Ada\'s line');
+    if (w === '820') assert.ok((await s.page.locator('#hd-roombox .hd-rmarks polyline').count()) >= 1, 'Ben sees Ada\'s line');
     await s.ctx.close();
   }
   // the teacher clears students' drawings; then turns it off: no tools in See the room

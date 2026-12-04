@@ -39,7 +39,7 @@ const usage = await import('../../server/services/tts-usage.js');
 test.beforeEach(() => { reset(); usage._resetQuota(); q.run('DELETE FROM tts_cache'); q.run('DELETE FROM tts_usage'); q.run('DELETE FROM ai_spend'); q.run('DELETE FROM ai_spend_pool'); });
 test.afterEach(() => off());
 
-const gameTok = (user, g = seedGame) => R.playData(user, g)?.tok;
+const gameTok = async (user, g = seedGame) => (await R.playData(user, g))?.tok;
 const say = (user, body) => call('/api/tts', { method: 'POST', body, user });
 // Hero of Sunvale's own spoken lines (en), from the repository file.
 const HERO = lines.gameLines('hero-of-sunvale', 'en');
@@ -49,7 +49,7 @@ const CHEER = heroLine('mg.cheer'), GRANNY = heroLine('d.granny.1'), INTRO = her
 test('off by default: POST answers 404 off, no token on the play page, no INIT.tts in the frame', async () => {
   off();
   assert.deepEqual((await say(mia, { ctx: 'game', tok: 'x', text: 'Hi', lang: 'en' })).json, { code: 'off' });
-  assert.equal(R.playData(mia, seedGame), null);
+  assert.equal(await R.playData(mia, seedGame), null);
   const page = await call('/play/hero-of-sunvale', { user: mia });
   assert.equal(page.status, 200);
   assert.ok(!page.text.includes('"tts"'), 'no tts in page-data');
@@ -57,14 +57,14 @@ test('off by default: POST answers 404 off, no token on the play page, no INIT.t
 
 test('game: an official game\'s token works for its own player only; a Builder game\'s token reads only its own fixed lines; the locale must be on', async () => {
   on(['en']);
-  const d = R.playData(mia, seedGame);
+  const d = await R.playData(mia, seedGame);
   assert.deepEqual(d.langs, ['en']); assert.ok(d.tok);
   // A kid-made game (the rule changed on 2026-11-13): a token, but only for the fixed lines of its published version.
-  assert.ok(R.playData(mia, kidGame).tok, 'a kid-made game whose published version passed the scanner');
+  assert.ok((await R.playData(mia, kidGame)).tok, 'a kid-made game whose published version passed the scanner');
   config.ttsBuiltGames = false;
-  assert.equal(R.playData(mia, kidGame), null, 'TTS_BUILT_GAMES=0: a kid-made game keeps the device voice');
+  assert.equal(await R.playData(mia, kidGame), null, 'TTS_BUILT_GAMES=0: a kid-made game keeps the device voice');
   config.ttsBuiltGames = true;
-  assert.equal(R.playData(null, seedGame), null, 'nobody signed in');
+  assert.equal(await R.playData(null, seedGame), null, 'nobody signed in');
   const r = await say(mia, { ctx: 'game', tok: d.tok, text: CHEER, lang: 'en-US', role: 'friendly', rate: 1 });
   assert.equal(r.status, 200, r.text); assert.match(r.json.u, /^\/tts\/[0-9a-f]{64}\.mp3$/);
   assert.equal(r.headers.get('cache-control'), 'no-store');
@@ -91,7 +91,7 @@ test('game: an official game\'s token works for its own player only; a Builder g
   assert.equal((await say(mia, { ctx: 'game', tok: forged, text: 'Hello there!', lang: 'en' })).json.code, 'off', 'TTS_BUILT_GAMES=0: a token for a Builder game is refused');
   config.ttsBuiltGames = true;
   // An official game that isn't listed for AI voices: no data, and a token minted for it anyway is refused.
-  assert.equal(R.playData(mia, unlistedGame), null); assert.equal(R.frameData(mia, unlistedGame), null);
+  assert.equal(await R.playData(mia, unlistedGame), null); assert.equal(await R.frameData(mia, unlistedGame), null);
   assert.equal((await say(mia, { ctx: 'game', tok: auth.signToken({ k: 'tts', g: unlistedGame.id, u: mia.id }, 60), text: CHEER, lang: 'en' })).status, 404);
   assert.equal((await say(mia, { ctx: 'game', tok: auth.signToken({ g: seedGame.id, u: mia.id }, 60), text: 'Hi', lang: 'en' })).status, 403, 'not a tts token');
   // A locale that is off (fr), or one TTS can't speak (zh-CN): 404 off.
@@ -113,7 +113,7 @@ test('the all-games rule: a word game and a kit course game get tokens; only the
   on(['en']);
   // Word Hunt (registered 5 Nov 2026; before, it kept the device voice): the play page mints a token, and the
   // request for one of its own lines goes to the AI-voices route with the line's role (narrator).
-  const d = R.playData(mia, wordHuntGame);
+  const d = await R.playData(mia, wordHuntGame);
   assert.ok(d && d.tok, 'word-hunt gets a token now'); assert.deepEqual(d.langs, ['en']);
   const tag = lines.gameLines('word-hunt', 'en').find(x => x.key === 'tag').text;
   const r = await say(mia, { ctx: 'game', tok: d.tok, text: tag, lang: 'en' });
@@ -123,14 +123,14 @@ test('the all-games rule: a word game and a kit course game get tokens; only the
   assert.deepEqual((await say(mia, { ctx: 'game', tok: d.tok, text: 'elephant', lang: 'en' })).json, { code: 'filtered' });
   // Trick Inbox (a kit-built course game, registered the same day): it is inside the system (token minted); its line
   // table holds only its how-to cards (kit 1.1.6), so nothing else is readable in game context, never free text.
-  const td = R.playData(mia, trickGame);
+  const td = await R.playData(mia, trickGame);
   assert.ok(td && td.tok, 'trick-inbox gets a token now');
   assert.deepEqual((await say(mia, { ctx: 'game', tok: td.tok, text: 'Is this email safe?', lang: 'en' })).json, { code: 'filtered' });
 });
 
 test('the how-to card\'s speaker (kit 1.1.6): check: true answers without making audio; the kit\'s own title is readable in its language', async () => {
   on(['en', 'es']);
-  const td = R.playData(mia, trickGame), card = lines.gameLines('trick-inbox', 'es').find(x => x.key === 'how.clues').text;
+  const td = await R.playData(mia, trickGame), card = lines.gameLines('trick-inbox', 'es').find(x => x.key === 'how.clues').text;
   assert.match(card, /pista/, 'the Spanish card');
   const chars = () => usage.todayUse().chars, rows = () => q.get('SELECT COUNT(*) n FROM tts_cache').n;
   // a check: every check of a real read, then { ok: true }, with no audio made and nothing counted
@@ -152,7 +152,7 @@ test('the how-to card\'s speaker (kit 1.1.6): check: true answers without making
   // only the kit's how-to title, not its other words
   assert.deepEqual((await say(mia, { ctx: 'game', tok: td.tok, text: 'Inténtalo otra vez', lang: 'es' })).json, { code: 'filtered' });
   // a Builder game: its own fixed lines and the kit's title, in its one friendly role
-  const kd = R.playData(mia, kidGame);
+  const kd = await R.playData(mia, kidGame);
   const k = await say(mia, { ctx: 'game', tok: kd.tok, text: 'How to play', lang: 'en' });
   assert.equal(k.status, 200, k.text);
   assert.equal(k.json.u, tts.urlOf(tts.plan({ text: 'How to play', locale: 'en', role: 'friendly' }).hash));
@@ -187,7 +187,7 @@ test('play page and frame: the token and INIT.tts for an official game and a sca
 
 test('GET /tts/<hash>.mp3: audio/mpeg, immutable, same-origin only; unknown hashes 404', async () => {
   on(['en']);
-  const r = await say(mia, { ctx: 'game', tok: gameTok(mia), text: INTRO, lang: 'en' });
+  const r = await say(mia, { ctx: 'game', tok: await gameTok(mia), text: INTRO, lang: 'en' });
   const a = await fetch(`${(await import('./_live.js')).ctx.base}${r.json.u}`);
   assert.equal(a.status, 200);
   assert.equal(a.headers.get('content-type'), 'audio/mpeg');
@@ -202,7 +202,7 @@ test('GET /tts/<hash>.mp3: audio/mpeg, immutable, same-origin only; unknown hash
   assert.equal((await call('/tts/../../etc/passwd')).status, 404);
   assert.equal((await call('/tts/abc.mp3')).status, 404);
   // Same line again: from the cache, the same URL.
-  const again = await say(mia, { ctx: 'game', tok: gameTok(mia), text: INTRO, lang: 'en' });
+  const again = await say(mia, { ctx: 'game', tok: await gameTok(mia), text: INTRO, lang: 'en' });
   assert.equal(again.json.u, r.json.u);
   assert.equal(q.get('SELECT COUNT(*) n FROM tts_cache').n, 1);
   // Nothing in the cache row or the usage table identifies who asked or what was said.
@@ -212,7 +212,7 @@ test('GET /tts/<hash>.mp3: audio/mpeg, immutable, same-origin only; unknown hash
 
 test('limits: the 21st new line in a minute is refused (cached lines still come); requests a minute', async () => {
   on(['en']);
-  const tok = gameTok(mia);
+  const tok = await gameTok(mia);
   const short = HERO.filter(x => x.text.length < 60);
   for (let i = 0; i < 20; i++) assert.equal((await say(mia, { ctx: 'game', tok, text: short[i].text, lang: 'en' })).status, 200);
   const r = await say(mia, { ctx: 'game', tok, text: short[20].text, lang: 'en' });
@@ -223,7 +223,7 @@ test('limits: the 21st new line in a minute is refused (cached lines still come)
   // The site's daily characters.
   reset(); config.ttsDailyChars = 1000;
   q.run("INSERT INTO tts_usage(day, chars) VALUES (date('now'), 1000) ON CONFLICT(day) DO UPDATE SET chars=1000");
-  assert.deepEqual((await say(leo, { ctx: 'game', tok: gameTok(leo), text: short[25].text, lang: 'en' })).json, { code: 'site' });
+  assert.deepEqual((await say(leo, { ctx: 'game', tok: await gameTok(leo), text: short[25].text, lang: 'en' })).json, { code: 'site' });
 });
 
 test('budget: TTS keeps to its own share (a daily cap from the AI budget, the free pool past 80%), and a daily quota per person and address', async () => {
@@ -234,17 +234,17 @@ test('budget: TTS keeps to its own share (a daily cap from the AI budget, the fr
   // One account: new characters a day (cache hits are free).
   const keep = config.ttsUserDailyChars; config.ttsUserDailyChars = 200;
   try {
-    const tok = gameTok(mia);
+    const tok = await gameTok(mia);
     const longish = HERO.filter(x => x.text.length >= 60 && x.text.length < 100);
     let sent = 0, i = 0, last;
     while (sent + longish[i].text.length <= 200) { last = await say(mia, { ctx: 'game', tok, text: longish[i].text, lang: 'en' }); assert.equal(last.status, 200, last.text); sent += longish[i].text.length; i++; }
     assert.deepEqual((await say(mia, { ctx: 'game', tok, text: longish[i].text, lang: 'en' })).json, { code: 'fast' }, 'over the day\'s characters');
     assert.equal((await say(mia, { ctx: 'game', tok, text: longish[0].text, lang: 'en' })).status, 200, 'cached still plays');
-    assert.equal((await say(leo, { ctx: 'game', tok: gameTok(leo), text: longish[i].text, lang: 'en' })).status, 200, 'another account has its own');
+    assert.equal((await say(leo, { ctx: 'game', tok: await gameTok(leo), text: longish[i].text, lang: 'en' })).status, 200, 'another account has its own');
   } finally { config.ttsUserDailyChars = keep; }
   // The free AI pool at 80% of its daily budget: no new audio (the Builder and picture checks keep the rest).
   q.run("INSERT INTO ai_spend(day, usd, calls) VALUES (date('now'), ?, 1) ON CONFLICT(day) DO UPDATE SET usd=excluded.usd", config.aiDailyBudgetUsd * 0.81);
-  assert.deepEqual((await say(kid, { ctx: 'game', tok: gameTok(kid), text: INTRO, lang: 'en' })).json, { code: 'site' });
+  assert.deepEqual((await say(kid, { ctx: 'game', tok: await gameTok(kid), text: INTRO, lang: 'en' })).json, { code: 'site' });
 });
 
 test('live: only the question open now, by number, for a seat or the host; the teacher\'s "device voices" setting turns it off', async () => {

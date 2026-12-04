@@ -109,7 +109,7 @@ test('the overview: columns of the last 4 weeks, versions merged, alphabetical r
   doneAll(ben, hPrac.id);
   doneAll(ava, vA.id); scoreOf(ava, vA.id, 10); doneAll(zoe, vA.id); scoreOf(zoe, vA.id, 5); doneAll(mia, vB.id); scoreOf(mia, vB.id, 8);
 
-  const ov = OV.overview(cls);
+  const ov = await OV.overview(cls);
   assert.deepEqual(ov.columns.map(c => c.title), ['Pizza Parts', 'My Quiz Game', 'Tile Town', 'Number Hop'], 'newest first; the old one is out; the versions are one column');
   const lesson = ov.columns[0];
   assert.equal(lesson.versions, 2); assert.equal(lesson.kind, 'lesson'); assert.equal(lesson.grade, 'score');
@@ -134,7 +134,7 @@ test('the overview: columns of the last 4 weeks, versions merged, alphabetical r
   const fin = ov.students.flatMap(s => s.cells).filter(c => ['score', 'done', 'practiced'].includes(c.state)).length;
   assert.equal(ov.summary.finishedPct, Math.round((100 * fin) / cells.length));
   assert.equal(ov.summary.support, 1);
-  assert.equal(ov.summary.month, OV.handoutCount(cls.id, OV.monthStart(Date.now())));
+  assert.equal(ov.summary.month, await OV.handoutCount(cls.id, OV.monthStart(Date.now())));
   assert.ok(ov.summary.month >= 4);
 });
 
@@ -174,8 +174,8 @@ test('changing how a handout is graded: every version together; the class\'s tea
   const r = await as(rivera)(`/api/homeroom/${cls.id}/handouts/${vA.id}/grade`, { body: { grade: 'completion' } });
   assert.equal(r.status, 200, r.text); assert.deepEqual(r.json.ids.sort(), [vA.id, vB.id].sort());
   assert.equal(L.gradeModeOf(vA.id), 'completion'); assert.equal(L.gradeModeOf(vB.id), 'completion');
-  assert.equal(OV.overview(cls).columns[0].grade, 'completion');
-  assert.equal(OV.overview(cls).students.find(s => s.id === ava.id).cells[0].state, 'done');
+  assert.equal((await OV.overview(cls)).columns[0].grade, 'completion');
+  assert.equal((await OV.overview(cls)).students.find(s => s.id === ava.id).cells[0].state, 'done');
   // another class's handout through this class's address: not there
   const oh = HO.handOut(other, otherCls, { gameId: quest.id, to: { kind: 'all' } }).classLesson;
   assert.equal((await as(rivera)(`/api/homeroom/${cls.id}/handouts/${oh.id}/grade`, { body: { grade: 'none' } })).status, 404);

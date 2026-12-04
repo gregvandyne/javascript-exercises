@@ -453,7 +453,7 @@ function catalogHtml(req, lists) {
   </div>`;
 }
 
-router.get('/class/:id/hub', (req, res) => {
+router.get('/class/:id/hub', async (req, res) => {
   const t = req.t, c = req.homeroomClass, u = req.user, aide = req.hrRole === 'aide';
   // The class's teachers: this page may pass the microphone to a quiet game's own play page in its game layer ('self',
   // never '*'; the game frame inside keeps microphone=(); docs/decisions.md "Hub: the quiet games on my screen").
@@ -510,7 +510,7 @@ router.get('/class/:id/hub', (req, res) => {
       gc: aide ? false : gcCanPost(req, c), stickers: Object.keys(HO.STICKERS).map(k => ({ k, src: HO.stickerSrc(k), label: t(`homeroom.stickers.${k}`) })), commentMax: HO.COMMENT_MAX,
       // Hub: a Figures worksheet on the class screen (services/homeroom-present.js), shown again after a reload
       present: aide ? null : HPR.viewOf(c.id, null, { lang: req.locale }), boardFiles: aide ? [] : HF.boardOf(u, c), slides: !aide && HF.slidesOpen(), figures: !aide && FG.canMake(u),
-      lessons: aide ? [] : HL.listMine(u, req.locale), staged: aide ? [] : HS.stagedFor(u, c, req.locale, t), stagedMax: HS.STAGED_MAX, lessonGames: aide ? [] : HL.lessonGames(u, req.locale), lessonsMax: HL.LESSONS_MAX, titleMax: HL.TITLE_MAX, ai: !aide && hasModel() && liveCanHost(u),
+      lessons: aide ? [] : HL.listMine(u, req.locale), staged: aide ? [] : await HS.stagedFor(u, c, req.locale, t), stagedMax: HS.STAGED_MAX, lessonGames: aide ? [] : HL.lessonGames(u, req.locale), lessonsMax: HL.LESSONS_MAX, titleMax: HL.TITLE_MAX, ai: !aide && hasModel() && liveCanHost(u),
       // the ⋯ menu's Host a live game (the Classroom view no longer has one; docs/decisions.md "A calmer Classroom view on phones")
       hostLive: !aide && !c.archived_at && liveOn() && liveCanHost(u) ? `/live?class=${c.id}` : '',
       pulse: { stuckMin: HV.STUCK_MS / 60e3, passMin: HV.PASS_MIN, passMax: HV.PASS_MAX }, plan: HP.teacherView(c),
@@ -525,7 +525,7 @@ router.get('/class/:id/hub', (req, res) => {
       studentDraw: MK.drawOn(c),
       // onboarding and Needs a look (docs/decisions.md "Homeroom: onboarding, Needs a look, Oomba follow-ups"): the first-run
       // guide once per teacher (the empty class's own first step: the join code), the list as it is now
-      ...(aide ? {} : { tour: config.homeroomOnboarding && !IN.seen(u, 'tour'), joinCode: c.join_code || '', gcLink: `/class/${encodeURIComponent(c.id)}?tab=students` }),
+      ...(aide ? {} : { tour: config.homeroomOnboarding && !(await IN.seen(u, 'tour')), joinCode: c.join_code || '', gcLink: `/class/${encodeURIComponent(c.id)}?tab=students` }),
       needs: needsOut(req, c),
       k2: AT.classK2(c), k2Students: AT.studentModes(c.id), supports: SUP.supportsOf(c.id), simples: aide ? {} : Object.fromEntries(SUP.simplesOf(c.id)), simpleMax: SUP.SIMPLE_MAX, chat: !aide && hasModel(),
       // staff without the Teacher plan (services/companion-settings.js companionPlanNote): the rail's quiet Oomba note, to /plans
@@ -647,7 +647,7 @@ router.post('/api/homeroom/:id/needs', rateLimit('homeroom-needs', 600, 3600e3),
   res.json({ ok: true, ...needsOut(req, req.homeroomClass), toast: req.t(`homeroom.look.${state || 'back'}`) });
 });
 // The first-run guide (public/js/homeroom-tour.js): shown once per teacher, again from the ⋯ menu's Show me around.
-router.post('/api/homeroom/:id/tour', rateLimit('homeroom-tour', 120, 3600e3), (req, res) => send(req, res, IN.setSeen(req.user, 'tour', body(req).done !== false)));
+router.post('/api/homeroom/:id/tour', rateLimit('homeroom-tour', 120, 3600e3), async (req, res) => send(req, res, await IN.setSeen(req.user, 'tour', body(req).done !== false)));
 
 // ---------------------------------------------------------------- live class: watching desks (step 3a)
 // The board asks every 2 s while live and visible (1800 an hour); the desks' handouts come again only when they changed.
@@ -817,8 +817,10 @@ router.post('/api/homeroom/:id/handouts/:clid/grade', rateLimit('homeroom-grade'
 // ---------------------------------------------------------------- the teacher's desk (services/homeroom-staged.js)
 // Games, lessons and tools the teacher put on their own desk to try and hand out later: staged, never assigned. Only
 // the class's teachers (the gate above); nothing a student reads carries it.
-const stagedOut = req => ({ staged: HS.stagedFor(req.user, req.homeroomClass, req.locale, req.t) });
-router.get('/api/homeroom/:id/staged', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => res.json(stagedOut(req)));
+const stagedOut = async req => ({
+  staged: await HS.stagedFor(req.user, req.homeroomClass, req.locale, req.t)
+});
+router.get('/api/homeroom/:id/staged', rateLimit('homeroom-state', 3000, 3600e3), async (req, res) => res.json(await stagedOut(req)));
 // Hub: a Figures worksheet on the class screen (services/homeroom-present.js): { worksheetId, item, showAnswer } | { stop }.
 router.post('/api/homeroom/:id/present', rateLimit('homeroom-present', 1200, 3600e3), (req, res) => {
   const x = body(req), r = HPR.setPresent(req.user, req.homeroomClass, { stop: x.stop === true, ...(x.worksheetId !== undefined ? { worksheetId: String(x.worksheetId) } : {}), ...(x.fileId !== undefined ? { fileId: String(x.fileId) } : {}), ...(Number.isInteger(x.page) ? { page: x.page } : {}), ...(Number.isInteger(x.item) ? { item: x.item } : {}), ...(typeof x.showAnswer === 'boolean' ? { showAnswer: x.showAnswer } : {}) }, { lang: req.locale });
@@ -858,17 +860,17 @@ router.get('/api/homeroom/:id/files/:fid', rateLimit('homeroom-state', 3000, 360
   res.type(await HF.mimeOf(p)).set('Content-Disposition', 'inline');
   if (!(await blob.send(res, DASH.hubKey(p.id)))) res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });   // services/blobstore.js
 });
-router.post('/api/homeroom/:id/staged', rateLimit('homeroom-staged', 600, 3600e3), (req, res) => {
+router.post('/api/homeroom/:id/staged', rateLimit('homeroom-staged', 600, 3600e3), async (req, res) => {
   const x = body(req), c = req.homeroomClass;
   if (x.action === 'remove') {
-    const r = HS.unstage(req.user, c, String(x.id || ''));
+    const r = await HS.unstage(req.user, c, String(x.id || ''));
     if (!r.ok) return fail(req, res, r.code);
-    return res.json({ ok: true, toast: req.t('homeroom.staged.removed'), ...stagedOut(req) });
+    return res.json({ ok: true, toast: req.t('homeroom.staged.removed'), ...(await stagedOut(req)) });
   }
   if (x.action !== 'add') return fail(req, res, 'badAction');
-  const r = HS.stage(req.user, c, { pick: String(x.pick || '') });
+  const r = await HS.stage(req.user, c, { pick: String(x.pick || '') });
   if (!r.ok) return fail(req, res, r.code);
-  res.json({ ok: true, id: r.item.id, toast: req.t(r.already ? 'homeroom.staged.already' : 'homeroom.staged.added'), ...stagedOut(req) });
+  res.json({ ok: true, id: r.item.id, toast: req.t(r.already ? 'homeroom.staged.already' : 'homeroom.staged.added'), ...(await stagedOut(req)) });
 });
 router.post('/api/homeroom/:id/teams', rateLimit('homeroom-seats', 600, 3600e3), (req, res) => {
   const x = body(req);
@@ -972,7 +974,7 @@ router.get('/api/homeroom/:id/state', rateLimit('homeroom-state', 3000, 3600e3),
 
 // ---------------------------------------------------------------- the student desk
 const dockBtn = (k, icon, label, attrs = '') => html`<button type="button" class="hd-dockbtn" data-hd="${k}"${raw(attrs)}>${ico(icon, { size: 20 })}<span>${label}</span></button>`;
-router.get('/class/:id/desk', (req, res) => {
+router.get('/class/:id/desk', async (req, res) => {
   const t = req.t, c = req.homeroomClass, u = req.user;
   const room = H.roomForStudent(c, u), device = SI.deviceClass(req.sessionId) === c.id, sup = SUP.forDesk(c, u), cards = deskCards(c, u, sup, req.locale);
   // the notebook (docs/decisions.md "Homeroom: the notebook"): the dock's last button, and a Notes button on each handout
@@ -983,7 +985,7 @@ router.get('/class/:id/desk', (req, res) => {
     body: html`${jsonData('page-data', { classId: c.id, className: c.name, me: { id: u.id, name: u.display_name }, device, notebook: nb, libraryGrade: HR.libraryGrade(c.grade), color: room.color, desks: room.desks, teams: room.teams, team: room.team, cards,
       draw: MK.drawOn(c), marks: { strokes: MK.MARKS.strokes, points: MK.MARKS.points }, strokes: H.doodleOf(c.id, u.id), pv: H.padVersion(c.id, u.id), doodle: { w: H.DOODLE.w, h: H.DOODLE.h, strokes: H.DOODLE.strokes, points: H.DOODLE.points, total: H.DOODLE.total, colors: H.DOODLE_COLORS },
       // step 3c: their own supports (only theirs; See the room never carries anyone's)
-      ...(SUP.anySup(sup) ? { support: sup } : {}), askMax: AT.ASK_MAX, intro: config.homeroomOnboarding && !IN.seen(u, 'desk'), state: { ...H.boardState(c.id), ...deskLive(c, u, req), ...deskMode(c, u), plan: HP.deskView(c, sup), support: sup, livegame: LG.deskView(c, u) } })}
+      ...(SUP.anySup(sup) ? { support: sup } : {}), askMax: AT.ASK_MAX, intro: config.homeroomOnboarding && !(await IN.seen(u, 'desk')), state: { ...H.boardState(c.id), ...deskLive(c, u, req), ...deskMode(c, u), plan: HP.deskView(c, sup), support: sup, livegame: LG.deskView(c, u) } })}
     <div class="hd${AT.k2For(c, u.id) ? ' hd-k2' : ''}" id="hd">
       <header class="hd-top hd-float">
         <span class="hr-livedot" id="hr-live"${H.liveOf(c.id) ? '' : raw(' hidden')}>${t('homeroom.live')}</span>
@@ -1041,7 +1043,7 @@ const deskCards = (c, u, sup, locale) => AT.markMissed(c, u, SUP.applyToCards(c,
  *  note) and their own questions of today. */
 const deskMode = (c, u) => ({ k2: AT.k2For(c, u.id), home: AT.homeOf(c, u.id), asks: AT.myAsks(c, u.id) });
 // The student's intro card (public/js/homeroom-intro.js): shown once, the first time they open their desk.
-router.post('/api/desk/:id/intro', rateLimit('homeroom-intro', 120, 3600e3), (req, res) => send(req, res, IN.setSeen(req.user, 'desk', true)));
+router.post('/api/desk/:id/intro', rateLimit('homeroom-intro', 120, 3600e3), async (req, res) => send(req, res, await IN.setSeen(req.user, 'desk', true)));
 router.post('/api/desk/:id/ask', rateLimit('homeroom-ask', 60, 3600e3), (req, res) => {
   const x = body(req), r = AT.ask(req.user, req.homeroomClass, { kind: String(x.kind || 'question'), text: typeof x.text === 'string' ? x.text : '' });
   if (!r.ok) return fail(req, res, r.code);
