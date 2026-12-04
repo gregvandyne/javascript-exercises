@@ -34,7 +34,7 @@ const seatOf = c => c.wel.seat;
 const isAvatar = v => !!v && typeof v === 'object' && !Array.isArray(v) && 'species' in v && 'body' in v;
 const words = o => JSON.stringify(o, (k, v) => (isAvatar(v) ? undefined : v));
 /** Wait (up to 3 s) until fn() is true. */
-async function until(fn, ms = 3000) { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error(`timed out: ${fn}`); await sleep(20); } }
+async function until(fn, ms = 3000) { const t0 = Date.now(); while (!(await fn())) { if (Date.now() - t0 > ms) throw new Error(`timed out: ${fn}`); await sleep(20); } }
 const ev = (c, k, d) => c.send({ t: 'ev', k, d, to: 'host' });
 const evs = (c, k) => c.msgs.filter(m => m.t === 'ev' && m.k === k);
 const dd = s => s.doodle;

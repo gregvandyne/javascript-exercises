@@ -36,7 +36,7 @@ const versions = gameId => games.listVersions(gameId).length;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(fn, ms = 4000, what = 'the condition') {
   const t0 = Date.now();
-  while (!fn()) { if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${what}`); await sleep(3); }
+  while (!(await fn())) { if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${what}`); await sleep(3); }
 }
 function deferred() { let resolve; const p = new Promise(r => { resolve = r; }); p.resolve = resolve; return p; }
 const aborted = signal => new Promise(r => { if (signal.aborted) r(); else signal.addEventListener('abort', r, { once: true }); });

@@ -31,6 +31,33 @@ import jscodeshift from 'jscodeshift';
 const j = jscodeshift.withParser('babylon');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DB = path.join(ROOT, 'server/db.js');
+// An array callback that becomes async: the call is rewritten to the helper of server/db/each.js that awaits it.
+const EACH = { forEach: 'forEachAsync', filter: 'filterAsync', some: 'someAsync', every: 'everyAsync', find: 'findAsync', findIndex: 'findIndexAsync', flatMap: 'flatMapAsync', reduce: 'reduceAsync' };
+
+// Method registries: objects whose methods a known caller calls by name (`a.run(...)`), so those calls can be followed.
+// A method of that name, in an object of a `defs` file, may become async; each `.name(...)` call in a `callers` file is
+// then awaited (an await on a method that stayed sync is harmless).
+const PROTOCOLS = [
+  { defs: ['server/services/companion-actions/'], methods: ['plan', 'run', 'check', 'view', 'doneView', 'undo', 'asg', 'tap'], callers: ['server/services/companion-actions/index.js'] },
+  // The Oomba chat engine's surfaces (defineSurface) and the apply() an answer or a job returns, run by the engine.
+  { defs: ['server/services/companion.js', 'server/services/companion-build.js', 'server/services/companion-tools.js', 'server/services/storybook.js', 'server/services/oomba-jobs.js'],
+    methods: ['apply', 'meta', 'undo', 'limits'], callers: ['server/services/oomba-chat.js', 'server/services/oomba-jobs.js', 'server/services/companion.js'] },
+  // My library's kinds (SPECS) and the teachers' tool pages (TOOL_PAGES): tables of functions their own file calls.
+  { defs: ['server/services/my-library.js'], methods: ['rows', 'item', 'can'], callers: ['server/services/my-library.js'] },
+  { defs: ['server/routes/teachers.js'], methods: ['can'], callers: ['server/routes/teachers.js'] },
+];
+// Hook registries: `register(fn)` keeps fn in a list that its file calls in a `for (const h of list) h(...)` loop. A
+// callback given to one may become async: the loop's call is then awaited, and followed up from there.
+const HOOKS = [
+  ['server/services/schools.js', 'onClassLeave', 'classLeaveHooks'], ['server/services/schools.js', 'onAccountMerge', 'mergeHooks'],
+  ['server/services/lessons.js', 'onPlayFrame', 'frames'], ['server/services/lessons.js', 'onLessonWait', 'waits'], ['server/services/lessons.js', 'onStoryOpen', 'storyOpens'],
+  ['server/services/homeroom.js', 'onLive', 'liveHooks'],
+  ['server/auth.js', 'onSignIn', 'signInListeners'], ['server/auth.js', 'onFirstSignIn', 'firstSignInListeners'],
+  ['server/services/billing.js', 'registerSyncHook', 'syncHooks'],
+  ['server/services/school-requests.js', 'onRequestDone', 'doneHooks'],
+].map(([file, register, list]) => ({ file, register, list }));
+// Functions that already await (or keep the promise of) the callback they are given.
+const AWAITS_CALLBACK = [['server/services/jobs.js', 'register']];
 const ARRAY_UNSAFE = new Set(['filter', 'some', 'every', 'find', 'findIndex', 'findLast', 'findLastIndex', 'sort', 'toSorted', 'reduce', 'reduceRight', 'forEach', 'flatMap']);
 const ROUTER = new Set(['get', 'post', 'put', 'patch', 'delete', 'use', 'all', 'head', 'options']);
 const TEST_FNS = new Set(['test', 'it', 'describe', 'before', 'after', 'beforeEach', 'afterEach', 'suite']);
@@ -53,6 +80,9 @@ export function listFiles(root = ROOT) {
   return out;
 }
 
+/** Is node an argument of an Express route or app.use call (Express 5 awaits a handler or middleware)? */
+const routeArg = (call, node) => call && call.type === 'CallExpression' && call.arguments.includes(node) && call.callee.type === 'MemberExpression'
+  && !call.callee.computed && ROUTER.has(call.callee.property.name) && /^(router|app|r|api)$/i.test(call.callee.object.name || '');
 const isFn = n => n && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression', 'ObjectMethod', 'ClassMethod', 'ClassPrivateMethod'].includes(n.type);
 const lineOf = p => (p.node.loc ? p.node.loc.start.line : 0);
 const nameOfCallee = c => (c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? `${nameOfCallee(c.object)}.${c.property.name}` : '');
@@ -61,7 +91,7 @@ const nameOfCallee = c => (c.type === 'Identifier' ? c.name : c.type === 'Member
  * Run the move. files: every file (absolute); batch: the files whose own db calls move; read(file) -> source.
  * -> { changed: Map<file, source>, problems: [{ file, line, why }], rmw: [{ file, line, fn }], flipped: [names] }
  */
-export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db = DB }) {
+export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, 'utf8'), db = DB }) {
   const asts = new Map();
   const fnLine = new WeakMap(); // a function's line as parsed (a changed node can lose its loc)
   const ast = f => {
@@ -83,8 +113,15 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
   let fresh = new Set();      // names made async since the last round (only files that mention one are looked at)
   const text = new Map();
   const textOf = f => { if (!text.has(f)) { try { text.set(f, read(f)); } catch { text.set(f, ''); } } return text.get(f); };
-  const fileOfNode = new Map(); // function node -> its file
-  const say = (file, p, why) => problems.push({ file: path.relative(ROOT, file), line: p ? lineOf(p) : 0, why });
+  const fileOfNode = new Map();
+  const helpers = new Map(); // file -> names it needs from server/db/each.js
+  let curFile = null; // the file makeAsync is working in (callbackOk reads it) // function node -> its file
+  // Which batch file each change comes from (a function reached from two gets both): a stop names its batch files, so a
+  // run can leave those out and move the rest (--drop-stopped).
+  let origin = new Set();
+  const originOf = new Map(); // function node -> Set of batch files
+  const markOrigin = n => { const o = originOf.get(n) || new Set(); for (const x of origin) o.add(x); originOf.set(n, o); };
+  const say = (file, p, why) => problems.push({ file: path.relative(ROOT, file), line: p ? lineOf(p) : 0, why, from: [...origin].map(f => path.relative(ROOT, f)) });
   const resolve = (from, spec) => (spec.startsWith('.') ? path.resolve(path.dirname(from), spec) : null);
 
   /** The module a binding was imported from, and the name there: { file, name } (name '*' for a namespace). */
@@ -173,11 +210,32 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
   /** The function a call goes to, if this run made it async: its node, else null. */
   function flippedTarget(file, callPath) {
     const c = callPath.node.callee;
+    if (c.type === 'MemberExpression' && !c.computed && c.object.type !== 'ThisExpression') {
+      const rel = path.relative(ROOT, file);
+      for (const [i, pr] of PROTOCOLS.entries()) {
+        if (!pr.callers.includes(rel)) continue;
+        const pn = protoNodes.get(`${i}\0${c.property.name}`);
+        if (pn) return pn;
+      }
+    }
     if (c.type === 'Identifier') {
       const b = bindingOf(callPath, c.name);
       if (!b) return null;
+      // for (const h of list) h(...): a hook registry's loop
+      const decl = b.parent && b.parent.parent && b.parent.parent.node;
+      const loop = b.parent && b.parent.parent && b.parent.parent.parent && b.parent.parent.parent.node;
+      if (decl && decl.type === 'VariableDeclaration' && loop && loop.type === 'ForOfStatement' && loop.right.type === 'Identifier') {
+        const rel = path.relative(ROOT, file);
+        const h = HOOKS.findIndex(x => x.file === rel && x.list === loop.right.name);
+        if (h >= 0) { const pn = protoNodes.get(`hook\0${h}`); return pn || null; }
+      }
       const own = fnOfBinding(b);
       if (own) return flipped.has(own) ? own : null;
+      // apply() where apply is a parameter or a destructured field: a registry method called bare
+      if (!importOf(file, b)) {
+        const rel = path.relative(ROOT, file);
+        for (const [i, pr] of PROTOCOLS.entries()) if (pr.callers.includes(rel) && protoNodes.has(`${i}\0${c.name}`)) return protoNodes.get(`${i}\0${c.name}`);
+      }
       const imp = importOf(file, b);
       if (imp && imp.name !== '*') { const f = exportedFn(imp.file, imp.name); return f && flipped.has(f) ? f : null; }
       return null;
@@ -189,6 +247,41 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
     }
     return null;
   }
+
+  /** The function a call goes to, as { file, name } (relative file), when it is a function of a module or this file. */
+  function registrarOf(callPath) {
+    const c = callPath.node.callee;
+    const f = curFile;
+    if (!f) return null;
+    if (c.type === 'Identifier') {
+      const b = bindingOf(callPath, c.name);
+      if (!b) return null;
+      const imp = importOf(f, b);
+      if (imp && imp.name !== '*') return { file: path.relative(ROOT, imp.file), name: imp.name };
+      if (fnOfBinding(b)) return { file: path.relative(ROOT, f), name: c.name };
+      return null;
+    }
+    if (c.type === 'MemberExpression' && !c.computed && c.object.type === 'Identifier') {
+      const b = bindingOf(callPath, c.object.name);
+      const imp = b && importOf(f, b);
+      if (imp && imp.name === '*') return { file: path.relative(ROOT, imp.file), name: c.property.name };
+    }
+    return null;
+  }
+
+  /** 'index\0name' when fnPath is a registry method (PROTOCOLS) of its file, else null. */
+  function protocolOf(file, fnPath) {
+    const rel = path.relative(ROOT, file);
+    const n = fnPath.node;
+    let key = null;
+    if (n.type === 'ObjectMethod' && !n.computed && n.kind === 'method') key = n.key.name || n.key.value;
+    else if (fnPath.parent && ['ObjectProperty', 'Property'].includes(fnPath.parent.node.type) && fnPath.parent.node.value === n && !fnPath.parent.node.computed) key = fnPath.parent.node.key.name || fnPath.parent.node.key.value;
+    if (!key) return null;
+    const i = PROTOCOLS.findIndex(pr => pr.defs.some(d => rel.startsWith(d)) && pr.methods.includes(key));
+    return i < 0 ? null : `${i}\0${key}`;
+  }
+  const protoNodes = new Map(); // 'index\0name' -> a stand-in node, flipped once any method of that name is
+  const markOriginTo = (to, from) => { const o = originOf.get(to) || new Set(); for (const x of originOf.get(from) || []) o.add(x); originOf.set(to, o); };
 
   /** The nearest enclosing function path, or null at the top level. */
   const enclosing = p => { let x = p.parent; while (x && !isFn(x.node)) x = x.parent; return x; };
@@ -212,7 +305,13 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
     if (c.type === 'MemberExpression' && ROUTER.has(last) && /^(router|app|r|api)$/i.test(nameOfCallee(c.object))) return 'ok';
     if (TEST_FNS.has(name) || TEST_FNS.has(last) && /^(t|test|it|describe|ctx)\b/.test(name)) return 'ok';
     if (TIMERS.has(name) || PROMISE_CB.has(last) || name === 'txa' || last === 'txa') return 'ok';
+    const reg = registrarOf(fnPath.parent);
+    if (reg && AWAITS_CALLBACK.some(([f, n]) => f === reg.file && n === reg.name)) return 'ok';
+    const hook = reg && HOOKS.findIndex(h => h.file === reg.file && h.register === reg.name);
+    if (reg && hook >= 0) return `hook:${hook}`;
     if (last === 'map') return 'map';
+    if (last === 'dryRun' && c.type === 'MemberExpression' && call.arguments[0] === fnPath.node) return 'dryRun';
+    if (Object.hasOwn(EACH, last) && c.type === 'MemberExpression' && call.arguments[0] === fnPath.node) return 'each';
     if (c.type === 'Identifier' && awaitsArg(fnPath.parent, c.name, call.arguments.indexOf(fnPath.node))) return 'ok';
     if (ARRAY_UNSAFE.has(last)) return `a .${last}() callback`;
     if (name === 'tx' || last === 'tx') return 'a sync tx() callback';
@@ -222,10 +321,22 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
 
   /** Make the function at fnPath async (its file is `file`); false when it can't be. */
   function makeAsync(file, fnPath, why) {
+    curFile = file;
     const n = fnPath.node;
     if (n.async) return true;
     if (n.generator) { say(file, fnPath, `${why}: inside a generator`); return false; }
     if (n.kind === 'get' || n.kind === 'set' || n.kind === 'constructor') { say(file, fnPath, `${why}: inside a ${n.kind}`); return false; }
+    const proto = protocolOf(file, fnPath);
+    if (proto) {
+      n.async = true;
+      flipped.add(n); markOrigin(n);
+      if (!protoNodes.has(proto)) protoNodes.set(proto, {});
+      const pn = protoNodes.get(proto);
+      flipped.add(pn); markOriginTo(pn, n);
+      fresh.add(proto.split('\0')[1]);
+      touched.add(file);
+      return true;
+    }
     if (n.type === 'ObjectMethod' || n.type === 'ClassMethod' || n.type === 'ClassPrivateMethod' || (fnPath.parent && ['ObjectProperty', 'Property', 'ClassProperty'].includes(fnPath.parent.node.type))) {
       say(file, fnPath, `${why}: inside a method (its callers can't be followed)`); return false;
     }
@@ -240,11 +351,47 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
       touched.add(file);
       return true;
     }
+    if (cb && cb.startsWith('hook:')) {
+      const h = +cb.slice(5);
+      n.async = true;
+      flipped.add(n); markOrigin(n);
+      const key = `hook\0${h}`;
+      if (!protoNodes.has(key)) protoNodes.set(key, {});
+      const pn = protoNodes.get(key);
+      flipped.add(pn); markOriginTo(pn, n);
+      fresh.add(HOOKS[h].list);
+      touched.add(file);
+      return true;
+    }
+    if (cb === 'dryRun') {
+      // VC.dryRun(cb)  ->  await VC.dryRunAsync(async cb)
+      const callPath = fnPath.parent;
+      callPath.node.callee.property = j.identifier('dryRunAsync');
+      n.async = true;
+      flipped.add(n); markOrigin(n);
+      touched.add(file);
+      awaitCall(file, callPath, why);
+      return true;
+    }
+    if (cb === 'each') {
+      // list.filter(cb, ...)  ->  await filterAsync(list, async cb, ...)
+      const callPath = fnPath.parent;
+      const outer = enclosing(callPath);
+      if (outer && !makeAsync(file, outer, why)) return false;
+      const method = callPath.node.callee.property.name;
+      n.async = true;
+      flipped.add(n); markOrigin(n);
+      callPath.replace(j.awaitExpression(j.callExpression(j.identifier(EACH[method]), [callPath.node.callee.object, ...callPath.node.arguments])));
+      if (!helpers.has(file)) helpers.set(file, new Set());
+      helpers.get(file).add(EACH[method]);
+      touched.add(file);
+      return true;
+    }
     if (cb && cb !== 'ok') { say(file, fnPath, `${why}: inside ${cb}`); return false; }
     // (() => { ... })(): the call itself is awaited.
     if (cb === null && fnPath.parent.node.type === 'CallExpression' && fnPath.parent.node.callee === n) {
       n.async = true;
-      flipped.add(n);
+      flipped.add(n); markOrigin(n);
       touched.add(file);
       return awaitCall(file, fnPath.parent, why) || true;
     }
@@ -264,6 +411,7 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
           if (ip.node === n.id || (pn.type === 'VariableDeclarator' && pn.id === ip.node)) return;
           if (pn.type === 'CallExpression' && pn.callee === ip.node) return;
           if (pn.type === 'MemberExpression' && pn.property === ip.node && !pn.computed) return;
+          if (routeArg(pn, ip.node)) return;
           if (['ExportSpecifier', 'ObjectProperty', 'Property'].includes(pn.type) && pn.key === ip.node && pn.value !== ip.node) return;
           if (pn.type === 'ExportSpecifier') return;
           const s = ip.scope && ip.scope.lookup(name);
@@ -273,7 +421,7 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
       }
     }
     n.async = true;
-    flipped.add(n);
+    flipped.add(n); markOrigin(n);
     fileOfNode.set(n, file);
     touched.add(file);
     return true;
@@ -289,18 +437,53 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
     return true;
   }
 
+  // 0. Seeds: a function of a module that isn't moved as a whole (server/db.js's audit, setting) made async, its own
+  // `q.` calls (a local q) moved, and followed like the rest.
+  for (const { file, name } of seeds) {
+    origin = new Set([file]);
+    const fn = exportedFn(file, name);
+    const root = ast(file);
+    const fp = fn && root.find(j.Function).filter(p => p.node === fn).paths()[0];
+    if (!fp) { problems.push({ file: path.relative(ROOT, file), line: 0, why: `seed ${name}: no exported function`, from: [file] }); continue; }
+    j(fp).find(j.CallExpression).filter(p => {
+      const c = p.node.callee;
+      return c.type === 'MemberExpression' && !c.computed && c.object.type === 'Identifier' && c.object.name === 'q' && ['get', 'all', 'run'].includes(c.property.name);
+    }).forEach(p => { p.node.callee.object = j.identifier('qa'); awaitCall(file, p, 'a database call'); });
+    makeAsync(file, fp, `seed ${name}`);
+  }
+
   // 1. The batch's own database calls.
   for (const file of batch) {
+    origin = new Set([file]);
     const root = ast(file);
     if (!root) { problems.push({ file: path.relative(ROOT, file), line: 0, why: 'could not parse' }); continue; }
-    const names = { q: null, tx: null };
+    const names = { q: null, tx: null, db: null };
     let dbImport = null;
     root.find(j.ImportDeclaration).forEach(p => {
       if (resolve(file, p.node.source.value) !== db) return;
       dbImport = p;
-      for (const s of p.node.specifiers) if (s.type === 'ImportSpecifier' && (s.imported.name === 'q' || s.imported.name === 'tx')) names[s.imported.name] = s.local.name;
+      for (const s of p.node.specifiers) if (s.type === 'ImportSpecifier' && (s.imported.name === 'q' || s.imported.name === 'tx' || s.imported.name === 'db')) names[s.imported.name] = s.local.name;
     });
     if (!dbImport) { problems.push({ file: path.relative(ROOT, file), line: 0, why: 'no static import of server/db.js' }); continue; }
+    // db.transaction(fn)() and db.transaction(fn).immediate(): the driver's own transaction, run where it is written.
+    if (names.db) {
+      root.find(j.CallExpression).filter(p => {
+        if (p.node.arguments.length) return false;
+        let c = p.node.callee;
+        if (c.type === 'MemberExpression' && !c.computed && c.property.name === 'immediate') c = c.object;
+        return c.type === 'CallExpression' && c.callee.type === 'MemberExpression' && !c.callee.computed && c.callee.object.type === 'Identifier'
+          && c.callee.object.name === names.db && c.callee.property.name === 'transaction';
+      }).forEach(p => {
+        let c = p.node.callee;
+        if (c.type === 'MemberExpression') c = c.object;
+        const arg = c.arguments[0];
+        if (!isFn(arg)) { say(file, p, 'db.transaction() of a function that is not written inline'); return; }
+        arg.async = true;
+        flipped.add(arg); markOrigin(arg);
+        p.replace(j.callExpression(j.identifier('txa'), [arg]));
+        awaitCall(file, p, 'a transaction');
+      });
+    }
     if (names.tx) {
       root.find(j.CallExpression, { callee: { type: 'Identifier', name: names.tx } }).forEach(p => {
         const b = bindingOf(p, names.tx);
@@ -309,7 +492,7 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
         if (!isFn(arg)) { say(file, p, 'tx() of a function that is not written inline'); return; }
         p.node.callee = j.identifier('txa');
         arg.async = true;
-        flipped.add(arg);
+        flipped.add(arg); markOrigin(arg);
         awaitCall(file, p, 'a transaction');
       });
     }
@@ -398,13 +581,14 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
         const last = c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? c.property.name : '';
         if (!last) return;
         const target = flippedTarget(file, p);
-        if (target) awaitCall(file, p, `a call of ${nameOfCallee(c)}()`);
+        if (target) { origin = originOf.get(target) || new Set(); awaitCall(file, p, `a call of ${nameOfCallee(c)}()`); }
       });
       if (batch.includes(file)) continue;
       root.find(j.Identifier).filter(ip => names.has(ip.node.name)).forEach(ip => {
         const pn = ip.parent.node;
         if (pn.type === 'CallExpression' && pn.callee === ip.node) return;
         if (['ImportSpecifier', 'ExportSpecifier', 'ImportDefaultSpecifier'].includes(pn.type)) return;
+        if (routeArg(pn, ip.node)) return;
         if (pn.type === 'MemberExpression' && pn.property === ip.node && !pn.computed) {
           const gp = ip.parent.parent.node;
           if (gp.type === 'CallExpression' && gp.callee === pn) return;
@@ -413,7 +597,7 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
           const imp = b && importOf(file, b);
           if (!imp || imp.name !== '*') return;
           const f = exportedFn(imp.file, ip.node.name);
-          if (f && flipped.has(f)) say(file, ip, `${ip.node.name} became async but is used as a value here`);
+          if (f && flipped.has(f)) { origin = originOf.get(f) || new Set(); say(file, ip, `${ip.node.name} became async but is used as a value here`); }
           return;
         }
         if ((pn.type === 'ObjectProperty' || pn.type === 'Property') && pn.key === ip.node && !pn.computed && pn.value !== ip.node) return;
@@ -423,11 +607,27 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
         const imp = b && importOf(file, b);
         if (!imp || imp.name === '*') return;
         const f = exportedFn(imp.file, imp.name);
+        if (f && flipped.has(f) && b.node !== ip.node) origin = originOf.get(f) || new Set();
         if (f && flipped.has(f) && b.node !== ip.node) say(file, ip, `${ip.node.name} became async but is used as a value here (${pn.type})`);
       });
     }
   }
 
+  for (const [f, names] of helpers) {
+    const root = ast(f);
+    let rel = path.relative(path.dirname(f), path.join(path.dirname(db), 'db/each.js')).split(path.sep).join('/');
+    if (!rel.startsWith('.')) rel = `./${rel}`;
+    const have = root.find(j.ImportDeclaration).filter(p => p.node.source.value === rel);
+    const add = [...names].filter(n => !have.size() || !have.get().node.specifiers.some(s => s.local && s.local.name === n));
+    if (!add.length) continue;
+    if (have.size()) for (const n of add) have.get().node.specifiers.push(j.importSpecifier(j.identifier(n), j.identifier(n)));
+    else {
+      const decl = j.importDeclaration(add.sort().map(n => j.importSpecifier(j.identifier(n), j.identifier(n))), j.literal(rel));
+      const imports = root.find(j.ImportDeclaration);
+      if (imports.size()) imports.at(imports.size() - 1).insertAfter(decl);
+      else root.get().node.program.body.unshift(decl);
+    }
+  }
   const changed = new Map();
   for (const f of touched) ast(f).find(j.CatchClause, { param: { name: NOCATCH } }).forEach(p => { p.node.param = null; });
   for (const f of touched) changed.set(f, ast(f).toSource({ quote: 'single', reuseWhitespace: true }));
@@ -438,21 +638,43 @@ export function run({ files, batch, read = f => fs.readFileSync(f, 'utf8'), db =
 async function main() {
   const args = process.argv.slice(2);
   const write = args.includes('--write');
-  const batch = args.filter(a => !a.startsWith('--')).map(a => path.resolve(a));
-  if (!batch.length) { console.error('usage: node scripts/db-async-codemod.js [--write] <files...>'); process.exit(2); }
+  const drop = args.includes('--drop-stopped');
+  let batch = args.filter(a => !a.startsWith('--')).map(a => path.resolve(a));
+  const seeds = args.filter(a => a.startsWith('--seed=')).flatMap(a => { const [f, names] = a.slice(7).split(':'); return names.split(',').map(name => ({ file: path.resolve(f), name })); });
+  if (!batch.length && !seeds.length) { console.error('usage: node scripts/db-async-codemod.js [--write] [--drop-stopped] <files...>'); process.exit(2); }
   for (const f of batch) if (!fs.existsSync(f)) { console.error(`no such file: ${f}`); process.exit(2); }
-  const { changed, problems, rmw, flipped } = run({ files: listFiles(), batch });
+  const files = listFiles();
+  let r = run({ files, batch, seeds });
+  // --drop-stopped: leave out every batch file a stop comes from, and run again, until a run has no stop.
+  const dropped = [];
+  while (drop && r.problems.length) {
+    const out = new Map();
+    for (const p of r.problems) for (const f of p.from) if (!out.has(f)) out.set(f, `${p.file}:${p.line} ${p.why}`);
+    if (!out.size) break;
+    for (const [f, why] of out) dropped.push({ f, why });
+    batch = batch.filter(f => !out.has(path.relative(ROOT, f)));
+    console.error(`left out ${out.size} file(s), ${batch.length} left`);
+    if (!batch.length && !seeds.length) break;
+    r = run({ files, batch, seeds });
+  }
+  const { changed, problems, rmw, flipped } = r;
+  if (dropped.length) {
+    console.log(`Left out (${dropped.length}), each with its first stop:`);
+    for (const d of dropped) console.log(`  ${d.f}  <-  ${d.why}`);
+  }
+  console.log(`Batch moved (${batch.length}):`);
+  for (const f of batch) console.log(`  ${path.relative(ROOT, f)}`);
   console.log(`Functions made async (${flipped.length}):`);
   for (const f of flipped) console.log(`  ${f}`);
   console.log(`Files changed (${changed.size}):`);
   for (const f of changed.keys()) console.log(`  ${path.relative(ROOT, f)}`);
   if (rmw.length) {
     console.log('Read-modify-write outside a transaction (for the PR 2e race audit):');
-    for (const r of rmw) console.log(`  ${r.file}:${r.line} ${r.fn}`);
+    for (const x of rmw) console.log(`  ${x.file}:${x.line} ${x.fn}`);
   }
   if (problems.length) {
     console.log(`Stopped: ${problems.length} place(s) need a hand (nothing written):`);
-    for (const p of problems) console.log(`  ${p.file}:${p.line} ${p.why}`);
+    for (const p of problems) console.log(`  ${p.file}:${p.line} ${p.why}${p.from.length ? `  (from ${p.from.join(', ')})` : ''}`);
     process.exit(1);
   }
   if (!write) { console.log('Dry run: --write to write.'); return; }

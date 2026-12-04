@@ -84,7 +84,7 @@ function gate() {
   lastGate = { held, release: i => held[i].res(), releaseAll: () => { for (const h of held) h.res(); }, off: () => { J.hooks.gate = null; for (const h of held) h.res(); } };
   return lastGate;
 }
-const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise(r => setTimeout(r, 5)); } };
+const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (!(await fn())) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise(r => setTimeout(r, 5)); } };
 
 const SHEET = { title: 'Fractions with bar graphs', grade: '4', items: [[3, 4], [5, 2], [6, 6]].map(([a, b]) => ({ kind: 'barGraph', question: `How many in all? (${a} + ${b})`, data: { categories: ['First', 'Second'], values: [a, b], ytitle: 'Count' }, answerType: 'number', answerKey: 'total' })) };
 const BOARD = { tool: 'base-ten-blocks', title: 'Showing 245', steps: ['Count the hundreds, tens and ones.'], items: [{ value: 245, box: 'none' }] };

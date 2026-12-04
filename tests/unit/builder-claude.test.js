@@ -577,7 +577,7 @@ test('CL-12 no model identifiers in code comments (code values like config defau
 // ---- Follow-ups: messages the builder sends while the AI works (runner.js), placed after the tool results.
 const fuUser = name => auth.createUser({ username: name, password: 'secret1' });
 const fuOf = gameId => loadChat(gameId).messages.filter(m => m.followUp);
-async function until(fn, ms = 4000) { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise(r => setTimeout(r, 5)); } }
+async function until(fn, ms = 4000) { const t0 = Date.now(); while (!(await fn())) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise(r => setTimeout(r, 5)); } }
 /** Run a build whose emit adds follow-up text the first time at(name, d) is true. -> { r, events, calls } */
 async function fuTurn(u, g, text, rounds, at, fu = 'make it a dragon') {
   script.push(...rounds);
