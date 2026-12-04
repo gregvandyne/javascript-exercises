@@ -4859,7 +4859,9 @@
         "boardReady": "Ho preparato una lavagna da controllare",
         "lessonReady": "Ho preparato un piano di lezione da controllare",
         "passageMade": "{n, plural, one {Scritto un testo di lettura di # parola} other {Scritto un testo di lettura di # parole}}",
-        "passageNo": "Non è stato possibile scrivere quel testo"
+        "passageNo": "Non è stato possibile scrivere quel testo",
+        "deckMade": "{n, plural, one {Creata # diapositiva} other {Create # diapositive}}",
+        "deckNo": "Impossibile creare quelle diapositive"
       },
       "stepsSum": "{n, plural, one {# passaggio} other {# passaggi}} · {s} s",
       "prog": {
@@ -5141,17 +5143,24 @@
           "board": "Apri la lavagna",
           "sheet": "Apri la scheda",
           "lesson": "Apri il piano di lezione",
-          "passage": "Apri in Fluidità di lettura"
+          "passage": "Apri in Fluidità di lettura",
+          "deck": "Apri le diapositive"
         },
         "no": {
           "board": "La lavagna non è stata creata. Non è stato salvato niente.",
           "sheet": "La scheda non è stata creata. Non è stato salvato niente.",
           "lesson": "Il piano di lezione non è stato fatto. Non è stato salvato niente.",
-          "passage": "Il testo non è stato fatto. Non è stato salvato niente."
+          "passage": "Il testo non è stato fatto. Non è stato salvato niente.",
+          "deck": "Le diapositive non sono state create. Non è stato salvato nulla."
         },
         "passageEdit": "Modifica",
         "passagePrivate": "Salvato nei tuoi testi di Fluidità di lettura. Solo tu puoi vederlo.",
-        "passageOff": "Hai chiesto {target} ({scale}). Il testo misura {level}, quindi è salvato a {level}."
+        "passageOff": "Hai chiesto {target} ({scale}). Il testo misura {level}, quindi è salvato a {level}.",
+        "deck": "{n, plural, one {Creato e verificato: # diapositiva} other {Creato e verificato: # diapositive}}",
+        "deckEdit": "Modifica",
+        "deckPptx": "Scarica come PowerPoint",
+        "deckMore": "+{n} altre",
+        "deckFailed": "Il download non è riuscito. Riprova."
       },
       "pts": {
         "empty": "{name} non ha ancora studenti, quindi non si possono dare punti.",
@@ -7192,6 +7201,10 @@
           "liveText": "Giocarla sullo schermo della classe con tutti.",
           "screen": "Mostra sul mio schermo",
           "screenText": "Si apre sul tuo schermo nel Hub e sente solo quanto è rumorosa l’aula. Non viene registrato nulla."
+        },
+        "deck": {
+          "show": "Mostra sul mio schermo",
+          "showText": "La presentazione si apre sul tuo schermo nell’Hub."
         }
       }
     },

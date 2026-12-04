@@ -5,7 +5,8 @@ built (docs/decisions.md "Deck themes and brands (4 Dec 2026)"), on the prototyp
 PowerPoint files: a prototype"). Section 5 uses its defaults for now: free for every teacher, the five presets, no
 school brand lock, no AI pictures. `makeDiagram` (2a) is built too (docs/decisions.md "Chat: makeDiagram (4 Dec 2026)").
 Teacher decks (1.3: the editor, the slideshow, Download as PowerPoint, My library, the Hub) are built (docs/decisions.md
-"Teacher decks (4 Dec 2026)"). Next: the chat drafting a deck (1.4, `makeDeck`).
+"Teacher decks (4 Dec 2026)"). The chat drafts decks (1.4, `makeDeck`, step 5): built (docs/decisions.md "Chat: makeDeck
+(4 Dec 2026)"). Next: Mermaid diagrams (2b) and the benchmark (1.5).
 
 ## 0. The goal
 

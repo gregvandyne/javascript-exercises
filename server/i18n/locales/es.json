@@ -4858,7 +4858,9 @@
         "boardReady": "Preparé un tablero para que lo revises",
         "lessonReady": "Preparé un plan de clase para que lo revises",
         "passageMade": "{n, plural, one {Escribí un texto de lectura de # palabra} other {Escribí un texto de lectura de # palabras}}",
-        "passageNo": "No se pudo escribir ese texto"
+        "passageNo": "No se pudo escribir ese texto",
+        "deckMade": "{n, plural, one {Hizo # diapositiva} other {Hizo # diapositivas}}",
+        "deckNo": "No se pudieron crear esas diapositivas"
       },
       "stepsSum": "{n, plural, one {# paso} other {# pasos}} · {s} s",
       "prog": {
@@ -5140,17 +5142,24 @@
           "board": "Abrir el tablero",
           "sheet": "Abrir la hoja de trabajo",
           "lesson": "Abrir el plan de clase",
-          "passage": "Abrir en Fluidez lectora"
+          "passage": "Abrir en Fluidez lectora",
+          "deck": "Abrir las diapositivas"
         },
         "no": {
           "board": "El tablero no se creó. No se guardó nada.",
           "sheet": "La hoja de trabajo no se creó. No se guardó nada.",
           "lesson": "No se hizo el plan de clase. No se guardó nada.",
-          "passage": "No se hizo el texto. No se guardó nada."
+          "passage": "No se hizo el texto. No se guardó nada.",
+          "deck": "Las diapositivas no se crearon. No se guardó nada."
         },
         "passageEdit": "Editar",
         "passagePrivate": "Guardado en tus textos de Fluidez lectora. Solo tú puedes verlo.",
-        "passageOff": "Pediste {target} ({scale}). El texto mide {level}, así que se guardó con {level}."
+        "passageOff": "Pediste {target} ({scale}). El texto mide {level}, así que se guardó con {level}.",
+        "deck": "{n, plural, one {Hecho y revisado: # diapositiva} other {Hecho y revisado: # diapositivas}}",
+        "deckEdit": "Editar",
+        "deckPptx": "Descargar como PowerPoint",
+        "deckMore": "+{n} más",
+        "deckFailed": "La descarga no funcionó. Inténtalo de nuevo."
       },
       "pts": {
         "empty": "{name} todavía no tiene estudiantes, así que no se pueden dar puntos.",
@@ -7191,6 +7200,10 @@
           "liveText": "Jugarla en la pantalla de la clase con todos.",
           "screen": "Mostrar en mi pantalla",
           "screenText": "Se abre en tu pantalla en el Hub y solo capta cuánto ruido hay en el aula. No se graba nada."
+        },
+        "deck": {
+          "show": "Mostrar en mi pantalla",
+          "showText": "La presentación se abre en tu pantalla en el Hub."
         }
       }
     },

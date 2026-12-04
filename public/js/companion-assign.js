@@ -119,9 +119,10 @@ export const seeHtml = c => `<a class="btn btn-sm oc-open oc-asgsee-btn" href="/
 // ---------------------------------------------------------------- Open in Hub (build cards)
 // A build card's Open in Hub (public/js/companion-tools.js, companion-build.js): what to do with it in a class's Hub,
 // by kind. A worksheet: Show on my screen, Hand out, Keep it for later (My desk). A board: Start with my class (the
-// board loaded into the room), Hand out, Full page. An activity: Hand out, and Host live where it can run live. The class
-// is the chat's (the page's) or, elsewhere, the teacher's first with a class menu. On that class's Hub page the Hub does
-// it in place ('oomba:hub'); anywhere else the Hub opens with ?use=<kind>:<id>:<how> (public/js/homeroom-use.js).
+// board loaded into the room), Hand out, Full page. An activity: Hand out, and Host live where it can run live. Slides:
+// Show on my screen (the slideshow, in a Hub window when the Hub has them). The class is the chat's (the page's) or,
+// elsewhere, the teacher's first with a class menu. On that class's Hub page the Hub does it in place ('oomba:hub');
+// anywhere else the Hub opens with ?use=<kind>:<id>:<how> (public/js/homeroom-use.js).
 const hubOpen = new Set();   // the cards whose Open in Hub is open (key: turn and job)
 const hubPick = new Map();   // key -> the class picked on its menu
 let hubList = null;          // the teacher's Hub classes ([{ id, name }]), once asked
@@ -130,7 +131,7 @@ let hubArea = false;         // they have the Teacher Area (Hub windows): Keep i
 const areaOn = () => hubArea || !!document.getElementById('hr-area-panel');
 const hubText = (kind, h) => L(kind === 'sheet' && h === 'keep' && areaOn() ? 'hub.sheet.keepAreaText' : `hub.${kind}.${h}Text`);
 const pageClassOf = () => { try { const p = JSON.parse(document.body.dataset.oc || 'null'); return p && p.classId ? { id: p.classId, name: p.name || '' } : null; } catch { return null; } };
-const HUB_CHOICES = { sheet: ['show', 'hand', 'keep'], board: ['start', 'hand', 'full'], game: ['hand', 'live'] };
+const HUB_CHOICES = { sheet: ['show', 'hand', 'keep'], board: ['start', 'hand', 'full'], game: ['hand', 'live'], deck: ['show'] };
 const HUB_ICON = { show: '📺', hand: '🎒', keep: '📌', start: '✦', full: '⤢', live: '📡', screen: '📺' };
 /** The button in a build card's grid ("Open in Hub", one line). */
 export const hubBtnHtml = key => `<button type="button" class="btn btn-sm ocb-hub${hubOpen.has(key) ? ' on' : ''}" data-hub="toggle" data-key="${esc(key)}" aria-expanded="${hubOpen.has(key)}">${ic('🏫', 16)} <span>${esc(L('hub.btn'))}</span></button>`;

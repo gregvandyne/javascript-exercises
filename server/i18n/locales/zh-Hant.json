@@ -4858,7 +4858,9 @@
         "boardReady": "已準備好一塊板讓你檢查",
         "lessonReady": "已準備好一份教案讓你檢查",
         "passageMade": "寫好一篇朗讀文章({n} 個字詞)",
-        "passageNo": "無法寫出這篇文章"
+        "passageNo": "無法寫出這篇文章",
+        "deckMade": "{n, plural, other {建立了 # 張投影片}}",
+        "deckNo": "無法建立這些投影片"
       },
       "stepsSum": "{n} 個步驟 · {s} 秒",
       "prog": {
@@ -5140,17 +5142,24 @@
           "board": "開啟這塊板",
           "sheet": "開啟學習單",
           "lesson": "開啟教案",
-          "passage": "在朗讀流暢度中開啟"
+          "passage": "在朗讀流暢度中開啟",
+          "deck": "開啟投影片"
         },
         "no": {
           "board": "這塊板沒有建立。什麼都沒有儲存。",
           "sheet": "學習單沒有建立。什麼都沒有儲存。",
           "lesson": "教案沒有做出來，什麼都沒有儲存。",
-          "passage": "文章沒有做出來，什麼都沒有儲存。"
+          "passage": "文章沒有做出來，什麼都沒有儲存。",
+          "deck": "投影片沒有建立，沒有儲存任何內容。"
         },
         "passageEdit": "編輯",
         "passagePrivate": "已存到你的朗讀流暢度文章。只有你看得到。",
-        "passageOff": "你要的是 {target}({scale})。依文章測得 {level}，所以以 {level} 儲存。"
+        "passageOff": "你要的是 {target}({scale})。依文章測得 {level}，所以以 {level} 儲存。",
+        "deck": "{n, plural, other {已建立並檢查：# 張投影片}}",
+        "deckEdit": "編輯",
+        "deckPptx": "下載為 PowerPoint",
+        "deckMore": "還有 {n} 張",
+        "deckFailed": "下載失敗，請再試一次。"
       },
       "pts": {
         "empty": "{name} 還沒有學生,所以無法給點數。",
@@ -7191,6 +7200,10 @@
           "liveText": "在班級螢幕上和大家一起玩。",
           "screen": "在我的螢幕上顯示",
           "screenText": "會在 Hub 中你的螢幕上開啟，只偵測教室有多吵，不會錄下任何聲音。"
+        },
+        "deck": {
+          "show": "在我的螢幕上顯示",
+          "showText": "投影片會在 Hub 中你的螢幕上開啟。"
         }
       }
     },

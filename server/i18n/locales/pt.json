@@ -4859,7 +4859,9 @@
         "boardReady": "Preparei um quadro para você conferir",
         "lessonReady": "Preparei um plano de aula para você conferir",
         "passageMade": "{n, plural, one {Escrevi um texto de leitura de # palavra} other {Escrevi um texto de leitura de # palavras}}",
-        "passageNo": "Não foi possível escrever esse texto"
+        "passageNo": "Não foi possível escrever esse texto",
+        "deckMade": "{n, plural, one {Fez # slide} other {Fez # slides}}",
+        "deckNo": "Não foi possível criar esses slides"
       },
       "stepsSum": "{n, plural, one {# etapa} other {# etapas}} · {s} s",
       "prog": {
@@ -5141,17 +5143,24 @@
           "board": "Abrir o quadro",
           "sheet": "Abrir a folha de atividades",
           "lesson": "Abrir o plano de aula",
-          "passage": "Abrir em Fluência de leitura"
+          "passage": "Abrir em Fluência de leitura",
+          "deck": "Abrir os slides"
         },
         "no": {
           "board": "O quadro não foi criado. Nada foi salvo.",
           "sheet": "A folha de atividades não foi criada. Nada foi salvo.",
           "lesson": "O plano de aula não foi feito. Nada foi salvo.",
-          "passage": "O texto não foi feito. Nada foi salvo."
+          "passage": "O texto não foi feito. Nada foi salvo.",
+          "deck": "Os slides não foram criados. Nada foi salvo."
         },
         "passageEdit": "Editar",
         "passagePrivate": "Salvo nos seus textos de Fluência de leitura. Só você pode vê-lo.",
-        "passageOff": "Você pediu {target} ({scale}). O texto mediu {level}, então foi salvo em {level}."
+        "passageOff": "Você pediu {target} ({scale}). O texto mediu {level}, então foi salvo em {level}.",
+        "deck": "{n, plural, one {Feito e verificado: # slide} other {Feito e verificado: # slides}}",
+        "deckEdit": "Editar",
+        "deckPptx": "Baixar como PowerPoint",
+        "deckMore": "+{n} mais",
+        "deckFailed": "Esse download não funcionou. Tente de novo."
       },
       "pts": {
         "empty": "{name} ainda não tem alunos, então não é possível dar pontos.",
@@ -7192,6 +7201,10 @@
           "liveText": "Jogar na tela da turma com todos.",
           "screen": "Mostrar na minha tela",
           "screenText": "Abre na sua tela no Hub e só capta o nível de barulho da sala. Nada é gravado."
+        },
+        "deck": {
+          "show": "Mostrar na minha tela",
+          "showText": "A apresentação abre na sua tela no Hub."
         }
       }
     },
