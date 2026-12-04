@@ -379,12 +379,12 @@ test('seeded choice order: the same for a player and try, never leaks the answer
   assert.ok(orders.size > 1);
 });
 
-test('account deletion removes course progress and the band', () => {
+test('account deletion removes course progress and the band', async () => {
   const kid = newKid();
   C.setBand(kid, course, '1b');
   C.markRead(kid, course, C.getStep(course, '1b-1.1'));
   assert.ok(q.get('SELECT 1 FROM course_progress WHERE user_id=?', kid.id));
-  assert.equal(deleteAccount(kid.id, null, { by: 'admin', parentMade: false }).ok, true);
+  assert.equal((await deleteAccount(kid.id, null, { by: 'admin', parentMade: false })).ok, true);
   assert.equal(q.get('SELECT 1 FROM course_progress WHERE user_id=?', kid.id), undefined);
   assert.equal(q.get('SELECT 1 FROM course_bands WHERE user_id=?', kid.id), undefined);
 });

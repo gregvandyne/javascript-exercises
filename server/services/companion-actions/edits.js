@@ -20,7 +20,7 @@
 //   neither keeps versions, so Undo puts the one before back, while it is still as Oomba left it.
 // - What an item cannot do is said plainly, with the closest real option (a crossword's words are the teacher's own:
 //   the chat does not add questions to it; it offers its editor).
-import { q, uid } from '../../db.js';
+import { uid, qa } from '../../db.js';
 import * as games from '../games.js';
 import * as GSETS from '../game-sets.js';
 import * as SA from '../set-assign.js';
@@ -50,7 +50,7 @@ const STEP_TITLE = P('The step\'s new title, only when the teacher asked.');
 // ---------------------------------------------------------------- finding the teacher's own thing
 /** "[student N]" in the teacher's words: the same words with each placeholder as one of that student's name parts
  *  (server only: these never go to the AI or into a result). */
-function variantsOf(ctx, ref) {
+async function variantsOf(ctx, ref) {
   const out = [];
   const m = [...String(ref || '').matchAll(/\[student (\d{1,3})\]/gi)];
   if (!m.length) return out;
@@ -59,8 +59,8 @@ function variantsOf(ctx, ref) {
     const ids = idsOfToken(ctx, `[student ${x[1]}]`) || [];
     const raw = [];
     for (const id of ids.slice(0, 4)) {
-      const u = q.get('SELECT username, display_name FROM users WHERE id=?', id) || {};
-      raw.push(u.username, u.display_name, ...q.all('SELECT roster_name FROM school_members WHERE user_id=?', id).map(r => r.roster_name));
+      const u = (await qa.get('SELECT username, display_name FROM users WHERE id=?', id)) || {};
+      raw.push(u.username, u.display_name, ...(await qa.all('SELECT roster_name FROM school_members WHERE user_id=?', id)).map(r => r.roster_name));
     }
     const pieces = [...new Set(namesFrom(raw.filter(Boolean)).map(n => n.name))].slice(0, 8);
     list = list.flatMap(s => pieces.map(p => s.replace(x[0], p))).slice(0, 16);
@@ -68,7 +68,7 @@ function variantsOf(ctx, ref) {
   return list;
 }
 /** Which of the teacher's things the words name. all: [{ id, title }]. -> [hits] (none: []) */
-function matches(ctx, all, ref) {
+async function matches(ctx, all, ref) {
   const r = String(ref || '').trim();
   if (!r) return [];
   const byId = all.filter(x => x.id === r);
@@ -77,7 +77,7 @@ function matches(ctx, all, ref) {
   const flat = s => fold(String(s || '').replace(/-/g, ' '));
   // (each title as written or as the AI saw it: titles go to the AI filtered, sameTitle and the rest in shared.js)
   const dash = s => String(s || '').replace(/-/g, ' ');
-  for (const w of [r, ...variantsOf(ctx, r)]) {
+  for (const w of [r, ...(await variantsOf(ctx, r))]) {
     let hit = all.filter(x => flat(x.title) === flat(w) || sameTitle(ctx, dash(x.title), dash(w)));
     if (!hit.length) hit = all.filter(x => flat(w).length >= 3 && (flat(x.title).includes(flat(w)) || titleHas(ctx, dash(x.title), dash(w), 3)));
     if (!hit.length) hit = all.filter(x => fitsWords(flat(x.title), flat(w)) || titleFits(ctx, dash(x.title), dash(w)));
@@ -115,8 +115,8 @@ const gameName = (x, lang) => (games.localizeGame(games.getGame(x.gameId), lang)
 const openHref = x => `/play/${x.slug}?chapter=${encodeURIComponent(x.setId || x.id)}`;
 const assignHref = x => `/teach/assign?id=${encodeURIComponent(x.gameId)}&opts=${encodeURIComponent(SA.setOptions(x.setId || x.id))}`;
 /** How many classes have this set assigned now (its link carries the set's code): they see the change when they open it. */
-const setClasses = (gameId, setId) => q.get(`SELECT COUNT(DISTINCT cl.class_id) n FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id
-  WHERE cl.removed_at IS NULL AND s.game_id=? AND s.options LIKE ?`, gameId, `%chapter=${setId}%`).n;
+const setClasses = async (gameId, setId) => (await qa.get(`SELECT COUNT(DISTINCT cl.class_id) n FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id
+  WHERE cl.removed_at IS NULL AND s.game_id=? AND s.options LIKE ?`, gameId, `%chapter=${setId}%`)).n;
 const TM_COUNTS = [4, 5, 6, 8, 10, 12];
 /** Time Master's editor (tools/time-master/src/app.js: "Problems in each part" 4, 5, 6, 8, 10, 12 or each part's own,
  *  and "A new set for each student"), the set checked by cleanTimeItems. -> { items, changes } | { why, can? } */
@@ -182,11 +182,11 @@ function newTitle(ctx, raw, old) {
 
 // ---------------------------------------------------------------- lesson plans (lessons.js)
 /** The lesson plans this teacher may edit: their own, and (a school they run) every teacher's of that school. */
-function plans(u) {
+async function plans(u) {
   const out = new Map(ownPlans(u).map(l => [l.id, l]));
   for (const s of S.schoolsOf(u.id)) {
     if (!S.canManageSchool(u, s.id)) continue;
-    for (const l of q.all("SELECT * FROM lessons WHERE school_id=? AND archived_at IS NULL AND (kind IS NULL OR kind IN ('lesson','course')) ORDER BY updated_at DESC LIMIT 400", s.id)) if (!out.has(l.id) && L.canEditLesson(u, l)) out.set(l.id, l);
+    for (const l of await qa.all("SELECT * FROM lessons WHERE school_id=? AND archived_at IS NULL AND (kind IS NULL OR kind IN ('lesson','course')) ORDER BY updated_at DESC LIMIT 400", s.id)) if (!out.has(l.id) && L.canEditLesson(u, l)) out.set(l.id, l);
   }
   return [...out.values()];
 }
@@ -218,12 +218,12 @@ export default [
     id: 'editActivity', area: AREA, risk: 'normal', undoable: true,
     label: 'Change one of the teacher\'s saved sets in an activity like Arithmetic Lab or Time Master (from any page): how many problems, Arithmetic Lab\'s mode, a new set for each student, or its name. Pass only what the teacher asked to change.',
     params: { activity: ACTIVITY, game: GAME, problems: PROBLEMS, level: LEVEL, perStudent: PER_STUDENT, newTitle: NEW_NAME },
-    plan(u, ctx, p) {
+    async plan(u, ctx, p) {
       let all = activities(u);
       const gw = fold(p.game || '');
       if (gw) { const of = all.filter(x => fold(x.game).includes(gw) || gw.includes(fold(x.game)) || fold(x.slug.replace(/-/g, ' ')).includes(gw)); if (of.length) all = of; }
       if (!all.length) return no('The teacher has no saved sets of their own (a set of another teacher is theirs only). Offer to make one, or to look for an activity.');
-      let hits = matches(ctx, all, p.activity);
+      let hits = await matches(ctx, all, p.activity);
       if (!hits.length && !String(p.activity || '').trim() && all.length === 1) hits = all;
       if (!hits.length) return no(`None of the teacher's saved activities has that name (only their own can be changed). Theirs: ${listOf(ctx, all)}.`);
       if (hits.length > 1) return pickCard(ctx, 'editActivity', 'activity', p, hits, x => gameName(x, ctx.lang));
@@ -241,7 +241,7 @@ export default [
       let title = null;
       if (p.newTitle) { const n = newTitle(ctx, p.newTitle, x.named); if (n.error) return n; title = n.title; changes = [...changes, { k: 'title', from: x.title, to: title }]; }
       if (!changes.length) return no('Say what to change: how many problems, the mode, a new set for each student, or the name.');
-      const data = { slug: x.slug, gameId: x.gameId, setId: x.id, title: x.title, from: x.items, items, newTitle: title, changes, kept, more, classes: setClasses(x.gameId, x.id) };
+      const data = { slug: x.slug, gameId: x.gameId, setId: x.id, title: x.title, from: x.items, items, newTitle: title, changes, kept, more, classes: await setClasses(x.gameId, x.id) };
       return { data, ai: `Change the teacher's saved ${x.game} activity "${titleOf(ctx, x.title, 60)}": ${changes.map(aiLine(ctx)).join('; ')}.${data.classes ? ` It is assigned to ${data.classes} class${data.classes === 1 ? '' : 'es'}: they get the change when they open it.` : ''}` };
     },
     view(u, d, t) {
@@ -280,10 +280,10 @@ export default [
     id: 'editLessonPlan', area: AREA, risk: 'normal', undoable: true,
     label: 'Change one of the teacher\'s lesson plans (from any page): its title, grade or subject, or one step\'s minutes or title. Pass only what the teacher asked to change.',
     params: { lesson: LESSON, newTitle: NEW_NAME, grade: GRADE, subject: SUBJECT, step: STEP, minutes: MINUTES, stepTitle: STEP_TITLE },
-    plan(u, ctx, p) {
-      const all = plans(u);
+    async plan(u, ctx, p) {
+      const all = await plans(u);
       if (!all.length) return no('The teacher has no lesson plans they may change.');
-      let hits = matches(ctx, all, p.lesson);
+      let hits = await matches(ctx, all, p.lesson);
       if (!hits.length && !termsOf(p.lesson || '').length) { const made = madeIn(ctx); hits = made.map(id => all.find(l => l.id === id)).filter(Boolean).slice(0, 1); }
       if (!hits.length) return no(`None of the lesson plans the teacher may change has that name. Theirs: ${listOf(ctx, all)}.`);
       if (hits.length > 1) return pickCard(ctx, 'editLessonPlan', 'lesson', p, hits, x => (x.grade ? tFor(ctx.lang)('js.companion.act.edits.gradeShort', { g: x.grade }) : ''));

@@ -156,7 +156,7 @@ test('/teachers/cs-quest (public, indexed): the promise, the Byte Crew try-it bu
 });
 
 test('/teach/lessons/:id: the editor banner "From CS Quest x.y (vN) · Open the plan page" on a materialised copy', async () => {
-  const r = T.materialise(ana, oak.id, KEY);
+  const r = await T.materialise(ana, oak.id, KEY);
   const p = await as(ana)(`/teach/lessons/${r.lesson.id}`);
   assert.equal(p.status, 200);
   assert.ok(p.text.includes(`From CS Quest ${T.getTemplate(KEY).n} (v`), 'the banner'); assert.ok(p.text.includes(`/teach/cs-quest/${KEY}`) && p.text.includes('Open the plan page'));

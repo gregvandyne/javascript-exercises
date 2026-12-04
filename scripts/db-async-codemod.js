@@ -45,6 +45,8 @@ const PROTOCOLS = [
   // My library's kinds (SPECS) and the teachers' tool pages (TOOL_PAGES): tables of functions their own file calls.
   { defs: ['server/services/my-library.js'], methods: ['rows', 'item', 'can'], callers: ['server/services/my-library.js'] },
   { defs: ['server/routes/teachers.js'], methods: ['can'], callers: ['server/routes/teachers.js'] },
+  // routes/lessons.js classLessonsPanel's { pane, phone }, called by the game shelf (its own line is marked).
+  { defs: ['server/routes/lessons.js'], methods: ['pane', 'phone'], callers: ['server/routes/game-shelf.js'] },
 ];
 // Hook registries: `register(fn)` keeps fn in a list that its file calls in a `for (const h of list) h(...)` loop. A
 // callback given to one may become async: the loop's call is then awaited, and followed up from there.
@@ -55,9 +57,14 @@ const HOOKS = [
   ['server/auth.js', 'onSignIn', 'signInListeners'], ['server/auth.js', 'onFirstSignIn', 'firstSignInListeners'],
   ['server/services/billing.js', 'registerSyncHook', 'syncHooks'],
   ['server/services/school-requests.js', 'onRequestDone', 'doneHooks'],
+  // one function, not a list: `let deskHook = null; onDesk(fn) { deskHook = fn }`, called as deskHook(...)
+  ['server/services/homeroom-share.js', 'onDesk', 'deskHook'],
 ].map(([file, register, list]) => ({ file, register, list }));
 // Functions that already await (or keep the promise of) the callback they are given.
-const AWAITS_CALLBACK = [['server/services/jobs.js', 'register']];
+const AWAITS_CALLBACK = [['server/services/jobs.js', 'register'], ['server/routes/auth.js', 'setMePlanPanels'], ['server/routes/admin.js', 'gameAct']];
+// Wrappers that return what the function they wrap returns (a promise passes through): `const x = wrap(..., fn)` is
+// followed as fn.
+const TRANSPARENT = [['server/services/nudges.js', 'safe']];
 const ARRAY_UNSAFE = new Set(['filter', 'some', 'every', 'find', 'findIndex', 'findLast', 'findLastIndex', 'sort', 'toSorted', 'reduce', 'reduceRight', 'forEach', 'flatMap']);
 const ROUTER = new Set(['get', 'post', 'put', 'patch', 'delete', 'use', 'all', 'head', 'options']);
 const TEST_FNS = new Set(['test', 'it', 'describe', 'before', 'after', 'beforeEach', 'afterEach', 'suite']);
@@ -83,6 +90,9 @@ export function listFiles(root = ROOT) {
 /** Is node an argument of an Express route or app.use call (Express 5 awaits a handler or middleware)? */
 const routeArg = (call, node) => call && call.type === 'CallExpression' && call.arguments.includes(node) && call.callee.type === 'MemberExpression'
   && !call.callee.computed && ROUTER.has(call.callee.property.name) && /^(router|app|r|api)$/i.test(call.callee.object.name || '');
+/** fn of `wrap(..., fn)` when wrap is a TRANSPARENT wrapper of file rel, else null. */
+const unwrap = (rel, init) => (init && init.type === 'CallExpression' && init.callee.type === 'Identifier' && TRANSPARENT.some(([f, n]) => f === rel && n === init.callee.name)
+  && init.arguments.length && ['FunctionExpression', 'ArrowFunctionExpression'].includes(init.arguments[init.arguments.length - 1].type) ? init.arguments[init.arguments.length - 1] : null);
 const isFn = n => n && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression', 'ObjectMethod', 'ClassMethod', 'ClassPrivateMethod'].includes(n.type);
 const lineOf = p => (p.node.loc ? p.node.loc.start.line : 0);
 const nameOfCallee = c => (c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? `${nameOfCallee(c.object)}.${c.property.name}` : '');
@@ -121,7 +131,10 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
   let origin = new Set();
   const originOf = new Map(); // function node -> Set of batch files
   const markOrigin = n => { const o = originOf.get(n) || new Set(); for (const x of origin) o.add(x); originOf.set(n, o); };
-  const say = (file, p, why) => problems.push({ file: path.relative(ROOT, file), line: p ? lineOf(p) : 0, why, from: [...origin].map(f => path.relative(ROOT, f)) });
+  // A line marked `// db-async: awaited` stores functions in a table whose caller awaits what it calls (fixed by hand):
+  // a function that became async may be used as a value there.
+  const marked = (file, p) => { const l = p && p.node.loc ? p.node.loc.start.line : 0; return l > 0 && /db-async: awaited/.test(textOf(file).split('\n')[l - 1] || ''); };
+  const say = (file, p, why) => /used as a value/.test(why) && marked(file, p) ? null : problems.push({ file: path.relative(ROOT, file), line: p ? lineOf(p) : 0, why, from: [...origin].map(f => path.relative(ROOT, f)) });
   const resolve = (from, spec) => (spec.startsWith('.') ? path.resolve(path.dirname(from), spec) : null);
 
   /** The module a binding was imported from, and the name there: { file, name } (name '*' for a namespace). */
@@ -160,11 +173,12 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
   }
 
   /** The function node a binding names, in its own file: a declaration or `const f = function/arrow`. */
-  function fnOfBinding(idPath) {
+  function fnOfBinding(idPath, file = curFile) {
     const parent = idPath.parent && idPath.parent.node;
     if (!parent) return null;
     if ((parent.type === 'FunctionDeclaration') && parent.id === idPath.node) return parent;
     if (parent.type === 'VariableDeclarator' && parent.id === idPath.node && isFn(parent.init)) return parent.init;
+    if (parent.type === 'VariableDeclarator' && parent.id === idPath.node && file) return unwrap(path.relative(ROOT, file), parent.init);
     return null;
   }
 
@@ -184,7 +198,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
         const exported = n.type === 'ExportNamedDeclaration';
         if (exported && n.declaration) n = n.declaration;
         if (n.type === 'FunctionDeclaration' && n.id) local[n.id.name] = n;
-        if (n.type === 'VariableDeclaration') for (const d of n.declarations) if (d.id.type === 'Identifier' && isFn(d.init)) local[d.id.name] = d.init;
+        if (n.type === 'VariableDeclaration') for (const d of n.declarations) if (d.id.type === 'Identifier' && (isFn(d.init) || unwrap(path.relative(ROOT, file), d.init))) local[d.id.name] = isFn(d.init) ? d.init : unwrap(path.relative(ROOT, file), d.init);
       });
       top.each(p => {
         const n = p.node;
@@ -192,7 +206,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
         if (n.type === 'ExportNamedDeclaration' && n.declaration) {
           const d = n.declaration;
           if (d.type === 'FunctionDeclaration' && d.id && d.id.name === name) found = d;
-          if (d.type === 'VariableDeclaration') for (const v of d.declarations) if (v.id.type === 'Identifier' && v.id.name === name && isFn(v.init)) found = v.init;
+          if (d.type === 'VariableDeclaration') for (const v of d.declarations) if (v.id.type === 'Identifier' && v.id.name === name && (isFn(v.init) || unwrap(path.relative(ROOT, file), v.init))) found = isFn(v.init) ? v.init : unwrap(path.relative(ROOT, file), v.init);
         } else if (n.type === 'ExportNamedDeclaration' && n.specifiers) {
           for (const s of n.specifiers) {
             const exp = s.exported.name || s.exported.value;
@@ -229,7 +243,10 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
         const h = HOOKS.findIndex(x => x.file === rel && x.list === loop.right.name);
         if (h >= 0) { const pn = protoNodes.get(`hook\0${h}`); return pn || null; }
       }
-      const own = fnOfBinding(b);
+      // a one-function hook called by its variable (HOOKS)
+      const hk = HOOKS.findIndex(x => x.file === path.relative(ROOT, file) && x.list === c.name);
+      if (hk >= 0 && b.parent && b.parent.node.type === 'VariableDeclarator') { const pn = protoNodes.get(`hook\0${hk}`); if (pn) return pn; }
+      const own = fnOfBinding(b, file);
       if (own) return flipped.has(own) ? own : null;
       // apply() where apply is a parameter or a destructured field: a registry method called bare
       if (!importOf(file, b)) {
@@ -269,6 +286,23 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
     return null;
   }
 
+  /** A function passed by name to a hook registry (its loop is then awaited) or to a function that awaits it. */
+  function passedToRegistry(file, ip) {
+    const call = ip.parent.node;
+    if (call.type !== 'CallExpression' || !call.arguments.includes(ip.node)) return false;
+    curFile = file;
+    const reg = registrarOf(ip.parent);
+    if (!reg) return false;
+    if (AWAITS_CALLBACK.some(([f, n]) => f === reg.file && n === reg.name)) return true;
+    const h = HOOKS.findIndex(x => x.file === reg.file && x.register === reg.name);
+    if (h < 0) return false;
+    const key = `hook\0${h}`;
+    if (!protoNodes.has(key)) protoNodes.set(key, {});
+    flipped.add(protoNodes.get(key)); markOrigin(protoNodes.get(key));
+    fresh.add(HOOKS[h].list);
+    return true;
+  }
+
   /** 'index\0name' when fnPath is a registry method (PROTOCOLS) of its file, else null. */
   function protocolOf(file, fnPath) {
     const rel = path.relative(ROOT, file);
@@ -306,6 +340,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
     if (TEST_FNS.has(name) || TEST_FNS.has(last) && /^(t|test|it|describe|ctx)\b/.test(name)) return 'ok';
     if (TIMERS.has(name) || PROMISE_CB.has(last) || name === 'txa' || last === 'txa') return 'ok';
     const reg = registrarOf(fnPath.parent);
+    if (reg && TRANSPARENT.some(([f, n]) => f === reg.file && n === reg.name)) return 'wrap';
     if (reg && AWAITS_CALLBACK.some(([f, n]) => f === reg.file && n === reg.name)) return 'ok';
     const hook = reg && HOOKS.findIndex(h => h.file === reg.file && h.register === reg.name);
     if (reg && hook >= 0) return `hook:${hook}`;
@@ -351,6 +386,15 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
       touched.add(file);
       return true;
     }
+    if (cb === 'wrap') {
+      // const x = safe('name', fn): fn is x; x's callers are followed
+      n.async = true;
+      flipped.add(n); markOrigin(n);
+      const decl = fnPath.parent.parent && fnPath.parent.parent.node;
+      if (decl && decl.type === 'VariableDeclarator' && decl.id.type === 'Identifier') { fresh.add(decl.id.name); flippedNames.push(`${path.relative(ROOT, file)}: ${decl.id.name}`); }
+      touched.add(file);
+      return true;
+    }
     if (cb && cb.startsWith('hook:')) {
       const h = +cb.slice(5);
       n.async = true;
@@ -387,6 +431,11 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
       touched.add(file);
       return true;
     }
+    // A sync transaction of a file outside the batch: that file has to move too (its other calls in the transaction with it).
+    if ((cb === 'a sync tx() callback' || cb === 'a callback of db.transaction()') && !batch.includes(file)) {
+      problems.push({ file: path.relative(ROOT, file), line: lineOf(fnPath), why: `${why}: inside a sync transaction of a file outside the batch`, from: [...origin].map(f => path.relative(ROOT, f)), pull: file });
+      return false;
+    }
     if (cb && cb !== 'ok') { say(file, fnPath, `${why}: inside ${cb}`); return false; }
     // (() => { ... })(): the call itself is awaited.
     if (cb === null && fnPath.parent.node.type === 'CallExpression' && fnPath.parent.node.callee === n) {
@@ -403,6 +452,14 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
       if (n.type === 'FunctionDeclaration' && n.id || parent.type === 'VariableDeclarator') {
         flippedNames.push(`${path.relative(ROOT, file)}: ${n.id ? n.id.name : parent.id.name}`);
         fresh.add(n.id ? n.id.name : parent.id.name);
+        // a named function a registry calls by name (PROTOCOLS): its callers there are followed too
+        const nm = n.id ? n.id.name : parent.id.name, rel = path.relative(ROOT, file);
+        for (const [i, pr] of PROTOCOLS.entries()) {
+          if (!pr.defs.some(d => rel.startsWith(d)) || !pr.methods.includes(nm)) continue;
+          const key = `${i}\0${nm}`;
+          if (!protoNodes.has(key)) protoNodes.set(key, {});
+          flipped.add(protoNodes.get(key)); markOrigin(protoNodes.get(key));
+        }
         // Any use of it that isn't a call (passed, stored, exported as a value elsewhere) can't be followed.
         const name = n.id ? n.id.name : parent.id.name;
         const declScope = (n.type === 'FunctionDeclaration' ? fnPath.parent : fnPath.parent.parent.parent).scope || fnPath.scope;
@@ -412,6 +469,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
           if (pn.type === 'CallExpression' && pn.callee === ip.node) return;
           if (pn.type === 'MemberExpression' && pn.property === ip.node && !pn.computed) return;
           if (routeArg(pn, ip.node)) return;
+          if (passedToRegistry(file, ip)) return;
           if (['ExportSpecifier', 'ObjectProperty', 'Property'].includes(pn.type) && pn.key === ip.node && pn.value !== ip.node) return;
           if (pn.type === 'ExportSpecifier') return;
           const s = ip.scope && ip.scope.lookup(name);
@@ -431,6 +489,24 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
   function awaitCall(file, callPath, why) {
     if (callPath.parent.node.type === 'AwaitExpression') return false;
     const fn = enclosing(callPath);
+    // A default parameter can't await: `(a, b = f(a))` becomes `(a, b) { if (b === undefined) b = await f(a); ...`.
+    if (fn) {
+      let x = callPath, param = null;
+      while (x && x.parent && x.parent !== fn) x = x.parent;
+      if (x && fn.node.params.includes(x.node)) param = x.node;
+      if (param) {
+        if (param.type !== 'AssignmentPattern' || param.left.type !== 'Identifier' || fn.node.body.type !== 'BlockStatement') { say(file, callPath, `${why}: in a default parameter`); return false; }
+        if (!makeAsync(file, fn, why)) return false;
+        const name = param.left.name;
+        const init = j.ifStatement(j.binaryExpression('===', j.identifier(name), j.identifier('undefined')),
+          j.expressionStatement(j.assignmentExpression('=', j.identifier(name), j.awaitExpression(param.right.type === 'CallExpression' && param.right === callPath.node ? callPath.node : param.right))));
+        fn.node.params[fn.node.params.indexOf(param)] = j.identifier(name);
+        fn.node.body.body.unshift(init);
+        if (param.right !== callPath.node) { say(file, callPath, `${why}: in a default parameter (moved to the body; await it there by hand)`); return false; }
+        touched.add(file);
+        return true;
+      }
+    }
     if (fn && !makeAsync(file, fn, why)) return false;
     callPath.replace(j.awaitExpression(callPath.node));
     touched.add(file);
@@ -464,7 +540,22 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
       dbImport = p;
       for (const s of p.node.specifiers) if (s.type === 'ImportSpecifier' && (s.imported.name === 'q' || s.imported.name === 'tx' || s.imported.name === 'db')) names[s.imported.name] = s.local.name;
     });
-    if (!dbImport) { problems.push({ file: path.relative(ROOT, file), line: 0, why: 'no static import of server/db.js' }); continue; }
+    // or, in the tests: const { q, tx } = await import('../../server/db.js')
+    let dbPattern = null;
+    if (!dbImport) root.find(j.VariableDeclarator).forEach(p => {
+      let init = p.node.init;
+      if (init && init.type === 'AwaitExpression') init = init.argument;
+      const arg = init && (init.type === 'ImportExpression' ? init.source : init.type === 'CallExpression' && init.callee.type === 'Import' ? init.arguments[0] : null);
+      if (!arg || typeof arg.value !== 'string' || resolve(file, arg.value) !== db || p.node.id.type !== 'ObjectPattern') return;
+      dbPattern = p.node.id;
+      for (const pr of dbPattern.properties) {
+        const k = pr.key && (pr.key.name || pr.key.value);
+        if (['q', 'tx', 'db'].includes(k) && pr.value && pr.value.type === 'Identifier') names[k] = pr.value.name;
+      }
+    });
+    if (!dbImport && !dbPattern) { problems.push({ file: path.relative(ROOT, file), line: 0, why: 'no import of server/db.js', from: [path.relative(ROOT, file)] }); continue; }
+    /** Is this binding (an Identifier path) the db.js import's? */
+    const fromDb = b => b && b.parent && (b.parent.node.type === 'ImportSpecifier' || (dbPattern && dbPattern.properties.includes(b.parent.node)));
     // db.transaction(fn)() and db.transaction(fn).immediate(): the driver's own transaction, run where it is written.
     if (names.db) {
       root.find(j.CallExpression).filter(p => {
@@ -487,7 +578,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
     if (names.tx) {
       root.find(j.CallExpression, { callee: { type: 'Identifier', name: names.tx } }).forEach(p => {
         const b = bindingOf(p, names.tx);
-        if (!b || b.parent.node.type !== 'ImportSpecifier') return;
+        if (!fromDb(b)) return;
         const arg = p.node.arguments[0];
         if (!isFn(arg)) { say(file, p, 'tx() of a function that is not written inline'); return; }
         p.node.callee = j.identifier('txa');
@@ -502,17 +593,29 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
         return c.type === 'MemberExpression' && !c.computed && c.object.type === 'Identifier' && c.object.name === names.q && ['get', 'all', 'run'].includes(c.property.name);
       }).forEach(p => {
         const b = bindingOf(p, names.q);
-        if (!b || b.parent.node.type !== 'ImportSpecifier') return;
+        if (!fromDb(b)) return;
         p.node.callee.object = j.identifier('qa');
         awaitCall(file, p, 'a database call');
       });
     }
     // The import: add qa/txa, drop q/tx when nothing uses them any more.
-    const spec = dbImport.node.specifiers;
-    const has = n => spec.some(s => s.type === 'ImportSpecifier' && (s.local || s.imported).name === n);
-    const used = n => root.find(j.Identifier, { name: n }).filter(p => !['ImportSpecifier'].includes(p.parent.node.type)).size() > 0;
-    for (const n of ['qa', 'txa']) if (!has(n) && used(n)) spec.push(j.importSpecifier(j.identifier(n), j.identifier(n)));
-    for (const [orig, local] of Object.entries(names)) if (local && !used(local)) dbImport.node.specifiers = dbImport.node.specifiers.filter(s => !(s.type === 'ImportSpecifier' && s.imported.name === orig));
+    const spec = dbImport ? dbImport.node.specifiers : dbPattern.properties;
+    const has = n => (dbImport ? spec.some(s => s.type === 'ImportSpecifier' && (s.local || s.imported).name === n) : spec.some(pr => pr.key && pr.key.name === n));
+    const used = n => root.find(j.Identifier, { name: n }).filter(p => {
+      const pn = p.parent.node;
+      if (pn.type === 'ImportSpecifier') return false;
+      if (dbPattern && dbPattern.properties.includes(pn)) return false; // the import's own pattern
+      if (pn.type === 'MemberExpression' && pn.property === p.node && !pn.computed) return false; // x.q
+      if (['ObjectProperty', 'Property'].includes(pn.type) && pn.key === p.node && !pn.computed && !pn.shorthand) return false; // { q: 1 }
+      return true;
+    }).size() > 0;
+    const shorthand = n => { const pr = j.objectProperty(j.identifier(n), j.identifier(n)); pr.shorthand = true; return pr; };
+    for (const n of ['qa', 'txa']) if (!has(n) && used(n)) spec.push(dbImport ? j.importSpecifier(j.identifier(n), j.identifier(n)) : shorthand(n));
+    for (const [orig, local] of Object.entries(names)) {
+      if (!local || used(local)) continue;
+      if (dbImport) dbImport.node.specifiers = dbImport.node.specifiers.filter(s => !(s.type === 'ImportSpecifier' && s.imported.name === orig));
+      else dbPattern.properties = dbPattern.properties.filter(pr => !(pr.key && pr.key.name === orig));
+    }
     touched.add(file);
 
     // The read-modify-write list for 2e: a function (not a transaction's own) that reads, then writes, outside one
@@ -589,6 +692,7 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
         if (pn.type === 'CallExpression' && pn.callee === ip.node) return;
         if (['ImportSpecifier', 'ExportSpecifier', 'ImportDefaultSpecifier'].includes(pn.type)) return;
         if (routeArg(pn, ip.node)) return;
+        if (passedToRegistry(file, ip)) return;
         if (pn.type === 'MemberExpression' && pn.property === ip.node && !pn.computed) {
           const gp = ip.parent.parent.node;
           if (gp.type === 'CallExpression' && gp.callee === pn) return;
@@ -628,11 +732,23 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
       else root.get().node.program.body.unshift(decl);
     }
   }
+  // server/index.js loads its modules as an object of dynamic imports (`mods = { a: await import(...) }`), which the
+  // run doesn't follow: a call there of a function made async here is listed to fix by hand.
+  const unfollowed = [];
+  const INDEX = path.join(path.dirname(db), 'index.js');
+  const madeAsync = new Set(flippedNames.map(x => x.split(': ')[1]));
+  if (files.includes(INDEX) && ast(INDEX)) {
+    ast(INDEX).find(j.CallExpression).forEach(p => {
+      const c = p.node.callee;
+      const name = c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? c.property.name : '';
+      if (madeAsync.has(name) && p.parent.node.type !== 'AwaitExpression') unfollowed.push({ file: 'server/index.js', line: lineOf(p), fn: name });
+    });
+  }
   const changed = new Map();
   for (const f of touched) ast(f).find(j.CatchClause, { param: { name: NOCATCH } }).forEach(p => { p.node.param = null; });
   for (const f of touched) changed.set(f, ast(f).toSource({ quote: 'single', reuseWhitespace: true }));
   const uniq = (arr, key) => [...new Map(arr.map(x => [key(x), x])).values()];
-  return { changed, problems: uniq(problems, x => `${x.file}:${x.line}:${x.why}`), rmw, flipped: flippedNames };
+  return { changed, problems: uniq(problems, x => `${x.file}:${x.line}:${x.why}`), rmw, flipped: flippedNames, unfollowed };
 }
 
 async function main() {
@@ -647,9 +763,17 @@ async function main() {
   let r = run({ files, batch, seeds });
   // --drop-stopped: leave out every batch file a stop comes from, and run again, until a run has no stop.
   const dropped = [];
+  // A stop inside a sync transaction of a file outside the batch: that file joins the batch (with --drop-stopped).
+  for (let i = 0; drop && i < 20; i++) {
+    const pull = [...new Set(r.problems.filter(p => p.pull).map(p => p.pull))].filter(f => !batch.includes(f) && f !== DB);
+    if (!pull.length) break;
+    batch = [...batch, ...pull];
+    console.error(`pulled in ${pull.length} file(s) with a sync transaction: ${pull.map(f => path.relative(ROOT, f)).join(', ')}`);
+    r = run({ files, batch, seeds });
+  }
   while (drop && r.problems.length) {
     const out = new Map();
-    for (const p of r.problems) for (const f of p.from) if (!out.has(f)) out.set(f, `${p.file}:${p.line} ${p.why}`);
+    for (const p of r.problems) for (const f of (p.from && p.from.length ? p.from : [p.file])) if (!out.has(f)) out.set(f, `${p.file}:${p.line} ${p.why}`);
     if (!out.size) break;
     for (const [f, why] of out) dropped.push({ f, why });
     batch = batch.filter(f => !out.has(path.relative(ROOT, f)));
@@ -657,7 +781,11 @@ async function main() {
     if (!batch.length && !seeds.length) break;
     r = run({ files, batch, seeds });
   }
-  const { changed, problems, rmw, flipped } = r;
+  const { changed, problems, rmw, flipped, unfollowed } = r;
+  if (unfollowed.length) {
+    console.log('Calls in server/index.js of a function made async here (not followed: await them by hand):');
+    for (const x of unfollowed) console.log(`  ${x.file}:${x.line} ${x.fn}()`);
+  }
   if (dropped.length) {
     console.log(`Left out (${dropped.length}), each with its first stop:`);
     for (const d of dropped) console.log(`  ${d.f}  <-  ${d.why}`);
@@ -674,7 +802,7 @@ async function main() {
   }
   if (problems.length) {
     console.log(`Stopped: ${problems.length} place(s) need a hand (nothing written):`);
-    for (const p of problems) console.log(`  ${p.file}:${p.line} ${p.why}${p.from.length ? `  (from ${p.from.join(', ')})` : ''}`);
+    for (const p of problems) console.log(`  ${p.file}:${p.line} ${p.why}${(p.from || []).length ? `  (from ${p.from.join(', ')})` : ''}`);
     process.exit(1);
   }
   if (!write) { console.log('Dry run: --write to write.'); return; }

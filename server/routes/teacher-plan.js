@@ -24,7 +24,7 @@ import { Router } from 'express';
 import { html, raw } from '../views/html.js';
 import { page, signedOut } from '../views/layout.js';
 import * as auth from '../auth.js';
-import { audit, q } from '../db.js';
+import { audit } from '../db.js';
 import { config } from '../config.js';
 import { tHtml } from '../i18n/index.js';
 import * as F from '../services/family.js';
@@ -229,7 +229,7 @@ router.get('/trial/thanks', async (req, res) => {
   if (state === 'not_yours') {
     // A school's seat trial started from /trial?seats=N.
     for (const s of adminSchools(u)) {
-      if (await C.checkoutReturnFor('school', s.id, id) === 'active') return res.redirect(302, `/school/${encodeURIComponent(s.slug)}?tab=billing&checkout=${encodeURIComponent(id)}`);
+      if ((await C.checkoutReturnFor('school', s.id, id)) === 'active') return res.redirect(302, `/school/${encodeURIComponent(s.slug)}?tab=billing&checkout=${encodeURIComponent(id)}`);
     }
   }
   const body = html`<div class="trial"><section class="panel" aria-labelledby="th-h"><h1 id="th-h">🍎 ${el(t, 'span', 'plans.trial.title')}</h1>
@@ -338,4 +338,4 @@ export function teacherPlanCard(req) {
 
 // The Me page's account section (routes/auth.js): this card, and "Ask my admin" at a school a teacher works at but
 // doesn't run.
-setMePlanPanels(req => html`${teacherPlanCard(req)}${SC.schoolsOf(req.user.id).filter(x => x.role !== 'student').map(x => askPanel(req, x))}`, PA.openAsks);
+setMePlanPanels(req => html`${teacherPlanCard(req)}${SC.schoolsOf(req.user.id).filter(x => x.role !== 'student').map(x => askPanel(req, x))}`, PA.openAsks); // db-async: awaited (routes/auth.js)

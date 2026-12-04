@@ -230,7 +230,7 @@ test('the dashboard: a proposal changes nothing until Apply; it changes the exis
     assert.deepEqual(CO.pageOf(paid, { type: 'dashboard', classId: otherCls.id, layoutId: otherLayout.id }), { type: 'other' });
     assert.deepEqual(CO.pageOf(paid, { type: 'dashboard', classId: cls.id, layoutId: otherLayout.id }), { type: 'dashboard', classId: cls.id });
     assert.equal(CO.applyProposal(paid, { classId: otherCls.id, layoutId: otherLayout.id, ops: [{ op: 'add', type: 'jobs', settings: {} }], lines: [] }).code, 'notFound');
-    const r2 = CO.runTool('proposeDashboardChange', { changes: [{ op: 'add', type: 'jobs' }] }, { user: paid, page: { type: 'other' }, lang: 'en', names: [], files: [], seen: new Map(), out: {} });
+    const r2 = await CO.runTool('proposeDashboardChange', { changes: [{ op: 'add', type: 'jobs' }] }, { user: paid, page: { type: 'other' }, lang: 'en', names: [], files: [], seen: new Map(), out: {} });
     assert.ok(r2.result.error, 'no dashboard: no proposal');
     // Not now: the card says so and nothing changes.
     standIn((p, i) => (i === 0 ? toolUse('proposeDashboardChange', { changes: [{ op: 'remove', widgetId: timer.id }] }) : 'Take the timer off?'));
@@ -242,18 +242,18 @@ test('the dashboard: a proposal changes nothing until Apply; it changes the exis
   } finally { TOOLS.plansOn(false); await reset(paid); }
 });
 
-test('safe tool results: widget settings without words, books by level, lessons; a hand-off brief with names taken out', () => {
+test('safe tool results: widget settings without words, books by level, lessons; a hand-off brief with names taken out', async () => {
   assert.deepEqual(CO.safeSettings('text', { title: 'For Quinn', body: 'x', style: 'list' }), { style: 'list' });
   assert.deepEqual(CO.safeSettings('picker', { mode: 'names', source: 'items', items: 'Quinn\nBea', norepeat: true }), { mode: 'names', source: 'items', norepeat: true });
   assert.deepEqual(CO.levelGrades('M'), ['2', '3']); assert.deepEqual(CO.levelGrades('a'), ['k']); assert.equal(CO.levelGrades('7'), null);
   const b = CO.searchBooks({ words: 'animals', readingLevel: 'M' });
   assert.deepEqual(b.mapped.grades, ['2', '3']); assert.match(b.mapped.note, /not by guided reading level/);
   const ctx = { user: paid, page: { type: 'class', classId: cls.id }, lang: 'en', names: [], files: [], seen: new Map(), out: {} };
-  const h = CO.runTool('startBuild', { tool: 'builder', brief: 'A number line game for Quinn Marsh where students place halves and thirds.', grade: '3', practice: 'Fractions on a number line' }, ctx);
+  const h = await CO.runTool('startBuild', { tool: 'builder', brief: 'A number line game for Quinn Marsh where students place halves and thirds.', grade: '3', practice: 'Fractions on a number line' }, ctx);
   assert.ok(h.result.handoffId);
   assert.equal(ctx.out.handoff.brief, 'A number line game for [student] where students place halves and thirds.');
   assert.equal(ctx.out.handoff.grade, '3');
-  assert.ok(CO.runTool('startBuild', { tool: 'builder', brief: 'short' }, ctx).result.error);
+  assert.ok((await CO.runTool('startBuild', { tool: 'builder', brief: 'short' }, ctx)).result.error);
 });
 
 test('uploads: a lesson plan\'s text with names taken out (the file is not kept), read by readUpload; a picture of a person is refused and never kept', async () => {
@@ -431,7 +431,7 @@ test('retention: a chat left longer than the school keeps it goes, with its file
   assert.ok(q.get("SELECT 1 FROM oomba_chats WHERE owner_id=? AND surface='companion'", leaver.id));
   CO.reset(leaver); await say(leaver, { text: 'and a second chat', page: { type: 'teach' } }); await C.allSettled();
   assert.equal(q.get("SELECT COUNT(*) n FROM oomba_chats WHERE owner_id=? AND surface='companion'", leaver.id).n, 2, 'one past, one open');
-  const del = AD.adminDeleteAccount(boss, leaver.id);
+  const del = await AD.adminDeleteAccount(boss, leaver.id);
   assert.equal(del.ok, true, JSON.stringify(del));
   assert.equal(q.get('SELECT 1 FROM oomba_chats WHERE owner_id=?', leaver.id), undefined);
   assert.equal(q.get('SELECT 1 FROM oomba_files WHERE owner_id=?', leaver.id), undefined);

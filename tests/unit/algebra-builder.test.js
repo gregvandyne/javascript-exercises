@@ -153,7 +153,7 @@ test('question sets: a teacher saves a set, its link opens it in the frame, and 
   const owner = auth.createUser({ username: 'SetOwner', password: 'secret123' });
   const mine = gameSets.save(SET_GAME.id, owner.id, ITEMS).id;
   assert.ok(gameSets.get(SET_GAME.id, mine));
-  assert.equal(deleteAccount(owner.id, null, { by: 'self', parentMade: false }).ok, true);
+  assert.equal((await deleteAccount(owner.id, null, { by: 'self', parentMade: false })).ok, true);
   assert.equal(gameSets.get(SET_GAME.id, mine), null);
   assert.equal(q.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id=?', owner.id).n, 0);
   assert.ok(gameSets.get(SET_GAME.id, id), "another teacher's set stays");

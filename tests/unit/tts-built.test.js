@@ -297,10 +297,10 @@ test('a game the admin switched on keeps its wider rule; a teacher\'s game witho
   assert.equal((await ask(mia, g, 'Welcome to the quiz!')).status, 200);
   await refused(mia, g, 'You have 3 points!', 'a number filled in, without the admin\'s switch');
   // Switched on by the admin (services/tts-games.js, unchanged): numbers in the game's own patterns too.
-  assert.equal(TG.set(boss, g, true).ok, true);
+  assert.equal((await TG.set(boss, g, true)).ok, true);
   assert.equal((await ask(mia, g, 'You have 3 points!')).status, 200);
   await refused(mia, g, 'You have Mia points!', 'never free text, switch or not');
-  TG.set(boss, g, false);
+  await TG.set(boss, g, false);
   await refused(mia, g, 'You have 3 points!');
 });
 

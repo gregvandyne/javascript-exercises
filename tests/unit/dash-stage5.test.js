@@ -369,7 +369,7 @@ test('hall pass: cleared daily; minimal data; account deletion forgets it', asyn
   D.passTeacher(w.T, w.A, { action: 'clear' });
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_passes WHERE class_id=?', w.A.id).n, 0);
   D.passStudent(w.a1, w.A, { action: 'ask', place: 'water' });
-  D.forgetUser(w.a1.id);
+  await D.forgetUser(w.a1.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id).n, 0);
 });
 
@@ -453,7 +453,7 @@ test('points: positive reasons only, never below zero; a student sees only their
   assert.equal(D.pointsAll(w.A).total, 0);
   assert.deepEqual(D.cleanSettings(D.widgetType('score'), { teams: 'A\nB', scores: [3, -2] }), { mode: 'teams', teams: 'A\nB', scores: [3, -2] });
   D.pointsAction(w.T, w.A, { action: 'award', user: w.a1.id, reason: 'kind' });
-  D.forgetUser(w.a1.id);
+  await D.forgetUser(w.a1.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_points WHERE user_id=?', w.a1.id).n, 0);
 });
 
@@ -494,7 +494,7 @@ test('poll and mood privacy: students see only their own answer and face; the te
   q.run("UPDATE dash_moods SET day='2000-01-01' WHERE user_id=?", w.a3.id);
   assert.deepEqual(D.moodCounts(w.A).counts, [1, 0, 0, 0, 1]);
   assert.equal((await as(w.b1)(`/api/dash/${w.A.id}/mood`, POST({ mood: 1 }))).status, 404);
-  D.forgetUser(w.a2.id);
+  await D.forgetUser(w.a2.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_moods WHERE user_id=?', w.a2.id).n, 0);
   // Without a pinned mood check-in, students can't send one.
   const v = world(); await layout(v, [{ id: 'md', type: 'mood' }]);

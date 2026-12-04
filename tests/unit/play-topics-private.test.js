@@ -177,7 +177,7 @@ test('an older public (or school) game: on no list for others; open to its maker
   // The maker's profile shows it only to connections; the sitemap never.
   assert.ok(!(await req(`/u/${maker.username}`, stranger)).text.includes(`/g/${slug}"`));
   assert.ok((await req(`/u/${maker.username}`, classmate)).text.includes(`/g/${slug}"`));
-  assert.ok(!JSON.stringify(sitemapEntries()).includes(slug));
+  assert.ok(!JSON.stringify(await sitemapEntries()).includes(slug));
   // canView and the lists agree for everyone who is not the platform admin.
   for (const who of [maker, classmate, friend, teacher, stranger, schoolmate, parent]) {
     const listed = G.listVisible(who, { limit: 500 }).some(g => g.id === oldPublic.id);

@@ -148,7 +148,7 @@ test('gradebook, Score, Standards and the progress page: counts per kind of mist
   assert.deepEqual(its.map(x => [x.kind, x.earned, x.possible]), [['quiz', 7, 7]]);
   assert.deepEqual(SC.classItems(cls.id).get(`${leo.id}:${cl.id}`).map(x => [x.earned, x.possible]), [[0, 7]]);
   // Standards: each mistake's Common Core code, right or not per student
-  const view = CC.classView(cls.id, 'ccss-ela');
+  const view = await CC.classView(cls.id, 'ccss-ela');
   const code = PS.mistakesOf(PS.snapOf(step))[0].cc;
   const r = view.rows.find(x => x.id === code);
   assert.ok(r, `${code} is in the class view`);

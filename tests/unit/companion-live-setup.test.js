@@ -125,7 +125,7 @@ test('teacher only: students, other teachers\' classes and people without the ch
   const kid = H.cookieFor(x.maya.id);
   const r1 = await H.post('/api/companion/chat/act', { turnId: 'x', act: 'actionDo', value: '{}' }, kid);
   assert.equal(r1.status, 404);
-  assert.match(AC.planAction(getUser(x.maya.id), { page: { type: 'other' }, lang: 'en', names: [], out: {} }, 'hostLive', {}).error, /Only school staff/);
+  assert.match((await AC.planAction(getUser(x.maya.id), { page: { type: 'other' }, lang: 'en', names: [], out: {} }, 'hostLive', {})).error, /Only school staff/);
   // Another teacher's class is refused before any card, and on the card's class answer.
   await H.refused(x, 'hostLive', { classRef: 'Room 20 Bears' }, /not one of the teacher's classes/, { type: 'teach' });
   // With several classes and none named, the card asks which (only the teacher's own).

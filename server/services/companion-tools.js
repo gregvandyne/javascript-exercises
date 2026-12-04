@@ -275,16 +275,16 @@ const markCard = (turn, card) => ({ id: turn.id, fields: { note: { ...turn.note,
  * words: Make it), mkItem (value: an item id on a pick card), mkAssign (value: a done job's id), mkClass (value: a
  * class id), mkUndo (value: a done job's id). -> the conversation | { ok: false, code }
  */
-export function act(u, turnId, a, value = '', lang = '') {
+export async function act(u, turnId, a, value = '', lang = '') {
   if (!companionFor(u)) return { ok: false, code: 'notFound' };
   const got = turnOf(u, turnId); if (!got) return { ok: false, code: 'notFound' };
   const { row, turn } = got, card = turn.note.make;
   if (busyChat(row)) return { ok: false, code: 'chatBusy' };
-  if (a === 'mkAssign') return assignStart(u, row, turn, String(value || ''), lang || u.lang || 'en');
+  if (a === 'mkAssign') return await assignStart(u, row, turn, String(value || ''), lang || u.lang || 'en');
   if (a === 'mkUndo') return undoJob(u, turn, String(value || ''), lang || u.lang || 'en');
   if (!card) return { ok: false, code: 'notFound' };
   const t = tFor(card.lang || 'en');
-  if (a === 'mkClass') return classPicked(u, turn, card, String(value || ''));
+  if (a === 'mkClass') return await classPicked(u, turn, card, String(value || ''));
   if (!on(u, card.kind)) return { ok: false, code: 'off' };
   if (a === 'mkPlan') {
     if (card.state !== 'ask') return { ok: false, code: 'notFound' };
@@ -531,31 +531,31 @@ function doneJob(u, turn, jobId) {
   return it ? { j, it } : null;
 }
 const fitOf = (u, kind) => (kind === 'board' ? c => MT.canAssignTo(u, c) : c => !c.archived_at && S.teaches(u, c.id));
-function assignStart(u, row, turn, jobId, lang) {
+async function assignStart(u, row, turn, jobId, lang) {
   const got = doneJob(u, turn, jobId); if (!got) return { ok: false, code: 'notFound' };
   const t = tFor(lang), kind = got.j.item.kind;
   if (kind === 'board' && !MT.practiceOf(got.it.tool).length) return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-tools.asg.noTasks', { tool: toolName(got.it.tool) }), apply: () => ({}) });
   const list = GF.assignClasses(u).filter(fitOf(u, kind));
   if (!list.length) return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-tools.asg.noClass'), apply: () => ({}) });
-  return actionTurn(u, row, kind, got.it, list, lang);
+  return await actionTurn(u, row, kind, got.it, list, lang);
 }
 /** A class picked on an older card ("Which class?", before the Assign card had its class menu): its Assign card. */
-function classPicked(u, turn, card, classId) {
+async function classPicked(u, turn, card, classId) {
   if (card.state !== 'classPick' || !(card.classes || []).some(c => c.id === classId)) return { ok: false, code: 'notFound' };
   const it = itemsOf(u, card.kind).find(x => x.id === card.itemId), c = GF.assignClasses(u).filter(fitOf(u, card.kind)).find(x => x.id === classId);
   if (!it || !c) return { ok: false, code: 'notFound' };
-  return actionTurn(u, chatRow(u), card.kind, it, [c], card.lang || 'en', markCard(turn, { ...card, state: 'classPicked', picked: classId }));
+  return await actionTurn(u, chatRow(u), card.kind, it, [c], card.lang || 'en', markCard(turn, { ...card, state: 'classPicked', picked: classId }));
 }
 /** The Assign card (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): the doAction card of
  *  assignWorksheet / assignBoard (companion-actions/assignments.js), checked in a dry run as any action card, shown as
  *  the chat's one Assign card: who gets it, a due day, Assign and Cancel, with no message of its own. Several classes:
  *  the card's class menu (classes), the first one picked. A board assigns its tool's practice tasks (the card lists
  *  them). */
-function actionTurn(u, row, kind, it, list, lang, mark = null) {
+async function actionTurn(u, row, kind, it, list, lang, mark = null) {
   const t = tFor(lang), c = list[0];
   const ctx = { user: u, lang, names: studentNames(u), page: { type: 'other' }, history: parse(row && row.turns, []) };
   const tasks = kind === 'board' ? MT.practiceOf(it.tool).slice(0, 3).map(x => x.title) : null;
-  const r = kind === 'board' ? AC.planAction(u, ctx, 'assignBoard', { classRef: c.id, board: it.id, tasks }) : AC.planAction(u, ctx, 'assignWorksheet', { classRef: c.id, worksheet: it.id });
+  const r = kind === 'board' ? await AC.planAction(u, ctx, 'assignBoard', { classRef: c.id, board: it.id, tasks }) : await AC.planAction(u, ctx, 'assignWorksheet', { classRef: c.id, worksheet: it.id });
   if (r.error || r.ask) return C.addTurn(u, SURFACE, KEY, { mark, text: t('js.companion-tools.asg.cannot', { why: String(r.error || '').replace(/ Nothing was changed\.$/, '') }), apply: () => ({}) });
   const classes = list.length > 1 ? list.slice(0, 12).map(x => ({ id: x.id, name: clip(x.name, 80) })) : [];
   return C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { action: { ...r.plan, ...(classes.length ? { classes } : {}) } } }) });
@@ -564,20 +564,20 @@ function actionTurn(u, row, kind, it, list, lang, mark = null) {
 // ---------------------------------------------------------------- the card's live view
 /** How long drafts of this kind take here: the newest timed jobs (p50, p75 in ms), else the Manipulatives drafts' own
  *  timings (manip-drafts.js eta) for a board, else first guesses (src 'default'). */
-export function etaOf(kind) {
+export async function etaOf(kind) {
   const rows = q.all("SELECT ended_at - started_at ms FROM oomba_jobs WHERE kind=? AND state='done' AND started_at IS NOT NULL AND attempt=1 ORDER BY ended_at DESC LIMIT 40", JOB[kind]).map(r => r.ms).filter(x => x >= 0).sort((a, b) => a - b);
   if (rows.length >= 10) { const at = p => rows[Math.min(rows.length - 1, Math.max(0, Math.ceil(p * rows.length) - 1))]; return { src: 'data', p50: at(0.5), p75: at(0.75) }; }
-  if (kind === 'board') { const e = D.eta(); return { src: e.src, p50: e.p50, p75: e.p75 }; }
+  if (kind === 'board') { const e = await D.eta(); return { src: e.src, p50: e.p50, p75: e.p75 }; }
   return { src: 'default', p50: 25e3, p75: 45e3 };
 }
 /** GET /api/companion/tools/job/:id: the job's step rows, its time so far and the estimate. */
-export function jobView(u, jobId) {
+export async function jobView(u, jobId) {
   if (!companionFor(u)) return { ok: false, code: 'notFound' };
   const r = J.get(jobId); const kind = r && kindOfJob(r.kind);
   if (!r || r.owner_id !== u.id || !kind) return { ok: false, code: 'notFound' };
   const cur = r.state === 'running' ? steps.get(r.id) || 'safe' : null, at = cur ? STEPS.indexOf(cur) : r.state === 'done' ? STEPS.length : -1;
   const rows = STEPS.map((k, i) => ({ k, state: i < at ? 'done' : i === at ? 'now' : 'todo' }));
-  return { ok: true, state: r.state, rows, startedAt: r.started_at || null, createdAt: r.created_at, now: now(), eta: etaOf(kind) };
+  return { ok: true, state: r.state, rows, startedAt: r.started_at || null, createdAt: r.created_at, now: now(), eta: await etaOf(kind) };
 }
 /** GET /api/companion/tools/item/:kind/:id: the done card's preview, read back now. A board: its title, steps and items
  *  in the tool's own words (what each shows, whether it has an answer box and key); a sheet: its questions with their

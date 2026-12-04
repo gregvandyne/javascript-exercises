@@ -622,7 +622,7 @@ test('account deletion forgets a student\'s place in help queues, their check an
   const id = D.createCheck(w.T, w.A, { kind: 'thumbs' }).check;
   D.answerCheck(w.a1, w.A, id, 0);
   D.pickerAction(w.T, w.A, { action: 'away', user: w.a1.id, on: true });
-  D.forgetUser(w.a1.id);
+  await D.forgetUser(w.a1.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_help WHERE user_id=?', w.a1.id).n, 0);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_answers WHERE user_id=?', w.a1.id).n, 0);
   assert.ok(!D.classState(w.A.id).picker.includes(w.a1.id));

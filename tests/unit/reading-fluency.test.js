@@ -359,9 +359,9 @@ test('deleting: an account takes its readings, passages and scale; a student lea
   RF.setScale(t2, 'dra');
   const r = await RF.saveReading(t2, { classId: c2.id, studentId: kid2.id, passageId: p.id, seconds: 6, transcript: heard('Sam and Pam went to camp') });
   assert.ok(r.ok);
-  deleteAccount(kid2.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
+  await deleteAccount(kid2.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.equal(q.get('SELECT COUNT(*) n FROM reading_fluency WHERE student_id=?', kid2.id).n, 0, 'the student\'s readings');
-  deleteAccount(t2.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
+  await deleteAccount(t2.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.equal(q.get('SELECT COUNT(*) n FROM reading_passages WHERE owner_id=?', t2.id).n, 0, 'the teacher\'s passages');
   assert.equal(q.get('SELECT COUNT(*) n FROM reading_fluency_prefs WHERE user_id=?', t2.id).n, 0, 'the teacher\'s scale');
 });

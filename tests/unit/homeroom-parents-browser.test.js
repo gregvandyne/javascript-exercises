@@ -71,7 +71,7 @@ const kid = () => getUser(mia.id);
   const t = now();
   q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, rd.classLesson.id, cls.id, mia.id, book.id, book.pages.length, book.pages.length, t, 'library', '101', '111', t, t, t);
-  HR.saveNotes(kid(), cls, rd.classLesson.id, { happened: 'The fox found its way home.', word: 'burrow', think: 'I liked the ending.' }, { happened: 'Something that happened', word: 'A new word', think: 'What I think' });
+  await HR.saveNotes(kid(), cls, rd.classLesson.id, { happened: 'The fox found its way home.', word: 'burrow', think: 'I liked the ending.' }, { happened: 'Something that happened', word: 'A new word', think: 'What I think' });
   const w = HO.handOut(teacher, cls, { gameId: words.id, to: { kind: 'all' }, instructions: 'Find five words with a long a.', grade: 'completion' });
   q.run('UPDATE homeroom_handouts SET created_at=created_at-3*86400000 WHERE class_lesson_id=?', w.classLesson.id);   // given before she was away
   AT.mark(teacher, cls, mia.id, 'absent');

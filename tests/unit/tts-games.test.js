@@ -89,7 +89,7 @@ test('the game page: the switch shows for the admin only, with the reason for a 
   const t = await call('/g/haberle-quiz', { user: teacher });
   assert.ok(!t.text.includes('admin-voices'), 'never for the maker or anyone else');
   // Switched on while AI voices are off for the site, or no language is on: the admin is told nothing plays yet.
-  TG.set(boss, teacherGame, true);
+  await TG.set(boss, teacherGame, true);
   assert.match((await call('/g/haberle-quiz', { user: boss })).text, /id="admin-voices-note"[^]*off for the whole site/);
   on([]);
   assert.match((await call('/g/haberle-quiz', { user: boss })).text, /No language is switched on/);
@@ -103,7 +103,7 @@ test('the game page: the switch shows for the admin only, with the reason for a 
 test('play data: only once switched on, published and not hidden; never for a student\'s game or a preview', async () => {
   on(['en']);
   assert.equal(await R.playData(mia, teacherGame), null, 'off until the admin switches it on');
-  TG.set(boss, teacherGame, true);
+  await TG.set(boss, teacherGame, true);
   assert.ok((await R.playData(mia, games.getGame(teacherGame.id))).tok);
   const page = await call('/play/haberle-quiz', { user: mia });
   assert.match(page.text, /id="p-voices"/);
@@ -116,25 +116,25 @@ test('play data: only once switched on, published and not hidden; never for a st
   // A student's game in the setting without a pinned version (or forced in by hand): off.
   q.run('UPDATE settings SET value=? WHERE key=?', JSON.stringify({ [teacherGame.id]: { by: boss.id, at: 1 }, [kidGame.id]: { by: boss.id, at: 1 } }), 'tts.games');
   assert.equal(await R.playData(mia, kidGame), null);
-  assert.equal(TG.allowed(kidGame), false);
+  assert.equal(await TG.allowed(kidGame), false);
   // Switched on by the admin: on for that published version only.
-  TG.set(boss, kidGame, false); TG.set(boss, kidGame, true);
-  assert.equal(TG.allowed(games.getGame(kidGame.id)), true);
+  await TG.set(boss, kidGame, false); await TG.set(boss, kidGame, true);
+  assert.equal(await TG.allowed(games.getGame(kidGame.id)), true);
   assert.ok((await R.playData(mia, games.getGame(kidGame.id))).tok);
   // The student publishes a new version: paused (stale) until the admin switches it on again.
   const was = games.getGame(kidGame.id).published_version_id;
   q.run('UPDATE games SET published_version_id=? WHERE id=?', was + '-new', kidGame.id);
-  assert.equal(TG.stale(games.getGame(kidGame.id)), true);
-  assert.equal(TG.allowed(games.getGame(kidGame.id)), false);
+  assert.equal(await TG.stale(games.getGame(kidGame.id)), true);
+  assert.equal(await TG.allowed(games.getGame(kidGame.id)), false);
   assert.equal(await R.playData(mia, games.getGame(kidGame.id)), null);
   assert.match((await call('/g/kid-quiz', { user: boss })).text, /id="admin-voices-stale"/);
   q.run('UPDATE games SET published_version_id=? WHERE id=?', was, kidGame.id);
-  TG.set(boss, kidGame, false);
+  await TG.set(boss, kidGame, false);
 });
 
 test('text: the game\'s own words (numbers may differ, joined strings), anything else 422 filtered; the backstops still run', async () => {
   on(['en']);
-  TG.set(boss, teacherGame, true);
+  await TG.set(boss, teacherGame, true);
   const tok = (await R.playData(mia, games.getGame(teacherGame.id))).tok;
   const ok = async (text, role) => { const r = await say(mia, { ctx: 'game', tok, text, lang: 'en', ...(role ? { role } : {}) }); assert.equal(r.status, 200, `${text}: ${r.text}`); return r.json.u; };
   const no = async (text, code = 'filtered') => { const r = await say(mia, { ctx: 'game', tok, text, lang: 'en' }); assert.equal(r.status, 422, text); assert.equal(r.json.code, code, text); };
@@ -168,7 +168,7 @@ test('text: the game\'s own words (numbers may differ, joined strings), anything
   q.run('UPDATE games SET current_version_id=? WHERE id=?', d.id, teacherGame.id);
   await no('Draft only words.');
   // Switched off: the token stops working.
-  TG.set(boss, games.getGame(teacherGame.id), false);
+  await TG.set(boss, games.getGame(teacherGame.id), false);
   assert.equal((await say(mia, { ctx: 'game', tok, text: 'Brand new words here.', lang: 'en' })).json.code, 'off');
 });
 

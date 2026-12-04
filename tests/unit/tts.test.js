@@ -98,7 +98,7 @@ test('the OpenAI request: URL, method, key header, JSON; instructions for gpt-4o
   await assert.rejects(tts.synthesize({ text: 'Quatre', locale: 'fr' }), { code: 'busy' });
   clearTimeout(alive);
   config.ttsTimeoutMs = 15000;
-  assert.equal(usage.todayUse().fails, 4);
+  assert.equal((await usage.todayUse()).fails, 4);
   assert.ok(!fs.existsSync(path.join(DATA, 'tts')) || fs.readdirSync(path.join(DATA, 'tts')).flatMap(d => fs.readdirSync(path.join(DATA, 'tts', d))).length === 2, 'only the two good lines are on disk');
   // Never the text or the key in a log line.
   const all = JSON.stringify(logs);
@@ -201,7 +201,7 @@ test('cache: a hit makes no call; 5 identical requests in parallel make one; fil
   assert.equal(path.dirname(onDisk(tts.keyOf(hash))), path.join(DATA, 'tts', hash.slice(0, 2)));
   const again = await tts.synthesize({ text: '  What is 7   times 8? ', locale: 'en', ctx: 'live' });
   assert.equal(again.cached, true); assert.equal(n, 1, 'tidied text hits the cache');
-  assert.equal(usage.todayUse().hits, 1);
+  assert.equal((await usage.todayUse()).hits, 1);
   fs.unlinkSync(onDisk(tts.keyOf(hash)));
   await tts.synthesize({ text: 'What is 7 times 8?', locale: 'en' });
   assert.equal(n, 2);
@@ -214,7 +214,7 @@ test('daily characters and the AI budget stop new audio (cached lines still play
   fresh(); mock();
   config.ttsDailyChars = 1000; config.ttsUsdPer1kChars = 0.015;
   const first = await tts.synthesize({ text: 'x'.repeat(500), locale: 'en' });
-  assert.equal(usage.charsToday(), 500);
+  assert.equal(await usage.charsToday(), 500);
   const spend = q.get("SELECT usd, calls FROM ai_usage WHERE day=? AND model='tts:mock'", today());
   assert.equal(spend.calls, 1); assert.ok(Math.abs(spend.usd - 0.0075) < 1e-9);
   await assert.rejects(tts.synthesize({ text: 'y'.repeat(501), locale: 'en' }), { code: 'site' });
@@ -222,12 +222,12 @@ test('daily characters and the AI budget stop new audio (cached lines still play
   config.ttsDailyChars = 300000;
   aiBudget.recordSpend('test', 1000);
   await assert.rejects(tts.synthesize({ text: 'z', locale: 'en' }), { code: 'site' });
-  assert.equal(usage.blocked(), 'site');
+  assert.equal(await usage.blocked(), 'site');
   q.run('DELETE FROM ai_spend'); q.run('DELETE FROM ai_spend_pool');
-  assert.equal(usage.blocked(), null);
+  assert.equal(await usage.blocked(), null);
   // Retention: 90 days.
   q.run("INSERT INTO tts_usage(day, chars) VALUES ('2000-01-01', 5)");
-  assert.equal(usage.forget(), 1);
+  assert.equal(await usage.forget(), 1);
 });
 
 test('clean-up: least recently used first, pinned lines kept, orphans removed, at or under 90% of the cap', async () => {
@@ -244,7 +244,7 @@ test('clean-up: least recently used first, pinned lines kept, orphans removed, a
   assert.ok(left.has(lines[0].hash), 'pinned kept');
   assert.ok(!left.has(lines[1].hash) && !left.has(lines[2].hash), 'oldest unpinned gone');
   assert.ok(left.has(lines[5].hash));
-  assert.ok(tts.cacheBytes() <= 16 * 1048576 * 0.9);
+  assert.ok((await tts.cacheBytes()) <= 16 * 1048576 * 0.9);
   assert.ok(!fs.existsSync(onDisk(tts.keyOf(lines[1].hash))));
   assert.ok(!fs.existsSync(path.join(path.dirname(onDisk(tts.keyOf(lines[1].hash))), 'f'.repeat(64) + '.mp3')));
   config.ttsCacheMb = 512;

@@ -91,9 +91,9 @@ router.post('/api/companion/resume', may, rateLimit('companion-act', 300, 3600e3
   return r.ok ? res.json({ ok: true, resumed: !!r.resumed, ...(r.chat ? { chat: shown(req, r.chat) } : {}) }) : fail(req, res, r);
 });
 // Make a book (the library's button): the book maker's first card in this chat (services/companion.js newBook).
-router.post('/api/companion/book/new', may, rateLimit('companion-act', 300, 3600e3), (req, res) => {
+router.post('/api/companion/book/new', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => {
   const b = body(req);
-  const r = CO.newBook(req.user, { lang: req.locale || 'en', ...(b.page && typeof b.page === 'object' ? { page: b.page } : {}) });
+  const r = await CO.newBook(req.user, { lang: req.locale || 'en', ...(b.page && typeof b.page === 'object' ? { page: b.page } : {}) });
   return r.ok ? res.json({ ok: true, chat: shown(req, r.chat) }) : fail(req, res, r);
 });
 router.post('/api/companion/chat/new', may, (req, res) => { const r = CO.reset(req.user); if (!r.ok) return fail(req, res, r); const c = CO.current(req.user); return res.json({ ok: true, ...c, ...(c.chat ? { chat: shown(req, c.chat) } : {}) }); });

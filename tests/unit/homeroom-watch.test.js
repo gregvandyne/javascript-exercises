@@ -266,7 +266,7 @@ test('an account deleted: its name goes from the tool handouts, and a handout on
   const solo = kidIn(cls, 'Gus Lee');
   const a = HT.handOutTool(rivera, cls, { tool: 'rekenreks', to: { kind: 'desk', id: solo.id } }); assert.ok(a.ok, a.code);
   const b = HT.handOutTool(rivera, cls, { tool: 'rekenreks', to: { kind: 'desk', id: cleo.id } }); assert.ok(b.ok, b.code);
-  const res = AD.deleteAccount(solo.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
+  const res = await AD.deleteAccount(solo.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.ok(res.ok, res.code);
   const left = HT.storedOf(cls.id);
   assert.ok(!JSON.stringify(left).includes(solo.id), 'no trace of the deleted account');

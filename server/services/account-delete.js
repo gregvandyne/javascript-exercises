@@ -55,7 +55,11 @@ export const inSchoolOrClass = u => inAnySchool(u) || !!q.get("SELECT 1 FROM cla
  *  leaveSchools (the platform admin deleting a grown-up's or teacher's account, adminDeleteAccount): instead of the
  *  refusal, the same transaction first ends their school and class memberships (marked 'left', their real name blanked),
  *  drops their staff invites, teacher seats and plan asks, revokes their billing grants and removes their own quiz sets. */
-export function deleteAccount(childId, actor, { by = 'grownup', parentMade = true, leaveSchools = false } = {}) {
+export async function deleteAccount(
+  childId,
+  actor,
+  { by = 'grownup', parentMade = true, leaveSchools = false } = {}
+) {
   const u = getUser(childId);
   if (!u || !u.password_hash || /^deleted_/.test(u.username)) return { ok: false, code: 'notFound' };
   if (!leaveSchools && inSchoolOrClass(u)) return { ok: false, code: 'inSchool' };
@@ -196,8 +200,8 @@ export function deleteAccount(childId, actor, { by = 'grownup', parentMade = tru
     audit(actor ? actor.id : null, 'user.delete', u.id, { by: actor ? actor.id : null, kind: by, ...(parentMade ? { parentMade: true } : {}) });
   });
   // The files, after the commit (a failure here leaves a file without a database row, never the other way round).
-  photos.removePhoto(u.id, actor ? actor.id : u.id);
-  forgetDash(u.id);   // classroom dashboards: their own screens and background pictures
+  await photos.removePhoto(u.id, actor ? actor.id : u.id);
+  await forgetDash(u.id);   // classroom dashboards: their own screens and background pictures
   // Through the blobstore (services/blobstore.js): gone before this returns on the disk; on R2 in the background.
   for (const g of gameIds) blob.discardPrefix(uploadPrefix(g));
   for (const v of versionIds) blob.discard(shots.keyFor(v));
@@ -244,9 +248,9 @@ export function adminDeletePlan(actor, userId) {
   };
 }
 /** The platform admin deletes a grown-up's or teacher's account. -> deleteAccount's result | { ok:false, code } */
-export function adminDeleteAccount(actor, userId) {
+export async function adminDeleteAccount(actor, userId) {
   const u = getUser(userId);
   const no = adminDeleteRefusal(actor, u);
   if (no) return { ok: false, code: no };
-  return deleteAccount(u.id, actor, { by: 'admin', parentMade: false, leaveSchools: true });
+  return await deleteAccount(u.id, actor, { by: 'admin', parentMade: false, leaveSchools: true });
 }

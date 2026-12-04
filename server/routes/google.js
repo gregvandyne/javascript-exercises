@@ -129,8 +129,8 @@ router.get('/auth/google/callback', on, async (req, res) => {
   if (req.user) auth.endSession(req, res);
   const sid = auth.startSession(res, user.id, req.headers['user-agent'], { method: made ? 'signup' : 'google', teacherWay: made && signupAs === 'teacher' });
   const device = !made && flow.i === 'signin' && typeof flow.h === 'string' && classSignInHooks.mark ? classSignInHooks.mark(sid, user, flow.h) : null;
-  if (made && req.localeSource === 'cookie') saveUserLang(user, req.locale);
-  if (made && req.themeSource === 'cookie') saveUserTheme(user, req.theme);
+  if (made && req.localeSource === 'cookie') await saveUserLang(user, req.locale);
+  if (made && req.themeSource === 'cookie') await saveUserTheme(user, req.theme);
   const was = auth.endedUser(req); auth.clearEnded(req, res);
   // A new account goes on to the sign-up's next step: the grown-up's own page they started from (?next, checked by
   // homeLanding) or "Add your kids"; the teacher's school step (the flow's next carries a trial along).

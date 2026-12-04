@@ -19,7 +19,7 @@
 // default) is kept in the snapshot (hints: true). A hint needs the key, which never reaches the student's page, so the
 // server answers it (hintFor): the sentence with a mistake the student has not fixed yet, and its kind. Each hint is
 // counted here (step_progress.hints, at most HINTS_MAX) and the teacher sees the plain count per student, never a ranking.
-import { q, tx, audit } from '../db.js';
+import { audit, txa } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as FS from './figures-steps.js';
@@ -65,7 +65,12 @@ export const classesFor = u => (canAssign(u) ? S.classesOf(u.id, 'teacher').filt
  * one). hints: students may ask for hints (off by default).
  * -> { ok, lesson, classLesson, step, class } | { ok: false, code: notFound | noClass | badDate | dueBeforeOpen | needsDue }
  */
-export function assignSet(u, setId, classId, { opensAt = null, dueAt = null, showAnswers = false, hints = false } = {}) {
+export async function assignSet(
+  u,
+  setId,
+  classId,
+  { opensAt = null, dueAt = null, showAnswers = false, hints = false } = {}
+) {
   if (!canAssign(u)) return fail('notFound');
   const s = ownSet(u, setId); if (!s || !Array.isArray(s.items) || !s.items.length) return fail('notFound');
   const c = S.getClass(String(classId || ''));
@@ -77,7 +82,7 @@ export function assignSet(u, setId, classId, { opensAt = null, dueAt = null, sho
   const snap = snapshotOf(s.items, { hints: hints === true });
   const title = (s.title || s.items[0].t || tEn('proof.assign.untitled')).slice(0, 100);
   const grade = Number.isInteger(s.items[0].g) ? (s.items[0].g === 0 ? 'K' : String(s.items[0].g)) : '';
-  try { return tx(() => {
+  try { return await txa(async () => {
     const made = L.createLesson(u, c.school_id, { title, kind: PROOF_KIND, subject: '', grade });
     if (!made.ok) throw Object.assign(new Error('lesson'), { r: made });
     const step = L.addProofStep(u, made.lesson.id, { title, setId: s.id, items: snap, showAnswers });

@@ -234,7 +234,7 @@ test('deleting an account removes its teaching-loop row', async () => {
   const u = auth.createUser({ username: 'LoopLeaver', password: 'leaver-pass-123', accountType: 'grownup' });
   setting(`teach.loop:${u.id}`, JSON.stringify({ check: Date.now() }));
   assert.ok(setting(`teach.loop:${u.id}`));
-  assert.equal(deleteAccount(u.id, null, { by: 'admin', parentMade: false }).ok, true);
+  assert.equal((await deleteAccount(u.id, null, { by: 'admin', parentMade: false })).ok, true);
   assert.equal(setting(`teach.loop:${u.id}`), null);
 });
 

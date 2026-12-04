@@ -16,7 +16,7 @@
 //
 // Teachers only: every function here refuses anyone storybook.canMake refuses (the tool is not even offered to them).
 // Nothing in this file runs at import time (storybook.js imports companion.js: the modules load in either order).
-import { q, uid, now, audit } from '../db.js';
+import { uid, now, audit, qa } from '../db.js';
 import * as SB from './storybook.js';
 import * as Draw from './storybook-draw.js';
 import { KINDS, numbering } from '../../public/js/storybook-core.js';
@@ -70,7 +70,7 @@ const next = (d, extra = {}) => { const n = { ...copy(d), ...extra, v: (d.v || 1
 export const isOpen = d => !!d && !DONE.has(d.state);
 
 /** A file of this chat (companion.js oomba_files), only the teacher's own. */
-const fileRow = (u, id) => q.get("SELECT f.* FROM oomba_files f JOIN oomba_chats c ON c.id=f.chat_id WHERE f.id=? AND f.owner_id=? AND c.surface='companion'", String(id || ''), u.id) || null;
+const fileRow = async (u, id) => (await qa.get("SELECT f.* FROM oomba_files f JOIN oomba_chats c ON c.id=f.chat_id WHERE f.id=? AND f.owner_id=? AND c.surface='companion'", String(id || ''), u.id)) || null;
 /** An attached file into the draft: a document's text (read and scrubbed on upload, the Builder's lesson reader, as the
  *  page's Add a file) or a picture (checked for people on upload; it goes on the first pages, never to the AI).
  *  -> null | an error key (storybook.chat.*) */
@@ -99,7 +99,7 @@ export function addWords(d, text) {
  * answers count; everything else is asked on the card. ctx: the companion's tool context (its text, its file).
  * -> the draft
  */
-export function fromInput(u, ctx, input, prev = null) {
+export async function fromInput(u, ctx, input, prev = null) {
   const d = prev && isOpen(prev) ? copy(prev) : fresh(ctx.lang || 'en');
   const i = input && typeof input === 'object' ? input : {};
   const set = (k, v) => { d.setup[k] = v; if (!d.given.includes(k)) d.given.push(k); };
@@ -112,7 +112,7 @@ export function fromInput(u, ctx, input, prev = null) {
   }
   if (d.setup.kind && d.setup.kind !== 'cyoa') d.setup.endings = 0;
   if (typeof i.about === 'string' && i.about.trim()) d.setup.about = clip(plain(i.about).trim(), SB.SETUP_LIMITS.about);
-  const f = ctx.meta && ctx.meta.file ? fileRow(u, ctx.meta.file.id) : null;
+  const f = ctx.meta && ctx.meta.file ? await fileRow(u, ctx.meta.file.id) : null;
   if (f) attach(u, d, f);
   // Their own words answer "Your words": the topic (Have AI make one) or the story (Upload your own book).
   if ((d.setup.source === 'upload' && d.setup.story) || (d.setup.source === 'ai' && d.setup.about)) d.ctxDone = true;
@@ -197,9 +197,9 @@ export function clearWords(d) { const n = copy(d); n.setup.about = ''; n.setup.s
 
 /** The setup as the page sends it: the typed words with each document's text after them (the page puts a document's
  *  text into its box), the file names, the Pictures choice. Pictures are added on Start. */
-export function bodyOf(u, d) {
+export async function bodyOf(u, d) {
   const s = d.setup;
-  const docs = d.files.map(f => (fileRow(u, f.id) || {}).text || '').filter(Boolean);
+  const docs = (await Promise.all(d.files.map(async f => ((await fileRow(u, f.id)) || {}).text || ''))).filter(Boolean);
   return {
     source: s.source, kind: s.kind, grade: s.grade, length: s.length, endings: s.endings, level: s.level, theme: s.theme, pictures: s.pictures,
     story: s.source === 'upload' ? [s.story, ...docs].filter(Boolean).join('\n\n') : '',
@@ -210,7 +210,7 @@ export function bodyOf(u, d) {
 /** Check: exactly what will be sent, the page's own way (/api/library/make/check). -> the draft at 'check' */
 export async function runCheck(u, d) {
   const t = tFor(d.lang || 'en');
-  const { setup, removed } = SB.cleanSetup(u, bodyOf(u, d), { lang: d.lang || 'en' });
+  const { setup, removed } = SB.cleanSetup(u, await bodyOf(u, d), { lang: d.lang || 'en' });
   const need = SB.setupProblems(setup);
   const blocked = need ? null : await SB.screenSetup(setup, { t });
   const n = copy(d);
@@ -230,15 +230,15 @@ export async function start(u, d) {
   const ids = [];
   // "No pictures": the book takes none of the attached pictures either
   for (const p of d.setup.pictures === 'none' ? [] : d.pics) {
-    const f = fileRow(u, p.id);
+    const f = await fileRow(u, p.id);
     if (!f || !f.bytes) return { error: t('storybook.chat.picGone') };
     const r = await SB.addPic(u, null, Buffer.from(f.bytes), p.name);
     if (!r.ok) return { error: t(`storybook.errors.${r.code}`) };
     ids.push(r.pic.id);
   }
-  const r = await SB.createBook(u, { ...bodyOf(u, d), pics: ids }, { t, lang: d.lang || 'en' });
+  const r = await SB.createBook(u, { ...(await bodyOf(u, d)), pics: ids }, { t, lang: d.lang || 'en' });
   if (!r.ok) return { error: r.code === 'blocked' ? r.message : t(`storybook.errors.${['cap', 'storyNeeded', 'notFound'].includes(r.code) ? r.code : 'error'}`) };
-  for (const p of d.pics) q.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE id=?', now(), p.id);
+  for (const p of d.pics) await qa.run('UPDATE oomba_files SET bytes=NULL, used_at=COALESCE(used_at, ?) WHERE id=?', now(), p.id);
   audit(u.id, 'companion.book.start', r.id, { kind: d.setup.kind, source: d.setup.source, pictures: d.setup.pictures });
   return { ok: true, id: r.id };
 }

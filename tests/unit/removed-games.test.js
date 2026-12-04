@@ -63,7 +63,7 @@ test('no list shows them: Learn, the class\'s Find Oomba activities, the subject
   const oomba = await get(`/class/${cls.id}?view=oomba`, teacher);
   assert.equal(oomba.status, 200);
   assert.doesNotMatch(oomba.text, /href="\/(?:g|play)\/(?:tug-of-math|question-battle)/);
-  const paths = sitemapEntries().map(e => e.path).join(' ');
+  const paths = (await sitemapEntries()).map(e => e.path).join(' ');
   assert.doesNotMatch(paths, /tug-of-math|question-battle/);
   for (const slug of FOCUS.REMOVED_GAMES) {
     assert.notEqual((await get(`/g/${slug}`, teacher)).status, 200, `/g/${slug} for a teacher`);

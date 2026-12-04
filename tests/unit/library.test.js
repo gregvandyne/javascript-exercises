@@ -402,7 +402,7 @@ test('account delete removes the reader\'s own progress', async () => {
   LIB.progress(s.outsider, 'sw-0003', { page: 2 });
   assert.ok(LIB.readOf(s.outsider.id, 'sw-0003'));
   const del = await import('../../server/services/account-delete.js');
-  const r = del.deleteAccount(s.outsider.id, s.boss, { by: 'admin', parentMade: false });
+  const r = await del.deleteAccount(s.outsider.id, s.boss, { by: 'admin', parentMade: false });
   assert.ok(r.ok, JSON.stringify(r));
   assert.equal(q.get('SELECT COUNT(*) n FROM story_reads WHERE user_id=?', s.outsider.id).n, 0);
 });

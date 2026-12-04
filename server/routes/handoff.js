@@ -13,7 +13,7 @@
 // them in as the sender) is refused. Binding by address or browser type wouldn't help: a school shares both.
 import { Router } from 'express';
 import { config } from '../config.js';
-import { q, now } from '../db.js';
+import { now, qa } from '../db.js';
 import { attachSession, getUser } from '../auth.js';
 import { hostOnly, publicHost, legacyHosts } from '../site.js';
 import { allow, ipOf } from '../services/ratelimit.js';
@@ -59,7 +59,7 @@ router.get('/auth/handoff/issue', (req, res, next) => {
 });
 
 // 4 (new name): spend the token in the browser that holds its nonce -> the same session here, then the clean address.
-router.get('/auth/handoff', (req, res, next) => {
+router.get('/auth/handoff', async (req, res, next) => {
   if (!onNew(req)) return notFound(req, res, next);
   hop(res);
   const entry = D.takeToken(req.query.t);   // spent now, whatever happens next
@@ -72,7 +72,7 @@ router.get('/auth/handoff', (req, res, next) => {
   D.setNonceCookie(res, entry.k, '', 0);
   if (entry.sessionId) {
     // Ended, signed out everywhere or banned since step 3: refused. The full rules (idle, at most) run on the next request.
-    const s = q.get('SELECT * FROM sessions WHERE id=?', entry.sessionId); const u = s && getUser(s.user_id);
+    const s = await qa.get('SELECT * FROM sessions WHERE id=?', entry.sessionId); const u = s && getUser(s.user_id);
     if (!s || s.user_id !== entry.userId || s.expires_at <= now() || !u || u.banned) return refuse('session ended');
     if (!req.user || req.user.is_guest) {   // someone signed in here meanwhile keeps their sign-in
       if (req.sessionId !== s.id) attachSession(res, s.id, s.expires_at);

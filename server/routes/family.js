@@ -19,7 +19,7 @@ import { ico } from '../views/icon.js';
 import { page, notFound, tabKey as navLabel, VERSION } from '../views/layout.js';
 import { avatar, notYou } from '../views/components.js';
 import * as auth from '../auth.js';
-import { audit, tx, today } from '../db.js';
+import { audit, today, txa } from '../db.js';
 import { config } from '../config.js';
 import * as F from '../services/family.js';
 import * as PV from '../services/homeroom-parents.js';
@@ -335,7 +335,7 @@ router.get('/grown-ups/login', on, (req, res) => {
 // guest (a new account; the guest's sign-in on this device ends), never while a kid account is signed in here.
 /** Teacher pages a grown-up sign-up may come back to (/teachers/live's "Host a game" sends ?next=/live). */
 const TEACHER_NEXT = /^\/([a-z]{2}(-[A-Za-z]{2,4})?\/)?(live|teachers)(\/|\?|#|$)/;
-router.post('/api/grown-ups/signup', on, (req, res) => {
+router.post('/api/grown-ups/signup', on, async (req, res) => {
   const t = req.t, ip = ipOf(req);
   if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
   if (count(`signup:${ip}`) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
@@ -358,7 +358,7 @@ router.post('/api/grown-ups/signup', on, (req, res) => {
   if (!(adult === true || adult === '1' || adult === 'on')) return res.status(400).json({ error: t('family.signup.needAdult'), field: 'adult' });
   if (auth.getUserByName(n.value) || auth.isRetiredName(n.value)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
   let u, fam;
-  try { tx(() => { u = auth.createUser({ username: n.value, password: pw, accountType: 'grownup' }); fam = F.ensureFamily(u); }); }
+  try { await txa(async () => { u = auth.createUser({ username: n.value, password: pw, accountType: 'grownup' }); fam = F.ensureFamily(u); }); }
   catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
   if (req.user) auth.endSession(req, res);   // a guest playing on this device: their sign-in ends, their account stays
   // On a teacher's way ("I'm a teacher" or "Set up my school" on this browser, or "Host a game" on /teachers/live):
@@ -369,8 +369,8 @@ router.post('/api/grown-ups/signup', on, (req, res) => {
   audit(u.id, 'user.signup', u.id, { grownup: true });
   funnel.bump('parent.signup');
   allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
-  if (req.localeSource === 'cookie') saveUserLang(u, req.locale);
-  if (req.themeSource === 'cookie') saveUserTheme(u, req.theme);
+  if (req.localeSource === 'cookie') await saveUserLang(u, req.locale);
+  if (req.themeSource === 'cookie') await saveUserTheme(u, req.theme);
   // A plan picked on /plans comes along: /family then asks for it (password again, then Stripe's Checkout), and "Add your
   // kids" comes after paying. Otherwise a grown-up page they started on (?next=, e.g. /plans via "Who's this for?") is
   // where they go back to, and with neither, "Add your kids" (/family/add, skippable).
@@ -1151,10 +1151,10 @@ router.get('/family/children/:token/data', madeOnly, madeKid, (req, res) => {
   const body = html`<div class="wrap narrow" style="padding:0"><section class="panel">${head}${inner}</section></div>`;
   page(req, res, { title: t('family.kept.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body });
 });
-router.post('/api/family/children/:token/delete', madeOnly, rateLimit('family-child-delete', 10, 3600e3), madeKid, stepUp, (req, res) => {
+router.post('/api/family/children/:token/delete', madeOnly, rateLimit('family-child-delete', 10, 3600e3), madeKid, stepUp, async (req, res) => {
   const t = req.t, { child } = req.made, name = child.display_name;
   if (String((req.body || {}).confirmName ?? '').trim().toLowerCase() !== child.username.toLowerCase()) return res.status(400).json({ error: t('family.kept.errors.confirmName'), field: 'confirmName' });
-  const r = deleteAccount(child.id, req.user, { by: 'grownup' });
+  const r = await deleteAccount(child.id, req.user, { by: 'grownup' });
   if (!r.ok) return r.code === 'inSchool' ? res.status(409).json({ error: t('family.kept.errors.inSchool', { name }) }) : nope(req, res);
   for (const g of r.games) cancelBuild(g, 'deleted');   // a build in one of the child's games stops at once
   res.json({ ok: true, redirect: '/family', toast: t('family.kept.deleted', { name }) });

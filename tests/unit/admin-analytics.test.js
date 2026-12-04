@@ -248,7 +248,7 @@ test('deleting an account removes its sign-ins and active days', async () => {
   const { deleteAccount } = await import('../../server/services/account-delete.js');
   const u = mk('Del', { password: 'secret123' }); auth.startSession(fakeRes, u.id);
   assert.ok(q.get('SELECT 1 FROM sign_ins WHERE user_id=?', u.id));
-  assert.equal(deleteAccount(u.id, null, { by: 'admin', parentMade: false }).ok, true);
+  assert.equal((await deleteAccount(u.id, null, { by: 'admin', parentMade: false })).ok, true);
   assert.equal(q.get('SELECT COUNT(*) n FROM sign_ins WHERE user_id=?', u.id).n, 0);
   assert.equal(q.get('SELECT COUNT(*) n FROM user_days WHERE user_id=?', u.id).n, 0);
 });

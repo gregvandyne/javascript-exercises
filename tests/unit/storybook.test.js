@@ -408,7 +408,7 @@ test('delete lists: a deleted class takes its shares, the school delete lists th
   const tmp = S2.createSchoolAccount(boss, cls2.school_id, { rosterName: 'Temp Teacher', role: 'teacher' }).user;
   const id2 = await start(tmp);
   assert.ok(q.get('SELECT 1 FROM made_books WHERE id=?', id2));
-  const del = deleteAccount(tmp.id, boss, { by: 'admin', leaveSchools: true });
+  const del = await deleteAccount(tmp.id, boss, { by: 'admin', leaveSchools: true });
   assert.equal(del.ok, true, JSON.stringify(del));
   assert.equal(q.get('SELECT COUNT(*) n FROM made_books WHERE owner_id=?', tmp.id).n, 0);
 });

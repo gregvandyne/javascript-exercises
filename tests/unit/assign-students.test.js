@@ -321,5 +321,5 @@ test('the class dashboard offers only whole-class lessons; the digest leaves a s
   const { classSummary } = await import('../../server/services/digest.js');
   // Only the some-students lesson open: Bea and Cal have nothing of their own to start.
   assert.ok(L.unassign(x.teacher, L.classLessons(x.c.id).find(z => z.lesson_id === w.l.id).id).ok);
-  assert.equal(classSummary(S.getClass(x.c.id)).notStarted, 1, 'only Ann has not started');
+  assert.equal((await classSummary(S.getClass(x.c.id))).notStarted, 1, 'only Ann has not started');
 });

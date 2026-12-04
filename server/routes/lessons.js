@@ -22,7 +22,7 @@ import * as games from '../services/games.js';
 import { publish } from '../services/publish.js';
 import * as LD from '../services/lesson-draft.js';
 import * as P from '../services/progress.js';
-import { audit, q } from '../db.js';
+import { audit, qa } from '../db.js';
 import { canHost as liveCanHost } from '../services/classlive-access.js';
 import { liveOn } from '../services/classlive-sessions.js';
 import { HUBS, SUBJECTS, SHELF_INFO } from '../learn.js';
@@ -257,15 +257,15 @@ function stepFields(t, pick, s = {}, idp, { newGameLink = false, rubrics = [], f
     <div class="field f-b"><label for="${idp}-b">${kinds.map(k => html`<span data-for-kind="${k}" ${forKind(k)}>${t(BODY_LABEL[k])}</span>`)}</label><textarea class="input" id="${idp}-b" name="body" rows="3" maxlength="4000">${s.body || ''}</textarea><span class="hint" data-for-kind="build" ${forKind('build')}>${t('lessons.step.buildHint')}</span>${figures ? html`<span class="hint" data-for-kind="figures" ${forKind('figures')}>${ico('📐', { size: 18 })} ${t('lessons.step.figuresHint')}</span>` : ''}<span class="err" id="${idp}-b-err"></span>
       ${rubricField(t, rubrics, s.rubric_id || null, idp, R.STEP_KINDS, R.STEP_KINDS.includes(kind) ? '' : raw('hidden'))}</div>`;
 }
-router.get('/teach/lessons/:id', requireUser, (req, res) => {
+router.get('/teach/lessons/:id', requireUser, async (req, res) => {
   const t = req.t, f = req.fmt, u = req.user;
   const l = L.getLesson(req.params.id);
   const edit = L.canEditLesson(u, l);
   if (!l || !(edit || L.canSeeShared(u, l))) return no(req, res);
   // A teacher-made lesson is retired: its games are in the folder made from it (0085_game_folders). An assigned game opens
   // as the game. Ready-made course copies (CS Quest) and live homework still open here.
-  const retired = l.kind === 'lesson' && (q.get('SELECT 1 FROM lessons_retired WHERE lesson_id=? LIMIT 1', l.id) || q.get('SELECT 1 FROM game_folders WHERE from_lesson=? LIMIT 1', l.id));
-  if (retired) { const fd = q.get('SELECT id FROM game_folders WHERE from_lesson=? AND owner_id=?', l.id, u.id); return res.redirect(302, libraryHref(u, fd ? `folder=${encodeURIComponent(fd.id)}` : '')); }
+  const retired = l.kind === 'lesson' && ((await qa.get('SELECT 1 FROM lessons_retired WHERE lesson_id=? LIMIT 1', l.id)) || (await qa.get('SELECT 1 FROM game_folders WHERE from_lesson=? LIMIT 1', l.id)));
+  if (retired) { const fd = await qa.get('SELECT id FROM game_folders WHERE from_lesson=? AND owner_id=?', l.id, u.id); return res.redirect(302, libraryHref(u, fd ? `folder=${encodeURIComponent(fd.id)}` : '')); }
   if (l.kind === 'game') { const s0 = L.steps(l.id)[0]; return res.redirect(302, s0 && s0.game_id ? `/build/save?id=${s0.game_id}` : libraryHref(u)); }
   const school = S.getSchool(l.school_id);
   const st = L.steps(l.id);
@@ -285,7 +285,7 @@ router.get('/teach/lessons/:id', requireUser, (req, res) => {
   const from = managedClass(u, req.query.from);
   const started = L.startedIn(assigned.map(a => a.id));
   // Common Core tags (services/standards-ccss.js): the lesson's own, each step's, and what an official game practises.
-  const ccTags = lessonTags(l.id);
+  const ccTags = await lessonTags(l.id);
   const ccOf = stepId => CCSS_IDS.map(fw => [fw, ccTags.filter(x => x.framework === fw && x.step_id === stepId).map(x => x.code)]).filter(([, c]) => c.length);
   const ccChips = list => list.map(([fw, codes]) => codeChips(t, fw, codes));
   // What a game step practises, as the class Standards tab counts it (a levelled game: the lesson's grade or the track
@@ -603,7 +603,7 @@ export function assignedPane(req, c, { tools = '' } = {}) {
       ${plan.map(g => (g.lessons.length ? html`${g.unit ? html`<h3 class="lib-unit" dir="auto">${ico('🗂️', { size: 22 })} ${g.unit.name}</h3>` : ''}<ol class="lib-list">${g.lessons.map((cl, i) => row(cl, i, g.lessons.length))}</ol>` : ''))}
       ${tools ? html`<div class="lib-foot">${tools}</div>` : ''}`;
   };
-  return { count, pane, phone };
+  return { count, pane, phone }; // db-async: awaited by the game shelf (PROTOCOLS in scripts/db-async-codemod.js)
 }
 /** Student view: open lessons by unit, with how far the student has got in each. */
 export function studentLessonsPanel(req, c) {

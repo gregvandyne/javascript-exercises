@@ -7,7 +7,7 @@
 // restarting); step/stepinfo are the live build steps (steps.js), and 'done' carries their compact record when the
 // build got past screening.
 import * as games from '../services/games.js';
-import { audit, tx, today } from '../db.js';
+import { audit, today, txa } from '../db.js';
 import { config } from '../config.js';
 import { screenInput } from './screen.js';
 import { takeTurn, turnsLeft, allowanceFor, limitMessage, trustedMaker, turnCapMs } from './usage.js';
@@ -71,7 +71,7 @@ export async function executeTurn(job, { user, game, text = '', pro = false, wan
     let s = prescreened;
     if (text && !s) { steps.start('screen'); s = await hooks.screen(text, { t }); }
     if (job.handedOff || job.ended) return;              // handed off while screening: the row stays queued
-    if (job.ac.signal.aborted) return endUncharged(job, String(job.ac.signal.reason));
+    if (job.ac.signal.aborted) return await endUncharged(job, String(job.ac.signal.reason));
     if (s && !s.ok) {
       audit(user.id, 'builder.refused', game.id, { category: s.category, by: s.by, text: text.slice(0, 300) });
       emit('refused', { message: s.message, suggestion: s.suggestion, chips: s.chips, category: s.category });
@@ -79,12 +79,12 @@ export async function executeTurn(job, { user, game, text = '', pro = false, wan
         { role: 'user', text, at: Date.now(), refused: true, turn: job.id },
         { role: 'assistant', text: `${s.message} ${s.suggestion}`, at: Date.now(), refused: true, events: s.chips.length ? [['ask', { question: t('builder.refusals.tryThese'), options: s.chips }]] : [], turn: job.id },
       ]);
-      return endUncharged(job, 'refused', { refused: s.category });
+      return await endUncharged(job, 'refused', { refused: s.category });
     }
     // 2. The daily turn limit. Charge, save the message and mark the build running in one transaction: from here the
     //    message is durable (a restart carries the build on).
     name = provider || providerName(allowanceFor(user).pool); const day = today();
-    const taken = tx(() => {
+    const taken = await txa(async () => {
       const charge = takeTurn(user, day, { pro: !!pro, turnId: job.id });
       if (!charge) return null;
       if (!provider) name = providerName(charge.pool);   // the pool that pays this very message
@@ -97,7 +97,7 @@ export async function executeTurn(job, { user, game, text = '', pro = false, wan
     });
     if (!taken) {
       emit('error', { message: limitMessage(user, t), code: 'limit' });
-      return endUncharged(job, 'limit');
+      return await endUncharged(job, 'limit');
     }
     uploads = taken; job.attempt = 1; job.phase = 'running'; job.resolveScreened(true);
     // A follow-up already on its way (it waited for this screening) is stored first, so round 1 reads it.
@@ -160,17 +160,17 @@ export async function executeTurn(job, { user, game, text = '', pro = false, wan
     if (job.handedOff || job.ended) return;
     if (r && r.ok) emit('text', { text: `${job.seg.text.trim() ? '\n\n' : ''}${t('builder.planStarted')}` });
   }
-  endBuild(job, { usage });
+  await endBuild(job, { usage });
 }
 
 /** A build that ended before it was charged (refused, no turns left, stopped while screening): no transcript reply. */
-function endUncharged(job, end, extra = {}) {
+async function endUncharged(job, end, extra = {}) {
   if (job.ended || job.handedOff) return;
   job.end = end;
   turns.finish(job.id, { status: statusOf(end), end, durationMs: Date.now() - job.t0 });
   const left = turnsLeft(job.userId);
   job.emit('done', { turnsLeft: left });
-  runner.ended(job, { ok: false, ...(extra.refused ? { refused: extra.refused } : { error: end }), turnsLeft: left });
+  await runner.ended(job, { ok: false, ...(extra.refused ? { refused: extra.refused } : { error: end }), turnsLeft: left });
 }
 
 /**
@@ -178,10 +178,10 @@ function endUncharged(job, end, extra = {}) {
  * the final reply (with the steps record and the Builder state), the row, the refund rule, 'done', then runner.ended.
  * A second call, or a call after the hand-off, does nothing.
  */
-export function endBuild(job, { usage = job.usage || {} } = {}) {
+export async function endBuild(job, { usage = job.usage || {} } = {}) {
   if (job.ended || job.handedOff) return;
   const reason = job.ac.signal.aborted ? String(job.ac.signal.reason) : null;
-  if (job.phase === 'screening') return endUncharged(job, STATUS[reason] ? reason : usage.error ? 'error' : 'stopped');
+  if (job.phase === 'screening') return await endUncharged(job, STATUS[reason] ? reason : usage.error ? 'error' : 'stopped');
   const { t = tEn, pro = false, name = null } = job.ctx || {};
   const end = reason ? (STATUS[reason] ? reason : 'stopped') : usage.error ? 'error' : 'ok';
   const versions = turns.versionsSince(job.gameId, job.base).length;
@@ -203,7 +203,7 @@ export function endBuild(job, { usage = job.usage || {} } = {}) {
   if (job.perf) log('info', 'builder build ended', { turn: job.id, game: job.gameId, end, ms: durationMs, firstV: job.firstV || 0, versions, ...job.perf, otherMs: Math.max(0, durationMs - job.perf.modelMs - job.perf.testMs - job.perf.playMs), canvas: !!(state && state.canvas) });
   const left = turnsLeft(job.userId);
   job.emit('done', { turnsLeft: left, ...(rec ? { steps: rec } : {}), ...(refunded ? { refunded: true } : {}), end });
-  runner.ended(job, { ok: end === 'ok', ...(end === 'ok' ? {} : { error: end === 'error' ? usage.error : end }), turnsLeft: left });
+  await runner.ended(job, { ok: end === 'ok', ...(end === 'ok' ? {} : { error: end === 'error' ? usage.error : end }), turnsLeft: left });
 }
 
 /**

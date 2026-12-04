@@ -201,7 +201,7 @@ test('the free cap lives in the database: a restart (the in-memory limiter reset
   assert.equal((await draft(teacher, { topic: 'Owls' })).json.left, 2);
   assert.equal((await scan(teacher, { text: X2 })).json.left, 1);
   RL._reset();   // what a deploy or restart used to do to the count
-  assert.equal(A.left(teacher), 1, 'still 1 left after the reset');
+  assert.equal(await A.left(teacher), 1, 'still 1 left after the reset');
   assert.equal((await frameInit(teacher)).proofAi.left, 1, 'the page\'s number is the same count');
   assert.equal(q.get('SELECT n FROM proof_ai_days WHERE user_id=?', teacher.id).n, 2);
   assert.equal((await draft(teacher, { topic: 'Owls' })).json.left, 0);
@@ -210,8 +210,8 @@ test('the free cap lives in the database: a restart (the in-memory limiter reset
   assert.equal(capped.status, 429); assert.equal(capped.json.code, 'cap');
   // the day is a UTC calendar day: yesterday's row does not count today, and old rows are pruned
   q.run('UPDATE proof_ai_days SET day=? WHERE user_id=?', '2000-01-01', teacher.id);
-  assert.equal(A.left(teacher), 3);
-  A._resetPrune(); assert.equal(A.take(teacher, 'free'), true);
+  assert.equal(await A.left(teacher), 3);
+  A._resetPrune(); assert.equal(await A.take(teacher, 'free'), true);
   assert.equal(q.get("SELECT COUNT(*) n FROM proof_ai_days WHERE day='2000-01-01'").n, 0, 'pruned');
 });
 
@@ -237,7 +237,7 @@ test('why lines: free for passages Oomba drafted for this teacher; any other pas
   config.proofAiFreePerDay = 2;
   fake(() => answer({ passages: [{ title: 'Inside a volcano', text: X1 }] }));
   assert.equal((await draft(teacher, { topic: 'Volcanoes' })).json.left, 1);
-  assert.ok(A.drafted(teacher, X1)); assert.ok(!A.drafted(teacher, X2)); assert.ok(!A.drafted(teacher2, X1), 'per teacher');
+  assert.ok(await A.drafted(teacher, X1)); assert.ok(!(await A.drafted(teacher, X2))); assert.ok(!(await A.drafted(teacher2, X1)), 'per teacher');
   assert.equal(q.get('SELECT COUNT(*) n FROM proof_ai_drafts WHERE user_id=?', teacher.id).n, 1);
   assert.equal(JSON.stringify(q.all('SELECT * FROM proof_ai_drafts')).includes('volcano'), false, 'a hash, never the text');
   const m1 = P.plant(X1, { types: ['pc-end'], n: 1, seed: 1 }), m2 = P.plant(X2, { types: ['pc-end'], n: 1, seed: 1 });

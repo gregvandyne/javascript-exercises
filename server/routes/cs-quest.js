@@ -63,9 +63,9 @@ const publishedMap = slugs => Object.fromEntries(slugs.map(s => [s, T.publishedG
 
 // ---------------------------------------------------------------- the catalogue as JSON (teacher pages)
 /** The program for the signed-in teacher: units, lessons (with library status in the school), paths, flags, Builder status. */
-router.get('/api/cs-quest/catalog', requireUser, staffOnly, (req, res) => {
+router.get('/api/cs-quest/catalog', requireUser, staffOnly, async (req, res) => {
   const cat = T.catalogue(), school = schoolFor(req);
-  const lib = T.libraryStatus(req.user, school ? school.id : null);
+  const lib = await T.libraryStatus(req.user, school ? school.id : null);
   const units = cat.units.map(u => ({
     n: u.n, title: u.title, tool: u.tool, optional: !!u.optional, needsSchoolPlan: !!u.needsSchoolPlan,
     lessons: u.lessons.map(l => ({
@@ -80,10 +80,10 @@ router.get('/api/cs-quest/catalog', requireUser, staffOnly, (req, res) => {
   });
 });
 /** One lesson file (the plan page's data) with its library status. */
-router.get('/api/cs-quest/lessons/:key', requireUser, staffOnly, (req, res) => {
+router.get('/api/cs-quest/lessons/:key', requireUser, staffOnly, async (req, res) => {
   const tpl = T.getTemplate(req.params.key); if (!tpl) return bad(req, res, 'notFound', 404);
   const school = schoolFor(req);
-  res.json({ lesson: tpl, setTitles: T.setTitles(tpl), status: statusJson(T.status(req.user, school ? school.id : null, tpl.key)), banks: !!T.bankOf(tpl.exit.setId), builder: tpl.unit === 7 ? builderStatus() : undefined });
+  res.json({ lesson: tpl, setTitles: T.setTitles(tpl), status: statusJson(await T.status(req.user, school ? school.id : null, tpl.key)), banks: !!T.bankOf(tpl.exit.setId), builder: tpl.unit === 7 ? builderStatus() : undefined });
 });
 /** The coverage map (44 ids -> lessons, steps, chapters, items, rubric lines, practices). */
 router.get('/api/cs-quest/coverage', requireUser, staffOnly, (req, res) => res.json(T.coverage()));
@@ -95,46 +95,46 @@ const LIMIT = rateLimit('lesson-new', 120, 3600e3);
 const schoolOr404 = (req, res) => { const school = schoolFor(req); if (!school) bad(req, res, 'notFound', 404); return school; };
 const opts = req => ({ again: b(req).again === true || b(req).again === '1' || b(req).again === 1 });
 /** One lesson: { schoolId?, again? } -> { ok, lesson, created, notes, sets }. */
-router.post('/api/lessons/from-template/:key', requireUser, staffOnly, LIMIT, (req, res) => {
+router.post('/api/lessons/from-template/:key', requireUser, staffOnly, LIMIT, async (req, res) => {
   const school = schoolOr404(req, res); if (!school) return;
-  send(req, res, T.materialise(req.user, school.id, req.params.key, opts(req)), oneResult);
+  send(req, res, await T.materialise(req.user, school.id, req.params.key, opts(req)), oneResult);
 });
 /** A whole unit: { band: '1b' | '2', schoolId?, again? } -> { ok, lessons, skipped, missing }. */
-router.post('/api/lessons/from-template/unit/:unit', requireUser, staffOnly, LIMIT, (req, res) => {
+router.post('/api/lessons/from-template/unit/:unit', requireUser, staffOnly, LIMIT, async (req, res) => {
   const school = schoolOr404(req, res); if (!school) return;
   const band = bandOf(b(req).band); if (!band) return bad(req, res, 'band');
-  send(req, res, T.materialiseUnit(req.user, school.id, req.params.unit, band, opts(req)), manyResult);
+  send(req, res, await T.materialiseUnit(req.user, school.id, req.params.unit, band, opts(req)), manyResult);
 });
 /** A published path (core10-no-builder, full, cs-ed-week, device-first): { band, schoolId?, again? }. */
-router.post('/api/lessons/from-template/path/:path', requireUser, staffOnly, LIMIT, (req, res) => {
+router.post('/api/lessons/from-template/path/:path', requireUser, staffOnly, LIMIT, async (req, res) => {
   const school = schoolOr404(req, res); if (!school) return;
   const band = bandOf(b(req).band); if (!band) return bad(req, res, 'band');
-  send(req, res, T.materialisePath(req.user, school.id, req.params.path, band, opts(req)), manyResult);
+  send(req, res, await T.materialisePath(req.user, school.id, req.params.path, band, opts(req)), manyResult);
 });
 /** The same three through one body: { key } | { keys: [...] } | { unit, band } | { path, band }, plus schoolId? and again?. */
-router.post('/api/lessons/from-template', requireUser, staffOnly, LIMIT, (req, res) => {
+router.post('/api/lessons/from-template', requireUser, staffOnly, LIMIT, async (req, res) => {
   const school = schoolOr404(req, res); if (!school) return;
   const body = b(req), o = opts(req);
-  if (body.key) return send(req, res, T.materialise(req.user, school.id, body.key, o), oneResult);
-  if (Array.isArray(body.keys)) { if (!body.keys.length || body.keys.length > 60) return bad(req, res, 'badRequest'); return send(req, res, T.materialiseMany(req.user, school.id, body.keys.map(String), o), manyResult); }
+  if (body.key) return send(req, res, await T.materialise(req.user, school.id, body.key, o), oneResult);
+  if (Array.isArray(body.keys)) { if (!body.keys.length || body.keys.length > 60) return bad(req, res, 'badRequest'); return send(req, res, await T.materialiseMany(req.user, school.id, body.keys.map(String), o), manyResult); }
   const band = bandOf(body.band);
-  if (body.unit !== undefined && body.unit !== '') { if (!band) return bad(req, res, 'band'); return send(req, res, T.materialiseUnit(req.user, school.id, body.unit, band, o), manyResult); }
-  if (body.path) { if (!band) return bad(req, res, 'band'); return send(req, res, T.materialisePath(req.user, school.id, body.path, band, o), manyResult); }
+  if (body.unit !== undefined && body.unit !== '') { if (!band) return bad(req, res, 'band'); return send(req, res, await T.materialiseUnit(req.user, school.id, body.unit, band, o), manyResult); }
+  if (body.path) { if (!band) return bad(req, res, 'band'); return send(req, res, await T.materialisePath(req.user, school.id, body.path, band, o), manyResult); }
   return bad(req, res, 'badRequest');
 });
 /** Reset to the CS Quest version (P21): a fresh copy takes over the old copy's class assignments and dates. */
-router.post('/api/lessons/:id/reset-template', requireUser, staffOnly, LIMIT, (req, res) => send(req, res, T.resetLesson(req.user, req.params.id), r => ({
+router.post('/api/lessons/:id/reset-template', requireUser, staffOnly, LIMIT, async (req, res) => send(req, res, await T.resetLesson(req.user, req.params.id), r => ({
   ok: true, lesson: lessonJson(r.lesson), old: lessonJson(r.old), moved: r.moved.map(m => ({ classId: m.classId, classLessonId: m.classLesson.id })), kept: r.kept, notes: r.notes,
 })));
 /** Switch on the game: text steps that stood in for a game that is published now become game steps in place. */
-router.post('/api/lessons/:id/switch-on-games', requireUser, staffOnly, LIMIT, (req, res) => send(req, res, T.switchOnGames(req.user, req.params.id), r => ({
+router.post('/api/lessons/:id/switch-on-games', requireUser, staffOnly, LIMIT, async (req, res) => send(req, res, await T.switchOnGames(req.user, req.params.id), r => ({
   ok: true, switched: r.switched, toast: req.t('cs.state.gamesOn', { count: r.switched }),
 })));
 
 // ---------------------------------------------------------------- the plan page's buttons: live, assign
 /** The copy of a lesson file in the teacher's library for the school, made when missing. -> { lesson, sets, steps } | null */
-function copyOf(u, schoolId, tpl) {
-  const r = T.materialise(u, schoolId, tpl.key);
+async function copyOf(u, schoolId, tpl) {
+  const r = await T.materialise(u, schoolId, tpl.key);
   return r.ok ? { lesson: r.lesson, sets: r.sets, steps: r.steps || L.steps(r.lesson.id) } : null;
 }
 /**
@@ -144,14 +144,14 @@ function copyOf(u, schoolId, tpl) {
  * Board with the unit review, or Would You Rather with the lesson's starter; with a class picked, and bound to the
  * lesson's step when the class has the lesson (the run then writes the gradebook cell).
  */
-router.post('/api/cs-quest/lessons/:key/live', requireUser, staffOnly, LIMIT, (req, res) => {
+router.post('/api/cs-quest/lessons/:key/live', requireUser, staffOnly, LIMIT, async (req, res) => {
   if (!liveOn() || !liveCanHost(req.user)) return bad(req, res, 'liveOff', 404);
   const tpl = T.getTemplate(req.params.key), school = schoolFor(req);
   if (!tpl || !school) return bad(req, res, 'notFound', 404);
   const what = String(b(req).what || ''), classId = String(b(req).classId || '');
   const c = classId ? S.getClass(classId) : null;
   if (classId && (!c || c.school_id !== school.id || !S.canManageClass(req.user, c))) return bad(req, res, 'notFound', 404);
-  const copy = copyOf(req.user, school.id, tpl); if (!copy) return bad(req, res, 'notFound', 404);
+  const copy = await copyOf(req.user, school.id, tpl); if (!copy) return bad(req, res, 'notFound', 404);
   const q = new URLSearchParams();
   const stepFor = slug => copy.steps.find(s => s.kind === 'game' && s.game_slug === slug);
   let step = null;
@@ -169,12 +169,12 @@ router.post('/api/cs-quest/lessons/:key/live', requireUser, staffOnly, LIMIT, (r
   res.json({ ok: true, redirect: `/live?${q}`, ...(note ? { note, toast: note } : {}) });
 });
 /** Assign to class: { classId, opensAt?, dueAt?, unitId?, schoolId? }: the lesson is materialised first, then assigned. */
-router.post('/api/cs-quest/lessons/:key/assign', requireUser, staffOnly, LIMIT, (req, res) => {
+router.post('/api/cs-quest/lessons/:key/assign', requireUser, staffOnly, LIMIT, async (req, res) => {
   const tpl = T.getTemplate(req.params.key), school = schoolFor(req), body = b(req);
   if (!tpl || !school) return bad(req, res, 'notFound', 404);
   const c = S.getClass(String(body.classId || ''));
   if (!c || c.school_id !== school.id || !S.canManageClass(req.user, c)) return bad(req, res, 'notFound', 404);
-  const copy = copyOf(req.user, school.id, tpl); if (!copy) return bad(req, res, 'notFound', 404);
+  const copy = await copyOf(req.user, school.id, tpl); if (!copy) return bad(req, res, 'notFound', 404);
   const r = L.assign(req.user, c.id, copy.lesson.id, { unitId: body.unitId || null, opensAt: body.opensAt || null, dueAt: body.dueAt || null });
   if (!r.ok) return r.code === 'alreadyAssigned' ? res.status(400).json({ error: req.t('lessons.errors.alreadyAssigned', { class: c.name }), code: r.code }) : bad(req, res, r.code, r.code === 'notFound' ? 404 : 400);
   res.json({ ok: true, lesson: lessonJson(copy.lesson), classLessonId: r.classLesson.id, restored: !!r.restored, toast: req.t(r.restored ? 'lessons.assign.restored' : 'lessons.assign.done', { class: c.name }) });
@@ -189,7 +189,7 @@ router.post('/api/cs-quest/lessons/:key/assign', requireUser, staffOnly, LIMIT, 
  * 'YYYY-MM-DD' (today when empty), cadence: daily | weekdays | weekly | twice-weekly (weekdays), dueDays? }.
  * -> { ok, unit: { id, name } | null, assigned: [{ lessonId, key?, classLessonId, opensAt, dueAt, restored }], skipped, materialised, missing }
  */
-function assignUnit(req, res, classId) {
+async function assignUnit(req, res, classId) {
   const u = req.user, c = S.getClass(String(classId || ''));
   if (!c || c.archived_at || !S.canManageClass(u, c)) return bad(req, res, 'notFound', 404);
   const body = { ...b(req) };
@@ -219,7 +219,7 @@ function assignUnit(req, res, classId) {
     }
     if (!keys) return bad(req, res, 'badRequest');
     if (keys.length > 60) return bad(req, res, 'badRequest');
-    const m = T.materialiseMany(u, c.school_id, keys);
+    const m = await T.materialiseMany(u, c.school_id, keys);
     for (const x of m.lessons) { lessonIds.push(x.lesson.id); keyOf.set(x.lesson.id, x.key); if (x.created) materialised.push({ key: x.key, lessonId: x.lesson.id, notes: x.notes }); }
     if (m.skipped.length && !m.lessons.length) return bad(req, res, m.skipped[0].code, m.skipped[0].code === 'notFound' ? 404 : 400);
   }
@@ -239,9 +239,9 @@ function assignUnit(req, res, classId) {
     toast: req.t('cs.unitForm.done', { count: r.assigned.length, class: c.name }) + (r.skipped.length ? ` ${req.t('cs.unitForm.skipped', { count: r.skipped.length, list: r.skipped.map(x => { const k = keyOf.get(x.lessonId); const m = k && /\d\.\d$/.exec(k); return m ? m[0] : ''; }).filter(Boolean).join(', ') })}` : ''),
   });
 }
-router.post('/api/classes/:id/assign-unit', requireUser, staffOnly, LIMIT, (req, res) => assignUnit(req, res, req.params.id));
+router.post('/api/classes/:id/assign-unit', requireUser, staffOnly, LIMIT, async (req, res) => await assignUnit(req, res, req.params.id));
 /** The plan page's form: the class comes in the body ({ classId, what, band, start, cadence, dueDays }). */
-router.post('/api/cs-quest/assign-unit', requireUser, staffOnly, LIMIT, (req, res) => assignUnit(req, res, b(req).classId));
+router.post('/api/cs-quest/assign-unit', requireUser, staffOnly, LIMIT, async (req, res) => await assignUnit(req, res, b(req).classId));
 
 // ---------------------------------------------------------------- the pages
 const pageSchool = (req, res) => {
@@ -259,11 +259,11 @@ function pathMisses(cat, band) {
   return out;
 }
 /** The signed-in program page: band toggle, Before you start, the four paths, the seven units with lesson rows. */
-router.get('/teach/cs-quest', requireUser, staffPage, (req, res) => {
+router.get('/teach/cs-quest', requireUser, staffPage, async (req, res) => {
   const t = req.t, u = req.user, school = pageSchool(req, res); if (!school) return;
   const cat = T.catalogue(), band = bandOf(req.query.band) || '1B';
   const body = V.programBody(req, {
-    cat, band, school, schools: staffSchools(u), lib: T.libraryStatus(u, school.id), flags: { quizSteps: !!config.quizSteps, live: liveOn() && liveCanHost(u) },
+    cat, band, school, schools: staffSchools(u), lib: await T.libraryStatus(u, school.id), flags: { quizSteps: !!config.quizSteps, live: liveOn() && liveCanHost(u) },
     builder: builderStatus(), classes: classesFor(u, school.id), zone: S.zoneOf(S.getSchool(school.id)), published: publishedMap(CS_GAMES), misses: pathMisses(cat, band),
   });
   page(req, res, { title: t('cs.program.title'), active: 'classes', body, head: V.CSS, scripts: ['/js/cs.js'], back: '/teach', backLabel: t('school.teach.title') });
@@ -276,7 +276,7 @@ router.get('/teach/cs-quest/coverage', requireUser, staffPage, (req, res) => {
   page(req, res, { title: t('cs.coverage.title'), active: 'classes', body, head: V.CSS, back: '/teach/cs-quest', backLabel: 'CS Quest' });
 });
 /** The plan page, its print view, its printables and its projector questions. */
-router.get('/teach/cs-quest/:key', requireUser, staffPage, (req, res) => {
+router.get('/teach/cs-quest/:key', requireUser, staffPage, async (req, res) => {
   const t = req.t, u = req.user;
   const tpl = T.getTemplate(req.params.key);
   if (!tpl) return T.isKey(req.params.key) ? notFound(req, res, t('cs.plan.notWritten')) : notFound(req, res);
@@ -300,7 +300,7 @@ router.get('/teach/cs-quest/:key', requireUser, staffPage, (req, res) => {
     if (!items) return notFound(req, res, t('cs.plan.bankMissing'));
     return page(req, res, { title: tpl.title, body: projectorBody(req, { cat, tpl, which, items, back }), ...bare, bodyClass: 'csq-proj-page', scripts: ['/js/cs.js'] });
   }
-  const st = T.status(u, school.id, tpl.key);
+  const st = await T.status(u, school.id, tpl.key);
   const current = st && st.current;
   const assigned = current ? L.assignedClasses(current.id).filter(a => !a.archived_at && S.canManageClass(u, S.getClass(a.class_id))) : [];
   const classes = classesFor(u, school.id);

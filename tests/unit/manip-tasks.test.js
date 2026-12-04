@@ -201,11 +201,11 @@ test('the catalog lists each tool\'s practice tasks as lessons; the hand-out rou
   HO.removeHandout(teacher, cls, h.id);
 });
 
-test('deleting an account takes its practice counts', () => {
+test('deleting an account takes its practice counts', async () => {
   const kidAlone = createUser({ username: 'MtsAlone', password: 'secret123' });
   MT.practiceCheck(kidAlone, { task: T5, seed: 3, work: sol(T5, 3).work, first: true });
   assert.equal(q.get('SELECT COUNT(*) n FROM manip_practice WHERE user_id=?', kidAlone.id).n, 1);
-  const r = deleteAccount(kidAlone.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
+  const r = await deleteAccount(kidAlone.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.ok(r.ok, r.code);
   assert.equal(q.get('SELECT COUNT(*) n FROM manip_practice WHERE user_id=?', kidAlone.id).n, 0);
 });

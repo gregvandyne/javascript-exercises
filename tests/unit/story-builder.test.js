@@ -582,7 +582,7 @@ test('account deletion removes a person\'s stories and their files', async () =>
   const u = kid();
   const s = doneStory(u);
   const dir = onDisk(J.storyPrefix(s.id)); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'story.mp4'), 'x');
-  const r = deleteAccount(u.id, null, { by: 'self', parentMade: false });
+  const r = await deleteAccount(u.id, null, { by: 'self', parentMade: false });
   assert.ok(r.ok, JSON.stringify(r));
   assert.equal(J.get(s.id), null);
   assert.ok(!fs.existsSync(dir));

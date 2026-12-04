@@ -38,7 +38,7 @@ async function seedMode() {
   const cls = S.classesOf(teacher.id, 'teacher')[0];
   const must = (r, what) => { if (!r || r.ok === false) throw new Error(`seed: ${what} failed: ${JSON.stringify(r)}`); return r; };
   // A CS Quest lesson (the first of unit 1, grades 3-5), assigned, with work from four of the five students.
-  const made = must(T.materialise(teacher, cls.school_id, 'csq-1b-1.1'), 'CS Quest lesson');
+  const made = must(await T.materialise(teacher, cls.school_id, 'csq-1b-1.1'), 'CS Quest lesson');
   const cl = must(L.assign(teacher, cls.id, made.lesson.id, {}), 'assign').classLesson;
   const kids = S.roster(cls.id).filter(p => p.role === 'student' && p.username !== 'DemoStudent');
   // The seed's classmates have realistic made-up names; the shots use the fun demo nicknames instead.

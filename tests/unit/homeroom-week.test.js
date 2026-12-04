@@ -373,14 +373,14 @@ test('copying a plan: the preview first (groups by name or key, a missing group 
   assert.equal(nx.days[1].parts[1].give[0].what, 'Sudoku Garden');
 });
 
-test('the account goes: the dated plans it made go too; a class deleted takes its own', () => {
+test('the account goes: the dated plans it made go too; a class deleted takes its own', async () => {
   const t = staff('Ms Gone'); TOOLS.givePlan(t.id);
   config.homeroomUsers = [...config.homeroomUsers, t.username.toLowerCase()];
   const c = S.createClass(boss, oak.id, { name: 'Room 3', teacherId: t.id }).class;
   const w = HW.cleanWeek(t, c, { week: 'next', days: [{ day: 'Monday', parts: [{ kind: 'slides', minutes: 5 }] }] }).week;
   assert.ok(HW.useWeek(t, c, w).ok);
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE created_by=?', t.id).n, 1);
-  assert.ok(deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true }).ok);
+  assert.ok((await deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true })).ok);
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_week_days WHERE created_by=?', t.id).n, 0);
   const c2 = S.createClass(boss, oak.id, { name: 'Room 4', teacherId: rivera.id }).class;
   assert.ok(HW.useWeek(rivera, c2, HW.cleanWeek(rivera, c2, { week: 'next', days: [{ day: 'Monday', parts: [{ kind: 'slides', minutes: 5 }] }] }).week).ok);

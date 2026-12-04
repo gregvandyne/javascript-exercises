@@ -244,3 +244,57 @@ test('a function that became async may be passed to an Express route or app.use 
   }, ['server/routes/a.js']);
   assert.deepEqual(problems.map(p => p.why), ['guard became async but is used as a value here (CallExpression)'], 'only the register() use stops');
 });
+
+test('a table marked `// db-async: awaited` may hold functions that became async', () => {
+  const { problems } = go({
+    'server/routes/a.js': "import { q } from '../db.js';\nconst tabA = () => q.get('SELECT 1');\nconst tabB = () => q.get('SELECT 2');\nconst tabs = { a: tabA }; // db-async: awaited\nconst other = { b: tabB };\n",
+  }, ['server/routes/a.js']);
+  assert.deepEqual(problems.map(p => p.why), ['tabB became async but is used as a value here (ObjectProperty)']);
+});
+
+test('a default parameter that becomes async moves into the body', () => {
+  const { out, problems } = go({
+    'server/services/a.js': "import { q } from '../db.js';\nconst row = id => q.get('SELECT * FROM t WHERE id=?', id);\nexport function games(id, r = row(id)) {\n  return r.n;\n}\n",
+  }, ['server/services/a.js']);
+  assert.deepEqual(problems, []);
+  assert.match(out['server/services/a.js'], /export async function games\(id, r\) \{\n\s+if \(r === undefined\)\s+r = await row\(id\);\n\s+return r\.n;/);
+});
+
+test('a transparent wrapper (nudges.js safe) is seen through: the wrapped export is followed to its callers', async () => {
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const files = {
+    [`${ROOT}/server/services/nudges.js`]: "import { q } from '../db.js';\nconst safe = (name, fn) => (...a) => fn(...a);\nexport const onStart = safe('start', ({ id }) => { q.run('UPDATE t SET n=1 WHERE id=?', id); return { ok: true }; });\n",
+    [`${ROOT}/server/services/billing-x.js`]: "import { onStart } from './nudges.js';\nexport function started(id) { return onStart({ id }).ok; }\n",
+  };
+  const keys = Object.keys(files);
+  const r = run({ files: keys, batch: [keys[0]], read: f => files[f], db: `${ROOT}/server/db.js` });
+  assert.deepEqual(r.problems, []);
+  assert.match(r.changed.get(keys[0]), /export const onStart = safe\('start', async \(\{ id \}\) => \{ await qa\.run/);
+  assert.match(r.changed.get(keys[1]), /export async function started\(id\) \{ return \(await onStart\(\{ id \}\)\)\.ok; \}/);
+});
+
+test('a named function passed to a one-function hook: the hook\'s call is awaited', async () => {
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const files = {
+    [`${ROOT}/server/services/homeroom-live.js`]: "import { q } from '../db.js';\nimport * as SH from './homeroom-share.js';\nfunction shareDeskOf(c) { return q.get('SELECT 1 FROM t WHERE id=?', c.id); }\nSH.onDesk(shareDeskOf);\n",
+    [`${ROOT}/server/services/homeroom-share.js`]: "let deskHook = null;\nexport const onDesk = fn => { deskHook = fn; };\nexport function board(c) { const d = deskHook ? deskHook(c) : null; return d; }\n",
+  };
+  const keys = Object.keys(files);
+  const r = run({ files: keys, batch: [keys[0]], read: f => files[f], db: `${ROOT}/server/db.js` });
+  assert.deepEqual(r.problems, []);
+  assert.match(r.changed.get(keys[1]), /export async function board\(c\) \{ const d = deskHook \? await deskHook\(c\) : null; return d; \}/);
+});
+
+test('a test that loads db.js with `const { q, tx } = await import(...)` moves too', () => {
+  const { out, problems } = go({
+    'tests/unit/t.test.js': "import test from 'node:test';\nconst { q, uid, tx } = await import('../../server/db.js');\ntest('x', () => { tx(() => { q.run('DELETE FROM t'); }); assert(q.get('SELECT 1'), uid()); });\n",
+  }, ['tests/unit/t.test.js']);
+  assert.deepEqual(problems, []);
+  const t = out['tests/unit/t.test.js'];
+  assert.match(t, /const \{ uid, qa, txa \} = await import\('\.\.\/\.\.\/server\/db\.js'\);/);
+  assert.match(t, /test\('x', async \(\) => \{ await txa\(async \(\) => \{ await qa\.run\('DELETE FROM t'\); \}\); assert\(await qa\.get\('SELECT 1'\), uid\(\)\); \}\);/);
+});

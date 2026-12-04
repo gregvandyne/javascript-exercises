@@ -23,7 +23,7 @@ import * as games from '../services/games.js';
 import { getUser } from '../auth.js';
 import { register } from '../services/jobs.js';
 import { log } from '../services/log.js';
-import { audit, tx, today, uid } from '../db.js';
+import { audit, today, uid, txa } from '../db.js';
 import { tEn, tFor } from '../i18n/index.js';
 import * as turns from './turns.js';
 import * as eta from './eta.js';
@@ -98,13 +98,13 @@ function newJob(row, { attempt = row.attempt } = {}) {
 }
 function start(job, opts) {
   setImmediate(() => {
-    executeTurn(job, opts).catch(e => {
+    executeTurn(job, opts).catch(async e => {
       log('error', 'builder turn failed', { turn: job.id, error: e.message });
       if (job.ended || job.handedOff) return;
-      try { endBuild(job, { usage: { ...(job.usage || {}), error: e.message } }); } catch (e2) {
+      try { await endBuild(job, { usage: { ...(job.usage || {}), error: e.message } }); } catch (e2) {
         log('error', 'builder turn could not end cleanly', { turn: job.id, error: e2.message });
         try { turns.finish(job.id, { status: 'failed', end: 'error', durationMs: Date.now() - job.t0 }); } catch { /* the database is gone */ }
-        ended(job, { ok: false, error: 'error', turnsLeft: 0 });
+        await ended(job, { ok: false, error: 'error', turnsLeft: 0 });
       }
     });
   });
@@ -224,7 +224,7 @@ async function accept(job, o) {
   const early = check(job, o); if (early) return early;
   // A message sent while the first one is still being screened waits for it, so it lands after it in the chat.
   await job.screened;
-  const s = o.screened || await hooks.screen(o.text, { t: o.t });
+  const s = o.screened || (await hooks.screen(o.text, { t: o.t }));
   // The build may have ended, been handed off or carried on into a new build during the two awaits.
   if (life.draining) return fail(o.t, 503, 'studio.api.restarting', 'restarting');
   const cur = jobs.get(o.game.id);
@@ -357,7 +357,7 @@ export const historyFor = (job, messages) => (messages || []).filter(m => m.turn
 
 /** The build ended (agent.endBuild, after 'done'; job.end says how). Synchronous from 'done' to the carry-over
  *  decision, so no follow-up slips in between. result: what runTurn resolves to. */
-export function ended(job, result) {
+export async function ended(job, result) {
   if (job.ended) return;
   job.phase = 'ending'; job.ended = true;
   clearTimers(job);
@@ -366,13 +366,13 @@ export function ended(job, result) {
   // Handed to the model but never answered: not read. They wait again, in order, with the others.
   if (job.reading.length) job.waiting.unshift(...job.reading.splice(0));
   if (job.waiting.length) {
-    try { carryOver(job); } catch (e) { log('error', 'builder follow-ups could not be carried over', { turn: job.id, error: e.message }); }
+    try { await carryOver(job); } catch (e) { log('error', 'builder follow-ups could not be carried over', { turn: job.id, error: e.message }); }
   }
   job.resolveDone(result);
 }
 /** Follow-ups still waiting at the end: a build that finished well starts the next build with them (one turn, at most
  *  maxChain in a row, only while the builder may still build); otherwise they are dropped, with why. */
-function carryOver(job) {
+async function carryOver(job) {
   const list = job.waiting.splice(0); const ids = new Set(list.map(e => e.id));
   const end = job.end || 'error';
   const g = games.getGame(job.gameId), u = getUser(job.userId);
@@ -383,7 +383,7 @@ function carryOver(job) {
   let row = null;
   if (!why) {
     const day = today();
-    row = tx(() => {
+    row = await txa(async () => {
       const id = uid(16);
       const charge = takeTurn(job.userId, day, { pro: !!job.pro, turnId: id });
       // The provider follows the pool this message is charged to (a forced provider, e.g. in tests, stays).
@@ -431,18 +431,18 @@ export function cancel(target, reason = 'stopped') {
   if (job && !job.ended && !job.handedOff) {
     if (!job.ac.signal.aborted) job.ac.abort(reason);
     wake(job);
-    if (!job.timers.backstop) job.timers.backstop = setTimeout(() => backstop(job), LIMITS.backstopMs);
+    if (!job.timers.backstop) job.timers.backstop = setTimeout(async () => await backstop(job), LIMITS.backstopMs);
     hit = true;
   }
   if (reason === 'deleted' && gameId) { publish(gameId, 'gone', {}, job); closeAll(gameId, { live: true }); }
   return hit;
 }
-function backstop(job) {
+async function backstop(job) {
   if (job.ended || job.handedOff) return;
   log('warn', 'builder turn ignored its stop: ended by the runner', { turn: job.id, reason: String(job.ac.signal.reason) });
-  try { endBuild(job, { usage: job.usage || {} }); } catch (e) {
+  try { await endBuild(job, { usage: job.usage || {} }); } catch (e) {
     log('error', 'builder turn could not end cleanly', { turn: job.id, error: e.message });
-    ended(job, { ok: false, error: String(job.ac.signal.reason), turnsLeft: 0 });
+    await ended(job, { ok: false, error: String(job.ac.signal.reason), turnsLeft: 0 });
   }
 }
 

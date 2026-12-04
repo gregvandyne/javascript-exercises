@@ -8,7 +8,7 @@
 //        current sharing level; a version waiting for review is approved as the admin, since an admin made it)
 import express, { Router } from 'express';
 import crypto from 'node:crypto';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { getUser, getUserByName } from '../auth.js';
 import { config } from '../config.js';
 import * as games from '../services/games.js';
@@ -30,9 +30,9 @@ function gate(req, res, next) {
 }
 const shape = g => { const o = getUser(g.owner_id); return { id: g.id, slug: g.slug, title: g.title, owner: o ? o.username : '', visibility: g.visibility, status: g.status, version: g.published_version_id || g.current_version_id }; };
 
-router.get('/api/admin-tool/games', gate, (req, res) => {
+router.get('/api/admin-tool/games', gate, async (req, res) => {
   const s = `%${String(req.query.q || '').slice(0, 60)}%`;
-  const rows = q.all('SELECT g.* FROM games g JOIN users u ON u.id=g.owner_id WHERE g.title LIKE ? OR u.username LIKE ? OR u.display_name LIKE ? ORDER BY g.updated_at DESC LIMIT 25', s, s, s);
+  const rows = await qa.all('SELECT g.* FROM games g JOIN users u ON u.id=g.owner_id WHERE g.title LIKE ? OR u.username LIKE ? OR u.display_name LIKE ? ORDER BY g.updated_at DESC LIMIT 25', s, s, s);
   res.json({ games: rows.map(shape) });
 });
 router.get('/api/admin-tool/games/:id/source', gate, (req, res) => {

@@ -509,12 +509,13 @@ function aiSpendPanel() {
     ${b.ok ? '' : html`<span class="aispend-cap"><b>Cap reached (${b.reason}):</b> the Builder is using the offline builder, picture uploads are paused and public reviews wait for a person.</span>`}</section>`;
 }
 
-router.get('/admin', (req, res) => {
+router.get('/admin', async (req, res) => {
   // The old New users tab is All users on its New view (?tab=newusers keeps working, with its ?range=).
   const tab = req.query.tab === 'newusers' ? 'people' : TABS.some(t => t[0] === req.query.tab) ? req.query.tab : 'queue';
   const c = mod.counts();
   const n = { queue: c.queue, reports: c.reports, chat: c.chat, links: family.openReportCount(), live: liveR.openReports(500).length, schoolreq: schoolRequests.openCount(), searches: webSearch.flaggedCount(), messages: team.adminUnread() };
-  const content = { queue: queueTab, reports: reportsTab, chat: chatTab, links: linksTab, live: liveTab, schoolreq: schoolRequestsTab, people: peopleTab, users: usersTab, messages: messagesTab, searches: searchesTab, audit: auditTab }[tab](req);
+  const content = await {
+    queue: queueTab, reports: reportsTab, chat: chatTab, links: linksTab, live: liveTab, schoolreq: schoolRequestsTab, people: peopleTab, users: usersTab, messages: messagesTab, searches: searchesTab, audit: auditTab }[tab](req); // db-async: awaited: every tab is awaited here
   const tabInfo = TABS.find(t => t[0] === tab);
   const waiting = Object.values(n).reduce((a, b) => a + (b || 0), 0);
   const tabLink = ([k, e, l]) => html`<a href="/admin?tab=${k}" ${k === tab ? raw('aria-current="page"') : ''}><span aria-hidden="true">${e}</span>&nbsp;${l}${n[k] ? html`&nbsp;<span class="badge">${n[k]}</span>` : ''}</a>`;
@@ -705,22 +706,22 @@ router.get('/admin/users/:id/delete', (req, res) => {
   </section>`;
   page(req, res, { title: 'Delete account', active: 'me', body, bodyClass: ADMIN_BODY, head: ADMIN_CSS, back: `/admin?tab=users&username=${encodeURIComponent(u.username)}`, backLabel: 'User' });
 });
-router.post('/api/admin/users/:id/delete', rateLimit('admin-delete', 30, 600e3), (req, res) => {
+router.post('/api/admin/users/:id/delete', rateLimit('admin-delete', 30, 600e3), async (req, res) => {
   const u = getUser(req.params.id);
   if (!u) return res.status(404).json({ error: DELETE_REFUSED.notFound });
   if (String((req.body || {}).confirm || '').trim().toLowerCase() !== u.username.toLowerCase()) return res.status(400).json({ field: 'confirm', error: 'Type the username exactly as shown.' });
-  const r = adminDeleteAccount(req.user, u.id);
+  const r = await adminDeleteAccount(req.user, u.id);
   if (!r.ok) return res.status(r.code === 'notFound' ? 404 : r.code === 'billing' ? 409 : 403).json({ error: DELETE_REFUSED[r.code] || 'Not deleted.' });
   for (const g of r.games || []) cancelBuild(g, 'deleted');   // a build in one of their games stops at once
   res.json({ ok: true, redirect: '/admin?tab=users&deleted=1', toast: 'Account deleted.' });
 });
 
-router.get('/admin/stats', (req, res) => {
+router.get('/admin/stats', async (req, res) => {
   const days = [7, 30, 90].includes(+req.query.days) ? +req.query.days : 30;
-  const k = stats.kpis(), rows = stats.daily(days);
-  const cost = stats.messageCosts(Math.min(days, 30));
+  const k = await stats.kpis(), rows = await stats.daily(days);
+  const cost = await stats.messageCosts(Math.min(days, 30));
   const act = AA.activeCounts(), activeRows = AA.activeByDay(days), busy = AA.mostActive(7, 10);
-  const top7 = stats.topGames(7), topAll = stats.topGamesAllTime(10), builders = stats.topBuilders(10), areas = stats.areas(7), models = stats.aiByModel(30), fresh = stats.newestUsers(8);
+  const top7 = await stats.topGames(7), topAll = await stats.topGamesAllTime(10), builders = await stats.topBuilders(10), areas = await stats.areas(7), models = await stats.aiByModel(30), fresh = await stats.newestUsers(8);
   const tok = t => int((t.input || 0) + (t.output || 0));
   const body = html`
   <div class="pagehead"><h1>${ico('📊', { size: 36 })} Stats</h1><nav class="seg" aria-label="Time range">${[7, 30, 90].map(d => html`<a href="/admin/stats?days=${d}" ${d === days ? raw('aria-current="page"') : ''}>${d} days</a>`)}</nav></div>
@@ -987,7 +988,7 @@ const emailWarning = () => {
   const s = email.emailStatus();
   return s.nudges ? '' : html`<p class="notice bad" role="alert" id="email-warning"><b>Trial emails are not being sent.</b> ${s.problems.join(' ')} <a href="/admin/emails">Emails</a> has the details and the go-live checklist is in <code>docs/emails-go-live.md</code>.</p>`;
 };
-router.get('/admin/emails', (req, res) => {
+router.get('/admin/emails', async (req, res) => {
   const s = email.emailStatus();
   const on = nudges.switchOn();
   const c = email.logCounts();
@@ -1008,7 +1009,7 @@ router.get('/admin/emails', (req, res) => {
       ${nudges.TRIAL_STEPS.map(st => { const x = seq[st] || {}; return html`<tr><td>${STEP_LABEL[st]}</td><td data-label="Waiting">${int((x.pending || 0) + (x.sending || 0))}</td><td data-label="Sent">${int(x.sent)}</td><td data-label="Skipped / canceled">${int((x.skipped || 0) + (x.canceled || 0))}</td><td data-label="Failed">${int(x.failed)}</td></tr>`; })}
     </tbody></table></div>
   </section>
-  ${digestSection(s, to)}
+  ${await digestSection(s, to)}
   <section class="panel" id="e-preview"><h2>Preview and test</h2>
     <p class="small muted">Previews use a sample teacher ("Alex") and a trial starting today. A test goes to ${to ? html`<b dir="ltr">${email.maskEmail(to)}</b> (your Google address, else CONTACT_EMAIL, else EMAIL_REPLY_TO)` : 'nobody: no address is known'}, with "[Test]" in the subject.</p>
     <ul class="stack" style="list-style:none;padding:0">${nudges.TRIAL_STEPS.map(st => html`<li class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span style="min-width:16em">${STEP_LABEL[st]}</span>
@@ -1093,9 +1094,9 @@ const sampleDigest = () => ({ active: [
   { id: 'sample-b', name: 'Coding Club', school: 'Sample School', due: 0, pct: null, toRead: 0, notStarted: 0, live: 2 },
 ], quiet: [{ id: 'sample-c', name: 'Art' }] });
 const sampleSlot = () => { const p = { day: 1, hour: 7, zone: digest.FALLBACK_TZ }; return digest.slotFor(p); };
-function digestSection(s, to) {
+async function digestSection(s, to) {
   const on = digest.switchOn();
-  const c = digest.sendCounts();
+  const c = await digest.sendCounts();
   const n = k => int(c.status[k] || 0);
   const why = Object.entries(c.reasons).map(([k, v]) => `${DIGEST_REASON[k] || k}: ${v}`).join(' · ');
   return html`<section class="panel" id="e-digest"><h2>Weekly class summary</h2>
@@ -1154,8 +1155,8 @@ router.post('/api/admin/emails/test', rateLimit('admin-email-test', 10, 10 * 60e
 
 // ---- APIs ----
 const note = req => String((req.body || {}).note || '').slice(0, 500);
-const gameAct = fn => (req, res) => {
-  const g = fn(req);
+const gameAct = fn => async (req, res) => {
+  const g = await fn(req);
   if (!g) return res.status(404).json({ error: 'Game not found or nothing to do.' });
   res.json({ ok: true });
 };
@@ -1200,7 +1201,7 @@ router.post('/api/admin/chat-reports/:id/dismiss', (req, res) => (mod.dismissCha
 router.post('/api/admin/chat-reports/:id/ban', (req, res) => { const r = mod.banSender(req.user, req.params.id); res.status(r.ok ? 200 : 400).json(r); });
 router.get('/api/admin/users', (req, res) => { const u = mod.findUser(req.query.username); return u ? res.json({ user: u }) : res.status(404).json({ error: 'No user with that exact name.' }); });
 router.post('/api/admin/users/:id/ban', (req, res) => { const r = mod.banUser(req.user, req.params.id, note(req)); res.status(r.ok ? 200 : 400).json(r); });
-router.post('/api/admin/users/:id/photo/remove', (req, res) => (photos.removePhoto(req.params.id, req.user.id) ? res.json({ ok: true }) : res.status(404).json({ error: 'That player has no photo.' })));
+router.post('/api/admin/users/:id/photo/remove', async (req, res) => ((await photos.removePhoto(req.params.id, req.user.id)) ? res.json({ ok: true }) : res.status(404).json({ error: 'That player has no photo.' })));
 // After a ban: pause (ban, reason made-by-banned) the accounts this grown-up made that are still theirs (family.pausableMade:
 // not a child who left or reported them), so the admin can review them.
 router.post('/api/admin/users/:id/pause-made', (req, res) => {

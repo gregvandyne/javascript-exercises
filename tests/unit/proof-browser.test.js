@@ -100,7 +100,7 @@ test('a teacher: Power with AI, Check my passage, why lines to review, then Assi
   assert.equal(await f.locator('#mh-share').count(), 0, 'not saved yet');
   const first = f.locator('#mh-mlist .whyin').first();
   assert.match(await first.inputValue(), /Oomba's reason number 1/);
-  assert.ok(await f.locator('#mh-mlist .aichip').count() >= 1);
+  assert.ok((await f.locator('#mh-mlist .aichip').count()) >= 1);
   await first.fill('Earth is a name, so it starts with a capital letter.');
   await f.locator('#mh-whyreview').evaluate(e => e.scrollIntoView({ block: 'start' }));
   await shot(t.page, 'why-line-review', true);
@@ -201,7 +201,7 @@ test('students on an iPhone 13 by touch: open the step from the lesson, fix, han
   const t = await open(teacher, `/class/${cls.id}/progress/${clId}`, LAPTOP);
   await t.page.waitForSelector('.pf-results');
   assert.match(await t.page.textContent('.pf-results'), SHOTS ? /3 of 3 handed in/ : /2 of 2 handed in/);
-  assert.ok(await t.page.locator('.pf-kinds li').count() >= 2);
+  assert.ok((await t.page.locator('.pf-kinds li').count()) >= 2);
   await t.page.locator('.pf-results').scrollIntoViewIfNeeded();
   if (SHOTS) await t.page.locator('.pf-results').screenshot({ path: path.join(SHOTS, 'teacher-progress-by-kind.png') });
   await shot(t.page, 'teacher-progress', true);
@@ -212,7 +212,7 @@ test('students on an iPhone 13 by touch: open the step from the lesson, fix, han
 
 test('hints a teacher allowed: a student on an iPhone 13 taps Hint, sees the sentence, then the kind; the server counts them', { skip, timeout: 120_000 }, async () => {
   assert.ok(setId, 'the teacher test saved a set');
-  const r = PS.assignSet(teacher, setId, cls.id, { dueAt: isoDay(Date.now() + 7 * 864e5), hints: true });
+  const r = await PS.assignSet(teacher, setId, cls.id, { dueAt: isoDay(Date.now() + 7 * 864e5), hints: true });
   assert.ok(r.ok);
   const s = await open(mia, `/play/mistake-hunt?lesson=${r.classLesson.id}&step=${r.step.id}`, { ...devices['iPhone 13'], reducedMotion: 'reduce' });
   const f = await frameOf(s.page);
@@ -220,7 +220,7 @@ test('hints a teacher allowed: a student on an iPhone 13 taps Hint, sees the sen
   assert.equal(await f.locator('#mh-check').count(), 0, 'still no Check in a graded step');
   await f.locator('#mh-hint').tap();
   await f.waitForSelector('#mh-hintcard');
-  assert.ok(await f.locator('#mh-ptext .hintline').count() >= 1, 'the sentence is highlighted');
+  assert.ok((await f.locator('#mh-ptext .hintline').count()) >= 1, 'the sentence is highlighted');
   assert.doesNotMatch(await f.textContent('#mh-hintcard'), /kind of mistake/);
   await f.locator('#mh-hint').tap();
   await f.waitForFunction(() => /kind of mistake/.test(document.getElementById('mh-hintcard').textContent));

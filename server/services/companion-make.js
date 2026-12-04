@@ -15,7 +15,7 @@
 //   - findLessons: the teacher's own game folders and the class's assigned lessons besides the catalog; a hidden arcade
 //     game is named as turned off (services/game-focus.js), with the closest open lesson of the same topic. Grammar Lab
 //     units and topics for a teacher it lets in (services/grammar-lab-access.js).
-import { q, now, uid, audit } from '../db.js';
+import { now, uid, audit, qa } from '../db.js';
 import * as S from './schools.js';
 import * as D from './dash.js';
 import * as M from './manipulatives.js';
@@ -364,7 +364,7 @@ export function classReport(u, c, { lang = 'en', names = studentNames(u) } = {})
  * games (with the hidden arcade games named as turned off) and, for a teacher Grammar Lab lets in, its units and
  * topics. -> { mine: [...], assigned: [...], hidden: [...], grammarLab: [...] }
  */
-export function findByName(u, words, { classId = null, names = studentNames(u) } = {}) {
+export async function findByName(u, words, { classId = null, names = studentNames(u) } = {}) {
   const w = fold(words);
   // (a title as written or as the AI saw it, filtered like a message; any placeholder reads "student": audit 7b follow-up)
   const ww = fold(String(words || '').replace(/\[student(?: \d{1,3})?\]/gi, ' student '));
@@ -373,7 +373,7 @@ export function findByName(u, words, { classId = null, names = studentNames(u) }
   const hit = title => hit1(fold(title), w) || hit1(asAi(title), ww);
   const out = { mine: [], assigned: [], hidden: [], grammarLab: [] };
   if (!w || w.length < 3) return out;
-  const folders = q.all(`SELECT f.name folder, g.id, g.slug, g.title, g.source FROM game_folders f JOIN game_folder_items i ON i.folder_id=f.id JOIN games g ON g.id=i.game_id
+  const folders = await qa.all(`SELECT f.name folder, g.id, g.slug, g.title, g.source FROM game_folders f JOIN game_folder_items i ON i.folder_id=f.id JOIN games g ON g.id=i.game_id
     WHERE f.owner_id=? AND g.status!='deleted' ORDER BY f.position, i.position LIMIT 400`, u.id);
   for (const r of folders) {
     if (!hit(r.title) && !hit(r.slug)) continue;

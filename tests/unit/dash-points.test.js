@@ -333,9 +333,9 @@ test('deleting an account: the awards for that student go; the ones a teacher ga
   const x = school();
   await pts(x, { action: 'award', user: x.a.id, reason: 'kind' });
   await pts(x, { action: 'award', user: 'class', reason: 'kind' });
-  D.forgetUser(x.a.id);
+  await D.forgetUser(x.a.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_point_awards WHERE user_id=?', x.a.id).n, 0);
-  D.forgetUser(x.teacher.id);
+  await D.forgetUser(x.teacher.id);
   assert.deepEqual(q.all('SELECT user_id, by_id FROM dash_point_awards WHERE class_id=?', x.c.id), [{ user_id: null, by_id: null }]);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_point_awards WHERE by_id=?', x.teacher.id).n, 0);
 });

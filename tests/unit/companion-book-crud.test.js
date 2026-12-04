@@ -101,10 +101,10 @@ test('rename and duplicate from the chat: the cards\' own functions; several boo
   assert.match(t.text, /I made a copy: “Milo and Zig Take Over the World \(copy\)”/); assert.equal(t.note.bookRef.href, `/library/make/${copy.id}`);
   assert.equal(tap.json.chat.turns.at(-2).note.ask.state, 'answered');
   // another teacher's book id from the AI: refused
-  assert.match(CO.runTool('renameBook', { bookId: theirs, title: 'Mine' }, tctx(u)).result.error, /not one of the teacher's books/);
-  assert.match(CO.runTool('duplicateBook', { bookId: theirs }, tctx(u)).result.error, /not one of the teacher's books/);
+  assert.match((await CO.runTool('renameBook', { bookId: theirs, title: 'Mine' }, tctx(u))).result.error, /not one of the teacher's books/);
+  assert.match((await CO.runTool('duplicateBook', { bookId: theirs }, tctx(u))).result.error, /not one of the teacher's books/);
   // the title's words are checked as on the cards
-  assert.match(CO.runTool('renameBook', { bookId: kip, title: 'Quinn Marsh and the sea' }, tctx(u)).result.error || '', /real child|title/);
+  assert.match((await CO.runTool('renameBook', { bookId: kip, title: 'Quinn Marsh and the sea' }, tctx(u))).result.error || '', /real child|title/);
   CO.reset(u);
 });
 
@@ -153,7 +153,7 @@ test('paint again from the chat, and teachers only: a grown-up gets no book tool
   const u = teacher();
   const kip = await madeBook(u, 'Kip and the Color King');
   // the picture maker is not set up here: the same reason as the book page
-  const r = CO.runTool('repaintBook', { which: 'Kip' }, tctx(u));
+  const r = await CO.runTool('repaintBook', { which: 'Kip' }, tctx(u));
   assert.match(r.result.error, /not set up/);
   // with a stand-in picture maker, a fallback picture is queued through the cards' own function
   const G = await import('../../server/services/storybook-gemini.js');
@@ -163,7 +163,7 @@ test('paint again from the chat, and teachers only: a grown-up gets no book tool
     const row = SB.ownBook(u, kip);
     assert.ok(D.fallbacks(row).length > 0, 'made without the picture maker: every picture is the art pack');
     const want = D.fallbacks(row).length;
-    const c = tctx(u), ok = CO.runTool('repaintBook', { bookId: kip }, c);
+    const c = tctx(u), ok = await CO.runTool('repaintBook', { bookId: kip }, c);
     // checked in a dry run: what would be queued, never "done"; nothing is queued until the answer is saved
     assert.equal(ok.result.done, undefined); assert.equal(ok.result.queued, want); assert.equal(ok.result.painted, 0);
     assert.match(ok.result.note, /not painted yet/);
@@ -180,7 +180,7 @@ test('paint again from the chat, and teachers only: a grown-up gets no book tool
   assert.ok(!CO.toolsFor({ type: 'library' }, g).some(x => ['renameBook', 'duplicateBook', 'deleteBook', 'repaintBook'].includes(x.name)));
   assert.ok(CO.toolsFor({ type: 'library' }, u).some(x => x.name === 'deleteBook'));
   for (const name of ['renameBook', 'duplicateBook', 'deleteBook', 'repaintBook']) {
-    const x = CO.runTool(name, { bookId: kip, title: 'Mine' }, tctx(g));
+    const x = await CO.runTool(name, { bookId: kip, title: 'Mine' }, tctx(g));
     assert.match(x.result.error, /teachers only/, name);
   }
   assert.ok(SB.ownBook(u, kip));

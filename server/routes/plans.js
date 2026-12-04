@@ -17,7 +17,7 @@ import { Router } from 'express';
 import { html, raw } from '../views/html.js';
 import { page, notFound } from '../views/layout.js';
 import * as auth from '../auth.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { config } from '../config.js';
 import { tHtml, localeInfo, DEFAULT_LOCALE } from '../i18n/index.js';
 import { siteHost } from '../site.js';
@@ -43,13 +43,13 @@ export function viewerOf(u) {
   return 'kid';
 }
 /** The schools this account is the school admin of (active, not archived), oldest first. */
-const adminSchools = u => (u && !u.is_guest ? q.all(`SELECT s.* FROM school_members m JOIN schools s ON s.id=m.school_id
+const adminSchools = async u => (u && !u.is_guest ? await qa.all(`SELECT s.* FROM school_members m JOIN schools s ON s.id=m.school_id
   WHERE m.user_id=? AND m.role='admin' AND m.status='active' AND s.archived_at IS NULL ORDER BY s.created_at`, u.id) : []);
 /** Where "Get a school plan" goes: a school admin's own Billing tab, the platform admin's /admin/billing, else the
  *  "for schools" page. */
-function schoolTarget(req) {
+async function schoolTarget(req) {
   const u = req.user;
-  const mine = adminSchools(u)[0];
+  const mine = (await adminSchools(u))[0];
   if (mine && SC.canManageSchool(u, mine.id)) return { href: `/school/${encodeURIComponent(mine.slug)}?tab=billing`, school: mine };
   if (u && SC.isPlatformAdmin(u)) return { href: '/admin/billing', school: null };
   return { href: '/plans/schools', school: null };
@@ -94,7 +94,7 @@ router.get('/plans', on, async (req, res) => {
   // A plan the platform admin gave (no Stripe customer): it is changed by writing to us, not in Manage billing.
   const granted = who === 'grownup' && (mine === 'basic' || mine === 'family') && F.familyPlan(F.familyOfOwner(u.id).id).via === 'grant';
   const email = config.contactEmail || 'greg@oomba.ai';
-  const school = schoolTarget(req);
+  const school = await schoolTarget(req);
   const schoolPlan = school.school ? SB.schoolBilling(school.school).plan : null;
   const ask = who === 'kid' || who === 'staff' ? String(req.query.ask || '') : '';
   const yours = html`<span class="plan-yours">${T('plans.yours')}</span>`;
@@ -200,7 +200,7 @@ export function seatQuote(students, seatCents) {
 router.get('/plans/schools', on, async (req, res) => {
   const t = req.t, f = req.fmt, { T, TH } = words(t, f);
   const prices = await C.planPrices();
-  const target = schoolTarget(req);
+  const target = await schoolTarget(req);
   const email = config.contactEmail || 'greg@oomba.ai';
   const mail = html`<a href="mailto:${email}" dir="ltr">${email}</a>`;
   const seat = prices && prices.school ? prices.school.year.unitAmount : null;

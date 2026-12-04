@@ -185,7 +185,7 @@ test('the teacher: Choose a book, hand it out, the board\'s step, Today, the 3 n
   await page.waitForSelector(`.hr-desk[data-sid="${kids[3].id}"] .hr-rdc`);
   // Dev is half way through his book; Hana picked nothing yet on a free choice for everyone
   const dev = HO.boardView(cls).handouts.find(h => h.reading && h.reading.book && h.reading.book.id === bookB.id && h.students === 1);
-  for (let p = 1; p <= 3; p++) HR.progress(kids[3], cls, dev.id, { page: p });
+  for (let p = 1; p <= 3; p++) await HR.progress(kids[3], cls, dev.id, { page: p });
   HR.handOutReading(teacher, cls, { bookId: '', to: { kind: 'all' }, title: 'Read a book' });
   await page.reload(); await page.waitForSelector('.hr-desk .hr-rdc');
   // (the tile lists what is not done newest first (homeroom.js deskFirst), so "Read a book", handed out after, comes before

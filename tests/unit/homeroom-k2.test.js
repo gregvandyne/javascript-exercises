@@ -259,8 +259,8 @@ test('K-2 reading notes: a drawing, how they liked it and a word, on the book\'s
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, cl, k1.id, ava.id, book.id, book.pages.length, book.pages.length, t, 'library', '111', '111', t, t, t);
   const labels = { happened: 'Something that happened', word: 'A new word', think: 'What I think', k2drew: 'What happened (my drawing)', 'feel.love': 'I loved it.', 'feel.like': 'I liked it.', 'feel.ok': 'It was OK.' };
   const draw = [{ c: '#FF6B4A', pts: [{ x: 0.2, y: 0.2 }, { x: 0.4, y: 0.5 }] }];
-  assert.equal(HR.saveNotes(ava, k1, cl, { k2: { drawing: [], feel: 'love' } }, labels).code, 'drawFirst');
-  assert.equal(HR.saveNotes(ava, k1, cl, { k2: { drawing: draw, feel: 'meh' } }, labels).code, 'pickFeel');
+  assert.equal((await HR.saveNotes(ava, k1, cl, { k2: { drawing: [], feel: 'love' } }, labels)).code, 'drawFirst');
+  assert.equal((await HR.saveNotes(ava, k1, cl, { k2: { drawing: draw, feel: 'meh' } }, labels)).code, 'pickFeel');
   // through the desk's address, with the student's language
   const r = await as(ava)(`/api/desk/${k1.id}/reading/${cl}`, { body: { action: 'notes', notes: { k2: { drawing: draw, feel: 'love', word: ' bunny <b> ' } } } });
   assert.equal(r.status, 200, r.text); assert.equal(r.json.step, 'done');
@@ -272,7 +272,7 @@ test('K-2 reading notes: a drawing, how they liked it and a word, on the book\'s
   const g2 = HR.handOutReading(rivera, g4, { bookId: book.id, to: { kind: 'desk', id: fay.id }, order: 'any' });
   q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, g2.classLesson.id, g4.id, fay.id, book.id, book.pages.length, book.pages.length, t, 'library', '111', '111', t, t, t);
-  assert.equal(HR.saveNotes(fay, g4, g2.classLesson.id, { k2: { drawing: draw, feel: 'love' } }, labels).code, 'noteEmpty');
+  assert.equal((await HR.saveNotes(fay, g4, g2.classLesson.id, { k2: { drawing: draw, feel: 'love' } }, labels)).code, 'noteEmpty');
 });
 
 test('deleting: attendance, K-2 settings and questions go with the student leaving, the account, the class and the school', async () => {
@@ -280,7 +280,7 @@ test('deleting: attendance, K-2 settings and questions go with the student leavi
   AT.setStudentK2(rivera, g4, gus.id, 'off'); AT.mark(rivera, g4, gus.id, 'home'); AT.ask(gus, g4, { kind: 'question' });
   const n = (t, u) => q.get(`SELECT COUNT(*) n FROM ${t} WHERE user_id=?`, u.id).n;
   assert.deepEqual(['homeroom_k2', 'homeroom_attendance', 'homeroom_asks'].map(t => n(t, gus)), [1, 1, 1]);
-  assert.equal(deleteAccount(gus.id, boss, { by: 'admin', leaveSchools: true }).ok, true);
+  assert.equal((await deleteAccount(gus.id, boss, { by: 'admin', leaveSchools: true })).ok, true);
   assert.deepEqual(['homeroom_k2', 'homeroom_attendance', 'homeroom_asks'].map(t => n(t, gus)), [0, 0, 0]);
   // a student leaving the class
   assert.ok(n('homeroom_attendance', cleo) > 0);

@@ -192,8 +192,8 @@ test('createClass: a confirm card; Create makes it as My classes does (audited, 
   assert.equal(S.classesOf(u.id, 'teacher').length, 0, 'nothing before the tap');
   // Another teacher can't tap it.
   const other = teacher();
-  assert.equal(CO.act(other.u, x.id, 'create').ok, false);
-  const r = CO.act(u, x.id, 'create');
+  assert.equal((await CO.act(other.u, x.id, 'create')).ok, false);
+  const r = await CO.act(u, x.id, 'create');
   assert.ok(r.ok, JSON.stringify(r));
   const mine = S.classesOf(u.id, 'teacher');
   assert.equal(mine.length, 1); assert.equal(mine[0].name, 'Test class'); assert.equal(mine[0].school_id, oak.id);
@@ -203,10 +203,10 @@ test('createClass: a confirm card; Create makes it as My classes does (audited, 
   const c2 = CO.current(u).chat, made = c2.turns.at(-1);
   assert.equal(made.change.kind, 'class'); assert.ok(made.change.canUndo);
   assert.equal(c2.turns.find(t => t.id === x.id).note.classNew.state, 'created');
-  assert.equal(CO.act(u, x.id, 'create').ok, false, 'once');
+  assert.equal((await CO.act(u, x.id, 'create')).ok, false, 'once');
   // Open its dashboard: Go there with nothing to carry.
   assert.equal(made.note.nav.open, true);
-  const go = CO.act(u, made.id, 'go');
+  const go = await CO.act(u, made.id, 'go');
   assert.equal(go.href, `/class/${mine[0].id}/dashboard`);
   assert.equal(CO.current(u).pending, false, 'nothing carried');
   assert.equal((await as(u)(go.href)).status, 200, 'the dashboard opens');
@@ -219,7 +219,7 @@ test('createClass: a confirm card; Create makes it as My classes does (audited, 
   standIn(p => (p.messages.length === 1 ? ['createClass', { name: 'Room 9', grade: '4' }] : null), 'Tap Create.');
   const y = lastBot(await ask(u, 'make me a class called Room 9 for grade 4'));
   assert.equal(y.note.classNew.grade, '4');
-  CO.act(u, y.id, 'create');
+  await CO.act(u, y.id, 'create');
   const room = S.classesOf(u.id, 'teacher')[0];
   const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Pat Brook' }).user.id); S.addToClass(boss, room.id, kid.id);
   const turn = CO.current(u).chat.turns.at(-1);
@@ -229,7 +229,7 @@ test('createClass: a confirm card; Create makes it as My classes does (audited, 
   // Not now: nothing made.
   standIn(p => (p.messages.length === 1 ? ['createClass', {}] : null), 'Tap Create.');
   const z = lastBot(await ask(u, 'make a test class'));
-  CO.act(u, z.id, 'createNo');
+  await CO.act(u, z.id, 'createNo');
   assert.equal(S.classesOf(u.id, 'teacher').length, 1);
   assert.equal(lastBot(CO.current(u).chat).note.classNew.state, 'declined');
   await reset(u);

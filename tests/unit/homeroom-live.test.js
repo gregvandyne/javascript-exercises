@@ -340,7 +340,7 @@ test('End class wipes hands, passes, locks and pulses; a new live class starts c
   assert.equal(HV.mineOf(cls, dev.id).pass, 'out', 'the next in line got the pass');
   // an account deleted
   HV.raiseHand(ben, cls, 'question');
-  assert.equal(deleteAccount(ben.id, boss, { by: 'admin', leaveSchools: true }).ok, true);
+  assert.equal((await deleteAccount(ben.id, boss, { by: 'admin', leaveSchools: true })).ok, true);
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_live WHERE user_id=?', ben.id).n, 0);
   // the school deleted: the class's rows go (homeroom_live is in BY_CLASS)
   assert.ok(SD.BY_CLASS.includes('homeroom_live'));

@@ -23,7 +23,7 @@ export const router = Router();
 const noAddressText = (req, where) => (googleEnabled() ? req.t(`digest.${where}.noAddress`) : req.t('digest.page.noAddressPlain'));
 /** The email goes in the account's language, else the one the teacher reads the site in (remembered here; a cross-site
  *  link's ?lang= is not), so the preview and the real email match. */
-const noteLang = req => { if (!req.user.lang && sameOrigin(req)) D.rememberLang(req.user.id, req.locale); };
+const noteLang = async req => { if (!req.user.lang && sameOrigin(req)) await D.rememberLang(req.user.id, req.locale); };
 const CSS = raw(`<link rel="stylesheet" href="/css/schools.css?v=${VERSION}"><link rel="stylesheet" href="/css/digest.css?v=${VERSION}">`);
 const staffOnly = (req, res, next) => {
   if (S.isSchoolStaff(req.user)) return next();
@@ -69,10 +69,10 @@ export function digestPanel(req) {
   </section>`;
 }
 
-router.post('/api/me/digest', requireUser, staffOnly, rateLimit('me-digest', 30, 60e3), (req, res) => {
+router.post('/api/me/digest', requireUser, staffOnly, rateLimit('me-digest', 30, 60e3), async (req, res) => {
   const b = req.body || {};
   const on = b.on === undefined ? undefined : [].concat(b.on).map(String).includes('1') || b.on === true;
-  const r = D.savePrefs(req.user.id, { on, day: b.day, hour: b.hour, tz: b.tz, lang: req.user.lang ? undefined : req.locale });
+  const r = await D.savePrefs(req.user.id, { on, day: b.day, hour: b.hour, tz: b.tz, lang: req.user.lang ? undefined : req.locale });
   if (!r.ok) return res.status(400).json({ error: req.t(`digest.errors.${r.code}`) });
   res.json({ ok: true, prefs: D.prefsOf(req.user.id) });
 });
@@ -102,10 +102,10 @@ function classPanel(req, c) {
   </section>`;
 }
 
-router.get('/teach/summary', requireUser, staffOnly, (req, res) => {
+router.get('/teach/summary', requireUser, staffOnly, async (req, res) => {
   const t = req.t, u = req.user;
-  noteLang(req);
-  const sum = D.summaryFor(u, Date.now(), { names: true });
+  await noteLang(req);
+  const sum = await D.summaryFor(u, Date.now(), { names: true });
   const p = sum.prefs;
   const address = E.addressOf(u.id);
   const sending = p.on && address;
@@ -125,10 +125,10 @@ router.get('/teach/summary', requireUser, staffOnly, (req, res) => {
   page(req, res, { title: t('digest.page.title'), active: 'classes', body, head: CSS, back: '/teach', backLabel: t('nav.classroom') });
 });
 
-router.get('/teach/summary/email', requireUser, staffOnly, (req, res) => {
+router.get('/teach/summary/email', requireUser, staffOnly, async (req, res) => {
   const u = req.user;
-  noteLang(req);
-  const sum = D.summaryFor(u, Date.now());
+  await noteLang(req);
+  const sum = await D.summaryFor(u, Date.now());
   const m = renderDigest(u, sum, D.slotFor(sum.prefs), { locale: D.mailLocale(u) });
   res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
   if (req.query.format === 'text') return res.type('text/plain; charset=utf-8').send(`Subject: ${m.subject}\n\n${m.text}`);

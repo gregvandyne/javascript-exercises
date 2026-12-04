@@ -200,7 +200,7 @@ test('deleting: a set takes the pictures only it used; the account takes them al
   const d = (await up(tmp)).json.ref;
   await call(`${base}/sets`, { method: 'POST', user: tmp, body: { items: [{ t: 'Mine', c: cards(d) }] } });
   assert.equal(has(d), true);
-  const del = deleteAccount(tmp.id, boss, { by: 'admin', leaveSchools: true });
+  const del = await deleteAccount(tmp.id, boss, { by: 'admin', leaveSchools: true });
   assert.equal(del.ok, true, JSON.stringify(del));
   assert.equal(has(d), false, 'the account\'s pictures go with it');
   assert.equal(q.get('SELECT COUNT(*) n FROM flash_pics WHERE owner_id=?', tmp.id).n, 0);

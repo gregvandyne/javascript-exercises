@@ -69,30 +69,30 @@ test('migration 0098: after 0094, its tables and columns; boards saved before it
 
 // The draft job's service (services/manip-drafts.js start). Its POST route is retired (410: drafting with AI is in the Oomba
 // chat now, services/companion-tools.js); a job already running stays readable through GET /api/manipulatives/draft.
-const startDraft = (u, body) => { const r = D.start(u, body); return { status: r.ok ? 200 : r.code === 'notFound' ? 404 : 400, json: r.ok ? { ...r, eta: D.eta() } : { code: r.code } }; };
+const startDraft = async (u, body) => { const r = await D.start(u, body); return { status: r.ok ? 200 : r.code === 'notFound' ? 404 : 400, json: r.ok ? { ...r, eta: await D.eta() } : { code: r.code } }; };
 test('a draft job: queued, running through its steps, done as a recent board ("New"), seen once; one at a time per teacher', async () => {
   const { boss } = world();
   const ai = standIn({ auto: false });
   try {
-    const r = startDraft(boss, { tool: 'clock', brief: 'Two clocks at half past', grade: '2' });
+    const r = await startDraft(boss, { tool: 'clock', brief: 'Two clocks at half past', grade: '2' });
     assert.equal(r.status, 200);
     const id = r.json.job.id;
     assert.ok(['queued', 'running'].includes(r.json.job.status)); assert.equal(r.json.job.brief, 'Two clocks at half past');
     assert.ok(r.json.eta.p75 > 0 && r.json.eta.src === 'default', 'first guesses until there are timed drafts');
     await tick();
-    let row = D.get(id);
+    let row = await D.get(id);
     assert.equal(row.status, 'running'); assert.equal(row.step, 1, 'the AI step'); assert.equal(row.attempt, 1);
     assert.equal(JSON.parse(row.steps).length, 2);
     // A refresh: the page asks again and gets the same job, still running.
     const again = await as(boss)('/api/manipulatives/draft');
     assert.equal(again.json.job.id, id); assert.equal(again.json.job.status, 'running');
     // One at a time: asking again gives back the one that runs; nothing new starts, the AI is not called twice.
-    const second = startDraft(boss, { tool: 'money', brief: 'Make 75 cents' });
+    const second = await startDraft(boss, { tool: 'money', brief: 'Make 75 cents' });
     assert.equal(second.json.already, true); assert.equal(second.json.job.id, id);
     assert.equal(q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', boss.id).n, 1);
     assert.throws(() => q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES ('x', ?, 'clock', '{}', 'queued', 0)", boss.id), /UNIQUE/);
     ai.release(); await D.settled(id);
-    row = D.get(id);
+    row = await D.get(id);
     assert.equal(row.status, 'done'); assert.equal(row.step, 3); assert.equal(JSON.parse(row.steps).length, 4);
     assert.equal(ai.calls.length, 1);
     const prompt = ai.calls[0].messages[0].content;
@@ -123,7 +123,7 @@ test('the AI fails: the draft ends done with the starting board and the reason; 
   const { boss, kids } = world();
   const ai = standIn({ fail: true });
   try {
-    const r = startDraft(boss, { tool: 'clock', brief: 'Six clocks to the quarter hour', grade: '3' });
+    const r = await startDraft(boss, { tool: 'clock', brief: 'Six clocks to the quarter hour', grade: '3' });
     await D.settled(r.json.job.id);
     const job = (await as(boss)('/api/manipulatives/draft')).json.job;
     assert.equal(job.status, 'done'); assert.equal(job.error, null); assert.equal(job.brief, 'Six clocks to the quarter hour'); assert.equal(job.grade, '3');
@@ -132,9 +132,9 @@ test('the AI fails: the draft ends done with the starting board and the reason; 
     assert.equal(q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='recent'", boss.id).n, 1, 'the starting board is in My boards');
     // A failed draft doesn't block the next one.
     const before = q.get('SELECT COUNT(*) n FROM manip_drafts').n, calls = ai.calls.length;
-    const named = startDraft(boss, { tool: 'clock', brief: `Clocks for ${kids[0].roster_name || 'Ada Apple'}` });
+    const named = await startDraft(boss, { tool: 'clock', brief: `Clocks for ${kids[0].roster_name || 'Ada Apple'}` });
     assert.equal(named.status, 400); assert.equal(named.json.code, 'names');
-    assert.equal((startDraft(boss, { tool: 'clock', brief: 'shit' })).json.code, 'words');
+    assert.equal(((await (startDraft(boss, { tool: 'clock', brief: 'shit' })))).json.code, 'words');
     assert.equal(q.get('SELECT COUNT(*) n FROM manip_drafts').n, before, 'nothing stored'); assert.equal(ai.calls.length, calls, 'nothing sent');
     // Students never draft.
     assert.equal((await as(kids[0])('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'tell time' } })).status, 404);
@@ -142,13 +142,13 @@ test('the AI fails: the draft ends done with the starting board and the reason; 
   } finally { M.hooks.create = null; }
   // A student's name added to the class after the draft was asked for: the check before the AI stops it.
   const late = world();
-  const id = D.start(late.boss, { tool: 'clock', brief: 'Clocks for Zed later' }).job.id;
+  const id = (await D.start(late.boss, { tool: 'clock', brief: 'Clocks for Zed later' })).job.id;
   await D.settled(id);
-  assert.equal(D.get(id).status, 'done', 'no AI key: the tool\'s usual board');
+  assert.equal((await D.get(id)).status, 'done', 'no AI key: the tool\'s usual board');
   q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES ('zed1', ?, 'clock', ?, 'interrupted', ?)", late.boss.id, JSON.stringify({ brief: 'Clocks for Zed Zebra' }), Date.now());
   const z = S.createSchoolAccount(late.boss, late.oak.id, { rosterName: 'Zed Zebra' }).user; S.addToClass(late.boss, late.A.id, z.id);
-  D.recover(); await D.settled('zed1');
-  assert.equal(D.get('zed1').status, 'failed'); assert.equal(D.get('zed1').error, 'names');
+  await D.recover(); await D.settled('zed1');
+  assert.equal((await D.get('zed1')).status, 'failed'); assert.equal((await D.get('zed1')).error, 'names');
 });
 
 test('the AI times out, is rate limited or sends bad JSON: one call within one budget (no SDK retries), the starting board, one warn line without the brief', async () => {
@@ -156,7 +156,7 @@ test('the AI times out, is rate limited or sends bad JSON: one call within one b
   const lines = [], saved = { ...AI.AI_CALL };
   AI.hooks.log = (msg, f) => lines.push({ msg, ...f });
   const brief = 'Secret brief words about quarter hours';
-  const draft = async () => { const id = D.start(boss, { tool: 'clock', brief }).job.id; await D.settled(id); return D.view(D.get(id)); };
+  const draft = async () => { const id = (await D.start(boss, { tool: 'clock', brief })).job.id; await D.settled(id); return D.view(await D.get(id)); };
   try {
     // A call that never answers: the budget ends it once, with no second wait.
     Object.assign(AI.AI_CALL, { timeoutMs: 120, busyPauseMs: 10, minRetryMs: 50 });
@@ -196,7 +196,7 @@ test('the AI times out, is rate limited or sends bad JSON: one call within one b
     assert.equal(rest.status, 'done'); assert.equal(rest.result.reason, 'resting'); assert.equal(lines.length, 0);
     // The page never gives up first: the estimate carries the longest a draft takes (the AI budget and a margin).
     Object.assign(AI.AI_CALL, saved);
-    assert.ok(D.eta().max > AI.AI_CALL.timeoutMs);
+    assert.ok((await D.eta()).max > AI.AI_CALL.timeoutMs);
   } finally { Object.assign(AI.AI_CALL, saved); AI.hooks.log = null; M.hooks.create = null; }
 });
 
@@ -204,42 +204,42 @@ test('shutdown and boot: a running draft is handed off (interrupted), run again 
   const { boss } = world();
   const ai = standIn({ auto: false });
   try {
-    const id = D.start(boss, { tool: 'clock', brief: 'Three clocks please' }).job.id;
+    const id = (await D.start(boss, { tool: 'clock', brief: 'Three clocks please' })).job.id;
     await tick();
-    assert.equal(D.get(id).status, 'running');
-    assert.equal(D.handOff(), 1);
-    assert.equal(D.get(id).status, 'interrupted');
+    assert.equal((await D.get(id)).status, 'running');
+    assert.equal(await D.handOff(), 1);
+    assert.equal((await D.get(id)).status, 'interrupted');
     assert.equal((await as(boss)('/api/manipulatives/draft')).json.job.status, 'running', 'the page shows it as still going');
     // The old process stops: its promise ends without writing (the row is no longer running in its attempt).
     ai.release(); await D.settled(id); D._reset();
-    assert.equal(D.get(id).status, 'interrupted');
+    assert.equal((await D.get(id)).status, 'interrupted');
     // The next boot runs it again (attempt 2) and it lands.
     standIn();
-    assert.deepEqual(D.recover(), { resumed: 1, stopped: 0 });
+    assert.deepEqual(await D.recover(), { resumed: 1, stopped: 0 });
     await D.settled(id);
-    assert.equal(D.get(id).status, 'done'); assert.equal(D.get(id).attempt, 2);
+    assert.equal((await D.get(id)).status, 'done'); assert.equal((await D.get(id)).attempt, 2);
     // Too old, or tried too often: failed ('restart'), and the page offers Try again.
     const old = world().boss;
     q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, attempt, created_at) VALUES ('old1', ?, 'clock', ?, 'running', 1, ?)", old.id, JSON.stringify({ brief: 'Old one' }), Date.now() - D.DRAFTS.RESUME_WITHIN_MS - 1000);
     const tired = world().boss;
     q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, attempt, created_at) VALUES ('tired1', ?, 'clock', ?, 'interrupted', 2, ?)", tired.id, JSON.stringify({ brief: 'Tired one' }), Date.now());
-    assert.deepEqual(D.recover(), { resumed: 0, stopped: 2 });
-    assert.equal(D.get('old1').status, 'failed'); assert.equal(D.get('old1').error, 'restart'); assert.equal(D.get('tired1').status, 'failed');
+    assert.deepEqual(await D.recover(), { resumed: 0, stopped: 2 });
+    assert.equal((await D.get('old1')).status, 'failed'); assert.equal((await D.get('old1')).error, 'restart'); assert.equal((await D.get('tired1')).status, 'failed');
     // Finished rows go after KEEP_DAYS; the board stays.
     q.run('UPDATE manip_drafts SET ended_at=? WHERE id=?', Date.now() - (D.DRAFTS.KEEP_DAYS + 1) * 86400e3, id);
-    const boardId = D.get(id).board_id;
-    D.prune();
-    assert.equal(D.get(id), null); assert.ok(M.ownBoard(boss, boardId));
+    const boardId = (await D.get(id)).board_id;
+    await D.prune();
+    assert.equal(await D.get(id), null); assert.ok(M.ownBoard(boss, boardId));
   } finally { M.hooks.create = null; }
 });
 
-test('the estimate: first guesses ("About") until ten timed drafts, then their own times ("Usually")', () => {
+test('the estimate: first guesses ("About") until ten timed drafts, then their own times ("Usually")', async () => {
   const { boss } = world();
   q.run("DELETE FROM manip_drafts WHERE status='done'");
-  assert.equal(D.eta().src, 'default');
+  assert.equal((await D.eta()).src, 'default');
   const t = Date.now();
   for (let i = 0; i < 10; i++) q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, attempt, created_at, started_at, ended_at) VALUES (?, ?, 'clock', '{}', 'done', 1, ?, ?, ?)", `e${i}`, boss.id, t, t - (i + 1) * 10e3, t);
-  const e = D.eta();
+  const e = await D.eta();
   assert.equal(e.src, 'data'); assert.equal(e.p50, 50e3); assert.equal(e.p75, 80e3);
 });
 
@@ -356,7 +356,7 @@ test('a room after recess: leaving keeps it live; an ended room reopens with the
 test('account deletion takes the teacher\'s drafts with their boards', async () => {
   const { boss } = world();
   standIn();
-  try { const id = D.start(boss, { tool: 'clock', brief: 'Clocks again' }).job.id; await D.settled(id); } finally { M.hooks.create = null; }
+  try { const id = (await D.start(boss, { tool: 'clock', brief: 'Clocks again' })).job.id; await D.settled(id); } finally { M.hooks.create = null; }
   assert.ok(q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', boss.id).n > 0);
   M.forgetUser(boss.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', boss.id).n, 0);

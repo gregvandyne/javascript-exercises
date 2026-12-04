@@ -296,7 +296,7 @@ test('Remove from every desk takes all the versions handed out together; the acc
   const t = staff('Ms Gone'); TOOLS.givePlan(t.id); config.homeroomUsers.push(t.username.toLowerCase());
   assert.ok(HL.saveLesson(t, { slug: 'algebra-builder', title: 'Mine', base: M.defaults('algebra-builder', 2) }).ok);
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_lessons WHERE owner_id=?', t.id).n, 1);
-  const res = AD.deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
+  const res = await AD.deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.ok(res.ok, JSON.stringify(res));
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_lessons WHERE owner_id=?', t.id).n, 0);
   assert.equal(q.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id=?', t.id).n, 0);

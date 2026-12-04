@@ -6,7 +6,7 @@ import { ico } from '../views/icon.js';
 import { wordmark } from '../views/brand.js';
 import { avatar, notYou, makeGameBtn } from '../views/components.js';
 import * as auth from '../auth.js';
-import { q, audit } from '../db.js';
+import { audit, qa } from '../db.js';
 import * as photos from '../services/photos.js';
 import * as blob from '../services/blobstore.js';
 import { CharacterError, saveCharacter, clearCharacter } from '../services/character.js';
@@ -126,17 +126,17 @@ router.get('/signup/for/:who', (req, res) => {
   res.redirect(302, whoTarget(req, req.params.who));
 });
 
-router.post('/api/auth/guest', (req, res) => {
+router.post('/api/auth/guest', async (req, res) => {
   if (req.user) return res.json({ ok: true, user: auth.publicUser(req.user) });
   if (!allow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3)) return res.status(429).json({ error: req.t('auth.api.tooManyGuests') });
   const u = auth.createGuest(); auth.startSession(res, u.id, req.headers['user-agent']);
-  if (req.localeSource === 'cookie') saveUserLang(u, req.locale);
-  if (req.themeSource === 'cookie') saveUserTheme(u, req.theme);
+  if (req.localeSource === 'cookie') await saveUserLang(u, req.locale);
+  if (req.themeSource === 'cookie') await saveUserTheme(u, req.theme);
   res.json({ ok: true, user: auth.publicUser(u) });
 });
 // Sign-up limits (services/ratelimit.js SIGNUP): per address, only accounts actually made count toward the hourly cap.
 export { SIGNUP };
-router.post('/api/auth/signup', (req, res) => {
+router.post('/api/auth/signup', async (req, res) => {
   const t = req.t;
   const ip = ipOf(req);
   if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
@@ -161,8 +161,8 @@ router.post('/api/auth/signup', (req, res) => {
   auth.clearTeacherWay(req, res);
   allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   funnel.bump('kid.signup');   // the guardrail: a daily total of new kid accounts (a guest keeping their progress too)
-  if (req.localeSource === 'cookie') saveUserLang(u, req.locale); // a language picked before signing up comes along
-  if (req.themeSource === 'cookie') saveUserTheme(u, req.theme);   // and so does a theme
+  if (req.localeSource === 'cookie') await saveUserLang(u, req.locale); // a language picked before signing up comes along
+  if (req.themeSource === 'cookie') await saveUserTheme(u, req.theme);   // and so does a theme
   res.json({ ok: true, user: auth.publicUser(u) });
 });
 // Sign-in limits. A whole school can sign in at once from one address, so successful sign-ins don't count as failures.
@@ -247,10 +247,10 @@ router.post('/api/me/password', auth.requireAnyAccount, rateLimit('me-password',
 });
 router.get('/api/me', (req, res) => res.json({ user: auth.publicUser(req.user) }));
 // The theme menu and the Me page switch at once with this; signed out it only sets the cookie.
-router.post('/api/me/theme', rateLimit('theme', 30, 60e3), (req, res) => {
+router.post('/api/me/theme', rateLimit('theme', 30, 60e3), async (req, res) => {
   const theme = normalizeTheme((req.body || {}).theme);
   if (!theme) return res.status(400).json({ error: req.t('me.theme.invalid') });
-  setThemeCookie(res, theme); saveUserTheme(req.user, theme);
+  setThemeCookie(res, theme); await saveUserTheme(req.user, theme);
   res.json({ ok: true, theme });
 });
 // ---- Profile photo. Raw body: a JPEG the browser already shrank to a 512px square.
@@ -265,20 +265,20 @@ router.post('/api/me/photo', auth.requireUser, rateLimit('me-photo', 10, 3600e3)
   }
 });
 // ---- My Oomba character (the shared avatar): a parts spec from the kit's lists, never a picture. Guests keep the default.
-router.post('/api/me/character', auth.requireUser, rateLimit('me-character', 60, 3600e3), (req, res) => {
+router.post('/api/me/character', auth.requireUser, rateLimit('me-character', 60, 3600e3), async (req, res) => {
   const t = req.t;
   if (req.user.is_guest) return res.status(403).json({ error: t('me.character.guestOnly') });
-  try { const spec = saveCharacter(req.user.id, (req.body || {}).character); res.json({ ok: true, character: spec, toast: t('me.character.saved') }); }
+  try { const spec = await saveCharacter(req.user.id, (req.body || {}).character); res.json({ ok: true, character: spec, toast: t('me.character.saved') }); }
   catch (e) { if (e instanceof CharacterError) return res.status(400).json({ error: t('me.character.invalid'), field: e.field }); throw e; }
 });
-router.delete('/api/me/character', auth.requireUser, (req, res) => { if (!req.user.is_guest) clearCharacter(req.user.id); res.json({ ok: true }); });
-router.delete('/api/me/photo', auth.requireUser, (req, res) => { photos.removePhoto(req.user.id); res.json({ ok: true }); });
+router.delete('/api/me/character', auth.requireUser, async (req, res) => { if (!req.user.is_guest) await clearCharacter(req.user.id); res.json({ ok: true }); });
+router.delete('/api/me/photo', auth.requireUser, async (req, res) => { await photos.removePhoto(req.user.id); res.json({ ok: true }); });
 // The picture behind /avatars/<id>: the photo for the player, their friends and admins; the emoji for everyone else.
 router.get('/avatars/:id', async (req, res) => {
   const u = auth.getUser(String(req.params.id));
   res.set({ 'Cache-Control': 'private, max-age=600', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' });
   if (!u) return res.status(404).end();
-  if (photos.canSeePhoto(req.user, u) && await blob.send(res.type('jpg'), photos.keyFor(u.id))) return;   // services/blobstore.js
+  if (photos.canSeePhoto(req.user, u) && (await blob.send(res.type('jpg'), photos.keyFor(u.id)))) return;   // services/blobstore.js
   res.type('image/svg+xml').send(photos.emojiSvg(u));
 });
 
@@ -319,28 +319,28 @@ router.post('/api/me/username', auth.requireAnyAccount, rateLimit('me-username',
   }
   res.json({ ok: true, username: r.username });
 });
-router.post('/api/me/name', auth.requireAnyAccount, rateLimit('me-name', 20, 3600e3), (req, res) => {
+router.post('/api/me/name', auth.requireAnyAccount, rateLimit('me-name', 20, 3600e3), async (req, res) => {
   const t = req.t, u = req.user;
   if (!mayEditOwnName(u)) return res.status(404).json({ error: t('errors.api.notFound') });
   const n = cleanRealName((req.body || {}).name, t);
   if (!n.ok) return res.status(400).json({ error: n.error, field: 'name' });
-  q.run('UPDATE users SET display_name=? WHERE id=?', n.value, u.id);
+  await qa.run('UPDATE users SET display_name=? WHERE id=?', n.value, u.id);
   const schools = isSchoolStaff(u) ? setOwnStaffName(u.id, n.value) : 0;
   audit(u.id, 'user.own_name', u.id, { schools });
   res.json({ ok: true });
 });
 
-router.post('/api/me', auth.requireUser, rateLimit('me', 30, 60e3), (req, res) => {
+router.post('/api/me', auth.requireUser, rateLimit('me', 30, 60e3), async (req, res) => {
   const t = req.t;
   const { avatar: av, color, displayName, chatEnabled, lang } = req.body || {};
-  if (av !== undefined) { if (!auth.AVATARS.includes(av)) return res.status(400).json({ error: t('auth.api.pickAvatar') }); q.run('UPDATE users SET avatar=? WHERE id=?', av, req.user.id); }
-  if (color !== undefined) { if (!auth.COLORS.includes(color)) return res.status(400).json({ error: t('auth.api.pickColor') }); q.run('UPDATE users SET color=? WHERE id=?', color, req.user.id); }
-  if (lang !== undefined) { const code = normalizeCode(lang); if (!code) return res.status(400).json({ error: t('auth.api.pickLanguage') }); saveUserLang(req.user, code); setLangCookie(res, code); }
+  if (av !== undefined) { if (!auth.AVATARS.includes(av)) return res.status(400).json({ error: t('auth.api.pickAvatar') }); await qa.run('UPDATE users SET avatar=? WHERE id=?', av, req.user.id); }
+  if (color !== undefined) { if (!auth.COLORS.includes(color)) return res.status(400).json({ error: t('auth.api.pickColor') }); await qa.run('UPDATE users SET color=? WHERE id=?', color, req.user.id); }
+  if (lang !== undefined) { const code = normalizeCode(lang); if (!code) return res.status(400).json({ error: t('auth.api.pickLanguage') }); await saveUserLang(req.user, code); setLangCookie(res, code); }
   if (displayName !== undefined && !req.user.is_guest) {
     const n = auth.cleanName(String(displayName).replace(/\s+/g, '_'), t); if (!n.ok) return res.status(400).json({ error: n.error, field: 'displayName' });
-    q.run('UPDATE users SET display_name=? WHERE id=?', String(displayName).trim().slice(0, 16), req.user.id);
+    await qa.run('UPDATE users SET display_name=? WHERE id=?', String(displayName).trim().slice(0, 16), req.user.id);
   }
-  if (chatEnabled !== undefined) q.run('UPDATE users SET chat_enabled=? WHERE id=?', chatEnabled ? 1 : 0, req.user.id);
+  if (chatEnabled !== undefined) await qa.run('UPDATE users SET chat_enabled=? WHERE id=?', chatEnabled ? 1 : 0, req.user.id);
   res.json({ ok: true, user: auth.publicUser(auth.getUser(req.user.id)) });
 });
 
@@ -424,18 +424,18 @@ export function signOutPanel(req) {
  *  routes/teacher-plan.js sets both (importing the billing pages from
  *  here would load them before services/billing.js is ready); '' until then and while paid-plan pages are off. */
 let planPanels = () => '', openAsksOf = () => [];
-export const setMePlanPanels = (panels, asks) => { planPanels = panels; openAsksOf = asks; };
+export const setMePlanPanels = (panels, asks) => { planPanels = panels; openAsksOf = asks; }; // db-async: auth.js awaits both
 // /me/settings: the account's settings, moved off the Me page (docs/decisions.md "Settings page"): the Teacher plan and
 // billing (staff, while paid-plan pages are on), Language, Appearance, Plans (adults), Password and Sign out, in that order, with a small
 // section nav (sticky chips on a phone, a side list on a laptop). Every form and API is the one the Me page had.
 // Grown-ups keep their own settings page (/family/account). Old links to /me#language, #appearance, #password,
 // #signout and #teacher-plan are sent here by public/js/app.js.
 export const SETTINGS_PATH = '/me/settings';
-router.get(SETTINGS_PATH, auth.requireUser, (req, res) => {
+router.get(SETTINGS_PATH, auth.requireUser, async (req, res) => {
   const t = req.t, u = req.user;
   if (auth.isGrownup(u)) return res.redirect(302, '/family/account');
   const staff = !u.is_guest && isSchoolStaff(u);
-  const plan = staff ? String(planPanels(req) || '') : '';
+  const plan = staff ? String((await planPanels(req)) || '') : '';
   // Students and kids: chat on or off and Sign in with Google live here (their Me page is short).
   const kids = kidShell(shellFor(u));
   const sections = [
@@ -527,7 +527,7 @@ router.get('/me/character', auth.requireUser, (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   page(req, res, { title: t('kidMe.character'), active: 'me', back: '/me', backLabel: t('nav.me'), body: html`<div class="pagehead"><h1>${ico('🎨', { size: 32 })} ${t('kidMe.character')}</h1></div>${lookPanel(req)}${characterPanel(req)}`, scripts: ['/js/me.js', '/js/character.js'] });
 });
-router.get('/me', auth.requireUser, (req, res) => {
+router.get('/me', auth.requireUser, async (req, res) => {
   if (kidShell(shellFor(req.user))) return kidMe(req, res);
   const t = req.t;
   const u = req.user;
@@ -538,7 +538,8 @@ router.get('/me', auth.requireUser, (req, res) => {
   const nb_ = u.is_guest ? {} : navBadges(u), invites = u.is_guest ? 0 : invitesFor(u.id).length;
   const noFriends = !u.is_guest && noFriendsAccount(u);
   const runs = u.is_guest ? [] : adminSchools(u);
-  const asks = runs.reduce((n, x) => n + openAsksOf(x.id).length, 0);
+  let asks = 0;
+  for (const x of runs) asks += (await openAsksOf(x.id)).length;
   const myschool = runs.length ? ['🏫', t('me.tiles.school'), '/school', asks ? t('me.tiles.asks', { count: asks }) : runs.length === 1 ? runs[0].name : ''] : null;
   const tiles = [
     !u.is_guest && ['👤', t('me.tiles.profile'), `/u/${u.username}`],

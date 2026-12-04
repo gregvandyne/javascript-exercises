@@ -427,7 +427,7 @@ test('cleanup: a student\'s rows go with their account, a set\'s with its push a
   assert.ok(pid);
   assert.equal(D.buildCheck(w.a1, w.A, pid, { item: 0, state: { t: 225 } }).right, true);
   assert.equal(D.buildCheck(w.a2, w.A, pid, { item: 1, state: { t: 10 } }).right, false);
-  D.forgetUser(w.a1.id);
+  await D.forgetUser(w.a1.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_builds WHERE user_id=?', w.a1.id).n, 0);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_builds WHERE push_id=?', pid).n, 1);
   // Two weeks on, the next push of the class takes old pushes and their rows away.
@@ -630,7 +630,7 @@ test('in Chromium: fractions, equations: the sheet\'s dropdowns, a student shade
     assert.equal(await sh.locator('.dt-feqstrip').nth(0).locator('.dt-on.dt-c0').count(), 1, '1/2 in the first colour');
     assert.equal(await sh.locator('.dt-feqstrip').nth(1).locator('.dt-on.dt-c1').count(), 1, '1/4 in the second');
     const w0 = await sh.locator('.dt-feqstrip').nth(0).evaluate(x => x.getBoundingClientRect().width);
-    assert.ok(Math.abs(w0 - await sh.locator('.dt-feqa').evaluate(x => x.getBoundingClientRect().width)) < 2, 'one scale: a whole is as long in every row');
+    assert.ok(Math.abs(w0 - (await sh.locator('.dt-feqa').evaluate(x => x.getBoundingClientRect().width))) < 2, 'one scale: a whole is as long in every row');
     assert.equal(await sh.locator('.dt-feqstrip').nth(0).locator('[data-piece]').count(), 0, 'the question bars can\'t be shaded');
     await sh.locator('[data-k="eqp+"]').click(); await sh.locator('[data-k="eqp+"]').click();
     await sh.locator('.dt-feqa [data-piece="1"]').click();

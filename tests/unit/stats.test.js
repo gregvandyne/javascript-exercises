@@ -39,23 +39,23 @@ test('page views count by area; each visitor once a day; bots, APIs, files and e
   assert.equal(views('school'), 0);
 });
 
-test('AI usage is logged per model with tokens; stats add up users, games, plays and AI', () => {
+test('AI usage is logged per model with tokens; stats add up users, games, plays and AI', async () => {
   aiBudget.recordUsage('claude-sonnet-5-5', { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 2000 });
   aiBudget.recordUsage('claude-haiku-5-5-20261001', { input_tokens: 100, output_tokens: 10 });
-  const m = stats.aiByModel(30);
+  const m = await stats.aiByModel(30);
   assert.deepEqual(m.map(x => x.model).sort(), ['claude-haiku-5-5', 'claude-sonnet-5-5']);
   const s = m.find(x => x.model === 'claude-sonnet-5-5'); assert.equal(s.input, 1000); assert.equal(s.cache_read, 2000); assert.equal(s.output, 500); assert.ok(s.usd > 0);
   const u = createUser({ username: 'StatsKid', password: 'secret123' });
   const g = games.createGame(u.id, { title: 'Stat Game' });
   q.run("UPDATE games SET status='published', visibility='public', published_version_id='x' WHERE id=?", g.id);
   games.recordPlay(g.id, u.id); games.recordPlay(g.id, null);
-  const k = stats.kpis();
+  const k = await stats.kpis();
   assert.ok(k.users.accounts >= 1); assert.ok(k.users.newToday >= 1); assert.equal(k.games.live, 1); assert.equal(k.plays.today, 2);
   assert.equal(k.ai.callsToday, 2); assert.equal(k.ai.tokensToday.output, 510);
-  const d = stats.daily(7); assert.equal(d.length, 7); assert.equal(d[6].day, today());
+  const d = await stats.daily(7); assert.equal(d.length, 7); assert.equal(d[6].day, today());
   assert.equal(d[6].plays, 2); assert.equal(d[6].signups, k.users.newToday); assert.equal(d[6].tokensOut, 510);
-  assert.equal(stats.topGames(7)[0].title, 'Stat Game');
-  assert.equal(stats.topBuilders()[0].username, 'StatsKid');
+  assert.equal((await stats.topGames(7))[0].title, 'Stat Game');
+  assert.equal((await stats.topBuilders())[0].username, 'StatsKid');
 });
 
 test('/admin/stats: admins only; shows tiles, charts with tables, and lists', async () => {

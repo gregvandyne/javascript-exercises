@@ -35,7 +35,7 @@ const app = createApp();
 // stopped before any request arrives (runner.js: single instance only).
 try { recover(); } catch (e) { log('error', 'builder recovery failed', { error: e.message }); }
 // The manipulatives' AI drafts the same way (services/manip-drafts.js: run again once if recent, else ended).
-try { manipDrafts.recover(); } catch (e) { log('error', 'manipulatives draft recovery failed', { error: e.message }); }
+try { await manipDrafts.recover(); } catch (e) { log('error', 'manipulatives draft recovery failed', { error: e.message }); }
 // Oomba's chat turns the same way (services/oomba-chat.js; its surfaces, like services/figures-chat.js, are loaded above).
 try { oombaChat.recover(); } catch (e) { log('error', 'oomba chat recovery failed', { error: e.message }); }
 // Oomba's background jobs (services/oomba-jobs.js): a running job goes back to the queue once, then the queue starts.
@@ -92,7 +92,7 @@ if (config.storyBuilder && config.storyWorker === 'inline') {
 const stopJobs = startJobs();
 startSweeper();
 const shutdown = makeShutdown({
-  server, graceMs: config.shutdownGraceMs, busy: () => busyCount() + manipDrafts.busy() + oombaChat.busy() + oombaJobs.busy(), drain, handOff: () => handOff() + manipDrafts.handOff() + oombaChat.handOff(), log,
+  server, graceMs: config.shutdownGraceMs, busy: () => busyCount() + manipDrafts.busy() + oombaChat.busy() + oombaJobs.busy(), drain, handOff: async () => (await handOff()) + (await manipDrafts.handOff()) + (await oombaChat.handOff()), log,
   // Open live mic sockets are closed first (their pages upload the clip instead), so they never hold server.close().
   // Live sessions are saved, and their devices told to come back (bye restart), before their sockets close.
   stop: () => { drainLive(); classLive.drainLive(); if (storyLoop) storyLoop.stop(); stopJobs(); stopSweeper(); stopHostCheck(); },

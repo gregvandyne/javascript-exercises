@@ -247,7 +247,7 @@ test('deleting the school removes its invites; deleting an account removes the i
   assert.ok(SE.createInvite(t2, oak.id, { email: 'c@short.example', rosterName: 'C' }).ok);
   assert.ok(SE.createInvite(head, oak.id, { email: 'sam@sender.example', rosterName: 'Sam' }).code === 'emailStaff');
   q.run(`INSERT INTO staff_email_invites(id, school_id, email, role, token_hash, invited_by, created_at, sent_at, expires_at) VALUES ('toSam',?,?,?,?,?,?,?,?)`, elm.id, 'sam@sender.example', 'teacher', 'hsam', boss.id, Date.now(), Date.now(), Date.now() + 864e5);
-  assert.ok(AD.deleteAccount(t2.id, boss, { by: 'admin', leaveSchools: true }).ok);
+  assert.ok((await AD.deleteAccount(t2.id, boss, { by: 'admin', leaveSchools: true })).ok);
   assert.equal(q.get('SELECT COUNT(*) n FROM staff_email_invites WHERE invited_by=? OR email=?', t2.id, 'sam@sender.example').n, 0);
 });
 

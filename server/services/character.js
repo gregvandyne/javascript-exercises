@@ -5,7 +5,7 @@
 // the mascot. Pure module apart from the two database calls at the bottom. See docs/kit.md §6.4.
 import { SPECIES, BODIES, HAIR_STYLES, TOPS, WEAR, MOODS } from '../../kit/src/validate.js';
 import { HAIR } from '../../kit/src/tokens.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 
 /** What the editor offers (each list is a subset of the kit's own names, so every spec draws on kit 1.1.0). */
 export const CHARACTER = Object.freeze({
@@ -78,9 +78,9 @@ export function characterOf(u) {
   if (!u || u.is_guest || !u.character_spec) return null;
   try { return cleanCharacter(JSON.parse(u.character_spec)); } catch { return null; }
 }
-export function saveCharacter(userId, input) {
+export async function saveCharacter(userId, input) {
   const spec = cleanCharacter(input);
-  q.run('UPDATE users SET character_spec=? WHERE id=?', JSON.stringify(spec), userId);
+  await qa.run('UPDATE users SET character_spec=? WHERE id=?', JSON.stringify(spec), userId);
   return spec;
 }
-export function clearCharacter(userId) { q.run('UPDATE users SET character_spec=NULL WHERE id=?', userId); }
+export async function clearCharacter(userId) { await qa.run('UPDATE users SET character_spec=NULL WHERE id=?', userId); }

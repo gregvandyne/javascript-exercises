@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { format } from '../../public/js/i18n-format.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { raw, esc, Raw } from '../views/html.js';
 import { config } from '../config.js';
 import { isOwnOrigin } from '../site.js';
@@ -286,9 +286,9 @@ export function setLangCookie(res, code) {
   res.append('Set-Cookie', `${COOKIE}=${encodeURIComponent(code)}; Path=/; Max-Age=${ONE_YEAR}; SameSite=Lax${secure}`);
 }
 /** Save a signed-in user's choice (guests too: their row carries over when they make an account). */
-export function saveUserLang(user, code) {
+export async function saveUserLang(user, code) {
   if (!user || !normalizeCode(code) || user.lang === code) return;
-  q.run('UPDATE users SET lang=? WHERE id=?', code, user.id);
+  await qa.run('UPDATE users SET lang=? WHERE id=?', code, user.id);
   user.lang = code;
 }
 /** A request's path, always starting with exactly one '/': URL parsing turns '/.//evil.com' into '//evil.com', which a
@@ -316,7 +316,7 @@ export const isPageGet = req => req.method === 'GET' && !req.path.startsWith('/a
  * A GET page with a valid ?lang= stores the choice (cookie for a year + the signed-in account) and redirects to the
  * same page without the parameter, so links stay clean and the picker works with no JavaScript at all.
  */
-export function middleware(req, res, next) {
+export async function middleware(req, res, next) {
   const query = typeof req.query.lang === 'string' ? req.query.lang : null;
   // req.ignoreAcceptLanguage: a search-engine robot (server/seo.js pathLocale) gets each address in its own language.
   const picked = pickLocale({ query, path: req.pathLocale, cookie: readCookie(req, COOKIE), user: req.user, acceptLanguage: req.ignoreAcceptLanguage ? null : req.headers['accept-language'] });
@@ -327,7 +327,7 @@ export function middleware(req, res, next) {
   res.set('Content-Language', code);
   if (picked.source === 'query') {
     // The language picker is a plain GET (works without JS): see sameOrigin() for why only some requests save it.
-    if (sameOrigin(req)) { setLangCookie(res, code); saveUserLang(req.user, code); }
+    if (sameOrigin(req)) { setLangCookie(res, code); await saveUserLang(req.user, code); }
     if (isPageGet(req)) return res.redirect(303, withoutLang(req.originalUrl));
   }
   // anon: a signed-out visitor (search engines are one). Shared view helpers leave children's names out for them.

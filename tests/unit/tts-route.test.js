@@ -132,13 +132,13 @@ test('the how-to card\'s speaker (kit 1.1.6): check: true answers without making
   on(['en', 'es']);
   const td = await R.playData(mia, trickGame), card = lines.gameLines('trick-inbox', 'es').find(x => x.key === 'how.clues').text;
   assert.match(card, /pista/, 'the Spanish card');
-  const chars = () => usage.todayUse().chars, rows = () => q.get('SELECT COUNT(*) n FROM tts_cache').n;
+  const chars = async () => (await usage.todayUse()).chars, rows = () => q.get('SELECT COUNT(*) n FROM tts_cache').n;
   // a check: every check of a real read, then { ok: true }, with no audio made and nothing counted
   for (const text of [card, 'Cómo se juega']) {
     const r = await say(mia, { ctx: 'game', tok: td.tok, text, lang: 'es', role: 'narrator', check: true });
     assert.equal(r.status, 200, r.text); assert.deepEqual(r.json, { ok: true });
   }
-  assert.equal(chars(), 0); assert.equal(rows(), 0);
+  assert.equal(await chars(), 0); assert.equal(rows(), 0);
   // refused the same way as a read: not its line, the title in another language, a language that is off, another player
   assert.deepEqual((await say(mia, { ctx: 'game', tok: td.tok, text: 'Is this email safe?', lang: 'es', check: true })).json, { code: 'filtered' });
   assert.deepEqual((await say(mia, { ctx: 'game', tok: td.tok, text: 'How to play', lang: 'es', check: true })).json, { code: 'filtered' });

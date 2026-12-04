@@ -249,7 +249,7 @@ test('deleting: the account takes every tab and page; the school takes the class
   const b = await book(gone);
   await as(gone)(`/api/notebook/pages/${pageIn(b).id}`, { body: { body: '<p>mine</p>' } });
   assert.ok(q.get('SELECT COUNT(*) n FROM notebook_pages WHERE user_id=?', gone.id).n >= 2);
-  assert.equal(deleteAccount(gone.id, boss, { by: 'admin', leaveSchools: true }).ok, true);
+  assert.equal((await deleteAccount(gone.id, boss, { by: 'admin', leaveSchools: true })).ok, true);
   assert.equal(q.get('SELECT COUNT(*) n FROM notebook_pages WHERE user_id=?', gone.id).n, 0);
   assert.equal(q.get('SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=?', gone.id).n, 0);
   // a school account merged into the student's own account: the notebook moves with them

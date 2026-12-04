@@ -233,15 +233,15 @@ test('the quiz for a book without questions: the AI\'s, checked and cached; the 
   }
   // the AI is off: the retell questions, nothing cached
   const off = await RQ.ensureQuiz(bare, { client: null });
-  assert.equal(off.source, 'retell'); assert.equal(RQ.cachedItems(bare.id), null);
+  assert.equal(off.source, 'retell'); assert.equal(await RQ.cachedItems(bare.id), null);
   // the AI answers badly: the retell questions, nothing cached
   const asked = [];
   const fake = out => ({ messages: { create: async req => { asked.push(req); return { model: 'm', usage: {}, content: [{ type: 'text', text: JSON.stringify(out) }] }; } } });
   assert.equal((await RQ.ensureQuiz(bare, { client: fake({ questions: good.slice(0, 2) }) })).source, 'retell');
-  assert.equal(RQ.cachedItems(bare.id), null);
+  assert.equal(await RQ.cachedItems(bare.id), null);
   // a good answer: cached per book; only the book was sent (its title and words), never a student or a class
   const r = await RQ.ensureQuiz(bare, { client: fake({ questions: good }) });
-  assert.equal(r.source, 'ai'); assert.equal(r.items.length, 4); assert.deepEqual(RQ.cachedItems(bare.id), r.items);
+  assert.equal(r.source, 'ai'); assert.equal(r.items.length, 4); assert.deepEqual(await RQ.cachedItems(bare.id), r.items);
   const sent = JSON.stringify(asked[asked.length - 1]);
   assert.match(sent, /The Little Red Boat/);
   for (const name of ['Ava', 'Zoe', 'Ben', 'Cleo', 'Rivera', 'Room 2R', 'Reading Oak']) assert.doesNotMatch(sent, new RegExp(name));

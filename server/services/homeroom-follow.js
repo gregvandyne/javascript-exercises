@@ -11,7 +11,7 @@
 //     (the teacher writes it; it goes on the teacher's area once they tap Send).
 // The card is made by rules from the plan's summary, with no AI call. Oomba never talks to students; nothing here
 // reaches students or parents unless the teacher sends the note or starts tomorrow's plan.
-import { q, uid, now, audit } from '../db.js';
+import { uid, now, audit, qa } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
@@ -90,7 +90,7 @@ export function cardFor(u, c, { lang = 'en', at = now() } = {}) {
 }
 
 /** A part added to the class's dated plan for a day after today (a new plan for that day when it has none). */
-export function addToDay(u, c, iso, part, { lang = 'en', at = now() } = {}) {
+export async function addToDay(u, c, iso, part, { lang = 'en', at = now() } = {}) {
   if (!H.canUseClass(u, c)) return fail('notFound');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) || iso <= HW.todayIso(c, at)) return fail('pastDay');
   const cur = HW.datedOf(c, iso), t = tFor(lang);
@@ -100,7 +100,7 @@ export function addToDay(u, c, iso, part, { lang = 'en', at = now() } = {}) {
   const { date, ...keep } = cur || {};
   const plan = { ...keep, ...r.plan, name: r.plan.name || base.name };
   const tt = now();
-  q.run(`INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)
+  await qa.run(`INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)
     ON CONFLICT(class_id, day) DO UPDATE SET plan=excluded.plan, updated_at=excluded.updated_at`, c.id, iso, mondayOf(iso), JSON.stringify(plan), u.id, tt, tt);
   return ok({ plan });
 }
@@ -122,7 +122,7 @@ export function addNote(u, c, text) {
  * The teacher confirmed one suggestion (the page asked first): review, reteach and move add a part to the next school
  * day's plan; note puts their words on the teacher's area. -> { ok, card (with that suggestion done), toast }
  */
-export function doSuggestion(u, card, sugId, value = '', { at = now() } = {}) {
+export async function doSuggestion(u, card, sugId, value = '', { at = now() } = {}) {
   const c = card && S.getClass(card.classId);
   if (!c || !H.canUseClass(u, c)) return fail('notFound');
   const s = (card.sug || []).find(x => x.id === String(sugId || ''));
@@ -137,7 +137,7 @@ export function doSuggestion(u, card, sugId, value = '', { at = now() } = {}) {
         : s.kind === 'move' ? { kind: 'work', minutes: MINUTES.move, title: t('js.companion.follow.finishTitle'), versions: s.versions }
           : null;
     if (!part) return fail('notFound');
-    r = addToDay(u, c, card.next, part, { lang, at });
+    r = await addToDay(u, c, card.next, part, { lang, at });
   }
   if (!r.ok) return r;
   audit(u.id, 'homeroom.followUp', c.id, { kind: s.kind, day: s.kind === 'note' ? '' : card.next });

@@ -391,7 +391,7 @@ test('deleting: the account takes its seen marks and Needs a look marks; the cla
   await IN.setSeen(fay, 'desk', true);
   const look = () => q.get('SELECT COUNT(*) n FROM homeroom_look WHERE user_id=?', fay.id).n;
   assert.equal(look(), 1);
-  assert.ok(deleteAccount(fay.id, boss, { by: 'admin', leaveSchools: true }).ok);
+  assert.ok((await deleteAccount(fay.id, boss, { by: 'admin', leaveSchools: true })).ok);
   assert.equal(look(), 0); assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_seen WHERE user_id=?', fay.id).n, 0);
   // a teacher's account: their name off the marks they made, the marks stay with the class
   const t2 = staff('Ms Second'); TOOLS.givePlan(t2.id);
@@ -399,7 +399,7 @@ test('deleting: the account takes its seen marks and Needs a look marks; the cla
   config.homeroomUsers.push(t2.username.toLowerCase());
   assert.ok(H.canUseClass(getUser(t2.id), A));
   assert.ok(NL.mark(getUser(t2.id), A, { studentId: cleo.id, state: 'snooze' }).ok);
-  assert.ok(deleteAccount(t2.id, boss, { by: 'admin', parentMade: false, leaveSchools: true }).ok);
+  assert.ok((await deleteAccount(t2.id, boss, { by: 'admin', parentMade: false, leaveSchools: true })).ok);
   const row = q.get('SELECT * FROM homeroom_look WHERE class_id=? AND user_id=?', A.id, cleo.id);
   assert.ok(row); assert.equal(row.set_by, null);
   // a student leaving the class takes theirs; the class deleted takes the rest

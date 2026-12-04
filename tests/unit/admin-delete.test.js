@@ -196,5 +196,5 @@ test('deleting a grown-up ends their family links (the child stays); refusals: s
   const tch = createUser({ username: uname('Tch'), password: 'teach-pass-12345', signupAs: 'teacher' });
   q.run("UPDATE users SET signup_as='teacher' WHERE id=?", tch.id);
   sub('teacher', tch.id, { plan: 'teacher', status: 'trialing' });
-  assert.equal(AD.adminDeleteAccount(boss, tch.id).code, 'billing');
+  assert.equal((await AD.adminDeleteAccount(boss, tch.id)).code, 'billing');
 });

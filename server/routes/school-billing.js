@@ -30,14 +30,14 @@ import * as B from '../services/billing.js';
 import * as PA from '../services/plan-asks.js';
 import * as TP from '../services/teacher-plan.js';
 import { stepUp, passwordField, stripeTrouble } from './family.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { ico } from '../views/icon.js';
 
 /** The two-letter country of a school's "Set up my school" request ("United Kingdom" -> 'GB'), for the invoice form;
  *  '' when there is no request or the name isn't one we recognise. */
 let REGIONS = null;
-export function requestCountry(schoolId) {
-  const r = q.get("SELECT country FROM school_requests WHERE school_id=? ORDER BY created_at DESC LIMIT 1", schoolId);
+export async function requestCountry(schoolId) {
+  const r = await qa.get("SELECT country FROM school_requests WHERE school_id=? ORDER BY created_at DESC LIMIT 1", schoolId);
   const name = r && String(r.country || '').trim().toLowerCase().replace(/[.]/g, '');
   if (!name) return '';
   if (/^[a-z]{2}$/.test(name)) return name.toUpperCase();
@@ -282,7 +282,7 @@ async function teacherSeatsTab(req, s, v) {
         <p>${tHtml(t, 'school.billing.invoice.requested', { date: f.date(v.request.created_at), seats: n, email: who })}</p>
         <form data-api="${api}/invoice-request/cancel" data-reload data-confirm="${t('school.billing.invoice.cancelConfirm')}"><button class="btn" type="submit">${t('school.billing.invoice.cancel')}</button></form></section>`);
     } else if (!(plan.entitled && plan.via === 'subscription') && !v.unsettled && price) {
-      actions.push(invoiceForm(req, s, api, seatsField('inv-seats', Math.max(1, v.teachers), t('school.billing.tp.seatsHint', { teachers: teachersNow }))));
+      actions.push(await invoiceForm(req, s, api, seatsField('inv-seats', Math.max(1, v.teachers), t('school.billing.tp.seatsHint', { teachers: teachersNow }))));
     }
   }
   const out = html`${head}${seatList}${actions}${contact}`;
@@ -290,9 +290,9 @@ async function teacherSeatsTab(req, s, v) {
 }
 
 /** The invoice / purchase-order request form (seats: the seats field to put in it). */
-function invoiceForm(req, s, api, seats) {
+async function invoiceForm(req, s, api, seats) {
   const t = req.t;
-  const country = requestCountry(s.id) || 'US', us = country === 'US';
+  const country = (await requestCountry(s.id)) || 'US', us = country === 'US';
   const fld = (name, label, { type = 'text', req: required = true, max = 100, auto = '', ltr = false, wide = false, value = '' } = {}) => html`<div class="field${wide ? ' wide' : ''}"><label for="inv-${name}">${label}${required ? '' : html` <span class="muted">${t('school.optional')}</span>`}</label>
     <input class="input" id="inv-${name}" name="${name}" type="${type}" maxlength="${max}" ${required ? 'required' : ''} ${auto ? html`autocomplete="${auto}"` : ''} ${ltr ? html`dir="ltr"` : ''} value="${value}"><span class="err" id="inv-${name}-err" aria-live="polite"></span></div>`;
   return html`<section class="panel" aria-labelledby="inv-h" id="invoice"><details><summary><h3 id="inv-h" style="display:inline">${t('school.billing.invoice.heading')}</h3></summary>
@@ -427,7 +427,7 @@ async function legacySchoolTab(req, s, v) {
         <form data-api="${api}/invoice-request/cancel" data-reload data-confirm="${t('school.billing.invoice.cancelConfirm')}"><button class="btn" type="submit">${t('school.billing.invoice.cancel')}</button></form></section>`);
     } else if (!(plan.entitled && plan.via === 'subscription') && !v.unsettled && price) {
       // The country from the school's set-up request (a UK school: GB, "Postcode", "County / region"), else US.
-      const country = requestCountry(s.id) || 'US', us = country === 'US';
+      const country = (await requestCountry(s.id)) || 'US', us = country === 'US';
       const fld = (name, label, { type = 'text', req: required = true, max = 100, auto = '', ltr = false, wide = false, value = '' } = {}) => html`<div class="field${wide ? ' wide' : ''}"><label for="inv-${name}">${label}${required ? '' : html` <span class="muted">${t('school.optional')}</span>`}</label>
         <input class="input" id="inv-${name}" name="${name}" type="${type}" maxlength="${max}" ${required ? 'required' : ''} ${auto ? html`autocomplete="${auto}"` : ''} ${ltr ? html`dir="ltr"` : ''} value="${value}"><span class="err" id="inv-${name}-err" aria-live="polite"></span></div>`;
       actions.push(html`<section class="panel" aria-labelledby="inv-h" id="invoice"><details><summary><h3 id="inv-h" style="display:inline">${t('school.billing.invoice.heading')}</h3></summary>

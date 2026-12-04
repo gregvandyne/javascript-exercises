@@ -228,7 +228,7 @@ test('teachers only, on the server: a family grown-up with the companion gets no
   assert.ok(!CO.toolsFor({ type: 'library' }, g).some(x => BK.BOOK_STEPS && ['makeBook', 'changeBook', 'findMyBooks', 'redrawPicture'].includes(x.name)));
   const ctx = { user: g, page: { type: 'library' }, lang: 'en', names: [], files: [], seen: new Map(), out: {}, meta: {}, who: {}, text: 'make a book', links: new Set() };
   for (const name of ['makeBook', 'findMyBooks', 'changeBook', 'redrawPicture']) {
-    const r = CO.runTool(name, { request: 'x', page: 1 }, ctx);
+    const r = await CO.runTool(name, { request: 'x', page: 1 }, ctx);
     assert.match(r.result.error, /teachers only/, name);
   }
   assert.equal(ctx.out.book, undefined);
@@ -281,9 +281,9 @@ test('changes from the book\'s page and from any other page: the same writer, Un
   q.run('DELETE FROM made_book_ai_days');
   // findMyBooks: the teacher's own, never another teacher's
   const ctx = { user: u, page: { type: 'library' }, lang: 'en', names: [], files: [], seen: new Map(), out: {}, meta: {}, who: {}, text: '', links: new Set() };
-  const found = CO.runTool('findMyBooks', { words: 'water cycle' }, ctx).result.books;
+  const found = (await CO.runTool('findMyBooks', { words: 'water cycle' }, ctx)).result.books;
   assert.deepEqual(found.map(b => b.id), [water]);
-  assert.match(CO.runTool('changeBook', { request: 'simpler words', bookId: theirs }, { ...ctx, out: {} }).result.error, /not one of the teacher's books/);
+  assert.match((await CO.runTool('changeBook', { request: 'simpler words', bookId: theirs }, { ...ctx, out: {} })).result.error, /not one of the teacher's books/);
   // on the book's page: that book
   standIn(w => (/simpler/.test(w) ? ['changeBook', { request: w }] : null), 'Done.');
   const p0 = SB.bookOf(SB.ownBook(u, water));

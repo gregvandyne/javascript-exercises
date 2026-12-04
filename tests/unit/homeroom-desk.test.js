@@ -173,7 +173,7 @@ test('the doodle pad: saved and loaded per student, cleaned and limited, only by
   const gone = kidIn(cls, 'Gus Gone');
   await pad(gone, cls, [line(5)]);
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', gone.id).n, 1);
-  assert.equal(deleteAccount(gone.id, boss, { by: 'admin', leaveSchools: true }).ok, true);
+  assert.equal((await deleteAccount(gone.id, boss, { by: 'admin', leaveSchools: true })).ok, true);
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', gone.id).n, 0);
 });
 

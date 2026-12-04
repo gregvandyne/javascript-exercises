@@ -370,7 +370,7 @@ test('account deletion forgets a person\'s screens and pictures', async () => {
   const w = world();
   const pic = await D.savePicture(w.a1, w.A, jpeg());
   D.saveStudent(w.a1, w.A, { bg: { kind: 'pic', id: pic.id } });
-  D.forgetUser(w.a1.id);
+  await D.forgetUser(w.a1.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_students WHERE user_id=?', w.a1.id).n, 0);
   assert.equal(D.getPicture(pic.id), null);
   assert.equal(fs.existsSync(onDisk(D.picKey(pic.id))), false);
