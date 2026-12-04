@@ -30,17 +30,24 @@ const size = { get: () => { try { return localStorage.getItem(KEY) === 'fold' ? 
 /**
  * ctx: { H, ro (an aide: read-only), stage, groupName(g), needs(), live() (the live desks), canOpen(card) (true when a
  * tap opens it in a window), open(card), handOut(card), takeOff(card), takeBack(btn), removeClass(btn),
- * activities() (open Activities), onSize() (the panel's height changed) }.
- * -> { render(), all(on?), el }
+ * activities() (open Activities), onSize() (the panel's height changed), band() (the board's Teacher Area element: the
+ * cards go inside it), focus() (zoom the board to it) }.
+ * -> { render(), all(on?), el, mount() }
  */
 export function teacherArea(ctx) {
   const { H } = ctx;
   const el = document.createElement('section');
   el.className = 'ha'; el.id = 'hr-area-panel';
   el.setAttribute('aria-labelledby', 'ha-h');
-  ctx.stage.prepend(el);
-  ctx.stage.classList.add('ha-on');
-  const S = { size: size.get(), all: false, q: '' };
+  // On the board (ctx.band: the yellow Teacher Area itself; docs/decisions.md "Hub: the Teacher Area's cards on the
+  // board (4 Dec 2026)"): the cards are part of the board, zoom with it and show where the board shows; no fold, and
+  // See all zooms the board to them (ctx.focus). Otherwise the panel across the top of the stage.
+  const band = typeof ctx.band === 'function';
+  if (band) el.classList.add('ha-band');
+  else { ctx.stage.prepend(el); ctx.stage.classList.add('ha-on'); }
+  /** (on the board) put the panel back in the Teacher Area after the board was drawn again */
+  function mount() { if (!band) return; const host = ctx.band(); if (host && el.parentNode !== host) host.appendChild(el); }
+  const S = { size: band ? 'row' : size.get(), all: false, q: '' };
 
   const room = () => ({ groups: H.groups, members: H.members, students: H.students });
   const nameOf = id => (H.students.find(s => s.id === id) || {}).name || '';
@@ -100,7 +107,8 @@ export function teacherArea(ctx) {
     el.classList.toggle('ha-fold', S.size === 'fold' && !S.all);
     el.classList.toggle('ha-all', S.all);
     ctx.stage.classList.toggle('ha-allon', S.all);
-    el.innerHTML = `<div class="ha-head">
+    el.innerHTML = band ? `<div class="ha-head"><h2 class="sr-only" id="ha-h">${esc(ta('title'))}</h2><span class="ha-n" aria-label="${esc(ta('count', { count: assigned }))}">${esc(String(assigned))}</span><span class="ha-bandt">${esc(ta('count', { count: assigned }))}</span></div>
+      ${all.length ? `<ul class="plain ha-cards" id="ha-cards" role="list">${all.map(cardHtml).join('')}</ul>` : emptyHtml()}` : `<div class="ha-head">
         <button type="button" class="ha-tog" data-haact="fold" aria-expanded="${String(S.size !== 'fold' || S.all)}" aria-controls="ha-cards" aria-label="${esc(ta(S.size === 'fold' && !S.all ? 'unfold' : 'fold'))}"><span aria-hidden="true">${S.size === 'fold' && !S.all ? '▸' : '▾'}</span></button>
         <h2 class="ha-h" id="ha-h">${esc(ta('title'))}</h2><span class="ha-n" aria-label="${esc(ta('count', { count: assigned }))}">${esc(String(assigned))}</span>
         ${S.all && all.length > SEARCH_FROM ? `<input type="search" class="input ha-search" id="ha-search" value="${esc(S.q)}" placeholder="${esc(ta('search'))}" aria-label="${esc(ta('search'))}">` : ''}
@@ -109,12 +117,13 @@ export function teacherArea(ctx) {
       ${all.length ? `<ul class="plain ha-cards" id="ha-cards" role="list">${shown.map(cardHtml).join('')}</ul>${S.all && !shown.length ? `<p class="small muted ha-none">${esc(ta('noMatch'))}</p>` : ''}` : emptyHtml()}`;
     if (focusKey) el.querySelector(`[data-hakey="${CSS.escape(focusKey)}"] ${focusSel}`)?.focus({ preventScroll: true });
     if (searchFocused) { const s = el.querySelector('#ha-search'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }
-    ctx.onSize && ctx.onSize(el.offsetHeight);
+    if (!band && ctx.onSize) ctx.onSize(el.offsetHeight);
   }
   const byKey = key => cards().find(c => c.key === key) || null;
 
   /** See all: the whole list over the board (the rail's Assigned), or back to one row. */
   function all(on = !S.all) {
+    if (band) { if (on !== false && ctx.focus) ctx.focus(); return; }
     if (on === S.all) return;
     S.all = on; if (!on) S.q = '';
     render();
@@ -173,8 +182,9 @@ export function teacherArea(ctx) {
   // (the board's own pointer handling never sees a press on the panel)
   el.addEventListener('pointerdown', e => e.stopPropagation());
   el.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => ctx.onSize && ctx.onSize(el.offsetHeight)).observe(el);
+  if (!band && typeof ResizeObserver === 'function') new ResizeObserver(() => ctx.onSize && ctx.onSize(el.offsetHeight)).observe(el);
 
+  mount();
   render();
-  return { render, all, el, isAll: () => S.all, toast };
+  return { render, all, el, mount, isAll: () => S.all, toast };
 }

@@ -164,7 +164,7 @@ function worker({ net, online = true, src: code = swSrc.replace('__PAGE_HASH__',
     addEventListener: (t, f) => { on[t] = f; }, skipWaiting: () => { log.skip++; }, navigator: { onLine: online },
     clients: { claim: async () => { log.claim++; } }, registration: { unregister: async () => { log.unregister++; } },
   };
-  class Req { constructor(url, o = {}) { this.url = url; this.mode = o.mode || 'cors'; this.method = o.method || 'GET'; this.cache = o.cache; } }
+  class Req { constructor(url, o = {}) { this.url = url; this.mode = o.mode || 'cors'; this.method = o.method || 'GET'; this.cache = o.cache; this.destination = o.destination || ''; } }
   const Resp = { error: () => ({ type: 'error', status: 0 }) };
   vm.runInNewContext(code, { self, caches, fetch: r => net(r), Request: Req, Response: Resp, Set, Promise });
   const lifecycle = async t => { let p = null; on[t]({ waitUntil: x => { p = x; } }); await p; };
@@ -187,9 +187,11 @@ test('the worker answers page loads only, network first; the updating page only 
   let next = page(200);
   const w = worker({ net: async r => (r.url.startsWith('/updating.html') ? page(200) : typeof next === 'function' ? next() : next) });
   await w.lifecycle('install');
-  const nav = url => new w.Req(url, { mode: 'navigate' });
+  const nav = url => new w.Req(url, { mode: 'navigate', destination: 'document' });
   // Not a page load (a file, an API, a frame's fetch, a form's POST): no answer from the worker at all.
-  for (const r of [new w.Req('/api/me'), new w.Req('/js/app.js', { mode: 'no-cors' }), new w.Req('/api/x', { method: 'POST' }), new w.Req('/class/1', { mode: 'navigate', method: 'POST' })]) {
+  for (const r of [new w.Req('/api/me'), new w.Req('/js/app.js', { mode: 'no-cors' }), new w.Req('/api/x', { method: 'POST' }), new w.Req('/class/1', { mode: 'navigate', method: 'POST' }),
+    // a load inside a frame (a game's sandboxed frame in a Hub window: Safari would not load it through the worker)
+    new w.Req('/frame/tok', { mode: 'navigate', destination: 'iframe' }), new w.Req('/play/x?in=hr', { mode: 'navigate', destination: 'iframe' })]) {
     assert.equal(w.fetchEvent(r), null, `${r.method} ${r.url} ${r.mode}`);
   }
   // A page load: the network's answer, whatever it is, unless it is an outage.

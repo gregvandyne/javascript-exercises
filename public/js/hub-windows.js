@@ -80,9 +80,10 @@ export function hubWindows(ctx) {
       const r = oc.getBoundingClientRect();
       if (r.width && r.right > s.left && r.left < s.right) chat = { left: r.left - s.left, right: r.right - s.left };
     }
-    // (the Teacher Area across the top: windows open under it; its See all covers the stage and leaves them be)
+    // (the Teacher Area across the top: windows open under it; its See all covers the stage and leaves them be; on the
+    // board, ha-band, it is part of the board and windows go over it like anything else there)
     const ta = document.getElementById('hr-area-panel');
-    const tb = ta && !ta.classList.contains('ha-all') && ta.getClientRects().length ? ta.getBoundingClientRect().bottom - s.top : null;
+    const tb = ta && !ta.classList.contains('ha-all') && !ta.classList.contains('ha-band') && ta.getClientRects().length ? ta.getBoundingClientRect().bottom - s.top : null;
     return L.workArea({ width: s.width, height: s.height }, { dockTop: dr && dr.top > s.top ? dr.top - s.top : null, chat, areaBottom: tb });
   }
   const placeOf = (w, a = area()) => (w.state === 'normal' ? L.clampRect(w.rect, a) : L.snapRect(w.state, a));
