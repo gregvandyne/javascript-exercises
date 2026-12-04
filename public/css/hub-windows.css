@@ -84,7 +84,10 @@ body.hw-dragging{user-select:none;-webkit-user-select:none}
 .hw-win.hw-cssfull{position:fixed!important;inset:0!important;width:auto!important;height:auto!important;z-index:2147483000!important;border:0;border-radius:0;box-shadow:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 body.hw-fullpage{overflow:hidden}
 body.hw-fullpage .hw-layer{z-index:2147483000}
-body.hw-fullpage #oc-root,body.hw-fullpage .topbar,body.hw-fullpage .hr-rail,body.hw-fullpage .hr-dock,body.hw-fullpage .cv-bar,body.hw-fullpage #toasts{visibility:hidden!important}
+/* (taken out, not just made invisible: on iPhone Safari the hidden top bar's blurred backdrop still painted over the
+   window's title bar and its Exit full screen, and the phone's tab bar stayed on top of the window, so there was no way
+   out; the owner's report of 4 Dec 2026) */
+body.hw-fullpage #oc-root,body.hw-fullpage .topbar,body.hw-fullpage .tabbar,body.hw-fullpage .hr-rail,body.hw-fullpage .hr-dock,body.hw-fullpage .cv-bar,body.hw-fullpage #toasts{display:none!important}
 body.hw-fullpage .hw-win:not(.hw-cssfull){visibility:hidden}
 
 /* a file in a window (public/js/homeroom-files.js fileWindow) */
