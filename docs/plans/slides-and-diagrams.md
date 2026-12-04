@@ -3,7 +3,8 @@
 Status (4 Dec 2026): themes (1.1), which brand applies (1.6) and Download as PowerPoint on a course step (1.2) are
 built (docs/decisions.md "Deck themes and brands (4 Dec 2026)"), on the prototype (docs/decisions.md "Course decks as
 PowerPoint files: a prototype"). Section 5 uses its defaults for now: free for every teacher, the five presets, no
-school brand lock, no AI pictures. Next: `makeDiagram` (2a), then teacher decks (1.3).
+school brand lock, no AI pictures. `makeDiagram` (2a) is built too (docs/decisions.md "Chat: makeDiagram (4 Dec 2026)").
+Next: teacher decks (1.3).
 
 ## 0. The goal
 

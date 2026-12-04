@@ -21708,6 +21708,36 @@ one (for example `number-quest explorer-1.2`, `cs-quest 1b-0.1`).
   slide after the title slide, each title, every word and example step as text, and speaker notes; pictures, notes,
   text sizes and picture fitting).
 
+## Chat: makeDiagram (4 Dec 2026)
+
+Step 2 of docs/plans/slides-and-diagrams.md section 4 (2a): the Oomba chat draws maths diagrams with the course decks'
+own engine.
+
+- **The word is "diagram"** (the plan asked for the chat's new words to be decided here first): a drawing Oomba makes
+  from data. Never "image", "picture generator" or "illustration": the chat draws nothing freely, and says plainly that
+  there is no photo or illustration maker. ("Slides" stays the word for a deck; the chat makes no decks yet.)
+- **The model never draws.** makeDiagram (services/make-diagram.js) takes a type and its data; the decks' own cleaner
+  (services/courses.js cleanSlide, services/diagrams.js, services/diagrams-pro.js) refuses anything malformed, and the
+  decks' own code draws it (views/courses.js visualSvg). The numbers in the picture are the numbers asked for.
+- **14 types** a teacher asks for: number lines (hops, a point, dot plots), bar models and tape diagrams, fraction bars,
+  place-value cards, arrays, shapes, bar charts, tables, tally charts, coordinate planes, box plots, angles, right
+  triangles and function machines. The decks' puzzle pieces (letters, swap, fix...) are left out. The tool's
+  description gives one example per type; a test checks every example cleans and draws. A malformed diagram goes back
+  to the model with what to fix and the example to follow.
+- **Alt text**: the label, then the drawing's data in words (the Pro types' diagramAlt; for the older types, said by
+  make-diagram.js dataInWords: "A number line from 0 to 20, marked 0, 8 and 20. A hop of +3 from 8 to 11.").
+- **In the teacher's slides brand** (services/brands.js brandFor, deck-theme.js themeSvg), resolved when it is drawn.
+- **The card** (public/js/companion-diagram.js): the drawing, Download PNG (drawn on a canvas, the site's font inside),
+  Download SVG (with its alt as its title) and Download as PowerPoint (one slide, no title slide, the picture the whole
+  width, in the brand; deck-pptx.js titleSlide: false). Saved only with the answer: nothing goes in My library, and it
+  is never offered to assign ("assign it" after a diagram asks what to assign).
+- **For every teacher who has the chat** (a Teacher plan feature, like the chat itself). One thing made per answer.
+- **Guidance**: DIAGRAM_LINE in the system prompt and explainOomba; how-tos "diagrams" and "slides-brand" (the brand
+  and Download as PowerPoint from "Deck themes and brands", which the chat could not explain before); guidance-sync group
+  chat-diagrams (make-diagram.js and the diagram cleaners).
+- Not yet: Mermaid diagrams (2b), posters (2c), diagrams inside chat-drafted decks (step 5), adding a diagram to the
+  Hub's board straight from the card.
+- Tests: tests/unit/make-diagram.test.js, tests/unit/make-diagram-browser.test.js.
 ## Hub: the Teacher Area (4 Dec 2026)
 
 - Plan PR 3 of docs/plans/hub-teacher-area.md (the owner's decisions in its section 0). With Hub windows on

@@ -1050,11 +1050,11 @@
    "server/services/companion-build.js": "5f35b3376d097512",
    "server/services/companion-fluency.js": "fbc8eae7c7097e9e",
    "server/services/companion-games.js": "641b9255f3349498",
-   "server/services/companion-help.js": "c540f1d27a2bc6f6",
+   "server/services/companion-help.js": "6729bae25ffd107b",
    "server/services/companion-make.js": "6e5009781da02e9c",
    "server/services/companion-settings.js": "7f7fa612b47a17e9",
    "server/services/companion-tools.js": "773929420c76107f",
-   "server/services/companion.js": "2c52d6d7f09986cd"
+   "server/services/companion.js": "362b40f66ebddc23"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "58756dbdb752f3b0",
@@ -1123,6 +1123,11 @@
    "server/routes/reading-fluency.js": "8dfd53decf56f350",
    "server/services/reading-fluency-starters.js": "cfe78a20d7dcb24e",
    "server/services/reading-fluency.js": "5b6d2dd91d40ef7f"
+  },
+  "chat-diagrams": {
+   "server/services/diagrams-pro.js": "82b765b7f1ea2566",
+   "server/services/diagrams.js": "49804d08f9f9a14a",
+   "server/services/make-diagram.js": "65fedc889edc1f04"
   }
  }
 }

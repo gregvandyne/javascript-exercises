@@ -159,6 +159,10 @@ sup.oc-c{font-size:.7rem;font-weight:800;color:var(--link);margin-inline-start:1
 .oc-made{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--good,#1F9D63) 45%,var(--line))}
 .oc-made h4{margin:0;font-size:.97rem;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .oc-made-no{box-shadow:inset 0 0 0 2px var(--line)}
+/* A diagram Oomba drew (public/js/companion-diagram.js): the drawing on its own ground, as wide as the card */
+.oc-dia-pic{margin:0;border-radius:10px;overflow:hidden;background:#fff}
+.oc-dia-pic svg{display:block;width:100%;height:auto}
+.oc-dia .oc-acts{display:flex;flex-wrap:wrap;gap:6px}
 /* a reading fluency passage Oomba wrote (services/companion-fluency.js): a few lines of its text */
 .oc-made .oc-preview{margin:0;font-size:.88rem;line-height:1.45;padding:6px 8px;border-radius:10px;background:var(--bg-2,var(--card));overflow-wrap:anywhere}
 .oc-made p.oc-note{margin:0}
