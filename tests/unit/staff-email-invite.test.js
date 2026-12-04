@@ -238,8 +238,8 @@ test('deleting the school removes its invites; deleting an account removes the i
   assert.ok(SE.createInvite(adm, s.id, { email: 'a@short.example', rosterName: 'A', role: 'teacher' }).ok);
   assert.ok(SE.createInvite(adm, s.id, { email: 'b@short.example', rosterName: 'B', role: 'admin' }).ok);
   assert.ok(SD.BY_SCHOOL.includes('staff_email_invites'));
-  assert.equal(SD.schoolDeletePlan(s.id).counts.invites, 2);
-  assert.ok(SD.deleteSchool(boss, s.id).ok);
+  assert.equal((await SD.schoolDeletePlan(s.id)).counts.invites, 2);
+  assert.ok((await SD.deleteSchool(boss, s.id)).ok);
   assert.equal(q.get('SELECT COUNT(*) n FROM staff_email_invites WHERE school_id=?', s.id).n, 0);
   // An account's invites, sent and received.
   const t2 = auth.createUser({ username: 'SenderTeach', password: 'a-long-password-1' }); S.addMember(boss, oak.id, t2.id, 'teacher', { rosterName: 'Sam Sender' });

@@ -301,13 +301,13 @@ test('the API refuses the tool on the first request: search turns itself off and
   assert.equal(search.webSearchOn(), true);
 });
 
-test('admin list and retention: newest first, flagged filter, rows older than 90 days go', () => {
-  const id = search.logSearch({ turnId: 't-old', gameId: null, query: 'call me at 0123 456789', domains: ['a.org'] });
+test('admin list and retention: newest first, flagged filter, rows older than 90 days go', async () => {
+  const id = await search.logSearch({ turnId: 't-old', gameId: null, query: 'call me at 0123 456789', domains: ['a.org'] });
   assert.equal(q.get('SELECT query FROM builder_searches WHERE id=?', id).query, '[redacted]');
   q.run('UPDATE builder_searches SET created_at=? WHERE id=?', Date.now() - 91 * 864e5, id);
-  assert.ok(search.listSearches({ flagged: true }).every(x => x.flagged === 1));
-  assert.ok(search.listSearches().length >= 3);
-  assert.equal(search.forget(), 1);
+  assert.ok((await search.listSearches({ flagged: true })).every(x => x.flagged === 1));
+  assert.ok((await search.listSearches()).length >= 3);
+  assert.equal(await search.forget(), 1);
   assert.equal(q.get('SELECT COUNT(*) AS n FROM builder_searches WHERE id=?', id).n, 0);
 });
 
@@ -369,10 +369,10 @@ test('queries with the builder\'s own names, or a full name at a school, are sto
   assert.equal(search.screenQuery('emma_lee game', search.namesOf({ username: 'Emma_Lee', display_name: 'Emma' })), 'personal');
   assert.equal(search.screenQuery('emma lee house', search.namesOf({ username: 'Emma_Lee' })), 'personal');
   assert.equal(search.screenQuery('lemmings facts', search.namesOf({ username: 'Emma_Lee', display_name: 'Emma' })), null, 'whole words only');
-  const id = search.logSearch({ query: 'zoomkid99 favourite games', names: ['zoomkid99'] });
+  const id = await search.logSearch({ query: 'zoomkid99 favourite games', names: ['zoomkid99'] });
   assert.equal(q.get('SELECT query FROM builder_searches WHERE id=?', id).query, '[redacted]');
-  const id2 = search.logSearch({ query: 'some odd query' });
-  search.flag([id2], 'personal');
+  const id2 = await search.logSearch({ query: 'some odd query' });
+  await search.flag([id2], 'personal');
   assert.equal(q.get('SELECT query FROM builder_searches WHERE id=?', id2).query, '[redacted]', 'redacted when the check says personal');
   // In a build: the builder's own username in a query stops the round, and the log never holds it.
   const me = `SearchKid${n + 1}`;

@@ -209,7 +209,7 @@ test('a Manipulatives tool: its live room, cards on the targeted desks, the boar
   HV.pulse(ben, cls, { where: 'tool', on: item.id, idle: 1 });
   assert.equal(HV.liveView(cls).desks[ben.id].tool, undefined);
   // the parents' view never lists the tool
-  assert.ok(!PV.classView(ava, cls).handouts.some(x => x.tool || x.id === item.id));
+  assert.ok(!(await PV.classView(ava, cls)).handouts.some(x => x.tool || x.id === item.id));
   // a student never sees another desk's board; the projector never carries one
   assert.ok(!(await as(ben)(`/api/desk/${cls.id}/state`)).text.includes('"pieces"'));
   assert.equal((await boardPoll(ava, `w=${ava.id}`)).status, 404);

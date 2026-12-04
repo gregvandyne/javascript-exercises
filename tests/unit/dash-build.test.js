@@ -438,7 +438,7 @@ test('cleanup: a student\'s rows go with their account, a set\'s with its push a
   const p2 = D.todaysPushes(w.A)[0].id;
   D.buildCheck(w.a2, w.A, p2, { item: 0, state: { t: 60 } });
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_builds WHERE class_id=?', w.A.id).n, 1);
-  assert.equal(SD.deleteSchool(boss, w.oak.id).ok, true);
+  assert.equal((await SD.deleteSchool(boss, w.oak.id)).ok, true);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_builds WHERE class_id=?', w.A.id).n, 0);
 });
 

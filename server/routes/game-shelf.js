@@ -644,15 +644,15 @@ function libFolder(req, ctx, sel, mine) {
 }
 
 /** The phone's Games tab: the two-part switch and the picked part. */
-function phoneLib(req, ctx, mine, shared) {
+async function phoneLib(req, ctx, mine, shared) {
   const t = req.t, base = ctx.base, sel = phonePicked(req, ctx, mine, shared);
   const onAssigned = sel.view === 'assigned';
   let body;
-  if (onAssigned) body = ctx.assigned.phone({ base, reorder: String(req.query.reorder || '') === '1' });
+  if (onAssigned) body = await ctx.assigned.phone({ base, reorder: String(req.query.reorder || '') === '1' });
   else if (sel.view === 'library') body = libList(req, ctx, mine, shared);
   else if (sel.view === 'students') {
     // The wider screens' list, with its ids made the phone's own.
-    const pane = String(ctx.students.pane()).replace('id="shelf-h" tabindex="-1"', 'id="lib-h"').replace(' id="shared-games"', '');
+    const pane = String(await ctx.students.pane()).replace('id="shelf-h" tabindex="-1"', 'id="lib-h"').replace(' id="shared-games"', '');
     body = html`${ctx.folders ? html`<a class="lib-back" href="${base}?view=library">${BACK} ${t('folders.phone.library')}</a>` : ''}<div class="lib-students">${raw(pane)}</div>`;
   } else if (sel.view === 'oomba') {
     body = html`<a class="lib-back" href="${base}?view=library">${BACK} ${t('folders.phone.library')}</a><div class="lib-oomba">${oombaPane(req, ctx, { idp: 'lib-oo', heading: 'lib-h' })}</div>`;
@@ -665,24 +665,24 @@ function phoneLib(req, ctx, mine, shared) {
 }
 
 /** The right side for what is picked. */
-function pane(req, ctx, sel, mine) {
+async function pane(req, ctx, sel, mine) {
   if (sel.folder) return folderPane(req, ctx, sel, mine);
   if (sel.view === 'all') return allPane(req, ctx);
-  if (sel.view === 'students') return ctx.students.pane();
+  if (sel.view === 'students') return await ctx.students.pane();
   if (sel.view === 'oomba') return oombaPane(req, ctx);
   if (sel.view === 'library') return libraryPane(req, ctx);
-  return ctx.assigned.pane();
+  return await ctx.assigned.pane();
 }
 
-function parts(req, ctx) {
+async function parts(req, ctx) {
   const mine = ctx.folders ? F.foldersOf(req.user.id) : [], shared = ctx.folders ? F.sharedWith(req.user) : [];
   const sel = picked(req, ctx, mine, shared);
-  return { mine, shared, sel, main: pane(req, ctx, sel, mine) };
+  return { mine, shared, sel, main: await pane(req, ctx, sel, mine) };
 }
 /** The shelf: the left column and the picked item's side. */
-export function shelf(req, ctx, { id = '' } = {}) {
-  const { mine, shared, sel, main } = parts(req, ctx);
-  const ph = ctx.kind === 'class' ? phoneLib(req, ctx, mine, shared) : '';
+export async function shelf(req, ctx, { id = '' } = {}) {
+  const { mine, shared, sel, main } = await parts(req, ctx);
+  const ph = ctx.kind === 'class' ? await phoneLib(req, ctx, mine, shared) : '';
   // The class page's shelf (shelf-class): on a phone its Build button, Assigned and Find chips (shelf-cltop) and the
   // Google Classroom foot give way to the class header's tiles, the Games tab and the Assigned card's head (app.css).
   return html`${ph}${dropOn(ctx) ? dropWords(req) : ''}<div class="shelf${ctx.kind === 'class' ? ' shelf-class' : ''}" data-shelf${id ? html` id="${id}"` : ''}>
@@ -693,10 +693,10 @@ export function shelf(req, ctx, { id = '' } = {}) {
 }
 /** public/js/shelf.js asks for the right side only (the X-Shelf header): answer it as JSON and return true. Every answer
  *  of these pages varies on that header, so a cached page is never a cached fragment. */
-export function shelfReply(req, res, ctx) {
+export async function shelfReply(req, res, ctx) {
   res.vary('X-Shelf');
   if (!req.get('x-shelf')) return false;
-  const { sel, main } = parts(req, ctx);
+  const { sel, main } = await parts(req, ctx);
   res.set('Cache-Control', 'no-store').json({ key: sel.key, href: hrefOf(ctx, sel, req), html: String(main) });
   return true;
 }

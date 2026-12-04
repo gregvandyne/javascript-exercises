@@ -27,7 +27,7 @@ const L = await import('../../server/services/lessons.js');
 const F = await import('../../server/services/figures.js');
 const M = await import('../../server/services/manipulatives.js');
 const GC = await import('../../server/services/gclassroom.js');
-H.boot();
+await H.boot();
 test.after(async () => { await fake.close(); await room.close(); });
 
 const day = ms => (ms === null || ms === undefined ? null : new Date(ms).toISOString().slice(0, 10));

@@ -312,8 +312,8 @@ test('P11 marks are not a reading: alsoMark and marks-only leave unread answers 
   assert.equal(x.status, 200, x.text); assert.deepEqual(x.json.alsoMarked.sort(), [leo.id, kim.id].sort());
   assert.equal(toRead(), 1, "Leo's unread answer still waits for the teacher");
   assert.equal(P.firstNewAnswers(cls.id)[`${leo.id}:${cl.id}`], ask.id);
-  assert.equal(P.lessonProgress(cl.id).students.find(p => p.id === leo.id).toRead, 1);
-  assert.equal(P.classProgress(cls.id).toRead, 1);
+  assert.equal((await P.lessonProgress(cl.id)).students.find(p => p.id === leo.id).toRead, 1);
+  assert.equal((await P.classProgress(cls.id)).toRead, 1);
   const leoRow = P.get(cl.id, ask.id, leo.id); assert.equal(leoRow.marks, '32'); assert.equal(leoRow.reviewed_at, null, 'marks copied, the answer not read');
   assert.doesNotMatch((await as(leo)(`/class/${cls.id}/lessons/${cl.id}`)).text, /Your teacher has seen your answer/);
   const kimRow = P.get(cl.id, ask.id, kim.id); assert.equal(kimRow.marks, '32'); assert.equal(kimRow.answer, ''); assert.equal(kimRow.status, 'started');

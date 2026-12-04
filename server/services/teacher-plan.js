@@ -267,13 +267,13 @@ export function startTeacherCheckout({ user, email, base, trial = true }) {
   return B.serialize(`checkout-start:teacher:${id}`, async () => {
     if (!isTeacher(user)) return fail('notTeacher');
     if (teacherPlan(id).entitled) return fail('entitled');
-    if (C.unsettledPlanOf('teacher', id)) return fail('fixPayment');
+    if (await C.unsettledPlanOf('teacher', id)) return fail('fixPayment');
     const mail = cleanEmail(email);
     if (!mail) return fail('email', 'email');
     if (trial && trialUsed({ userId: id, email: mail })) return fail('trialUsed');
     const price = await teacherPrice();
     if (!price) return fail('noPrice');
-    if (await C.endOpenSession(id, 'teacher') === 'paid') return fail('paying');
+    if ((await C.endOpenSession(id, 'teacher')) === 'paid') return fail('paying');
     const school = homeSchool(id);
     const meta = { owner_kind: 'teacher', owner_id: id };
     // The Customer carries the work email (Stripe's trial reminder and receipts go there); made once, then updated.
@@ -312,7 +312,7 @@ export function startTeacherCheckout({ user, email, base, trial = true }) {
       params.custom_text = { terms_of_service_acceptance: { message: `I agree to the [Terms of Service](${base}/terms), and that the plan renews each year until I cancel it.` } };
     }
     const session = await S.createCheckoutSession(params, `checkout-teacher-${id}-${uid(12)}`);
-    C.rememberSession('teacher', id, session.id);
+    await C.rememberSession('teacher', id, session.id);
     audit(id, 'billing.checkout.start', `teacher:${id}`, { session: session.id, trial: !!trial });
     return { ok: true, url: session.url, trial: !!trial };
   });
@@ -354,13 +354,13 @@ export function startTeacherTrial({ user, email = '', via = 'signup' } = {}) {
     if (!C.mayBill(user)) return fail('notOpen');
     if (teacherPlan(id).entitled) return fail('entitled');
     if (freeSeatSchool(id)) return fail('askAdmin');
-    if (C.unsettledPlanOf('teacher', id)) return fail('fixPayment');
+    if (await C.unsettledPlanOf('teacher', id)) return fail('fixPayment');
     const mail = cleanEmail(email) || cleanEmail(addressOf(id)?.email);
     if (trialUsed({ userId: id, email: mail || null }) || staffSchools(id).some(s => trialUsed({ schoolId: s.id }))) return fail('trialUsed');
     const price = await teacherPrice();
     if (!price) return fail('noPrice');
     // A Checkout left open (a paid start begun earlier) is closed first, so it can't become a second plan.
-    if (await C.endOpenSession(id, 'teacher') === 'paid') return fail('paying');
+    if ((await C.endOpenSession(id, 'teacher')) === 'paid') return fail('paying');
     const mode = S.currentLivemode();
     const tag = mail ? emailHash(mail).slice(0, 16) : 'none';
     let customer = B.customerOf('teacher', id);

@@ -29,7 +29,7 @@ const F = await import('../../server/services/figures.js');
 const { config } = await import('../../server/config.js');
 const C = await import('../../server/services/oomba-chat.js');
 const L = await import('../../server/services/lessons.js');
-H.boot();
+await H.boot();
 
 const gradeOf = n => (n === 0 ? 'K' : String(n));
 

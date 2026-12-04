@@ -404,7 +404,7 @@ router.get('/family', grownupOnly, async (req, res) => {
   const asksBox = asksPanel(req, fam);
   const removeForm = (k, label, confirm) => html`<form data-api="/api/family/children/${F.requestToken(fam.id, k.child_id)}/remove" data-reload data-confirm="${confirm}"><button class="btn" type="submit">${label}</button></form>`;
   const made = F.madeOn(req);
-  const rows = kids.map(k => {
+  const rows = await Promise.all(kids.map(async k => {
     if (k.status === 'pending') {
       return html`<li class="famkid pending"><span class="avatar" style="--s:44px;--c:var(--hover)" aria-hidden="true">⏳</span>
         <div class="famkid-main"><b>${t('family.page.pending')}</b><div class="small muted">${t('family.page.pendingSent', { when: f.ago(k.requested_at) })}</div></div>
@@ -422,8 +422,8 @@ router.get('/family', grownupOnly, async (req, res) => {
         <div class="small">${t('family.page.yesterday', { n: use.yesterday })} · ${t('family.page.month', { n: use.month })}</div>
         <div class="small muted">${t(source)}</div>${mine ? html`<div class="small muted"${en('family.made.madeByYou')}>${t('family.made.madeByYou')}</div>` : ''}
         ${PV.anyFor(k.child_id) ? html`<a class="btn btn-sm famkid-class" href="/family/class/${F.requestToken(fam.id, k.child_id)}"${en('homeroom.parents.open')}>${ico('🏫', { size: 18 })} ${t('homeroom.parents.open')}</a>` : ''}</div>
-      ${mine ? madeTools(req, fam, k) : madeLink ? '' : removeForm(k, t('family.page.remove'), t('family.page.removeConfirm', { name: k.display_name }))}</li>`;
-  });
+      ${mine ? await madeTools(req, fam, k) : madeLink ? '' : removeForm(k, t('family.page.remove'), t('family.page.removeConfirm', { name: k.display_name }))}</li>`;
+  }));
   const linked = kids.filter(k => k.status === 'linked');
   // A Family plan switched to Basic keeps every link; only the first linked child gets the extra messages.
   const firstCovered = linked.find(k => covered.has(k.child_id));
@@ -536,8 +536,8 @@ export function familyChecklist(req, { fam, kids, plan, max, sale = true }) {
 /** The password typed again, inside a payment form. Always there: hidden (and not required) while this sign-in typed it
  *  in the last 10 minutes, so a page left open longer (or brought back from Stripe with Back) can still ask for it: the
  *  server's 403 needPassword makes app.js show it ([data-reauth]). */
-export function passwordField(req, id) {
-  const t = req.t, fresh = C.reauthFresh(req.sessionId);
+export async function passwordField(req, id) {
+  const t = req.t, fresh = await C.reauthFresh(req.sessionId);
   return html`<div class="field" data-reauth ${fresh ? 'hidden' : ''}><label for="${id}">${t('family.billing.password.label')}</label>
     <input class="input" id="${id}" name="password" type="password" dir="ltr" autocomplete="current-password" ${fresh ? '' : 'required'} maxlength="72" aria-describedby="${id}-hint">
     <span class="hint" id="${id}-hint">${t('family.billing.password.hint')}</span><span class="err" id="${id}-err" aria-live="polite"></span></div>`;
@@ -555,7 +555,7 @@ async function planPanel(req, fam, plan, kids, chosen) {
   const t = req.t, f = req.fmt, u = req.user;
   const sub = plan.subscription;
   const customer = C.mayBill(u) ? customerOf('family', fam.id) : null;
-  const portal = customer ? html`<form data-api="/api/billing/portal" class="planform">${passwordField(req, 'pw-portal')}<p class="err form-err" aria-live="polite"></p>
+  const portal = customer ? html`<form data-api="/api/billing/portal" class="planform">${await passwordField(req, 'pw-portal')}<p class="err form-err" aria-live="polite"></p>
       <button class="btn" type="submit">${t('family.billing.manage')}</button></form>` : '';
   const checkoutId = typeof req.query.checkout === 'string' ? req.query.checkout.slice(0, 200) : '';
   const head = html`<h2 id="plan-h">${t('family.page.yourPlan')}</h2>`;
@@ -584,7 +584,7 @@ async function planPanel(req, fam, plan, kids, chosen) {
       ${chosen && chosen.plan !== plan.plan && portal ? html`<p class="notice" role="status">${t('family.billing.switchHow', { plan: planName(t, chosen.plan) })}</p>` : ''}
       <div class="row planbtns">${portal}<a class="btn" href="/plans">${t('family.page.changePlan')}</a></div>`);
   } else {
-    const unsettled = C.mayBill(u) && C.unsettledPlan(fam.id);
+    const unsettled = C.mayBill(u) && (await C.unsettledPlan(fam.id));
     parts.push(html`<p>${t('family.page.planFreeText')}</p>`);
     if (unsettled) parts.push(html`<p class="notice warn">${t('family.billing.errors.fixPayment')}</p>`);
     else if (chosen) parts.push(await checkoutForm(req, chosen, fam, kids));
@@ -629,7 +629,7 @@ async function checkoutForm(req, chosen, fam, kids = []) {
       <li>${t('family.billing.terms.taxPlans')}</li>
     </ul>
     ${config.termsPublished ? html`<p class="small">${tHtml(t, 'family.billing.terms.agree', { terms: html`<a href="/terms">${t('family.billing.terms.link')}</a>` })}</p>` : html`<p class="small">${tHtml(t, 'family.billing.legal')}</p>`}
-    ${passwordField(req, 'pw-checkout')}
+    ${await passwordField(req, 'pw-checkout')}
     <p class="err form-err" aria-live="polite"></p>
     <div class="row planbtns">${order.map(btn)}</div>
     <p class="small muted">${t('family.billing.stripe')}</p>
@@ -690,7 +690,7 @@ async function sparksPanel(req, fam, plan) {
           <li>${t('family.sparks.terms.refund')}</li>
           <li>${t('family.billing.terms.taxPlans')}</li>
         </ul>
-        ${passwordField(req, 'pw-sparks')}
+        ${await passwordField(req, 'pw-sparks')}
         <p class="err form-err" aria-live="polite"></p>
         <div class="row planbtns sparkbtns">${prices.map((p, i) => html`<button class="btn ${i === 1 ? 'btn-primary' : ''}" type="submit" name="pack" value="${p.size}">${ico('⚡', { size: 18 })} ${t('family.sparks.buy', { n: p.messages, price: f.money(p.unitAmount) })}</button>`)}</div>
         <p class="small muted">${t('family.billing.stripe')}</p>
@@ -727,8 +727,8 @@ const testerGate = (req, res, next) => (C.mayBill(req.user) ? next() : res.statu
  *  (LOGIN.userFails, like /api/me/password): a locked account takes no password here either, so a device left signed
  *  in gives no more guesses than the sign-in page. */
 export const REAUTH_TRIES = { fails: 5, window: 900e3 };
-export function stepUp(req, res, next) {
-  if (C.reauthFresh(req.sessionId)) return next();
+export async function stepUp(req, res, next) {
+  if (await C.reauthFresh(req.sessionId)) return next();
   const t = req.t, key = `reauth-fail:${req.user.id}`, lockKey = loginLockKey(req.user.username);
   if (count(key) >= REAUTH_TRIES.fails || count(lockKey) >= LOGIN.userFails) return res.status(429).json({ error: t('family.errors.tooMany') });
   const pw = String((req.body || {}).password ?? '');
@@ -737,7 +737,7 @@ export function stepUp(req, res, next) {
     allow(key, REAUTH_TRIES.fails, REAUTH_TRIES.window); allow(lockKey, LOGIN.userFails, LOGIN.window);
     return res.status(403).json({ error: t('family.billing.password.wrong'), field: 'password', needPassword: true });
   }
-  C.markReauth(req.sessionId);
+  await C.markReauth(req.sessionId);
   next();
 }
 export const stripeTrouble = (req, res, e) => {
@@ -863,7 +863,7 @@ router.get('/family/link', grownupOnly, (req, res) => {
  * Nothing here is about paying: a plan and a child are separate steps.
  */
 export const ADD_AFTER = { signup: '/family/add?from=signup', checkout: '/family/add?from=checkout' };
-router.get('/family/add', grownupOnly, (req, res) => {
+router.get('/family/add', grownupOnly, async (req, res) => {
   const t = req.t, u = req.user;
   const en = key => enAttr(t, key);
   const el = (tag, key, attrs = '', vars) => raw(`<${tag}${attrs}${en(key)}>${html`${t(key, vars)}`}</${tag}>`);
@@ -891,7 +891,7 @@ router.get('/family/add', grownupOnly, (req, res) => {
     const pickKey = kids.length ? 'family.add.another' : 'family.add.pick';
     const choices = made ? html`${el('h2', pickKey, ' id="addkids-pick-h"')}
       <div class="addkids-choices" role="group" aria-labelledby="addkids-pick-h">${choice('make', '🧒', 'family.add.makeSub')}${choice('link', '🔗', 'family.add.linkSub')}</div>` : '';
-    const inner = how === 'make' ? madeFormBox(req, fam, { then: true }) : how === 'link' ? linkForm(req, { then: true }) : '';
+    const inner = how === 'make' ? await madeFormBox(req, fam, { then: true }) : how === 'link' ? linkForm(req, { then: true }) : '';
     // Parent-made accounts off: linking is the only way, so it is open straight away under its own heading.
     adding = html`${choices}${how ? html`<section class="addkids-how" id="addkids-how" aria-labelledby="addkids-how-h">
       ${el('h2', how === 'make' ? 'family.made.heading' : made ? 'family.add.linkTitle' : kids.length ? 'family.add.another' : 'family.add.linkTitle', ' id="addkids-how-h"')}
@@ -959,7 +959,7 @@ router.post('/api/family/children/:id/remove', grownupOnly, rateLimit('family-re
 const enAttr = (t, key) => (t.own(key) ? '' : raw(' lang="en" dir="ltr"'));
 /** The tools on a made child's /family row: Switch to <name>, Change <name>'s password, What we keep, Delete. Right after
  *  making the account (?made=<token>) the row says it is ready and Switch is open. */
-function madeTools(req, fam, k) {
+async function madeTools(req, fam, k) {
   const t = req.t, tok = F.requestToken(fam.id, k.child_id), name = k.display_name;
   const en = key => enAttr(t, key);
   const just = req.query.made === tok;
@@ -970,7 +970,7 @@ function madeTools(req, fam, k) {
         <p class="small"${en('family.switch.device')}>${t('family.switch.device', { name })}</p>
         <div class="field"><label for="sw-${tok}"${en('family.switch.childPw')}>${t('family.switch.childPw', { name })}</label>
           <input class="input" id="sw-${tok}" name="childPassword" type="password" dir="ltr" autocomplete="off" required maxlength="72"><span class="err" id="sw-${tok}-err" aria-live="polite"></span></div>
-        ${passwordField(req, `pw-sw-${tok}`)}
+        ${await passwordField(req, `pw-sw-${tok}`)}
         <p class="err form-err" aria-live="polite"></p>
         <button class="btn btn-primary" type="submit"${en('family.switch.submit')}>${t('family.switch.submit', { name })}</button>
       </form></details>
@@ -981,7 +981,7 @@ function madeTools(req, fam, k) {
           <span class="hint" id="cp-${tok}-hint"${en('family.made.pwHint')}>${t('family.made.pwHint')}</span><span class="err" id="cp-${tok}-err" aria-live="polite"></span></div>
         <div class="field"><label for="cpc-${tok}"${en('family.made.pwConfirm')}>${t('family.made.pwConfirm')}</label>
           <input class="input" id="cpc-${tok}" name="newConfirm" type="password" dir="ltr" autocomplete="new-password" required maxlength="72"><span class="err" id="cpc-${tok}-err" aria-live="polite"></span></div>
-        ${passwordField(req, `pw-cp-${tok}`)}
+        ${await passwordField(req, `pw-cp-${tok}`)}
         <p class="err form-err" aria-live="polite"></p>
         <button class="btn btn-primary" type="submit"${en('family.childPw.submit')}>${t('family.childPw.submit')}</button>
       </form></details>
@@ -993,7 +993,7 @@ function madeTools(req, fam, k) {
 /** "Make your child's account" (/family/children/new, and inline on "Add your kids"): the name and password (kid rules), the grown-up's password when the step-up isn't
  *  fresh, the direct notice (family.made.notice.*: a COPPA 312.4 draft for the lawyer), "I've read this", the guardian
  *  statement and the no-consent sentence. Never asks for age, birthday, real name, school, photo, email or phone. */
-function madeFormBox(req, fam, { then = false } = {}) {
+async function madeFormBox(req, fam, { then = false } = {}) {
   const t = req.t;
   const en = key => enAttr(t, key);
   const el = (tag, key, attrs = '', vars) => raw(`<${tag}${attrs}${en(key)}>${html`${t(key, vars)}`}</${tag}>`);
@@ -1013,7 +1013,7 @@ function madeFormBox(req, fam, { then = false } = {}) {
         <span class="hint" id="made-pw-hint"${en('family.made.pwHint')}>${t('family.made.pwHint')}</span><span class="err" id="made-pw-err" aria-live="polite"></span></div>
       <div class="field"><label for="made-confirm"${en('family.made.pwConfirm')}>${t('family.made.pwConfirm')}</label>
         <input class="input" id="made-confirm" name="newConfirm" type="password" dir="ltr" autocomplete="new-password" required maxlength="72"><span class="err" id="made-confirm-err" aria-live="polite"></span></div>
-      ${passwordField(req, 'pw-made')}
+      ${await passwordField(req, 'pw-made')}
       ${notice}
       <div class="field"><label class="checkline"><input type="checkbox" id="made-ack" name="ack" value="1" required> <span${en('family.made.ack')}>${t('family.made.ack')}</span></label><span class="err" id="made-ack-err" aria-live="polite"></span></div>
       <div class="field"><label class="checkline"><input type="checkbox" id="made-guardian" name="guardian" value="1" required> <span${en('family.made.guardian')}>${t('family.made.guardian')}</span></label><span class="err" id="made-guardian-err" aria-live="polite"></span></div>
@@ -1023,13 +1023,13 @@ function madeFormBox(req, fam, { then = false } = {}) {
     </form>`;
   return cap ? html`<p class="notice warn" role="status">${capText}</p>` : form;
 }
-router.get('/family/children/new', madeOnly, (req, res) => {
+router.get('/family/children/new', madeOnly, async (req, res) => {
   const t = req.t, fam = F.ensureFamily(req.user);
   const el = (tag, key, attrs = '') => raw(`<${tag}${attrs}${enAttr(t, key)}>${html`${t(key)}`}</${tag}>`);
   const body = html`<div class="authbox"><div class="panel">
     ${el('h1', 'family.made.heading')}
     ${el('p', 'family.made.intro', ' class="muted"')}
-    ${madeFormBox(req, fam)}
+    ${await madeFormBox(req, fam)}
   </div></div>`;
   page(req, res, { title: t('family.made.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body });
 });
@@ -1044,12 +1044,12 @@ const MADE_ERRORS = {
 /** The form's own fields checked before the step-up, all at once (name, password typed twice, the two boxes), with the
  *  grown-up's password when the step-up isn't fresh: one answer lists everything to fix, so nobody goes round the form
  *  once per field. createChildAccount checks every rule again (and the ones that cost more, after the address limits). */
-function madeFieldsFirst(req, res, next) {
+async function madeFieldsFirst(req, res, next) {
   const t = req.t, b = req.body || {}, errors = F.childFieldErrors(req.user, { username: b.username, password: b.newPassword, confirm: b.newConfirm, ack: b.ack, guardian: b.guardian }, t);
   const fields = Object.keys(errors);
   if (!fields.length) return next();
   const out = Object.fromEntries(fields.map(f => [f, errors[f].error || t(MADE_ERRORS[errors[f].code][1])]));
-  const needPw = !C.reauthFresh(req.sessionId);
+  const needPw = !(await C.reauthFresh(req.sessionId));
   if (needPw && !String(b.password ?? '')) out.password = t('family.billing.password.needed');
   const field = fields[0];
   res.status(400).json({ error: out[field], field, errors: out, ...(needPw ? { needPassword: true } : {}) });
@@ -1113,15 +1113,15 @@ router.post('/api/family/reauth', madeOnly, rateLimit('family-reauth', 20, 900e3
 /** "What we keep" for a made child (COPPA 312.6, GDPR Art 15), behind the step-up: counts only, as of the end of
  *  yesterday (UTC), never content (whether a parent may read the child's own chats is a lawyer question: legal-review
  *  item 35). Then Delete (COPPA 312.6, GDPR Art 17): the account's name typed to confirm. */
-router.get('/family/children/:token/data', madeOnly, madeKid, (req, res) => {
+router.get('/family/children/:token/data', madeOnly, madeKid, async (req, res) => {
   const t = req.t, f = req.fmt, { child } = req.made, tok = req.params.token, name = child.display_name;
   const en = key => enAttr(t, key);
   const el = (tag, key, vars = {}, attrs = '') => raw(`<${tag}${attrs}${en(key)}>${html`${t(key, vars)}`}</${tag}>`);
   const head = el('h1', 'family.kept.heading', { name });
   let inner;
-  if (!C.reauthFresh(req.sessionId)) {
+  if (!(await C.reauthFresh(req.sessionId))) {
     inner = html`${el('p', 'family.kept.reauthText', { name })}
-      <form data-api="/api/family/reauth" data-reload novalidate>${passwordField(req, 'pw-kept')}<p class="err form-err" aria-live="polite"></p>
+      <form data-api="/api/family/reauth" data-reload novalidate>${await passwordField(req, 'pw-kept')}<p class="err form-err" aria-live="polite"></p>
         <button class="btn btn-primary" type="submit"${en('family.kept.reauthSubmit')}>${t('family.kept.reauthSubmit')}</button></form>`;
   } else {
     const c = F.keptCounts(child.id);
@@ -1132,7 +1132,7 @@ router.get('/family/children/:token/data', madeOnly, madeKid, (req, res) => {
       if (k === 'signins') return c.signins.length ? html`<li${en('family.kept.rows.signins')}>${t('family.kept.rows.signins', { n: c.signins.length })}<ul>${c.signins.map(s => html`<li><bdi dir="ltr">${s.ua || '?'}</bdi> · ${f.date(s.since)}</li>`)}</ul></li>` : row('signinsNone');
       return row(k, { n: c[k] });
     });
-    const school = inSchoolOrClass(child);
+    const school = await inSchoolOrClass(child);
     inner = html`${el('p', 'family.kept.introCounts', { name }, ' class="muted"')}
       <ul class="keptlist">${items}
         ${c.madeAt ? row('madeAt', { date: f.date(c.madeAt) }) : ''}${c.notice ? row('notice', { version: c.notice }) : ''}</ul>
@@ -1143,7 +1143,7 @@ router.get('/family/children/:token/data', madeOnly, madeKid, (req, res) => {
         <form data-api="/api/family/children/${tok}/delete" novalidate>
           <div class="field"><label for="del-name"${en('family.kept.confirmLabel')}>${t('family.kept.confirmLabel', { name: child.username })}</label>
             <input class="input" id="del-name" name="confirmName" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="16"><span class="err" id="del-name-err" aria-live="polite"></span></div>
-          ${passwordField(req, 'pw-del')}
+          ${await passwordField(req, 'pw-del')}
           <p class="err form-err" aria-live="polite"></p>
           <button class="btn btn-danger" type="submit"${en('family.kept.deleteSubmit')}>${t('family.kept.deleteSubmit')}</button>
         </form>`}</section>`;

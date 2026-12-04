@@ -270,7 +270,7 @@ test('deleting: the account takes every tab and page; the school takes the class
   const kb = await book(kid);
   assert.ok(kb.tabs.some(t => t.classId === c2.id));
   assert.ok(SD.BY_CLASS.includes('notebook_tabs') && SD.BY_CLASS.includes('notebook_pages'));
-  assert.equal(SD.deleteSchool(boss, elm.id).ok, true);
+  assert.equal((await SD.deleteSchool(boss, elm.id)).ok, true);
   assert.equal(q.get('SELECT COUNT(*) n FROM notebook_tabs WHERE class_id=?', c2.id).n, 0);
   assert.equal(q.get('SELECT COUNT(*) n FROM notebook_pages WHERE class_id=?', c2.id).n, 0);
   assert.equal(q.get("SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=? AND kind='own'", kid.id).n, 1, 'their own tab stays');

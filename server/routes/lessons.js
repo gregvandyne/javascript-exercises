@@ -514,8 +514,8 @@ export function assignedPane(req, c, { tools = '' } = {}) {
   // A game step shows its game's own emoji (a game's picture, never an icon); the other kinds their icon.
   const iconOf = cl => { const e = icon(cl); return cl.kind === 'game' && cl.first_game ? e : ico(e, { size: 18 }); };
   const icon = cl => { const g = cl.kind === 'game' && cl.first_game ? games.getGame(cl.first_game) : null; return g ? (g.icon || '🎮') : cl.kind === 'homework' ? '📝' : cl.kind === 'story' ? '📖' : cl.kind === 'figures' ? '📐' : cl.kind === 'proofread' ? '🔎' : cl.kind === 'manip' ? '🧮' : cl.kind === 'grammar' ? '🔤' : '📚'; };
-  const pane = () => {
-    const sums = count ? P.lessonSummaries(c.id) : {};
+  const pane = async () => {
+    const sums = count ? await P.lessonSummaries(c.id) : {};
     const lessonRow = (cl, i, n) => {
       const sm = sums[cl.id] || { done: 0, students: 0, toRead: 0 };
       return html`<li class="cl-row" id="cl-${cl.id}">
@@ -552,8 +552,8 @@ export function assignedPane(req, c, { tools = '' } = {}) {
   /** The phone's Assigned view (docs/decisions.md "The Games tab on phones: two clear tabs"): compact rows (cover,
    *  title, due pill, done bar, ⋯ with today's row actions), and in reorder mode (?reorder=1) big ↑/↓ buttons on each
    *  row instead of the ⋯. Ids are lib-… so they never clash with the wider screens' list in the same page. */
-  const phone = ({ base, reorder = false } = {}) => {
-    const sums = count ? P.lessonSummaries(c.id) : {};
+  const phone = async ({ base, reorder = false } = {}) => {
+    const sums = count ? await P.lessonSummaries(c.id) : {};
     const n = count, canMove = staff && n > 1;
     const due = cl => {
       const st = L.dueState(cl);

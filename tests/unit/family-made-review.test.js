@@ -134,7 +134,7 @@ test('"Pause all" pauses only the accounts still the grown-up\'s: not a child wh
   const { child: moved } = await make(g);
   assert.equal((await as(moved)('/api/me/family/unlink', { method: 'POST', body: { newPassword: NEW_PW, newConfirm: NEW_PW } })).status, 200);
   await linkByCode(grownup(), auth.getUser(moved.id));
-  assert.equal(mod.banUser(admin, g.id, 'test').ok, true);
+  assert.equal((await mod.banUser(admin, g.id, 'test')).ok, true);
   assert.deepEqual(F.pausableMade(g.id), [stays.id]);
   const look = await as(admin)(`/admin?tab=users&username=${encodeURIComponent(g.username)}`);
   assert.match(look.text, /· left · not paused with this grown-up/);

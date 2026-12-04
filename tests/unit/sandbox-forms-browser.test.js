@@ -48,8 +48,8 @@ const school = S.createSchool(boss, { name: 'Form School' }).school;
 const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Mr Form', role: 'teacher' }).user.id);
 S.createClass(boss, school.id, { name: '5a', teacherId: teacher.id });
 const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-const imp = slug => importGame(path.join(ROOT, `seed-games/${slug}.html`), path.join(ROOT, `seed-games/${slug}.json`), official.id);
-const LAB = imp('arithmetic-lab'), AB = imp('algebra-builder');
+const imp = async slug => await importGame(path.join(ROOT, `seed-games/${slug}.html`), path.join(ROOT, `seed-games/${slug}.json`), official.id);
+const LAB = await imp('arithmetic-lab'), AB = await imp('algebra-builder');
 const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;

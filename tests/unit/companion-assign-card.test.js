@@ -16,7 +16,7 @@ const L = await import('../../server/services/lessons.js');
 const F = await import('../../server/services/figures.js');
 const HR = await import('../../server/services/homeroom.js');
 const CA = await import('../../server/services/companion-assign.js');
-H.boot();
+await H.boot();
 
 function sheet(x, title = 'Area sheet') {
   const gen = F.genCatalog({ grade: '3' })[0];

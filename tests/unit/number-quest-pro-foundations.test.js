@@ -40,7 +40,7 @@ const { nqFacts } = await import('../../server/routes/number-quest.js');
 const { placementMatrix, placementSection, proPlacementWords } = await import('../../server/views/number-quest-teacher.js');
 const { TEMPLATES, generateItem } = await import('../../seed-lessons/number-quest/placement/generator.js');
 const { crosswalkHash } = await import('../support/nq-sub6-pin.js');
-seed({ quiet: true });
+await seed({ quiet: true });
 
 const UNITS = JSON.parse(fs.readFileSync(new URL('../../seed-lessons/number-quest/units.json', import.meta.url), 'utf8'));
 const PLACE = JSON.parse(fs.readFileSync(new URL('../../seed-lessons/number-quest/placement.json', import.meta.url), 'utf8'));

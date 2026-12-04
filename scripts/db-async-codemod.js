@@ -59,6 +59,11 @@ const HOOKS = [
   ['server/services/school-requests.js', 'onRequestDone', 'doneHooks'],
   // one function, not a list: `let deskHook = null; onDesk(fn) { deskHook = fn }`, called as deskHook(...)
   ['server/services/homeroom-share.js', 'onDesk', 'deskHook'],
+  ['server/services/homeroom.js', 'onHelper', 'helperHooks'], ['server/services/schools.js', 'onStaffJoin', 'staffHooks'],
+  ['server/services/progress.js', 'onExcused', 'excusedHooks'], ['server/services/lessons.js', 'onLessonNote', 'notes'],
+  ['server/services/grammar-lab.js', 'onGrammarChange', 'changeHandlers'], ['server/services/homeroom-watch.js', 'onShared', 'sharedHook'],
+  ['server/services/ai-budget.js', 'registerPaidBudget', 'paidSources'], ['server/services/courses.js', 'onPendingWin', 'pendingHandlers'],
+  ['server/services/billing.js', 'registerOwnerKind', 'ownerKinds'],
 ].map(([file, register, list]) => ({ file, register, list }));
 // Functions that already await (or keep the promise of) the callback they are given.
 const AWAITS_CALLBACK = [['server/services/jobs.js', 'register'], ['server/routes/auth.js', 'setMePlanPanels'], ['server/routes/admin.js', 'gameAct']];
@@ -71,6 +76,7 @@ const TEST_FNS = new Set(['test', 'it', 'describe', 'before', 'after', 'beforeEa
 const TIMERS = new Set(['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask']);
 const NOCATCH = '__noCatchBinding__';
 const PROMISE_CB = new Set(['then', 'catch', 'finally']);
+const LISTEN = new Set(['on', 'once', 'addEventListener', 'addListener', 'handleUpgrade']);
 
 /** Every .js file the move can reach. */
 export function listFiles(root = ROOT) {
@@ -131,7 +137,8 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
   let origin = new Set();
   const originOf = new Map(); // function node -> Set of batch files
   const markOrigin = n => { const o = originOf.get(n) || new Set(); for (const x of origin) o.add(x); originOf.set(n, o); };
-  // A line marked `// db-async: awaited` stores functions in a table whose caller awaits what it calls (fixed by hand):
+  // A line marked `// db-async: awaited` stores functions in a table whose caller awaits what it calls, or holds a
+  // method or callback whose callers await it (fixed by hand):
   // a function that became async may be used as a value there.
   const marked = (file, p) => { const l = p && p.node.loc ? p.node.loc.start.line : 0; return l > 0 && /db-async: awaited/.test(textOf(file).split('\n')[l - 1] || ''); };
   const say = (file, p, why) => /used as a value/.test(why) && marked(file, p) ? null : problems.push({ file: path.relative(ROOT, file), line: p ? lineOf(p) : 0, why, from: [...origin].map(f => path.relative(ROOT, f)) });
@@ -238,14 +245,25 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
       // for (const h of list) h(...): a hook registry's loop
       const decl = b.parent && b.parent.parent && b.parent.parent.node;
       const loop = b.parent && b.parent.parent && b.parent.parent.parent && b.parent.parent.parent.node;
-      if (decl && decl.type === 'VariableDeclaration' && loop && loop.type === 'ForOfStatement' && loop.right.type === 'Identifier') {
+      const over = loop && loop.type === 'ForOfStatement' && (loop.right.type === 'Identifier' ? loop.right.name : loop.right.type === 'CallExpression' && loop.right.callee.type === 'MemberExpression' && loop.right.callee.object.type === 'Identifier' && ['values', 'slice'].includes(loop.right.callee.property.name) ? loop.right.callee.object.name : null);
+      if (decl && decl.type === 'VariableDeclaration' && over) {
         const rel = path.relative(ROOT, file);
-        const h = HOOKS.findIndex(x => x.file === rel && x.list === loop.right.name);
+        const h = HOOKS.findIndex(x => x.file === rel && x.list === over);
         if (h >= 0) { const pn = protoNodes.get(`hook\0${h}`); return pn || null; }
       }
       // a one-function hook called by its variable (HOOKS)
       const hk = HOOKS.findIndex(x => x.file === path.relative(ROOT, file) && x.list === c.name);
       if (hk >= 0 && b.parent && b.parent.node.type === 'VariableDeclarator') { const pn = protoNodes.get(`hook\0${hk}`); if (pn) return pn; }
+      // `const f = list.get(key)` (or `list().get(key)`, maybe after a guard): one function of a keyed hook registry
+      if (b.parent && b.parent.node.type === 'VariableDeclarator' && b.parent.node.init) {
+        const rel = path.relative(ROOT, file);
+        const got = j(b.parent.node.init).find(j.CallExpression, { callee: { type: 'MemberExpression', property: { name: 'get' } } }).nodes()
+          .concat(b.parent.node.init.type === 'CallExpression' ? [b.parent.node.init] : [])
+          .map(x => x.callee.type === 'MemberExpression' && x.callee.property.name === 'get' ? x.callee.object : null).filter(Boolean)
+          .map(o => o.type === 'Identifier' ? o.name : o.type === 'CallExpression' && o.callee.type === 'Identifier' ? o.callee.name : null);
+        const hg = HOOKS.findIndex(x => x.file === rel && got.includes(x.list));
+        if (hg >= 0) { const pn = protoNodes.get(`hook\0${hg}`); if (pn) return pn; }
+      }
       const own = fnOfBinding(b, file);
       if (own) return flipped.has(own) ? own : null;
       // apply() where apply is a parameter or a destructured field: a registry method called bare
@@ -344,13 +362,15 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
     if (reg && AWAITS_CALLBACK.some(([f, n]) => f === reg.file && n === reg.name)) return 'ok';
     const hook = reg && HOOKS.findIndex(h => h.file === reg.file && h.register === reg.name);
     if (reg && hook >= 0) return `hook:${hook}`;
-    if (last === 'map') return 'map';
+    if (last === 'map' || (name === 'Array.from' && call.arguments[1] === fnPath.node)) return 'map';
+    // an event listener: what it returns is dropped, as a sync throw there was
+    if (c.type === 'MemberExpression' && LISTEN.has(last)) return 'ok';
     if (last === 'dryRun' && c.type === 'MemberExpression' && call.arguments[0] === fnPath.node) return 'dryRun';
     if (Object.hasOwn(EACH, last) && c.type === 'MemberExpression' && call.arguments[0] === fnPath.node) return 'each';
     if (c.type === 'Identifier' && awaitsArg(fnPath.parent, c.name, call.arguments.indexOf(fnPath.node))) return 'ok';
     if (ARRAY_UNSAFE.has(last)) return `a .${last}() callback`;
     if (name === 'tx' || last === 'tx') return 'a sync tx() callback';
-    if (name === 'assert.throws' || name === 'assert.doesNotThrow') return `${name} (use assert.rejects)`;
+    if ((name === 'assert.throws' || name === 'assert.doesNotThrow') && call.arguments[0] === fnPath.node) return 'rejects';
     return `a callback of ${name || 'a call'}()`;
   }
 
@@ -361,6 +381,8 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
     if (n.async) return true;
     if (n.generator) { say(file, fnPath, `${why}: inside a generator`); return false; }
     if (n.kind === 'get' || n.kind === 'set' || n.kind === 'constructor') { say(file, fnPath, `${why}: inside a ${n.kind}`); return false; }
+    // `// db-async: awaited` on the function's line: whoever calls it awaits it (checked by hand)
+    if (marked(file, fnPath)) { n.async = true; flipped.add(n); markOrigin(n); touched.add(file); return true; }
     const proto = protocolOf(file, fnPath);
     if (proto) {
       n.async = true;
@@ -405,6 +427,16 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
       flipped.add(pn); markOriginTo(pn, n);
       fresh.add(HOOKS[h].list);
       touched.add(file);
+      return true;
+    }
+    if (cb === 'rejects') {
+      // assert.throws(() => f())  ->  await assert.rejects(async () => f())
+      const callPath = fnPath.parent;
+      const m = callPath.node.callee;
+      m.property = j.identifier(m.property.name === 'throws' ? 'rejects' : 'doesNotReject');
+      n.async = true;
+      touched.add(file);
+      awaitCall(file, callPath, why);
       return true;
     }
     if (cb === 'dryRun') {
@@ -485,24 +517,32 @@ export function run({ files, batch, seeds = [], read = f => fs.readFileSync(f, '
     return true;
   }
 
+  const movedDefaults = new WeakMap(); // function -> defaults moved into its body so far
   /** Wrap a call in await, making its function async. */
   function awaitCall(file, callPath, why) {
     if (callPath.parent.node.type === 'AwaitExpression') return false;
     const fn = enclosing(callPath);
-    // A default parameter can't await: `(a, b = f(a))` becomes `(a, b) { if (b === undefined) b = await f(a); ...`.
+    // A default parameter can't await: `(a, b = f(a))` becomes `(a, b) { if (b === undefined) b = await f(a); ...`, and a
+    // default inside a destructured parameter (`{ n = f(u) } = {}`) moves the same way (`{ n } = {}`, then the if).
     if (fn) {
-      let x = callPath, param = null;
-      while (x && x.parent && x.parent !== fn) x = x.parent;
-      if (x && fn.node.params.includes(x.node)) param = x.node;
-      if (param) {
-        if (param.type !== 'AssignmentPattern' || param.left.type !== 'Identifier' || fn.node.body.type !== 'BlockStatement') { say(file, callPath, `${why}: in a default parameter`); return false; }
+      let x = callPath, ap = null;
+      while (x && x.parent && x !== fn) {
+        if (x.parent.node.type === 'AssignmentPattern' && x.parent.node.right === x.node) ap = x.parent;
+        if (x.parent === fn) break;
+        x = x.parent;
+      }
+      if (x && x.parent === fn && fn.node.params.includes(x.node)) {
+        if (!ap || ap.node.left.type !== 'Identifier') { say(file, callPath, `${why}: in a default parameter`); return false; }
         if (!makeAsync(file, fn, why)) return false;
-        const name = param.left.name;
+        if (fn.node.body.type !== 'BlockStatement') fn.node.body = j.blockStatement([j.returnStatement(fn.node.body)]);
+        callPath.replace(j.awaitExpression(callPath.node));
+        const name = ap.node.left.name;
         const init = j.ifStatement(j.binaryExpression('===', j.identifier(name), j.identifier('undefined')),
-          j.expressionStatement(j.assignmentExpression('=', j.identifier(name), j.awaitExpression(param.right.type === 'CallExpression' && param.right === callPath.node ? callPath.node : param.right))));
-        fn.node.params[fn.node.params.indexOf(param)] = j.identifier(name);
-        fn.node.body.body.unshift(init);
-        if (param.right !== callPath.node) { say(file, callPath, `${why}: in a default parameter (moved to the body; await it there by hand)`); return false; }
+          j.expressionStatement(j.assignmentExpression('=', j.identifier(name), ap.node.right)));
+        ap.replace(j.identifier(name));
+        const k = movedDefaults.get(fn.node) || 0;
+        fn.node.body.body.splice(k, 0, init);
+        movedDefaults.set(fn.node, k + 1);
         touched.add(file);
         return true;
       }

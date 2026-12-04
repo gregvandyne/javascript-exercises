@@ -17,8 +17,8 @@ const AU = await import('../../server/services/admin-users.js');
 const AA = await import('../../server/services/admin-analytics.js');
 /** The old New users filters ({ range, type, search, page }) on the All users list. */
 const asFilters = f => AA.cleanFilters({ joined: f.range, type: f.type, q: f.search, page: f.page, sort: 'joined' });
-const listNew = (f, o) => AA.listUsers(asFilters(f), o);
-const newCsv = f => AA.usersCsv(asFilters(f));
+const listNew = async (f, o) => await AA.listUsers(asFilters(f), o);
+const newCsv = async f => await AA.usersCsv(asFilters(f));
 const F = await import('../../server/services/family.js');
 const S = await import('../../server/services/schools.js');
 const { config } = await import('../../server/config.js');
@@ -66,8 +66,8 @@ test('publish → waiting for review (friends can already play) → approved: st
   assert.ok(!games.search(stranger, { text: 'Waiting Game' }).some(x => x.id === g.id));
   assert.ok(games.listVisible(pal, { limit: 500 }).some(x => x.id === g.id), 'friends see it in their lists');
   // The review queue and the admin's Me badge show it.
-  assert.ok(mod.reviewQueue().some(x => x.game.id === g.id && x.audience === 'public' && !x.isUpdate));
-  const a = pub.approve(admin, g.id, 'Lovely!');
+  assert.ok((await mod.reviewQueue()).some(x => x.game.id === g.id && x.audience === 'public' && !x.isUpdate));
+  const a = await pub.approve(admin, g.id, 'Lovely!');
   assert.equal(a.visibility, 'public'); assert.equal(a.pending_version_id, null);
   assert.equal(games.canView(stranger, a), true);
   assert.ok(games.listVisible(null, { limit: 500 }).some(x => x.id === g.id));
@@ -120,16 +120,16 @@ test('editing after approval: the approved version stays live until the new one 
   const kid = mk('Maker'), stranger = mk('Stranger');
   const g = games.createGame(kid.id, { title: 'Keep Editing' });
   const v1 = games.addVersion(g.id, GOOD);
-  await pub.publish(kid, g.id, 'public'); pub.approve(admin, g.id);
+  await pub.publish(kid, g.id, 'public'); await pub.approve(admin, g.id);
   const v2 = games.addVersion(g.id, GOOD.replace('win', 'coin'));
   const r = await pub.publish(kid, g.id, 'public');
   assert.equal(r.state, 'in_review');
   const cur = games.getGame(g.id);
   assert.equal(cur.visibility, 'public'); assert.equal(cur.published_version_id, v1.id); assert.equal(cur.pending_version_id, v2.id);
   assert.equal(games.canView(stranger, cur), true, 'strangers keep playing the approved version');
-  assert.ok(mod.reviewQueue().find(x => x.game.id === g.id).isUpdate);
+  assert.ok((await mod.reviewQueue()).find(x => x.game.id === g.id).isUpdate);
   // Taking an approved version off public and back needs no new review (same bytes, same verdict).
-  pub.reject(admin, g.id, 'Not this one');
+  await pub.reject(admin, g.id, 'Not this one');
   await pub.setVisibility(kid, g.id, 'friends');
   assert.equal((await pub.setVisibility(kid, g.id, 'public')).state, 'live');
 });
@@ -299,34 +299,34 @@ test('announcements: preview, then send with the confirm code; audiences; limits
 });
 
 // ---------------------------------------------------------------- New users
-test('new users: newest first, filters, search, paging; guests and the team account are left out', () => {
+test('new users: newest first, filters, search, paging; guests and the team account are left out', async () => {
   const t0 = now();
   const a = mk('NuKid'); const b = mk('NuGrown', { accountType: 'grownup' }); const c = mk('NuOld');
   const guest = auth.createGuest();
   q.run('UPDATE users SET created_at=? WHERE id=?', t0 - 20 * 86400e3, c.id);
-  let r = listNew({ range: '7d' }, { perPage: 500 });
+  let r = await listNew({ range: '7d' }, { perPage: 500 });
   const ids = r.rows.map(x => x.id);
   assert.ok(ids.includes(a.id) && ids.includes(b.id)); assert.ok(!ids.includes(c.id), 'older than 7 days');
   assert.ok(!ids.includes(guest.id)); assert.ok(!r.rows.some(x => x.username === auth.OFFICIAL));
   assert.ok(r.rows.every((x, i) => i === 0 || r.rows[i - 1].created_at >= x.created_at), 'newest first');
-  assert.ok(listNew({ range: '30d' }, { perPage: 500 }).rows.some(x => x.id === c.id));
-  r = listNew({ range: 'all', type: 'grownup' }, { perPage: 500 });
+  assert.ok((await listNew({ range: '30d' }, { perPage: 500 })).rows.some(x => x.id === c.id));
+  r = await listNew({ range: 'all', type: 'grownup' }, { perPage: 500 });
   assert.ok(r.rows.every(x => x.type === 'grownup')); assert.ok(r.rows.some(x => x.id === b.id));
-  r = listNew({ range: 'all', search: 'NuKid' });
+  r = await listNew({ range: 'all', search: 'NuKid' });
   assert.ok(r.rows.some(x => x.id === a.id)); assert.ok(r.rows.every(x => /nukid/i.test(x.username + x.display_name)));
-  assert.equal(listNew({ range: 'all', search: '%' }).total, 0, 'LIKE wildcards are literal');
+  assert.equal((await listNew({ range: 'all', search: '%' })).total, 0, 'LIKE wildcards are literal');
   // Paging.
-  const p1 = listNew({ range: 'all' }, { perPage: 2 }); const p2 = listNew({ range: 'all', page: 2 }, { perPage: 2 });
+  const p1 = await listNew({ range: 'all' }, { perPage: 2 }); const p2 = await listNew({ range: 'all', page: 2 }, { perPage: 2 });
   assert.equal(p1.rows.length, 2); assert.ok(p1.pages >= 2); assert.notEqual(p1.rows[0].id, p2.rows[0].id);
   // No secrets ever: rows carry no password hash, friend code or session.
   for (const row of p1.rows) for (const k of ['password_hash', 'friend_code', 'lang']) assert.equal(k in row, false);
   // Kid linked to a parent shows the parent; a banned account is "suspended".
   const parent = linkParent(a); q.run('UPDATE users SET banned=1 WHERE id=?', c.id);
-  r = listNew({ range: 'all' }, { perPage: 1000 });
+  r = await listNew({ range: 'all' }, { perPage: 1000 });
   assert.equal(r.rows.find(x => x.id === a.id).parent, parent.username);
   assert.equal(r.rows.find(x => x.id === c.id).status, 'suspended');
   // Sign-ups per day: 30 days, zeros included, today counted.
-  const days = AU.signupsByDay(30);
+  const days = await AU.signupsByDay(30);
   assert.equal(days.length, 30); assert.ok(days.at(-1).n >= 2);
 });
 
@@ -335,9 +335,9 @@ test('new users: counts of games, public games and plays; CSV is spreadsheet-saf
   q.run("UPDATE users SET display_name='=HYPERLINK(\"x\")' WHERE id=?", maker.id);
   const g = games.createGame(maker.id, { title: 'Counted' }); const v = games.addVersion(g.id, GOOD);
   q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, plays=7 WHERE id=?", v.id, g.id);
-  const row = listNew({ range: 'all', search: maker.username }).rows[0];
+  const row = (await listNew({ range: 'all', search: maker.username })).rows[0];
   assert.equal(row.games_made, 1); assert.equal(row.games_public, 1); assert.equal(row.plays_of_games, 7);
-  const csv = newCsv({ range: 'all', search: maker.username });
+  const csv = await newCsv({ range: 'all', search: maker.username });
   assert.match(csv, /'=HYPERLINK/, 'a formula is never run by a spreadsheet');
   assert.doesNotMatch(csv, /\$2[aby]\$/, 'no password hashes');
   const res = await req(`/admin/new-users.csv?range=all&q=${maker.username}`, { user: admin });

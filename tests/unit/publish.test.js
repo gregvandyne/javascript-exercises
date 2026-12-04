@@ -28,24 +28,24 @@ test('friends publishes immediately; public waits for review without a model', a
   r = await pub.publish(owner, g.id, 'public');
   assert.equal(r.state, 'in_review'); assert.equal(r.game.pending_version_id, v1.id);
   assert.equal(r.game.status, 'published', 'still live for friends while waiting');
-  const a = pub.approve(admin, g.id, 'Looks great');
+  const a = await pub.approve(admin, g.id, 'Looks great');
   assert.equal(a.visibility, 'public'); assert.equal(a.published_version_id, v1.id); assert.equal(a.pending_version_id, null);
   assert.equal(games.canView(stranger, a), true);
 });
 test('builders can update a live public game; old version stays live until approved', async () => {
   const g = games.createGame(owner.id, { title: 'Update Me' });
   const v1 = games.addVersion(g.id, GOOD);
-  await pub.publish(owner, g.id, 'public'); pub.approve(admin, g.id);
+  await pub.publish(owner, g.id, 'public'); await pub.approve(admin, g.id);
   const v2 = games.addVersion(g.id, GOOD.replace('win', 'coin'));
   const r = await pub.publish(owner, g.id, 'public');
   assert.equal(r.state, 'in_review');
   let cur = games.getGame(g.id);
   assert.equal(cur.published_version_id, v1.id, 'players keep v1'); assert.equal(cur.pending_version_id, v2.id);
   assert.equal(games.canView(stranger, cur), true);
-  pub.reject(admin, g.id, 'Please make the text bigger');
+  await pub.reject(admin, g.id, 'Please make the text bigger');
   cur = games.getGame(g.id);
   assert.equal(cur.status, 'published'); assert.equal(cur.published_version_id, v1.id); assert.equal(cur.review_note, 'Please make the text bigger');
-  await pub.publish(owner, g.id, 'public'); pub.approve(admin, g.id);
+  await pub.publish(owner, g.id, 'public'); await pub.approve(admin, g.id);
   assert.equal(games.getGame(g.id).published_version_id, v2.id, 'update is live');
 });
 test('updating a friends game goes live immediately; approved versions are not re-reviewed', async () => {
@@ -54,7 +54,7 @@ test('updating a friends game goes live immediately; approved versions are not r
   const v2 = games.addVersion(g.id, GOOD.replace('win', 'jump'));
   const r = await pub.publish(owner, g.id, 'friends');
   assert.equal(r.state, 'live'); assert.equal(r.game.published_version_id, v2.id);
-  await pub.publish(owner, g.id, 'public'); pub.approve(admin, g.id);
+  await pub.publish(owner, g.id, 'public'); await pub.approve(admin, g.id);
   const back = await pub.setVisibility(owner, g.id, 'friends'); assert.equal(back.game.visibility, 'friends');
   const again = await pub.setVisibility(owner, g.id, 'public'); assert.equal(again.state, 'live', 'already-approved version skips review');
 });
@@ -63,13 +63,13 @@ test('first-time public: friends can play while it waits; a rejection keeps it f
   games.addVersion(g.id, GOOD); await pub.publish(owner, g.id, 'public');
   const waiting = games.getGame(g.id);
   assert.equal(waiting.status, 'published'); assert.equal(waiting.visibility, 'friends'); assert.equal(waiting.pending_visibility, 'public');
-  const r = pub.reject(admin, g.id, 'Too scary');
+  const r = await pub.reject(admin, g.id, 'Too scary');
   assert.equal(r.status, 'published'); assert.equal(r.visibility, 'friends'); assert.equal(r.review_note, 'Too scary');
   assert.equal(games.canView(stranger, r), false);
   // Asked for a group first (no friends step): a rejection still marks it rejected.
   const g2 = games.createGame(owner.id, { title: 'Reject Me Too' });
   games.addVersion(g2.id, GOOD); q.run("UPDATE games SET status='in_review', pending_version_id=current_version_id, pending_visibility='public' WHERE id=?", g2.id);
-  assert.equal(pub.reject(admin, g2.id, 'Too scary').status, 'rejected');
+  assert.equal((await pub.reject(admin, g2.id, 'Too scary')).status, 'rejected');
 });
 
 test("a flagged 'school' version waits for review, but a clean one goes live", async () => {

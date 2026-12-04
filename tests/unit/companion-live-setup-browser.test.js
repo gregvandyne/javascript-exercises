@@ -28,7 +28,7 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const boss = createUser({ username: 'LiveChatBoss', password: 'secret123', role: 'admin' });
 const school = S.createSchool(boss, { name: 'Oomba Academy Demo School' }).school;
 const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Demo Teacher', role: 'teacher' }).user.id);
@@ -138,14 +138,14 @@ test('phone, on the Hub: the summary is the picks, the room uses them, and the h
   const step = async () => card().getAttribute('data-lvstep');
   const tapChip = async (k, v) => { await card().locator(`[data-olv="${k}"][data-v="${v}"]`).tap(); assert.equal(await card().locator(`[data-olv="${k}"][data-v="${v}"]`).getAttribute('aria-pressed'), 'true', `${k}=${v} picked`); };
   const next = async () => card().locator('[data-olv="next"]').tap();
-  if (await step() === 'play') { await tapChip('pick', 'mode:board'); await next(); }
+  if ((await step()) === 'play') { await tapChip('pick', 'mode:board'); await next(); }
   assert.equal(await step(), 'questions');
   await tapChip('subject', 'mixed'); await tapChip('level', 'a6');
   await next();
   assert.equal(await step(), 'who');
   await tapChip('max', '10');
   await next();
-  if (await step() === 'teams') { await tapChip('teams', '0'); await next(); }
+  if ((await step()) === 'teams') { await tapChip('teams', '0'); await next(); }
   assert.equal(await step(), 'ready');
   const summary = await card().locator('.oc-lvrows').innerText();
   assert.match(summary, /A bit of everything · Ages 6/, summary);

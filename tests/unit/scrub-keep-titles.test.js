@@ -8,7 +8,7 @@ const H = await import('./_companion-actions-harness.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
 const { scrub, namesFrom, withKeep, wholeNames, studentNames } = await import('../../server/builder/lesson.js');
-H.boot();
+await H.boot();
 
 test('a student\'s name inside a class or school name stays; on its own it is still taken out', () => {
   const names = withKeep(namesFrom(['Smoke Student', 'Rose']), ['Smoke Test Class', 'Smoke Academy']);

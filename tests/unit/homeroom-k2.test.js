@@ -216,7 +216,7 @@ test('missed while absent: on the desk as missed, never late by itself in Progre
   const card = cards.find(x => x.id === r.classLesson.id);
   assert.equal(card.missed, true); assert.equal(card.instructions, 'Find 3 circles.');
   assert.ok(!(await as(ava)(`/api/desk/${k1.id}/state`)).json.cards.find(x => x.id === r.classLesson.id).missed);
-  const gb = P.classProgress(k1.id), col = gb.lessons.findIndex(l => l.id === r.classLesson.id);
+  const gb = await P.classProgress(k1.id), col = gb.lessons.findIndex(l => l.id === r.classLesson.id);
   const cell = who => gb.students.find(p => p.id === who.id).cells[col];
   assert.equal(cell(dev).late, false); assert.equal(cell(dev).excused, true); assert.equal(cell(dev).done, 0);
   assert.equal(cell(ava).late, true, 'a present student\'s missing work is late as always');
@@ -290,6 +290,6 @@ test('deleting: attendance, K-2 settings and questions go with the student leavi
   // the school (and its classes)
   const cnt = t => q.get(`SELECT COUNT(*) n FROM ${t} WHERE class_id IN (?,?)`, k1.id, g4.id).n;
   assert.ok(cnt('homeroom_attendance') > 0 && cnt('homeroom_asks') > 0);
-  assert.equal(SD.deleteSchool(boss, oak.id).ok, true);
+  assert.equal((await SD.deleteSchool(boss, oak.id)).ok, true);
   assert.deepEqual(['homeroom_k2', 'homeroom_attendance', 'homeroom_asks'].map(cnt), [0, 0, 0]);
 });

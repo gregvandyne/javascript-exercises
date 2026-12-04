@@ -135,7 +135,7 @@ export const staffCount = schoolId => q.get("SELECT COUNT(*) n FROM school_membe
 /** Is this school's plan the grandfathered per-student one? */
 export const isLegacy = plan => !!plan && plan.entitled && plan.plan === 'school';
 /** Everything the Billing tab needs about one school. */
-export function schoolBilling(school, t = now()) {
+export async function schoolBilling(school, t = now()) {
   const plan = B.ownerPlan('school', school.id, t);
   const sub = plan.subscription;
   const pool = plan.entitled ? poolOf(school.id, t) : null;
@@ -144,7 +144,7 @@ export function schoolBilling(school, t = now()) {
   return {
     plan, sub, pool, students, renewing, cap: effectiveCap(school), capSetting: capSetting(school),
     request: openRequestOf(school.id), invoices: sub ? openInvoicesOf(sub) : [],
-    unsettled: C.unsettledPlanOf('school', school.id), customer: B.customerOf('school', school.id),
+    unsettled: await C.unsettledPlanOf('school', school.id), customer: B.customerOf('school', school.id),
     lessons: pool && pool.seats ? Math.floor(pool.left / (pool.seats * LESSON_MESSAGES)) : 0,
     legacy: isLegacy(plan), teachers: staffCount(school.id), seats: TP.seatState(school.id, t),
     trialUsed: TP.trialUsed({ schoolId: school.id }),
@@ -189,11 +189,11 @@ export function startSchoolCheckout({ school, user, seats, base, trial = false }
     if (!seatsOk(seats)) return fail('minSeats', 'seats');
     const plan = B.ownerPlan('school', sid);
     if (plan.entitled && plan.via === 'subscription') return fail('entitled');
-    if (C.unsettledPlanOf('school', sid)) return fail('fixPayment');
+    if (await C.unsettledPlanOf('school', sid)) return fail('fixPayment');
     if (trial && TP.trialUsed({ schoolId: sid })) return fail('trialUsed');
     const price = await schoolPrice();
     if (!price) return fail('noPrice');
-    if (await C.endOpenSession(sid, 'school') === 'paid') return fail('paying');
+    if ((await C.endOpenSession(sid, 'school')) === 'paid') return fail('paying');
     const customer = await C.ownerCustomer('school', sid);
     const meta = { owner_kind: 'school', owner_id: sid };
     const back = `${base}/school/${encodeURIComponent(school.slug)}?tab=billing`;
@@ -223,7 +223,7 @@ export function startSchoolCheckout({ school, user, seats, base, trial = false }
       params.custom_text = { terms_of_service_acceptance: { message: `I agree to the [Terms of Service](${base}/terms), and that the plan renews each year until it is cancelled.` } };
     }
     const session = await S.createCheckoutSession(params, `checkout-school-${sid}-${uid(12)}`);
-    C.rememberSession('school', sid, session.id);
+    await C.rememberSession('school', sid, session.id);
     audit(user.id, 'billing.checkout.start', `school:${sid}`, { session: session.id, seats, trial: !!trial });
     return { ok: true, url: session.url, trial: !!trial };
   });
@@ -368,7 +368,7 @@ export function createInvoiceSubscription(admin, requestId, { seats = null, exem
     const n = seats ?? r.seats;
     if (!seatsOk(n)) return fail('minSeats', 'seats');
     const plan = B.ownerPlan('school', school.id);
-    if ((plan.entitled && plan.via === 'subscription') || C.unsettledPlanOf('school', school.id)) return fail('entitled');
+    if ((plan.entitled && plan.via === 'subscription') || (await C.unsettledPlanOf('school', school.id))) return fail('entitled');
     const price = await schoolPrice();
     if (!price) return fail('noPrice');
     const meta = { owner_kind: 'school', owner_id: school.id, school_id: school.id };

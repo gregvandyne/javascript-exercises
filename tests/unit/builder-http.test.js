@@ -355,7 +355,7 @@ test('HTTP-6 a sign-in that ends on its own (expired, a school student idle for 
   try {
     await build(c, idc); await gate3.started;
     const { banUser } = await import('../../server/services/moderation.js');
-    banUser({ id: 'admin' }, q.get('SELECT id FROM users WHERE username=?', 'HttpBanned').id);
+    await banUser({ id: 'admin' }, q.get('SELECT id FROM users WHERE username=?', 'HttpBanned').id);
     live._tick();
     await wc.until(s => s.ended, 500); assert.equal(wc.names().at(-1), 'signedout');
     await gate3.ctx.between(2);   // the next round: the ban stops the build
@@ -623,7 +623,7 @@ test('publish, share and update a live game; public updates wait for review whil
   const list = await owner('/study/mine'); assert.match(list.text, /Update waiting for review/); assert.match(list.text, /Live: 👫 Friends/);
   // admin approves -> public; then another update goes to review while the old version stays live
   const { approve } = await import('../../server/services/publish.js');
-  approve({ id: 'admin' }, gameId, 'Nice!');
+  await approve({ id: 'admin' }, gameId, 'Nice!');
   assert.equal(games.getGame(gameId).visibility, 'public');
   await (await owner(`/api/studio/${gameId}/chat`, { method: 'POST', body: { text: 'make it harder' }, raw: true })).text();
   const live = games.getGame(gameId).published_version_id;

@@ -148,7 +148,7 @@ test('moderation: a clean family share is live at once, a flagged one waits for 
   assert.equal(r.state, 'in_review');
   let cur = games.getGame(flagged.id);
   assert.equal(cur.status, 'in_review'); assert.equal(cur.pending_visibility, 'family');
-  const a = pub.approve(admin, flagged.id, 'fine');
+  const a = await pub.approve(admin, flagged.id, 'fine');
   assert.equal(a.visibility, 'family'); assert.equal(a.status, 'published');
   const rep = JSON.parse(games.getVersion(a.published_version_id).review_report);
   assert.equal(rep.for, 'family', 'the approval is stored for the family only');
@@ -167,7 +167,7 @@ test('moderation: a clean family share is live at once, a flagged one waits for 
   assert.match(queue.text, /Grown-up builder/);
   assert.doesNotMatch(queue.text, new RegExp(`href="/u/${g.username}"`));
   assert.match(queue.text, new RegExp(`href="/u/${k.username}"`), 'kids keep their profile link');
-  pub.approve(admin, gp.id);
+  await pub.approve(admin, gp.id);
   assert.equal(games.getGame(gp.id).visibility, 'public');
 });
 
@@ -338,7 +338,7 @@ test('a grown-up\'s connections game never reaches any kid, their own linked chi
 test('a public grown-up game: a "Grown-up builder" tag, no profile link and no contact action; /u/ is a 404; not in builder search', async () => {
   const g = grownup('GbPublicParent'), k = kid();
   const pg = draft(g, 'Public parent game');
-  await pub.publish(g, pg.id, 'public'); pub.approve(admin, pg.id);
+  await pub.publish(g, pg.id, 'public'); await pub.approve(admin, pg.id);
   const live = games.getGame(pg.id);
   assert.equal(live.visibility, 'public');
   for (const [who, u] of [['kid', k], ['signed out', null], ['grown-up', grownup()]]) {
@@ -361,7 +361,7 @@ test('which children belong to a grown-up is never shown on a public surface', a
   const a = kid('GbSecretChildOne', 'Wilhelmina Secret'), b = kid('GbSecretChildTwo', 'Bartholomew Hidden');
   await linkUp(g, a); await linkUp(g, b);
   const pg = draft(g, 'Quiet parent game');
-  await pub.publish(g, pg.id, 'public'); pub.approve(admin, pg.id);
+  await pub.publish(g, pg.id, 'public'); await pub.approve(admin, pg.id);
   const live = games.getGame(pg.id);
   await shared(g, 'family', 'Quiet family only');
   const secret = /GbSecretChild|Wilhelmina|Bartholomew/;
@@ -404,9 +404,9 @@ test('a family game that widens: the owner\'s children\'s scores and likes are n
   assert.doesNotMatch((await as(C)(`/g/${g.slug}`)).text, secret, 'connection: game page');
   assert.equal((await board(C, g)).length, 0, 'connection: leaderboard API');
   // Public: no outsider (kid, grown-up, signed out) sees them; an outsider's own score still shows.
-  pub.approve(admin, g.id);   // in case the widening waits for a person
+  await pub.approve(admin, g.id);   // in case the widening waits for a person
   r = await pub.setVisibility(P, g.id, 'public');
-  if (r.state === 'in_review') pub.approve(admin, g.id);
+  if (r.state === 'in_review') await pub.approve(admin, g.id);
   g = games.getGame(fg.id); assert.equal(g.visibility, 'public', JSON.stringify(r));
   games.submitScore(g.id, other.id, 10);
   for (const [who, u] of [['other kid', other], ['connection', C], ['another grown-up', grownup()], ['signed out', null]]) {
@@ -422,7 +422,7 @@ test('a family game that widens: the owner\'s children\'s scores and likes are n
   assert.ok(ids(games.favorites(k1, k1.id)).includes(g.id), 'the child sees their own like');
   assert.ok(ids(games.favorites(k2, k1.id)).includes(g.id), 'a sibling sees it');
   // A kid's like on an unrelated grown-up's public game is listed as usual.
-  const U = grownup(); const ug = draft(U, 'Unrelated public'); await pub.publish(U, ug.id, 'public'); pub.approve(admin, ug.id);
+  const U = grownup(); const ug = draft(U, 'Unrelated public'); await pub.publish(U, ug.id, 'public'); await pub.approve(admin, ug.id);
   games.toggleLike(ug.id, k1.id);
   assert.ok(ids(games.favorites(other, k1.id)).includes(ug.id));
 });
@@ -446,7 +446,7 @@ test('families switched off: a grown-up\'s live family game can still be updated
     const g = games.getGame(fg.id);
     assert.equal(g.visibility, 'family'); assert.equal(g.published_version_id, g.current_version_id, 'the update is live');
     assert.ok(r.json.state.shareOptions.includes('family'), 'the share sheet can show its level');
-    const a = pub.approve(admin, pend.id);
+    const a = await pub.approve(admin, pend.id);
     assert.equal(a.visibility, 'family', 'the approval is not turned into private');
     // A draft still can't start at family while family pages are off.
     const d = draft(P, 'Off draft');

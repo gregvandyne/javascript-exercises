@@ -17,7 +17,7 @@ const { RESEARCH, PENDING } = await import('../../server/routes/trust.js');
 const { CODES } = await import('../../server/i18n/index.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const admin = auth.createUser({ username: 'TrustAdmin', password: 'a-long-password-for-admin-1', displayName: 'Trust Admin' });
 q.run("UPDATE users SET role='admin' WHERE id=?", admin.id);
 const kid = auth.createUser({ username: 'TrustKid', password: 'a-long-password-1', displayName: 'Trust Kid' });

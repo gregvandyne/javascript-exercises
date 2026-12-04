@@ -20,7 +20,7 @@ const { readyVideos } = await import('../../server/views/see-it.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const { config } = await import('../../server/config.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const ROOT = path.resolve(new URL('../..', import.meta.url).pathname);
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });

@@ -19,7 +19,7 @@ const games = await import('../../server/services/games.js');
 const GSETS = await import('../../server/services/game-sets.js');
 const C = await import('../../server/services/oomba-chat.js');
 const { tFor } = await import('../../server/i18n/index.js');
-H.boot();
+await H.boot();
 
 const tm = () => games.getGameBySlug('time-master');
 const TM_35 = { b: '35', p: ['l2', 'l4'], n: 4, s: 12 };

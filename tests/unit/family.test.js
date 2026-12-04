@@ -457,9 +457,9 @@ test('retention: old codes, expired requests, old unlinked rows and old resolved
 test('a ban ends family links in the same step (as a child, or every link of a banned grown-up)', async () => {
   const g = grownup(); const fam = F.familyOfOwner(g.id); const a = kid(); const b = kid();
   await linkUp(g, a); await linkUp(g, b);
-  mod.banUser(boss, a.id, 'test');
+  await mod.banUser(boss, a.id, 'test');
   assert.equal(F.linkOf(a.id), null); assert.ok(F.linkOf(b.id));
-  mod.banUser(boss, g.id, 'test');
+  await mod.banUser(boss, g.id, 'test');
   assert.equal(F.linkOf(b.id), null, 'banning the grown-up ends every link of the family');
   assert.ok(audits('family.unlink', fam.id).length >= 2);
 });

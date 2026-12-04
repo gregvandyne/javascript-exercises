@@ -100,12 +100,12 @@ const givenAt = classId => new Map(q.all('SELECT class_lesson_id id, created_at 
  * { book, step, right, total } | null }], reading: [{ id, book, step, right, total }], notes: [{ id, title, body,
  * drawing, at }] }. Handouts newest first (missed ones are marked; the page puts them first).
  */
-export function classView(child, c) {
+export async function classView(child, c) {
   const at = givenAt(c.id), modes = new Map(q.all('SELECT class_lesson_id id, grade FROM homeroom_handouts WHERE class_id=?', c.id).map(r => [r.id, r.grade]));
   // (a Manipulatives tool on the desk is open practice in a live room: not class work for the parents' view; a
   // Manipulatives practice set (manip) is graded class work and shows)
   const cards = AT.markMissed(c, child, HO.deskView(c, child, 'en', { assigned: false }).filter(x => !x.tool || x.manip));
-  const items = SC.classItems(c.id, { userId: child.id });
+  const items = await SC.classItems(c.id, { userId: child.id });
   const handouts = cards.map(x => {
     const grade = modes.get(x.id) || 'completion', score = grade === 'score' ? SC.total(items.get(`${child.id}:${x.id}`)) : null;
     const r = x.reading || null;
@@ -124,12 +124,12 @@ export function classView(child, c) {
  * The parents' view for a grown-up and a child token, and optionally one class (else the first). Audited.
  * -> { ok, child: { name }, classes: [{ id, name }], cls: classView | null } | { ok:false, code:'notFound' }
  */
-export function viewFor(grownup, token, classId = '') {
+export async function viewFor(grownup, token, classId = '') {
   if (!H.on()) return fail('notFound');
   const child = childOf(grownup, token); if (!child) return fail('notFound');
   const list = classesFor(child.id);
   const c = classId ? list.find(x => x.id === String(classId)) : list[0];
   if (classId && !c) return fail('notFound');
   if (c) audit(grownup.id, 'homeroom.parents.read', child.id, { class: c.id });
-  return ok({ child: { id: child.id, name: child.display_name || child.username }, classes: list.map(x => ({ id: x.id, name: x.name })), cls: c ? classView(child, c) : null });
+  return ok({ child: { id: child.id, name: child.display_name || child.username }, classes: list.map(x => ({ id: x.id, name: x.name })), cls: c ? await classView(child, c) : null });
 }

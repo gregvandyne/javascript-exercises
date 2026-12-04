@@ -67,7 +67,7 @@ const { loadChat } = await import('../../server/builder/chat.js');
 const { templateHtml } = await import('../../server/builder/catalog.js');
 const { tFor, CODES } = await import('../../server/i18n/index.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { CO.hooks.create = null; CB.hooks.provider = null; PT.hooks.run = null; autotest.hooks.raw = null; await J.idle(); server.close(); fake.close(); });

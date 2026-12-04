@@ -32,7 +32,7 @@ const { attachUpgrades } = await import('../../server/services/upgrade.js');
 const classlive = await import('../../server/services/classlive-socket.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
-seed({ quiet: true });   // (PR 2: real games to open in windows: Sudoku on My desk, Remi's Quiet Meadow, the live setup)
+await seed({ quiet: true });   // (PR 2: real games to open in windows: Sudoku on My desk, Remi's Quiet Meadow, the live setup)
 config.liveClassroom = true;
 
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* */ } }

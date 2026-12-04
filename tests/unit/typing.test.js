@@ -15,7 +15,7 @@ const TY = await import('../../server/services/typing.js');
 const { scanVersion } = await import('../../server/services/scanner.js');
 const { cleanText } = await import('../../server/services/textfilter.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const html = fs.readFileSync('seed-games/typing-zoo.html', 'utf8');
 
 let server, base;
@@ -242,17 +242,17 @@ test('grades: a pass-mark step is done only by a passing run, and graded by its 
   assert.deepEqual(TY.passOfStep(step), pass);
   const run = (score, label, event = 'score') => post(ada, `/api/progress/${cl.id}/${step.id}/game`, { event, score, label });
   const row = () => qdb.get('SELECT status, score, label FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, step.id, ada.id);
-  const grade = () => (SC.classItems(klass.id, { userId: ada.id }).get(`${ada.id}:${cl.id}`) || []).find(x => x.kind === 'typing');
+  const grade = async () => ((await SC.classItems(klass.id, { userId: ada.id })).get(`${ada.id}:${cl.id}`) || []).find(x => x.kind === 'typing');
   assert.equal((await run(10, 'L5 90% 2* 10 wpm')).status, 200);
   assert.notEqual(row().status, 'done', 'below the mark: not done');
-  assert.deepEqual([grade().earned, grade().possible], [7.5, 10]);
+  assert.deepEqual([(await grade()).earned, (await grade()).possible], [7.5, 10]);
   await run(25, 'L5 60% 1* 25 wpm');    // faster but sloppier: a lower grade (80) wins? 50*.667+50 = 83 > 75
   assert.equal(row().score, 25, 'the better grade is kept');
   await run(null, '', 'end');
   assert.notEqual(row().status, 'done', 'a bare game over never finishes it');
   await run(21, 'L5 92% 3* 21 wpm');
   assert.equal(row().status, 'done', 'a passing run does');
-  assert.deepEqual([grade().earned, grade().possible], [10, 10]);
+  assert.deepEqual([(await grade()).earned, (await grade()).possible], [10, 10]);
   await run(30, 'L5 50% 1* 30 wpm');
   assert.equal(row().status, 'done', 'stays done'); assert.equal(row().score, 21, 'and keeps the best grade');
   // Without a pass mark nothing changes: any run finishes the step and there is no grade.

@@ -198,7 +198,7 @@ test('the play page: the instructions on top and Back to my desk, for the studen
 });
 
 test('grading: Not graded is practice (out of Work done and the Score), Completion is done / not done; CSV; Classroom', async () => {
-  const gb = P.classProgress(cls.id);
+  const gb = await P.classProgress(cls.id);
   const col = id => gb.lessons.findIndex(l => l.id === id);
   const hs = HO.boardView(cls).handouts, byTitle = t => hs.find(h => h.title === t);
   const fp = byTitle('Fraction Pizza'), wl = byTitle('Word Ladder'), sg = byTitle('Sudoku Garden');
@@ -208,7 +208,7 @@ test('grading: Not graded is practice (out of Work done and the Score), Completi
   // Ava plays Fraction Pizza to the end: it never counts toward Work done.
   const fstep = L.steps(L.getClassLesson(fp.id).lesson_id)[0];
   assert.ok(P.gameScore(kids[0], fp.id, fstep.id, 40).ok);
-  const gb2 = P.classProgress(cls.id), ava2 = gb2.students.find(p => p.id === kids[0].id);
+  const gb2 = await P.classProgress(cls.id), ava2 = gb2.students.find(p => p.id === kids[0].id);
   assert.equal(ava2.cells[col(fp.id)].done, 1);
   assert.equal(ava2.overall, 0, 'practice is not in Work done (Word Ladder and Map Hop are still open)');
   assert.equal(ava2.cells[col(fp.id)].score, null);

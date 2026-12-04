@@ -6,7 +6,7 @@
 // Before any payment or plan change the grown-up types their password again (step-up, sessions.reauth_at, valid
 // STEP_UP_MS), so a child on a shared device can't buy or change a plan. While the Stripe key is a test key only
 // accounts marked "billing tester" on /admin may check out (D14), so nobody "pays" with a test card for real AI money.
-import { q, now, audit, uid } from '../db.js';
+import { now, audit, uid, qa } from '../db.js';
 import { config } from '../config.js';
 import { log } from './log.js';
 import * as S from './stripe.js';
@@ -15,11 +15,11 @@ import * as funnel from './funnel.js';
 
 export const STEP_UP_MS = 10 * 60e3;
 /** Did this sign-in type its password again in the last STEP_UP_MS? */
-export function reauthFresh(sessionId, t = now()) {
-  const r = sessionId ? q.get('SELECT reauth_at FROM sessions WHERE id=?', sessionId) : null;
+export async function reauthFresh(sessionId, t = now()) {
+  const r = sessionId ? await qa.get('SELECT reauth_at FROM sessions WHERE id=?', sessionId) : null;
   return !!(r && r.reauth_at && t - r.reauth_at < STEP_UP_MS && r.reauth_at <= t);
 }
-export const markReauth = sessionId => q.run('UPDATE sessions SET reauth_at=? WHERE id=?', now(), sessionId);
+export const markReauth = async sessionId => await qa.run('UPDATE sessions SET reauth_at=? WHERE id=?', now(), sessionId);
 
 /** May this account pay or change a plan now? With a live key, anyone the route lets in (a grown-up, a school admin);
  *  with a test key, only billing testers and the platform admin (D14). */
@@ -68,12 +68,12 @@ const ownerKey = fid => `family:${fid}`;
  *  succeeds later): a new Checkout would make two plans, so the grown-up fixes the payment in Manage billing instead. */
 const STALE_STATUSES = ['past_due', 'unpaid', 'incomplete', 'paused'];
 /** An owner's subscription that still waits for a payment (or a delayed payment still processing), or null. */
-export const unsettledPlanOf = (kind, id) => q.all(`SELECT * FROM billing_subscriptions WHERE owner_kind=? AND owner_id=? AND plan IN (${B.PLANS_OF[kind].map(() => '?').join(',')}) AND livemode=?
-    AND orphaned_at IS NULL`, kind, String(id), ...B.PLANS_OF[kind], S.currentLivemode())
+export const unsettledPlanOf = async (kind, id) => (await qa.all(`SELECT * FROM billing_subscriptions WHERE owner_kind=? AND owner_id=? AND plan IN (${B.PLANS_OF[kind].map(() => '?').join(',')}) AND livemode=?
+    AND orphaned_at IS NULL`, kind, String(id), ...B.PLANS_OF[kind], S.currentLivemode()))
   .find(r => STALE_STATUSES.includes(r.status) || (r.payment_pending && ['active', 'trialing'].includes(r.status))) || null;
 /** The family's subscription that still waits for a payment (or a delayed payment still processing), or null. */
-export const unsettledPlan = fid => unsettledPlanOf('family', fid);
-const openSession = (kind, id) => q.get('SELECT * FROM billing_checkouts WHERE owner_kind=? AND owner_id=? AND livemode=?', kind, String(id), S.currentLivemode()) || null;
+export const unsettledPlan = async fid => await unsettledPlanOf('family', fid);
+const openSession = async (kind, id) => (await qa.get('SELECT * FROM billing_checkouts WHERE owner_kind=? AND owner_id=? AND livemode=?', kind, String(id), S.currentLivemode())) || null;
 
 /** An owner's Stripe Customer, made the first time (metadata only: no name or email from us) and reused after. */
 export async function ownerCustomer(kind, id) {
@@ -89,7 +89,7 @@ const familyCustomer = fid => ownerCustomer('family', fid);
 /** Ends the owner's earlier open Checkout (one open session per owner). -> 'gone' (nothing open any more) or 'paid'
  *  (it was completed meanwhile: the plan is on its way). Other Stripe errors are thrown. */
 export async function endOpenSession(fid, kind = 'family') {
-  const row = openSession(kind, fid);
+  const row = await openSession(kind, fid);
   if (!row) return 'gone';
   let state = 'gone';
   try { await S.expireCheckoutSession(row.session_id); } catch (e) {
@@ -100,7 +100,7 @@ export async function endOpenSession(fid, kind = 'family') {
       else if (s.status !== 'expired') throw e;
     }
   }
-  if (state === 'gone') q.run('DELETE FROM billing_checkouts WHERE owner_kind=? AND owner_id=? AND session_id=?', kind, String(fid), row.session_id);
+  if (state === 'gone') await qa.run('DELETE FROM billing_checkouts WHERE owner_kind=? AND owner_id=? AND session_id=?', kind, String(fid), row.session_id);
   return state;
 }
 
@@ -116,16 +116,16 @@ export function startFamilyCheckout({ family, user, interval, base, plan = 'fami
   const fid = family.id;
   return B.serialize(`checkout-start:family:${fid}`, async () => {
     if (B.ownerPlan('family', fid).entitled) return { ok: false, code: 'entitled' };
-    if (unsettledPlan(fid)) return { ok: false, code: 'fixPayment' };
+    if (await unsettledPlan(fid)) return { ok: false, code: 'fixPayment' };
     if (!config.stripePmcFamily) return { ok: false, code: 'noPrice' };
     const prices = await familyPrices(plan);
     const price = prices && prices[interval];
     if (!price) return { ok: false, code: 'noPrice' };
     // Funnel: one "Checkout started" per try, not per click: a family that already had a session in the last day
     // (came back from Checkout and clicked again) isn't counted again.
-    const earlier = openSession('family', fid);
+    const earlier = await openSession('family', fid);
     const newTry = !earlier || now() - earlier.created_at > 86400e3;
-    if (await endOpenSession(fid) === 'paid') return { ok: false, code: 'paying' };
+    if ((await endOpenSession(fid)) === 'paid') return { ok: false, code: 'paying' };
     const customer = await familyCustomer(fid);
     const meta = { owner_kind: 'family', owner_id: fid };
     const params = {
@@ -155,7 +155,7 @@ export function startFamilyCheckout({ family, user, interval, base, plan = 'fami
       params.custom_text = { terms_of_service_acceptance: { message: `I agree to the [Terms of Service](${base}/terms), and that the plan renews until I cancel it.` } };
     }
     const session = await S.createCheckoutSession(params, `checkout-family-${fid}-${uid(12)}`);
-    rememberSession('family', fid, session.id);
+    await rememberSession('family', fid, session.id);
     audit(user.id, 'billing.checkout.start', ownerKey(fid), { session: session.id, plan, interval });
     if (newTry) funnel.bump('parent.checkout');
     return { ok: true, url: session.url };
@@ -163,8 +163,8 @@ export function startFamilyCheckout({ family, user, interval, base, plan = 'fami
 }
 
 /** Records the owner's one open Checkout Session. */
-export function rememberSession(kind, id, sessionId) {
-  q.run(`INSERT INTO billing_checkouts(owner_kind, owner_id, livemode, session_id, created_at) VALUES (?,?,?,?,?)
+export async function rememberSession(kind, id, sessionId) {
+  await qa.run(`INSERT INTO billing_checkouts(owner_kind, owner_id, livemode, session_id, created_at) VALUES (?,?,?,?,?)
     ON CONFLICT(owner_kind, owner_id, livemode) DO UPDATE SET session_id=excluded.session_id, created_at=excluded.created_at`, kind, String(id), S.currentLivemode(), sessionId, now());
 }
 

@@ -1688,7 +1688,7 @@ export async function runTool(name, input, ctx) {
     }
     // ---------------------------------------------------------------- made in the chat (companion-make.js)
     case 'findLesson': return await findLessonTool(i, ctx);
-    case 'classProgress': return reportTool(i, ctx);
+    case 'classProgress': return await reportTool(i, ctx);
     case 'figuresKinds': {
       if (!F.canMake(u)) return { result: { error: 'Figures is not available for this account.' }, step: { k: 'sheetNo' } };
       const want = F.topicKinds(`${i.topic || ''}`), g = gradeNum(i.grade);
@@ -1916,7 +1916,7 @@ async function glFound(u, words, ctx, grade = null) {
   return list;
 }
 /** classProgress: counts only, students as placeholders the page names (note.who), never supports. */
-function reportTool(i, ctx) {
+async function reportTool(i, ctx) {
   const u = ctx.user, t = tFor(ctx.lang);
   const r = CM.classOf(u, ctx.page, String(i.classRef || ''));
   if (r.none) return { result: { error: 'The teacher has no class of their own yet.' }, step: { k: 'reportNo' } };
@@ -1928,7 +1928,7 @@ function reportTool(i, ctx) {
   const c = r.c;
   // One student's Home for this class ("What does [student 1] see on their Home?", "what's on [student 1]'s To do?").
   if (i.student) return studentHomeTool(i, ctx, c);
-  const rep = CM.classReport(u, c, { lang: ctx.lang, names: ctx.names });
+  const rep = await CM.classReport(u, c, { lang: ctx.lang, names: ctx.names });
   if (!rep.students) {
     const help = H.howTo(u, 'add-students', { page: { type: 'class', classId: c.id }, lang: ctx.lang });
     useHelp(ctx, help);
@@ -2241,7 +2241,7 @@ function messagesFor(history, text, meta, image, quote = null, names = [], page 
 
 const UNSAFE_FOUND = new Set(['sexual', 'selfharm', 'hate', 'drugs', 'gambling', 'profanity', 'rules', 'personal']);
 /** Sources from a response: the cited ones first (numbered as cited), then the rest of what was found. */
-function collectWeb(content, web) {
+async function collectWeb(content, web) {
   for (const b of content || []) {
     if (b.type === 'server_tool_use' && b.name === 'web_search') { web.searches++; web.queries.set(b.id, String((b.input && b.input.query) || '')); }
     if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) {
@@ -2249,7 +2249,7 @@ function collectWeb(content, web) {
       const found = b.content.filter(r => r && r.type === 'web_search_result');
       const domains = found.map(r => SR.domainOf(r.url)).filter(Boolean);
       const bad = SR.screenQuery(q0, web.names) || (domains.some(SR.isBlocked) ? 'other' : null) || found.map(r => prefilter(String(r.title || ''))).find(c => c && UNSAFE_FOUND.has(c)) || null;
-      SR.logSearch({ turnId: web.turnId, query: q0, domains, results: found.length, flagged: !!bad, reason: bad, names: web.names });
+      await SR.logSearch({ turnId: web.turnId, query: q0, domains, results: found.length, flagged: !!bad, reason: bad, names: web.names });
       if (bad) { web.flagged = true; continue; }
       for (const r of found) if (!web.found.has(r.url) && SR.domainOf(r.url)) web.found.set(r.url, { url: r.url, title: clip(r.title || SR.domainOf(r.url), 140), site: SR.domainOf(r.url) });
     }
@@ -2552,7 +2552,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
       }
       perf.modelMs += Date.now() - tc;
       if (res && res.usage) aiBudget.recordUsage(res.model || model, res.usage);
-      collectWeb(res.content, web);
+      await collectWeb(res.content, web);
       if (res.stop_reason === 'pause_turn' && !last) { msgs.push({ role: 'assistant', content: res.content }); continue; }
       // Cut off (a very long change, like many questions at once): its half-written tool call is never run. Asked once
       // more for a smaller step, so the teacher gets part of it and a reply, not "couldn't answer" (25 Nov 2026).

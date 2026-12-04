@@ -313,7 +313,7 @@ test('Open in Hub stays on one line in the card\'s grid: English, German and Fre
 test('an Oomba activity\'s card, Open in Hub, Hand out: the Hub opens with it picked in the yellow bar (not in My library)', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const { seed } = await import('../../scripts/seed.js');
-  seed({ quiet: true });
+  await seed({ quiet: true });
   const w = world();
   const g = q.get("SELECT id, title FROM games WHERE slug='fraction-factory' AND status='published'");
   if (!g) return t.skip('Fraction Factory is not seeded here');

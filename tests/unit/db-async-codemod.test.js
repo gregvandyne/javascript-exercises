@@ -81,7 +81,6 @@ test('it stops, naming the place, where an await cannot simply be added', () => 
     ["class K { m() { return q.get('SELECT 1'); } }", /inside a method/],
     ["function* g() { yield q.get('SELECT 1'); }", /inside a generator/],
     ["register(() => q.get('SELECT 1'))", /a callback of register\(\)/],
-    ["assert.throws(() => q.run('DELETE FROM t'))", /assert\.throws \(use assert\.rejects\)/],
   ];
   for (const [code, why] of cases) {
     const { problems } = go({ 'server/services/a.js': `import { q } from '../db.js';\nexport function f(ids) { ${code}; }\n` }, ['server/services/a.js']);
@@ -297,4 +296,51 @@ test('a test that loads db.js with `const { q, tx } = await import(...)` moves t
   const t = out['tests/unit/t.test.js'];
   assert.match(t, /const \{ uid, qa, txa \} = await import\('\.\.\/\.\.\/server\/db\.js'\);/);
   assert.match(t, /test\('x', async \(\) => \{ await txa\(async \(\) => \{ await qa\.run\('DELETE FROM t'\); \}\); assert\(await qa\.get\('SELECT 1'\), uid\(\)\); \}\);/);
+});
+
+test('defaults inside a destructured parameter, and in an arrow with no braces, move into the body in order', () => {
+  const { out, problems } = go({
+    'server/services/a.js': "import { q } from '../db.js';\nconst row = id => q.get('SELECT * FROM t WHERE id=?', id);\nexport function tok(u, text, { names = row(u), index = row(u).n, keep = 1 } = {}) {\n  return [names, index, keep, text];\n}\nexport const title = (u, n = row(u)) => n.t;\n",
+  }, ['server/services/a.js']);
+  assert.deepEqual(problems, []);
+  const a = out['server/services/a.js'];
+  assert.match(a, /export async function tok\(u, text, \{ names, index, keep = 1 \} = \{\}\) \{\n\s+if \(names === undefined\)\s+names = await row\(u\);\n\s+if \(index === undefined\)\s+index = \(await row\(u\)\)\.n;\n\s+return \[/);
+  assert.match(a, /export const title = async \(u, n\) => \{\n\s+if \(n === undefined\)\s+n = await row\(u\);\n\s+return n\.t;\n\};/);
+});
+
+test('keyed and Map hook registries, Array.from and event listeners', async () => {
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const files = {
+    [`${ROOT}/server/services/fam.js`]: "import { q } from '../db.js';\nimport { registerOwnerKind } from './billing.js';\nimport { registerPaidBudget } from './ai-budget.js';\nregisterOwnerKind('family', id => q.get('SELECT 1 FROM f WHERE id=?', id));\nregisterPaidBudget('fam', () => q.get('SELECT 1 n').n);\nexport const rows = n => Array.from({ length: n }, (_, i) => q.get('SELECT ? n', i));\nexport function listen(ws) { ws.on('message', m => { q.run('INSERT INTO m VALUES (?)', m); }); }\n",
+    [`${ROOT}/server/services/billing.js`]: "function ownerKinds() { return ownerKinds.map || (ownerKinds.map = new Map()); }\nexport function registerOwnerKind(kind, exists) { ownerKinds().set(kind, exists); }\nexport function ownerKindExists(kind, id) { const f = ownerKinds().get(kind); return !!(f && id && f(String(id))); }\n",
+    [`${ROOT}/server/services/ai-budget.js`]: "const paidSources = new Map();\nexport function registerPaidBudget(name, fn) { paidSources.set(name, fn); }\nexport function paidUsd() { let usd = 0; for (const fn of paidSources.values()) usd += fn(); return usd; }\n",
+  };
+  const keys = Object.keys(files);
+  const r = run({ files: keys, batch: [keys[0]], read: f => files[f], db: `${ROOT}/server/db.js` });
+  assert.deepEqual(r.problems, []);
+  assert.match(r.changed.get(keys[1]), /export async function ownerKindExists\(kind, id\) \{ const f = ownerKinds\(\)\.get\(kind\); return !!\(f && id && \(await f\(String\(id\)\)\)\); \}/);
+  assert.match(r.changed.get(keys[2]), /export async function paidUsd\(\) \{ let usd = 0; for \(const fn of paidSources\.values\(\)\) usd \+= await fn\(\); return usd; \}/);
+  const fam = r.changed.get(keys[0]);
+  assert.match(fam, /export const rows = async n => await Promise\.all\(Array\.from\(\{ length: n \}, async \(_, i\) => await qa\.get\('SELECT \? n', i\)\)\);/);
+  assert.match(fam, /ws\.on\('message', async m => \{ await qa\.run/);
+  assert.match(fam, /registerPaidBudget\('fam', async \(\) => \(await qa\.get\('SELECT 1 n'\)\)\.n\);/);
+});
+
+test('assert.throws around a call that becomes async is assert.rejects, awaited', () => {
+  const { out, problems } = go({
+    'tests/unit/t.test.js': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nconst { q } = await import('../../server/db.js');\ntest('x', () => { assert.throws(() => q.run('BAD'), /no/); assert.doesNotThrow(() => { q.get('SELECT 1'); }); });\n",
+  }, ['tests/unit/t.test.js']);
+  assert.deepEqual(problems, []);
+  assert.match(out['tests/unit/t.test.js'], /test\('x', async \(\) => \{ await assert\.rejects\(async \(\) => await qa\.run\('BAD'\), \/no\/\); await assert\.doesNotReject\(async \(\) => \{ await qa\.get\('SELECT 1'\); \}\); \}\);/);
+});
+
+test('a method or callback on a line marked `// db-async: awaited` is made async (its callers were fixed by hand)', () => {
+  const { out, problems } = go({
+    'server/services/a.js': "import { q } from '../db.js';\nexport const tools = {\n  save(x) { // db-async: awaited\n    return q.run('INSERT INTO t VALUES (?)', x);\n  },\n};\nexport const as = u => (p) => q.get('SELECT ?', p); // db-async: awaited\n",
+  }, ['server/services/a.js']);
+  assert.deepEqual(problems, []);
+  assert.match(out['server/services/a.js'], /async save\(x\) \{ \/\/ db-async: awaited\n\s+return await qa\.run/);
+  assert.match(out['server/services/a.js'], /export const as = u => async p => await qa\.get\('SELECT \?', p\);/);
 });

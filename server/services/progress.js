@@ -431,7 +431,7 @@ const studentsOf = classId => S.roster(classId).filter(p => p.role === 'student'
 
 /** One assigned lesson: its steps, the students it is assigned to (the class's, or those listed: picked > 0), and every
  *  such student's progress on every step. */
-export function lessonProgress(clId) {
+export async function lessonProgress(clId) {
   const cl = L.getClassLesson(clId); if (!cl) return null;
   const picked = new Set(L.studentsOfLesson(cl.id));
   const st = stepsOf(cl.lesson_id), students = studentsOf(cl.class_id).filter(p => !picked.size || picked.has(p.id));
@@ -440,7 +440,7 @@ export function lessonProgress(clId) {
   const by = new Map(rows.map(r => [`${r.user_id}:${r.step_id}`, r]));
   const ids = new Set(st.map(s => s.id));
   // Scores (services/scores.js) and work first done after the due day ended (lateFrom: the school's time zone).
-  const items = SC.classItems(cl.class_id), lateFrom = L.lateFrom(cl);
+  const items = await SC.classItems(cl.class_id), lateFrom = L.lateFrom(cl);
   return {
     cl, steps: st, lateFrom,
     students: students.map(p => {
@@ -466,7 +466,7 @@ export function lessonProgress(clId) {
 const excusedHooks = [];
 export const onExcused = fn => { if (!excusedHooks.includes(fn)) excusedHooks.push(fn); };
 const excusedIn = classId => new Set(excusedHooks.flatMap(fn => fn(classId) || []));
-export function classProgress(classId, t = now()) {
+export async function classProgress(classId, t = now()) {
   const lessons = L.classPlan(classId).flatMap(g => g.lessons.map(cl => ({ ...cl, unit: g.unit, locked: !L.isOpen(cl, t), due: L.dueState(cl, t) })));
   const students = studentsOf(classId), picks = L.picksIn(classId);
   const na = (p, cl) => picks.has(cl.id) && !picks.get(cl.id).has(p.id);
@@ -489,7 +489,7 @@ export function classProgress(classId, t = now()) {
   const withQuiz = new Set(lessonIds.length ? q.all(`SELECT DISTINCT lesson_id FROM lesson_steps WHERE kind IN ('quiz','figures','proofread','manip') AND lesson_id IN (${lessonIds.map(() => '?').join(',')})`, ...lessonIds).map(r => r.lesson_id) : []);
   for (const cl of lessons) { cl.hasRubric = withRubric.has(cl.lesson_id); cl.hasQuiz = withQuiz.has(cl.lesson_id); }
   // Scores (services/scores.js): the scored items of each lesson, and steps first done after the due day ended.
-  const items = SC.classItems(classId), lateN = SC.lateSteps(classId, lessons), excused = excusedIn(classId);
+  const items = await SC.classItems(classId), lateN = await SC.lateSteps(classId, lessons), excused = excusedIn(classId);
   const rows = students.map(p => ({ ...p, cells: lessons.map(cl => {
     if (na(p, cl)) return { na: true, done: 0, total: 0, toRead: 0, last: null, locked: cl.locked, late: false, lateSteps: 0, lateDone: false, items: [], score: null,
       quiz: null, quizzes: 0, helped: 0, points: null, maxPoints: null, scored: 0, criteria: 0 };
@@ -580,8 +580,8 @@ export function firstNewAnswers(classId) {
 }
 /** Done / students for each assigned lesson in a class (students: those it is assigned to; some: assigned to some
  *  students, not the whole class), and answers to review (for the class's Lessons tab rows). */
-export function lessonSummaries(classId) {
-  const gb = classProgress(classId);
+export async function lessonSummaries(classId) {
+  const gb = await classProgress(classId);
   return Object.fromEntries(gb.lessons.map((cl, i) => [cl.id, { done: gb.students.filter(p => p.cells[i].total && p.cells[i].done >= p.cells[i].total).length, students: gb.students.filter(p => !p.cells[i].na).length, some: !!cl.some, toRead: gb.students.reduce((n, p) => n + (p.cells[i].toRead || 0), 0) }]));
 }
 

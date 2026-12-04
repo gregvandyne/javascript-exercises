@@ -14,7 +14,7 @@
 //   game, the game reported its chapter won: services/courses.js isComplete)
 // - live games joined: live_run_scores (one row per Oomba Live game a signed-in player was scored in; a game with no
 //   class is kept 90 days); hosted: live_runs.host_id
-import { q, now, today } from '../db.js';
+import { now, today, qa } from '../db.js';
 import { OFFICIAL } from '../auth.js';
 import { TYPE_SQL, METHOD_SQL, TYPES, TYPE_LABEL, METHOD_LABEL, rangeStart, likeEsc, cell, iso, CSV_MAX } from './admin-users.js';
 import { COURSES, bandsFor, allBandsFor, steps, getBand, overview } from './courses.js';
@@ -107,16 +107,16 @@ function gameSteps() {
 const STEP_DONE = "c.read_at IS NOT NULL AND c.checked_at IS NOT NULL AND (c.completed_at IS NOT NULL OR (c.course || '|' || c.step) NOT IN (SELECT value FROM json_each(?)))";
 
 /** One page of accounts with their numbers. filters: cleanFilters() output. -> { rows, total, page, pages, perPage } */
-export function listUsers(filters = DEFAULTS, { perPage = PER_PAGE, at = now() } = {}) {
+export async function listUsers(filters = DEFAULTS, { perPage = PER_PAGE, at = now() } = {}) {
   const f = { ...DEFAULTS, ...filters };
   const w = where(f, at);
-  const total = q.get(`SELECT COUNT(*) n FROM users u WHERE ${w.sql}`, ...w.params).n;
+  const total = (await qa.get(`SELECT COUNT(*) n FROM users u WHERE ${w.sql}`, ...w.params)).n;
   const pages = Math.max(1, Math.ceil(total / perPage));
   const page = Math.min(pages, Math.max(1, parseInt(f.page, 10) || 1));
   const [col] = SORTS[f.sort] || SORTS.joined;
   const dir = f.dir === 'asc' ? 'ASC' : 'DESC';
   // Pre-grouped once per table (each an index scan), then joined to the page's accounts.
-  const rows = q.all(`WITH
+  const rows = await qa.all(`WITH
       pl AS (SELECT user_id, COUNT(*) n, COUNT(DISTINCT game_id) g FROM plays WHERE user_id IS NOT NULL GROUP BY user_id),
       gm AS (SELECT owner_id, COUNT(*) made, SUM(status='published' AND visibility='public') pub, SUM(pending_version_id IS NOT NULL) waiting,
         COALESCE(SUM(plays), 0) pop FROM games WHERE status<>'deleted' GROUP BY owner_id),
@@ -134,25 +134,25 @@ export function listUsers(filters = DEFAULTS, { perPage = PER_PAGE, at = now() }
       LEFT JOIN ad ON ad.user_id=u.id LEFT JOIN cp ON cp.user_id=u.id LEFT JOIN lr ON lr.user_id=u.id
     WHERE ${w.sql} ORDER BY ${col} ${dir}, u.created_at DESC, u.id DESC LIMIT ? OFFSET ?`,
   today(at - 29 * DAY), gameSteps(), ...w.params, perPage, (page - 1) * perPage);
-  const links = linked(rows.map(r => r.id));
+  const links = await linked(rows.map(r => r.id));
   return { rows: rows.map(r => ({ ...r, ...links(r.id), banned: !!r.banned, never_active: !!r.never_active, status: r.banned ? 'suspended' : 'active' })), total, page, pages, perPage };
 }
 /** Who looks after the listed accounts (only for the rows shown): a kid's linked grown-up, a grown-up's number of
  *  linked children, and the schools someone is an active member of. -> id => { parent, children, schools } */
-function linked(ids) {
+async function linked(ids) {
   const j = JSON.stringify(ids);
-  const parent = new Map(q.all(`SELECT fc.child_id id, MIN(f.username) v FROM family_children fc JOIN families fa ON fa.id=fc.family_id JOIN users f ON f.id=fa.owner_id
-    WHERE fc.status='linked' AND fc.unlinked_at IS NULL AND fc.child_id IN (SELECT value FROM json_each(?)) GROUP BY fc.child_id`, j).map(r => [r.id, r.v]));
-  const children = new Map(q.all(`SELECT fa.owner_id id, COUNT(*) v FROM families fa JOIN family_children fc ON fc.family_id=fa.id
-    WHERE fc.status='linked' AND fc.unlinked_at IS NULL AND fa.owner_id IN (SELECT value FROM json_each(?)) GROUP BY fa.owner_id`, j).map(r => [r.id, r.v]));
-  const schools = new Map(q.all(`SELECT id, GROUP_CONCAT(name, ', ') v FROM (SELECT DISTINCT sm.user_id id, s.name FROM school_members sm JOIN schools s ON s.id=sm.school_id
-    WHERE sm.status='active' AND sm.user_id IN (SELECT value FROM json_each(?)) ORDER BY s.name) GROUP BY id`, j).map(r => [r.id, r.v]));
+  const parent = new Map((await qa.all(`SELECT fc.child_id id, MIN(f.username) v FROM family_children fc JOIN families fa ON fa.id=fc.family_id JOIN users f ON f.id=fa.owner_id
+    WHERE fc.status='linked' AND fc.unlinked_at IS NULL AND fc.child_id IN (SELECT value FROM json_each(?)) GROUP BY fc.child_id`, j)).map(r => [r.id, r.v]));
+  const children = new Map((await qa.all(`SELECT fa.owner_id id, COUNT(*) v FROM families fa JOIN family_children fc ON fc.family_id=fa.id
+    WHERE fc.status='linked' AND fc.unlinked_at IS NULL AND fa.owner_id IN (SELECT value FROM json_each(?)) GROUP BY fa.owner_id`, j)).map(r => [r.id, r.v]));
+  const schools = new Map((await qa.all(`SELECT id, GROUP_CONCAT(name, ', ') v FROM (SELECT DISTINCT sm.user_id id, s.name FROM school_members sm JOIN schools s ON s.id=sm.school_id
+    WHERE sm.status='active' AND sm.user_id IN (SELECT value FROM json_each(?)) ORDER BY s.name) GROUP BY id`, j)).map(r => [r.id, r.v]));
   return id => ({ parent: parent.get(id) || null, children: children.get(id) || 0, schools: schools.get(id) || '' });
 }
 
 /** The table as CSV (same filters and order, every page, at most CSV_MAX rows). Spreadsheet-safe cells (admin-users.js). */
-export function usersCsv(filters = DEFAULTS, { at = now() } = {}) {
-  const { rows } = listUsers({ ...filters, page: 1 }, { perPage: CSV_MAX, at });
+export async function usersCsv(filters = DEFAULTS, { at = now() } = {}) {
+  const { rows } = await listUsers({ ...filters, page: 1 }, { perPage: CSV_MAX, at });
   const head = ['username', 'display_name', 'type', 'joined_utc', 'signed_up_by', 'grown_up', 'children', 'schools', 'last_login_utc', 'last_active_utc', 'days_active_last_30', 'plays', 'different_games_played',
     'games_built', 'games_public', 'games_waiting', 'ai_builder_messages', 'course_steps_done', 'live_games_joined', 'plays_of_their_games', 'status'];
   const lines = rows.map(r => [r.username, r.display_name, TYPE_LABEL[r.type], iso(r.created_at), METHOD_LABEL[r.method], r.parent || '', r.type === 'grownup' ? r.children : '', r.schools,
@@ -167,51 +167,51 @@ const lastDays = (n, at) => Array.from({ length: n }, (_, i) => today(startOfDay
 const mapOf = rows => new Map(rows.map(r => [r.day, r.n]));
 
 /** One person's activity for the Users tab. -> null for an unknown id. */
-export function userAnalytics(userId, at = now()) {
-  const u = q.get('SELECT * FROM users WHERE id=?', userId);
+export async function userAnalytics(userId, at = now()) {
+  const u = await qa.get('SELECT * FROM users WHERE id=?', userId);
   if (!u) return null;
   const days = lastDays(30, at); const from = startOfDay(days[0]);
-  const plays = mapOf(q.all("SELECT strftime('%Y-%m-%d', started_at / 1000, 'unixepoch') day, COUNT(*) n FROM plays WHERE user_id=? AND started_at>=? GROUP BY day", u.id, from));
-  const ai = mapOf(q.all('SELECT day, turns n FROM builder_usage WHERE user_id=? AND day>=?', u.id, days[0]));
-  const active = new Set(q.all('SELECT day FROM user_days WHERE user_id=? AND day>=?', u.id, days[0]).map(r => r.day));
+  const plays = mapOf(await qa.all("SELECT strftime('%Y-%m-%d', started_at / 1000, 'unixepoch') day, COUNT(*) n FROM plays WHERE user_id=? AND started_at>=? GROUP BY day", u.id, from));
+  const ai = mapOf(await qa.all('SELECT day, turns n FROM builder_usage WHERE user_id=? AND day>=?', u.id, days[0]));
+  const active = new Set((await qa.all('SELECT day FROM user_days WHERE user_id=? AND day>=?', u.id, days[0])).map(r => r.day));
   const daily = days.map(day => ({ day, plays: plays.get(day) || 0, ai: ai.get(day) || 0, active: active.has(day) ? 1 : 0 }));
-  const p = q.get('SELECT COUNT(*) n, COUNT(DISTINCT game_id) g, COALESCE(SUM(seconds), 0) s FROM plays WHERE user_id=?', u.id);
-  const g = q.get(`SELECT COUNT(*) made, COALESCE(SUM(status='published'), 0) live, COALESCE(SUM(status='published' AND visibility='public'), 0) pub,
+  const p = await qa.get('SELECT COUNT(*) n, COUNT(DISTINCT game_id) g, COALESCE(SUM(seconds), 0) s FROM plays WHERE user_id=?', u.id);
+  const g = await qa.get(`SELECT COUNT(*) made, COALESCE(SUM(status='published'), 0) live, COALESCE(SUM(status='published' AND visibility='public'), 0) pub,
     COALESCE(SUM(pending_version_id IS NOT NULL), 0) waiting, COALESCE(SUM(plays), 0) pop FROM games WHERE owner_id=? AND status<>'deleted'`, u.id);
-  const never = !u.last_login_at && !q.get('SELECT 1 FROM user_days WHERE user_id=? LIMIT 1', u.id);
+  const never = !u.last_login_at && !(await qa.get('SELECT 1 FROM user_days WHERE user_id=? LIMIT 1', u.id));
   const totals = {
     plays: p.n, distinctGames: p.g, minutes: Math.round(p.s / 60),
     built: g.made, live: g.live, public: g.pub, waiting: g.waiting, playsOfGames: g.pop,
-    ai: q.get('SELECT COALESCE(SUM(turns), 0) n FROM builder_usage WHERE user_id=?', u.id).n,
+    ai: (await qa.get('SELECT COALESCE(SUM(turns), 0) n FROM builder_usage WHERE user_id=?', u.id)).n,
     ai30: daily.reduce((a, d) => a + d.ai, 0), plays30: daily.reduce((a, d) => a + d.plays, 0),
-    days30: active.size, daysAll: q.get('SELECT COUNT(*) n FROM user_days WHERE user_id=?', u.id).n,
-    signIns30: q.get('SELECT COUNT(*) n FROM sign_ins WHERE user_id=? AND at>=?', u.id, at - 30 * DAY).n,
-    liveJoined: q.get('SELECT COUNT(*) n FROM live_run_scores WHERE user_id=?', u.id).n,
-    liveHosted: q.get('SELECT COUNT(*) n FROM live_runs WHERE host_id=?', u.id).n,
-    courseSteps: q.get(`SELECT COUNT(*) n FROM course_progress c WHERE c.user_id=? AND ${STEP_DONE}`, u.id, gameSteps()).n,
+    days30: active.size, daysAll: (await qa.get('SELECT COUNT(*) n FROM user_days WHERE user_id=?', u.id)).n,
+    signIns30: (await qa.get('SELECT COUNT(*) n FROM sign_ins WHERE user_id=? AND at>=?', u.id, at - 30 * DAY)).n,
+    liveJoined: (await qa.get('SELECT COUNT(*) n FROM live_run_scores WHERE user_id=?', u.id)).n,
+    liveHosted: (await qa.get('SELECT COUNT(*) n FROM live_runs WHERE host_id=?', u.id)).n,
+    courseSteps: (await qa.get(`SELECT COUNT(*) n FROM course_progress c WHERE c.user_id=? AND ${STEP_DONE}`, u.id, gameSteps())).n,
   };
-  const lastSignIn = q.get('SELECT method FROM sign_ins WHERE user_id=? ORDER BY at DESC LIMIT 1', u.id);
-  const topPlayed = q.all(`SELECT g.id, g.slug, g.title, g.icon, g.status, COUNT(*) plays, MAX(p.started_at) last, ROUND(SUM(p.seconds) / 60.0) minutes
+  const lastSignIn = await qa.get('SELECT method FROM sign_ins WHERE user_id=? ORDER BY at DESC LIMIT 1', u.id);
+  const topPlayed = await qa.all(`SELECT g.id, g.slug, g.title, g.icon, g.status, COUNT(*) plays, MAX(p.started_at) last, ROUND(SUM(p.seconds) / 60.0) minutes
     FROM plays p JOIN games g ON g.id=p.game_id WHERE p.user_id=? GROUP BY g.id ORDER BY plays DESC, last DESC LIMIT 5`, u.id);
   return {
     lastLogin: u.last_login_at || 0, lastLoginMethod: lastSignIn ? lastSignIn.method : null, lastSeen: never ? 0 : u.last_seen, never,
-    joined: u.created_at, method: (q.get(`SELECT ${METHOD_SQL} m FROM users u WHERE u.id=?`, u.id) || {}).m || 'self',
-    daily, totals, topPlayed, courses: courseSummary(u), timeline: timeline(u, at),
+    joined: u.created_at, method: ((await qa.get(`SELECT ${METHOD_SQL} m FROM users u WHERE u.id=?`, u.id)) || {}).m || 'self',
+    daily, totals, topPlayed, courses: await courseSummary(u), timeline: await timeline(u, at),
   };
 }
 
 /** Each course the person started: band, steps done of the band's steps, steps touched, last activity. */
-export function courseSummary(u) {
+export async function courseSummary(u) {
   const out = [];
   for (const c of COURSES) {
-    const r = q.get('SELECT COUNT(*) n, MAX(MAX(COALESCE(read_at, 0), COALESCE(checked_at, 0), COALESCE(completed_at, 0), COALESCE(played_at, 0))) last FROM course_progress WHERE user_id=? AND course=?', u.id, c.slug);
+    const r = await qa.get('SELECT COUNT(*) n, MAX(MAX(COALESCE(read_at, 0), COALESCE(checked_at, 0), COALESCE(completed_at, 0), COALESCE(played_at, 0))) last FROM course_progress WHERE user_id=? AND course=?', u.id, c.slug);
     if (!r.n) continue;
     let band = null;
     try { band = getBand(u, c); } catch { band = null; }
-    if (!band) band = (q.get('SELECT band, COUNT(*) n FROM course_progress WHERE user_id=? AND course=? GROUP BY band ORDER BY n DESC LIMIT 1', u.id, c.slug) || {}).band || null;
+    if (!band) band = ((await qa.get('SELECT band, COUNT(*) n FROM course_progress WHERE user_id=? AND course=? GROUP BY band ORDER BY n DESC LIMIT 1', u.id, c.slug)) || {}).band || null;
     let done = null, total = null;
     try { const ov = overview(u, c, band); done = ov.done; total = ov.total; } catch { /* decks missing */ }
-    if (done === null) done = q.get(`SELECT COUNT(*) n FROM course_progress c WHERE c.user_id=? AND c.course=? AND ${STEP_DONE}`, u.id, c.slug, gameSteps()).n;
+    if (done === null) done = (await qa.get(`SELECT COUNT(*) n FROM course_progress c WHERE c.user_id=? AND c.course=? AND ${STEP_DONE}`, u.id, c.slug, gameSteps())).n;
     out.push({ slug: c.slug, emoji: c.emoji, name: COURSE_NAME[c.slug] || c.slug, band, done, total, touched: r.n, last: r.last || 0 });
   }
   return out;
@@ -219,25 +219,25 @@ export function courseSummary(u) {
 
 /** Recent activity, newest first: sign-ins, games started and published, plays, Builder messages per day, course steps,
  *  live games. Titles and counts only (no chat, no Builder requests, no IPs). */
-export function timeline(u, at = now(), limit = 30) {
+export async function timeline(u, at = now(), limit = 30) {
   const ev = [{ at: u.created_at, kind: 'joined', text: 'Account created' }];
-  for (const r of q.all('SELECT at, method FROM sign_ins WHERE user_id=? ORDER BY at DESC LIMIT 15', u.id)) ev.push({ at: r.at, kind: 'signin', text: SIGN_IN_LABEL[r.method] || SIGN_IN_LABEL[''] });
-  for (const r of q.all("SELECT slug, title, icon, created_at, published_at, status FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at DESC LIMIT 10", u.id)) {
+  for (const r of await qa.all('SELECT at, method FROM sign_ins WHERE user_id=? ORDER BY at DESC LIMIT 15', u.id)) ev.push({ at: r.at, kind: 'signin', text: SIGN_IN_LABEL[r.method] || SIGN_IN_LABEL[''] });
+  for (const r of await qa.all("SELECT slug, title, icon, created_at, published_at, status FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at DESC LIMIT 10", u.id)) {
     ev.push({ at: r.created_at, kind: 'built', text: 'Started a game', game: r });
     if (r.published_at) ev.push({ at: r.published_at, kind: 'published', text: 'Published a game', game: r });
   }
-  for (const r of q.all('SELECT p.started_at, p.seconds, g.slug, g.title, g.icon FROM plays p JOIN games g ON g.id=p.game_id WHERE p.user_id=? ORDER BY p.started_at DESC LIMIT 15', u.id)) {
+  for (const r of await qa.all('SELECT p.started_at, p.seconds, g.slug, g.title, g.icon FROM plays p JOIN games g ON g.id=p.game_id WHERE p.user_id=? ORDER BY p.started_at DESC LIMIT 15', u.id)) {
     ev.push({ at: r.started_at, kind: 'played', text: r.seconds >= 60 ? `Played for ${Math.round(r.seconds / 60)} min` : 'Played', game: r });
   }
-  for (const r of q.all('SELECT day, turns FROM builder_usage WHERE user_id=? AND turns>0 ORDER BY day DESC LIMIT 10', u.id)) {
+  for (const r of await qa.all('SELECT day, turns FROM builder_usage WHERE user_id=? AND turns>0 ORDER BY day DESC LIMIT 10', u.id)) {
     ev.push({ at: Math.min(at, startOfDay(r.day) + DAY - 1), day: r.day, kind: 'ai', text: `${r.turns} AI Builder message${r.turns === 1 ? '' : 's'} that day` });
   }
-  for (const r of q.all('SELECT course, step, checked_at, completed_at FROM course_progress WHERE user_id=? AND (checked_at>1 OR completed_at>1) ORDER BY MAX(COALESCE(checked_at, 0), COALESCE(completed_at, 0)) DESC LIMIT 10', u.id)) {
+  for (const r of await qa.all('SELECT course, step, checked_at, completed_at FROM course_progress WHERE user_id=? AND (checked_at>1 OR completed_at>1) ORDER BY MAX(COALESCE(checked_at, 0), COALESCE(completed_at, 0)) DESC LIMIT 10', u.id)) {
     const name = COURSE_NAME[r.course] || r.course;
     if (r.completed_at > 1) ev.push({ at: r.completed_at, kind: 'course', text: `${name}: won the game of step ${r.step}` });
     if (r.checked_at > 1) ev.push({ at: r.checked_at, kind: 'course', text: `${name}: passed the check of step ${r.step}` });
   }
-  for (const r of q.all('SELECT r.started_at, r.title FROM live_run_scores s JOIN live_runs r ON r.id=s.run_id WHERE s.user_id=? ORDER BY r.started_at DESC LIMIT 10', u.id)) {
+  for (const r of await qa.all('SELECT r.started_at, r.title FROM live_run_scores s JOIN live_runs r ON r.id=s.run_id WHERE s.user_id=? ORDER BY r.started_at DESC LIMIT 10', u.id)) {
     ev.push({ at: r.started_at, kind: 'live', text: r.title ? `Joined a live game: ${r.title}` : 'Joined a live game' });
   }
   return ev.sort((a, b) => b.at - a.at).slice(0, limit);
@@ -247,25 +247,25 @@ export function timeline(u, at = now(), limit = 30) {
 const REAL = 'JOIN users u ON u.id=ud.user_id WHERE u.is_guest=0 AND u.username<>?';
 /** DAU / WAU / MAU (distinct accounts used today, in the last 7 and 30 UTC days), the week before, and this week's
  *  active people split into new (joined in these 7 days) and returning. */
-export function activeCounts(at = now()) {
+export async function activeCounts(at = now()) {
   const d = today(at), d7 = today(at - 6 * DAY), d30 = today(at - 29 * DAY), p7 = today(at - 13 * DAY);
-  const n = (from, to = d) => q.get(`SELECT COUNT(DISTINCT ud.user_id) n FROM user_days ud ${REAL} AND ud.day>=? AND ud.day<=?`, OFFICIAL, from, to).n;
+  const n = async (from, to = d) => (await qa.get(`SELECT COUNT(DISTINCT ud.user_id) n FROM user_days ud ${REAL} AND ud.day>=? AND ud.day<=?`, OFFICIAL, from, to)).n;
   const w0 = startOfDay(d7);
-  const split = q.get(`SELECT COALESCE(SUM(u.created_at>=?), 0) fresh, COALESCE(SUM(u.created_at<?), 0) back
+  const split = await qa.get(`SELECT COALESCE(SUM(u.created_at>=?), 0) fresh, COALESCE(SUM(u.created_at<?), 0) back
     FROM (SELECT DISTINCT user_id FROM user_days WHERE day>=?) ud ${REAL}`, w0, w0, d7, OFFICIAL);
-  const dau = n(d), wau = n(d7), mau = n(d30);
-  return { dau, wau, mau, wauBefore: n(p7, today(at - 7 * DAY)), newThisWeek: split.fresh, returningThisWeek: split.back, stickiness: mau ? Math.round(dau / mau * 100) : 0 };
+  const dau = await n(d), wau = await n(d7), mau = await n(d30);
+  return { dau, wau, mau, wauBefore: await n(p7, today(at - 7 * DAY)), newThisWeek: split.fresh, returningThisWeek: split.back, stickiness: mau ? Math.round(dau / mau * 100) : 0 };
 }
 /** Active accounts per UTC day, oldest first (zeros included). */
-export function activeByDay(n = 30, at = now()) {
+export async function activeByDay(n = 30, at = now()) {
   const days = lastDays(n, at);
-  const got = mapOf(q.all(`SELECT ud.day, COUNT(*) n FROM user_days ud ${REAL} AND ud.day>=? GROUP BY ud.day`, OFFICIAL, days[0]));
+  const got = mapOf(await qa.all(`SELECT ud.day, COUNT(*) n FROM user_days ud ${REAL} AND ud.day>=? GROUP BY ud.day`, OFFICIAL, days[0]));
   return days.map(day => ({ day, active: got.get(day) || 0 }));
 }
 /** The most active people of the last `days` days: days active, then plays and Builder messages. */
-export function mostActive(days = 7, limit = 10, at = now()) {
+export async function mostActive(days = 7, limit = 10, at = now()) {
   const d0 = today(at - (days - 1) * DAY), t0 = startOfDay(d0);
-  return q.all(`WITH a AS (SELECT user_id, COUNT(*) days FROM user_days WHERE day>=? GROUP BY user_id),
+  return await qa.all(`WITH a AS (SELECT user_id, COUNT(*) days FROM user_days WHERE day>=? GROUP BY user_id),
       p AS (SELECT user_id, COUNT(*) n FROM plays WHERE started_at>=? AND user_id IS NOT NULL GROUP BY user_id),
       b AS (SELECT user_id, SUM(turns) n FROM builder_usage WHERE day>=? GROUP BY user_id)
     SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, ${TYPE_SQL} AS type, a.days, COALESCE(p.n, 0) plays, COALESCE(b.n, 0) ai
@@ -274,8 +274,8 @@ export function mostActive(days = 7, limit = 10, at = now()) {
 }
 
 /** Sign-ins and active days older than KEEP_DAYS go (daily). */
-export function retention(at = now()) {
-  q.run('DELETE FROM sign_ins WHERE at<?', at - KEEP_DAYS * DAY);
-  q.run('DELETE FROM user_days WHERE day<?', today(at - KEEP_DAYS * DAY));
+export async function retention(at = now()) {
+  await qa.run('DELETE FROM sign_ins WHERE at<?', at - KEEP_DAYS * DAY);
+  await qa.run('DELETE FROM user_days WHERE day<?', today(at - KEEP_DAYS * DAY));
 }
-register('analytics-retention', DAY, () => retention(), { firstAfterMs: 17 * 60e3 });
+register('analytics-retention', DAY, async () => await retention(), { firstAfterMs: 17 * 60e3 });

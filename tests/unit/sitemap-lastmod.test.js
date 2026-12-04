@@ -20,7 +20,7 @@ const { LEGAL_UPDATED } = await import('../../server/routes/info.js');
 const { TRUST_UPDATED } = await import('../../server/routes/trust.js');
 const { sitemapEntries, gameLastmod } = await import('../../server/routes/seo.js');
 
-const { official } = seed({ quiet: true });
+const { official } = await seed({ quiet: true });
 const DAY = 86400e3;
 const at = s => Date.parse(`${s}T12:00:00Z`);
 const entry = async p => (await sitemapEntries()).find(e => e.path === p);
@@ -48,7 +48,7 @@ test('an activity page\'s lastmod is when its HTML or its words last changed, no
 
 test('a boot re-runs the seed: an unchanged activity keeps its dates; a changed one moves', async () => {
   const g = age('castle-clash', { version: '2026-08-08', updated: at('2026-08-08') });
-  seed({ quiet: true });
+  await seed({ quiet: true });
   const after = games.getGame(g.id);
   assert.equal(after.updated_at, at('2026-08-08'), 'updated_at is left alone when nothing changed');
   assert.equal(after.content_at, null);
@@ -57,7 +57,7 @@ test('a boot re-runs the seed: an unchanged activity keeps its dates; a changed 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lastmod-'));
   const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-games/castle-clash.json'), 'utf8'));
   fs.writeFileSync(path.join(dir, 'castle-clash.json'), JSON.stringify({ ...meta, description: `${meta.description} Now with puzzles.` }));
-  importGame(path.join(ROOT, 'seed-games/castle-clash.html'), path.join(dir, 'castle-clash.json'), official.id);
+  await importGame(path.join(ROOT, 'seed-games/castle-clash.html'), path.join(dir, 'castle-clash.json'), official.id);
   const changed = games.getGame(g.id);
   assert.ok(Date.now() - changed.content_at < DAY && Date.now() - changed.updated_at < DAY);
   assert.equal((await entry('/g/castle-clash')).lastmod, new Date().toISOString().slice(0, 10));

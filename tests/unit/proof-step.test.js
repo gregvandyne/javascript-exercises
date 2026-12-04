@@ -140,13 +140,13 @@ test('gradebook, Score, Standards and the progress page: counts per kind of mist
   const api = `/api/progress/${cl.id}/${step.id}/proofread`;
   await call(api, { method: 'POST', body: { edits: [allFixes(ITEMS[0]), allFixes(ITEMS[1])], handIn: true }, user: mia });
   await call(api, { method: 'POST', body: { edits: [[], []], handIn: true }, user: leo });
-  const gb = P.classProgress(cls.id), col = gb.lessons.findIndex(x => x.id === cl.id);
+  const gb = await P.classProgress(cls.id), col = gb.lessons.findIndex(x => x.id === cl.id);
   assert.ok(gb.lessons[col].hasQuiz);
   const miaRow = gb.students.find(p => p.id === mia.id);
   assert.equal(miaRow.cells[col].done, 1);
-  const its = SC.classItems(cls.id).get(`${mia.id}:${cl.id}`);
+  const its = (await SC.classItems(cls.id)).get(`${mia.id}:${cl.id}`);
   assert.deepEqual(its.map(x => [x.kind, x.earned, x.possible]), [['quiz', 7, 7]]);
-  assert.deepEqual(SC.classItems(cls.id).get(`${leo.id}:${cl.id}`).map(x => [x.earned, x.possible]), [[0, 7]]);
+  assert.deepEqual((await SC.classItems(cls.id)).get(`${leo.id}:${cl.id}`).map(x => [x.earned, x.possible]), [[0, 7]]);
   // Standards: each mistake's Common Core code, right or not per student
   const view = await CC.classView(cls.id, 'ccss-ela');
   const code = PS.mistakesOf(PS.snapOf(step))[0].cc;

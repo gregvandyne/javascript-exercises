@@ -227,7 +227,7 @@ test('scoring: tap a level per criterion on the review page; the class\'s teache
 });
 
 test('the gradebook and the CSV carry points and percent per lesson and in total', async () => {
-  const gb = P.classProgress(cls.id);
+  const gb = await P.classProgress(cls.id);
   const i = gb.lessons.findIndex(l => l.id === cl.id);
   const miaRow = gb.students.find(p => p.id === mia.id);
   assert.equal(miaRow.cells[i].points, 15); assert.equal(miaRow.cells[i].maxPoints, 16);
@@ -327,7 +327,7 @@ test('a score from another rubric is never carried over: swap the step\'s rubric
   assert.match(page.text, /The rubric has changed since this was scored/);
   assert.doesNotMatch(page.text, /name="lvl-\d" value="\d" checked/);
   // the gradebook and the student page leave the old rubric's score out until it is scored again
-  const gb = P.classProgress(c3.id), cell = gb.students.find(p => p.id === mia.id).cells[0];
+  const gb = await P.classProgress(c3.id), cell = gb.students.find(p => p.id === mia.id).cells[0];
   assert.equal(cell.maxPoints, null); assert.equal(gb.students.find(p => p.id === mia.id).rubric, null);
   assert.doesNotMatch((await as(mia)(`/class/${c3.id}/lessons/${a3.id}`)).text, /8\/8 points/);
   // a form with no level tapped (only feedback) saves and never uses the old picks
@@ -362,7 +362,7 @@ test('feedback or comments alone score nothing; a partial score counts only the 
   assert.equal(r.json.points, 3);
   assert.equal(R.getScore(a4.id, '', mia.id).max_points, 4);
   assert.deepEqual(R.scoredOf(R.getScore(a4.id, '', mia.id)), { n: 1, of: 3 });
-  const gb = P.classProgress(c4.id);
+  const gb = await P.classProgress(c4.id);
   const leoRow = gb.students.find(p => p.id === leo.id), miaRow = gb.students.find(p => p.id === mia.id);
   assert.equal(leoRow.cells[0].maxPoints, null, 'feedback only: no points, no percent'); assert.equal(leoRow.rubric, null);
   assert.equal(miaRow.cells[0].points, 3); assert.equal(miaRow.cells[0].maxPoints, 4);

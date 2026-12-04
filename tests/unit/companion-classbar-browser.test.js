@@ -18,7 +18,7 @@ const C = await import('../../server/services/oomba-chat.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 Object.assign(config, { homeroom: true });
-seed({ quiet: true });
+await seed({ quiet: true });
 
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1243/chrome-linux/chrome', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];

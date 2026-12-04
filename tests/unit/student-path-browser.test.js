@@ -37,7 +37,7 @@ const A = S.createClass(boss, school.id, { name: 'Room 5S', grade: '5', teacherI
 const kid = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Kim Pupil' }).user.id);
 S.addToClass(boss, A.id, kid.id);
 const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-const gameOf = slug => importGame(path.join(ROOT, `seed-games/${slug}.html`), path.join(ROOT, `seed-games/${slug}.json`), official.id);
+const gameOf = async slug => await importGame(path.join(ROOT, `seed-games/${slug}.html`), path.join(ROOT, `seed-games/${slug}.json`), official.id);
 const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 // Each game: what the student's own screen shows, and what only the chooser and the teacher path show.
@@ -55,7 +55,7 @@ test.before(async () => {
   server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
   for (const G of GAMES) {
-    const g = gameOf(G.slug);
+    const g = await gameOf(G.slug);
     const r = HO.handOut(teacher, A, { gameId: g.id, to: { kind: 'desk', id: kid.id }, order: 'any' });
     assert.ok(r.ok, `${G.slug}: ${JSON.stringify(r)}`);
     const desk = JSON.stringify(HO.deskView(A, kid, 'en'));

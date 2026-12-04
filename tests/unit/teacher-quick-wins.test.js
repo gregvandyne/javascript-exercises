@@ -95,7 +95,7 @@ test('b. a quiz score shows in the lesson table, the gradebook cell and the CSV 
   for (const [i, c] of [[0, 1], [1, 1]]) assert.ok(P.quizAnswer(leo, cl.id, quiz.id, i, c).ok);                              // not finished
   assert.deepEqual(P.quizResult(P.forStudent(cl.id, mia.id)[quiz.id]), { right: 4, total: 5, pct: 80 });
   assert.equal(P.quizResult(P.forStudent(cl.id, leo.id)[quiz.id]), null, 'a quiz still open has no score yet');
-  const gb = P.classProgress(cls.id);
+  const gb = await P.classProgress(cls.id);
   const cell = id => gb.students.find(p => p.id === id).cells[0];
   assert.deepEqual([cell(mia.id).quiz, cell(mia.id).quizzes], [80, 1]);
   assert.equal(cell(leo.id).quiz, null); assert.equal(cell(kim.id).quiz, null);
@@ -129,20 +129,20 @@ test('g. "Last active" is the student\'s own last action: a teacher\'s review, m
   const row = q.get('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, ask.id, kim.id);
   assert.equal(row.updated_at, long, 'the review left the student\'s time alone');
   assert.ok(row.reviewed_at > long && row.feedback === 'Nice thinking', 'the teacher\'s time is reviewed_at');
-  assert.equal(P.lessonProgress(cl.id).students.find(p => p.id === kim.id).last, long);
-  assert.equal(P.classProgress(cls.id).students.find(p => p.id === kim.id).cells[0].last, long);
+  assert.equal((await P.lessonProgress(cl.id)).students.find(p => p.id === kim.id).last, long);
+  assert.equal((await P.classProgress(cls.id)).students.find(p => p.id === kim.id).cells[0].last, long);
   const page = await req(ana, `/class/${cls.id}/progress/${cl.id}`);
   assert.match(new RegExp(`<tr id="s-${kim.id}"[\\s\\S]*?</tr>`).exec(page.text)[0], /<td class="small muted">3 days ago<\/td>/);
   // The student's next action moves it again.
   assert.ok(P.answer(kim, cl.id, ask.id, 'Because 7 groups of 6 make 42.').ok);
-  assert.ok(P.lessonProgress(cl.id).students.find(p => p.id === kim.id).last > long);
+  assert.ok((await P.lessonProgress(cl.id)).students.find(p => p.id === kim.id).last > long);
   // A row a teacher makes for a student who did nothing (marks for a teammate) is "never active".
   const l2 = L.createLesson(ana, elm.id, { title: 'Team build' }).lesson;
   const build = L.addStep(ana, l2.id, { kind: 'build', body: 'A quiz game', rubric: [{ line: 'Plan', ids: ['1B-AP-13'] }] }).step;
   const cl2 = L.assign(ana, cls.id, l2.id).classLesson;
   assert.ok(P.buildGame(mia, cl2.id, build.id, sumRacer.id).ok);
   assert.ok(P.review(ana, cl2.id, build.id, mia.id, 'Good', { marks: [2], alsoMark: [leo.id] }).ok);
-  assert.equal(P.lessonProgress(cl2.id).students.find(p => p.id === leo.id).last, null);
+  assert.equal((await P.lessonProgress(cl2.id)).students.find(p => p.id === leo.id).last, null);
   assert.match(new RegExp(`<tr id="s-${leo.id}"[\\s\\S]*?</tr>`).exec((await req(ana, `/class/${cls.id}/progress/${cl2.id}`)).text)[0], /<td class="small muted">–<\/td>/);
   L.unassign ? L.unassign(ana, cl2.id) : null;
 });

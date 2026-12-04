@@ -10,7 +10,7 @@ const H = await import('./_companion-actions-harness.js');
 const S = await import('../../server/services/schools.js');
 const { createUser, getUser, verifyPassword } = await import('../../server/auth.js');
 const { q } = await import('../../server/db.js');
-H.boot();
+await H.boot();
 const DASH = x => ({ type: 'dashboard', classId: x.A.id });
 const TEACH = { type: 'teach' };
 const noneOf = (text, words, what) => { for (const w of words) assert.ok(!text.includes(w), `${w} reached ${what}`); };

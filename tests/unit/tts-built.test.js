@@ -114,16 +114,16 @@ test('which games: a published Builder game whose version passed the scanner; ne
 
 test('the real scanner: a clean game passes and gets the voice; a game the scanner flags keeps the device voice', async () => {
   on(['en']);
-  const mk = (slug, html) => {
+  const mk = async (slug, html) => {
     const g = games.createGame(kid.id, { title: slug, slug });
-    const v = P.ensureScanned(games.addVersion(g.id, html, { createdBy: kid.id }));
+    const v = await P.ensureScanned(games.addVersion(g.id, html, { createdBy: kid.id }));
     q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
     return { g: games.getGame(g.id), v };
   };
-  const clean = mk('scan-clean', ECHO);
+  const clean = await mk('scan-clean', ECHO);
   assert.equal(clean.v.safety_status, 'pass'); assert.ok((await R.playData(mia, clean.g)).tok);
   // Something that looks like an email address in the game: the scanner flags it for a person, so no AI voice.
-  const flagged = mk('scan-flagged', ECHO.replace("'Level 3 is next.'", "'Level 3 is next.', mail: 'write to sam@example.com'"));
+  const flagged = await mk('scan-flagged', ECHO.replace("'Level 3 is next.'", "'Level 3 is next.', mail: 'write to sam@example.com'"));
   assert.equal(flagged.v.safety_status, 'flag'); assert.equal(await R.playData(mia, flagged.g), null);
   // Not scanned yet (saved, never published through the scanner): nothing.
   const g = games.createGame(kid.id, { title: 'unscanned', slug: 'scan-none' });

@@ -28,7 +28,7 @@ const { assignedLink } = await import('../../server/services/companion-actions/s
 const { liveGameOf } = await import('../../server/live/live-games.js');
 const { tFor } = await import('../../server/i18n/index.js');
 const { firstKind } = await import('../../server/routes/build-setup.js');
-H.boot();
+await H.boot();
 test.after(() => LS._reset());
 
 const read = p => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');

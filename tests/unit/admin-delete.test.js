@@ -118,7 +118,7 @@ test('a school with a paid subscription that will still charge is refused; an en
   assert.match(r.text, /delete-billing/); assert.match(r.text, /sub_paying/); assert.doesNotMatch(r.text, /delete-school-form/);
   r = await as(boss)(`/api/admin/schools/${x.s.id}/delete`, { method: 'POST', body: { confirm: 'Paying School' } });
   assert.equal(r.status, 409); assert.match(r.json.error, /sub_paying/); assert.ok(S.getSchool(x.s.id));
-  assert.equal(SD.deleteSchool(boss, x.s.id).code, 'billing');
+  assert.equal((await SD.deleteSchool(boss, x.s.id)).code, 'billing');
   q.run("UPDATE billing_subscriptions SET status='canceled' WHERE stripe_subscription_id='sub_paying'");
   r = await as(boss)(`/api/admin/schools/${x.s.id}/delete`, { method: 'POST', body: { confirm: 'Paying School' } });
   assert.equal(r.status, 200, r.text); assert.equal(S.getSchool(x.s.id), null);
@@ -173,7 +173,7 @@ test('deleting a grown-up ends their family links (the child stays); refusals: s
   // Refusals.
   const other = createUser({ username: uname('Boss'), password: 'boss-pass-12345', role: 'admin' });
   for (const [who, code, status] of [[boss, 'self', 403], [other, 'platformAdmin', 403], [child, 'notAdult', 403]]) {
-    assert.equal(AD.adminDeleteRefusal(boss, getUser(who.id)), code);
+    assert.equal(await AD.adminDeleteRefusal(boss, getUser(who.id)), code);
     const r = await as(boss)(`/api/admin/users/${who.id}/delete`, { method: 'POST', body: { confirm: who.username } });
     assert.equal(r.status, status, `${code}: ${r.text}`); assert.ok(getUser(who.id).password_hash);
   }

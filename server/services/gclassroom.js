@@ -524,7 +524,7 @@ export async function sendGrades(u, cl, mode, { onlyChanged = false, auto = fals
   // Not graded (a Homeroom handout given as practice, services/lessons.js gradeModeOf): no grade ever goes to Classroom.
   const basis = gradeBasis(cl.id);
   if (basis === 'none') return auto ? ok({ counts: { sent: 0, notStarted: 0, notMatched: 0, failed: 0, unchanged: 0 }, quiet: true }) : fail('notGraded');
-  const lp = P.lessonProgress(cl.id);
+  const lp = await P.lessonProgress(cl.id);
   const last = new Map(q.all('SELECT * FROM gc_grades WHERE class_lesson_id=? AND coursework_id=?', cl.id, post.coursework_id).map(r => [r.user_id, r]));
   // Graded by Score (a Homeroom handout): the % right; else the completion grade, as always. has(p): a grade to send.
   const grade = p => gradeOf(p, basis), has = p => grade(p) !== null;

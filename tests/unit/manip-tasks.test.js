@@ -132,7 +132,7 @@ test('assigning from the Manipulatives page: a class lesson; each student their 
   assert.equal(r.json.marks, '001111'); assert.equal(r.json.done, true); assert.equal(r.json.score, 67);
   const row = P.get(cl.id, step.id, amy.id); assert.equal(row.status, 'done'); assert.equal(row.label, 'manip');
   // the gradebook reads it like a quiz: 4 of 6
-  const items = SC.classItems(cls.id).get(`${amy.id}:${cl.id}`);
+  const items = (await SC.classItems(cls.id)).get(`${amy.id}:${cl.id}`);
   assert.deepEqual(items.map(x => [x.kind, x.earned, x.possible]), [['quiz', 4, 6]]);
   // marking it done by hand is refused (only answering finishes it)
   assert.equal(P.markDone(bo, cl.id, step.id).ok, false);
@@ -182,7 +182,7 @@ test('Homeroom: a task handed out is a graded handout; the desk card opens the s
   for (let i = 1; i < 5; i++) P.manipAnswer(bo, r.classLesson.id, step.id, i, 'check', sol(qs[i].id, qs[i].seed).work);
   const done = HO.boardView(cls).desks[bo.id].find(x => x.id === r.classLesson.id);
   assert.deepEqual([done.done, done.score], [true, 80]);
-  const pv = PV.classView(bo, cls).handouts.find(x => x.id === r.classLesson.id);
+  const pv = (await PV.classView(bo, cls)).handouts.find(x => x.id === r.classLesson.id);
   assert.ok(pv, 'the parents\' view lists it'); assert.equal(pv.grade, 'score'); assert.equal(pv.pct, 80);
   H.setLive(teacher, cls, 'end');
   HO.removeHandout(teacher, cls, r.classLesson.id);

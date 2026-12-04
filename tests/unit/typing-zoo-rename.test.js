@@ -16,7 +16,7 @@ const TY = await import('../../server/services/typing.js');
 const { renamedPath } = await import('../../server/services/slug-aliases.js');
 const renamedUrl = u => { const i = u.indexOf('?'), p = renamedPath(i < 0 ? u : u.slice(0, i)); return p && p + (i < 0 ? '' : u.slice(i)); };
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
@@ -78,7 +78,7 @@ test('a database from before the rename: the same game row, its save, assignment
   const now = G.getGameBySlug('typing-zoo');
   assert.equal(now.id, game.id, 'the same game row, now under the new slug');
   assert.ok(!q.get("SELECT 1 FROM games WHERE slug='typing-pets'"), 'nothing left under the old slug');
-  seed({ quiet: true });   // the deploy seeds again: the game is found by its new slug, never made twice
+  await seed({ quiet: true });   // the deploy seeds again: the game is found by its new slug, never made twice
   assert.equal(q.get("SELECT COUNT(*) n FROM games WHERE slug IN ('typing-pets', 'typing-zoo')").n, 1);
   assert.equal(G.getGameBySlug('typing-zoo').title, 'Typing Zoo', 'the seed brings the new title');
   migrate();   // and the migration never runs twice

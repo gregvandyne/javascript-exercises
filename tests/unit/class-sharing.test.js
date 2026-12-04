@@ -324,10 +324,10 @@ test("moderation: a flagged class or school version waits for a person, and appr
   let r = await pub.publish(O, g.id, 'class', { classIds: [A.id] });
   assert.equal(r.state, 'in_review'); assert.equal(fresh(g).pending_visibility, 'class'); assert.deepEqual(S.gameClassIds(g.id), [A.id]);
   assert.equal(games.canView(kidA, fresh(g)), false, 'not live yet');
-  const item = mod.reviewQueue().find(x => x.game.id === g.id);
+  const item = (await mod.reviewQueue()).find(x => x.game.id === g.id);
   assert.equal(item.audience, 'class'); assert.deepEqual(item.classes, ['5A']);
   assert.match((await as(boss)('/admin?tab=queue')).text, /Waiting to share with: <b>🎒 5A<\/b>/);
-  let a = pub.approve(boss, g.id, 'ok');
+  let a = await pub.approve(boss, g.id, 'ok');
   assert.equal(a.visibility, 'class'); assert.equal(a.pending_visibility, '');
   assert.equal(games.canView(kidA, a), true); assert.equal(games.canView(null, a), false); assert.equal(games.canView(kidB, a), false);
   // That approval was for 5A only: sharing the same flagged version more widely needs a new look, and the wider list
@@ -335,8 +335,8 @@ test("moderation: a flagged class or school version waits for a person, and appr
   r = await pub.setVisibility(getUser(O.id), g.id, 'class', undefined, [A.id, B.id]);
   assert.equal(r.state, 'in_review', 'adding a class needs a person'); assert.equal(games.canView(kidB, fresh(g)), false, 'not before approval');
   assert.equal(games.canView(kidA, fresh(g)), true, 'still live for 5A meanwhile'); assert.deepEqual(S.gameClassIds(g.id), [A.id]);
-  assert.deepEqual(mod.reviewQueue().find(x => x.game.id === g.id).classes, ['5A', '5B'], 'the queue shows what is asked');
-  a = pub.approve(boss, g.id, 'ok both');
+  assert.deepEqual((await mod.reviewQueue()).find(x => x.game.id === g.id).classes, ['5A', '5B'], 'the queue shows what is asked');
+  a = await pub.approve(boss, g.id, 'ok both');
   assert.equal(games.canView(kidB, a), true); assert.deepEqual(S.gameClassIds(g.id).sort(), [A.id, B.id].sort());
   r = await pub.setVisibility(getUser(O.id), g.id, 'school');
   assert.equal(r.state, 'in_review', 'a class approval never covers the whole school');
@@ -345,12 +345,12 @@ test("moderation: a flagged class or school version waits for a person, and appr
   // Reject clears what the review was for.
   const g2 = draft(O, 'Flagged reject', 'flag');
   await pub.publish(O, g2.id, 'class', { classIds: [A.id] });
-  assert.equal(pub.reject(boss, g2.id, 'no').pending_visibility, '');
+  assert.equal((await pub.reject(boss, g2.id, 'no')).pending_visibility, '');
   // The old leak: a flagged 'school' game from a school that keeps games inside the school went public on approval.
   const g3 = draft(O, 'Flagged school', 'flag');
   r = await pub.publish(O, g3.id, 'school');
   assert.equal(r.state, 'in_review'); assert.equal(fresh(g3).pending_visibility, 'school');
-  a = pub.approve(boss, g3.id);
+  a = await pub.approve(boss, g3.id);
   assert.equal(a.visibility, 'school'); assert.equal(games.canView(null, a), false, 'still not public');
   // class -> public while unapproved: it stays live for the classes until approved, then goes public.
   const g4 = draft(O, 'Class then public');
@@ -361,13 +361,13 @@ test("moderation: a flagged class or school version waits for a person, and appr
   assert.equal(games.canView(kidA, fresh(g4)), true); assert.equal(games.canView(null, fresh(g4)), false);
   // If the school stops public sharing before the approval, the approval narrows to the school (never wider than allowed).
   S.updateSchool(boss, w.oak.id, { settings: { publishing: 'school' } });
-  a = pub.approve(boss, g4.id);
+  a = await pub.approve(boss, g4.id);
   assert.equal(a.visibility, 'school'); assert.equal(games.canView(null, a), false);
   S.updateSchool(boss, w.oak.id, { settings: { publishing: 'public' } });
   const g5 = draft(O, 'Class then public 2');
   await pub.publish(getUser(O.id), g5.id, 'class', { classIds: [B.id] });
   await pub.setVisibility(getUser(O.id), g5.id, 'public');
-  assert.equal(pub.approve(boss, g5.id).visibility, 'public');
+  assert.equal((await pub.approve(boss, g5.id)).visibility, 'public');
   assert.equal(games.canView(null, fresh(g5)), true);
 });
 
@@ -384,7 +384,7 @@ test("Studio Update never turns a waiting school request into a public one (own-
   const r = await as(own)(`/api/studio/${g.id}/update`, { method: 'POST', body: {} });
   assert.equal(r.status, 200); assert.match(r.json.message, /more people can play/);
   assert.equal(fresh(g).pending_visibility, 'school', 'still a school request, not public');
-  assert.equal(mod.reviewQueue().find(x => x.game.id === g.id).audience, 'school');
+  assert.equal((await mod.reviewQueue()).find(x => x.game.id === g.id).audience, 'school');
 });
 
 test('lifecycle: leaving, moving, removal from the school, archive, class and game deletion, merges', async () => {
@@ -463,7 +463,7 @@ test('class pages: "Activities from our class" for students, the Games tab for t
   S.archiveClass(t1, A.id, true);
   assert.match((await as(t1)(`/class/${A.id}?view=students`)).text, /No activities shared with this class yet/);
   // The audit log shows names.
-  const log = mod.auditLog(50).find(x => x.action === 'class.game_remove' && x.target === A.id);
+  const log = (await mod.auditLog(50)).find(x => x.action === 'class.game_remove' && x.target === A.id);
   assert.match(log.targetLabel, /5A/); assert.match(log.detailsLabel, /game: Our Class Game · owner: @/);
 });
 
@@ -553,7 +553,7 @@ test('audit log: class lists in details show as class names', async () => {
   const w = world(); const { A, B, O } = w;
   const g = draft(O, 'Audit Lists');
   await pub.publish(O, g.id, 'class', { classIds: [A.id, B.id] });
-  const row = mod.auditLog(50).find(x => x.action === 'game.publish' && x.target === g.id);
+  const row = (await mod.auditLog(50)).find(x => x.action === 'game.publish' && x.target === g.id);
   assert.match(row.detailsLabel, /visibility: class/); assert.match(row.detailsLabel, /classes: 5A, 5B/);
 });
 

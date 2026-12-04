@@ -289,7 +289,7 @@ test('PDF: deleting the school deletes its PDF files', async () => {
   const w = world();
   const { id } = await D.savePdf(w.T, w.A, samplePdf());
   assert.ok(fs.existsSync(onDisk(D.pdfKey(id))));
-  assert.equal(SD.deleteSchool(boss, w.oak.id).ok, true);
+  assert.equal((await SD.deleteSchool(boss, w.oak.id)).ok, true);
   assert.ok(!fs.existsSync(onDisk(D.pdfKey(id))));
   assert.equal(D.getPicture(id), null);
 });

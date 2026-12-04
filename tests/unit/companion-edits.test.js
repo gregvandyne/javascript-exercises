@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 
 process.env.BRB_MOCK_DELAY_MS = '0';
 const H = await import('./_companion-actions-harness.js');
-H.boot();
+await H.boot();
 const { q } = await import('../../server/db.js');
 const { createUser, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');

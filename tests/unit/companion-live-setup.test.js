@@ -21,7 +21,7 @@ const LSU = await import('../../server/services/live-setup.js');
 const AC = await import('../../server/services/companion-actions/index.js');
 const games = await import('../../server/services/games.js');
 const { getUser } = await import('../../server/auth.js');
-H.boot();
+await H.boot();
 test.after(() => LS._reset());
 config.liveTeams = true;
 

@@ -33,7 +33,7 @@ const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms
 S.createClass(boss, school.id, { name: '4b', teacherId: teacher.id });
 config.manipulativesUsers = config.manipulativesUsers.filter(n => n !== teacher.username.toLowerCase());   // not a tester
 const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-importGame(path.join(ROOT, 'seed-games/typing-zoo.html'), path.join(ROOT, 'seed-games/typing-zoo.json'), official.id);
+await importGame(path.join(ROOT, 'seed-games/typing-zoo.html'), path.join(ROOT, 'seed-games/typing-zoo.json'), official.id);
 const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;

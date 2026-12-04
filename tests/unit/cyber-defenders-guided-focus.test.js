@@ -421,7 +421,7 @@ const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
 const C = await import('../../server/services/courses.js');
 const { chromium } = await import('@playwright/test');
-seed({ quiet: true });
+await seed({ quiet: true });
 const course = C.getCourse('cyber-defenders');
 const kid = auth.createUser({ username: `cybgf${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid', role: 'admin' });
 C.setBand(kid, course, '2');

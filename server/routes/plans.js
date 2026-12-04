@@ -95,7 +95,7 @@ router.get('/plans', on, async (req, res) => {
   const granted = who === 'grownup' && (mine === 'basic' || mine === 'family') && F.familyPlan(F.familyOfOwner(u.id).id).via === 'grant';
   const email = config.contactEmail || 'greg@oomba.ai';
   const school = await schoolTarget(req);
-  const schoolPlan = school.school ? SB.schoolBilling(school.school).plan : null;
+  const schoolPlan = school.school ? (await SB.schoolBilling(school.school)).plan : null;
   const ask = who === 'kid' || who === 'staff' ? String(req.query.ask || '') : '';
   const yours = html`<span class="plan-yours">${T('plans.yours')}</span>`;
 

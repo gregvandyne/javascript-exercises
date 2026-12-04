@@ -20,7 +20,7 @@ const NL = await import('../../server/services/homeroom-look.js');
 const PV = await import('../../server/services/homeroom-parents.js');
 const M = await import('../../public/js/homeroom-lesson-make.js');
 TOOLS.plansOn();
-H.boot();
+await H.boot();
 
 /** A world whose teacher may run the Hub: the flag on, on its list, the Teacher plan. */
 function hub() {

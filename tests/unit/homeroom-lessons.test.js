@@ -229,10 +229,10 @@ test('editing a lesson that is on desks never changes their sets; deleting keeps
 });
 
 test('scores flow: Arithmetic Lab right of N, Crossword won, played without finishing is not scored', async () => {
-  const gb = () => P.classProgress(cls.id);
+  const gb = async () => await P.classProgress(cls.id);
   const lab = HO.deskView(cls, kids[0])[0], step = L.steps(L.getClassLesson(lab.id).lesson_id)[0];
   assert.ok(P.gameScore(kids[0], lab.id, step.id, 7).ok);
-  let g = gb(); const col = g.lessons.findIndex(l => l.id === lab.id);
+  let g = await gb(); const col = g.lessons.findIndex(l => l.id === lab.id);
   const ava = g.students.find(p => p.id === kids[0].id);
   assert.deepEqual([ava.cells[col].score.earned, ava.cells[col].score.possible, ava.cells[col].score.pct], [7, 10, 70]);
   // the play page's end with won (Crossword finishes only when every word is right): all of it
@@ -241,12 +241,12 @@ test('scores flow: Arithmetic Lab right of N, Crossword won, played without fini
   assert.equal(end.status, 200, end.text);
   // (Completion-graded: no Score item; make a score-graded copy to check the rule)
   q.run("UPDATE homeroom_handouts SET grade='score' WHERE class_lesson_id=?", cw.id);
-  g = gb();
+  g = await gb();
   const ben = g.students.find(p => p.id === kids[1].id), ccol = g.lessons.findIndex(l => l.id === cw.id);
   assert.equal(ben.cells[ccol].score.pct, 100);
   // two minutes of play, no result: done, not scored
   assert.ok(P.gameTime(kids[2], cw.id, cstep.id, 60).ok); assert.ok(P.gameTime(kids[2], cw.id, cstep.id, 60).ok);
-  g = gb();
+  g = await gb();
   const cleo = g.students.find(p => p.id === kids[2].id);
   assert.equal(cleo.cells[ccol].done, 1); assert.equal(cleo.cells[ccol].score, null);
 });
@@ -355,12 +355,12 @@ test('Flashcards lessons: saved as a Flashcards set, the study sheet, a desk car
   assert.match(card.href, new RegExp(`^/play/flashcards\\?lesson=.+&step=.+&chapter=${l.base.set}&lock=1$`));
   // a Match round alone (won, no number): done, not scored; then a Test at 60 %: 3 of the 5 cards
   const step = L.steps(L.getClassLesson(card.id).lesson_id)[0];
-  const cellOf = () => { const g = P.classProgress(cls.id), col = g.lessons.findIndex(x => x.id === card.id); return g.students.find(p => p.id === kids[0].id).cells[col]; };
+  const cellOf = async () => { const g = await P.classProgress(cls.id), col = g.lessons.findIndex(x => x.id === card.id); return g.students.find(p => p.id === kids[0].id).cells[col]; };
   assert.ok(P.gameScore(kids[0], card.id, step.id, null, 'won').ok);
-  assert.equal(cellOf().done, 1); assert.equal(cellOf().score, null);
+  assert.equal((await cellOf()).done, 1); assert.equal((await cellOf()).score, null);
   assert.ok(P.gameScore(kids[0], card.id, step.id, 60).ok);
-  assert.deepEqual([cellOf().score.earned, cellOf().score.possible, cellOf().score.pct], [3, 5, 60]);
+  assert.deepEqual([(await cellOf()).score.earned, (await cellOf()).score.possible, (await cellOf()).score.pct], [3, 5, 60]);
   // Learn until every card is mastered ends with 100: all of them
   assert.ok(P.gameScore(kids[0], card.id, step.id, 100).ok);
-  assert.equal(cellOf().score.pct, 100);
+  assert.equal((await cellOf()).score.pct, 100);
 });

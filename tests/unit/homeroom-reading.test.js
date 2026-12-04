@@ -137,7 +137,7 @@ test('the routine: Read, then the quiz (first try, the page for a wrong answer),
   for (let i = 1; i < bookA.questions.length; i++) last = await desk(ava, h.id, { action: 'answer', i, c: rightOf(bookA, i) });
   assert.equal(last.json.done, true); assert.deepEqual(last.json.score, { right: bookA.questions.length - 1, total: bookA.questions.length });
   // not done yet in the class: the notes are the last step
-  assert.notEqual(P.lessonProgress(h.id).students.find(p => p.id === ava.id).done, 1);
+  assert.notEqual((await P.lessonProgress(h.id)).students.find(p => p.id === ava.id).done, 1);
   b = HO.boardView(cls).desks[ava.id].find(x => x.id === h.id);
   assert.equal(b.rd.step, 'notes'); assert.equal(b.done, false); assert.equal(b.rd.right, bookA.questions.length - 1);
   // the notes: all three, each short
@@ -170,7 +170,7 @@ test('grading: Completion is done after the notes; Score is the quiz\'s first tr
   assert.equal(ov.students.find(s => s.id === ben.id).cells[col].state, 'notDone');
   assert.deepEqual(ov.students.map(s => s.name), ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Zoe Quinn'], 'alphabetical, never ranked');
   assert.equal(GC.gradeBasis(comp.id), 'completion');
-  assert.equal(GC.gradeOf(P.lessonProgress(comp.id).students.find(p => p.id === ava.id), 'completion'), 100);
+  assert.equal(GC.gradeOf((await P.lessonProgress(comp.id)).students.find(p => p.id === ava.id), 'completion'), 100);
   // the free choice, graded by Score: Zoe picks a book, reads, gets 2 of 3 first time, writes her notes
   const any = byTitle('Read a book');
   assert.equal((await desk(zoe, any.id)).json.step, 'choose');
@@ -198,7 +198,7 @@ test('grading: Completion is done after the notes; Score is the quiz\'s first tr
   const ov2 = await OV.overview(cls), c2 = ov2.columns.findIndex(x => x.id === any.id);
   assert.deepEqual([ov2.students.find(s => s.id === zoe.id).cells[c2].state, ov2.students.find(s => s.id === zoe.id).cells[c2].pct], ['score', pct]);
   assert.equal(GC.gradeBasis(any.id), 'score');
-  assert.equal(GC.gradeOf(P.lessonProgress(any.id).students.find(p => p.id === zoe.id), 'score'), pct);
+  assert.equal(GC.gradeOf((await P.lessonProgress(any.id)).students.find(p => p.id === zoe.id), 'score'), pct);
   // Today: each student it went to, with their step and score (the board's cards carry them)
   const z = HO.boardView(cls).desks[zoe.id].find(x => x.id === any.id);
   assert.deepEqual([z.rd.step, z.rd.right, z.rd.total, z.rd.book.id], ['done', n - 1, n, bookB.id]);

@@ -26,7 +26,7 @@ const P = await import('../../server/services/number-quest-placement.js');
 const NQ = await import('../../server/services/number-quest-progress.js');
 const { nqFacts } = await import('../../server/routes/number-quest.js');
 const { TEMPLATES, generateItem } = await import('../../seed-lessons/number-quest/placement/generator.js');
-seed({ quiet: true });
+await seed({ quiet: true });
 
 const UNITS = JSON.parse(fs.readFileSync(new URL('../../seed-lessons/number-quest/units.json', import.meta.url), 'utf8'));
 const PLACE = JSON.parse(fs.readFileSync(new URL('../../seed-lessons/number-quest/placement.json', import.meta.url), 'utf8'));

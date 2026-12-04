@@ -19,7 +19,7 @@ const W = await import('../../server/services/school-welcome.js');
 const { tFor, CODES } = await import('../../server/i18n/index.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const sent = [];
 E._hooks({ fetch: async (url, init) => { sent.push(JSON.parse(init.body)); return { status: 200, json: async () => ({ id: `em_${sent.length}` }) }; }, wait: () => Promise.resolve() });
 Object.assign(config, { resendApiKey: 're_test_key', emailEnabled: true, publicUrl: 'https://oomba.example' });

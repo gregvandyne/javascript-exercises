@@ -48,7 +48,10 @@ process.env.BRB_DATA_DIR = fs.mkdtempSync(os.tmpdir() + '/brb-dashfit-');
 const { chromium } = await import('@playwright/test');
 const { config } = await import('../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../server/db.js');
+const {
+  q,
+  qa
+} = await import('../server/db.js');
 const { createUser, startSession, getUser } = await import('../server/auth.js');
 const S = await import('../server/services/schools.js');
 const L = await import('../server/services/lessons.js');
@@ -70,16 +73,18 @@ const school = S.createSchool(boss, { name: 'Fit Check School' }).school;
 const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' }).user.id);
 const C = S.createClass(T, school.id, { name: 'Klasse 4B Ahornbaum' }).class;
 const NAMES = ['WunderbarerOtter42', 'QuietPanda88', 'SuperSchnellerFuchs7', 'ZippyKoala31', 'MapleOwl55', 'CosmoTiger23', 'PixelHare64', 'LuckyWren19', 'BraveFox17', 'SunnyOtter12'];
-const kids = NAMES.map((n, i) => { const u = S.createSchoolAccount(T, school.id, { rosterName: `Real ${i}` }).user; S.addToClass(boss, C.id, u.id); q.run('UPDATE users SET display_name=? WHERE id=?', n, u.id); return getUser(u.id); });
-const game = n => { const g = games.createGame(T.id, { title: n, icon: '🎮' }); const v = games.addVersion(g.id, '<title>G</title><canvas></canvas>'); q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id || v, g.id); return g; };
-const g1 = game('Bruchrechnen-Pizzabäckerei'), g2 = game('Number Line Hop'), g3 = game('Word Garden');
+const kids = await Promise.all(
+  NAMES.map(async (n, i) => { const u = S.createSchoolAccount(T, school.id, { rosterName: `Real ${i}` }).user; S.addToClass(boss, C.id, u.id); await qa.run('UPDATE users SET display_name=? WHERE id=?', n, u.id); return getUser(u.id); })
+);
+const game = async n => { const g = games.createGame(T.id, { title: n, icon: '🎮' }); const v = games.addVersion(g.id, '<title>G</title><canvas></canvas>'); await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id || v, g.id); return g; };
+const g1 = await game('Bruchrechnen-Pizzabäckerei'), g2 = await game('Number Line Hop'), g3 = await game('Word Garden');
 // Stage 4: the official games "Practice it" links to (long titles, so the links are checked at their widest).
 {
-  const off = q.get("SELECT * FROM users WHERE username='OombaAcademy'") || createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' });
+  const off = (await qa.get("SELECT * FROM users WHERE username='OombaAcademy'")) || createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' });
   for (const slug of new Set(Object.values(D.PRACTICE).flat())) {
     const g = games.createGame(off.id, { title: `${slug.replace(/-/g, ' ')} Abenteuerspielplatz`, icon: '🎮' }); const v = games.addVersion(g.id, '<title>G</title><canvas></canvas>');
-    q.run('DELETE FROM games WHERE slug=? AND id<>?', slug, g.id);
-    q.run("UPDATE games SET slug=?, source='seed', status='published', visibility='public', published_version_id=? WHERE id=?", slug, v.id || v, g.id);
+    await qa.run('DELETE FROM games WHERE slug=? AND id<>?', slug, g.id);
+    await qa.run("UPDATE games SET slug=?, source='seed', status='published', visibility='public', published_version_id=? WHERE id=?", slug, v.id || v, g.id);
   }
 }
 const lesson = L.createLesson(T, school.id, { title: 'Vergleichen von Brüchen mit ungleichen Nennern' }).lesson; L.assign(T, C.id, lesson.id);
@@ -349,14 +354,14 @@ D.weatherFor(SETTINGS.weather.place);
 // default-size window may be framed, the smallest one is refused (its fallback card is the bigger content).
 let siteOk = true;
 DM._setSiteProbe(async url => ({ frame: siteOk ? 'ok' : 'blocked', origins: [new URL(url).origin] }));
-function seed5() {
-  q.run('DELETE FROM dash_passes WHERE class_id=?', C.id);
+async function seed5() {
+  await qa.run('DELETE FROM dash_passes WHERE class_id=?', C.id);
   const t0 = Date.now(), day = D.dayOf(C);
-  const pass = (k, place, state, ago) => q.run('INSERT INTO dash_passes(id, class_id, user_id, place, day, state, asked_at, out_at) VALUES (?,?,?,?,?,?,?,?)', `p${k.id.slice(0, 8)}`, C.id, k.id, place, day, state, t0 - ago - 5e3, state === 'out' ? t0 - ago : null);
-  pass(kids[0], 'nurse', 'out', 11 * 60e3); pass(kids[1], 'bathroom', 'out', 95e3); pass(kids[2], 'library', 'asked', 30e3); pass(kids[3], 'office', 'asked', 20e3); pass(kids[4], 'water', 'asked', 10e3);
+  const pass = async (k, place, state, ago) => await qa.run('INSERT INTO dash_passes(id, class_id, user_id, place, day, state, asked_at, out_at) VALUES (?,?,?,?,?,?,?,?)', `p${k.id.slice(0, 8)}`, C.id, k.id, place, day, state, t0 - ago - 5e3, state === 'out' ? t0 - ago : null);
+  await pass(kids[0], 'nurse', 'out', 11 * 60e3); await pass(kids[1], 'bathroom', 'out', 95e3); await pass(kids[2], 'library', 'asked', 30e3); await pass(kids[3], 'office', 'asked', 20e3); await pass(kids[4], 'water', 'asked', 10e3);
   kids.forEach((k, i) => { for (let j = 0; j <= i % 4; j++) D.pointsAction(T, C, { action: 'award', user: k.id, reason: D.POINT_REASONS[(i + j) % D.POINT_REASONS.length] }); });
   // Whole-class points with the longest reasons (their chips sit over the list).
-  q.run('DELETE FROM dash_class_points WHERE class_id=?', C.id);
+  await qa.run('DELETE FROM dash_class_points WHERE class_id=?', C.id);
   for (const r of ['example', 'participation', 'brave', 'leadership']) D.pointsAction(T, C, { action: 'award', user: 'class', reason: r });
   // A class goal with a long reward (the scoreboard's goal and its Change goal button take room on every screen).
   D.goalAction(T, C, { action: 'set', name: 'Popcorn und ein Film am Freitagnachmittag', target: 40 });
@@ -684,12 +689,12 @@ let total = 0;
 for (const L of RUN) {
  D.updateLayout(T, C, first.id, { name: L.key, widgets: L.widgets, bg: D.DEFAULT_BG });
  D.useLayout(T, C, first.id);
- if (L.stage5) { seed5(); siteOk = !L.key.startsWith('min'); }
+ if (L.stage5) { await seed5(); siteOk = !L.key.startsWith('min'); }
  // Build it: this layout's sets (the last layout's are ended first, so a student's tray holds only these).
  const builds = [];
  if (L.buildit) {
    for (const p of D.todaysPushes(C).filter(x => x.kind === 'build')) D.endPush(T, C, p.id);
-   q.run("DELETE FROM dash_pushes WHERE class_id=? AND kind='build' AND ended_at IS NOT NULL", C.id);
+   await qa.run("DELETE FROM dash_pushes WHERE class_id=? AND kind='build' AND ended_at IS NOT NULL", C.id);
    for (const w of L.widgets.filter(x => x.id.startsWith('wb-'))) {
      const mode = w.id.slice(3), st = (w.s.state && w.s.state[mode]) || (w.s.state && !w.s.state.tab ? w.s.state : {}), b = BLD.baseFor(mode, DT.cleanToolState(mode, st), 'en');
      const gen = BLD.gensFor(mode, b).slice(-1)[0];
@@ -732,7 +737,7 @@ for (const L of RUN) {
     await page.waitForTimeout(700);
     // The fraction tool switched between modes and views in turn (a mode is its place in the dropdown: 1 Compare, 2 Add,
     // 3 Subtract, 4 Multiply, 5 Divide; a view in Bars | Circles: 1 Bars, 2 Circles), ending in Divide with bars.
-    if (v.who === T && await page.$('.dash-w[data-id="wfrswitch"]')) {
+    if (v.who === T && (await page.$('.dash-w[data-id="wfrswitch"]'))) {
       // The mode is the tool's dropdown now (docs/decisions.md "one calm row of buttons"); the view, Bars | Circles beside it.
       const OPS = ['compare', 'add', 'sub', 'mul', 'div'], W0 = '.dash-w[data-id="wfrswitch"]';
       const seg = (k, n) => (k === 1 ? page.selectOption(`${W0} .dt-modesel`, `fractions:${OPS[n - 1]}`, { timeout: 3000 }) : page.click(`${W0} .dt-modes .dt-seg button:nth-child(${n})`, { timeout: 3000 })).then(() => page.waitForTimeout(80));
@@ -742,11 +747,11 @@ for (const L of RUN) {
     // The fractions' Steps panels open (every step shown on the busy Divide widgets), as a teacher opens them.
     if (v.who === T) for (const b of await page.$$('.dash-w[data-id^="wfr"] .dt-stepst[aria-expanded="false"]')) { await b.evaluate(x => x.click()).catch(() => {}); await page.waitForTimeout(40); }
     if (process.env.DEBUG) await page.evaluate(() => { window.__fitDebug = true; });
-    const found = [...await page.evaluate(problems), ...errors.map(e => `page error: ${e}`)];
+    const found = [...(await page.evaluate(problems)), ...errors.map(e => `page error: ${e}`)];
     // The small menus (Share, ⋯, View; docs/decisions.md "one calm row of buttons"): each opens whole inside the screen
     // (inside its widget when it fits there), is never clipped, holds only buttons of 44px, takes the focus, and Escape
     // closes it with the focus back on its button. Share is hidden on the projector.
-    if (process.env.MENUS !== '0') found.push(...await page.evaluate(async projector => {
+    if (process.env.MENUS !== '0') found.push(...(await page.evaluate(async projector => {
       const out = [], name = e => e.closest('.dash-w')?.querySelector('.dash-wt')?.textContent || '';
       const wait = ms => new Promise(r => setTimeout(r, ms));
       for (const b of document.querySelectorAll('.dash-w .dt-share, .dash-w .dt-morebtn, .dash-w .dt-rviewbtn')) {
@@ -775,7 +780,7 @@ for (const L of RUN) {
         else if (document.activeElement !== b) out.push(`${name(b)}: after Escape the focus is not back on "${b.getAttribute('aria-label')}"`);
       }
       return out;
-    }, !!v.projector));
+    }, !!v.projector)));
     // Build it: the place value number typed into and refused (its message under it), then each set opened by a student.
     if (L.buildit && v.who === T && !v.projector) {
       for (const id of ['wpvedit', 'wb10edit'].filter(x => L.widgets.some(y => y.id === x))) {
@@ -797,13 +802,13 @@ for (const L of RUN) {
         await page.click('.dash-buildsheet [data-bcheck]', { timeout: 3000 }).catch(e => found.push(`build it ${name}: Check can't be pressed (${e.message.split('\n')[0]})`));
         await page.waitForTimeout(120);
         found.push(...(await page.evaluate(problems)).map(x => `build it: ${x}`));
-        found.push(...await page.evaluate(() => {
+        found.push(...(await page.evaluate(() => {
           const out = [], sh = document.querySelector('.dash-buildsheet');
           for (const e of sh.querySelectorAll('.dash-bhead *, .dash-bsay, .dash-btarget, .dash-bacts, .dash-bacts *')) if (e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push(`build it: "${e.textContent.slice(0, 24)}" is cut`);
           const r = sh.getBoundingClientRect(); if (r.right > innerWidth + 1 || r.left < -1) out.push('build it: the sheet is wider than the screen');
           for (const b of sh.querySelectorAll('.dash-bacts .btn')) if (b.getBoundingClientRect().height < 43.5) out.push(`build it: "${b.textContent.trim()}" is under 44px tall`);
           return out;
-        }));
+        })));
         if (OUT) await page.screenshot({ path: `${OUT}/fit-${L.key}-${lang}-${v.name}-build-${name.replace(/\W+/g, '_')}.png` }).catch(() => {});
         await page.keyboard.press('Escape'); await page.waitForTimeout(60);
       }
@@ -817,7 +822,7 @@ for (const L of RUN) {
         await b.scrollIntoViewIfNeeded().catch(() => {});
         await b.click({ timeout: 3000 }).catch(e => found.push(`help ${i}: ⓘ can't be pressed (${e.message.split('\n')[0]})`));
         await page.waitForTimeout(60);
-        found.push(...await b.evaluate(btn => {
+        found.push(...(await b.evaluate(btn => {
           const out = [], p = document.getElementById(btn.getAttribute('aria-controls'));
           const w = btn.closest('.dash-w') || (p && p.parentElement), name = (w && w.querySelector('.dash-wt')?.textContent) || (p && p.getAttribute('aria-label'));
           if (!p || p.hidden) return [`${name}: the help panel does not open`];
@@ -826,7 +831,7 @@ for (const L of RUN) {
           if (r.top < wr.top - 1 || r.bottom > wr.bottom + 1 || r.left < wr.left - 1 || r.right > wr.right + 1) out.push(`${name}: the help panel goes outside the widget`);
           for (const e of p.querySelectorAll('*')) if (e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push(`${name}: help text "${e.textContent.slice(0, 24)}" is cut`);
           return out;
-        }));
+        })));
         if (process.env.HELPSHOTS) {
           fs.mkdirSync(process.env.HELPSHOTS, { recursive: true });
           const w = await b.evaluateHandle(btn => btn.closest('.dash-w') || document.getElementById(btn.getAttribute('aria-controls')).parentElement);
@@ -842,7 +847,7 @@ for (const L of RUN) {
     // named by aria-describedby, and with no native title as well.
     if (process.env.TIPS !== '0') {
       await page.keyboard.press('Shift');
-      found.push(...await page.evaluate(() => {
+      found.push(...(await page.evaluate(() => {
         const out = [], name = e => e.closest('.dash-w')?.querySelector('.dash-wt')?.textContent || '';
         for (const el of document.querySelectorAll('.dash-w [data-tip]')) {
           if (el.title) out.push(`${name(el)}: "${el.dataset.tip}" has a native title as well as its tooltip`);
@@ -865,7 +870,7 @@ for (const L of RUN) {
           el.blur();
         }
         return out;
-      }));
+      })));
     }
     total += found.length;
     console.log(`${found.length ? '✗' : '✓'} ${L.key} ${lang} ${v.name}${found.length ? '' : ': nothing cut off'}`);

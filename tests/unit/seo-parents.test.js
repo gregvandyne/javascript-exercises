@@ -17,7 +17,7 @@ const { _reset: resetLimits } = await import('../../server/services/ratelimit.js
 const { withoutKeys } = await import('../support/i18n-gaps.js');
 const { deicon } = await import('../support/deicon.js');  // icons read back as the emoji they stand for
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const kid = auth.createUser({ username: 'ParentPageKid', password: 'a-long-password-1', displayName: 'Mia Kidname' });
 const kg = games.createGame(kid.id, { title: 'Mia Secret Game', slug: 'mia-secret-game', description: 'A game a child made.', category: 'learning' });
 const v = games.addVersion(kg.id, '<p>hi</p>', { createdBy: kid.id });

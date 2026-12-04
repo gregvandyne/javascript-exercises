@@ -22,7 +22,7 @@
 //  - games.pending_visibility records what a waiting review is for; approval applies exactly that audience.
 //  - UPDATING a game that is already live: the old published version keeps playing for everyone
 //    while the new one is reviewed; when approved it replaces it. Builders can update forever.
-import { q, now, tx, audit } from '../db.js';
+import { now, audit, qa, txa } from '../db.js';
 import { getGame, getVersion, VISIBILITIES, liveClasses } from './games.js';
 import { config } from '../config.js';
 import { scanVersion } from './scanner.js';
@@ -38,10 +38,10 @@ import * as playthrough from './playthrough.js';
 
 const CLASS_ERRORS = { pickClass: 'studio.api.pickClass', classGone: 'studio.api.classGone', classRemoved: 'studio.api.classRemoved' };
 
-export function ensureScanned(version) {
+export async function ensureScanned(version) {
   if (version.safety_status !== 'unchecked') return version;
   const report = scanVersion(version.html);
-  q.run('UPDATE game_versions SET safety_status=?, safety_report=? WHERE id=?', report.status, JSON.stringify(report), version.id);
+  await qa.run('UPDATE game_versions SET safety_status=?, safety_report=? WHERE id=?', report.status, JSON.stringify(report), version.id);
   return getVersion(version.id);
 }
 
@@ -111,7 +111,7 @@ export async function publish(user, gameId, visibility, { versionId = null, t = 
   }
   let version = getVersion(versionId || game.current_version_id);
   if (!version || version.game_id !== game.id) return { ok: false, state: 'blocked', message: t('publish.buildFirst') };
-  version = ensureScanned(version);
+  version = await ensureScanned(version);
   if (version.safety_status === 'fail') {
     return { ok: false, state: 'blocked', message: t('publish.failedScan'), report: JSON.parse(version.safety_report || '{}') };
   }
@@ -139,9 +139,9 @@ export async function publish(user, gameId, visibility, { versionId = null, t = 
   const instant = visibility === 'private' || visibility === 'friends' || (group && (version.safety_status === 'pass' || covered));
   const classesLine = visibility === 'class' ? { classes: pick || undefined } : {};
   if ((visibility !== 'public' || asGroup) && instant) {
-    tx(() => {
+    await txa(async () => {
       if (pick) setGameClasses(game.id, pick, user.id);
-      q.run("UPDATE games SET visibility=?, status='published', published_version_id=?, pending_version_id=NULL, pending_visibility='', pending_classes='', review_note='', review_reason='', published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?", visibility, version.id, now(), now(), game.id);
+      await qa.run("UPDATE games SET visibility=?, status='published', published_version_id=?, pending_version_id=NULL, pending_visibility='', pending_classes='', review_note='', review_reason='', published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?", visibility, version.id, now(), now(), game.id);
     });
     audit(user.id, wasLive ? 'game.update' : 'game.publish', game.id, { visibility, version: version.number, ...classesLine });
     queueShot(version.id);
@@ -155,23 +155,23 @@ export async function publish(user, gameId, visibility, { versionId = null, t = 
     const verdict = await reviewVersion(game, version);
     // Public waits for the team even when the model says "allowed" (kept on the version as a hint for the admin).
     if (verdict.verdict === 'allowed' && (visibility !== 'public' || asGroup)) {
-      q.run("UPDATE game_versions SET review_status='approved', review_report=? WHERE id=?", JSON.stringify(verdict), version.id);
+      await qa.run("UPDATE game_versions SET review_status='approved', review_report=? WHERE id=?", JSON.stringify(verdict), version.id);
       approved = true;
     } else if (verdict.verdict === 'needs_changes' || verdict.verdict === 'blocked') {
-      q.run("UPDATE game_versions SET review_status='rejected', review_report=? WHERE id=?", JSON.stringify(verdict), version.id);
-      q.run("UPDATE games SET review_note=?, review_reason='', updated_at=? WHERE id=?", (verdict.reasons || []).join(' ').slice(0, 500), now(), game.id);
+      await qa.run("UPDATE game_versions SET review_status='rejected', review_report=? WHERE id=?", JSON.stringify(verdict), version.id);
+      await qa.run("UPDATE games SET review_note=?, review_reason='', updated_at=? WHERE id=?", (verdict.reasons || []).join(' ').slice(0, 500), now(), game.id);
       audit(user.id, 'game.review_rejected', game.id, verdict);
       return { ok: false, state: 'rejected', message: t('publish.rejected'), reasons: verdict.reasons || [], game: getGame(game.id) };
     } else if (!scope) {
       // Waiting for a person. A narrower approval this version already has is kept (it still covers that audience).
-      q.run("UPDATE game_versions SET review_status='queued', review_report=? WHERE id=?", JSON.stringify(verdict), version.id);
+      await qa.run("UPDATE game_versions SET review_status='queued', review_report=? WHERE id=?", JSON.stringify(verdict), version.id);
     }
     version = getVersion(version.id);
   }
   if (approved) {
-    tx(() => {
+    await txa(async () => {
       if (pick) setGameClasses(game.id, pick, user.id);
-      q.run("UPDATE games SET visibility=?, status='published', published_version_id=?, pending_version_id=NULL, pending_visibility='', pending_classes='', review_note='', review_reason='', published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?", visibility, version.id, now(), now(), game.id);
+      await qa.run("UPDATE games SET visibility=?, status='published', published_version_id=?, pending_version_id=NULL, pending_visibility='', pending_classes='', review_note='', review_reason='', published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?", visibility, version.id, now(), now(), game.id);
     });
     audit(user.id, wasLive ? 'game.update' : 'game.publish', game.id, { visibility, version: version.number, reviewed: 'model', ...classesLine });
     queueShot(version.id);
@@ -185,13 +185,13 @@ export async function publish(user, gameId, visibility, { versionId = null, t = 
   // A public request for a game that isn't live yet: friends can play it at once while it waits (sharing with friends is
   // instant at any time; this saves the builder a second step and keeps the public request).
   const friendsNow = !wasLive && visibility === 'public' && sharingOptions(owner, game).includes('friends');
-  tx(() => {
+  await txa(async () => {
     if (pick && !liveForClasses) setGameClasses(game.id, pick, user.id);
-    q.run('UPDATE games SET pending_classes=? WHERE id=?', pick && liveForClasses ? JSON.stringify(pick) : '', game.id);
-    if (wasLive) q.run("UPDATE games SET pending_version_id=?, pending_visibility=?, review_note='', review_reason='', updated_at=? WHERE id=?", version.id, visibility, now(), game.id);
-    else if (friendsNow) q.run("UPDATE games SET status='published', visibility='friends', published_version_id=?, pending_version_id=?, pending_visibility=?, review_note='', review_reason='', published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?", version.id, version.id, visibility, now(), now(), game.id);
-    else q.run("UPDATE games SET status='in_review', pending_version_id=?, pending_visibility=?, review_note='', review_reason='', updated_at=? WHERE id=?", version.id, visibility, now(), game.id);
-    if (!scope) q.run("UPDATE game_versions SET review_status='queued' WHERE id=?", version.id);
+    await qa.run('UPDATE games SET pending_classes=? WHERE id=?', pick && liveForClasses ? JSON.stringify(pick) : '', game.id);
+    if (wasLive) await qa.run("UPDATE games SET pending_version_id=?, pending_visibility=?, review_note='', review_reason='', updated_at=? WHERE id=?", version.id, visibility, now(), game.id);
+    else if (friendsNow) await qa.run("UPDATE games SET status='published', visibility='friends', published_version_id=?, pending_version_id=?, pending_visibility=?, review_note='', review_reason='', published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?", version.id, version.id, visibility, now(), now(), game.id);
+    else await qa.run("UPDATE games SET status='in_review', pending_version_id=?, pending_visibility=?, review_note='', review_reason='', updated_at=? WHERE id=?", version.id, visibility, now(), game.id);
+    if (!scope) await qa.run("UPDATE game_versions SET review_status='queued' WHERE id=?", version.id);
   });
   if (friendsNow) queueShot(version.id);
   audit(user.id, 'game.submit_review', game.id, { version: version.number, update: wasLive, visibility, ...(friendsNow ? { friendsNow: true } : {}), ...classesLine });
@@ -235,7 +235,7 @@ function approvedAudience(game) {
 }
 /** Admin approves the pending version: it goes live for the audience the builder asked for (pending_visibility). The
  *  builder gets a notice in their Oomba team inbox. */
-export function approve(admin, gameId, note = '') {
+export async function approve(admin, gameId, note = '') {
   const game = getGame(gameId); if (!game || !game.pending_version_id) return null;
   const vis = approvedAudience(game);
   // A waiting class list (pending_classes) is applied now, minus classes the owner left or a teacher took it off since.
@@ -243,10 +243,10 @@ export function approve(admin, gameId, note = '') {
   const okIds = waiting ? (() => { const mine = new Set(shareableClasses(game.owner_id).map(c => c.id)); const off = new Set(removedClassIds(game.id)); return waiting.filter(id => mine.has(id) && !off.has(id)); })() : null;
   // Record what this approval was for (see approvalScope): it never stretches to a wider audience later.
   const scope = WIDTH[vis] ? { for: vis, ...(vis === 'class' ? { classes: okIds || gameClassIds(game.id) } : {}) } : {};
-  tx(() => {
+  await txa(async () => {
     if (okIds && okIds.length) setGameClasses(game.id, okIds, admin.id);
-    q.run("UPDATE game_versions SET review_status='approved', review_report=? WHERE id=?", JSON.stringify({ verdict: 'allowed', by: 'admin', note, ...scope }), game.pending_version_id);
-    q.run("UPDATE games SET visibility=?, status='published', published_version_id=pending_version_id, pending_version_id=NULL, pending_visibility='', pending_classes='', review_note=?, review_reason='', published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?", vis, String(note).slice(0, 500), now(), now(), game.id);
+    await qa.run("UPDATE game_versions SET review_status='approved', review_report=? WHERE id=?", JSON.stringify({ verdict: 'allowed', by: 'admin', note, ...scope }), game.pending_version_id);
+    await qa.run("UPDATE games SET visibility=?, status='published', published_version_id=pending_version_id, pending_version_id=NULL, pending_visibility='', pending_classes='', review_note=?, review_reason='', published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?", vis, String(note).slice(0, 500), now(), now(), game.id);
   });
   audit(admin.id, 'admin.approve', game.id, { note, visibility: vis });
   queueShot(game.pending_version_id);
@@ -255,14 +255,14 @@ export function approve(admin, gameId, note = '') {
 }
 /** Admin sends it back: the builder sees the reason (a preset, chat.js REVIEW_REASONS, in their language) and the note,
  *  in the Studio and as a notice in their Oomba team inbox. A live game keeps its old version. */
-export function reject(admin, gameId, note = '', reason = '') {
+export async function reject(admin, gameId, note = '', reason = '') {
   const game = getGame(gameId); if (!game) return null;
   const why = REVIEW_REASONS.includes(reason) ? reason : '';
   const text = String(note || '').slice(0, 500);
-  tx(() => {
-    if (game.pending_version_id) q.run("UPDATE game_versions SET review_status='rejected', review_report=? WHERE id=?", JSON.stringify({ verdict: 'needs_changes', by: 'admin', reasons: [text || tEn(`review.reasons.${why || 'other'}`)], reason: why || undefined }), game.pending_version_id);
+  await txa(async () => {
+    if (game.pending_version_id) await qa.run("UPDATE game_versions SET review_status='rejected', review_report=? WHERE id=?", JSON.stringify({ verdict: 'needs_changes', by: 'admin', reasons: [text || tEn(`review.reasons.${why || 'other'}`)], reason: why || undefined }), game.pending_version_id);
     const live = game.status === 'published' && game.published_version_id;
-    q.run(`UPDATE games SET pending_version_id=NULL, pending_visibility='', pending_classes='', review_note=?, review_reason=?, status=?, updated_at=? WHERE id=?`, text || (why ? '' : 'Needs changes.'), why, live ? 'published' : 'rejected', now(), game.id);
+    await qa.run(`UPDATE games SET pending_version_id=NULL, pending_visibility='', pending_classes='', review_note=?, review_reason=?, status=?, updated_at=? WHERE id=?`, text || (why ? '' : 'Needs changes.'), why, live ? 'published' : 'rejected', now(), game.id);
   });
   audit(admin.id, 'admin.reject', game.id, { note: text, reason: why || undefined });
   if (game.pending_version_id) team.notify(game.owner_id, { k: 'sentBack', game: game.id, title: game.title, slug: game.slug, reason: why, note: text });

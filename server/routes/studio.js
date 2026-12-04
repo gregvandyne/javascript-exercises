@@ -296,7 +296,7 @@ export function buildShelfCtx(req, base = '/build') {
     top: base === '/build' ? html`<p class="build-hero build-hero-compact"><b>${t('build.hero.heading')}</b> <span>${t('build.hero.text')}</span></p>` : '' };
 }
 
-router.get('/build', requireBuilder, (req, res) => {
+router.get('/build', requireBuilder, async (req, res) => {
   const t = req.t;
   // School staff have no Build page: Teaching tools holds it (routes/tools-home.js; docs/decisions.md "Teaching tools
   // holds Build and My library"). Its address, bookmarks and links already sent keep working: /build opens Make, and
@@ -313,9 +313,9 @@ router.get('/build', requireBuilder, (req, res) => {
   }
   const opts = { title: t('nav.build'), active: 'build', head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}">`), scripts: ['/js/build.js'] };
   const ctx = buildShelfCtx(req);
-  if (shelfRedirect(req, res, ctx) || shelfReply(req, res, ctx)) return;
+  if (shelfRedirect(req, res, ctx) || (await shelfReply(req, res, ctx))) return;
   // School staff build lessons (build.titleForTeachers, docs/decisions.md "Teachers say lessons"); kids build games.
-  const body = html`<div class="pagehead"><h1>${ico('🛠️', { size: 36 })} ${t('build.title')}</h1></div>${shelf(req, ctx)}`;
+  const body = html`<div class="pagehead"><h1>${ico('🛠️', { size: 36 })} ${t('build.title')}</h1></div>${await shelf(req, ctx)}`;
   page(req, res, { ...opts, body, scripts: ['/js/build.js', '/js/shelf.js'] });
 });
 

@@ -32,7 +32,7 @@ const P = await import('../../server/services/number-quest-placement.js');
 const { nqFacts } = await import('../../server/routes/number-quest.js');
 const { proCoverageSection, placementSection } = await import('../../server/views/number-quest-teacher.js');
 const { TEMPLATES } = await import('../../seed-lessons/number-quest/placement/generator.js');
-seed({ quiet: true });
+await seed({ quiet: true });
 
 const read = f => JSON.parse(fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'));
 const UNITS = read('seed-lessons/number-quest/units.json');

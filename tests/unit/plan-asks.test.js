@@ -115,7 +115,7 @@ test('asks close by themselves when the plan comes on (checked when read); admin
   // A dismissed teacher may ask again later.
   assert.equal((await post(x.t1, `/api/schools/${x.s.id}/ask-plan`)).status, 200);
   grantPlan(x.s);
-  assert.equal(PA.openAsks(x.s.id).length, 0);
+  assert.equal((await PA.openAsks(x.s.id)).length, 0);
   r = q.get('SELECT * FROM school_plan_asks WHERE id=?', a2.id);
   assert.equal(r.close_reason, 'plan');
   assert.equal(q.get('SELECT COUNT(*) n FROM school_plan_asks WHERE school_id=? AND closed_at IS NULL', x.s.id).n, 0);
@@ -128,10 +128,10 @@ test('retention: closed asks go 90 days after they closed; open ones stay', asyn
   const t = Date.now();
   q.run("UPDATE school_plan_asks SET closed_at=?, close_reason='dismissed' WHERE id=?", t - 91 * DAY, a1.id);
   q.run('UPDATE school_plan_asks SET created_at=? WHERE id=?', t - 400 * DAY, a2.id);
-  assert.equal(PA.retention(t), 1);
+  assert.equal(await PA.retention(t), 1);
   assert.deepEqual(rows(x.s).map(r => r.id), [a2.id]);
   q.run("UPDATE school_plan_asks SET closed_at=?, close_reason='plan' WHERE id=?", t - 89 * DAY, a2.id);
-  assert.equal(PA.retention(t), 0, 'not yet 90 days');
+  assert.equal(await PA.retention(t), 0, 'not yet 90 days');
   assert.equal(PA.KEEP_CLOSED, 90 * DAY);
 });
 

@@ -8,7 +8,7 @@ const H = await import('./_companion-actions-harness.js');
 const CO = await import('../../server/services/companion.js');
 const AC = await import('../../server/services/companion-actions/index.js');
 const S = await import('../../server/services/schools.js');
-H.boot();
+await H.boot();
 
 test('one doAction tool lists every registered action; its schema names them; howTo points to it', async () => {
   const tool = CO.TOOLS.find(t => t.name === 'doAction');

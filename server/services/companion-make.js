@@ -315,10 +315,10 @@ export const studentCount = c => S.roster(c.id).filter(r => r.role === 'student'
  * Grammar Lab also in all (grammarLabAll: how many students mastered a topic, and how many topics in all, assigned or not).
  * -> { students, assignments, needsLook, grammarLab?, grammarLabAll?, courses?, who }
  */
-export function classReport(u, c, { lang = 'en', names = studentNames(u) } = {}) {
+export async function classReport(u, c, { lang = 'en', names = studentNames(u) } = {}) {
   const n = studentCount(c);
   if (!n) return { students: 0, who: {} };
-  const gb = P.classProgress(c.id);
+  const gb = await P.classProgress(c.id);
   const assignments = gb.lessons.slice(0, 30).map((l, i) => {
     const cells = gb.students.map(p => p.cells[i]).filter(x => x && !x.na);
     const graded = cells.filter(x => !x.locked);

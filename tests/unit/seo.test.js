@@ -15,7 +15,7 @@ const { HUBS } = await import('../../server/learn.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const seo = await import('../../server/seo.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 // A child, their published and reviewed public game, their private game, and a class-only game.
 const kid = auth.createUser({ username: 'KidBuilder7', password: 'a-long-password-1', displayName: 'Zoe Kidname' });
 function kidGame(slug, visibility) {

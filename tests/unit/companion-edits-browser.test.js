@@ -37,7 +37,7 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.COMPANION_EDIT_SHOTS || '';
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const boss = createUser({ username: 'CedBoss', password: 'secret123', role: 'admin' });
 const oak = S.createSchool(boss, { name: 'Edits Oak' }).school;
 const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' }).user.id);

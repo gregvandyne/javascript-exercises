@@ -114,7 +114,7 @@ const nameOf = r => r.roster_name || r.display_name;
 /** One class's week at instant t (zone: the teacher's): counts, and with names (the site page only) who hasn't started
  *  and the lessons due. The email uses the counts alone. */
 export async function classSummary(c, t = now(), zone = FALLBACK_TZ, { names = false } = {}) {
-  const gb = P.classProgress(c.id, t);
+  const gb = await P.classProgress(c.id, t);
   const today = wall(zone, t).day;
   const due = gb.lessons.map((cl, i) => ({ cl, i })).filter(({ cl }) => cl.due_at && cl.due_at >= today && cl.due_at < today + WEEK);
   let done = 0, total = 0;

@@ -111,7 +111,7 @@ function libraryPreview(req) {
   </section>`;
 }
 
-router.get('/tools', requireUser, (req, res) => {
+router.get('/tools', requireUser, async (req, res) => {
   const t = req.t, u = req.user;
   if (!toolsHomeFor(u)) {
     // A teacher account with no school yet: the sign-up's school step, as the tools themselves (routes/figures.js).
@@ -135,6 +135,6 @@ router.get('/tools', requireUser, (req, res) => {
   }
   // My library and Find Oomba lessons: Build's shelf, at this address (its links and forms stay on /tools).
   const ctx = { ...buildShelfCtx(req, '/tools'), tabs: true };
-  if (shelfRedirect(req, res, ctx) || shelfReply(req, res, ctx)) return;
-  page(req, res, { ...opts, body: html`${head}${shelf(req, ctx)}`, scripts: ['/js/build.js', '/js/shelf.js'] });
+  if (shelfRedirect(req, res, ctx) || (await shelfReply(req, res, ctx))) return;
+  page(req, res, { ...opts, body: html`${head}${await shelf(req, ctx)}`, scripts: ['/js/build.js', '/js/shelf.js'] });
 });
