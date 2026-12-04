@@ -103,6 +103,10 @@ export function classRoom(ctx) {
     const f = document.activeElement && S.dock.contains(document.activeElement) ? document.activeElement.dataset.rd || document.activeElement.dataset.hr : null;
     // the whole dock when it fits; else Sign-in code and Projector move into the chip's menu (a phone: Start class too)
     const over = () => { const sc = S.dock.querySelector('.hr-dockscroll'); return !!sc && sc.scrollWidth > sc.clientWidth + 2; };
+    // (measured without the icons-only look: left on from the last fit it hides Bring everyone to me's name, so the
+    // labeled dock measured as fitting and then ran under More once the class came off; each fit undid the last, and
+    // at 1024 with the drawer open the dock ended either way)
+    S.dock.classList.remove('hr-rdicons');
     S.compact = ctx.phone() ? 2 : 0;
     const h = dockHtml(S.compact);
     if (S.dock.innerHTML !== h) S.dock.innerHTML = h;

@@ -102,6 +102,12 @@ test('the room\'s palette is never under the room dock or the chat bubble: 1280 
     const under = await page.evaluate(() => { const m = document.querySelector('#hr-roomdock [data-rd="more"]'), sc = document.querySelector('#hr-roomdock .hr-dockscroll'); if (!m || !sc) return null; const M = m.getBoundingClientRect(), S = sc.getBoundingClientRect(); return { scRight: Math.round(S.right), moreLeft: Math.round(M.left), cls: [...document.querySelectorAll('#hr-roomdock > *')].map(e => `${e.className}:${Math.round(e.getBoundingClientRect().left)}-${Math.round(e.getBoundingClientRect().right)}`).join(' | ') }; });
     // (with the drawer open at 1024 the dock's middle fits without scrolling: Bring everyone to me was half under More)
     if (tag === '1024-drawer') assert.equal(await page.evaluate(() => { const sc = document.querySelector('#hr-roomdock .hr-dockscroll'); return sc.scrollWidth <= sc.clientWidth + 2 || JSON.stringify([sc.scrollWidth, sc.clientWidth, [...sc.children].map(e => (e.dataset.rd || e.dataset.hr || e.className) + ':' + Math.round(e.getBoundingClientRect().width)), document.getElementById('hr-roomdock').getBoundingClientRect().width]); }), true, `${tag}: the dock's middle fits`);
+    // (and it stays fitted when fitted again: the icons-only look left on while measuring made the labeled dock seem to
+    // fit, so each fit undid the last, and the full run on a busy machine caught it with Bring everyone to me under More)
+    if (tag === '1024-drawer') for (const n of [1, 2]) {
+      await page.evaluate(() => window.dispatchEvent(new Event('resize'))); await page.waitForTimeout(100);
+      assert.equal(await page.evaluate(() => { const sc = document.querySelector('#hr-roomdock .hr-dockscroll'); return sc.scrollWidth <= sc.clientWidth + 2; }), true, `${tag}: the dock's middle still fits after fit ${n}`);
+    }
     if (under) assert.ok(under.scRight <= under.moreLeft + 1, `${tag}: the dock's scrolling part ends before More (${JSON.stringify(under)})`);
     // (the dock narrows with nothing the observers or transitionend see: on staging at 1024 the drawer left it
     // unfitted. The once-a-second check fits it again)

@@ -46,6 +46,9 @@ const art = S.createClass(boss, oak.id, { name: 'Art and Stories', teacherId: te
 const mia = createUser({ username: 'MiaPvb', password: 'kidpass123', displayName: 'Mia' });
 S.addMember(boss, oak.id, mia.id, 'student', { rosterName: 'Mia Lane' });
 for (const c of [cls, art]) S.addToClass(boss, c.id, mia.id);
+// (she joined Art and Stories later, so Room 4B is her first class: the /family link, with no ?class=, opens it. Joined
+// in the same millisecond, the tie went to the name and Art and Stories, with no handouts, came first one run in three)
+q.run('UPDATE class_members SET joined_at=joined_at+1000 WHERE class_id=? AND user_id=?', art.id, mia.id);
 for (const n of ['Ben Hill', 'Cleo Park']) { const u = S.createSchoolAccount(boss, oak.id, { rosterName: n }).user; S.addToClass(boss, cls.id, u.id); }
 const mom = createUser({ username: 'PvbMom', password: 'grownpass12345', accountType: 'grownup' });
 { const c = F.createCode(getUser(mia.id)); F.redeem(mom, c.code); F.answer(getUser(mia.id), 'yes'); }
