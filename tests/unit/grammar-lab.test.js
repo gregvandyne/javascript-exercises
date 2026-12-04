@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -24,17 +24,17 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
+const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: await cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
 const post = async (p, u, body) => {
-  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
+  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: await cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, json, text };
 };
 let n = 0;
-const newKid = (name = 'kid') => auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const admin = (() => { const u = newKid('boss'); q.run("UPDATE users SET role='admin' WHERE id=?", u.id); return auth.getUserByName ? auth.getUserByName(u.username) : { ...u, role: 'admin' }; })();
+const newKid = async (name = 'kid') => await auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const admin = await (async () => { const u = await newKid('boss'); await qa.run("UPDATE users SET role='admin' WHERE id=?", u.id); return auth.getUserByName ? await auth.getUserByName(u.username) : { ...u, role: 'admin' }; })();
 const TOPIC = 'identifying-adjectives', UNIT = 'adjectives-and-adverbs';
 const PAGES = ['/courses/grammar-lab', `/courses/grammar-lab/k-2/${UNIT}`, `/courses/grammar-lab/k-2/${UNIT}/${TOPIC}`, `/courses/grammar-lab/k-2/${UNIT}/${TOPIC}/card`, `/courses/grammar-lab/k-2/${UNIT}/${TOPIC}/review`];
 const API = `/api/courses/grammar-lab/topic/${TOPIC}`;
@@ -48,7 +48,7 @@ const tooMany = qn => { const a = rightFor(qn); return [...a, qn.words.findIndex
 // ------------------------------------------------------------------------------------------------- the flag
 test('flag off: every Grammar Lab page, API and read-aloud is a 404 for everyone, the admin included', async () => {
   flag(false, ['*']);
-  const kid = newKid();
+  const kid = await newKid();
   for (const u of [null, kid, admin]) {
     for (const p of PAGES) assert.equal((await get(p, u)).status, 404, `${p} for ${u ? u.username : 'nobody'}`);
     const r = await post(`${API}/start`, u, { unit: UNIT });
@@ -61,7 +61,7 @@ test('flag off: every Grammar Lab page, API and read-aloud is a 404 for everyone
 });
 
 test('flag on: the admin and the listed accounts get in, through the COURSES gate too; others and guests get the 404', async () => {
-  const listed = newKid('listed'), other = newKid('other');
+  const listed = await newKid('listed'), other = await newKid('other');
   flag(true, [listed.username]);
   for (const courses of [true, false]) {
     config.courses = courses;
@@ -287,7 +287,7 @@ test('mastery: a missed item comes back later as a retry (two questions between)
 // ------------------------------------------------------------------------------------------------- server grading
 test('grading on the server: the page gets words and the ask, never an answer; right, wrong and near misses; completion only by mastering', async () => {
   flag(true, ['*']);
-  const kid = newKid();
+  const kid = await newKid();
   const page = await get(`/courses/grammar-lab/k-2/${UNIT}/${TOPIC}`, kid);
   assert.equal(page.status, 200);
   assert.doesNotMatch(page.text, /"answer"/, 'no answer in the page');
@@ -300,7 +300,7 @@ test('grading on the server: the page gets words and the ask, never an answer; r
   assert.equal(r.json.question.kind, 'tap');
   assert.equal(r.json.question.ask, 'Tap the adjective.');
   assert.deepEqual([r.json.summary.counter, r.json.summary.total], [1, 12]);
-  assert.equal(GL.masteredSet(kid).size, 0);
+  assert.equal((await GL.masteredSet(kid)).size, 0);
   let qn = r.json.question;
   // Bad tries change nothing.
   for (const marked of [[], [99], ['1'], [0, 0], 'x']) assert.equal((await post(`${API}/answer`, kid, { unit: UNIT, id: qn.id, marked })).status, 400, JSON.stringify(marked));
@@ -326,8 +326,8 @@ test('grading on the server: the page gets words and the ask, never an answer; r
   // the 13 were right on the first try; the topic also counts in Kinds of Words.
   assert.deepEqual(last.closing, { answered: 13, firstTry: 12, of: 13, base: 12, added: 1, misses: 1, extra: 0, also: ['Kinds of Words'],
     next: { title: 'Identifying Adverbs', href: '/courses/grammar-lab/k-2/adjectives-and-adverbs/identifying-adverbs' }, win: 'mastered' });
-  assert.ok(GL.masteredSet(kid).has(TOPIC));
-  assert.ok(q.get("SELECT completed_at FROM course_progress WHERE user_id=? AND course='grammar-lab' AND step=?", kid.id, TOPIC).completed_at);
+  assert.ok((await GL.masteredSet(kid)).has(TOPIC));
+  assert.ok((await qa.get("SELECT completed_at FROM course_progress WHERE user_id=? AND course='grammar-lab' AND step=?", kid.id, TOPIC)).completed_at);
   // The unit shows the green check; the menu's three choices are open; look back lists the questions.
   const unit = await get(`/courses/grammar-lab/k-2/${UNIT}`, kid);
   assert.match(unit.text, /class="gl-tile gl-mastered" id="gl-topic-identifying-adjectives"/);
@@ -337,12 +337,12 @@ test('grading on the server: the page gets words and the ask, never an answer; r
   assert.equal((back.text.match(/<li class="gl-(ok|fixed)">/g) || []).length, 13);
   // Practicing again starts a fresh run; mastery stays.
   r = await post(`${API}/start`, kid, { unit: UNIT, again: true });
-  assert.equal(r.json.summary.counter, 1); assert.ok(GL.masteredSet(kid).has(TOPIC));
+  assert.equal(r.json.summary.counter, 1); assert.ok((await GL.masteredSet(kid)).has(TOPIC));
 });
 
 test('before mastery, only the teaching card is usable in the topic menu', async () => {
   flag(true, ['*']);
-  const kid = newKid();
+  const kid = await newKid();
   const unit = await get(`/courses/grammar-lab/k-2/${UNIT}`, kid);
   assert.match(unit.text, /<a class="gl-mi" role="menuitem" href="\/courses\/grammar-lab\/k-2\/adjectives-and-adverbs\/identifying-adjectives\/card">Teaching card<\/a>/);
   assert.match(unit.text, /aria-disabled="true">Practice again/);
@@ -354,33 +354,33 @@ test('before mastery, only the teaching card is usable in the topic menu', async
 test('a guest plays to mastery: nothing is stored as progress, a sign-in prompt, and the win is honored at sign-in', async () => {
   flag(true, ['*']);
   // A guest (one tap on Play; a browser opening the topic with no session becomes one too: the browser test covers it).
-  const guest = auth.createGuest(), guestId = guest.id, cookie = cookieFor(guest.id);
+  const guest = await auth.createGuest(), guestId = guest.id, cookie = await cookieFor(guest.id);
   assert.equal((await fetch(`${base}/courses/grammar-lab/k-2/${UNIT}/${TOPIC}`, { headers: { ...H, cookie } })).status, 200);
   const gp = async (p, body) => (await fetch(base + p, { method: 'POST', headers: { ...H, cookie, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
   let r = await gp(`${API}/start`, { unit: UNIT });
   let qn = r.question, last = null;
   for (let i = 0; i < 20 && !(last && last.mastered); i++) { last = await gp(`${API}/answer`, { unit: UNIT, id: qn.id, marked: rightFor(qn) }); qn = last.question; }
   assert.equal(last.mastered, true); assert.equal(last.closing.win, 'pending'); assert.equal(last.closing.answered, 12);
-  assert.equal(q.get("SELECT COUNT(*) n FROM course_progress WHERE user_id=? AND course='grammar-lab'", guestId).n, 0, 'no progress for a guest');
-  assert.ok(q.get("SELECT 1 FROM course_pending_wins WHERE user_id=? AND course='grammar-lab' AND step=? AND kind='win'", guestId, TOPIC));
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM course_progress WHERE user_id=? AND course='grammar-lab'", guestId)).n, 0, 'no progress for a guest');
+  assert.ok(await qa.get("SELECT 1 FROM course_pending_wins WHERE user_id=? AND course='grammar-lab' AND step=? AND kind='win'", guestId, TOPIC));
   const unit = await (await fetch(`${base}/courses/grammar-lab/k-2/${UNIT}`, { headers: { ...H, cookie } })).text();
   assert.match(unit, /class="gl-guest"/); assert.match(unit, /href="\/signup\?next=/); assert.match(unit, /gl-tile gl-pending/);
   assert.doesNotMatch(unit, /gl-tile gl-mastered/);
   // Signing in to an existing account hands the win over (routes/auth.js transferPendingWins), and the next Grammar Lab
   // page honors it (services/courses.js applyPendingWins, through Grammar Lab's handler).
-  const kid = newKid('signin');
-  C.transferPendingWins(guestId, kid.id);
-  assert.equal(GL.masteredSet(kid).size, 0);
+  const kid = await newKid('signin');
+  await C.transferPendingWins(guestId, kid.id);
+  assert.equal((await GL.masteredSet(kid)).size, 0);
   const after = await get(`/courses/grammar-lab/k-2/${UNIT}`, kid);
   assert.match(after.text, /gl-tile gl-mastered/);
-  assert.ok(GL.masteredSet(kid).has(TOPIC));
-  assert.equal(q.get("SELECT COUNT(*) n FROM course_pending_wins WHERE user_id=?", kid.id).n, 0);
+  assert.ok((await GL.masteredSet(kid)).has(TOPIC));
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM course_pending_wins WHERE user_id=?", kid.id)).n, 0);
   // A guest who signs up keeps the same row: their win is honored the same way.
-  const g2 = auth.createGuest();
-  C.stashPendingFact(g2, { slug: 'grammar-lab' }, { key: TOPIC }, 'win');
-  q.run('UPDATE users SET is_guest=0 WHERE id=?', g2.id);
-  assert.deepEqual(C.applyPendingWins({ ...g2, is_guest: 0 }), [{ course: 'grammar-lab', step: TOPIC, via: 'win' }]);
-  assert.ok(GL.masteredSet({ ...g2, is_guest: 0 }).has(TOPIC));
+  const g2 = await auth.createGuest();
+  await C.stashPendingFact(g2, { slug: 'grammar-lab' }, { key: TOPIC }, 'win');
+  await qa.run('UPDATE users SET is_guest=0 WHERE id=?', g2.id);
+  assert.deepEqual(await C.applyPendingWins({ ...g2, is_guest: 0 }), [{ course: 'grammar-lab', step: TOPIC, via: 'win' }]);
+  assert.ok((await GL.masteredSet({ ...g2, is_guest: 0 })).has(TOPIC));
 });
 
 test('read-aloud: the K-2 card through the shared speak path, by topic id only; the grade store runs to 12', async () => {
@@ -392,14 +392,14 @@ test('read-aloud: the K-2 card through the shared speak path, by topic id only; 
   assert.equal((await post('/api/tts', admin, { ctx: 'grammar', topic: TOPIC, check: true })).status, 404);
   // With the English voice switched on at /admin/voices (the test-only provider): the card would be read.
   config.ttsEnabled = true; config.ttsProvider = 'mock'; config.ttsApiKey = ''; config.ttsLocales = [...TTS_ALL_LOCALES];
-  V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: l === 'en' }])) });
+  await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: l === 'en' }])) });
   try {
     assert.equal((await post('/api/tts', admin, { ctx: 'grammar', topic: TOPIC, check: true })).status, 200);
     assert.equal((await post('/api/tts', admin, { ctx: 'grammar', topic: 'nope', check: true })).status, 404);
     flag(false, ['*']);
     assert.equal((await post('/api/tts', admin, { ctx: 'grammar', topic: TOPIC, check: true })).status, 404, 'the kill switch silences it');
     flag(true, ['*']);
-    V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: false }])) });
+    await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: false }])) });
     assert.equal((await post('/api/tts', admin, { ctx: 'grammar', topic: TOPIC, check: true })).status, 404, 'silent with the English switch off');
   } finally { config.ttsEnabled = false; config.ttsProvider = 'openai'; }
   assert.equal(GL.deriveGrade(11, Date.UTC(2025, 5, 1), Date.UTC(2026, 9, 1)), 12);

@@ -1888,11 +1888,11 @@ export const q = {
   run: (sql, ...p) => w(prep(sql)).run(...p),
 };
 export const tx = fn => { adb.syncWrite(null); return db.transaction(fn)(); };
-export function audit(actorId, action, target = '', details = '') {
-  q.run('INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES (?,?,?,?,?,?)', uid(), actorId || null, action, target, typeof details === 'string' ? details : JSON.stringify(details), now());
+export async function audit(actorId, action, target = '', details = '') {
+  await qa.run('INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES (?,?,?,?,?,?)', uid(), actorId || null, action, target, typeof details === 'string' ? details : JSON.stringify(details), now());
 }
-export function setting(key, value) {
-  if (value === undefined) { const r = q.get('SELECT value FROM settings WHERE key=?', key); return r ? r.value : null; }
-  q.run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', key, String(value));
+export async function setting(key, value) {
+  if (value === undefined) { const r = await qa.get('SELECT value FROM settings WHERE key=?', key); return r ? r.value : null; }
+  await qa.run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', key, String(value));
   return value;
 }

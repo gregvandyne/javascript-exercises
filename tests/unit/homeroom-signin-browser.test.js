@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -28,25 +28,25 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name, opts = {}) => (SHOTS ? page.screenshot({ path: `${SHOTS}/hr1c-${name}.png`, ...opts }) : null);
 
-const boss = createUser({ username: 'HrsbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Sign-in Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HrsbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Sign-in Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 1 · Bees', grade: '1', teacherId: teacher.id }).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 1 · Bees', grade: '1', teacherId: teacher.id })).class;
 const NAMES = [['Ada Lovell', 'Ada'], ['Ben Ortiz', 'Ben'], ['Cleo Ruiz', 'Cleo'], ['Dev Shah', 'Dev'], ['Eli Ng', 'Eli'], ['Fay Wu', 'Fay'], ['Gus Park', 'Gus'], ['Hana Ito', 'Hana'], ['Ivo Kerr', 'Ivo'], ['Jade Moss', 'Jade'], ['Kai Bell', 'Kai'], ['Lia Fox', 'Lia']];
 const PW = {};
-const kids = NAMES.map(([roster, display]) => {
-  const r = S.createSchoolAccount(boss, oak.id, { rosterName: roster }); S.addToClass(boss, cls.id, r.user.id);
-  q.run('UPDATE users SET display_name=? WHERE id=?', display, r.user.id); PW[r.user.id] = r.password; return getUser(r.user.id);
-});
+const kids = await Promise.all(NAMES.map(async ([roster, display]) => {
+  const r = await S.createSchoolAccount(boss, oak.id, { rosterName: roster }); await S.addToClass(boss, cls.id, r.user.id);
+  await qa.run('UPDATE users SET display_name=? WHERE id=?', display, r.user.id); PW[r.user.id] = r.password; return await getUser(r.user.id);
+}));
 const ada = kids[0], ben = kids[1];
 // Ada keeps the class's picture passwords (grade 1); Ben types his password.
-const adaPics = SI.setMode(teacher, cls, ada.id, 'picture').pics;
-SI.setMode(teacher, cls, ben.id, 'password');
-for (const k of kids.slice(2, 6)) SI.setMode(teacher, cls, k.id, 'picture');
-H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Good morning! Sign in and find your desk.', x: 0.04, y: 0.12, by: 't' }], texts: [], strokes: [] }, shapes: [] });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const adaPics = (await SI.setMode(teacher, cls, ada.id, 'picture')).pics;
+await SI.setMode(teacher, cls, ben.id, 'password');
+for (const k of kids.slice(2, 6)) await SI.setMode(teacher, cls, k.id, 'picture');
+await H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Good morning! Sign in and find your desk.', x: 0.04, y: 0.12, by: 't' }], texts: [], strokes: [] }, shapes: [] });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -59,7 +59,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  if (who) { const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
+  if (who) { const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -76,7 +76,7 @@ test('the teacher: Students sign in from the ⋯ menu, the Sign-in panel, the ca
   await T.page.waitForSelector('.sheet .hs-closed');
   await T.page.click('.sheet [data-hssign="open"]');
   await T.page.waitForSelector('.sheet .hs-qr svg');
-  const code = SI.signinOf(cls.id).code;
+  const code = (await SI.signinOf(cls.id)).code;
   assert.equal((await T.page.textContent('.sheet .hs-code')).replace(/\s/g, ''), code);
   await shot(T.page, 'teacher-sheet');
   await T.page.keyboard.press('Escape');
@@ -105,7 +105,7 @@ test('the teacher: Students sign in from the ⋯ menu, the Sign-in panel, the ca
   await shot(T.page, 'cards-print', { fullPage: true });
   await T.page.emulateMedia({ media: 'screen' });
   // The cards made new pictures: give Ada a known one again for the student test.
-  Object.assign(adaPics, SI.newPicture(teacher, cls, ada.id).pics);
+  Object.assign(adaPics, (await SI.newPicture(teacher, cls, ada.id)).pics);
   // The projector: the code and QR beside the teacher's area.
   const P = await open(teacher, `/class/${cls.id}/hub/projector`, { width: 1280, height: 720 });
   await P.page.waitForSelector('#hr-projsign:not([hidden]) svg');
@@ -118,8 +118,8 @@ test('the teacher: Students sign in from the ⋯ menu, the Sign-in panel, the ca
 
 test('a shared tablet: code, name, pictures, the desk, Not you? Switch, the next student\'s password, End class', { timeout: 180000 }, async t => {
   if (skip) return t.skip(skip);
-  if (!SI.signinOf(cls.id).open) SI.openSignin(teacher, cls);
-  const code = SI.signinOf(cls.id).code;
+  if (!(await SI.signinOf(cls.id)).open) await SI.openSignin(teacher, cls);
+  const code = (await SI.signinOf(cls.id)).code;
   const D = await open(null, '/hr', TABLET, true);
   await D.page.waitForSelector('#hs-codein');
   await noSideways(D.page, 'code');
@@ -177,14 +177,14 @@ test('a shared tablet: code, name, pictures, the desk, Not you? Switch, the next
   await D.page.waitForSelector('.hd-desk');
   assert.equal(await D.page.locator('.hd-deskh', { hasText: 'Ben' }).count(), 1);
   // End class: the tablet goes back to the sign-in page.
-  H.setLive(teacher, cls, 'start'); H.setLive(teacher, cls, 'end');
+  await H.setLive(teacher, cls, 'start'); await H.setLive(teacher, cls, 'end');
   await D.page.waitForURL(/\/hr\?ended=1/, { timeout: 12000 });
   await D.page.waitForSelector('.hs-ended');
   await D.page.waitForSelector('#hs-codein');
   // Phone: the code step and the names fit.
-  SI.openSignin(teacher, cls);
+  await SI.openSignin(teacher, cls);
   await D.page.setViewportSize(PHONE);
-  await D.page.goto(`${BASE}/hr#${SI.signinOf(cls.id).code}`);
+  await D.page.goto(`${BASE}/hr#${(await SI.signinOf(cls.id)).code}`);
   await D.page.waitForSelector('.hs-name'); await noSideways(D.page, 'names phone');
   await shot(D.page, 'name-grid-phone');
   await D.page.click('.hs-name:has-text("Cleo")'); await D.page.waitForSelector('.hs-pic'); await noSideways(D.page, 'pictures phone');

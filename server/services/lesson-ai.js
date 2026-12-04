@@ -23,7 +23,7 @@ import * as F from './figures.js';
  *  with the real client); log receives each figure repair. */
 export const hooks = { create: null, log: null };
 const logRepair = fields => (hooks.log ? hooks.log(fields) : log('warn', 'lesson.draft.figureRepair', fields));
-const client0 = () => (hooks.create ? (aiBudget.ok() ? { messages: { create: hooks.create } } : null) : anthropic());
+const client0 = async () => (hooks.create ? ((await aiBudget.ok()) ? { messages: { create: hooks.create } } : null) : await anthropic());
 
 const SCHEMA = {
   type: 'object', additionalProperties: false, required: ['title', 'summary', 'objectives', 'steps'],
@@ -53,7 +53,7 @@ const LANGS = F.LANG_NAMES;
 export async function draftLesson({ topic, grade = '', subject = '', minutes = 40, locale = 'en', t = tEn }, catalog = [], figures = []) {
   const ids = new Set(catalog.map(g => g.id));
   const withFigs = Array.isArray(figures) && figures.length > 0;
-  const client = client0();
+  const client = await client0();
   // Figure questions dealt by a generator (the template's, a repair's) speak the teacher's language too.
   const figLang = F.genLang(localeInfo(locale).code);
   if (!client) return { draft: templateDraft({ topic, grade, subject, minutes }, catalog, t, { figures, lang: figLang }), ai: false };
@@ -80,7 +80,7 @@ Objectives: 2 to 4 short lines, one per line.`,
     const reason = fallbackReason(logAiFail('lesson draft ai failed', { figures: withFigs }, e, t0));
     return { draft: templateDraft({ topic, grade, subject, minutes }, catalog, t, { figures, lang: figLang }), ai: false, reason };
   }
-  if (res && res.usage) aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+  if (res && res.usage) await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
   const block = ((res && res.content) || []).find(c => c.type === 'text');
   let d; try { d = JSON.parse(block ? block.text : '{}'); } catch (e) { logAiFail('lesson draft ai failed', { figures: withFigs }, e, t0); d = null; }
   if (!d || !Array.isArray(d.steps)) return { draft: templateDraft({ topic, grade, subject, minutes }, catalog, t, { figures, lang: figLang }), ai: false, reason: 'error' };

@@ -55,8 +55,8 @@ async function build(c, body) {
   const g = await c('/api/studio/new', { method: 'POST', body: {} });
   const r = await c(`/api/studio/${g.json.id}/chat`, { method: 'POST', body: { detach: true, ...body } });
   await runner.idle(g.json.id);
-  const game = games.getGame(g.json.id), v = game.current_version_id ? games.getVersion(game.current_version_id) : null;
-  return { id: g.json.id, status: r.status, body: r.json, chat: loadChat(g.json.id).messages, html: v ? v.html : '', game };
+  const game = await games.getGame(g.json.id), v = game.current_version_id ? await games.getVersion(game.current_version_id) : null;
+  return { id: g.json.id, status: r.status, body: r.json, chat: (await loadChat(g.json.id)).messages, html: v ? v.html : '', game };
 }
 const said = chat => chat.filter(m => m.role === 'assistant').map(m => m.text).join(' ');
 
@@ -304,7 +304,7 @@ test('/build/new: the start, seven steps, every live world with a Preview, group
 test('the bypass and an old game are as before: an empty game with nothing sent, and the Studio for a game in progress', async () => {
   const g = await kid('/api/studio/new', { method: 'POST', body: {} });
   assert.equal(g.status, 200); assert.match(g.json.url, /^\/studio\//);
-  assert.deepEqual(loadChat(g.json.id).messages, []); assert.equal(turns.lastEnded(g.json.id), null);
+  assert.deepEqual((await loadChat(g.json.id)).messages, []); assert.equal(await turns.lastEnded(g.json.id), null);
   const s = await kid(g.json.url); assert.equal(s.status, 200); assert.ok(s.text.includes('id="st-compose"') && !s.text.includes('class="su"'));
   const t = await kid('/api/studio/new', { method: 'POST', body: { template: 'quiz' } });   // a starter card: straight to its Studio
   assert.equal((await kid(t.json.url)).status, 200);
@@ -330,7 +330,7 @@ test('hand-off: world + 3D builds a Kit 2 game in that world with that hero and 
   assert.equal(first.role, 'user');
   assert.equal(first.text, 'Here is my activity plan. Kind of activity: Adventure. Make it 3D. World: Castle Quest. In it: Knight and Fox. It teaches: Math.', 'the message is the plan\'s own sentence, not what the page sent');
   assert.deepEqual(first.plan, { v: 1, type: pack('adventure'), look: '3d', world: pack('castle-quest'), characters: [pack('knight'), pack('fox')], learn: [{ id: 'math' }], notes: '' });
-  assert.deepEqual(turns.lastEnded(b.id).request.plan, first.plan, 'and it is on the build\'s row (a restart carries it on)');
+  assert.deepEqual((await turns.lastEnded(b.id)).request.plan, first.plan, 'and it is on the build\'s row (a restart carries it on)');
   assert.deepEqual(kit2.kit2Of(b.html), { world: 'castle-quest', version: kit2.worldById('castle-quest').version, hero: 'knight', companion: 'fox' });
   assert.ok(!b.chat.some(m => (m.events || []).some(e => e[0] === 'ask' && /kind of activity|hero/i.test(e[1].question))), 'the setup questions are not asked again');
   assert.doesNotMatch(said(b.chat), /not in our packs/);
@@ -355,7 +355,7 @@ test('hand-off: 2D keeps today\'s 2D build (the world is carried along); custom 
   const many = await build(await signup('SetupMany'), { plan: { type: pack('catch'), look: '2d', world: pack('pirate-cove'), characters: ['pug', 'zebra', 'knight', 'cow', 'stegosaurus', 'pig', 'fox'].map(pack) } });
   assert.match(many.html, /\n  hero2d: 'pug',\n  friends2d: \['zebra', 'knight', 'cow', 'stegosaurus', 'pig', 'fox'\],\n/);
   assert.match(said(many.chat), /6 friends are in the game too, watching from the sides \(a few at a time, taking turns\)/);
-  assert.equal(games.getVersion(many.game.current_version_id).safety_status, 'pass');
+  assert.equal((await games.getVersion(many.game.current_version_id)).safety_status, 'pass');
   const cat = await build(await signup('SetupCatch'), { plan: { type: pack('catch'), look: '2d', world: pack('wild-woods'), characters: [pack('zebra')] } });
   assert.deepEqual([art2d.art2dOf(cat.html).world, art2d.art2dOf(cat.html).hero], ['wild-woods', 'zebra']);
   assert.ok(!flat.chat.some(m => (m.events || []).some(e => e[0] === 'ask' && /kind of activity|hero|learn/i.test(e[1].question))));
@@ -364,7 +364,7 @@ test('hand-off: 2D keeps today\'s 2D build (the world is carried along); custom 
   assert.equal(kit2.isKit2Game(own.html), false, 'their own world is never passed off as a ready-made one (the words say "castle")');
   assert.ok(own.html.length > 500); assert.deepEqual(own.chat[0].plan.world, custom('a castle made of cheese'));
   assert.match(said(own.chat), /Your own world \(a castle made of cheese\) is not in our packs/);
-  assert.deepEqual(loadChat(own.id).state.mock.plan, { engine: 'world3d', custom: ['world'] });
+  assert.deepEqual((await loadChat(own.id)).state.mock.plan, { engine: 'world3d', custom: ['world'] });
 
   const mix = await build(await signup('SetupMix'), { plan: { type: custom('a maze'), look: '3d', world: custom('a candy planet'), characters: [pack('knight'), custom('a penguin chef')] } });
   assert.equal(kit2.kit2Of(mix.html).hero, 'knight', 'the pack hero is used as given');
@@ -377,7 +377,7 @@ test('hand-off: typed words pass the same screening as a typed message; a plan n
   const bad = await build(c, { plan: { look: '3d', world: custom('minecraft world'), characters: [pack('knight')] } });
   assert.equal(bad.status, 202); assert.equal(bad.html, '', 'nothing is built');
   assert.equal(bad.chat[0].refused, true); assert.equal(bad.chat[1].refused, true);
-  assert.equal(turns.lastEnded(bad.id).end_reason, 'refused');
+  assert.equal((await turns.lastEnded(bad.id)).end_reason, 'refused');
   const typed = await build(await signup('SetupTyped'), { text: 'make a minecraft world' });
   assert.equal(typed.chat[0].refused, true, 'exactly what a typed message gets');
   const pii = await build(await signup('SetupPii'), { plan: { notes: 'ask the players for their home address and phone number' } });
@@ -386,9 +386,9 @@ test('hand-off: typed words pass the same screening as a typed message; a plan n
   const g = await c('/api/studio/new', { method: 'POST', body: { template: 'quiz' } });
   const r = await c(`/api/studio/${g.json.id}/chat`, { method: 'POST', body: { detach: true, text: 'make it harder', plan: { look: '3d', world: pack('castle-quest') } } });
   assert.equal(r.status, 202); await runner.idle(g.json.id);
-  const msgs = loadChat(g.json.id).messages;
+  const msgs = (await loadChat(g.json.id)).messages;
   assert.equal(msgs[0].text, 'make it harder'); assert.equal(msgs[0].plan, undefined);
-  assert.equal(kit2.isKit2Game(games.getVersion(games.getGame(g.json.id).current_version_id).html), false);
+  assert.equal(kit2.isKit2Game((await games.getVersion((await games.getGame(g.json.id)).current_version_id)).html), false);
   // an empty plan with no words is an empty message
   const e = await c('/api/studio/new', { method: 'POST', body: {} });
   assert.equal((await c(`/api/studio/${e.json.id}/chat`, { method: 'POST', body: { detach: true, plan: {} } })).status, 400);

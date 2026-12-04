@@ -46,7 +46,7 @@ config.anthropicKey = 'sk-ant-test-fake';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -61,7 +61,7 @@ const { templateHtml } = await import('../../server/builder/catalog.js');
 const { studioState, canvasLineState } = await import('../../server/routes/studio.js');
 const { tFor, teacherT } = await import('../../server/i18n/index.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { CO.hooks.create = null; CB.hooks.provider = null; PT.hooks.run = null; autotest.hooks.raw = null; await J.idle(); server.close(); fake.close(); });
@@ -69,20 +69,22 @@ test.beforeEach(() => { RL._reset(); PT.hooks.run = PASS; CB.hooks.provider = nu
 
 const get = (p, cookie = '') => fetch(base + p, { redirect: 'manual', headers: cookie ? { cookie } : {} });
 const post = (p, body, cookie = '') => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body || {}) });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 let n = 0;
 const uname = p => `${p}${++n}x${Date.now() % 1000}`.slice(0, 16);
-function world({ classes = 1 } = {}) {
-  const admin = createUser({ username: uname('A5Adm'), password: 'admin-pass-12345' });
-  const s = S.createSchool({ id: admin.id }, { name: `Audit five ${++n}` }).school;
-  S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
-  const teacher = createUser({ username: uname('A5T'), password: 'teach-pass-12345' });
-  S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
-  config.manipulativesUsers = [...(config.manipulativesUsers || []), getUser(teacher.id).username.toLowerCase()];
-  const list = ['4b math', '5a math'].slice(0, classes).map(name => S.createClass({ id: teacher.id }, s.id, { name, grade: '4' }).class);
-  const kid = S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '4' }).user;
-  for (const c of list) S.addToClass({ id: admin.id }, c.id, kid.id, 'student');
-  return { s, teacher: getUser(teacher.id), kid: getUser(kid.id), A: list[0], classes: list, tc: cookieFor(teacher.id) };
+async function world({ classes = 1 } = {}) {
+  const admin = await createUser({ username: uname('A5Adm'), password: 'admin-pass-12345' });
+  const s = (await S.createSchool({ id: admin.id }, { name: `Audit five ${++n}` })).school;
+  await S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
+  const teacher = await createUser({ username: uname('A5T'), password: 'teach-pass-12345' });
+  await S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
+  config.manipulativesUsers = [...(config.manipulativesUsers || []), (await getUser(teacher.id)).username.toLowerCase()];
+  const list = await Promise.all(
+    ['4b math', '5a math'].slice(0, classes).map(async name => (await S.createClass({ id: teacher.id }, s.id, { name, grade: '4' })).class)
+  );
+  const kid = (await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Maya Brook', grade: '4' })).user;
+  for (const c of list) await S.addToClass({ id: admin.id }, c.id, kid.id, 'student');
+  return { s, teacher: await getUser(teacher.id), kid: await getUser(kid.id), A: list[0], classes: list, tc: await cookieFor(teacher.id) };
 }
 let tuN = 0;
 const uses = (name, input) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: `tu5_${++tuN}`, name, input }] });
@@ -101,7 +103,7 @@ const chatOf = async cookie => (await (await get('/api/companion/chat', cookie))
 const lastBot = async cookie => (await chatOf(cookie)).turns.filter(t => t.role === 'oomba').at(-1);
 const tap = (x, turnId, a, value = '') => post('/api/companion/build/act', { turnId, act: a, value }, x.tc);
 const settle = async gameId => { await J.idle(); if (gameId) await runner.idle(gameId); await J.idle(); };
-const gamesOf = u => q.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
+const gamesOf = async u => await qa.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
 const PASS = async () => ({ end: true, kind: 'free', ms: 1200, score: 3, endHow: 'played' });
 
 // ---- the automatic playtest's browser facts (autotest.js hooks.raw), as builder-autotest.test.js has them -----------
@@ -131,10 +133,10 @@ async function buildIt(x) {
   if (bot.note.build.state === 'ask') { assert.equal((await tap(x, bot.id, 'buildPlan', JSON.stringify({ kind: 'game', use: 'devices', help: 'hints' }))).status, 200); bot = await lastBot(x.tc); }
   const r = await tap(x, bot.id, 'buildGo', bot.note.build.words);
   assert.equal(r.status, 200, await r.clone().text());
-  const g = gamesOf(x.teacher).at(-1);
+  const g = (await gamesOf(x.teacher)).at(-1);
   await settle(g.id);
   const turn = (await chatOf(x.tc)).turns.filter(t => t.role === 'oomba' && t.note && (t.note.jobs || []).some(j => j.kind === 'game' && j.gameId === g.id)).at(-1);
-  return { g: games.getGame(g.id), turn, job: turn.note.jobs.find(j => j.kind === 'game') };
+  return { g: await games.getGame(g.id), turn, job: turn.note.jobs.find(j => j.kind === 'game') };
 }
 /** The real Builder's first build: the starter, its first edit, then (the playtest found a problem) a fix round. */
 async function realFirstBuild(x) {
@@ -154,11 +156,11 @@ async function realFirstBuild(x) {
 }
 
 test('1. the real Builder: a first chat build is Version 1 of 1 (its fix round does not add one), each change adds one', async () => {
-  const x = world();
+  const x = await world();
   const { g, job } = await realFirstBuild(x);
-  const vs = games.listVersions(g.id);
+  const vs = await games.listVersions(g.id);
   assert.deepEqual(vs.map(v => v.number), [1], 'one version for one build (it was 1 and 2: the edit, then the fix round)');
-  const v1 = games.getVersion(vs[0].id);
+  const v1 = await games.getVersion(vs[0].id);
   assert.match(v1.html, /<title>Farm Carry Stars!<\/title>/, 'the version is the fixed game');
   assert.equal(v1.notes, 'Fixed the error the playtest found');
   assert.equal(job.state, 'done'); assert.equal(job.game.number, 1); assert.equal(job.game.ok, true);
@@ -166,7 +168,7 @@ test('1. the real Builder: a first chat build is Version 1 of 1 (its fix round d
   const view = await (await get(`/api/companion/build/${g.id}`, x.tc)).json();
   assert.deepEqual(view.versions.map(v => v.number), [1], 'the card says Version 1 of 1');
   // The Builder's row counts one version for the build.
-  assert.equal(q.get('SELECT versions FROM builder_turns WHERE game_id=? ORDER BY created_at DESC LIMIT 1', g.id).versions, 1);
+  assert.equal((await qa.get('SELECT versions FROM builder_turns WHERE game_id=? ORDER BY created_at DESC LIMIT 1', g.id)).versions, 1);
   // A change by message (changeGame): the Builder edits, the playtest finds a problem, it fixes it: one more version.
   script.push(
     [edit('<title>Farm Carry Stars!</title>', '<title>Farm Carry Stars</title><style>body{font-size:20px}</style>', 'Bigger numbers')],
@@ -178,35 +180,35 @@ test('1. the real Builder: a first chat build is Version 1 of 1 (its fix round d
   standIn((p, i) => (i === 0 ? uses('changeGame', { game: 'last' }) : 'Sending that to the Builder.'));
   await say(x, 'Make the numbers bigger');
   await settle(g.id);
-  assert.deepEqual(games.listVersions(g.id).map(v => v.number), [2, 1], 'the change added exactly one version');
-  assert.match(games.getVersion(games.getGame(g.id).current_version_id).html, /font-size:22px/);
+  assert.deepEqual((await games.listVersions(g.id)).map(v => v.number), [2, 1], 'the change added exactly one version');
+  assert.match((await games.getVersion((await games.getGame(g.id)).current_version_id)).html, /font-size:22px/);
   const chg = (await chatOf(x.tc)).turns.filter(t => t.note && (t.note.jobs || []).some(j => j.mode === 'change')).at(-1).note.jobs[0];
   assert.equal(chg.game.number, 2);
   // Studio's own builds (no chat) keep a version per save, as before.
-  const kidGame = games.createGame(x.teacher.id, { title: 'Studio game' });
+  const kidGame = await games.createGame(x.teacher.id, { title: 'Studio game' });
   script.push([tool('write_game', { html: '<title>A</title><canvas></canvas><script>let s = 1; BRB.gameOver({ won: true, score: 3 })</script>', notes: 'First' })], [{ type: 'text', text: 'Ready' }],
     [edit('let s = 1', 'let s = 2', 'Fix')], [{ type: 'text', text: 'Fixed' }]);
   playtests([BAD, good()]);
   const r = await runner.submit({ user: x.teacher, game: kidGame, text: 'a counting game' });
   assert.ok(r.job, JSON.stringify(r.body));
   await runner.idle(kidGame.id);
-  assert.deepEqual(games.listVersions(kidGame.id).map(v => v.number).sort(), [1, 2], 'Studio keeps every save');
+  assert.deepEqual((await games.listVersions(kidGame.id)).map(v => v.number).sort(), [1, 2], 'Studio keeps every save');
 });
 
 test('1. a published version is never replaced: a change after it is one new version', async () => {
-  const x = world();
+  const x = await world();
   const { g } = await realFirstBuild(x);
-  const v1 = games.getGame(g.id).current_version_id;
-  q.run("UPDATE games SET status='published', visibility='class', published_version_id=? WHERE id=?", v1, g.id);
+  const v1 = (await games.getGame(g.id)).current_version_id;
+  await qa.run("UPDATE games SET status='published', visibility='class', published_version_id=? WHERE id=?", v1, g.id);
   script.push([edit('<title>Farm Carry Stars!</title>', '<title>Farm Carry Stars</title>', 'Calmer title')], [{ type: 'text', text: 'Done.' }],
     [edit('<title>Farm Carry Stars</title>', '<title>Farm Carry Stars 2</title>', 'Fix')], [{ type: 'text', text: 'Fixed.' }]);
   playtests([BAD, good()]);
   standIn((p, i) => (i === 0 ? uses('changeGame', { game: 'last' }) : 'ok'));
   await say(x, 'Change the title');
   await settle(g.id);
-  const vs = games.listVersions(g.id);
+  const vs = await games.listVersions(g.id);
   assert.deepEqual(vs.map(v => v.number), [2, 1], 'the published version 1 is kept as it was; the change is one new version');
-  assert.match(games.getVersion(v1).html, /<title>Farm Carry Stars!<\/title>/);
+  assert.match((await games.getVersion(v1)).html, /<title>Farm Carry Stars!<\/title>/);
 });
 
 // Games are called activities since 30 Nov 2026 (the owner): the word a teacher sees for a game, in each locale.
@@ -214,7 +216,7 @@ const GAME_WORD = { en: /\bactivit(y|ies)\b/i, ar: /نشاط|أنشط/i, de: /Ak
 const LESSON_WORD = { en: /lesson/i, ar: /درس/, de: /Lektion/, es: /lecci/, fr: /leçon/, he: /שיעור/, it: /lezion/, ja: /レッスン/, nl: /\bles\b/, pt: /aula/, ru: /урок/, 'zh-Hant': /課程/ };
 
 test('2. the ready notice says game to a teacher (it said lesson), in every locale', async () => {
-  const x = world();
+  const x = await world();
   await realFirstBuild(x);
   const r = await (await get('/api/companion/build/news', x.tc)).json();
   assert.equal(r.kind, 'ready');
@@ -229,7 +231,7 @@ test('2. the ready notice says game to a teacher (it said lesson), in every loca
 });
 
 test('3. /build: a teacher\'s draft card has Play and Assign; Assign shares it with that class only, then assigns it', async () => {
-  const x = world();
+  const x = await world();
   const { g } = await realFirstBuild(x);
   assert.equal(g.status, 'draft');
   // A teacher's Build lists it in My library (no All my lessons since the owner's 29 Nov request: docs/decisions.md "My
@@ -252,38 +254,38 @@ test('3. /build: a teacher\'s draft card has Play and Assign; Assign shares it w
   assert.doesNotMatch(page, /Publish this game first/);
   const res = await post('/api/teach/assign-game', { gameId: g.id, classId: x.A.id }, x.tc);
   assert.equal(res.status, 200, await res.clone().text());
-  const after = games.getGame(g.id);
+  const after = await games.getGame(g.id);
   assert.equal(after.status, 'published'); assert.equal(after.visibility, 'class', 'shared with the class, never public');
-  assert.deepEqual(S.gameClassIds(g.id), [x.A.id]);
-  assert.ok(q.get("SELECT 1 FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.class_id=? AND s.game_id=? AND cl.removed_at IS NULL", x.A.id, g.id));
+  assert.deepEqual(await S.gameClassIds(g.id), [x.A.id]);
+  assert.ok(await qa.get("SELECT 1 FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.class_id=? AND s.game_id=? AND cl.removed_at IS NULL", x.A.id, g.id));
   // A refused publish (the safety scan found something) says why and assigns nothing.
-  const y = world();
+  const y = await world();
   const b = await realFirstBuild(y);
-  q.run("UPDATE game_versions SET safety_status='fail' WHERE id=?", b.g.current_version_id);
+  await qa.run("UPDATE game_versions SET safety_status='fail' WHERE id=?", b.g.current_version_id);
   const no = await post('/api/teach/assign-game', { gameId: b.g.id, classId: y.A.id }, y.tc);
   assert.equal(no.status, 400);
   assert.match((await no.json()).error, /nothing was assigned/);
-  assert.equal(games.getGame(b.g.id).status, 'draft');
-  assert.equal(q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', y.A.id).n, 0);
+  assert.equal((await games.getGame(b.g.id)).status, 'draft');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', y.A.id)).n, 0);
   // A kid's draft on their /build: no Assign (kids never assign), Edit as before.
-  const kg = games.createGame(x.kid.id, { title: 'Kid game' });
-  games.addVersion(kg.id, '<title>Kid</title><p>hi</p>', { createdBy: x.kid.id, safetyStatus: 'pass' });
-  q.run('UPDATE users SET builder_enabled=1 WHERE id=?', x.kid.id);
-  const kh = await (await get('/build?view=all', cookieFor(x.kid.id))).text();
+  const kg = await games.createGame(x.kid.id, { title: 'Kid game' });
+  await games.addVersion(kg.id, '<title>Kid</title><p>hi</p>', { createdBy: x.kid.id, safetyStatus: 'pass' });
+  await qa.run('UPDATE users SET builder_enabled=1 WHERE id=?', x.kid.id);
+  const kh = await (await get('/build?view=all', await cookieFor(x.kid.id))).text();
   const kc = new RegExp(`<li class="mygame shelf-game" data-id="${kg.id}"[\\s\\S]*?</li>`).exec(kh);
   if (kc) assert.doesNotMatch(kc[0], /teach\/assign/);
 });
 
 test('4. Studio offers "Make it a live game" only where live play can work', async () => {
-  const x = world();
+  const x = await world();
   const { g } = await realFirstBuild(x);
   config.liveClassroom = true;
-  const st = studioState(x.teacher, g.id);
+  const st = await studioState(x.teacher, g.id);
   // The arcade side off (as on the live site): a plain classroom game cannot be live, so no offer at all.
   assert.equal(st.liveClass.line, 'off'); assert.equal(st.liveClass.offer, false);
   // Where it can be (the arcade side on), the offer stays.
   config.arcade = true;
-  try { const on = studioState(x.teacher, g.id); assert.equal(on.liveClass.offer, true); assert.equal(on.liveClass.why, ''); } finally { config.arcade = false; }
+  try { const on = await studioState(x.teacher, g.id); assert.equal(on.liveClass.offer, true); assert.equal(on.liveClass.why, ''); } finally { config.arcade = false; }
 });
 
 test('5. Studio says game for these games, in every locale', async () => {

@@ -26,7 +26,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
 config.liveClassroom = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { attachUpgrades } = await import('../../server/services/upgrade.js');
 const classlive = await import('../../server/services/classlive-socket.js');
@@ -48,34 +48,36 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/hrlive-${name}.png` }) : null);
 
-const boss = createUser({ username: 'HlgBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Live Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HlgBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Live Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id }).class;
-const kids = ['Ada', 'Ben', 'Cleo', 'Dev'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  ['Ada', 'Ben', 'Cleo', 'Dev'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
 const [ada, ben, cleo, dev] = kids;
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
 // a group: Ada and Ben
 const { GROUP_COLORS } = await import('../../public/js/homeroom-seats.js');
-if (!H.saveGroups(teacher, cls, { groups: [{ id: 'gs', name: 'Stretch', color: GROUP_COLORS[0] }], members: { [ada.id]: 'gs', [ben.id]: 'gs' } }).ok) throw new Error('groups');
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon, htmlText = `<title>${title}</title><h1>${title}</h1>`) {
-  const g = games.createGame(official.id, { title });
-  const v = games.addVersion(g.id, htmlText, { createdBy: official.id, safetyStatus: 'pass' });
-  q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
-  return games.getGame(g.id);
+if (!(await H.saveGroups(teacher, cls, { groups: [{ id: 'gs', name: 'Stretch', color: GROUP_COLORS[0] }], members: { [ada.id]: 'gs', [ben.id]: 'gs' } })).ok) throw new Error('groups');
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon, htmlText = `<title>${title}</title><h1>${title}</h1>`) {
+  const g = await games.createGame(official.id, { title });
+  const v = await games.addVersion(g.id, htmlText, { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
+  return await games.getGame(g.id);
 }
-const sumRacer = made('Sum Racer', 'sum-racer', '🏎️');
-const wordHunt = made('Word Hunt', 'word-hunt', '🔎');
-const sudoku = made('Sudoku', 'sudoku', '🔢');
-const typing = made('Typing Zoo', 'typing-zoo', '⌨️');
+const sumRacer = await made('Sum Racer', 'sum-racer', '🏎️');
+const wordHunt = await made('Word Hunt', 'word-hunt', '🔎');
+const sudoku = await made('Sudoku', 'sudoku', '🔢');
+const typing = await made('Typing Zoo', 'typing-zoo', '⌨️');
 // the real live games (their own pages: a live game must be live-ready to host)
-made('Brain Board', 'brain-board', '🌟', fs.readFileSync('seed-games/brain-board.html', 'utf8'));
-made('Would You Rather Live', 'would-you-rather-live', '🤔', fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'));
-made('Atlas Quest Live', 'atlas-quest-live', '🌍', fs.readFileSync('seed-games/atlas-quest-live.html', 'utf8'));
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+await made('Brain Board', 'brain-board', '🌟', fs.readFileSync('seed-games/brain-board.html', 'utf8'));
+await made('Would You Rather Live', 'would-you-rather-live', '🤔', fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'));
+await made('Atlas Quest Live', 'atlas-quest-live', '🌍', fs.readFileSync('seed-games/atlas-quest-live.html', 'utf8'));
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -86,10 +88,10 @@ test.before(async () => {
   attachUpgrades(server, [classlive.route, manipSocket.route]);
   BASE = `http://127.0.0.1:${server.address().port}`;
 });
-test.after(async () => { for (const s of LS.openSessions()) LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
+test.after(async () => { for (const s of LS.openSessions()) await LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 async function open(who, path, viewport, { touch = false, ctx = null } = {}) {
-  ctx = ctx || await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  ctx = ctx || (await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch }));
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -107,7 +109,7 @@ async function finger(ctx, page, pts, { wait = 16, holdMs = 0 } = {}) {
   for (const p of pts.slice(1)) { await s.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p.x, y: p.y }] }); await page.waitForTimeout(wait); }
   await s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
-const cardsOf = sid => { const v = HO.boardView(cls); return (v.desks[sid] || []).map(d => v.handouts.find(h => h.id === d.id)).filter(Boolean); };
+const cardsOf = async sid => { const v = await HO.boardView(cls); return (v.desks[sid] || []).map(d => v.handouts.find(h => h.id === d.id)).filter(Boolean); };
 // (in the order they show: top to bottom, then left to right)
 const visibleTitles = (page, sel) => page.$$eval(`${sel} .hr-cc:not([hidden]) .hr-itemt`, l => l.filter(x => x.offsetParent).map(x => ({ r: x.getBoundingClientRect(), t: x.textContent.trim() })).sort((a, b) => Math.round(a.r.top / 20) - Math.round(b.r.top / 20) || a.r.left - b.r.left).map(x => x.t));
 
@@ -160,7 +162,7 @@ test('Find lessons: the search only, cards in groups (Games, Live, Teaching tool
   await T.page.waitForSelector('.hr-giveform');
   assert.match(await T.page.locator('#sheet-title').innerText(), /Sudoku for Cleo/);
   await T.page.click('.hr-giveok'); await T.page.waitForSelector('.toast');
-  assert.ok(cardsOf(cleo.id).some(x => x.title === 'Sudoku'));
+  assert.ok((await cardsOf(cleo.id)).some(x => x.title === 'Sudoku'));
   // recently handed out: it is first in its group next time, and a search for "recent" finds it
   await T.page.reload(); await T.page.waitForSelector('.hr-desk[data-sid]');
   await T.page.fill('#hr-cq', 'recent');
@@ -168,10 +170,10 @@ test('Find lessons: the search only, cards in groups (Games, Live, Teaching tool
   await T.page.fill('#hr-cq', '');
   const firstGame = (await visibleTitles(T.page, `${P} [data-csec="games"]`))[0];
   assert.equal(firstGame, 'Sudoku', 'the one used last comes first');
-  assert.ok(await sideways(T.page) <= 0);
+  assert.ok((await sideways(T.page)) <= 0);
   // 820: the tall panel, the same cards
   await T.page.setViewportSize(TABLET); await T.page.waitForTimeout(400); await shot(T.page, 'find-820');
-  assert.ok(await sideways(T.page) <= 0);
+  assert.ok((await sideways(T.page)) <= 0);
   assert.deepEqual(T.errors, []);
   await T.ctx.close();
 });
@@ -190,7 +192,7 @@ test('Find lessons on a phone (390): the sheet, the search only, cards in a grid
   const [a, b] = await T.page.$$eval(`${S} [data-cgroup="m-0"] .hr-cc:not([hidden]) .hr-ccard`, l => l.slice(0, 2).map(x => { const r = x.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
   assert.ok(Math.abs(a.y - b.y) < 2 && b.x > a.x, 'two in a row');
   assert.ok(a.h >= 100 && a.w >= 140, `a big card (${a.w}x${a.h})`);
-  assert.ok(await sideways(T.page) <= 0);
+  assert.ok((await sideways(T.page)) <= 0);
   await T.page.evaluate(() => document.activeElement && document.activeElement.blur());
   await T.page.waitForTimeout(300); await shot(T.page, 'find-390');
   // search and tap: the yellow bar; then a desk
@@ -241,11 +243,11 @@ test('several at once: Select three, Hand out to a group, all three on those des
   await T.page.click('.hrm-form .hr-giveok');
   await T.page.waitForSelector('.hrm-form', { state: 'detached' });
   for (const k of [ada, ben]) {
-    const titles = cardsOf(k.id).map(x => x.title);
+    const titles = (await cardsOf(k.id)).map(x => x.title);
     assert.deepEqual(titles.slice(-3).slice(0, 2), ['Word Hunt', 'Sum Racer'], `${k.display_name}: ${titles}`);
-    assert.equal(cardsOf(k.id).length >= 3, true);
+    assert.equal((await cardsOf(k.id)).length >= 3, true);
   }
-  assert.equal(cardsOf(cleo.id).filter(x => x.title === 'Word Hunt').length, 0, 'only the group');
+  assert.equal((await cardsOf(cleo.id)).filter(x => x.title === 'Word Hunt').length, 0, 'only the group');
   // the board shows them on the desks, in order
   await T.page.waitForFunction(id => document.querySelectorAll(`.hr-desk[data-sid="${id}"] [data-hrho]`).length >= 3, ada.id);
   // a selection dragged onto a desk: all of it goes there with the sheet's defaults (no sheet)
@@ -256,7 +258,7 @@ test('several at once: Select three, Hand out to a group, all three on those des
   for (const p of line(from, to, 12)) await T.page.mouse.move(p.x, p.y);
   await T.page.mouse.up();
   await T.page.waitForFunction(() => /Handed out to Cleo: 2/.test(document.getElementById('toasts').textContent), null, { timeout: 10000 });
-  assert.deepEqual(cardsOf(cleo.id).map(x => x.title).filter(x => x !== 'Sudoku'), ['Typing Zoo', 'Word Hunt']);
+  assert.deepEqual((await cardsOf(cleo.id)).map(x => x.title).filter(x => x !== 'Sudoku'), ['Typing Zoo', 'Word Hunt']);
   assert.equal(await T.page.locator('.hrm-form').count(), 0, 'no sheet for a drop');
   assert.deepEqual(T.errors, []);
   await T.ctx.close();
@@ -271,7 +273,7 @@ test('several at once: Select three, Hand out to a group, all three on those des
   for (const id of [sudoku.id, wordHunt.id, ids[0]]) { await P.page.evaluate(i => { const el = document.querySelector(`.hr-csheet [data-hritem="${i}"]`); el.closest('li').hidden = false; el.scrollIntoView({ block: 'center' }); }, id); await P.page.locator(`.hr-csheet [data-hritem="${id}"]`).tap(); }
   assert.match(await P.page.textContent('.hr-csheet [data-cselbar]'), /3 selected/);
   await P.page.waitForTimeout(200); await shot(P.page, 'select-390');
-  assert.ok(await sideways(P.page) <= 0);
+  assert.ok((await sideways(P.page)) <= 0);
   await P.page.locator('.hr-csheet [data-msel="go"]').tap();
   await P.page.waitForSelector('#hr-givebar:not([hidden])');
   await P.page.waitForTimeout(300); await shot(P.page, 'select-390-picked');
@@ -280,7 +282,7 @@ test('several at once: Select three, Hand out to a group, all three on those des
   await P.page.waitForSelector('.hrm-form');
   await P.page.locator('.hrm-form .hr-giveok').tap();
   await P.page.waitForSelector('.hrm-form', { state: 'detached' });
-  const devTitles = cardsOf(dev.id).map(x => x.title);
+  const devTitles = (await cardsOf(dev.id)).map(x => x.title);
   assert.deepEqual(devTitles.slice(0, 2), ['Sudoku', 'Word Hunt'], `Dev: ${devTitles}`);
   assert.equal(devTitles.length, 3);
   assert.deepEqual(P.errors, []);
@@ -428,9 +430,9 @@ test('Would You Rather Live from the ⋯ menu-free catalog on a phone; a desk on
   await T.page.locator('.hr-liveplayer [data-lg="min"]').tap();
   await T.page.waitForSelector('#hr-lgpill');
   await T.page.waitForTimeout(400); await shot(T.page, 'pill-390');
-  assert.ok(await sideways(T.page) <= 0);
+  assert.ok((await sideways(T.page)) <= 0);
   // the game ends (from the host page itself, or by itself): the desk comes back
-  LS.endSession(s.id);
+  await LS.endSession(s.id);
   await B.page.waitForSelector('.hr-player', { state: 'detached', timeout: 20000 });
   await B.page.waitForSelector('#hd-lgbar', { state: 'detached', timeout: 15000 });
   await T.page.waitForSelector('#hr-lgpill', { state: 'detached', timeout: 20000 });
@@ -464,7 +466,7 @@ const closeDash = frame => frame.locator('#lv-dash-qr button[type="submit"]').cl
 test('the invite on phones (390): nobody is moved; a banner with Join for as long as the game runs; Join, Later, a late student, Leave, End; the pill counts joins; the teacher hosts on a phone', { timeout: 280000 }, async t => {
   if (skip) return t.skip(skip);
   // Ben has a game open on his desk when the live game starts; Ada is on her desk
-  const given = HO.handOut(teacher, cls, { gameId: wordHunt.id, to: { kind: 'desk', id: ben.id } });
+  const given = await HO.handOut(teacher, cls, { gameId: wordHunt.id, to: { kind: 'desk', id: ben.id } });
   assert.ok(given.ok || given.code === 'alreadyOnDesk', given.code);   // (an earlier test may have given it already)
   const A = await open(ada, desk(), PHONE, { touch: true });
   const B = await open(ben, desk(), PHONE, { touch: true });
@@ -520,7 +522,7 @@ test('the invite on phones (390): nobody is moved; a banner with Join for as lon
   assert.match(await T.page.textContent(`.hr-desk[data-sid="${ben.id}"] .hr-lgin`), /Not joined yet/);
   const pb = await box(T.page, '#hr-lgpill');
   assert.ok(pb.x >= 0 && pb.x + pb.width <= 390.5, `the pill fits the phone (${pb.x}..${pb.x + pb.width})`);
-  assert.ok(await sideways(T.page) <= 0);
+  assert.ok((await sideways(T.page)) <= 0);
   await T.page.waitForTimeout(400); await shot(T.page, 'invite-teacher-pill-390');
   // Ben keeps working: Later folds the banner into a small pill that stays, over his game
   await B.page.locator('#hd-lgbar [data-lglater]').tap();
@@ -604,7 +606,7 @@ test('the invite on phones (390): nobody is moved; a banner with Join for as lon
   assert.equal(await B.page.textContent('.hr-player .hr-playt b'), benGame, 'Ben\'s game is still open');
   for (const X of [A, B, C]) assert.deepEqual(X.errors, []);
   assert.deepEqual(T.errors, []);
-  if (given.ok) HO.removeHandout(teacher, cls, given.classLesson.id);
+  if (given.ok) await HO.removeHandout(teacher, cls, given.classLesson.id);
   for (const X of [A, B, C, T]) await X.ctx.close();
 });
 
@@ -646,7 +648,7 @@ test('every Live games card opens the game\'s own board while the class joins, n
       await T.page.frameLocator('.hr-liveframe').locator('#lv-stage').scrollIntoViewIfNeeded(); await T.page.waitForTimeout(500); await shot(T.page, 'wyr-host-stage-390');
       await A.page.waitForTimeout(500); await shot(A.page, 'wyr-desk-390');
     }
-    LS.endSession(s.id);
+    await LS.endSession(s.id);
     await T.page.waitForSelector('.hr-liveplayer [data-lgcount]:empty, #hr-lgpill', { timeout: 20000 }).catch(() => {});
     await T.page.reload(); await T.page.waitForSelector('.hr-desk[data-sid]');
     assert.deepEqual(A.errors, []);
@@ -663,7 +665,7 @@ test('the /live pages outside Homeroom\'s frame: chrome, no framing; /live itsel
   await H0.ctx.close();
   const T = await open(teacher, `/live?mode=board&class=${cls.id}&in=hr`, LAPTOP);
   await T.page.waitForSelector('#lv-new');
-  assert.ok(await T.page.locator('footer.foot').count() >= 1, 'the site footer');
+  assert.ok((await T.page.locator('footer.foot').count()) >= 1, 'the site footer');
   const r = await T.page.evaluate(async () => { const x = await fetch(location.href); return { csp: x.headers.get('content-security-policy'), xfo: x.headers.get('x-frame-options') }; });
   assert.match(r.csp, /frame-ancestors 'none'/); assert.equal(r.xfo, 'DENY');
   await T.ctx.close();
@@ -673,16 +675,16 @@ test('the /live pages outside Homeroom\'s frame: chrome, no framing; /live itsel
 test('QA round 2: a tool is on a busy desk\'s tile, never under "+N more" (N2); the Homeroom prompt never covers the board (N4)', { timeout: 280000 }, async t => {
   if (skip) return t.skip(skip);
   const HT = await import('../../server/services/homeroom-tools.js');
-  for (const g of [sumRacer, wordHunt, sudoku, typing]) HO.handOut(teacher, cls, { gameId: g.id, to: { kind: 'desk', id: dev.id } });
-  const tool = HT.handOutTool(teacher, cls, { tool: 'rekenreks', to: { kind: 'desk', id: dev.id } });
+  for (const g of [sumRacer, wordHunt, sudoku, typing]) await HO.handOut(teacher, cls, { gameId: g.id, to: { kind: 'desk', id: dev.id } });
+  const tool = await HT.handOutTool(teacher, cls, { tool: 'rekenreks', to: { kind: 'desk', id: dev.id } });
   assert.ok(tool.ok, tool.code);
   const T = await open(teacher, board(), LAPTOP);
   await T.page.waitForSelector(`.hr-desk[data-sid="${dev.id}"] .hr-more`);
   assert.equal(await T.page.locator(`.hr-desk[data-sid="${dev.id}"] .hr-toolcard`).count(), 1, 'the tool card is on the tile');
   await T.ctx.close();
-  HT.removeTool(teacher, cls, tool.item.id);
+  await HT.removeTool(teacher, cls, tool.item.id);
   // a student away from their desk while class is live: the prompt sits at the top of the page, over nothing
-  H.setLive(teacher, cls, 'start');
+  await H.setLive(teacher, cls, 'start');
   for (const vp of [LAPTOP, PHONE]) {
     const A = await open(ada, '/manipulatives', vp);
     await A.page.waitForSelector('.hr-notify', { timeout: 15000 });
@@ -694,5 +696,5 @@ test('QA round 2: a tool is on a busy desk\'s tile, never under "+N more" (N2); 
     await shot(A.page, `notify-${vp.width}`);
     await A.ctx.close();
   }
-  H.setLive(teacher, cls, 'end');
+  await H.setLive(teacher, cls, 'end');
 });

@@ -22,7 +22,7 @@ const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const { publish, setVisibility } = await import('../../server/services/publish.js');
 const pt = await import('../../server/services/playthrough.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { tFor } = await import('../../server/i18n/index.js');
 
 // A fake browser: a game whose code says BROKEN gets stuck on level 2, anything else reaches its end.
@@ -37,18 +37,18 @@ const GAME = '<title>Hop</title><canvas></canvas><script>BRB.gameOver({ won: tru
 const BLOCKED = 'The Builder couldn’t finish your activity: it got stuck on level 2. Ask the Builder to fix it, then publish again.';
 const ASK = 'When you played my activity all the way through, it got stuck on level 2. Please fix it so it can be played to the end.';
 let k = 0;
-const user = (o = {}) => auth.createUser({ username: `Pt${o.role === 'admin' ? 'Admin' : 'Kid'}${k++}`, password: 'secret12', ...o });
-const version = (g, html, o = {}) => games.addVersion(g.id, html, { createdBy: g.owner_id, safetyStatus: 'pass', ...o });
+const user = async (o = {}) => await auth.createUser({ username: `Pt${o.role === 'admin' ? 'Admin' : 'Kid'}${k++}`, password: 'secret12', ...o });
+const version = async (g, html, o = {}) => await games.addVersion(g.id, html, { createdBy: g.owner_id, safetyStatus: 'pass', ...o });
 
-test('migration 0102 adds the playthrough result to every version', () => {
-  assert.ok(q.get("SELECT 1 FROM migrations WHERE name='0102_version_playthrough'"));
-  const cols = q.all('PRAGMA table_info(game_versions)').map(c => c.name);
+test('migration 0102 adds the playthrough result to every version', async () => {
+  assert.ok(await qa.get("SELECT 1 FROM migrations WHERE name='0102_version_playthrough'"));
+  const cols = (await qa.all('PRAGMA table_info(game_versions)')).map(c => c.name);
   assert.ok(cols.includes('playthrough_status') && cols.includes('playthrough_report'));
 });
 
 test('publishing is refused without a pass, with the plain reason and the fix-it message; allowed once a version passes', async () => {
-  const kid = user(), g = games.createGame(kid.id, { title: 'Hop' });
-  const bad = version(g, GAME + '<!-- BROKEN -->');
+  const kid = await user(), g = await games.createGame(kid.id, { title: 'Hop' });
+  const bad = await version(g, GAME + '<!-- BROKEN -->');
   const before = runs;
   const r = await publish(kid, g.id, 'friends');
   assert.equal(r.ok, false); assert.equal(r.state, 'unplayed'); assert.equal(r.code, 'playthrough');
@@ -56,71 +56,71 @@ test('publishing is refused without a pass, with the plain reason and the fix-it
   assert.equal(r.ask, ASK);
   assert.equal(r.canOverride, false);
   assert.equal(runs, before + 1, 'played once, right then');
-  assert.equal(games.getGame(g.id).status, 'draft', 'nothing went live');
-  const row = games.getVersion(bad.id);
+  assert.equal((await games.getGame(g.id)).status, 'draft', 'nothing went live');
+  const row = await games.getVersion(bad.id);
   assert.equal(row.playthrough_status, 'fail');
   assert.equal(JSON.parse(row.playthrough_report).level, 2);
   // a stored failure is played again (it may have been a slow moment), and refused again
   assert.equal((await publish(kid, g.id, 'private')).state, 'unplayed'); assert.equal(runs, before + 2);
 
   // the Builder fixes it: a new version that reaches the end goes live, and its pass is kept
-  const good = version(g, GAME);
+  const good = await version(g, GAME);
   const ok = await publish(kid, g.id, 'friends');
   assert.equal(ok.ok, true, ok.message); assert.equal(ok.state, 'live');
-  assert.equal(games.getVersion(good.id).playthrough_status, 'pass');
+  assert.equal((await games.getVersion(good.id)).playthrough_status, 'pass');
   const n = runs;
   // a new audience for the same live version, and Update to the same code: no second playthrough
   assert.equal((await setVisibility(kid, g.id, 'private')).ok, true);
   assert.equal(runs, n, 'the stored pass is used');
-  version(g, GAME);   // the same code again (Save version, Restore): its twin's pass counts
+  await version(g, GAME);   // the same code again (Save version, Restore): its twin's pass counts
   assert.equal((await publish(kid, g.id, 'friends')).ok, true);
   assert.equal(runs, n, 'a copy of a passing version needs no playthrough');
   // in another language the refusal is in that language
-  const g2 = games.createGame(kid.id, { title: 'Hop 2' }); version(g2, GAME + 'BROKEN');
+  const g2 = await games.createGame(kid.id, { title: 'Hop 2' }); await version(g2, GAME + 'BROKEN');
   const he = await publish(kid, g2.id, 'friends', { t: tFor('he') });
   assert.match(he.message, /^הבנאי לא הצליח לסיים את הפעילות שלכם: המשחק נתקע בשלב 2\./);
 });
 
 test('a version made before the playthrough existed is played when it is published', async () => {
-  const kid = user(), g = games.createGame(kid.id, { title: 'Old one' });
-  const v = version(g, GAME + '<!-- old -->');
-  assert.equal(games.getVersion(v.id).playthrough_status, '', 'no result yet');
+  const kid = await user(), g = await games.createGame(kid.id, { title: 'Old one' });
+  const v = await version(g, GAME + '<!-- old -->');
+  assert.equal((await games.getVersion(v.id)).playthrough_status, '', 'no result yet');
   const before = runs;
   const r = await publish(kid, g.id, 'friends');
   assert.equal(r.ok, true); assert.equal(runs, before + 1);
-  assert.equal(games.getVersion(v.id).playthrough_status, 'pass');
-  const rep = pt.resultOf(games.getVersion(v.id)).report;
+  assert.equal((await games.getVersion(v.id)).playthrough_status, 'pass');
+  const rep = pt.resultOf(await games.getVersion(v.id)).report;
   assert.equal(rep.code, 'pass'); assert.equal(rep.score, 120);
 });
 
 test('only an admin may publish anyway (audited); a teacher or a kid asking to is still refused', async () => {
-  const grown = user({ accountType: 'grownup' }), g = games.createGame(grown.id, { title: 'Grown' });
-  version(g, GAME + 'BROKEN');
+  const grown = await user({ accountType: 'grownup' }), g = await games.createGame(grown.id, { title: 'Grown' });
+  await version(g, GAME + 'BROKEN');
   const no = await publish(grown, g.id, 'private', { override: true });
   assert.equal(no.state, 'unplayed', 'override is for admins only');
-  const admin = user({ role: 'admin' }), ga = games.createGame(admin.id, { title: 'Admin game' });
-  const v = version(ga, GAME + 'BROKEN');
+  const admin = await user({ role: 'admin' }), ga = await games.createGame(admin.id, { title: 'Admin game' });
+  const v = await version(ga, GAME + 'BROKEN');
   const refused = await publish(admin, ga.id, 'private');
   assert.equal(refused.state, 'unplayed'); assert.equal(refused.canOverride, true, 'the page offers "Publish anyway" to an admin');
   const before = runs;
   const r = await publish(admin, ga.id, 'private', { override: true });
   assert.equal(r.ok, true); assert.equal(r.state, 'live');
   assert.equal(runs, before, 'not played again');
-  const a = q.get("SELECT * FROM audit_log WHERE action='game.playthrough_override' AND target=?", ga.id);
+  const a = await qa.get("SELECT * FROM audit_log WHERE action='game.playthrough_override' AND target=?", ga.id);
   assert.ok(a, 'the override is audited');
-  assert.equal(games.getVersion(v.id).playthrough_status, 'fail', 'the result stays what it was');
+  assert.equal((await games.getVersion(v.id)).playthrough_status, 'fail', 'the result stays what it was');
 });
 
 test('no browser free: refused with "try again in a minute", nothing stored; no browser on this server: not checked', async () => {
-  const kid = user(), g = games.createGame(kid.id, { title: 'Busy' });
-  const v = version(g, GAME + '<!-- busy -->');
+  const kid = await user(), g = await games.createGame(kid.id, { title: 'Busy' });
+  const v = await version(g, GAME + '<!-- busy -->');
   const run = pt.hooks.run;
   pt.hooks.run = async () => { throw Object.assign(new Error('screenshot worker busy'), { workerDown: true }); };
   try {
     const r = await publish(kid, g.id, 'friends');
     assert.equal(r.state, 'unplayed'); assert.equal(r.code, 'playBusy'); assert.equal(r.ask, '');
     assert.match(r.message, /couldn’t play your activity all the way through just now\. Try again in a minute\./);
-    assert.equal(games.getVersion(v.id).playthrough_status, '');
+    assert.equal((await games.getVersion(v.id)).playthrough_status, '');
     pt.hooks.run = null;   // development and the unit tests: no browser here (BRB_SNAPSHOTS off)
     assert.equal(pt.available(), false);
     assert.equal((await publish(kid, g.id, 'friends')).ok, true);
@@ -158,9 +158,9 @@ const shot = async (page, name) => { if (!SHOTS) return; await page.waitForTimeo
 
 for (const [width, height] of [[390, 844], [1280, 800]]) {
   test(`the Studio at ${width} wide: "Played all the way through" under the safety line; a refused Publish says why and asks the Builder to fix it`, { skip }, async () => {
-    const kid = user(), g = games.createGame(kid.id, { title: 'Star Hop' });
-    const good = version(g, GAME + `<!-- ${width} -->`);
-    pt.record(good.id, { ok: true, code: 'pass', kind: 'kit', text: 'it reached the end' });
+    const kid = await user(), g = await games.createGame(kid.id, { title: 'Star Hop' });
+    const good = await version(g, GAME + `<!-- ${width} -->`);
+    await pt.record(good.id, { ok: true, code: 'pass', kind: 'kit', text: 'it reached the end' });
     let { ctx, page } = await studio(kid, g.id, { width, height });
     const line = page.locator('#st-safety .st-played');
     await line.waitFor();
@@ -174,7 +174,7 @@ for (const [width, height] of [[390, 844], [1280, 800]]) {
     await ctx.close();
 
     // a new version that gets stuck: Publish is refused with the reason, and the button sends it to the Builder
-    version(g, GAME + `BROKEN ${width}`);
+    await version(g, GAME + `BROKEN ${width}`);
     ({ ctx, page } = await studio(kid, g.id, { width, height }));
     assert.equal(await page.locator('#st-safety .st-played').count(), 0, 'not played yet: no line');
     const sent = [];
@@ -199,10 +199,10 @@ for (const [width, height] of [[390, 844], [1280, 800]]) {
 
 test('the Studio in Hebrew and Arabic: the line and the refusal read right to left', { skip }, async () => {
   for (const lang of ['he', 'ar']) {
-    const kid = user(), g = games.createGame(kid.id, { title: 'Star Hop' });
-    q.run('UPDATE users SET lang=? WHERE id=?', lang, kid.id);
-    const good = version(g, GAME + `<!-- ${lang} -->`);
-    pt.record(good.id, { ok: true, code: 'pass', kind: 'kit', text: 'it reached the end' });
+    const kid = await user(), g = await games.createGame(kid.id, { title: 'Star Hop' });
+    await qa.run('UPDATE users SET lang=? WHERE id=?', lang, kid.id);
+    const good = await version(g, GAME + `<!-- ${lang} -->`);
+    await pt.record(good.id, { ok: true, code: 'pass', kind: 'kit', text: 'it reached the end' });
     let { ctx, page } = await studio(kid, g.id, { width: 390, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
     const line = (await page.locator('#st-safety .st-played').textContent()).trim();
@@ -210,7 +210,7 @@ test('the Studio in Hebrew and Arabic: the line and the refusal read right to le
     assert.equal(await page.locator('#st-safety .st-played .fx[data-fx="check-mark-button"]').count(), 1, 'the ✅ is the Oomba icon');
     await shot(page, `played-line-390-${lang}.png`);
     await ctx.close();
-    version(g, GAME + `BROKEN ${lang}`);
+    await version(g, GAME + `BROKEN ${lang}`);
     ({ ctx, page } = await studio(kid, g.id, { width: 390, height: 844 }));
     await page.click('#st-publish'); await page.click('#vis-go');
     const block = page.locator('.sheet .st-playblock'); await block.waitFor();
@@ -223,8 +223,8 @@ test('the Studio in Hebrew and Arabic: the line and the refusal read right to le
 });
 
 test('an admin is offered "Publish anyway", which asks first, then publishes', { skip }, async () => {
-  const admin = user({ role: 'admin' }), g = games.createGame(admin.id, { title: 'Admin hop' });
-  version(g, GAME + 'BROKEN admin');
+  const admin = await user({ role: 'admin' }), g = await games.createGame(admin.id, { title: 'Admin hop' });
+  await version(g, GAME + 'BROKEN admin');
   const { ctx, page } = await studio(admin, g.id, { width: 1280, height: 800 });
   await page.click('#st-publish'); await page.click('#vis-go');
   await page.locator('.sheet [data-play="anyway"]').waitFor();
@@ -241,13 +241,13 @@ test('an admin is offered "Publish anyway", which asks first, then publishes', {
   await box.locator('[data-ob="cancel"]').click();
   await box.waitFor({ state: 'detached' });
   await page.waitForTimeout(300);
-  assert.notEqual(games.getGame(g.id).status, 'published', 'cancel publishes nothing');
+  assert.notEqual((await games.getGame(g.id)).status, 'published', 'cancel publishes nothing');
   assert.equal(await page.locator('.sheet [data-play="anyway"]').count(), 1, 'the sheet is still open');
   // Publish anyway publishes.
   await page.click('.sheet [data-play="anyway"]');
   await box.locator('[data-ob="ok"]').click();
-  for (let i = 0; i < 50 && games.getGame(g.id).status !== 'published'; i++) await page.waitForTimeout(100);
-  assert.equal(games.getGame(g.id).status, 'published');
+  for (let i = 0; i < 50 && (await games.getGame(g.id)).status !== 'published'; i++) await page.waitForTimeout(100);
+  assert.equal((await games.getGame(g.id)).status, 'published');
   assert.deepEqual(browserBoxes, [], 'no browser dialog');
   await ctx.close();
 });

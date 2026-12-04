@@ -11,6 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
+import { filterAsync } from '../../server/db/each.js';
+
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const C = await import('../../server/routes/compare.js');
@@ -20,7 +22,7 @@ const { readyVideos } = await import('../../server/views/see-it.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const { config } = await import('../../server/config.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const ROOT = path.resolve(new URL('../..', import.meta.url).pathname);
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
@@ -44,7 +46,10 @@ async function withGrammarLab(on, users, fn) {
 const PRICE = /[$€£¥]\s?\d|\d\s?(?:USD|EUR|GBP|dollars?)\b|\bper (?:month|year|seat|student)\b|\/(?:month|mo|year|yr)\b|\bpric(?:e|es|ing)\b/i;
 const en = flatten(JSON.parse(fs.readFileSync(path.join(ROOT, 'server/i18n/locales/en.json'), 'utf8')));
 const compareKeys = Object.keys(en).filter(k => k.startsWith('compare.'));
-const rows = () => C.ROWS.filter(r => (r.id !== 'videos' || readyVideos().length) && (r.id !== 'grammar' || C.grammarCompareOn()));
+const rows = async () => await filterAsync(
+  C.ROWS,
+  async r => (r.id !== 'videos' || readyVideos().length) && (r.id !== 'grammar' || (await C.grammarCompareOn()))
+);
 
 test('/compare: 200, indexable, one H1, canonical, breadcrumbs under Teachers, in the sitemap, every language at its own address', async () => {
   const r = await get('/compare');
@@ -80,8 +85,8 @@ test('the table: one word per cell (plus the gate tag); each need opens its deta
   assert.deepEqual(heads, ['Classroom need', 'Oomba', 'Kahoot!', 'Classroomscreen', 'Brainingcamp']);
   assert.doesNotMatch(h, /cmp-i\b|cmp-pop|<sup|cmp-fn/, 'no "i" buttons, notes or footnote numbers');
   const trs = tableRows(h);
-  assert.equal(trs.length, rows().length);
-  assert.equal((tbody(h).match(/<tr class="cmp-det"/g) || []).length, rows().length, 'a detail row for every need');
+  assert.equal(trs.length, (await rows()).length);
+  assert.equal((tbody(h).match(/<tr class="cmp-det"/g) || []).length, (await rows()).length, 'a detail row for every need');
   const gated = new Set(C.ROWS.filter(r => r.gated).map(r => r.id));
   for (const tr of trs) {
     const id = /id="row-([a-zA-Z]+)"/.exec(tr)[1];
@@ -134,7 +139,7 @@ test('every claim about another product has a source: in its row\'s detail and i
   }
   const h = main((await get('/compare')).text);
   const esc = s => s.replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  for (const r of rows()) {
+  for (const r of await rows()) {
     const det = detailOf(h, r.id);
     for (const comp of C.COMPETITORS) {
       const cell = C.cellOf(r.id, comp.id);
@@ -149,7 +154,7 @@ test('every claim about another product has a source: in its row\'s detail and i
   // The Sources: a native <details>, collapsed by default, with every source's words, address and day.
   const det = /<details class="panel cmp-src" id="sources">([\s\S]*?)<\/details>/.exec(h);
   assert.ok(det, 'Sources is a <details> with no open attribute: collapsed by default');
-  const list = C.footnotes(C.CELLS, rows()).list;
+  const list = C.footnotes(C.CELLS, await rows()).list;
   assert.match(det[1], new RegExp(`<summary>Sources and how we checked \\(${list.length}\\)</summary>`));
   for (const f of list) assert.ok(det[1].includes(`<q class="cmp-quote" lang="en" dir="ltr">${esc(f.quote)}</q>`) && det[1].includes(`href="${f.url}"`), `source ${f.n} in the Sources`);
   // The sources list itself: one entry per source (address and words), in table order.
@@ -228,7 +233,7 @@ test('Grammar Lab closed, or open to testers only: no NoRedInk and no Grammar La
   try {
     for (const [on, users] of [[false, []], [false, ['*']], [true, []], [true, ['someone']]]) {
       await withGrammarLab(on, users, async () => {
-        assert.equal(C.grammarCompareOn(), false, `${on} ${users}`);
+        assert.equal(await C.grammarCompareOn(), false, `${on} ${users}`);
         const cmp = (await get('/compare')).text;
         assert.doesNotMatch(cmp, /noredink|grammar-lab|Grammar Lab|id="grammar"/i, `/compare with ${on} ${users}`);
         const home = (await get('/')).text;
@@ -243,7 +248,7 @@ test('Grammar Lab open to every visitor: /compare sets Grammar Lab beside NoRedI
   process.env.LANDING_AT_ROOT = '1';
   try {
     await withGrammarLab(true, ['*'], async () => {
-      assert.equal(C.grammarCompareOn(), true);
+      assert.equal(await C.grammarCompareOn(), true);
       const facts = C.grammarFacts();
       assert.deepEqual(facts.bands, ['K-2', '3-5', '6-8', '9-12']);
       assert.ok(facts.topics > 100 && facts.units > 20 && facts.rooms > 0, JSON.stringify(facts));
@@ -281,7 +286,7 @@ test('Grammar Lab open to every visitor: /compare sets Grammar Lab beside NoRedI
       }
       const srcs = /<details class="panel cmp-src" id="sources">([\s\S]*?)<\/details>/.exec(h)[1];
       const glList = C.footnotes(C.GRAMMAR_CELLS, C.GRAMMAR_ROWS, [C.GRAMMAR_RIVAL]).list;
-      assert.match(srcs, new RegExp(`\\((${C.footnotes(C.CELLS, rows()).list.length + glList.length})\\)</summary>`));
+      assert.match(srcs, new RegExp(`\\((${C.footnotes(C.CELLS, await rows()).list.length + glList.length})\\)</summary>`));
       for (const f of glList) assert.ok(srcs.includes(`href="${f.url}"`), f.url);
       // The notice names the four; no prices; the link goes to a page an anonymous visitor can open.
       assert.match(text(/<p class="cmp-line" id="notice">([\s\S]*?)<\/p>/.exec(h)[1]), /Kahoot!, Classroomscreen, Brainingcamp and NoRedInk are trademarks of their owners/);

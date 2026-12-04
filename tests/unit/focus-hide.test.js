@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const G = await import('../../server/services/games.js');
 const SC = await import('../../server/services/schools.js');
@@ -21,14 +21,14 @@ const { sitemapEntries } = await import('../../server/routes/seo.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const { deicon } = await import('../support/deicon.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => { resetLimits(); config.arcade = false; config.courses = false; });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (path, u) => { const r = await fetch(base + path, { headers: { ...H, ...(u ? { cookie: cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') }; };
+const get = async (path, u) => { const r = await fetch(base + path, { headers: { ...H, ...(u ? { cookie: await cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') }; };
 const gameLinks = s => new Set([...s.matchAll(/href="\/(?:g|play)\/([a-z0-9-]+)/g)].map(m => m[1]));
 const hiddenIn = s => [...gameLinks(s)].filter(x => FOCUS.HIDDEN_GAMES.includes(x));
 
@@ -36,25 +36,25 @@ const KEPT = ['brain-board', 'question-battle', 'tug-of-math', 'doodle-hoot', 'w
   'crossword', 'mistake-hunt', 'word-hunt', 'sudoku', 'word-peek', 'algebra-builder', 'arithmetic-lab', 'atlas-quest', 'castle-clash'];
 
 // ---------------------------------------------------------------- people
-const boss = auth.createUser({ username: 'FocusBoss', password: 'boss-password-1', role: 'admin' });
-const school = SC.createSchool(boss, { name: 'Focus School' }).school;
-const head = SC.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Focushead', role: 'admin' }).user;
-const teacher = auth.getUser(SC.createSchoolAccount(head, school.id, { rosterName: 'Mr Focus', role: 'teacher' }).user.id);
-const pupil = SC.createSchoolAccount(head, school.id, { rosterName: 'Pip Focus' }).user;
-const other = SC.createSchoolAccount(head, school.id, { rosterName: 'Olly Other' }).user;
-const klass = SC.createClass(teacher, school.id, { name: 'Focus 4B' }).class;
-assert.ok(SC.addToClass(teacher, klass.id, pupil.id).ok);
-const kid = auth.createUser({ username: 'FocusKid', password: 'rainbow-77' });
+const boss = await auth.createUser({ username: 'FocusBoss', password: 'boss-password-1', role: 'admin' });
+const school = (await SC.createSchool(boss, { name: 'Focus School' })).school;
+const head = (await SC.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Focushead', role: 'admin' })).user;
+const teacher = await auth.getUser((await SC.createSchoolAccount(head, school.id, { rosterName: 'Mr Focus', role: 'teacher' })).user.id);
+const pupil = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Pip Focus' })).user;
+const other = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Olly Other' })).user;
+const klass = (await SC.createClass(teacher, school.id, { name: 'Focus 4B' })).class;
+assert.ok((await SC.addToClass(teacher, klass.id, pupil.id)).ok);
+const kid = await auth.createUser({ username: 'FocusKid', password: 'rainbow-77' });
 
-test('the list: every hidden slug is a seed game, none of the kept ones is hidden, and the flag decides', () => {
-  const seeds = q.all("SELECT slug FROM games WHERE source='seed'").map(r => r.slug);
+test('the list: every hidden slug is a seed game, none of the kept ones is hidden, and the flag decides', async () => {
+  const seeds = (await qa.all("SELECT slug FROM games WHERE source='seed'")).map(r => r.slug);
   for (const s of FOCUS.HIDDEN_GAMES) assert.ok(seeds.includes(s), `${s} is a seed game`);
   for (const s of KEPT) assert.ok(!FOCUS.HIDDEN_GAMES.includes(s), `${s} is kept`);
   assert.equal(FOCUS.slugHidden('sum-racer'), true);
   assert.equal(FOCUS.slugHidden('crossword'), false);
   config.arcade = true; assert.equal(FOCUS.slugHidden('sum-racer'), false); assert.equal(FOCUS.hiddenSql(), '');
   // Nothing changed in the database: the rows are all still there and published.
-  for (const s of FOCUS.HIDDEN_GAMES) assert.equal(G.getGameBySlug(s).status, 'published', s);
+  for (const s of FOCUS.HIDDEN_GAMES) assert.equal((await G.getGameBySlug(s)).status, 'published', s);
 });
 
 test('Learn (by topic and filtered) and search list no hidden game and keep the others', async () => {
@@ -83,18 +83,18 @@ test('Learn (by topic and filtered) and search list no hidden game and keep the 
   const racer = await get('/search?q=sum+racer');
   assert.deepEqual(hiddenIn(racer.text), []);
   assert.ok(gameLinks((await get('/search?q=crossword')).text).has('crossword'));
-  for (const s of FOCUS.HIDDEN_GAMES) assert.ok(!G.search(null, { text: s.replace(/-/g, ' '), limit: 60 }).some(g => g.slug === s), `search ${s}`);
+  for (const s of FOCUS.HIDDEN_GAMES) assert.ok(!(await G.search(null, { text: s.replace(/-/g, ' '), limit: 60 })).some(g => g.slug === s), `search ${s}`);
 });
 
-test('the sitemap and Oomba’s game search leave hidden games and courses out', () => {
-  const paths = sitemapEntries().map(e => e.path);
+test('the sitemap and Oomba’s game search leave hidden games and courses out', async () => {
+  const paths = (await sitemapEntries()).map(e => e.path);
   for (const s of FOCUS.HIDDEN_GAMES) assert.ok(!paths.includes(`/g/${s}`), s);
   assert.ok(paths.includes('/g/crossword') && paths.includes('/g/brain-board'));
   assert.ok(!paths.some(p => p.startsWith('/courses/') || /^\/teachers\/(cs-quest|number-quest|cyber-defenders)$/.test(p)));
   assert.ok(!paths.includes('/learn/music-games') && paths.includes('/learn/word-games'));
-  const found = [...searchGames({ topic: 'addition' }), ...searchGames({ topic: 'coding' }), ...searchGames({ topic: 'fractions' }), ...searchGames({ topic: 'spelling' })];
+  const found = [...(await searchGames({ topic: 'addition' })), ...(await searchGames({ topic: 'coding' })), ...(await searchGames({ topic: 'fractions' })), ...(await searchGames({ topic: 'spelling' }))];
   assert.ok(!found.some(x => FOCUS.HIDDEN_GAMES.includes(x.id)), found.map(x => x.id).join());
-  assert.ok(searchGames({ topic: 'vocabulary' }).some(x => x.id === 'crossword'));
+  assert.ok((await searchGames({ topic: 'vocabulary' })).some(x => x.id === 'crossword'));
 });
 
 test('a hidden game’s page and play page say it is not available, with the way to Learn; the admin still opens it', async () => {
@@ -114,25 +114,25 @@ test('a hidden game’s page and play page say it is not available, with the way
 });
 
 test('a game built with the Builder is never hidden, whatever it is called', async () => {
-  const g = G.createGame(kid.id, { title: 'Sum Racer Remix', category: 'arcade' });
-  const v = G.addVersion(g.id, '<!doctype html><title>x</title><p>hi</p>', { safetyStatus: 'passed' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
-  const row = G.getGame(g.id);
+  const g = await G.createGame(kid.id, { title: 'Sum Racer Remix', category: 'arcade' });
+  const v = await G.addVersion(g.id, '<!doctype html><title>x</title><p>hi</p>', { safetyStatus: 'passed' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+  const row = await G.getGame(g.id);
   assert.equal(FOCUS.gameHidden(row), false);
   assert.equal((await get(`/g/${row.slug}`)).status, 200);
   assert.equal((await get(`/play/${row.slug}`)).status, 200);
 });
 
 test('a class with a hidden game assigned keeps playing it; anyone else does not', async () => {
-  const racer = G.getGameBySlug('sum-racer');
+  const racer = await G.getGameBySlug('sum-racer');
   // Not assignable anew while hidden.
   assert.equal((await get('/teach/assign?game=sum-racer', teacher)).status, 404);
   assert.equal((await get('/teach/assign?game=crossword', teacher)).status, 200);
   // A class that had it assigned before the change (the assignment is made directly, as it was then).
-  const r = F.assignGame(teacher, klass.id, racer.id, {});
+  const r = await F.assignGame(teacher, klass.id, racer.id, {});
   assert.ok(r.ok, JSON.stringify(r));
-  assert.equal(FOCUS.mayOpenHidden(auth.getUser(pupil.id), racer), true);
-  assert.equal(FOCUS.mayOpenHidden(auth.getUser(other.id), racer), false);
+  assert.equal(await FOCUS.mayOpenHidden(await auth.getUser(pupil.id), racer), true);
+  assert.equal(await FOCUS.mayOpenHidden(await auth.getUser(other.id), racer), false);
   assert.equal((await get('/play/sum-racer', pupil)).status, 200);
   assert.equal((await get('/g/sum-racer', pupil)).status, 200);
   assert.equal((await get('/play/sum-racer', teacher)).status, 200);
@@ -142,7 +142,7 @@ test('a class with a hidden game assigned keeps playing it; anyone else does not
   // Still off every list for the class too.
   assert.deepEqual(hiddenIn((await get('/learn', pupil)).text), []);
   // Taken off the class: gone for them as well.
-  q.run('UPDATE class_lessons SET removed_at=? WHERE id=?', Date.now(), r.classLesson.id);
+  await qa.run('UPDATE class_lessons SET removed_at=? WHERE id=?', Date.now(), r.classLesson.id);
   assert.equal((await get('/play/sum-racer', pupil)).status, 404);
 });
 
@@ -150,15 +150,15 @@ test('courses answer the normal 404 for new visitors; a class with a course less
   const paths = ['/courses', '/courses/cs-quest', '/courses/number-quest', '/teachers/cs-quest', '/teachers/number-quest', '/teachers/cyber-defenders', '/number-quest/sorting-game'];
   for (const p of paths) for (const who of [null, kid, pupil]) assert.equal((await get(p, who)).status, 404, `${p} for ${who ? who.username : 'a visitor'}`);
   for (const p of ['/teach/cs-quest', '/teach/cyber-defenders']) assert.equal((await get(p, teacher)).status, 404, p);
-  const api = await fetch(`${base}/api/cs-quest/catalog`, { headers: { cookie: cookieFor(teacher.id) } });
+  const api = await fetch(`${base}/api/cs-quest/catalog`, { headers: { cookie: await cookieFor(teacher.id) } });
   assert.equal(api.status, 404);
   // A course game's page has no course to send a visitor to.
   assert.equal((await get('/g/trick-inbox')).status, 404);
   // A class with a course lesson assigned (lessons.kind='course', as CS Quest's lessons are).
-  const crossword = G.getGameBySlug('crossword');
-  const r = F.assignGame(teacher, klass.id, crossword.id, {});
-  q.run("UPDATE lessons SET kind='course' WHERE id=?", r.classLesson.lesson_id);
-  assert.equal(FOCUS.hasCourseLesson(auth.getUser(pupil.id)), true);
+  const crossword = await G.getGameBySlug('crossword');
+  const r = await F.assignGame(teacher, klass.id, crossword.id, {});
+  await qa.run("UPDATE lessons SET kind='course' WHERE id=?", r.classLesson.lesson_id);
+  assert.equal(await FOCUS.hasCourseLesson(await auth.getUser(pupil.id)), true);
   assert.notEqual((await get('/courses/cs-quest', pupil)).status, 404);
   assert.notEqual((await get('/teachers/cs-quest', teacher)).status, 404);
   assert.notEqual((await get('/teach/cs-quest', teacher)).status, 404);
@@ -166,7 +166,7 @@ test('courses answer the normal 404 for new visitors; a class with a course less
   // Its lesson page and the gradebook still open.
   assert.equal((await get(`/class/${klass.id}/lessons/${r.classLesson.id}`, pupil)).status, 200);
   assert.equal((await get(`/class/${klass.id}/progress`, teacher)).status, 200);
-  q.run('UPDATE class_lessons SET removed_at=? WHERE id=?', Date.now(), r.classLesson.id);
+  await qa.run('UPDATE class_lessons SET removed_at=? WHERE id=?', Date.now(), r.classLesson.id);
 });
 
 test('the Builder’s start offers Classroom lesson and Classroom activity only; an Arcade link falls back', async () => {
@@ -198,10 +198,10 @@ test('with ARCADE and COURSES on, everything is back', async () => {
     assert.equal((await get('/g/sum-racer')).status, 200);
     assert.equal((await get('/courses/cs-quest')).status, 200);
     assert.equal((await get('/teachers/cs-quest')).status, 200);
-    const paths = sitemapEntries().map(e => e.path);
+    const paths = (await sitemapEntries()).map(e => e.path);
     assert.ok(paths.includes('/g/sum-racer') && paths.includes('/courses/cs-quest') && paths.includes('/learn/music-games'));
     assert.ok(gameLinks((await get('/learn')).text).has('sum-racer'));
-    assert.ok(searchGames({ topic: 'addition' }).some(x => x.id === 'sum-racer'));
+    assert.ok((await searchGames({ topic: 'addition' })).some(x => x.id === 'sum-racer'));
     const b = await get('/build/new', kid);
     assert.deepEqual([...b.text.matchAll(/class="su-kind" data-kind="([a-z]+)"/g)].map(m => m[1]), ['activity', 'classgame', 'arcade']);
     const land = await get('/');

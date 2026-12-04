@@ -210,8 +210,8 @@ test('Atlas Quest Live: the us and ca regions ask about their own places, with t
 
 test('Atlas Quest Live, a US round with 3 players: the right state, a neighbour (a near miss) and a far one, scored by the server', async () => {
   reset();
-  publish(official, liveHtml("live.on('question', () => {});", { quiz: true }), { source: 'seed', slug: 'atlas-quest-live', title: 'Atlas Quest Live' });
-  const s = open(teacher, { mode: 'atlas', starter: 'atlas:us:easy:find:5:30', audience: 'open', lang: 'en' });
+  await publish(official, liveHtml("live.on('question', () => {});", { quiz: true }), { source: 'seed', slug: 'atlas-quest-live', title: 'Atlas Quest Live' });
+  const s = await open(teacher, { mode: 'atlas', starter: 'atlas:us:easy:find:5:30', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const ps = [await player(s), await player(s), await player(s)];
   h.send({ t: 'h', a: 'start' });

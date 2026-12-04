@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { q, now } from '../db.js';
+import { now, qa } from '../db.js';
 import { onAccountMerge } from './schools.js';
 import { stashPendingFact, isGuestUser, onPendingWin } from './courses.js';
 import { tokenize, normTyped } from './grammar-lab-text.js';
@@ -70,21 +70,21 @@ export const readsAloud = (t, p = null) => !!(t && band(t.band) && band(t.band).
 
 // ------------------------------------------------------------------------------------------------- progress
 /** The topics this player has mastered: Set of ids (a guest has none: theirs are pending wins). */
-export function masteredSet(user) {
+export async function masteredSet(user) {
   if (!user || isGuestUser(user)) return new Set();
-  return new Set(q.all('SELECT step FROM course_progress WHERE user_id=? AND course=? AND completed_at IS NOT NULL', user.id, SLUG).map(r => r.step));
+  return new Set((await qa.all('SELECT step FROM course_progress WHERE user_id=? AND course=? AND completed_at IS NOT NULL', user.id, SLUG)).map(r => r.step));
 }
 /** A guest's topics waiting for sign-in: Set of ids (a passed room waits as 'room:<topic>': roomPendingSet). */
-export function pendingSet(user) {
+export async function pendingSet(user) {
   if (!user || !isGuestUser(user)) return new Set();
-  return new Set(q.all("SELECT step FROM course_pending_wins WHERE user_id=? AND course=? AND kind='win'", user.id, SLUG).map(r => r.step).filter(k => !k.startsWith(ROOM_PREFIX)));
+  return new Set((await qa.all("SELECT step FROM course_pending_wins WHERE user_id=? AND course=? AND kind='win'", user.id, SLUG)).map(r => r.step).filter(k => !k.startsWith(ROOM_PREFIX)));
 }
 const ROOM_PREFIX = 'room:';
 // What else wants to know when a player masters a topic or passes a room (services/grammar-lab-assign.js: the class
 // assignments that this completes). Registered on import; called after the row is written.
 const changeHandlers = [];
 export const onGrammarChange = fn => { changeHandlers.push(fn); };
-const changed = (user, what) => { for (const fn of changeHandlers) { try { fn(user, what); } catch { /* an assignment's sync never breaks the quiz */ } } };
+const changed = async (user, what) => { for (const fn of changeHandlers) { try { await fn(user, what); } catch { /* an assignment's sync never breaks the quiz */ } } };
 /** Each topic of a unit with its state, worked out now from the rows (never cached):
  *  [{ topic, mastered, pending, open, started, part, mark, room }]. A topic opens when the one before it in the unit is
  *  mastered; a topic mastered anywhere (it is shared) is mastered, and open, in every unit that uses it.
@@ -93,9 +93,12 @@ const changed = (user, what) => { for (const fn of changeHandlers) { try { fn(us
  *  A student who reaches only assigned work (services/grammar-lab-access.js reachOf): an assigned unit's topics open in
  *  the unit's order, an assigned topic and an assigned room open at once, and nothing else opens (a topic they mastered
  *  stays open); assigned says which topics are theirs to do. reach: the visitor's reach, when the caller has it. */
-export function unitStates(user, p, reach = reachOf(user)) {
-  const done = masteredSet(user), pend = pendingSet(user), passed = roomPassedSet(user);
-  const runs = runLevels(user);
+export async function unitStates(user, p, reach) {
+  if (reach === undefined)
+    reach = await reachOf(user);
+
+  const done = await masteredSet(user), pend = await pendingSet(user), passed = await roomPassedSet(user);
+  const runs = await runLevels(user);
   const admin = !!user && user.role === 'admin';
   const partOf = new Map();
   for (const part of p.parts || []) if (part.title && part.topics.length) partOf.set(part.topics[0], part.title);
@@ -116,10 +119,10 @@ export function unitStates(user, p, reach = reachOf(user)) {
   });
 }
 /** Each topic this player has a quiz run on: Map(topic id -> { live (a run in progress, not mastered), level, levels }). */
-function runLevels(user) {
+async function runLevels(user) {
   const out = new Map();
   if (!user) return out;
-  for (const r of q.all("SELECT topic, state FROM grammar_lab_quiz WHERE user_id=? AND topic NOT LIKE 'room:%'", user.id)) {
+  for (const r of await qa.all("SELECT topic, state FROM grammar_lab_quiz WHERE user_id=? AND topic NOT LIKE 'room:%'", user.id)) {
     let st = null; try { st = JSON.parse(r.state); } catch { st = null; }
     const levels = st && Array.isArray(st.levels) ? st.levels.length : 0;
     out.set(r.topic, { live: !!(st && !st.mastered && levels), level: levels ? Math.min(st.level || 0, levels - 1) + 1 : 1, levels });
@@ -134,54 +137,57 @@ export function alsoIn(id, p = null) {
   return out;
 }
 /** A unit's ring: { done, total, started (in progress: a run going, not mastered) } from the live topic states. */
-export function unitProgress(user, p, reach = reachOf(user)) {
-  const list = unitStates(user, p, reach);
+export async function unitProgress(user, p, reach) {
+  if (reach === undefined)
+    reach = await reachOf(user);
+
+  const list = await unitStates(user, p, reach);
   return { done: list.filter(s => s.mastered).length, total: list.length, started: list.filter(s => !s.mastered && s.level).length };
 }
 /** A band's counts for the course page: distinct topics mastered and in progress across its units. */
-export function bandProgress(user, units) {
+export async function bandProgress(user, units) {
   const mastered = new Set(), started = new Set();
-  for (const { p } of units) for (const s of unitStates(user, p)) { if (s.mastered) mastered.add(s.topic.id); else if (s.level) started.add(s.topic.id); }
+  for (const { p } of units) for (const s of await unitStates(user, p)) { if (s.mastered) mastered.add(s.topic.id); else if (s.level) started.add(s.topic.id); }
   return { mastered: mastered.size, started: started.size };
 }
 /** The next topic to master, live, never a mastered one (nor a guest's pending one, nor `afterId`): the first open one in
  *  this unit, else the first open one in the band's other units, in order. -> { ...state, unit } or null. */
-export function nextTopic(user, p, afterId = null) {
-  const reach = reachOf(user);
-  const pick = u => {
-    const s = unitStates(user, u, reach).find(x => x.open && !x.mastered && !x.pending && x.topic.id !== afterId);
+export async function nextTopic(user, p, afterId = null) {
+  const reach = await reachOf(user);
+  const pick = async u => {
+    const s = (await unitStates(user, u, reach)).find(x => x.open && !x.mastered && !x.pending && x.topic.id !== afterId);
     return s ? { ...s, unit: u } : null;
   };
-  const here = pick(p);
+  const here = await pick(p);
   if (here) return here;
-  for (const u of pathwaysOf(p.band)) if (u.id !== p.id) { const s = pick(u); if (s) return s; }
+  for (const u of pathwaysOf(p.band)) if (u.id !== p.id) { const s = await pick(u); if (s) return s; }
   return null;
 }
-function markMastered(user, id) {
+async function markMastered(user, id) {
   const t = now(), b = (topic(id) || {}).band || '';
-  q.run('INSERT OR IGNORE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,NULL,NULL,0,NULL,NULL)', user.id, SLUG, id, b);
-  q.run('UPDATE course_progress SET read_at=COALESCE(read_at, ?), checked_at=COALESCE(checked_at, ?), completed_at=COALESCE(completed_at, ?) WHERE user_id=? AND course=? AND step=?', t, t, t, user.id, SLUG, id);
-  changed(user, { topic: id });
+  await qa.run('INSERT OR IGNORE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,NULL,NULL,0,NULL,NULL)', user.id, SLUG, id, b);
+  await qa.run('UPDATE course_progress SET read_at=COALESCE(read_at, ?), checked_at=COALESCE(checked_at, ?), completed_at=COALESCE(completed_at, ?) WHERE user_id=? AND course=? AND step=?', t, t, t, user.id, SLUG, id);
+  await changed(user, { topic: id });
 }
 // A guest's mastery, once they sign in (services/courses.js applyPendingWins): the topic is mastered for real. A guest's
 // passed room ('room:<topic>') is carried over the same way: the room is passed on the account (its own fixes stay with
 // the guest's sitting; the pass is what counts).
-onPendingWin(SLUG, (user, id) => {
-  if (id.startsWith(ROOM_PREFIX)) { const tid = id.slice(ROOM_PREFIX.length); if (!room(tid)) return false; markRoomPassed(user, tid); return true; }
-  if (!topic(id)) return false; markMastered(user, id); return true;
+onPendingWin(SLUG, async (user, id) => {
+  if (id.startsWith(ROOM_PREFIX)) { const tid = id.slice(ROOM_PREFIX.length); if (!room(tid)) return false; await markRoomPassed(user, tid); return true; }
+  if (!topic(id)) return false; await markMastered(user, id); return true;
 });
 
 // ------------------------------------------------------------------------------------------------- the quiz
-function readRun(user, id) {
-  const r = user && q.get('SELECT state FROM grammar_lab_quiz WHERE user_id=? AND topic=?', user.id, id);
+async function readRun(user, id) {
+  const r = user && (await qa.get('SELECT state FROM grammar_lab_quiz WHERE user_id=? AND topic=?', user.id, id));
   if (!r) return null;
   let s; try { s = JSON.parse(r.state); } catch { return null; }
-  return id.startsWith(ROOM_PREFIX) ? s : fitRun(user, id, s);
+  return id.startsWith(ROOM_PREFIX) ? s : await fitRun(user, id, s);
 }
 /** A run kept across a change to its topic's items (a rebuild that added or took out items): its progress stays (level,
  *  streak, counter, bar), and every item place it holds is one the topic has now. A question on screen whose item is
  *  gone is swapped for one the run has not shown. -> the run (saved when it changed). */
-function fitRun(user, id, s) {
+async function fitRun(user, id, s) {
   const t = topic(id);
   if (!s || !t || s.mastered || !s.cur || !Array.isArray(s.levels)) return s;
   const n = t.items.length;
@@ -195,20 +201,20 @@ function fitRun(user, id, s) {
   const shown = new Set(s.seq);
   for (let i = 0; i < n; i++) if (!shown.has(i) && !s.queue.includes(i)) s.queue.push(i);
   if (!ok(s.cur.item)) s.cur = { item: s.queue.length ? s.queue.shift() : 0, missed: false };
-  saveRun(user, id, s);
+  await saveRun(user, id, s);
   return s;
 }
-function saveRun(user, id, s) {
+async function saveRun(user, id, s) {
   const t = now();
-  q.run('INSERT INTO grammar_lab_quiz(user_id, topic, state, started_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id, topic) DO UPDATE SET state=excluded.state, updated_at=excluded.updated_at', user.id, id, JSON.stringify(s), t, t);
+  await qa.run('INSERT INTO grammar_lab_quiz(user_id, topic, state, started_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id, topic) DO UPDATE SET state=excluded.state, updated_at=excluded.updated_at', user.id, id, JSON.stringify(s), t, t);
 }
 /** What the page shows of a run (services/grammar-lab-mastery.js summary). */
 export const summaryOf = s => M.summary(s);
 /** The run on screen, or null. */
-export const currentRun = (user, id) => readRun(user, id);
+export const currentRun = async (user, id) => await readRun(user, id);
 /** Start this player's run on a topic: a run in progress is kept (unless again is asked); a finished one starts over. */
-export function startRun(user, t, { again = false } = {}) {
-  const have = readRun(user, t.id);
+export async function startRun(user, t, { again = false } = {}) {
+  const have = await readRun(user, t.id);
   if (have && !have.mastered && !again) return have;
   const s = M.newRun({ levels: t.levels, items: t.items.length, seed: `${user.id}|${t.id}|${crypto.randomBytes(6).toString('hex')}` });
   // The questions of the last mastered run stay for "look back" while the student practices again.
@@ -216,7 +222,7 @@ export function startRun(user, t, { again = false } = {}) {
   if (last) s.lastMastered = last;
   // how many times this player started the topic's quiz (the teacher's "attempts")
   s.runs = ((have && have.runs) || (have ? 1 : 0)) + 1;
-  saveRun(user, t.id, s);
+  await saveRun(user, t.id, s);
   return s;
 }
 /** What the page marks a question with: 'tap' (word places: tap, capfix), 'gaps' (the gaps after word i), 'choice' (the
@@ -333,18 +339,18 @@ const marksAsWritten = it => {
 const sameMarks = (a, b) => { const A = new Map(a), Bm = new Map(b); return A.size === Bm.size && [...A].every(([g, m]) => Bm.get(g) === m); };
 /** One try on the question on screen. -> { result, kind, levelDone, mastered, summary, question, hint, win } or null
  *  when there is no question to answer. win: 'mastered' (recorded) | 'pending' (a guest's, kept until sign-in). */
-export function answerRun(user, t, marked, { hinted = false } = {}) {
-  const s = readRun(user, t.id);
+export async function answerRun(user, t, marked, { hinted = false } = {}) {
+  const s = await readRun(user, t.id);
   if (!s || s.mastered || !s.cur) return null;
   const item = t.items[s.cur.item];
   const result = grade(item, marked, kindOf(t, item), { missed: !!s.cur.missed });
   if (!result) return null;
   const out = M.answer(s, result, { hinted: hinted === true });
-  saveRun(user, t.id, s);
+  await saveRun(user, t.id, s);
   let win = null;
   if (out.mastered) {
-    if (isGuestUser(user)) { stashPendingFact(user, COURSE, { key: t.id }, 'win'); win = 'pending'; }
-    else { markMastered(user, t.id); win = 'mastered'; }
+    if (isGuestUser(user)) { await stashPendingFact(user, COURSE, { key: t.id }, 'win'); win = 'pending'; }
+    else { await markMastered(user, t.id); win = 'mastered'; }
   }
   // after: a question that asked about a faulty sentence (a fragment, a modifier in the wrong place, a wordy or weak
   // sentence) shows its sentence fixed once it is answered right; it is sent only now, never with the question
@@ -370,8 +376,8 @@ export function rightOf(t, it) {
   return { text: it.right, marks: [], ...(it.italic ? { italic: it.options[it.answer[0]] } : {}) };
 }
 /** The questions of this player's last run, after mastery, for "look back": [{ text, marks, italic?, ok }]. */
-export function reviewOf(user, t) {
-  const s = readRun(user, t.id);
+export async function reviewOf(user, t) {
+  const s = await readRun(user, t.id);
   const list = s && (s.mastered ? s.history : s.lastMastered);
   if (!list) return [];
   return list.map(h => ({ ...rightOf(t, t.items[h.item]), ok: h.ok, ...(h.ok ? {} : { hint: !!h.hint }) }));
@@ -382,15 +388,15 @@ export function reviewOf(user, t) {
 export const room = id => (data().rooms && Object.hasOwn(data().rooms, id) ? data().rooms[id] : null);
 const ROOM_KEY = id => `room:${id}`;
 /** The topics whose room this player has passed: Set of ids. */
-export function roomPassedSet(user) {
+export async function roomPassedSet(user) {
   if (!user) return new Set();
-  return new Set(q.all("SELECT topic, state FROM grammar_lab_quiz WHERE user_id=? AND topic LIKE 'room:%'", user.id)
+  return new Set((await qa.all("SELECT topic, state FROM grammar_lab_quiz WHERE user_id=? AND topic LIKE 'room:%'", user.id))
     .filter(r => { try { return JSON.parse(r.state).passed === true; } catch { return false; } }).map(r => r.topic.slice(5)));
 }
 /** The room as a proofread step (services/proof-steps.js reads it the same way as a class's): hints allowed. */
 const roomStep = r => ({ title: r.title, items: JSON.stringify({ tell: 'total', hints: true, passages: r.passages }), show_answers: 0 });
-function readRoom(user, id) {
-  const st = readRun(user, ROOM_KEY(id)) || {};
+async function readRoom(user, id) {
+  const st = (await readRun(user, ROOM_KEY(id))) || {};
   return { edits: Array.isArray(st.edits) ? st.edits : [], handedIn: !!st.handedIn, marks: st.marks || '', score: st.score ?? null, hints: st.hints || 0,
     passed: st.passed === true, passedAt: st.passedAt || null, found: st.found || 0, tries: st.tries || 0 };
 }
@@ -403,19 +409,19 @@ function roomViewOf(id, st) {
   return { ...view, glRoom: { need: r.need, passed: st.passed } };
 }
 /** Opening the room: a try already handed in starts over (a room can be tried again); fixes not handed in are kept. */
-export function roomOpen(user, id) {
+export async function roomOpen(user, id) {
   if (!user || !room(id)) return null;
-  const st = readRoom(user, id);
-  if (st.handedIn) { Object.assign(st, { edits: [], handedIn: false, marks: '', score: null, hints: 0, found: 0 }); saveRun(user, ROOM_KEY(id), st); }
+  const st = await readRoom(user, id);
+  if (st.handedIn) { Object.assign(st, { edits: [], handedIn: false, marks: '', score: null, hints: 0, found: 0 }); await saveRun(user, ROOM_KEY(id), st); }
   return roomViewOf(id, st);
 }
 /** The room's fixes from the game: saved, a hint answered (the key stays here), or handed in and checked with Mistake
  *  Hunt's checker. Handing in passes the room when at least its need of mistakes are found.
  *  -> { ok, view, hint?, passed? } | { ok: false, code } */
-export function roomSave(user, id, edits, { handIn = false, hint = null } = {}) {
+export async function roomSave(user, id, edits, { handIn = false, hint = null } = {}) {
   const r = room(id);
   if (!user || !r) return { ok: false, code: 'notFound' };
-  const step = roomStep(r), st = readRoom(user, id);
+  const step = roomStep(r), st = await readRoom(user, id);
   if (st.handedIn) return { ok: false, code: 'handedIn' };
   const ce = PS.cleanEdits(step, edits);
   if (!ce.ok) return ce;
@@ -430,24 +436,24 @@ export function roomSave(user, id, edits, { handIn = false, hint = null } = {}) 
     Object.assign(st, { handedIn: true, marks: m.marks, score: m.score, found: m.found, tries: st.tries + 1 });
     if (m.found >= r.need && !st.passed) { st.passed = true; st.passedAt = now(); }
   }
-  saveRun(user, ROOM_KEY(id), st);
+  await saveRun(user, ROOM_KEY(id), st);
   if (handIn && st.passed) {
     // A guest's pass waits for sign-in, as a mastered topic does (honored by onPendingWin above).
-    if (isGuestUser(user)) stashPendingFact(user, COURSE, { key: `${ROOM_PREFIX}${id}` }, 'win');
-    else changed(user, { room: id });
+    if (isGuestUser(user)) await stashPendingFact(user, COURSE, { key: `${ROOM_PREFIX}${id}` }, 'win');
+    else await changed(user, { room: id });
   }
   return { ok: true, view: roomViewOf(id, st), ...(h !== undefined ? { hint: h } : {}), ...(handIn ? { passed: st.passed } : {}) };
 }
 /** A room passed on this account without a try here (a guest's pass honored at sign-in): kept when already passed. */
-function markRoomPassed(user, id) {
-  const st = readRoom(user, id);
+async function markRoomPassed(user, id) {
+  const st = await readRoom(user, id);
   if (st.passed) return;
   Object.assign(st, { passed: true, passedAt: now() });
-  saveRun(user, ROOM_KEY(id), st);
-  changed(user, { room: id });
+  await saveRun(user, ROOM_KEY(id), st);
+  await changed(user, { room: id });
 }
 /** A room's tries for one player: { passed, tries, found, passedAt } (the teacher's views). */
-export const roomInfo = (user, id) => { const st = readRoom(user, id); return { passed: st.passed, tries: st.tries, found: st.found, passedAt: st.passedAt }; };
+export const roomInfo = async (user, id) => { const st = await readRoom(user, id); return { passed: st.passed, tries: st.tries, found: st.found, passedAt: st.passedAt }; };
 /** The link that opens a topic's room in the Mistake Hunt game (the band too when the unit is opened in a band other
  *  than its first, so "back" returns there). */
 export const roomHref = (unitId, id, bandId = null) => {
@@ -525,19 +531,19 @@ export function gradeNumber(v) {
   const g = m[1].toLowerCase() === 'k' ? 0 : Number(m[1]);
   return g >= 0 && g <= GRADE_CAP ? g : null;
 }
-const placeRow = id => (id ? q.get('SELECT * FROM grammar_lab_place WHERE user_id=?', id) : null) || null;
+const placeRow = async id => (id ? await qa.get('SELECT * FROM grammar_lab_place WHERE user_id=?', id) : null) || null;
 /** The student's grade now, and where it came from: { grade (0..12) | null, from: 'declared' | 'number-quest' |
  *  'school' | 'class' | null }. */
-export function gradeOf(user) {
+export async function gradeOf(user) {
   if (!user || !user.id || isGuestUser(user)) return { grade: null, from: null };
-  const row = placeRow(user.id);
+  const row = await placeRow(user.id);
   if (row && row.grade !== null) { const g = deriveGrade(row.grade, row.grade_declared_at); if (g !== null) return { grade: g, from: 'declared' }; }
-  const nq = q.get('SELECT grade, grade_declared_at FROM nq_placement WHERE user_id=?', user.id);
+  const nq = await qa.get('SELECT grade, grade_declared_at FROM nq_placement WHERE user_id=?', user.id);
   if (nq && nq.grade !== null) { const g = deriveGrade(nq.grade, nq.grade_declared_at); if (g !== null) return { grade: g, from: 'number-quest' }; }
-  for (const r of q.all("SELECT grade FROM school_members WHERE user_id=? AND role='student' AND status='active' ORDER BY joined_at", user.id)) {
+  for (const r of await qa.all("SELECT grade FROM school_members WHERE user_id=? AND role='student' AND status='active' ORDER BY joined_at", user.id)) {
     const g = gradeNumber(r.grade); if (g !== null) return { grade: g, from: 'school' };
   }
-  for (const r of q.all(`SELECT c.grade FROM class_members m JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL
+  for (const r of await qa.all(`SELECT c.grade FROM class_members m JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL
       WHERE m.user_id=? AND m.role='student' AND m.status='active' ORDER BY m.joined_at`, user.id)) {
     const g = gradeNumber(r.grade); if (g !== null) return { grade: g, from: 'class' };
   }
@@ -545,35 +551,35 @@ export function gradeOf(user) {
 }
 /** Where this student starts: { band (a band id) | null, grade, from: 'teacher' (a teacher's choice, absolute) |
  *  'grade' (seeded by the grade) | null (nothing known yet), setBy }. */
-export function placeOf(user) {
-  const g = gradeOf(user), row = user && user.id && !isGuestUser(user) ? placeRow(user.id) : null;
+export async function placeOf(user) {
+  const g = await gradeOf(user), row = user && user.id && !isGuestUser(user) ? await placeRow(user.id) : null;
   if (row && row.band && BAND_IDS.includes(row.band)) return { band: row.band, grade: g.grade, gradeFrom: g.from, from: 'teacher', setBy: row.set_by || null };
   if (g.grade !== null) return { band: bandOfGrade(g.grade), grade: g.grade, gradeFrom: g.from, from: 'grade', setBy: null };
   return { band: null, grade: null, gradeFrom: null, from: null, setBy: null };
 }
 /** The student's own grade, declared on the course page (0..12; 'K' is 0). Never for a guest. -> placeOf | null */
-export function declareGrade(user, grade) {
+export async function declareGrade(user, grade) {
   const g = gradeNumber(grade);
   if (!user || !user.id || isGuestUser(user) || g === null) return null;
   const t = now();
-  q.run(`INSERT INTO grammar_lab_place(user_id, grade, grade_declared_at, band, set_by, updated_at) VALUES (?,?,?,NULL,NULL,?)
+  await qa.run(`INSERT INTO grammar_lab_place(user_id, grade, grade_declared_at, band, set_by, updated_at) VALUES (?,?,?,NULL,NULL,?)
     ON CONFLICT(user_id) DO UPDATE SET grade=excluded.grade, grade_declared_at=excluded.grade_declared_at, updated_at=excluded.updated_at`, user.id, g, t, t);
-  return placeOf(user);
+  return await placeOf(user);
 }
 /** A teacher's choice of band for a student (absolute: it wins over any grade), or null to go back to the grade. The
  *  caller checks who may (services/grammar-lab-assign.js setBand). -> placeOf */
-export function setBandFor(student, band, byId) {
+export async function setBandFor(student, band, byId) {
   const b = band === null || band === '' ? null : BAND_IDS.includes(band) ? band : undefined;
   if (!student || !student.id || isGuestUser(student) || b === undefined) return null;
-  q.run(`INSERT INTO grammar_lab_place(user_id, grade, grade_declared_at, band, set_by, updated_at) VALUES (?,NULL,NULL,?,?,?)
+  await qa.run(`INSERT INTO grammar_lab_place(user_id, grade, grade_declared_at, band, set_by, updated_at) VALUES (?,NULL,NULL,?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET band=excluded.band, set_by=excluded.set_by, updated_at=excluded.updated_at`, student.id, b, b ? byId : null, now());
-  return placeOf(student);
+  return await placeOf(student);
 }
 
 // A school account merged into a student's own account brings its quiz runs and placement (the student's own rows win).
-onAccountMerge(({ from, into }) => {
-  q.run('UPDATE OR IGNORE grammar_lab_quiz SET user_id=? WHERE user_id=?', into, from);
-  q.run('DELETE FROM grammar_lab_quiz WHERE user_id=?', from);
-  q.run('UPDATE OR IGNORE grammar_lab_place SET user_id=? WHERE user_id=?', into, from);
-  q.run('DELETE FROM grammar_lab_place WHERE user_id=?', from);
+onAccountMerge(async ({ from, into }) => {
+  await qa.run('UPDATE OR IGNORE grammar_lab_quiz SET user_id=? WHERE user_id=?', into, from);
+  await qa.run('DELETE FROM grammar_lab_quiz WHERE user_id=?', from);
+  await qa.run('UPDATE OR IGNORE grammar_lab_place SET user_id=? WHERE user_id=?', into, from);
+  await qa.run('DELETE FROM grammar_lab_place WHERE user_id=?', from);
 });

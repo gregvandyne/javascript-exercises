@@ -421,18 +421,18 @@ const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
 const C = await import('../../server/services/courses.js');
 const { chromium } = await import('@playwright/test');
-seed({ quiet: true });
+await seed({ quiet: true });
 const course = C.getCourse('cyber-defenders');
-const kid = auth.createUser({ username: `cybgf${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid', role: 'admin' });
-C.setBand(kid, course, '2');
-const kid1b = auth.createUser({ username: `cybgp${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid', role: 'admin' });
-C.setBand(kid1b, course, '1b');
+const kid = await auth.createUser({ username: `cybgf${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid', role: 'admin' });
+await C.setBand(kid, course, '2');
+const kid1b = await auth.createUser({ username: `cybgp${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid', role: 'admin' });
+await C.setBand(kid1b, course, '1b');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const sessionCookie = (user) => {
+const sessionCookie = async user => {
   let cookie = '';
-  auth.startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, user.id);
+  await auth.startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, user.id);
   const [name, value] = cookie.split(/=(.*)/).filter(Boolean);
   return { name, value };
 };
@@ -445,7 +445,7 @@ test("Greg's slide renders the same box % at 390/834/1280, contains slot 3, and 
     const seen = {};
     for (const w of [390, 834, 1280]) {
       const page = await browser.newPage({ viewport: { width: w, height: 950 } });
-      await page.context().addCookies([{ ...sessionCookie(kid), url: base }]);
+      await page.context().addCookies([{ ...(await sessionCookie(kid)), url: base }]);
       await page.goto(`${base}/courses/cyber-defenders/2-1.1`, { waitUntil: 'networkidle' });
       await page.addStyleTag({ content: '*{animation:none!important;transition:none!important}' });
       await page.evaluate(() => { const dots = document.querySelectorAll('#deck-nav .dot'); if (dots[1]) dots[1].click(); });
@@ -493,7 +493,7 @@ test("the caption pill never covers the ring or the badge on Greg's reported sli
   try {
     for (const w of [390, 1280]) {
       const page = await browser.newPage({ viewport: { width: w, height: 950 } });
-      await page.context().addCookies([{ ...sessionCookie(kid1b), url: base }]);
+      await page.context().addCookies([{ ...(await sessionCookie(kid1b)), url: base }]);
       await page.goto(`${base}/courses/cyber-defenders/1b-1.1`, { waitUntil: 'networkidle' });
       await page.addStyleTag({ content: '*{animation:none!important;transition:none!important}' });
       await page.evaluate(() => document.querySelectorAll('.smedia.gf').forEach(f => { f.dataset.gfPlayed = '1'; f.removeAttribute('data-gf-step'); }));

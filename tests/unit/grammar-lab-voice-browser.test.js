@@ -17,18 +17,18 @@ const env = {};
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gl-voice-'));
 const keepDir = config.dataDir;
 test.before(async () => { await H.startAll(env); config.dataDir = dir; });
-test.after(async () => { await H.stopAll(env); voices(null); config.dataDir = keepDir; fs.rmSync(dir, { recursive: true, force: true }); });
-function voices(on) {
-  if (!on) { V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: false }])) }); config.ttsEnabled = false; config.ttsProvider = 'openai'; return; }
+test.after(async () => { await H.stopAll(env); await voices(null); config.dataDir = keepDir; fs.rmSync(dir, { recursive: true, force: true }); });
+async function voices(on) {
+  if (!on) { await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: false }])) }); config.ttsEnabled = false; config.ttsProvider = 'openai'; return; }
   config.ttsEnabled = true; config.ttsProvider = 'mock'; config.ttsApiKey = ''; config.ttsLocales = [...TTS_ALL_LOCALES];
-  V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: on.includes(l) }])) });
+  await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: on.includes(l) }])) });
 }
 const UNIT = '/courses/grammar-lab/k-2/commas', TOPIC = 'commas-in-a-series';
 
 async function open(lang, { device = false } = {}) {
   const ctx = await env.browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
-  const kid = H.newKid('glvoice');
-  await ctx.addCookies([H.sessionCookie(kid.id, env.base), { name: 'lang', value: lang, url: env.base }]);
+  const kid = await H.newKid('glvoice');
+  await ctx.addCookies([await H.sessionCookie(kid.id, env.base), { name: 'lang', value: lang, url: env.base }]);
   if (device) await ctx.addInitScript(() => localStorage.setItem('oomba:voices', 'device'));
   const page = await ctx.newPage();
   const calls = [], errors = [];
@@ -49,7 +49,7 @@ async function toQuestion(page) {
 
 test('the English switch off: no speaker buttons, no call to the voice', { timeout: 60_000 }, async t => {
   if (env.skip) return t.skip(env.skip);
-  voices(['de', 'ar', 'fr']);
+  await voices(['de', 'ar', 'fr']);
   const { ctx, page, calls, errors } = await open('de');
   try {
     await page.goto(`${env.base}${UNIT}/${TOPIC}/card`);
@@ -65,7 +65,7 @@ test('the English switch off: no speaker buttons, no call to the voice', { timeo
 
 test('the English switch on: the card, the question and the hint are read through the shared speak path', { timeout: 90_000 }, async t => {
   if (env.skip) return t.skip(env.skip);
-  voices(['en']);
+  await voices(['en']);
   const { ctx, page, calls, errors, box } = await open('de');
   try {
     await page.goto(`${env.base}${UNIT}/${TOPIC}/card`);
@@ -115,7 +115,7 @@ test('the English switch on: the card, the question and the hint are read throug
 
 test('a device set to its own voices shows no speaker button (no device voice instead)', { timeout: 60_000 }, async t => {
   if (env.skip) return t.skip(env.skip);
-  voices(['en']);
+  await voices(['en']);
   const { ctx, page, calls } = await open('en', { device: true });
   try {
     await page.goto(`${env.base}${UNIT}/${TOPIC}/card`);
@@ -128,7 +128,7 @@ test('a device set to its own voices shows no speaker button (no device voice in
 
 test('the card step of the lesson reads the card aloud (K-2 and 3-5), and stops when the questions start', { timeout: 60_000 }, async t => {
   if (env.skip) return t.skip(env.skip);
-  voices(['en']);
+  await voices(['en']);
   const { ctx, page, calls, errors } = await open('en');
   try {
     for (const [url, topic] of [[`${UNIT}/${TOPIC}`, TOPIC], ['/courses/grammar-lab/3-5/fixing-sentences/identifying-action-verbs', 'identifying-action-verbs']]) {

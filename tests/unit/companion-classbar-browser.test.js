@@ -18,7 +18,7 @@ const C = await import('../../server/services/oomba-chat.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 Object.assign(config, { homeroom: true });
-seed({ quiet: true });
+await seed({ quiet: true });
 
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1243/chrome-linux/chrome', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
@@ -27,14 +27,14 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
-const boss = createUser({ username: 'BarBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Bar Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Bar', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
-const cls0 = S.createClass(boss, oak.id, { name: 'Room 4 Bars', grade: '3', teacherId: teacher.id }).class;
+const boss = await createUser({ username: 'BarBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Bar Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Bar', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
+const cls0 = (await S.createClass(boss, oak.id, { name: 'Room 4 Bars', grade: '3', teacherId: teacher.id })).class;
 const cls = cls0;
 config.homeroomUsers = [teacher.username.toLowerCase()];
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -47,7 +47,7 @@ test.after(async () => { CO.hooks.create = null; if (browser) await browser.clos
 
 async function pageFor(viewport, { locale = 'en', noStorage = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, locale });
-  const c = cookieOf(teacher.id);
+  const c = await cookieOf(teacher.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }, { name: 'lang', value: locale, url: BASE }]);
   if (noStorage) await ctx.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
   const page = await ctx.newPage();

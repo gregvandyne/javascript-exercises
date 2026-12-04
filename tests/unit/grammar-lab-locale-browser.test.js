@@ -27,8 +27,8 @@ for (const lang of ['de', 'ar']) {
 test('Arabic mirrors the layout; the English course text inside it reads left to right', { timeout: 60_000 }, async t => {
   if (env.skip) return t.skip(env.skip);
   const ctx = await env.browser.newContext({ viewport: PHONE });
-  const kid = H.newKid();
-  await ctx.addCookies([H.sessionCookie(kid.id, env.base), { name: 'lang', value: 'ar', url: env.base }]);
+  const kid = await H.newKid();
+  await ctx.addCookies([await H.sessionCookie(kid.id, env.base), { name: 'lang', value: 'ar', url: env.base }]);
   const page = await ctx.newPage();
   try {
     await page.goto(`${env.base}/courses/grammar-lab/k-2/commas`);

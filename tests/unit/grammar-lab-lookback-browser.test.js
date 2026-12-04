@@ -15,10 +15,10 @@ for (const [band, unit, topic] of [['3-5', 'fixing-sentences', 'recognizing-frag
   test(`${topic} at 390 px: the confirmation and "look back" show the sentence fixed`, { timeout: 200_000 }, async t => {
     if (env.skip) return t.skip(env.skip);
     const ctx = await env.browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light', reducedMotion: 'reduce' });
-    const kid = H.newKid('gllb');
+    const kid = await H.newKid('gllb');
     const p = H.GL.pathwaysOf(band).find(x => x.id === unit);
-    for (const id of p.topics.slice(0, p.topics.indexOf(topic))) H.master(kid, id, band);
-    await ctx.addCookies([H.sessionCookie(kid.id, env.base)]);
+    for (const id of p.topics.slice(0, p.topics.indexOf(topic))) await H.master(kid, id, band);
+    await ctx.addCookies([await H.sessionCookie(kid.id, env.base)]);
     const page = await ctx.newPage();
     const box = H.watch(page);
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -47,7 +47,7 @@ for (const [band, unit, topic] of [['3-5', 'fixing-sentences', 'recognizing-frag
       await page.waitForSelector('#gl-done:not([hidden])');
       await page.goto(`${env.base}/courses/grammar-lab/${band}/${unit}/${topic}/review`);
       const fixes = page.locator('.gl-review-fix');
-      assert.ok(await fixes.count() > 0, 'look back shows fixes');
+      assert.ok((await fixes.count()) > 0, 'look back shows fixes');
       for (const f of await fixes.all()) {
         assert.equal(await f.locator('.gl-ba-before .gl-ba-sign').textContent(), '✗');
         assert.match(await f.locator('.gl-ba-before .gl-ba-text').evaluate(e => getComputedStyle(e).textDecorationLine), /line-through/);

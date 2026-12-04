@@ -26,31 +26,33 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'RoomQaBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const oak = S.createSchool(boss, { name: 'QA Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-function klass(name, n = 2) {
-  const c = S.createClass(boss, oak.id, { name }).class;
-  const kids = ['Zara', 'Leo', 'Mina'].slice(0, n).map(k => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `${k} ${name}` }).user.id); S.addToClass(boss, c.id, u.id); return u; });
+const boss = await createUser({ username: 'RoomQaBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const oak = (await S.createSchool(boss, { name: 'QA Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+async function klass(name, n = 2) {
+  const c = (await S.createClass(boss, oak.id, { name })).class;
+  const kids = await Promise.all(
+    ['Zara', 'Leo', 'Mina'].slice(0, n).map(async k => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `${k} ${name}` })).user.id); await S.addToClass(boss, c.id, u.id); return u; })
+  );
   return { c, kids };
 }
-function room(name, tool = 'rekenreks') {
-  const { c, kids } = klass(name);
-  const s = M.createSession(boss, { classId: c.id, tool, title: `${name} room` }).session;
-  for (const k of kids) assert.ok(M.join(k, { code: s.code }).ok);
+async function room(name, tool = 'rekenreks') {
+  const { c, kids } = await klass(name);
+  const s = (await M.createSession(boss, { classId: c.id, tool, title: `${name} room` })).session;
+  for (const k of kids) assert.ok((await M.join(k, { code: s.code })).ok);
   return { c, s, kids };
 }
 
 // ---------------------------------------------------------------- the server: Push my board
-test('push { own: true }: the teacher\'s area as it is, without the room\'s own keys or the teacher\'s notes; an empty area is refused', () => {
-  const { s, kids } = room('P1');
+test('push { own: true }: the teacher\'s area as it is, without the room\'s own keys or the teacher\'s notes; an empty area is refused', async () => {
+  const { s, kids } = await room('P1');
   // The area as the room page saves it: a rekenrek, an answer box with the teacher's answer, a note, a text, a mark.
   const area = { v: 2, objects: [{ id: 'r1', k: 'rekenreks', x: 40, y: 40, s: 1, st: { rows: 2, beads: 10, left: [3, 0] } }, { id: 'a1', k: 'answer', x: 700, y: 40, s: 1, st: { ans: '', size: 'S', key: '13' } }],
     checks: true, __ann: { notes: [{ id: 'n1', text: 'Show 13', x: 0.5, y: 0.5 }], texts: [{ id: 't1', text: 'Look', x: 0.5, y: 0.5 }], strokes: [{ c: '#FF6B4A', pts: [{ x: 0.1, y: 0.2 }, { x: 0.3, y: 0.4 }] }] } };
-  assert.ok(M.saveArea(boss, s.id, 't', area).ok);
-  assert.ok(M.push(boss, s.id, null, { own: true }).ok);
-  const p = JSON.parse(M.getSession(s.id).pushed_state), st = JSON.parse(p.state);
+  assert.ok((await M.saveArea(boss, s.id, 't', area)).ok);
+  assert.ok((await M.push(boss, s.id, null, { own: true })).ok);
+  const p = JSON.parse((await M.getSession(s.id)).pushed_state), st = JSON.parse(p.state);
   assert.equal(p.code, null);
   assert.deepEqual(st.objects.map(o => o.id), ['r1', 'a1']);
   assert.equal(st.objects[1].st.key, undefined, 'the teacher\'s answer never goes to students');
@@ -59,48 +61,48 @@ test('push { own: true }: the teacher\'s area as it is, without the room\'s own 
   assert.equal(st.__ann.texts.length, 1); assert.equal(st.__ann.strokes.length, 1);
   assert.ok(st.__ann.texts[0].x < 0.5, 'a fraction of the big board now (the area is narrower than it)');
   // The student's room has it to load.
-  assert.ok(M.roomFor(kids[0], s.id).pushed);
+  assert.ok((await M.roomFor(kids[0], s.id)).pushed);
   // An empty area: refused, with its own words.
-  const { s: s2 } = room('P2');
-  assert.ok(M.saveArea(boss, s2.id, 't', { v: 2, objects: [] }).ok);
-  assert.deepEqual(M.push(boss, s2.id, null, { own: true }), { ok: false, code: 'emptyArea' });
+  const { s: s2 } = await room('P2');
+  assert.ok((await M.saveArea(boss, s2.id, 't', { v: 2, objects: [] })).ok);
+  assert.deepEqual(await M.push(boss, s2.id, null, { own: true }), { ok: false, code: 'emptyArea' });
   // A student never pushes.
-  assert.equal(M.push(kids[0], s.id, null, { own: true }).ok, false);
+  assert.equal((await M.push(kids[0], s.id, null, { own: true })).ok, false);
 });
 
-test('push { own: true } with answers typed in the teacher\'s boxes: they are the answer key; students get empty boxes; Check marks right and wrong', () => {
-  const { s, kids } = room('K1');
-  const kid3 = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mina K1' }).user.id); S.addToClass(boss, M.getSession(s.id).class_id, kid3.id); assert.ok(M.join(kid3, { code: s.code }).ok);
+test('push { own: true } with answers typed in the teacher\'s boxes: they are the answer key; students get empty boxes; Check marks right and wrong', async () => {
+  const { s, kids } = await room('K1');
+  const kid3 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mina K1' })).user.id); await S.addToClass(boss, (await M.getSession(s.id)).class_id, kid3.id); assert.ok((await M.join(kid3, { code: s.code })).ok);
   const area = { v: 2, checks: true, objects: [{ id: 'r1', k: 'rekenreks', x: 40, y: 40, s: 1, st: { rows: 2, beads: 10 } },
     { id: 'a1', k: 'answer', x: 700, y: 40, s: 1, st: { ans: '13', size: 'S' } }, { id: 'a2', k: 'answer', x: 700, y: 200, s: 1, st: { ans: '', size: 'S' } }] };
-  assert.ok(M.saveArea(boss, s.id, 't', area).ok);
-  assert.ok(M.push(boss, s.id, null, { own: true }).ok);
+  assert.ok((await M.saveArea(boss, s.id, 't', area)).ok);
+  assert.ok((await M.push(boss, s.id, null, { own: true })).ok);
   // The students' copy: every box empty, no key, nowhere.
-  const pushed = M.roomFor(kids[0], s.id).pushed;
+  const pushed = (await M.roomFor(kids[0], s.id)).pushed;
   assert.ok(!pushed.includes('13'), 'the answer never reaches a student');
   assert.deepEqual(JSON.parse(JSON.parse(pushed).state).objects.filter(o => o.k === 'answer').map(o => o.st.ans), ['', '']);
   // Nor in the teacher's area as students see it (it is the key now), nor in what the teacher's page is sent.
-  const tArea = JSON.parse(M.roomFor(kids[0], s.id).teacher.state);
+  const tArea = JSON.parse((await M.roomFor(kids[0], s.id)).teacher.state);
   assert.equal(tArea.objects.find(o => o.id === 'a1').st.ans, '');
   assert.equal(tArea.__pushKeys, undefined);
-  const hostArea = JSON.parse(M.roomFor(boss, s.id).teacher.state);
+  const hostArea = JSON.parse((await M.roomFor(boss, s.id)).teacher.state);
   assert.equal(hostArea.objects.find(o => o.id === 'a1').st.ans, '13', 'the teacher still sees their answer');
   assert.equal(hostArea.__pushKeys, undefined);
   // The teacher's area saved again (the page never sends the key): the key is kept.
-  assert.ok(M.saveArea(boss, s.id, 't', hostArea).ok);
+  assert.ok((await M.saveArea(boss, s.id, 't', hostArea)).ok);
   // Students check: only the filled box counts.
-  assert.deepEqual(M.checkAnswers(kids[0], s.id, { a1: '13', a2: 'x' }), { ok: true, results: { a1: true }, right: 1, total: 1 });
-  assert.deepEqual(M.checkAnswers(kids[1], s.id, { a1: '12' }), { ok: true, results: { a1: false }, right: 0, total: 1 });
-  assert.deepEqual(M.checkAnswers(kid3, s.id, {}), { ok: true, results: { a1: false }, right: 0, total: 1 });
+  assert.deepEqual(await M.checkAnswers(kids[0], s.id, { a1: '13', a2: 'x' }), { ok: true, results: { a1: true }, right: 1, total: 1 });
+  assert.deepEqual(await M.checkAnswers(kids[1], s.id, { a1: '12' }), { ok: true, results: { a1: false }, right: 0, total: 1 });
+  assert.deepEqual(await M.checkAnswers(kid3, s.id, {}), { ok: true, results: { a1: false }, right: 0, total: 1 });
   // A saved board pushed after it: its own key again, the area's is dropped.
-  const saved = M.saveBoard(boss, { tool: 'rekenreks', title: 'Key 7', state: { v: 2, objects: [{ id: 'b1', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '', size: 'S', key: '7' } }] } }).board;
-  assert.ok(M.push(boss, s.id, saved.id).ok);
-  assert.deepEqual(M.checkAnswers(kids[0], s.id, { b1: '7' }), { ok: true, results: { b1: true }, right: 1, total: 1 });
+  const saved = (await M.saveBoard(boss, { tool: 'rekenreks', title: 'Key 7', state: { v: 2, objects: [{ id: 'b1', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '', size: 'S', key: '7' } }] } })).board;
+  assert.ok((await M.push(boss, s.id, saved.id)).ok);
+  assert.deepEqual(await M.checkAnswers(kids[0], s.id, { b1: '7' }), { ok: true, results: { b1: true }, right: 1, total: 1 });
   // Boxes with nothing typed: it can still be pushed, without a key.
-  const { s: s2, kids: k2 } = room('K2');
-  assert.ok(M.saveArea(boss, s2.id, 't', { v: 2, checks: true, objects: [{ id: 'a1', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '', size: 'S' } }] }).ok);
-  assert.ok(M.push(boss, s2.id, null, { own: true }).ok);
-  assert.deepEqual(M.checkAnswers(k2[0], s2.id, { a1: '1' }), { ok: false, code: 'noAnswers' });
+  const { s: s2, kids: k2 } = await room('K2');
+  assert.ok((await M.saveArea(boss, s2.id, 't', { v: 2, checks: true, objects: [{ id: 'a1', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '', size: 'S' } }] })).ok);
+  assert.ok((await M.push(boss, s2.id, null, { own: true })).ok);
+  assert.deepEqual(await M.checkAnswers(k2[0], s2.id, { a1: '1' }), { ok: false, code: 'noAnswers' });
 });
 
 // ---------------------------------------------------------------- in a browser
@@ -120,7 +122,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 const LAPTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
 async function open(who, path, opts = LAPTOP) {
   const ctx = await browser.newContext(opts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   // The browser's own boxes are never used.
   page.on('dialog', d => { errors.push(`browser dialog: ${d.type()}`); d.dismiss(); });
@@ -132,8 +134,8 @@ const menu = async page => { if (!(await page.locator('.rm-menu').count())) awai
 
 test('Push a board: Push my board, the saved boards and a link to build one; the ⋯ menu closes; an empty area offers a way to it', async t => {
   if (skip) return t.skip(skip);
-  const { s, kids } = room('P3');
-  const saved = M.saveBoard(boss, { tool: 'rekenreks', title: 'Make 13', state: { v: 2, objects: [{ id: 'x1', k: 'rekenreks', x: 900, y: 900, s: 1, st: { rows: 2, beads: 10 } }] } }).board;
+  const { s, kids } = await room('P3');
+  const saved = (await M.saveBoard(boss, { tool: 'rekenreks', title: 'Make 13', state: { v: 2, objects: [{ id: 'x1', k: 'rekenreks', x: 900, y: 900, s: 1, st: { rows: 2, beads: 10 } }] } })).board;
   const { ctx, page, errors } = await open(boss, `/manipulatives#live/${s.id}`);
   await page.waitForSelector('.rm-area[data-key="t"]'); await page.waitForTimeout(400);
   await menu(page); await page.click('.rm-menu [data-rtool="push"]');
@@ -149,13 +151,13 @@ test('Push a board: Push my board, the saved boards and a link to build one; the
   // Push my board: the area as it is; every student is told.
   await page.click('.rm-pushsheet [data-pushmine]');
   await page.waitForSelector('.rm-pushsheet', { state: 'detached' });
-  const p = JSON.parse(M.getSession(s.id).pushed_state);
+  const p = JSON.parse((await M.getSession(s.id)).pushed_state);
   assert.equal(p.code, null); assert.equal(JSON.parse(p.state).objects[0].k, 'rekenreks');
   const st = await open(kids[0], `/manipulatives#live/${s.id}`);
   await st.page.waitForSelector('[data-rtool="loadpush"]');
   await st.ctx.close();
   // An empty area: says so, and "Go to my area" brings the area into view, ready to add to.
-  assert.ok(M.saveArea(boss, s.id, 't', { v: 2, objects: [] }).ok);
+  assert.ok((await M.saveArea(boss, s.id, 't', { v: 2, objects: [] })).ok);
   await page.reload(); await page.waitForSelector('.rm-area[data-key="t"]'); await page.waitForTimeout(400);
   await menu(page); await page.click('.rm-menu [data-rtool="push"]');
   await page.waitForSelector('.rm-pushsheet [data-pgo]');
@@ -168,7 +170,7 @@ test('Push a board: Push my board, the saved boards and a link to build one; the
   // Answer boxes with nothing typed: one plain line says so (it can still be pushed).
   assert.equal(await page.locator('.rm-pushnokey').count(), 0);
   await page.keyboard.press('Escape');
-  assert.ok(M.saveArea(boss, s.id, 't', { v: 2, objects: [{ id: 'a9', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '', size: 'S' } }] }).ok);
+  assert.ok((await M.saveArea(boss, s.id, 't', { v: 2, objects: [{ id: 'a9', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '', size: 'S' } }] })).ok);
   await page.reload(); await page.waitForSelector('.rm-area[data-key="t"] .mp-obj'); await page.waitForTimeout(300);
   await menu(page); await page.click('.rm-menu [data-rtool="push"]'); await page.waitForSelector('.rm-pushsheet [data-pushmine]');
   assert.equal((await page.locator('.rm-pushnokey').textContent()).trim(), 'Type the answers in your answer boxes first so students can check their work.');
@@ -183,7 +185,7 @@ test('Push a board: Push my board, the saved boards and a link to build one; the
 
 test('End session asks first (the site\'s dialog): Cancel keeps the room, End session ends it', async t => {
   if (skip) return t.skip(skip);
-  const { s } = room('E1');
+  const { s } = await room('E1');
   const { ctx, page, errors } = await open(boss, `/manipulatives#live/${s.id}`);
   await page.waitForSelector('.rm-area[data-key="t"]');
   await menu(page); await page.click('.rm-menu [data-rtool="end"]');
@@ -192,19 +194,19 @@ test('End session asks first (the site\'s dialog): Cancel keeps the room, End se
   await shot(page, 'end-confirm');
   await page.click('dialog.ob-dialog [data-ob="cancel"]');
   await page.waitForTimeout(300);
-  assert.equal(M.getSession(s.id).status, 'active', 'Cancel: still running');
+  assert.equal((await M.getSession(s.id)).status, 'active', 'Cancel: still running');
   await menu(page); await page.click('.rm-menu [data-rtool="end"]');
   await page.click('dialog.ob-dialog [data-ob="ok"]');
   await page.waitForSelector('.rm-menu [data-rtool="reopen"], [data-rtool="menu"]');
   await page.waitForFunction(() => document.querySelector('.rm-bar .mp-tag.bad'));
-  assert.equal(M.getSession(s.id).status, 'ended');
+  assert.equal((await M.getSession(s.id)).status, 'ended');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('How it works in the room: the teacher\'s ⋯ menu, the student\'s palette (and its tools row on a phone)', async t => {
   if (skip) return t.skip(skip);
-  const { s, kids } = room('H1');
+  const { s, kids } = await room('H1');
   const host = await open(boss, `/manipulatives#live/${s.id}`);
   await host.page.waitForSelector('.rm-area[data-key="t"]');
   await menu(host.page); await host.page.click('.rm-menu [data-rtool="how"]');
@@ -245,7 +247,7 @@ test('a "Deleted · Undo" toast and the page\'s toasts never follow to the next 
 
 test('a student\'s new answer box lands beside the rekenrek in their square, never on it', async t => {
   if (skip) return t.skip(skip);
-  const { s, kids } = room('A1');
+  const { s, kids } = await room('A1');
   const { ctx, page, errors } = await open(kids[0], `/manipulatives#live/${s.id}`);
   await page.waitForSelector('.rm-area.mine .mp-obj');
   await page.locator('#rm-pal [data-pal]', { hasText: 'answer box' }).first().click();
@@ -263,7 +265,7 @@ test('a student\'s new answer box lands beside the rekenrek in their square, nev
 
 test('Homeroom\'s player at 1280 x 800 (?in=hr in its frame): the room\'s palette fits, Cover, the pen and Undo without scrolling', async t => {
   if (skip) return t.skip(skip);
-  const { s, kids } = room('F1');
+  const { s, kids } = await room('F1');
   const { ctx, page, errors } = await open(kids[0], '/robots.txt');
   // The player's frame: the page under its bar, about 1256 x 510 on a 1280 x 800 screen.
   await page.setContent(`<body style="margin:0"><div style="height:205px"></div><iframe id="f" src="${BASE}/manipulatives?in=hr#live/${s.id}" style="margin-left:12px;width:1256px;height:510px;border:0"></iframe></body>`);
@@ -286,7 +288,7 @@ test('Homeroom\'s player at 1280 x 800 (?in=hr in its frame): the room\'s palett
 
 test('Assign: after assigning, the ticks are gone and the line says what was assigned to which class', async t => {
   if (skip) return t.skip(skip);
-  klass('Room 12');
+  await klass('Room 12');
   const { ctx, page, errors } = await open(boss, '/manipulatives#practice/fraction-tiles');
   await page.waitForSelector('[data-pick]');
   const picks = page.locator('[data-pick]');
@@ -309,7 +311,7 @@ test('Assign: after assigning, the ticks are gone and the line says what was ass
 
 test('the phone\'s "My square" button: its house shows whole on the green button (a light disc behind it)', async t => {
   if (skip) return t.skip(skip);
-  const { s, kids } = room('M1');
+  const { s, kids } = await room('M1');
   const { ctx, page, errors } = await open(kids[0], `/manipulatives#live/${s.id}`, { ...pw.devices['iPhone 13'], deviceScaleFactor: 2 });
   await page.waitForSelector('.rm-minebar svg.fx-oo[data-fx="house"]');
   const bg = await page.locator('.rm-minebar svg.fx-oo').evaluate(el => ({ icon: getComputedStyle(el).backgroundColor, btn: getComputedStyle(el.closest('button')).backgroundColor }));
@@ -331,7 +333,7 @@ const topOf = (f, sel) => f.locator(sel).first().evaluate(el => { const r = el.g
 
 test('the room in Homeroom\'s player on a phone: no second bar or Raise hand, My square in a corner, the palette one row', async t => {
   if (skip) return t.skip(skip);
-  const { s, kids } = room('HR1');
+  const { s, kids } = await room('HR1');
   const P = await inPlayer(kids[0], `#live/${s.id}`);
   await P.f.locator('.rm-area.mine').waitFor(); await P.page.waitForTimeout(600);
   const bar = await P.f.locator('#rm-bar').evaluate(el => ({ text: el.innerText.trim(), h1: !!el.querySelector('h1'), hand: !!el.querySelector('[data-rtool="hand"]') }));

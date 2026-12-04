@@ -13,7 +13,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
 config.liveClassroom = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { attachUpgrades } = await import('../../server/services/upgrade.js');
 const classlive = await import('../../server/services/classlive-socket.js');
@@ -34,23 +34,23 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.LIH_SHOTS || '';
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
-const boss = createUser({ username: 'LihbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Hub Live Browser Oak' }).school;
-const staff = n => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n, role: 'teacher' }).user.id);
-const teacher = staff('Ms Reyes'), kim = staff('Mr Kim');
-for (const u of [teacher, kim]) TOOLS.givePlan(u.id);
+const boss = await createUser({ username: 'LihbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Hub Live Browser Oak' })).school;
+const staff = async n => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n, role: 'teacher' })).user.id);
+const teacher = await staff('Ms Reyes'), kim = await staff('Mr Kim');
+for (const u of [teacher, kim]) await TOOLS.givePlan(u.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher, kim].map(u => u.username.toLowerCase()), manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id, grade: '4' }).class;
-for (const n of ['Ada', 'Ben', 'Cleo', 'Dev']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-for (const [n, g] of [['Room 4A', '4'], ['Room 4B', '4'], ['Science 5', '5']]) S.createClass(boss, oak.id, { name: n, teacherId: kim.id, grade: g });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id, grade: '4' })).class;
+for (const n of ['Ada', 'Ben', 'Cleo', 'Dev']) { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+for (const [n, g] of [['Room 4A', '4'], ['Room 4B', '4'], ['Science 5', '5']]) await S.createClass(boss, oak.id, { name: n, teacherId: kim.id, grade: g });
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 for (const [title, slug, icon] of [['Brain Board', 'brain-board', '🌟'], ['Would You Rather Live', 'would-you-rather-live', '🤔']]) {
-  const g = games.createGame(official.id, { title });
-  const v = games.addVersion(g.id, fs.readFileSync(`seed-games/${slug}.html`, 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
+  const g = await games.createGame(official.id, { title });
+  const v = await games.addVersion(g.id, fs.readFileSync(`seed-games/${slug}.html`, 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
 }
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -60,10 +60,10 @@ test.before(async () => {
   attachUpgrades(server, [classlive.route, manipSocket.route]);
   BASE = `http://127.0.0.1:${server.address().port}`;
 });
-test.after(async () => { for (const s of LS.openSessions()) LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
+test.after(async () => { for (const s of LS.openSessions()) await LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 async function open(who, path, viewport, ctx = null) {
-  ctx = ctx || await browser.newContext({ viewport, deviceScaleFactor: 1 });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  ctx = ctx || (await browser.newContext({ viewport, deviceScaleFactor: 1 }));
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE }).catch(() => {});
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
@@ -117,7 +117,7 @@ test('/live?mode=board lands in the Hub with the layer open and Brain Board pick
   await T.page.keyboard.press('Escape');
   await T.page.waitForSelector('#hr-lgsharebox', { state: 'hidden' });
   assert.deepEqual(T.errors, []);
-  LS.endSession(s.id);
+  await LS.endSession(s.id);
   await T.ctx.close();
 });
 
@@ -163,16 +163,16 @@ const fiveJoined = ctx => ctx.route(`**/api/homeroom/${cls.id}/livegame`, async 
   await route.fulfill({ response: r, json: j });
 });
 /** A live game for the class (Would You Rather Live: no questions to pick). */
-function liveGame(t) {
-  const r = LS.createSession(teacher, { mode: 'wyr', audience: 'class', classId: cls.id, replace: true });
+async function liveGame(t) {
+  const r = await LS.createSession(teacher, { mode: 'wyr', audience: 'class', classId: cls.id, replace: true });
   assert.ok(r.ok !== false, `live game: ${r.code}`);
-  t.after(() => { for (const x of LS.openSessions()) LS.endSession(x.id); });
+  t.after(async () => { for (const x of LS.openSessions()) await LS.endSession(x.id); });
   return r.session;
 }
 
 test('dark mode: Copy link and every button in the Share panel and the layer bar have 4.5:1 contrast (1440)', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  liveGame(t);
+  await liveGame(t);
   const ctx = await browser.newContext({ viewport: WIDE, deviceScaleFactor: 1, colorScheme: 'dark' });
   const T = await open(teacher, '/live', WIDE, ctx);
   await T.page.waitForSelector('.hr-liveplayer [data-lg="share"]:not([hidden])', { timeout: 20000 });
@@ -196,7 +196,7 @@ test('dark mode: Copy link and every button in the Share panel and the layer bar
 
 test('phones: the layer bar\'s "5 joined" never overlaps the title (360 to 430)', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  liveGame(t);
+  await liveGame(t);
   for (const width of [360, 390, 430]) {
     const vp = { width, height: 844 };
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });

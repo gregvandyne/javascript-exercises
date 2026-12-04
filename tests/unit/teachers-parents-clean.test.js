@@ -14,7 +14,7 @@ const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { EMOJI_RE, textIcons } = await import('../../server/views/icon.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { server.close(); await fake.close(); });
@@ -95,11 +95,11 @@ test('/teachers: the Grammar Lab card only while Grammar Lab is open to every vi
 test('/teachers, school staff: each tool card opens the real page', async () => {
   const auth = await import('../../server/auth.js');
   const S = await import('../../server/services/schools.js');
-  const boss = auth.createUser({ username: 'CleanBoss', password: 'secret123', role: 'admin' });
-  const sc = S.createSchool(boss, { name: 'Clean Demo School' }).school;
-  const tch = auth.createUser({ username: 'CleanTeacher', password: 'secret123' });
-  S.addMember(boss, sc.id, tch.id, 'teacher', { rosterName: 'Ms. Demo' });
-  let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, tch.id);
+  const boss = await auth.createUser({ username: 'CleanBoss', password: 'secret123', role: 'admin' });
+  const sc = (await S.createSchool(boss, { name: 'Clean Demo School' })).school;
+  const tch = await auth.createUser({ username: 'CleanTeacher', password: 'secret123' });
+  await S.addMember(boss, sc.id, tch.id, 'teacher', { rosterName: 'Ms. Demo' });
+  let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, tch.id);
   const s = await (await fetch(`${base}/teachers`, { headers: { accept: 'text/html', cookie: c } })).text();
   const tools = /<section class="lp-sec" id="tools"[\s\S]*?<\/section>/.exec(s)[0];
   // The Hub (this teacher is not on its list) and Figures play their videos; the games anyone may try go to their own page.

@@ -9,10 +9,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { forEachAsync } from '../../server/db/each.js';
+
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'brb-tts-'));
 process.env.BRB_DATA_DIR = DATA;
 const { config, parseTtsLocales, TTS_ALL_LOCALES } = await import('../../server/config.js');
-const { q, today } = await import('../../server/db.js');
+const { today, qa } = await import('../../server/db.js');
 const tts = await import('../../server/services/tts.js');
 const { onDisk } = await import('./_disk.js');
 const V = await import('../../server/services/tts-voices.js');
@@ -28,10 +30,10 @@ test.after(() => fs.rmSync(DATA, { recursive: true, force: true }));
 
 function mock() { config.ttsEnabled = true; config.ttsProvider = 'mock'; config.ttsApiKey = ''; config.ttsLocales = [...TTS_ALL_LOCALES]; }
 function openai(key = FAKE_KEY) { config.ttsEnabled = true; config.ttsProvider = 'openai'; config.ttsApiKey = key; config.ttsModel = 'gpt-4o-mini-tts'; }
-function fresh() {
-  q.run('DELETE FROM tts_cache'); q.run('DELETE FROM tts_usage'); q.run('DELETE FROM ai_spend'); q.run('DELETE FROM ai_spend_pool'); q.run('DELETE FROM ai_usage');
+async function fresh() {
+  await qa.run('DELETE FROM tts_cache'); await qa.run('DELETE FROM tts_usage'); await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool'); await qa.run('DELETE FROM ai_usage');
   fs.rmSync(path.join(DATA, 'tts'), { recursive: true, force: true }); logs.length = 0;
-  q.run("DELETE FROM settings WHERE key='tts.voices'"); V._forget();
+  await qa.run("DELETE FROM settings WHERE key='tts.voices'"); V._forget();
 }
 /** fetch stub for the OpenAI adapter. reply(call) -> { status, body } */
 function fakeFetch(reply = () => ({ status: 200, body: tts.silentMp3(40) })) {
@@ -67,8 +69,8 @@ test('off by default; on only with the switch AND a key; STT_API_KEY only when b
 });
 
 test('the OpenAI request: URL, method, key header, JSON; instructions for gpt-4o-mini-tts, speed for tts-1; errors mapped; non-MP3 refused', async () => {
-  fresh(); openai();
-  V.save(null, { locales: { fr: { on: true, narrator: 'sage' } } });
+  await fresh(); openai();
+  await V.save(null, { locales: { fr: { on: true, narrator: 'sage' } } });
   const calls = fakeFetch();
   const r = await tts.synthesize({ text: 'Bonjour les amis !', locale: 'fr', role: 'narrator', ctx: 'game' });
   assert.equal(r.cached, false); assert.match(r.url, /^\/tts\/[0-9a-f]{64}\.mp3$/);
@@ -98,7 +100,7 @@ test('the OpenAI request: URL, method, key header, JSON; instructions for gpt-4o
   await assert.rejects(tts.synthesize({ text: 'Quatre', locale: 'fr' }), { code: 'busy' });
   clearTimeout(alive);
   config.ttsTimeoutMs = 15000;
-  assert.equal(usage.todayUse().fails, 4);
+  assert.equal((await usage.todayUse()).fails, 4);
   assert.ok(!fs.existsSync(path.join(DATA, 'tts')) || fs.readdirSync(path.join(DATA, 'tts')).flatMap(d => fs.readdirSync(path.join(DATA, 'tts', d))).length === 2, 'only the two good lines are on disk');
   // Never the text or the key in a log line.
   const all = JSON.stringify(logs);
@@ -143,7 +145,7 @@ test('speakable: empty, too long, rude words, personal info, link codes, the pla
   assert.equal(tts.tidy(' a‮ b \n\n c '), 'a b c');
 });
 
-test('spoken text never includes emoji: spokenText strips pictographs, and a star-row question is its words only', () => {
+test('spoken text never includes emoji: spokenText strips pictographs, and a star-row question is its words only', async () => {
   // Greg, live on the placement (2026-11-05): the Listen voice read a counting question's star row
   // aloud as repeated "star". The stars are a picture; the spoken text is the words around them.
   assert.equal(tts.spokenText('Count the stars ⭐⭐⭐⭐⭐⭐⭐⭐⭐'), 'Count the stars');
@@ -162,7 +164,7 @@ test('spoken text never includes emoji: spokenText strips pictographs, and a sta
   assert.equal(tts.speakable('Count the stars ⭐⭐⭐⭐⭐⭐⭐⭐⭐', { ctx: 'placement' }), null);
   assert.equal(tts.speakable('what the fuck', { ctx: 'placement' }), 'filtered');
   // The plan (what is synthesized and cached) is built from the spoken text: no emoji reaches a voice.
-  const p = tts.plan({ text: 'Count the stars ⭐⭐⭐', locale: 'en', role: 'friendly' });
+  const p = await tts.plan({ text: 'Count the stars ⭐⭐⭐', locale: 'en', role: 'friendly' });
   assert.equal(p.text, 'Count the stars');
 });
 
@@ -176,8 +178,8 @@ test('the real star-counting placement item is spoken as its words only', async 
   const full = generateItem(counting, 'tts-star-1');
   assert.equal(full.manip && full.manip.glyph, '⭐', 'the stars are dealt as tiles');
   assert.ok(!full.prompt.includes('⭐') && !full.spokenPrompt.includes('⭐'), 'no star row in the words');
-  assert.equal(tts.plan({ text: full.spokenPrompt, locale: 'en', role: 'friendly' }).text, 'Count the stars. How many are there?');
-  assert.equal(tts.plan({ text: `${full.prompt} ⭐⭐⭐`, locale: 'en', role: 'friendly' }).text, 'Count the stars. How many are there?');
+  assert.equal((await tts.plan({ text: full.spokenPrompt, locale: 'en', role: 'friendly' })).text, 'Count the stars. How many are there?');
+  assert.equal((await tts.plan({ text: `${full.prompt} ⭐⭐⭐`, locale: 'en', role: 'friendly' })).text, 'Count the stars. How many are there?');
 });
 
 test('cache key: stable, and changes with every part that changes the sound', () => {
@@ -188,7 +190,7 @@ test('cache key: stable, and changes with every part that changes the sound', ()
 });
 
 test('cache: a hit makes no call; 5 identical requests in parallel make one; files land on disk; a missing file is made again', async () => {
-  fresh(); openai();
+  await fresh(); openai();
   let n = 0;
   fakeFetch(async () => { n++; await new Promise(r => setTimeout(r, 30)); return { status: 200, body: tts.silentMp3(30) }; });
   const all = await Promise.all(Array.from({ length: 5 }, () => tts.synthesize({ text: 'What is 7 times 8?', locale: 'en', ctx: 'live' })));
@@ -201,7 +203,7 @@ test('cache: a hit makes no call; 5 identical requests in parallel make one; fil
   assert.equal(path.dirname(onDisk(tts.keyOf(hash))), path.join(DATA, 'tts', hash.slice(0, 2)));
   const again = await tts.synthesize({ text: '  What is 7   times 8? ', locale: 'en', ctx: 'live' });
   assert.equal(again.cached, true); assert.equal(n, 1, 'tidied text hits the cache');
-  assert.equal(usage.todayUse().hits, 1);
+  assert.equal((await usage.todayUse()).hits, 1);
   fs.unlinkSync(onDisk(tts.keyOf(hash)));
   await tts.synthesize({ text: 'What is 7 times 8?', locale: 'en' });
   assert.equal(n, 2);
@@ -211,47 +213,50 @@ test('cache: a hit makes no call; 5 identical requests in parallel make one; fil
 });
 
 test('daily characters and the AI budget stop new audio (cached lines still play); the cost goes into the AI spend', async () => {
-  fresh(); mock();
+  await fresh(); mock();
   config.ttsDailyChars = 1000; config.ttsUsdPer1kChars = 0.015;
   const first = await tts.synthesize({ text: 'x'.repeat(500), locale: 'en' });
-  assert.equal(usage.charsToday(), 500);
-  const spend = q.get("SELECT usd, calls FROM ai_usage WHERE day=? AND model='tts:mock'", today());
+  assert.equal(await usage.charsToday(), 500);
+  const spend = await qa.get("SELECT usd, calls FROM ai_usage WHERE day=? AND model='tts:mock'", today());
   assert.equal(spend.calls, 1); assert.ok(Math.abs(spend.usd - 0.0075) < 1e-9);
   await assert.rejects(tts.synthesize({ text: 'y'.repeat(501), locale: 'en' }), { code: 'site' });
   assert.equal((await tts.synthesize({ text: 'x'.repeat(500), locale: 'en' })).hash, first.hash, 'cached still plays');
   config.ttsDailyChars = 300000;
-  aiBudget.recordSpend('test', 1000);
+  await aiBudget.recordSpend('test', 1000);
   await assert.rejects(tts.synthesize({ text: 'z', locale: 'en' }), { code: 'site' });
-  assert.equal(usage.blocked(), 'site');
-  q.run('DELETE FROM ai_spend'); q.run('DELETE FROM ai_spend_pool');
-  assert.equal(usage.blocked(), null);
+  assert.equal(await usage.blocked(), 'site');
+  await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool');
+  assert.equal(await usage.blocked(), null);
   // Retention: 90 days.
-  q.run("INSERT INTO tts_usage(day, chars) VALUES ('2000-01-01', 5)");
-  assert.equal(usage.forget(), 1);
+  await qa.run("INSERT INTO tts_usage(day, chars) VALUES ('2000-01-01', 5)");
+  assert.equal(await usage.forget(), 1);
 });
 
 test('clean-up: least recently used first, pinned lines kept, orphans removed, at or under 90% of the cap', async () => {
-  fresh(); mock();
+  await fresh(); mock();
   config.ttsCacheMb = 16;
   const lines = [];
   for (let i = 0; i < 6; i++) lines.push(await tts.synthesize({ text: `Line number ${i} ` + 'a'.repeat(400), locale: 'en', pin: i === 0 }));
   // Pretend each file is 4 MB, oldest first.
-  lines.forEach((r, i) => q.run('UPDATE tts_cache SET bytes=?, last_used=? WHERE hash=?', 4 * 1048576, 1000 + i, r.hash));
+  await forEachAsync(
+    lines,
+    async (r, i) => await qa.run('UPDATE tts_cache SET bytes=?, last_used=? WHERE hash=?', 4 * 1048576, 1000 + i, r.hash)
+  );
   fs.writeFileSync(path.join(path.dirname(onDisk(tts.keyOf(lines[1].hash))), 'f'.repeat(64) + '.mp3'), 'orphan');   // no row
   const r = await tts.cleanup();
   assert.ok(r.orphans >= 1);
-  const left = new Set(q.all('SELECT hash FROM tts_cache').map(x => x.hash));
+  const left = new Set((await qa.all('SELECT hash FROM tts_cache')).map(x => x.hash));
   assert.ok(left.has(lines[0].hash), 'pinned kept');
   assert.ok(!left.has(lines[1].hash) && !left.has(lines[2].hash), 'oldest unpinned gone');
   assert.ok(left.has(lines[5].hash));
-  assert.ok(tts.cacheBytes() <= 16 * 1048576 * 0.9);
+  assert.ok((await tts.cacheBytes()) <= 16 * 1048576 * 0.9);
   assert.ok(!fs.existsSync(onDisk(tts.keyOf(lines[1].hash))));
   assert.ok(!fs.existsSync(path.join(path.dirname(onDisk(tts.keyOf(lines[1].hash))), 'f'.repeat(64) + '.mp3')));
   config.ttsCacheMb = 512;
 });
 
-test('voices: roles, accents and samples for all 13 locales; settings saved, checked and audited; locales off by default', () => {
-  fresh(); mock();
+test('voices: roles, accents and samples for all 13 locales; settings saved, checked and audited; locales off by default', async () => {
+  await fresh(); mock();
   assert.equal(TTS_ALL_LOCALES.length, 13);
   for (const l of TTS_ALL_LOCALES) {
     assert.ok(V.ACCENT[l], l);
@@ -261,23 +266,23 @@ test('voices: roles, accents and samples for all 13 locales; settings saved, che
     if (l !== 'en') assert.notEqual(s, tFor('en')('tts.sample'), `${l} has its own sample`);
   }
   assert.match(V.ACCENT['zh-Hant'], /Taiwanese Mandarin/); assert.match(V.ACCENT['zh-Hant'], /never Cantonese/);
-  for (const r of V.ROLES) for (const l of TTS_ALL_LOCALES) assert.ok(V.VOICES.includes(V.voiceFor(r, l)), `${r}/${l}`);
-  assert.deepEqual(V.onLocales(), [], 'every locale off by default');
-  assert.equal(tts.localeOn('en'), false);
-  assert.equal(V.save('admin1', { locales: { en: { on: true, narrator: 'nope' } } }).ok, false);
-  assert.equal(V.save('admin1', { roles: { grumpy: 'darth' } }).ok, false);
-  assert.equal(V.save('admin1', { roles: { narrator: 'coral' } }).ok, false, 'the narrator is per locale');
+  for (const r of V.ROLES) for (const l of TTS_ALL_LOCALES) assert.ok(V.VOICES.includes(await V.voiceFor(r, l)), `${r}/${l}`);
+  assert.deepEqual(await V.onLocales(), [], 'every locale off by default');
+  assert.equal(await tts.localeOn('en'), false);
+  assert.equal((await V.save('admin1', { locales: { en: { on: true, narrator: 'nope' } } })).ok, false);
+  assert.equal((await V.save('admin1', { roles: { grumpy: 'darth' } })).ok, false);
+  assert.equal((await V.save('admin1', { roles: { narrator: 'coral' } })).ok, false, 'the narrator is per locale');
   config.ttsLocales = ['en'];
-  assert.equal(V.save('admin1', { locales: { fr: { on: true } } }).ok, false, 'outside TTS_LOCALES');
-  const r = V.save('admin1', { locales: { en: { on: true, narrator: 'marin' } }, roles: { grumpy: 'fable' } });
+  assert.equal((await V.save('admin1', { locales: { fr: { on: true } } })).ok, false, 'outside TTS_LOCALES');
+  const r = await V.save('admin1', { locales: { en: { on: true, narrator: 'marin' } }, roles: { grumpy: 'fable' } });
   assert.ok(r.ok);
   V._forget();
-  assert.equal(V.load().locales.en.on, true); assert.equal(V.voiceFor('narrator', 'en'), 'marin'); assert.equal(V.voiceFor('grumpy', 'ja'), 'fable');
-  assert.equal(tts.localeOn('en'), true); assert.deepEqual(tts.onLocales(), ['en']);
-  const a = q.get("SELECT * FROM audit_log WHERE action='admin.tts.settings' ORDER BY created_at DESC LIMIT 1");
+  assert.equal((await V.load()).locales.en.on, true); assert.equal(await V.voiceFor('narrator', 'en'), 'marin'); assert.equal(await V.voiceFor('grumpy', 'ja'), 'fable');
+  assert.equal(await tts.localeOn('en'), true); assert.deepEqual(await tts.onLocales(), ['en']);
+  const a = await qa.get("SELECT * FROM audit_log WHERE action='admin.tts.settings' ORDER BY created_at DESC LIMIT 1");
   assert.deepEqual(JSON.parse(a.details), { 'en.on': true, 'en.narrator': 'marin', 'role.grumpy': 'fable' });
   config.ttsEnabled = false;
-  assert.equal(tts.localeOn('en'), false, 'the owner switch wins'); assert.deepEqual(tts.onLocales(), []);
+  assert.equal(await tts.localeOn('en'), false, 'the owner switch wins'); assert.deepEqual(await tts.onLocales(), []);
   config.ttsLocales = [...TTS_ALL_LOCALES];
 });
 

@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -22,34 +22,34 @@ const { tFor } = await import('../../server/i18n/index.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body } = {}) => {
-  const headers = { cookie: cookieFor(who.id), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
+  const headers = { cookie: await cookieFor(who.id), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
   const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json };
 };
 const POST = (body = {}) => ({ method: 'POST', body });
 
-const boss = createUser({ username: 'DashTimerBoss', password: 'secret123', role: 'admin' });
+const boss = await createUser({ username: 'DashTimerBoss', password: 'secret123', role: 'admin' });
 let worlds = 0;
-function world() {
+async function world() {
   const k = ++worlds;
-  const oak = S.createSchool(boss, { name: `DashTimer Oak ${k}` }).school;
-  const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user.id);
-  const A = S.createClass(T, oak.id, { name: '5A' }).class;
-  const kid = name => { const u = S.createSchoolAccount(T, oak.id, { rosterName: name }).user; S.addToClass(boss, A.id, u.id); return getUser(u.id); };
-  return { oak, T, A, a1: kid('Ada Apple'), a2: kid('Abe Acorn') };
+  const oak = (await S.createSchool(boss, { name: `DashTimer Oak ${k}` })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user.id);
+  const A = (await S.createClass(T, oak.id, { name: '5A' })).class;
+  const kid = async name => { const u = (await S.createSchoolAccount(T, oak.id, { rosterName: name })).user; await S.addToClass(boss, A.id, u.id); return await getUser(u.id); };
+  return { oak, T, A, a1: await kid('Ada Apple'), a2: await kid('Abe Acorn') };
 }
 /** The teacher's first layout with these widgets (and the class following it). */
 async function layout(w, widgets) {
   await as(w.T)(`/class/${w.A.id}/dashboard`);
-  const l = D.layoutsOf(w.A.id, w.T.id)[0];
+  const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
   const r = await as(w.T)(`/api/dash/${w.A.id}/layouts/${l.id}`, POST({ widgets }));
   assert.equal(r.status, 200, r.text);
   return r.json.layout;
 }
-const timers = w => JSON.parse(D.classState(w.A.id).timers);
+const timers = async w => JSON.parse((await D.classState(w.A.id)).timers);
 
 test('one widget in the library: the timer, with a Timer | Stopwatch mode; no separate stopwatch', () => {
   assert.equal(D.widgetType('stopwatch'), null, 'no stopwatch type of its own');
@@ -87,24 +87,24 @@ test('old stopwatch widgets become a timer in stopwatch mode (same id): sent, st
 
   // Stored before the change: a teacher's layout with a pinned running stopwatch, the class's pins, a student's own
   // stopwatch and where that student moved the pinned one.
-  const w = world(); const T = as(w.T), K = as(w.a1);
+  const w = await world(); const T = as(w.T), K = as(w.a1);
   const l = await layout(w, [{ id: 'clock1', type: 'clock' }]);
   const old = { id: 'swOld', type: 'stopwatch', x: 4, y: 0, w: 3, h: 3, s: {}, pin: true };
   const started = Date.now() - 90e3;
-  q.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([{ id: 'clock1', type: 'clock', x: 4, y: 3, w: 3, h: 2, s: D.cleanSettings(D.widgetType('clock'), {}) }, old]), l.id);
-  q.run('UPDATE dash_class SET pins=?, timers=? WHERE class_id=?', JSON.stringify([{ id: 'swOld', type: 'stopwatch', x: 4, y: 0, w: 3, h: 3, s: {} }]),
+  await qa.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([{ id: 'clock1', type: 'clock', x: 4, y: 3, w: 3, h: 2, s: D.cleanSettings(D.widgetType('clock'), {}) }, old]), l.id);
+  await qa.run('UPDATE dash_class SET pins=?, timers=? WHERE class_id=?', JSON.stringify([{ id: 'swOld', type: 'stopwatch', x: 4, y: 0, w: 3, h: 3, s: {} }]),
     JSON.stringify({ swOld: { mode: 'up', dur: 0, base: 4000, start: started, on: true } }), w.A.id);
-  q.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
+  await qa.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
     JSON.stringify([{ id: 'mySw', type: 'stopwatch', x: 0, y: 4, w: 3, h: 3, s: {} }]), JSON.stringify({ swOld: { x: 6, y: 2, w: 3, h: 3 } }), JSON.stringify({ kind: 'color', id: 'sky' }), Date.now());
 
   // Read back: a timer in stopwatch mode everywhere, pinned as it was.
-  const readAll = D.layoutsOf(w.A.id, w.T.id)[0].widgets, read = readAll.find(x => x.id === 'swOld');
+  const readAll = (await D.layoutsOf(w.A.id, w.T.id))[0].widgets, read = readAll.find(x => x.id === 'swOld');
   assert.equal(read.type, 'timer'); assert.equal(read.s.mode, 'stopwatch'); assert.equal(read.pin, true);
   const [mw, mh] = D.widgetType('timer').min;
   assert.deepEqual([read.x, read.y, read.w, read.h], [4, 0, Math.max(3, mw), Math.max(3, mh)], 'its box grows to the timer\'s smallest size');
   assert.equal(readAll.find(x => x.id === 'clock1').y, read.y + read.h, 'and the widget under it moves down, never under it');
-  assert.deepEqual(D.pinsOf(w.A.id).map(x => [x.id, x.type, x.s.mode]), [['swOld', 'timer', 'stopwatch']]);
-  const me = D.studentState(w.A.id, w.a1.id);
+  assert.deepEqual((await D.pinsOf(w.A.id)).map(x => [x.id, x.type, x.s.mode]), [['swOld', 'timer', 'stopwatch']]);
+  const me = await D.studentState(w.A.id, w.a1.id);
   assert.deepEqual(me.widgets.map(x => [x.id, x.type, x.s.mode]), [['mySw', 'timer', 'stopwatch']]);
   assert.deepEqual(me.pins.swOld, { x: 6, y: 2, w: Math.max(3, mw), h: Math.max(3, mh) }, 'the student\'s place for the pinned one still matches its id (at least the new smallest size)');
 
@@ -125,13 +125,13 @@ test('old stopwatch widgets become a timer in stopwatch mode (same id): sent, st
 
   // Saving the layout as the browser now has it stores the new type and republishes the pins (students redraw), and
   // keeps the stopwatch's state (its mode did not change).
-  const before = D.classState(w.A.id).pins_at;
-  await layout(w, D.layoutsOf(w.A.id, w.T.id)[0].widgets);
-  assert.doesNotMatch(q.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id).widgets, /"type":"stopwatch"/);
-  assert.match(q.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id).widgets, /"mode":"stopwatch"/);
-  assert.doesNotMatch(D.classState(w.A.id).pins, /"type":"stopwatch"/);
-  assert.ok(D.classState(w.A.id).pins_at > before);
-  assert.ok(timers(w).swOld.base >= 94e3, 'the run is kept');
+  const before = (await D.classState(w.A.id)).pins_at;
+  await layout(w, (await D.layoutsOf(w.A.id, w.T.id))[0].widgets);
+  assert.doesNotMatch((await qa.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets, /"type":"stopwatch"/);
+  assert.match((await qa.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets, /"mode":"stopwatch"/);
+  assert.doesNotMatch((await D.classState(w.A.id)).pins, /"type":"stopwatch"/);
+  assert.ok((await D.classState(w.A.id)).pins_at > before);
+  assert.ok((await timers(w)).swOld.base >= 94e3, 'the run is kept');
   // The student's own screen saves as a timer too, and their place for the pinned one stays.
   const saved = (await K(`/api/dash/${w.A.id}/me`, POST({ widgets: me.widgets, pins: me.pins }))).json.state;
   assert.deepEqual(saved.widgets.map(x => [x.type, x.s.mode]), [['timer', 'stopwatch']]);
@@ -139,7 +139,7 @@ test('old stopwatch widgets become a timer in stopwatch mode (same id): sent, st
 });
 
 test('switching mode starts again from nothing; both modes\' server actions', async () => {
-  const w = world(); const T = as(w.T), K = as(w.a1);
+  const w = await world(); const T = as(w.T), K = as(w.a1);
   const widgets = [{ id: 'tm', type: 'timer', s: { minutes: 10 }, pin: true }];
   await layout(w, widgets);
   // Timer mode: set, start (counts down), pause, reset.
@@ -149,9 +149,9 @@ test('switching mode starts again from nothing; both modes\' server actions', as
   assert.ok(D.timerView(st, st.start + 30e3).left === 90e3);
   // Switched to a stopwatch while running: the countdown is dropped, not turned into a count up.
   await layout(w, [{ ...widgets[0], s: { minutes: 10, mode: 'stopwatch' } }]);
-  assert.equal(timers(w).tm, undefined, 'the old run is gone');
+  assert.equal((await timers(w)).tm, undefined, 'the old run is gone');
   assert.equal((await K(`/api/dash/${w.A.id}/live`)).json.timers.tm, undefined, 'pinned screens show a fresh stopwatch');
-  assert.equal(D.pinsOf(w.A.id)[0].s.mode, 'stopwatch', 'pinned screens get the new mode');
+  assert.equal((await D.pinsOf(w.A.id))[0].s.mode, 'stopwatch', 'pinned screens get the new mode');
   // Stopwatch mode: start, pause, start again, reset; no duration.
   st = (await T(`/api/dash/${w.A.id}/timers/tm`, POST({ action: 'start' }))).json.timer;
   assert.deepEqual([st.mode, st.on, st.base, st.dur], ['up', true, 0, 0]);
@@ -165,16 +165,16 @@ test('switching mode starts again from nothing; both modes\' server actions', as
   assert.equal((await T(`/api/dash/${w.A.id}/timers/tm`, POST({ action: 'set', ms: 60e3 }))).status, 400);
   // Back to the timer while the stopwatch runs: a fresh countdown of the widget's minutes.
   await layout(w, [{ ...widgets[0], s: { minutes: 10, mode: 'timer' } }]);
-  assert.equal(timers(w).tm, undefined);
+  assert.equal((await timers(w)).tm, undefined);
   st = (await T(`/api/dash/${w.A.id}/timers/tm`, POST({ action: 'start' }))).json.timer;
   assert.deepEqual([st.mode, st.base, st.dur], ['down', 0, 600e3]);
   // A run left from the other mode (however it got there) is never carried over by the timer address.
-  q.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify({ tm: { mode: 'up', dur: 0, base: 50e3, start: 0, on: false } }), w.A.id);
+  await qa.run('UPDATE dash_class SET timers=? WHERE class_id=?', JSON.stringify({ tm: { mode: 'up', dur: 0, base: 50e3, start: 0, on: false } }), w.A.id);
   st = (await T(`/api/dash/${w.A.id}/timers/tm`, POST({ action: 'start' }))).json.timer;
   assert.deepEqual([st.mode, st.base, st.dur], ['down', 0, 600e3]);
   // Saving with the same mode keeps the run.
   await layout(w, [{ ...widgets[0], x: 2, s: { minutes: 10, mode: 'timer' } }]);
-  assert.equal(timers(w).tm.on, true);
+  assert.equal((await timers(w)).tm.on, true);
 });
 
 test('ready-made layouts still make timers (timer mode, their own minutes and look)', () => {

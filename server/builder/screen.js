@@ -121,7 +121,7 @@ const CLASSIFIER_SCHEMA = {
 };
 /** Fast model classifier. -> category | null; throws on API errors (caller decides). */
 export async function modelClassify(text) {
-  const client = anthropic(); if (!client) return null;
+  const client = await anthropic(); if (!client) return null;
   const res = await client.messages.create({
     model: process.env.BUILDER_SCREEN_MODEL || 'claude-haiku-5-5',
     max_tokens: 400,
@@ -129,7 +129,7 @@ export async function modelClassify(text) {
     output_config: { effort: 'low', format: { type: 'json_schema', schema: CLASSIFIER_SCHEMA } },
     messages: [{ role: 'user', content: `<message>\n${String(text).slice(0, 4000)}\n</message>` }],
   }, { timeout: 15000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || process.env.BUILDER_SCREEN_MODEL || 'claude-haiku-5-5', res.usage);
+  await aiBudget.recordUsage(res.model || process.env.BUILDER_SCREEN_MODEL || 'claude-haiku-5-5', res.usage);
   if (res.stop_reason === 'refusal') return 'other';
   const block = (res.content || []).find(b => b.type === 'text');
   const out = JSON.parse(block ? block.text : '{}');
@@ -148,7 +148,7 @@ Allow (verdict "allow") ordinary facts a children's encyclopedia would have: ani
 children, sports rules and records, geography, holidays, food, and general facts about films, books and games.`;
 /** Model check of what a web search found. -> category | null; throws on API errors (caller decides). */
 export async function webClassify(digest) {
-  const client = anthropic(); if (!client) throw new Error('no API key');   // never 'allowed' without a check
+  const client = await anthropic(); if (!client) throw new Error('no API key');   // never 'allowed' without a check
   const res = await client.messages.create({
     model: process.env.BUILDER_SCREEN_MODEL || 'claude-haiku-5-5',
     max_tokens: 400,
@@ -156,7 +156,7 @@ export async function webClassify(digest) {
     output_config: { effort: 'low', format: { type: 'json_schema', schema: CLASSIFIER_SCHEMA } },
     messages: [{ role: 'user', content: `<found>\n${String(digest).slice(0, 6000)}\n</found>` }],
   }, { timeout: 15000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || process.env.BUILDER_SCREEN_MODEL || 'claude-haiku-5-5', res.usage);
+  await aiBudget.recordUsage(res.model || process.env.BUILDER_SCREEN_MODEL || 'claude-haiku-5-5', res.usage);
   if (res.stop_reason === 'refusal') return 'other';
   const block = (res.content || []).find(b => b.type === 'text');
   const out = JSON.parse(block ? block.text : '{}');

@@ -13,7 +13,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -32,29 +32,31 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/hr2a-${name}.png` }) : null);
 
-const boss = createUser({ username: 'HobBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Handout Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HobBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Handout Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id }).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id })).class;
 const NAMES = ['Ava', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana', 'Ivo', 'Jade'];
-const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon) {
-  const g = games.createGame(official.id, { title, icon });
-  const v = games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
-  return games.getGame(g.id);
+const kids = await Promise.all(
+  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon) {
+  const g = await games.createGame(official.id, { title, icon });
+  const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  return await games.getGame(g.id);
 }
-const sudoku = made('Sudoku', 'sudoku-hr', '🔢');
-const lab = made('Arithmetic Lab', 'arithmetic-lab-hr', '🧮');
-const cross = made('Crossword', 'crossword-hr', '📝');
-const maps = made('Atlas Quest', 'atlas-quest-hr', '🗺️');
+const sudoku = await made('Sudoku', 'sudoku-hr', '🔢');
+const lab = await made('Arithmetic Lab', 'arithmetic-lab-hr', '🧮');
+const cross = await made('Crossword', 'crossword-hr', '📝');
+const maps = await made('Atlas Quest', 'atlas-quest-hr', '🗺️');
 // Groups: Stretch = Ava, Ben, Cleo; On track = Dev, Eli.
-const room = H.roomOf(cls.id);
-H.saveGroups(teacher, cls, { groups: room.groups, members: { [kids[0].id]: room.groups[0].id, [kids[1].id]: room.groups[0].id, [kids[2].id]: room.groups[0].id, [kids[3].id]: room.groups[1].id, [kids[4].id]: room.groups[1].id } });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const room = await H.roomOf(cls.id);
+await H.saveGroups(teacher, cls, { groups: room.groups, members: { [kids[0].id]: room.groups[0].id, [kids[1].id]: room.groups[0].id, [kids[2].id]: room.groups[0].id, [kids[3].id]: room.groups[1].id, [kids[4].id]: room.groups[1].id } });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -67,7 +69,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch && viewport.width < 600 });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${path}`);
   return { ctx, page, errors };
@@ -96,9 +98,9 @@ test('the teacher hands out by tap-then-tap on a tablet: a desk, a group, Whole 
   await settle(page); await shot(page, 'teacher-modal-tablet');
   await page.tap('.hr-giveok');
   await page.waitForSelector(`.hr-desk[data-sid="${kids[3].id}"] .hr-card`);
-  let ho = HO.boardView(cls).handouts;
+  let ho = (await HO.boardView(cls)).handouts;
   assert.equal(ho.length, 1); assert.equal(ho[0].instructions, 'Do 3 long divisions with remainders, then show one on your pad.');
-  assert.deepEqual(L.studentsOfLesson(ho[0].id), [kids[3].id]);
+  assert.deepEqual(await L.studentsOfLesson(ho[0].id), [kids[3].id]);
   assert.equal(await page.locator('#hr-givebar:not([hidden])').count(), 0, 'the pick ends after handing out');
   // Sudoku to the Stretch group: Any order, Not graded.
   await page.tap(`[data-hritem="${sudoku.id}"]`);
@@ -116,9 +118,9 @@ test('the teacher hands out by tap-then-tap on a tablet: a desk, a group, Whole 
     await page.tap(`[data-seg="grade"][data-v="${grade}"]`);
     await page.tap('.hr-giveok'); await page.waitForSelector('.hr-giveform', { state: 'detached' });
   }
-  ho = HO.boardView(cls);
+  ho = await HO.boardView(cls);
   assert.equal(ho.handouts.length, 4);
-  assert.deepEqual(L.studentsOfLesson(ho.handouts.find(h => h.title === 'Crossword').id), []);
+  assert.deepEqual(await L.studentsOfLesson(ho.handouts.find(h => h.title === 'Crossword').id), []);
   assert.equal(ho.desks[kids[3].id].length, 3, 'Dev: Arithmetic Lab, Crossword, Atlas Quest');
   assert.equal(await page.locator(`.hr-desk[data-sid="${kids[0].id}"] .hr-card`).count(), 2);
   assert.ok(await noSideways(page));
@@ -148,7 +150,7 @@ test('with a mouse a game can be dragged onto a desk; the board at 1366 x 768 an
   assert.match(await page.locator('#sheet-title').innerText(), /Sudoku for Jade/);
   await page.click('[data-give="cancel"]');
   await page.waitForSelector('.hr-giveform', { state: 'detached' });
-  assert.equal(HO.boardView(cls).desks[kids[9].id].length, 1, 'cancel hands out nothing (Jade has only Crossword)');
+  assert.equal((await HO.boardView(cls)).desks[kids[9].id].length, 1, 'cancel hands out nothing (Jade has only Crossword)');
   await settle(page); await shot(page, 'teacher-desks-laptop');
   assert.ok(await noSideways(page));
   assert.deepEqual(errors, []);
@@ -213,9 +215,9 @@ test('the student\'s desk: cards in order, Next up, 🔒 Later does not open, in
       await game.locator('.playnote summary').tap(); await page.waitForTimeout(200);
       await shot(page, 'game-instructions-open-tablet');
       // Finish it: Back to my desk, the cards are asked for again: the next card opens, the done card fades with a check.
-      const cl = HO.deskView(cls, dev)[0], step = L.steps(L.getClassLesson(cl.id).lesson_id)[0];
+      const cl = (await HO.deskView(cls, dev))[0], step = (await L.steps((await L.getClassLesson(cl.id)).lesson_id))[0];
       const P = await import('../../server/services/progress.js');
-      assert.ok(P.gameScore(dev, cl.id, step.id, 5).ok);
+      assert.ok((await P.gameScore(dev, cl.id, step.id, 5)).ok);
       await back.tap();
       await page.waitForSelector('.hr-player', { state: 'detached' });
       assert.match(page.url(), new RegExp(`/class/${cls.id}/desk$`));

@@ -12,7 +12,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, MIGRATIONS } = await import('../../server/db.js');
+const {
+  q,
+  MIGRATIONS,
+  qa
+} = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -27,9 +31,9 @@ const { tFor } = await import('../../server/i18n/index.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body, raw, type, headers: extra = {} } = {}) => {
-  const headers = { ...(who ? { cookie: cookieFor(who.id) } : {}), ...extra };
+  const headers = { ...(who ? { cookie: await cookieFor(who.id) } : {}), ...extra };
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (raw) headers['content-type'] = type || 'image/jpeg';
   const r = await fetch(base + p, { method, headers, body: raw || (body !== undefined ? JSON.stringify(body) : undefined), redirect: 'manual' });
@@ -41,23 +45,23 @@ const seg = (m, d) => { const b = Buffer.from(d); const h = Buffer.from([0xff, m
 const jpeg = (w = 160, h = 90) => Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe0, 'JFIF\0\x01\x01\0\0\x01\0\x01\0\0'), seg(0xe1, 'Exif\0\0GPSLatitude=51.5'),
   seg(0xdb, Buffer.alloc(65, 1)), seg(0xc0, Buffer.from([8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0])), seg(0xda, Buffer.from([1, 1, 0, 0, 0x3f, 0])), Buffer.from([0x12, 0x34, 0xff, 0xd9])]);
 
-const boss = createUser({ username: 'Dash3Boss', password: 'secret123', role: 'admin' });
+const boss = await createUser({ username: 'Dash3Boss', password: 'secret123', role: 'admin' });
 let worlds = 0;
-function world() {
+async function world() {
   const k = ++worlds;
-  const oak = S.createSchool(boss, { name: `Dash3 Oak ${k}` }).school;
-  const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user.id);
-  const T2 = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' }).user.id);
-  const SA = createUser({ username: `Dash3SA${k}`, password: 'secret123' }); S.addMember(boss, oak.id, SA.id, 'admin');
-  const A = S.createClass(T, oak.id, { name: '5A' }).class, B = S.createClass(T2, oak.id, { name: '5B' }).class;
-  const kid = (name, c) => { const u = S.createSchoolAccount(T, oak.id, { rosterName: name }).user; if (c) S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-  const a1 = kid('Ada Apple', A), a2 = kid('Abe Acorn', A), b1 = kid('Bea Bloom', B);
-  const stranger = createUser({ username: `Dash3Str${k}`, password: 'secret123' });
+  const oak = (await S.createSchool(boss, { name: `Dash3 Oak ${k}` })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user.id);
+  const T2 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' })).user.id);
+  const SA = await createUser({ username: `Dash3SA${k}`, password: 'secret123' }); await S.addMember(boss, oak.id, SA.id, 'admin');
+  const A = (await S.createClass(T, oak.id, { name: '5A' })).class, B = (await S.createClass(T2, oak.id, { name: '5B' })).class;
+  const kid = async (name, c) => { const u = (await S.createSchoolAccount(T, oak.id, { rosterName: name })).user; if (c) await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+  const a1 = await kid('Ada Apple', A), a2 = await kid('Abe Acorn', A), b1 = await kid('Bea Bloom', B);
+  const stranger = await createUser({ username: `Dash3Str${k}`, password: 'secret123' });
   return { oak, T, T2, SA, A, B, a1, a2, b1, stranger, REAL: /Ada Apple|Abe Acorn|Bea Bloom|Tia Teacher/ };
 }
 async function layout(w, widgets) {
   await as(w.T)(`/class/${w.A.id}/dashboard`);
-  const l = D.layoutsOf(w.A.id, w.T.id)[0];
+  const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
   const r = await as(w.T)(`/api/dash/${w.A.id}/layouts/${l.id}`, POST({ widgets }));
   assert.equal(r.status, 200, r.text);
   return r.json.layout;
@@ -68,12 +72,12 @@ const f = (n, d) => ({ n, d });
  *  fractions now (docs/decisions.md "Classroom dashboards: maths tools combined"). */
 const LIVE = TOOLS.filter(id => !DT.MODE_HOME[id]);
 
-test('migration 0080 is the newest; pushes carry data and pictures a use', () => {
+test('migration 0080 is the newest; pushes carry data and pictures a use', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names[names.indexOf('0079_dash_everyday') + 1], '0080_dash_teaching_tools', 'stage 5 adds 0081 after it');
   assert.equal(names.filter(n => n.startsWith('0080')).length, 1);
-  assert.ok(q.all('PRAGMA table_info(dash_pushes)').some(c => c.name === 'data'));
-  assert.ok(q.all('PRAGMA table_info(dash_pictures)').some(c => c.name === 'use'));
+  assert.ok((await qa.all('PRAGMA table_info(dash_pushes)')).some(c => c.name === 'data'));
+  assert.ok((await qa.all('PRAGMA table_info(dash_pictures)')).some(c => c.name === 'use'));
 });
 
 test('the registry: the Teach group, a renderer and English words for every tool; who may add, pin and send each', () => {
@@ -340,7 +344,7 @@ test('fraction, decimal, percent: exact, with repeating decimals shown sensibly'
 });
 
 test('sending a tool: the teacher\'s own tool only, its state rebuilt; every student opens their own copy; nothing comes back', async () => {
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'fr1', type: 'fractions', s: { state: { bars: [{ n: 3, d: 4 }, { n: 5, d: 8 }] } } }, { id: 'tx1', type: 'text' }]);
   const A = w.A.id;
   const r = await as(w.T)(`/api/dash/${A}/pushes`, POST({ kind: 'tool', ref: 'fr1', state: { bars: [{ n: 2, d: 3 }, { n: 40, d: 6 }], same: true, steal: 'x' } }));
@@ -351,7 +355,7 @@ test('sending a tool: the teacher\'s own tool only, its state rebuilt; every stu
   assert.deepEqual(p.tool, { type: 'fractions', state: { shape: 'bar', bars: [{ n: 2, d: 3 }, { n: 6, d: 6 }], same: true, hide: true } });
   // The same copy for every student; the push holds no student data.
   assert.deepEqual((await as(w.a2)(`/api/dash/${A}/live`)).json.pushes.find(x => x.kind === 'tool').tool, p.tool);
-  assert.doesNotMatch(q.get('SELECT data FROM dash_pushes WHERE id=?', p.id).data, new RegExp(`${w.a1.id}|${w.a2.id}`));
+  assert.doesNotMatch((await qa.get('SELECT data FROM dash_pushes WHERE id=?', p.id)).data, new RegExp(`${w.a1.id}|${w.a2.id}`));
   // Without a state the tool goes as it is saved.
   await as(w.T)(`/api/dash/${A}/pushes`, POST({ kind: 'tool', ref: 'fr1' }));
   assert.deepEqual((await as(w.a1)(`/api/dash/${A}/live`)).json.pushes[0].tool.state.bars, [{ n: 3, d: 4 }, { n: 5, d: 8 }]);
@@ -368,19 +372,19 @@ test('sending a tool: the teacher\'s own tool only, its state rebuilt; every stu
 });
 
 test('a teacher working a tool saves the layout, but students\' screens redraw only when the pins really change', async () => {
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'nl1', type: 'numline', x: 0, y: 0, w: 8, h: 3 }, { id: 'tx1', type: 'text', x: 0, y: 3, w: 4, h: 3, pin: true }]);
-  const before = D.classState(w.A.id).pins_at;
-  const l = D.layoutsOf(w.A.id, w.T.id)[0];
+  const before = (await D.classState(w.A.id)).pins_at;
+  const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
   await new Promise(r => setTimeout(r, 5));
-  D.updateLayout(w.T, w.A, l.id, { widgets: [{ id: 'nl1', type: 'numline', x: 0, y: 0, w: 8, h: 3, s: { state: { points: [3] } } }, { id: 'tx1', type: 'text', x: 0, y: 3, w: 4, h: 3, pin: true }] });
-  assert.equal(D.classState(w.A.id).pins_at, before, 'a tool\'s state is not a pin');
-  D.updateLayout(w.T, w.A, l.id, { widgets: [{ id: 'tx1', type: 'text', x: 0, y: 3, w: 4, h: 3, s: { body: 'Hi' }, pin: true }] });
-  assert.ok(D.classState(w.A.id).pins_at > before);
+  await D.updateLayout(w.T, w.A, l.id, { widgets: [{ id: 'nl1', type: 'numline', x: 0, y: 0, w: 8, h: 3, s: { state: { points: [3] } } }, { id: 'tx1', type: 'text', x: 0, y: 3, w: 4, h: 3, pin: true }] });
+  assert.equal((await D.classState(w.A.id)).pins_at, before, 'a tool\'s state is not a pin');
+  await D.updateLayout(w.T, w.A, l.id, { widgets: [{ id: 'tx1', type: 'text', x: 0, y: 3, w: 4, h: 3, s: { body: 'Hi' }, pin: true }] });
+  assert.ok((await D.classState(w.A.id)).pins_at > before);
 });
 
 test('the Picture widget: the teacher uploads (stage 1 checks, no AI); students see it only while it is pinned with a description', async () => {
-  const w = world(), A = w.A.id;
+  const w = await world(), A = w.A.id;
   await as(w.T)(`/class/${A}/dashboard`);
   // Students never upload a Picture-widget picture; the file checks are the profile photo's.
   assert.equal((await as(w.a1)(`/api/dash/${A}/pictures?use=show`, { method: 'POST', raw: jpeg() })).status, 404);
@@ -392,17 +396,17 @@ test('the Picture widget: the teacher uploads (stage 1 checks, no AI); students 
   const pid = up.json.id, url = `/dash/pictures/${pid}`;
   const file = fs.readFileSync(onDisk(D.picKey(pid)));
   assert.ok(!file.includes(Buffer.from('GPSLatitude')), 'metadata removed');
-  assert.equal(D.getPicture(pid).use, 'show');
+  assert.equal((await D.getPicture(pid)).use, 'show');
   // Not shown yet: students get 404.
   assert.equal((await as(w.T)(url)).status, 200);
   assert.equal((await as(w.a1)(url)).status, 404);
   // Pinned without a description: still nobody's but the teacher's, and it isn't in the pins.
   await layout(w, [{ id: 'pc', type: 'picture', s: { pic: pid, alt: '' }, pin: true }]);
-  assert.deepEqual(D.pinsOf(A), []);
+  assert.deepEqual(await D.pinsOf(A), []);
   assert.equal((await as(w.a1)(url)).status, 404);
   // Pinned with a description: the class's students may fetch it; nobody else.
   await layout(w, [{ id: 'pc', type: 'picture', s: { pic: pid, alt: 'A fraction anchor chart', fit: 'cover' }, pin: true }]);
-  assert.equal(D.pinsOf(A)[0].s.pic, pid);
+  assert.equal((await D.pinsOf(A))[0].s.pic, pid);
   for (const who of [w.a1, w.a2]) assert.equal((await as(who)(url)).status, 200, who.username);
   for (const who of [w.b1, w.T2, w.SA, w.stranger]) assert.equal((await as(who)(url)).status, 404, who.username);
   assert.equal((await as(null)(url)).status, 404);
@@ -416,13 +420,13 @@ test('the Picture widget: the teacher uploads (stage 1 checks, no AI); students 
   assert.deepEqual(lay.widgets.map(x => x.s.pic), ['', '']);
   assert.equal((await as(w.a1)(`/dash/pictures/${bgPic}`)).status, 404);
   // A picture can't be a background, and a background upload keeps working as before.
-  const l = D.layoutsOf(A, w.T.id)[0];
-  assert.deepEqual(D.updateLayout(w.T, w.A, l.id, { bg: { kind: 'pic', id: pid } }).layout.bg, D.DEFAULT_BG);
-  assert.equal(D.updateLayout(w.T, w.A, l.id, { bg: { kind: 'pic', id: bgPic } }).layout.bg.id, bgPic);
+  const l = (await D.layoutsOf(A, w.T.id))[0];
+  assert.deepEqual((await D.updateLayout(w.T, w.A, l.id, { bg: { kind: 'pic', id: pid } })).layout.bg, D.DEFAULT_BG);
+  assert.equal((await D.updateLayout(w.T, w.A, l.id, { bg: { kind: 'pic', id: bgPic } })).layout.bg.id, bgPic);
   // The newest 12 shown pictures are kept, apart from backgrounds.
   for (let i = 0; i < 14; i++) await D.savePicture(w.T, w.A, jpeg(), { use: 'show' });
-  assert.equal(q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='show'", w.T.id, A).n, D.SHOW_PICS_KEPT);
-  assert.ok(D.getPicture(bgPic), 'the background is kept');
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='show'", w.T.id, A)).n, D.SHOW_PICS_KEPT);
+  assert.ok(await D.getPicture(bgPic), 'the background is kept');
 });
 
 test('safety: no AI, drawings and tool states never leave the browser by themselves, no prices, no real names', async () => {
@@ -443,7 +447,7 @@ test('safety: no AI, drawings and tool states never leave the browser by themsel
   for (const id of [...TOOLS, 'board', 'picture']) assert.doesNotMatch(JSON.stringify(en.dash.w[id]), money, id);
   assert.doesNotMatch(JSON.stringify(en.dash.tools), money);
   // A student's screen with a sent tool carries no real names.
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'gr', type: 'graph' }]);
   await as(w.T)(`/api/dash/${w.A.id}/pushes`, POST({ kind: 'tool', ref: 'gr', state: { title: 'Pets', rows: [{ l: 'Dogs', v: 4 }] } }));
   for (const who of [w.a1, w.a2]) { const page = (await as(who)(`/class/${w.A.id}/dashboard`)).text; assert.doesNotMatch(page, w.REAL); assert.doesNotMatch(page, money); }

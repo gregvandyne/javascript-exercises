@@ -19,26 +19,26 @@ const CLASS_ID = /^[A-Za-z0-9_-]{1,40}$/;
  * The play page's mode (routes/games.js): null (as before), 'preview' or 'student'. q: req.query; u: the viewer;
  * ctx: { lesson, inMatch } (a lesson step or an online match is never a preview: they keep their own rules).
  */
-export function hubPreviewMode(q, u, { lesson = null, inMatch = null } = {}) {
+export async function hubPreviewMode(q, u, { lesson = null, inMatch = null } = {}) {
   if (!q || q.in !== 'hr' || lesson || inMatch) return null;
   const pv = q.hpv === '1', as = q.hras === '1';
   if (!pv && !as) return null;
-  if (!u || u.is_guest || !canUse(u) || !hubWindowsFor(u)) return null;
+  if (!u || u.is_guest || !(await canUse(u)) || !hubWindowsFor(u)) return null;
   if (as) {
-    const c = CLASS_ID.test(String(q.hrc || '')) ? getClass(String(q.hrc)) : null;
-    if (c && canUseClass(u, c)) return 'student';
+    const c = CLASS_ID.test(String(q.hrc || '')) ? await getClass(String(q.hrc)) : null;
+    if (c && (await canUseClass(u, c))) return 'student';
   }
   return 'preview';
 }
 
 /** Is this request from a Hub preview page (its address, same origin: the site's Referrer-Policy is same-origin)? */
-export function fromHubPreview(req) {
+export async function fromHubPreview(req) {
   const ref = req.get && req.get('referer');
   if (!ref) return false;
   let url;
   try { url = new URL(ref); } catch { return false; }
   if (url.host !== req.get('host') || !url.pathname.startsWith('/play/')) return false;
-  return hubPreviewMode(Object.fromEntries(url.searchParams), req.user) !== null;
+  return (await hubPreviewMode(Object.fromEntries(url.searchParams), req.user)) !== null;
 }
 
 // The writes a play page makes (public/js/play.js): its game's save, score, play count and poll vote, question sets
@@ -51,7 +51,7 @@ const WRITES = [
 export const isPreviewWrite = (method, p) => method !== 'GET' && method !== 'HEAD' && WRITES.some(r => r.test(p));
 
 /** App middleware (server/app.js): a Hub preview page's writes are refused; everything else goes on. */
-export function refuseHubPreview(req, res, next) {
-  if (!isPreviewWrite(req.method, req.path) || !fromHubPreview(req)) return next();
+export async function refuseHubPreview(req, res, next) {
+  if (!isPreviewWrite(req.method, req.path) || !(await fromHubPreview(req))) return next();
   res.status(403).json({ error: req.t ? req.t('errors.api.badRequest') : 'Forbidden', code: 'preview' });
 }

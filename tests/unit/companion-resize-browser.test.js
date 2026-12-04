@@ -30,15 +30,15 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
-const boss = createUser({ username: 'WideBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Wide Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Wide', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'WideBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Wide Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Wide', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 config.manipulativesUsers = [...(config.manipulativesUsers || []), teacher.username.toLowerCase()];
-const cls = S.createClass(boss, oak.id, { name: 'Room 9 Wide', grade: '3', teacherId: teacher.id }).class;
-const game = games.createGame(teacher.id, { title: 'Wide Pizza', icon: '🍕' });
-games.addVersion(game.id, '<!doctype html><title>Wide Pizza</title><body style="margin:0;background:#FFF6D8"><h1>Wide Pizza</h1></body>', { notes: 'First version', createdBy: teacher.id, safetyStatus: 'pass' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9 Wide', grade: '3', teacherId: teacher.id })).class;
+const game = await games.createGame(teacher.id, { title: 'Wide Pizza', icon: '🍕' });
+await games.addVersion(game.id, '<!doctype html><title>Wide Pizza</title><body style="margin:0;background:#FFF6D8"><h1>Wide Pizza</h1></body>', { notes: 'First version', createdBy: teacher.id, safetyStatus: 'pass' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -51,7 +51,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function pageFor(viewport, { locale = 'en', noStorage = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, locale });
-  const c = cookieOf(teacher.id);
+  const c = await cookieOf(teacher.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }, { name: 'lang', value: locale, url: BASE }]);
   if (noStorage) await ctx.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
   const page = await ctx.newPage();

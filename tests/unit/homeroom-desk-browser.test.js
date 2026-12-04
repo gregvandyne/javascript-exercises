@@ -26,20 +26,22 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/hr1b-${name}.png` }) : null);
 
-const boss = createUser({ username: 'HrdbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Desk Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HrdbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Desk Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9 · Fractions', teacherId: teacher.id }).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9 · Fractions', teacherId: teacher.id })).class;
 const NAMES = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana', 'Ivo', 'Jade', 'Kai', 'Lia'];
-const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
+const kids = await Promise.all(
+  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
 const me = kids[0];
-H.saveSeats(teacher, cls, { preset: 'pods', seats: {} });
-H.saveGroups(teacher, cls, { groups: H.roomOf(cls.id).groups, members: { [me.id]: 'g1' } });
-H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Fractions warm-up: 1/2 + 1/4', x: 0.04, y: 0.12, by: 't' }], texts: [{ id: 'x1', text: 'Today: adding fractions', x: 0.3, y: 0.08, fs: 'XL' }],
+await H.saveSeats(teacher, cls, { preset: 'pods', seats: {} });
+await H.saveGroups(teacher, cls, { groups: (await H.roomOf(cls.id)).groups, members: { [me.id]: 'g1' } });
+await H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Fractions warm-up: 1/2 + 1/4', x: 0.04, y: 0.12, by: 't' }], texts: [{ id: 'x1', text: 'Today: adding fractions', x: 0.3, y: 0.08, fs: 'XL' }],
   strokes: [{ c: '#1F9D63', pts: [{ x: 0.32, y: 0.6 }, { x: 0.45, y: 0.75 }, { x: 0.6, y: 0.55 }] }] }, shapes: [{ id: 's1', k: 'circle', x: 0.7, y: 0.3, x2: 0.85, y2: 0.85, c: '#1E88E5' }] });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -52,7 +54,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -92,15 +94,15 @@ test('the pad: a doodle is drawn and saved; the teacher\'s area and See the room
   await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.4); await page.mouse.down();
   await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.6, { steps: 8 }); await page.mouse.move(b.x + b.width * 0.6, b.y + b.height * 0.3, { steps: 8 }); await page.mouse.up();
   await page.waitForTimeout(1200);
-  const saved = H.doodleOf(cls.id, me.id);
+  const saved = await H.doodleOf(cls.id, me.id);
   assert.equal(saved.length, 1); assert.ok(saved[0].pts.length > 5);
   await page.reload(); await page.waitForSelector('#hd-ink polyline');
   // Undo, then it is saved empty.
   assert.equal(await page.locator('#hd-undo').isDisabled(), true, 'nothing to undo after a reload');
   await page.click('#hd-clear'); await page.waitForTimeout(1200);
-  assert.deepEqual(H.doodleOf(cls.id, me.id), []);
+  assert.deepEqual(await H.doodleOf(cls.id, me.id), []);
   await page.click('#hd-undo'); await page.waitForTimeout(1200);
-  assert.equal(H.doodleOf(cls.id, me.id).length, 1, 'undo brings it back');
+  assert.equal((await H.doodleOf(cls.id, me.id)).length, 1, 'undo brings it back');
   // The teacher's area, full screen, then back.
   await page.click('.hd-dock [data-hd="area"]');
   assert.equal(await page.locator('.hd-over .mp-sticky', { hasText: 'Fractions warm-up' }).count(), 1);
@@ -127,7 +129,7 @@ test('live class: the teacher\'s top bar reaches every desk; the prompt on anoth
   await desk.page.waitForSelector('.hd-desk');
   await T.page.click('[data-hr="golive"]');
   await T.page.waitForSelector('[data-hr="bring"]');
-  assert.ok(H.liveOf(cls.id));
+  assert.ok(await H.liveOf(cls.id));
   // The prompt on any page, with the way to the desk.
   await other.page.waitForSelector('.hr-notify', { timeout: 8000 });
   assert.equal(await other.page.locator('.hr-notify a[href$="/desk"]', { hasText: 'Go to my desk' }).count(), 1);
@@ -167,7 +169,7 @@ test('live class: the teacher\'s top bar reaches every desk; the prompt on anoth
   await T.page.click('#hr-dock [data-hr="end"]');
   await T.page.click('.ob-dialog .btn-primary');
   await T.page.waitForSelector('[data-hr="golive"]');
-  assert.equal(H.liveOf(cls.id), null);
+  assert.equal(await H.liveOf(cls.id), null);
   await desk.page.waitForSelector('.hd-pause', { state: 'detached', timeout: 9000 });
   for (const x of [T, other, desk, P]) { assert.deepEqual(x.errors, []); await x.ctx.close(); }
 });

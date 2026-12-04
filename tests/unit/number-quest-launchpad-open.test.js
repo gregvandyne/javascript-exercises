@@ -16,7 +16,8 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { q, now } = await import('../../server/db.js');
+import { forEachAsync } from '../../server/db/each.js';
+const { now, qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
@@ -26,20 +27,20 @@ const P = await import('../../server/services/number-quest-placement.js');
 const NQ = await import('../../server/services/number-quest-progress.js');
 const { nqFacts } = await import('../../server/routes/number-quest.js');
 const { TEMPLATES, generateItem } = await import('../../seed-lessons/number-quest/placement/generator.js');
-seed({ quiet: true });
+await seed({ quiet: true });
 
 const UNITS = JSON.parse(fs.readFileSync(new URL('../../seed-lessons/number-quest/units.json', import.meta.url), 'utf8'));
 const PLACE = JSON.parse(fs.readFileSync(new URL('../../seed-lessons/number-quest/placement.json', import.meta.url), 'utf8'));
 const course = C.getCourse('number-quest');
 let n = 0;
-const newKid = () => auth.createUser({ username: `nqo${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const parent = auth.createUser({ username: `nqopar${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Parent', accountType: 'grownup' });
-const admin = auth.createUser({ username: `nqoadm${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Admin', role: 'admin' });
+const newKid = async () => await auth.createUser({ username: `nqo${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const parent = await auth.createUser({ username: `nqopar${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Parent', accountType: 'grownup' });
+const admin = await auth.createUser({ username: `nqoadm${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Admin', role: 'admin' });
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
 const get = async (path, cookie) => { const r = await fetch(base + path, { headers: { ...H, ...(cookie ? { cookie } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
 const post = async (path, cookie, body, type = 'application/json') => {
@@ -50,28 +51,28 @@ const post = async (path, cookie, body, type = 'application/json') => {
 const all = r => ({ number: r, algebra: r, 'shape-measure': r, 'data-chance': r });
 const short = r => ({ number: r, 'shape-measure': r, 'data-chance': r }); // the K-2 form: no Algebra staircase
 /** Finish a step the way the step APIs do (read, check passed, mission played and won). */
-const finish = (kid, key) => {
+const finish = async (kid, key) => {
   const step = C.getStep(course, key);
-  C.markRead(kid, course, step); C.recordCheck(kid, course, step, { score: 3, passed: true }); NQ.awardCheckPassed(kid, course, key);
-  if (step.game) { C.markPlayed(kid, course, step); C.markCompleted(kid, course, step); NQ.awardMissionCompleted(kid, course, key); }
+  await C.markRead(kid, course, step); await C.recordCheck(kid, course, step, { score: 3, passed: true }); await NQ.awardCheckPassed(kid, course, key);
+  if (step.game) { await C.markPlayed(kid, course, step); await C.markCompleted(kid, course, step); await NQ.awardMissionCompleted(kid, course, key); }
 };
 /** Everything the platform stores about one learner's Number Quest, as rows: what "untouched" is compared on. */
-const snapshot = kid => JSON.stringify({
-  progress: q.all('SELECT * FROM course_progress WHERE user_id=? AND course=? ORDER BY step', kid.id, 'number-quest'),
-  band: q.all('SELECT * FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'),
-  placement: q.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id),
-  laps: q.all('SELECT * FROM nq_laps WHERE user_id=? ORDER BY tier, unit, lap', kid.id),
-  testout: q.all('SELECT * FROM nq_testout WHERE user_id=? ORDER BY tier, unit', kid.id),
-  marks: NQ.totalMarks(kid, course),
+const snapshot = async kid => JSON.stringify({
+  progress: await qa.all('SELECT * FROM course_progress WHERE user_id=? AND course=? ORDER BY step', kid.id, 'number-quest'),
+  band: await qa.all('SELECT * FROM course_bands WHERE user_id=? AND course=?', kid.id, 'number-quest'),
+  placement: await qa.all('SELECT * FROM nq_placement WHERE user_id=?', kid.id),
+  laps: await qa.all('SELECT * FROM nq_laps WHERE user_id=? ORDER BY tier, unit, lap', kid.id),
+  testout: await qa.all('SELECT * FROM nq_testout WHERE user_id=? ORDER BY tier, unit', kid.id),
+  marks: await NQ.totalMarks(kid, course),
 });
 
-test('the data: Launchpad is open, Pro is open too since 2026-11-15, and nothing in the app says Launchpad is being built', () => {
+test('the data: Launchpad is open, Pro is open too since 2026-11-15, and nothing in the app says Launchpad is being built', async () => {
   assert.equal(UNITS.tiers.launchpad.status, 'open'); assert.equal(UNITS.tiers.explorer.status, 'open');
   assert.equal(UNITS.tiers.pro.status, 'open', 'Pro has its line since 2026-11-14, and opened on 2026-11-15');
   assert.deepEqual(T.openTiers(), ['launchpad', 'explorer', 'pro'], 'three open streets');
   assert.equal(T.statusOf('pro'), 'open'); assert.equal(T.exists('pro'), true); assert.equal(T.isOpen('pro'), true);
-  for (const who of [null, newKid(), parent, admin]) assert.equal(T.visibleTo(who, 'pro'), true, 'Pro is there for everyone: a visitor, a learner, a parent, the admin');
-  for (const who of [null, newKid(), parent, admin]) assert.deepEqual(T.visibleTiers(who), ['launchpad', 'explorer', 'pro']);
+  for (const who of [null, await newKid(), parent, admin]) assert.equal(T.visibleTo(who, 'pro'), true, 'Pro is there for everyone: a visitor, a learner, a parent, the admin');
+  for (const who of [null, await newKid(), parent, admin]) assert.deepEqual(T.visibleTiers(who), ['launchpad', 'explorer', 'pro']);
   // The copy that said the gardens were unbuilt is gone from the code that wrote it.
   for (const f of ['server/services/number-quest-placement.js', 'server/routes/number-quest.js', 'server/views/number-quest-teacher.js', 'server/views/number-quest-path.js']) {
     const src = fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
@@ -82,7 +83,7 @@ test('the data: Launchpad is open, Pro is open too since 2026-11-15, and nothing
 });
 
 test('a learner who is not the admin sees Launchpad: the band, the street, its steps and the teacher page; Pro beside it since it opened', async () => {
-  const kid = newKid(), cookie = cookieFor(kid.id);
+  const kid = await newKid(), cookie = await cookieFor(kid.id);
   assert.deepEqual(C.bandsFor(course, kid), ['launchpad', 'explorer', 'pro']);
   assert.deepEqual(C.bandsFor(course), ['launchpad', 'explorer', 'pro'], 'a signed-out visitor too');
   assert.equal(C.stepFor(kid, course, 'launchpad-0.1').key, 'launchpad-0.1');
@@ -101,7 +102,7 @@ test('a learner who is not the admin sees Launchpad: the band, the street, its s
   assert.match(home.text, /aria-label="The Numberworks street, Explorer"/);
   // Picking Launchpad makes it the learner's street, and its first step opens.
   const pick = await post('/courses/number-quest/band', cookie, { band: 'launchpad' }, 'application/x-www-form-urlencoded');
-  assert.equal(pick.status, 303); assert.equal(C.getBand(kid, course), 'launchpad');
+  assert.equal(pick.status, 303); assert.equal(await C.getBand(kid, course), 'launchpad');
   const street = await get('/courses/number-quest', cookie);
   assert.match(street.text, /aria-label="The Numberworks street, Launchpad"/);
   assert.match(street.text, /href="\/courses\/number-quest\/launchpad-0\.1"/);
@@ -113,19 +114,19 @@ test('a learner who is not the admin sees Launchpad: the band, the street, its s
   assert.equal((await get('/courses/number-quest/pro-0.1')).status, 200, 'and for a signed-out visitor');
   assert.match((await get('/courses/number-quest?street=pro', cookie)).text, /aria-label="The Numberworks street, Pro"/, 'asking for the Pro street by name shows it');
   assert.equal((await post('/courses/number-quest/band', cookie, { band: 'pro' }, 'application/x-www-form-urlencoded')).status, 303);
-  assert.equal(C.getBand(kid, course), 'pro', 'the Pro band can be picked');
-  assert.equal(C.setBand(kid, course, 'launchpad'), true);
+  assert.equal(await C.getBand(kid, course), 'pro', 'the Pro band can be picked');
+  assert.equal(await C.setBand(kid, course, 'launchpad'), true);
   // Signed out: the same two streets, and the Launchpad welcome is a real page.
   const out = await get('/courses/number-quest');
   assert.match(out.text, /id="band-launchpad"/); assert.match(out.text, /id="street-launchpad"/);
   assert.equal((await get('/courses/number-quest/launchpad-0.1')).status, 200);
   // A parent reading the course looks at either street by link, and is given no doors and no band to move.
-  const pc = cookieFor(parent.id);
+  const pc = await cookieFor(parent.id);
   const grown = await get('/courses/number-quest?street=launchpad', pc);
   assert.match(grown.text, /aria-label="The Numberworks street, Launchpad"/);
   assert.match(grown.text, /href="\/courses\/number-quest\?street=explorer"/);
   assert.doesNotMatch(grown.text, /href="\/courses\/number-quest\/launchpad-0\.1"/);
-  assert.equal(C.getBand(parent, course), null);
+  assert.equal(await C.getBand(parent, course), null);
 });
 
 test('the teacher page publishes every open street, with every count worked out from the catalogue, and no price', async () => {
@@ -223,7 +224,7 @@ test('the locked Launchpad entry profiles: one per unit door, evidenced, and eve
   assert.notDeepEqual(P.testOutItems(3, 'fixed', 'launchpad').map(i => i.templateId), P.testOutItems(3, 'fixed').map(i => i.templateId));
 });
 
-test('a learner who meets every Launchpad profile starts at the Explorer welcome, never at the Launchpad finale', () => {
+test('a learner who meets every Launchpad profile starts at the Explorer welcome, never at the Launchpad finale', async () => {
   // Every garden's profile met, one strand still under the Explorer line (Data & Chance 2.0, Algebra 2.0).
   const met = { number: 2.5, algebra: 2, 'shape-measure': 2.5, 'data-chance': 2 };
   assert.deepEqual(P.crosswalk(met), { node: 'explorer-0.1', tier: 'explorer', launchpadGap: false, finaleDoor: false });
@@ -239,16 +240,16 @@ test('a learner who meets every Launchpad profile starts at the Explorer welcome
   assert.equal(fin.note.launchpadGap, false);
   assert.match(fin.note.launchpadLine, /every Launchpad garden's entry profile was met, so the start is Welcome to the Numberworks on the Explorer street/);
   // Such a learner has the whole Launchpad street open behind them (the streets are sequential).
-  const kid = newKid();
-  assert.equal(P.overrideStartNode(kid, 'explorer-0.1').startNode, 'explorer-0.1');
-  assert.ok(C.states(kid, course, 'launchpad').every(s => s.open), 'every garden stays open for games and review');
+  const kid = await newKid();
+  assert.equal((await P.overrideStartNode(kid, 'explorer-0.1')).startNode, 'explorer-0.1');
+  assert.ok((await C.states(kid, course, 'launchpad')).every(s => s.open), 'every garden stays open for games and review');
 });
 
-test('a brand-new K-2 learner: Just Play starts at the Launchpad welcome; the short Sorting Game lands in a garden', () => {
+test('a brand-new K-2 learner: Just Play starts at the Launchpad welcome; the short Sorting Game lands in a garden', async () => {
   // The Just Play door: the first step of the tier matching the grade.
   for (const g of ['K', 1, 2]) {
-    const kid = newKid();
-    const p = P.placeAtBeginning(kid, g);
+    const kid = await newKid();
+    const p = await P.placeAtBeginning(kid, g);
     assert.equal(p.startNode, 'launchpad-0.1', `grade ${g}`); assert.equal(p.source, 'beginning');
     assert.equal(P.nodeInfo(p.startNode).workshop, 'Welcome to the Gardens');
   }
@@ -271,28 +272,28 @@ test('a brand-new K-2 learner: Just Play starts at the Launchpad welcome; the sh
   }
   // A whole stored run, answered through the service as the page does: a grade 1 learner who gets everything
   // right climbs out of the gardens or lands high in them; one who gets everything wrong starts at the welcome.
-  const answer = (kid, runId, right) => {
-    const cur = JSON.parse(q.get('SELECT current_item FROM nq_sort_runs WHERE id=?', runId).current_item);
+  const answer = async (kid, runId, right) => {
+    const cur = JSON.parse((await qa.get('SELECT current_item FROM nq_sort_runs WHERE id=?', runId)).current_item);
     const full = generateItem(TEMPLATES.find(t => t.id === cur.templateId), cur.itemSeed);
     const a = full.responseType === 'pick' ? { choice: right ? full.answerIndex : (full.answerIndex + 1) % full.choices.length } : { value: right ? String(full.answer) : 'zzz' };
-    return P.answerRun(kid, runId, a);
+    return await P.answerRun(kid, runId, a);
   };
-  const play = (grade, right) => { const kid = newKid(); const out = P.startRun(kid, { grade }); let res = null, guard = 0; while (guard++ < 40 && !res) res = answer(kid, out.runId, right).result; return { kid, res }; };
-  const lo = play(1, false);
-  assert.equal(lo.res.startNode, 'launchpad-0.1'); assert.equal(P.getPlacement(lo.kid).startNode, 'launchpad-0.1');
-  assert.equal(P.getPlacement(lo.kid).source, 'sorting-game');
-  const hi = play(1, true);
+  const play = async (grade, right) => { const kid = await newKid(); const out = await P.startRun(kid, { grade }); let res = null, guard = 0; while (guard++ < 40 && !res) res = (await answer(kid, out.runId, right)).result; return { kid, res }; };
+  const lo = await play(1, false);
+  assert.equal(lo.res.startNode, 'launchpad-0.1'); assert.equal((await P.getPlacement(lo.kid)).startNode, 'launchpad-0.1');
+  assert.equal((await P.getPlacement(lo.kid)).source, 'sorting-game');
+  const hi = await play(1, true);
   assert.equal(hi.res.tier, 'launchpad', 'a grade 1 run cannot climb past rung 2.5 in four questions a strand');
   assert.ok(['launchpad-4.1', 'launchpad-5.1', 'launchpad-6.1', 'launchpad-7.1'].includes(hi.res.startNode), hi.res.startNode);
-  assert.equal(P.getPlacement(hi.kid).startNode, hi.res.startNode);
+  assert.equal((await P.getPlacement(hi.kid)).startNode, hi.res.startNode);
   // No column was added for any of this: placement stores what it always stored.
-  assert.deepEqual(q.all("SELECT name FROM pragma_table_info('nq_placement')").map(r => r.name).sort(),
+  assert.deepEqual((await qa.all("SELECT name FROM pragma_table_info('nq_placement')")).map(r => r.name).sort(),
     ['course', 'disabled', 'grade', 'grade_declared_at', 'rungs', 'soft_land_node', 'source', 'start_fails', 'start_node', 'updated_at', 'user_id']);
 });
 
 test('a new K-2 learner’s path: the placed garden is their street, with no band chosen', async () => {
-  const kid = newKid(), cookie = cookieFor(kid.id);
-  P.placeAtBeginning(kid, 'K');
+  const kid = await newKid(), cookie = await cookieFor(kid.id);
+  await P.placeAtBeginning(kid, 'K');
   const home = await get('/courses/number-quest', cookie);
   assert.match(home.text, /aria-label="The Numberworks street, Launchpad"/, 'the street Tally placed them on');
   assert.match(home.text, /Tally placed your start at <b lang="en" dir="ltr">Welcome to the Gardens<\/b>/);
@@ -300,20 +301,23 @@ test('a new K-2 learner’s path: the placed garden is their street, with no ban
   assert.match(home.text, /href="\/courses\/number-quest\/launchpad-0\.1"/);
   assert.doesNotMatch(home.text, /id="bandpick-h"/, 'a placed learner is not asked to pick again');
   assert.match(home.text, /id="street-explorer"/, 'Explorer is one tap away');
-  assert.equal(C.getBand(kid, course), null);
+  assert.equal(await C.getBand(kid, course), null);
 });
 
 test('an existing Explorer learner is not moved: band, progress, stones, marks and start are untouched', async () => {
   // A learner as they stood before the opening: on the Explorer street, the welcome and Unit 1 done (its
   // stone planted, Lap 1 recorded), a test-out passed, placed by the game at Unit 2.
-  const kid = newKid(), cookie = cookieFor(kid.id);
-  C.setBand(kid, course, 'explorer');
-  ['explorer-0.1', 'explorer-1.1', 'explorer-1.2', 'explorer-1.3'].forEach(k => finish(kid, k));
-  NQ.completeLap(kid, course, 'explorer', 1, 1);
-  q.run(`INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)`,
+  const kid = await newKid(), cookie = await cookieFor(kid.id);
+  await C.setBand(kid, course, 'explorer');
+  await forEachAsync(
+    ['explorer-0.1', 'explorer-1.1', 'explorer-1.2', 'explorer-1.3'],
+    async k => await finish(kid, k)
+  );
+  await NQ.completeLap(kid, course, 'explorer', 1, 1);
+  await qa.run(`INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)`,
     kid.id, 'number-quest', 3, now(), JSON.stringify(all(2.5)), 'explorer-2.1', 'sorting-game', now());
-  q.run('INSERT INTO nq_testout(user_id, course, tier, unit, passed_at) VALUES (?,?,?,?,?)', kid.id, 'number-quest', 'explorer', 2, now());
-  const before = snapshot(kid);
+  await qa.run('INSERT INTO nq_testout(user_id, course, tier, unit, passed_at) VALUES (?,?,?,?,?)', kid.id, 'number-quest', 'explorer', 2, now());
+  const before = await snapshot(kid);
   // Reading every surface a learner and their grown-ups open changes nothing.
   const home = await get('/courses/number-quest', cookie);
   assert.match(home.text, /aria-label="The Numberworks street, Explorer"/, 'still on the Explorer street');
@@ -325,69 +329,69 @@ test('an existing Explorer learner is not moved: band, progress, stones, marks a
   await get('/courses/number-quest?street=launchpad', cookie);
   await get('/courses/number-quest/explorer-2.1', cookie);
   await get('/api/number-quest/placement', cookie);
-  assert.equal(snapshot(kid), before, 'nothing stored about the learner changed');
-  assert.equal(C.getBand(kid, course), 'explorer');
-  assert.equal(C.overview(kid, course).done, 4); assert.equal(NQ.lapState(kid, course, 'explorer', 1).rings, 1);
-  assert.deepEqual(P.testedOutUnits(kid), [2]);
+  assert.equal(await snapshot(kid), before, 'nothing stored about the learner changed');
+  assert.equal(await C.getBand(kid, course), 'explorer');
+  assert.equal((await C.overview(kid, course)).done, 4); assert.equal((await NQ.lapState(kid, course, 'explorer', 1)).rings, 1);
+  assert.deepEqual(await P.testedOutUnits(kid), [2]);
   // The gardens are open behind them, all of it, and looking in costs nothing.
-  assert.ok(C.states(kid, course, 'launchpad').every(s => s.open));
+  assert.ok((await C.states(kid, course, 'launchpad')).every(s => s.open));
   // Visiting Launchpad and coming back: the band moves by the learner's own tap, and Explorer's rows are as they were.
   await post('/courses/number-quest/band', cookie, { band: 'launchpad' }, 'application/x-www-form-urlencoded');
-  assert.equal(C.getBand(kid, course), 'launchpad');
+  assert.equal(await C.getBand(kid, course), 'launchpad');
   await post('/courses/number-quest/band', cookie, { band: 'explorer' }, 'application/x-www-form-urlencoded');
-  const after = JSON.parse(snapshot(kid)), was = JSON.parse(before);
+  const after = JSON.parse(await snapshot(kid)), was = JSON.parse(before);
   assert.deepEqual(after.progress, was.progress); assert.deepEqual(after.placement, was.placement); assert.deepEqual(after.laps, was.laps);
   assert.deepEqual(after.testout, was.testout); assert.equal(after.marks, was.marks); assert.equal(after.band[0].band, 'explorer');
 });
 
 test('a learner placed at the Explorer welcome before the gardens opened stays there; only a confirmed retake or an override moves them', async () => {
   // Before 2026-11-13 a run with a strand under the Explorer line started at explorer-0.1 with the gap flagged.
-  const kid = newKid(), cookie = cookieFor(kid.id);
+  const kid = await newKid(), cookie = await cookieFor(kid.id);
   const rungs = { number: 1, algebra: 1, 'shape-measure': 1.5, 'data-chance': 1 };
-  q.run(`INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)`,
+  await qa.run(`INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at) VALUES (?,?,?,?,?,?,?,0,NULL,?)`,
     kid.id, 'number-quest', 3, now(), JSON.stringify(rungs), 'explorer-0.1', 'sorting-game', now());
-  finish(kid, 'explorer-0.1'); finish(kid, 'explorer-1.1');
-  const before = snapshot(kid);
+  await finish(kid, 'explorer-0.1'); await finish(kid, 'explorer-1.1');
+  const before = await snapshot(kid);
   assert.equal(P.crosswalk(rungs).node, 'launchpad-3.1', 'the same answers would start in the gardens today');
   const home = await get('/courses/number-quest', cookie);
   assert.match(home.text, /aria-label="The Numberworks street, Explorer"/, 'their street is still Explorer');
   assert.match(home.text, /href="\/courses\/number-quest\/explorer-1\.2" id="cmap-go"/, 'and their next step is the one after their progress');
-  assert.equal(P.getPlacement(kid).startNode, 'explorer-0.1');
-  assert.equal(snapshot(kid), before);
+  assert.equal((await P.getPlacement(kid)).startNode, 'explorer-0.1');
+  assert.equal(await snapshot(kid), before);
   // The grown-up note says what happened and what they can do, and moves nothing.
-  const adminCookie = cookieFor(admin.id);
+  const adminCookie = await cookieFor(admin.id);
   const note = await get(`/number-quest/starting-point?child=${kid.id}`, adminCookie);
   assert.equal(note.status, 200);
   assert.match(note.text, /Placed start:<\/b> Unit 0: Welcome to the Numberworks/);
   assert.match(note.text, /This start point was set before the Launchpad gardens \(kindergarten to grade 2\) opened; on the same answers the Sorting Game would now start this learner at Launchpad · Unit 3: The Tens Trellis\. Nothing has been moved and no progress has changed/);
   assert.doesNotMatch(note.text, /still being built/);
   assert.match(note.text, /<option value="launchpad-3\.1"/, 'the override offers the gardens');
-  assert.equal(snapshot(kid), before, 'reading the note moved nothing');
+  assert.equal(await snapshot(kid), before, 'reading the note moved nothing');
   // A retake places only when the learner confirms it.
-  const run = P.startRun(kid, { grade: 1 });
-  const fin = P.finishEarly(kid, run.runId);
+  const run = await P.startRun(kid, { grade: 1 });
+  const fin = await P.finishEarly(kid, run.runId);
   assert.equal(fin.pendingRetake, true);
-  assert.equal(P.getPlacement(kid).startNode, 'explorer-0.1', 'an unconfirmed retake changes nothing');
-  assert.equal(P.keepOriginal(kid).startNode, 'explorer-0.1');
+  assert.equal((await P.getPlacement(kid)).startNode, 'explorer-0.1', 'an unconfirmed retake changes nothing');
+  assert.equal((await P.keepOriginal(kid)).startNode, 'explorer-0.1');
   // A grown-up's override is absolute, and progress on the Explorer street stays whatever they choose.
   const moved = await post('/api/number-quest/placement/override', adminCookie, { child: kid.id, node: 'launchpad-3.1' });
   assert.equal(moved.status, 200); assert.equal(moved.json.placement.startNode, 'launchpad-3.1'); assert.equal(moved.json.placement.source, 'override');
-  assert.deepEqual(JSON.parse(snapshot(kid)).progress, JSON.parse(before).progress);
+  assert.deepEqual(JSON.parse(await snapshot(kid)).progress, JSON.parse(before).progress);
   const after = await get(`/number-quest/starting-point?child=${kid.id}`, adminCookie);
   assert.match(after.text, /Placed start:<\/b> Launchpad · Unit 3: The Tens Trellis/);
   assert.doesNotMatch(after.text, /This start point was set before/);
 });
 
 test('the Garden Gate leads on: a Launchpad street walked to its end offers Explorer, and Explorer opens at its welcome', async () => {
-  const kid = newKid(), cookie = cookieFor(kid.id);
-  C.setBand(kid, course, 'launchpad');
+  const kid = await newKid(), cookie = await cookieFor(kid.id);
+  await C.setBand(kid, course, 'launchpad');
   const keys = C.steps(course, 'launchpad').map(s => s.key);
   assert.equal(keys.at(-1), 'launchpad-7.4'); assert.equal(C.getStep(course, 'launchpad-7.4').title, 'The Garden Gate');
-  keys.slice(0, -1).forEach(k => finish(kid, k));
+  await forEachAsync(keys.slice(0, -1), async k => await finish(kid, k));
   let home = await get('/courses/number-quest', cookie);
   assert.doesNotMatch(home.text, /id="nqp-onward"/, 'not before the finale is done');
   assert.match(home.text, /href="\/courses\/number-quest\/launchpad-7\.4" id="cmap-go"/);
-  finish(kid, 'launchpad-7.4');
+  await finish(kid, 'launchpad-7.4');
   home = await get('/courses/number-quest', cookie);
   assert.match(home.text, /id="nqp-onward"/);
   assert.match(home.text, /You walked the whole Launchpad street!/);
@@ -400,17 +404,17 @@ test('the Garden Gate leads on: a Launchpad street walked to its end offers Expl
   assert.match(home.text, /aria-label="The Numberworks street, Explorer"/);
   assert.match(home.text, /href="\/courses\/number-quest\/explorer-0\.1" id="cmap-go"/);
   assert.doesNotMatch(home.text, /id="nqp-onward"/);
-  assert.equal(C.overview(kid, course, 'launchpad').done, 23);
+  assert.equal((await C.overview(kid, course, 'launchpad')).done, 23);
   // The end of the Explorer street leads on to Pro now that it is open; the end of the last open street (Pro) offers nothing further.
-  const top = newKid(); C.setBand(top, course, 'explorer');
-  C.steps(course, 'explorer').forEach(s => finish(top, s.key));
-  const end = (await get('/courses/number-quest', cookieFor(top.id))).text;
+  const top = await newKid(); await C.setBand(top, course, 'explorer');
+  await forEachAsync(C.steps(course, 'explorer'), async s => await finish(top, s.key));
+  const end = (await get('/courses/number-quest', await cookieFor(top.id))).text;
   assert.match(end, /You walked the whole Explorer street!/); assert.match(end, /The next street is Pro, for grades 6–8\./);
   assert.match(end, /<button[^>]*name="band" value="pro" id="nqp-onward-go"/);
-  C.setBand(top, course, 'pro');
-  C.steps(course, 'pro').forEach(s => finish(top, s.key));
-  assert.doesNotMatch((await get('/courses/number-quest', cookieFor(top.id))).text, /id="nqp-onward"/);
+  await C.setBand(top, course, 'pro');
+  await forEachAsync(C.steps(course, 'pro'), async s => await finish(top, s.key));
+  assert.doesNotMatch((await get('/courses/number-quest', await cookieFor(top.id))).text, /id="nqp-onward"/);
   // Were Pro closed again (the hook), the end of Explorer would offer nothing further, as before the opening.
   T.setTierStatus('pro', 'building');
-  try { C.setBand(top, course, 'explorer'); assert.doesNotMatch((await get('/courses/number-quest', cookieFor(top.id))).text, /id="nqp-onward"/); } finally { T.setTierStatus('pro', null); }
+  try { await C.setBand(top, course, 'explorer'); assert.doesNotMatch((await get('/courses/number-quest', await cookieFor(top.id))).text, /id="nqp-onward"/); } finally { T.setTierStatus('pro', null); }
 });

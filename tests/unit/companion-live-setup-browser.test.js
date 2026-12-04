@@ -13,7 +13,7 @@ import path from 'node:path';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.liveClassroom = true; config.liveTeams = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
@@ -28,15 +28,15 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
-seed({ quiet: true });
-const boss = createUser({ username: 'LiveChatBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Oomba Academy Demo School' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Demo Teacher', role: 'teacher' }).user.id);
-q.run("UPDATE users SET display_name='Demo Teacher' WHERE id=?", teacher.id);
+await seed({ quiet: true });
+const boss = await createUser({ username: 'LiveChatBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Oomba Academy Demo School' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Demo Teacher', role: 'teacher' })).user.id);
+await qa.run("UPDATE users SET display_name='Demo Teacher' WHERE id=?", teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, school.id, { name: 'Demo Class', grade: '4', teacherId: teacher.id }).class;
-for (const n of ['Bouncy Owl', 'Jolly Dolphin']) { const u = getUser(S.createSchoolAccount(boss, school.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, school.id, { name: 'Demo Class', grade: '4', teacherId: teacher.id })).class;
+for (const n of ['Bouncy Owl', 'Jolly Dolphin']) { const u = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 // The stand-in AI: "host" -> doAction hostLive; anything else a short answer.
 CO.hooks.create = async p => {
@@ -61,7 +61,7 @@ test.beforeEach(() => RL._reset());
 
 async function phone() {
   const ctx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: 'light' });
-  const [name, value] = cookieOf(teacher.id).split('=');
+  const [name, value] = (await cookieOf(teacher.id)).split('=');
   await ctx.addCookies([{ name, value, url: BASE }]);
   // the chat open (as after a tap on its bubble), the Hub's first-run guide seen
   await ctx.addInitScript(() => { if (window.top !== window) return; try { sessionStorage.setItem('oc:companion', 'open'); localStorage.setItem('hr-tour-done', '1'); } catch { /* */ } });
@@ -107,7 +107,7 @@ test('phone: the chat asks the live setup on its card and opens the room in the 
   await page.waitForFunction(() => !document.body.classList.contains('oc-on'), null, { timeout: 5000 });
   await shot(page, 'chat-live-setup-done-phone.png');
   assert.deepEqual(errors, []);
-  LS.endSession(s.id, 'ended');
+  await LS.endSession(s.id, 'ended');
   await ctx.close();
 });
 
@@ -138,14 +138,14 @@ test('phone, on the Hub: the summary is the picks, the room uses them, and the h
   const step = async () => card().getAttribute('data-lvstep');
   const tapChip = async (k, v) => { await card().locator(`[data-olv="${k}"][data-v="${v}"]`).tap(); assert.equal(await card().locator(`[data-olv="${k}"][data-v="${v}"]`).getAttribute('aria-pressed'), 'true', `${k}=${v} picked`); };
   const next = async () => card().locator('[data-olv="next"]').tap();
-  if (await step() === 'play') { await tapChip('pick', 'mode:board'); await next(); }
+  if ((await step()) === 'play') { await tapChip('pick', 'mode:board'); await next(); }
   assert.equal(await step(), 'questions');
   await tapChip('subject', 'mixed'); await tapChip('level', 'a6');
   await next();
   assert.equal(await step(), 'who');
   await tapChip('max', '10');
   await next();
-  if (await step() === 'teams') { await tapChip('teams', '0'); await next(); }
+  if ((await step()) === 'teams') { await tapChip('teams', '0'); await next(); }
   assert.equal(await step(), 'ready');
   const summary = await card().locator('.oc-lvrows').innerText();
   assert.match(summary, /A bit of everything · Ages 6/, summary);
@@ -173,6 +173,6 @@ test('phone, on the Hub: the summary is the picks, the room uses them, and the h
   await page.locator('#oc a[href*="/hub?live=room"]').last().click();
   await page.waitForSelector('.hr-liveplayer:not([hidden])', { timeout: 10000 });
   assert.deepEqual(errors, []);
-  LS.endSession(s.id, 'ended');
+  await LS.endSession(s.id, 'ended');
   await ctx.close();
 });

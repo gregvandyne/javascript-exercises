@@ -21,8 +21,8 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.LIBRARY_SHOTS || '';
 
-seed({ quiet: true });
-const s = librarySeed({ book: null });
+await seed({ quiet: true });
+const s = await librarySeed({ book: null });
 const LAPTOP = { viewport: { width: 1280, height: 720 }, deviceScaleFactor: SHOTS ? 2 : 1 };
 
 let server, BASE, browser;
@@ -37,7 +37,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 async function open(who, path, ctxOpts = LAPTOP, init = null) {
   const ctx = await browser.newContext(ctxOpts);
   if (init) await ctx.addInitScript(init);
-  if (who) { const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
+  if (who) { const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -133,7 +133,7 @@ test('Read to me reads the left page, then the right (device voice word by word;
   const { config, TTS_ALL_LOCALES } = await import('../../server/config.js');
   const V = await import('../../server/services/tts-voices.js');
   config.ttsEnabled = true; config.ttsProvider = 'mock'; config.ttsApiKey = ''; config.ttsLocales = [...TTS_ALL_LOCALES]; config.ttsMaxChars = 600;
-  V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: l === 'en' }])) });
+  await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: l === 'en' }])) });
   try {
     const ai = await open(null, '/library/cl-whale/read');
     await ai.page.route('**/tts/*.mp3', r => r.fulfill({ status: 200, contentType: 'audio/mpeg', body: Buffer.alloc(64) }));
@@ -155,12 +155,12 @@ test('reading a classic to the end in spreads: the furthest page is the last one
   const kid = s.kids[1], bk = LIB.getBook('cl-camel'), n = bk.pages.length;
   const { ctx, page, errors } = await open(kid, '/library/cl-camel/read');
   await page.waitForTimeout(200);
-  assert.equal(LIB.readOf(kid.id, 'cl-camel').page, 2, 'a spread of pages 1-2 counts as page 2');
+  assert.equal((await LIB.readOf(kid.id, 'cl-camel')).page, 2, 'a spread of pages 1-2 counts as page 2');
   for (let k = 0; k < n; k++) { if ((await view(page)).next.includes('Questions')) break; await page.click('#rd-next'); }
   await page.click('#rd-next');
   await page.waitForSelector('#rd-end:not([hidden])');
   await page.waitForTimeout(300);
-  assert.equal(LIB.readOf(kid.id, 'cl-camel').page, n);
+  assert.equal((await LIB.readOf(kid.id, 'cl-camel')).page, n);
   const q = bk.questions[0], wrong = (q.answer + 1) % 3;
   await page.click(`.rd-q[data-i="0"] .rd-opt[data-c="${wrong}"]`);
   await page.waitForSelector('.rd-q[data-i="0"] .rd-look');
@@ -170,7 +170,7 @@ test('reading a classic to the end in spreads: the furthest page is the last one
   await page.click('#rd-next'); await page.waitForSelector('#rd-end:not([hidden])');
   for (const [i, x] of bk.questions.entries()) { await page.click(`.rd-q[data-i="${i}"] .rd-opt[data-c="${x.answer}"]`); await page.waitForSelector(`.rd-q[data-i="${i}"].is-solved`); }
   await page.waitForSelector('#rd-done:not([hidden])');
-  assert.equal(LIB.readOf(kid.id, 'cl-camel').marks, '011');
+  assert.equal((await LIB.readOf(kid.id, 'cl-camel')).marks, '011');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

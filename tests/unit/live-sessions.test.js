@@ -3,52 +3,52 @@
 // class rooms for signed-in students only), seats across devices and reconnects, host controls with stale-seq
 // protection, the loading barrier, server-timed questions (the answer never sent early, late and second answers
 // refused, pause shifts the clock), Quest Race progress, results and the gradebook, and nothing about guests saved.
-import { reset, RL, ctx, call, socket, open, hostSocket, player, sleep, cookieFor, LS, q, S, L, games, config, teacher, teacher2, cls, cls2, mia, leo, zed, kid, mum, questRace, battle, publish, liveHtml, logs } from './_live.js';
+import { reset, RL, ctx, call, socket, open, hostSocket, player, sleep, cookieFor, LS, q, S, L, games, config, teacher, teacher2, cls, cls2, mia, leo, zed, kid, mum, questRace, battle, publish, liveHtml, logs, qa } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test.beforeEach(() => reset());
 
-test('codes: 7 digits, unique among open sessions, never reused within 24 hours, gone when the session ends', () => {
+test('codes: 7 digits, unique among open sessions, never reused within 24 hours, gone when the session ends', async () => {
   const seen = new Set();
   for (let i = 0; i < 300; i++) { const c = LS.newCode(); assert.match(c, /^\d{7}$/); assert.ok(+c >= 1e6); seen.add(c); }
-  const s = open(teacher, { mode: 'quest-race', starter: 'math-8', audience: 'class', classId: cls.id });
+  const s = await open(teacher, { mode: 'quest-race', starter: 'math-8', audience: 'class', classId: cls.id });
   assert.match(s.code, /^\d{7}$/);
   assert.equal(LS.byJoinCode(s.code), s);
-  LS.endSession(s.id);
+  await LS.endSession(s.id);
   assert.equal(LS.byJoinCode(s.code), null, 'the code dies with the session');
   for (let i = 0; i < 2000; i++) assert.notEqual(LS.newCode(), s.code, 'not reused within 24 hours');
 });
 
-test('one open session per host: a second asks first, replace ends the old one; kids and guests never host', () => {
-  const a = open(teacher, { mode: 'battle', starter: 'geo', audience: 'class', classId: cls.id });
-  const again = LS.createSession(teacher, { mode: 'battle', starter: 'geo', audience: 'class', classId: cls.id });
+test('one open session per host: a second asks first, replace ends the old one; kids and guests never host', async () => {
+  const a = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'class', classId: cls.id });
+  const again = await LS.createSession(teacher, { mode: 'battle', starter: 'geo', audience: 'class', classId: cls.id });
   assert.equal(again.code, 'hasOpen'); assert.equal(again.sid, a.id);
-  const b = LS.createSession(teacher, { mode: 'battle', starter: 'geo', audience: 'class', classId: cls.id, replace: true });
+  const b = await LS.createSession(teacher, { mode: 'battle', starter: 'geo', audience: 'class', classId: cls.id, replace: true });
   assert.ok(b.ok); assert.equal(a.phase, 'ended');
-  assert.equal(LS.createSession(kid, { mode: 'battle', starter: 'geo' }).code, 'notHost');
-  assert.equal(LS.createSession(mia, { mode: 'battle', starter: 'geo' }).code, 'notHost');
-  assert.equal(LS.createSession(teacher2, { mode: 'battle', starter: 'nope', audience: 'open' }).code, 'noSet');
-  assert.equal(LS.createSession(teacher2, { mode: 'battle', starter: 'geo', audience: 'class', classId: cls.id }).code, 'notTeacher', 'only your own class');
+  assert.equal((await LS.createSession(kid, { mode: 'battle', starter: 'geo' })).code, 'notHost');
+  assert.equal((await LS.createSession(mia, { mode: 'battle', starter: 'geo' })).code, 'notHost');
+  assert.equal((await LS.createSession(teacher2, { mode: 'battle', starter: 'nope', audience: 'open' })).code, 'noSet');
+  assert.equal((await LS.createSession(teacher2, { mode: 'battle', starter: 'geo', audience: 'class', classId: cls.id })).code, 'notTeacher', 'only your own class');
   config.liveClassroom = false;
-  assert.equal(LS.createSession(teacher2, { mode: 'battle', starter: 'geo' }).code, 'off');
+  assert.equal((await LS.createSession(teacher2, { mode: 'battle', starter: 'geo' })).code, 'off');
 });
 
-test('the max sessions cap', () => {
+test('the max sessions cap', async () => {
   const was = config.liveMaxSessions; config.liveMaxSessions = 1;
   try {
-    open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
-    assert.equal(LS.createSession(teacher2, { mode: 'battle', starter: 'geo', audience: 'open' }).code, 'busy');
+    await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
+    assert.equal((await LS.createSession(teacher2, { mode: 'battle', starter: 'geo', audience: 'open' })).code, 'busy');
   } finally { config.liveMaxSessions = was; }
 });
 
 test('a guest joins with no cookie and no users row; a 6-character code is not a live code; misses are slowed per address', async () => {
-  const s = open(teacher, { mode: 'quest-race', starter: 'math-8', audience: 'open' });
-  const users = q.get('SELECT COUNT(*) n FROM users').n;
+  const s = await open(teacher, { mode: 'quest-race', starter: 'math-8', audience: 'open' });
+  const users = (await qa.get('SELECT COUNT(*) n FROM users')).n;
   const r = await call('/api/live/join', { method: 'POST', body: { code: `${s.code.slice(0, 3)} ${s.code.slice(3)}` } });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.headers.getSetCookie().length, 0, 'no cookie for a guest');
-  assert.equal(q.get('SELECT COUNT(*) n FROM users').n, users, 'no account made');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, users, 'no account made');
   assert.ok(r.json.tok); assert.ok(Number.isInteger(r.json.nick) && r.json.nick >= 0 && r.json.nick < 144); assert.equal(r.json.name, '');
   assert.ok(r.json.avatar && r.json.avatar.species); assert.equal(r.json.audience, 'open');
   assert.ok(r.ms >= 140, `answers take at least 150 ms (${r.ms})`);
@@ -63,12 +63,12 @@ test('a guest joins with no cookie and no users row; a 6-character code is not a
 });
 
 test('locked and full rooms are not misses; the site-wide meter turns on strict limits', async () => {
-  const s = open(teacher, { mode: 'battle', starter: 'geo', audience: 'open', maxPlayers: 2 });
+  const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open', maxPlayers: 2 });
   await call('/api/live/join', { method: 'POST', body: { code: s.code } });
   await call('/api/live/join', { method: 'POST', body: { code: s.code } });
   const full = await call('/api/live/join', { method: 'POST', body: { code: s.code } });
   assert.equal(full.status, 409); assert.equal(full.json.code, 'full');
-  LS.hostAction(s, 'lock');
+  await LS.hostAction(s, 'lock');
   const locked = await call('/api/live/join', { method: 'POST', body: { code: s.code } });
   assert.equal(locked.json.code, 'locked');
   assert.equal(RL.count('lv-miss:127.0.0.1'), 0, 'neither counted as a miss');
@@ -80,7 +80,7 @@ test('locked and full rooms are not misses; the site-wide meter turns on strict 
 });
 
 test('class rooms: signed-in active students of that class only; names are account names; guests are told to sign in', async () => {
-  const s = open(teacher, { mode: 'battle', starter: 'geo', audience: 'class', classId: cls.id });
+  const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'class', classId: cls.id });
   assert.equal(s.nameMode, 'accounts');
   const guest = await call('/api/live/join', { method: 'POST', body: { code: s.code } });
   assert.equal(guest.status, 401); assert.equal(guest.json.code, 'signIn');
@@ -94,7 +94,7 @@ test('class rooms: signed-in active students of that class only; names are accou
 });
 
 test('open rooms: signed-in players show as nicknames too; "play as a guest" drops the account', async () => {
-  const s = open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
+  const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
   assert.equal(s.nameMode, 'nicknames');
   const k = await call('/api/live/join', { method: 'POST', body: { code: s.code }, user: kid });
   assert.equal(k.json.name, ''); assert.ok(Number.isInteger(k.json.nick));
@@ -104,7 +104,7 @@ test('open rooms: signed-in players show as nicknames too; "play as a guest" dro
 });
 
 test('reroll: a new nickname and avatar before entering, at most 10 a minute, never after connecting', async () => {
-  const s = open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
+  const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
   const j = await call('/api/live/join', { method: 'POST', body: { code: s.code } });
   const names = new Set([j.json.nick]);
   for (let i = 0; i < 10; i++) { const r = await call('/api/live/reroll', { method: 'POST', body: { tok: j.json.tok } }); assert.equal(r.status, 200); names.add(r.json.nick); }
@@ -117,7 +117,7 @@ test('reroll: a new nickname and avatar before entering, at most 10 a minute, ne
 });
 
 test('the socket: host and players get their welcome, the roster, positions (one snapshot for all), events with seat numbers', async () => {
-  const s = open(teacher, { mode: 'game', gameId: publish(teacher, liveHtml(), { title: 'Walkers' }).id, audience: 'open' });
+  const s = await open(teacher, { mode: 'game', gameId: (await publish(teacher, liveHtml(), { title: 'Walkers' })).id, audience: 'open' });
   const h = await hostSocket(s, teacher);
   assert.equal(h.wel.role, 'host'); assert.equal(h.wel.code, s.code); assert.ok(h.wel.frame);
   const a = await player(s); const b = await player(s);
@@ -149,8 +149,8 @@ test('the socket: host and players get their welcome, the roster, positions (one
 });
 
 test('host controls: start (auto-lock), the loading barrier, countdown, next/skip with a stale seq ignored, remove bans, end', async () => {
-  const g = publish(teacher, liveHtml(), { title: 'Rounds' });
-  const s = open(teacher, { mode: 'game', gameId: g.id, audience: 'open' });
+  const g = await publish(teacher, liveHtml(), { title: 'Rounds' });
+  const s = await open(teacher, { mode: 'game', gameId: g.id, audience: 'open' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s);
   h.send({ t: 'h', a: 'start' });
@@ -192,7 +192,7 @@ test('host controls: start (auto-lock), the loading barrier, countdown, next/ski
 test('the loading barrier gives up after its wait; disconnected seats never block it', async () => {
   const was = LS.hooks.loadingMs; LS.hooks.loadingMs = 150;
   try {
-    const s = open(teacher, { mode: 'game', gameId: publish(teacher, liveHtml(), { title: 'Slow' }).id, audience: 'open' });
+    const s = await open(teacher, { mode: 'game', gameId: (await publish(teacher, liveHtml(), { title: 'Slow' })).id, audience: 'open' });
     const h = await hostSocket(s, teacher);
     const a = await player(s);
     h.send({ t: 'h', a: 'start' });
@@ -203,34 +203,34 @@ test('the loading barrier gives up after its wait; disconnected seats never bloc
 });
 
 test('reconnect: the same seat and score; a second device takes the seat over; a freed seat keeps its score in the summary', async () => {
-  const s = open(teacher, { mode: 'game', gameId: publish(teacher, liveHtml(), { title: 'Back' }).id, audience: 'class', classId: cls.id });
+  const s = await open(teacher, { mode: 'game', gameId: (await publish(teacher, liveHtml(), { title: 'Back' })).id, audience: 'class', classId: cls.id });
   const h = await hostSocket(s, teacher);
   const a = await player(s, mia);
   s.seats.get(a.join.seat).score = 77;
   a.ws.close(); await a.closed; await sleep(20);
   assert.equal(s.seats.get(a.join.seat).conn, null);
-  const a2 = socket({ cookie: cookieFor(mia.id) });
+  const a2 = socket({ cookie: await cookieFor(mia.id) });
   const wel = await a2.hello(a.join.tok);
   assert.equal(wel.me.seat, a.join.seat); assert.equal(wel.me.score, 77);
   // Same account, another device: takes over the seat.
   const again = await call('/api/live/join', { method: 'POST', body: { code: s.code }, user: mia });
-  const a3 = socket({ cookie: cookieFor(mia.id) }); await a3.hello(again.json.tok);
+  const a3 = socket({ cookie: await cookieFor(mia.id) }); await a3.hello(again.json.tok);
   assert.equal((await a2.next('bye')).why, 'replaced');
   // A signed-in seat's token is no use without that sign-in.
-  const thief = socket({ cookie: cookieFor(leo.id) }); await thief.opened; thief.send({ t: 'hello', v: 1, tok: again.json.tok });
+  const thief = socket({ cookie: await cookieFor(leo.id) }); await thief.opened; thief.send({ t: 'hello', v: 1, tok: again.json.tok });
   assert.equal(await thief.closed, 4401);
   a3.ws.close(); await a3.closed; await sleep(20);
   const seat = s.seats.get(a.join.seat);
   seat.leftAt = Date.now() - LS.hooks.holdMs - 1;
-  LS.sweep();
+  await LS.sweep();
   assert.equal(s.seats.has(a.join.seat), false, 'freed after 60 s');
-  LS.endSession(s.id);
+  await LS.endSession(s.id);
   assert.equal(s.summary.players.find(p => p.seat === a.join.seat).score, 77, 'its score stays in the summary');
   h.ws.close();
 });
 
 test('questions: server timing, the answer never sent early, late and second answers refused, a reveal when everyone answered, pause shifts the clock', async () => {
-  const s = open(teacher, { mode: 'battle', items: [
+  const s = await open(teacher, { mode: 'battle', items: [
     { q: 'Two plus two?', choices: ['4', '5', '3'], answer: 0, secs: 10 },
     { q: 'Ten minus one?', choices: ['8', '9'], answer: 1, secs: 10 },
   ], audience: 'open' });
@@ -264,7 +264,7 @@ test('questions: server timing, the answer never sent early, late and second ans
   assert.ok(q1b.at - q1.at >= 70);
   // A late answer (after the deadline) is refused.
   s.qz.cur.deadline = Date.now() - 1;
-  assert.equal(LS.answer(s, s.seats.get(a.join.seat), { t: 'an', i: 1, c: 0, e: 0 }, Date.now()), false);
+  assert.equal(await LS.answer(s, s.seats.get(a.join.seat), { t: 'an', i: 1, c: 0, e: 0 }, Date.now()), false);
   s.qz.cur.deadline = Date.now() + 10000;
   // Everyone connected and ready answered: the reveal comes at once.
   a.send({ t: 'an', i: 1, c: q1b.choices.indexOf('9'), e: 100 }); b.send({ t: 'an', i: 1, c: q1b.choices.indexOf('8'), e: 100 });
@@ -281,7 +281,7 @@ test('questions: server timing, the answer never sent early, late and second ans
 });
 
 test('the end tells each player their own result only, never a place: right answers of the questions asked; a removed player is not in "of"', async () => {
-  const s = open(teacher, { mode: 'battle', items: [{ q: 'Two plus two?', choices: ['4', '5', '3'], answer: 0, secs: 10 }], audience: 'open' });
+  const s = await open(teacher, { mode: 'battle', items: [{ q: 'Two plus two?', choices: ['4', '5', '3'], answer: 0, secs: 10 }], audience: 'open' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s), c = await player(s);
   h.send({ t: 'h', a: 'start' });
@@ -289,9 +289,9 @@ test('the end tells each player their own result only, never a place: right answ
   const q0 = await a.next('q');
   const right = q0.choices.indexOf('4'), wrong = q0.choices.indexOf('5');
   // b is the fastest and leads; a is right but slower; c is wrong.
-  LS.answer(s, s.seats.get(b.join.seat), { t: 'an', i: 0, c: right, e: 0 }, q0.at + 200);
-  LS.answer(s, s.seats.get(a.join.seat), { t: 'an', i: 0, c: right, e: 0 }, q0.at + 6000);
-  LS.answer(s, s.seats.get(c.join.seat), { t: 'an', i: 0, c: wrong, e: 0 }, q0.at + 6500);
+  await LS.answer(s, s.seats.get(b.join.seat), { t: 'an', i: 0, c: right, e: 0 }, q0.at + 200);
+  await LS.answer(s, s.seats.get(a.join.seat), { t: 'an', i: 0, c: right, e: 0 }, q0.at + 6000);
+  await LS.answer(s, s.seats.get(c.join.seat), { t: 'an', i: 0, c: wrong, e: 0 }, q0.at + 6500);
   const between = await h.next('ph', m => m.phase === 'between');
   assert.ok(s.seats.get(b.join.seat).score > s.seats.get(a.join.seat).score && s.seats.get(a.join.seat).score > 0, 'b leads a; c has nothing');
   // The teacher removes the leader, then the game ends.
@@ -309,20 +309,20 @@ test('the end tells each player their own result only, never a place: right answ
 });
 
 test('the device\'s own timing is trusted only within one round trip of the server\'s', async () => {
-  const s = open(teacher, { mode: 'battle', items: [{ q: 'Hi?', choices: ['a', 'b'], answer: 0, secs: 10 }], audience: 'open' });
+  const s = await open(teacher, { mode: 'battle', items: [{ q: 'Hi?', choices: ['a', 'b'], answer: 0, secs: 10 }], audience: 'open' });
   const h = await hostSocket(s, teacher); const a = await player(s);
   h.send({ t: 'h', a: 'start' }); a.send({ t: 'rdy' });
   const q0 = await a.next('q');
   const seat = s.seats.get(a.join.seat);
   // Claims 0 ms but the server saw 4 s: clamped to at least 4000 - rtt - 500.
-  LS.answer(s, seat, { t: 'an', i: 0, c: 0, e: 0 }, q0.at + 4000);
+  await LS.answer(s, seat, { t: 'an', i: 0, c: 0, e: 0 }, q0.at + 4000);
   assert.ok(s.qz.answers.get(seat.no).elapsed >= 3400, String(s.qz.answers.get(seat.no).elapsed));
   h.ws.close(); a.ws.close();
 });
 
 test('Quest Race: a perfect, fast player reaches the flag (1000) on the last question; progress only for right answers', async () => {
   const items = Array.from({ length: 5 }, (_, i) => ({ q: `Q${i}?`, choices: ['yes', 'no'], answer: 0, secs: 10 }));
-  const s = open(teacher, { mode: 'quest-race', items, audience: 'open' });
+  const s = await open(teacher, { mode: 'quest-race', items, audience: 'open' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s);
   h.send({ t: 'h', a: 'start' }); a.send({ t: 'rdy' }); b.send({ t: 'rdy' });
@@ -344,12 +344,12 @@ test('Quest Race: a perfect, fast player reaches the flag (1000) on the last que
 });
 
 test('results: a class run saves scores for the class\'s students only, into the gradebook for a linked game step; guests are never saved', async () => {
-  const game = publish(teacher, liveHtml("live.quiz.answer(0);", { quiz: true }), { visibility: 'class', title: 'Class quiz' });
-  q.run('INSERT INTO game_classes(game_id, class_id, added_at, added_by) VALUES (?,?,?,?)', game.id, cls.id, Date.now(), teacher.id);
-  const lesson = L.createLesson(teacher, S.getClass(cls.id).school_id, { title: 'Live lesson' }).lesson;
-  const step = L.addStep(teacher, lesson.id, { kind: 'game', gameId: game.id, body: 'Play it live' }).step;
-  const cl = L.assign(teacher, cls.id, lesson.id, {}).classLesson;
-  const s = open(teacher, { mode: 'game', gameId: game.id, items: [{ q: 'Pick yes', choices: ['yes', 'no'], answer: 0, secs: 10 }], audience: 'class', classId: cls.id, clId: cl.id, stepId: step.id });
+  const game = await publish(teacher, liveHtml("live.quiz.answer(0);", { quiz: true }), { visibility: 'class', title: 'Class quiz' });
+  await qa.run('INSERT INTO game_classes(game_id, class_id, added_at, added_by) VALUES (?,?,?,?)', game.id, cls.id, Date.now(), teacher.id);
+  const lesson = (await L.createLesson(teacher, (await S.getClass(cls.id)).school_id, { title: 'Live lesson' })).lesson;
+  const step = (await L.addStep(teacher, lesson.id, { kind: 'game', gameId: game.id, body: 'Play it live' })).step;
+  const cl = (await L.assign(teacher, cls.id, lesson.id, {})).classLesson;
+  const s = await open(teacher, { mode: 'game', gameId: game.id, items: [{ q: 'Pick yes', choices: ['yes', 'no'], answer: 0, secs: 10 }], audience: 'class', classId: cls.id, clId: cl.id, stepId: step.id });
   assert.equal(s.clId, cl.id); assert.ok(s.quiz, 'a game that declares quiz:true gets questions');
   const h = await hostSocket(s, teacher);
   const a = await player(s, mia), b = await player(s, leo);
@@ -359,15 +359,15 @@ test('results: a class run saves scores for the class\'s students only, into the
   const ph = await h.next('ph', m => m.phase === 'between');
   h.send({ t: 'h', a: 'next', at: ph.seq });
   await a.next('bye');
-  const run = q.get('SELECT * FROM live_runs WHERE id=?', s.id);
+  const run = await qa.get('SELECT * FROM live_runs WHERE id=?', s.id);
   assert.equal(run.class_id, cls.id); assert.equal(run.players, 2); assert.equal(run.guests, 0);
   // Part 3: the question as asked (host-written text and choices, the answer, its time and the counts) for the review.
   const [saved] = JSON.parse(run.items);
   assert.deepEqual({ ...saved, choices: [...saved.choices].sort(), answer: saved.choices[saved.answer] }, { q: 'Pick yes', right: 1, answered: 2, top_wrong: 'no', choices: ['no', 'yes'], answer: 'yes', secs: 10, counts: [1, 1] });
-  const scores = q.all('SELECT user_id, score, rank FROM live_run_scores WHERE run_id=? ORDER BY score DESC', s.id);
+  const scores = await qa.all('SELECT user_id, score, rank FROM live_run_scores WHERE run_id=? ORDER BY score DESC', s.id);
   assert.deepEqual(scores.map(r => r.user_id), [mia.id, leo.id]);
   assert.deepEqual(scores.map(r => r.rank), [0, 0], 'no rank is kept');
-  const prog = q.get('SELECT score, label FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, step.id, mia.id);
+  const prog = await qa.get('SELECT score, label FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, step.id, mia.id);
   assert.ok(prog.score > 0); assert.equal(prog.label, 'live');
   // The teacher's results page and CSV; another teacher can't see them.
   const page = await call(`/live/results/${s.id}`, { user: teacher });
@@ -381,7 +381,7 @@ test('results: a class run saves scores for the class\'s students only, into the
 });
 
 test('an open room persists counts only: no row names a guest, a code, a nickname or a nonce', async () => {
-  const s = open(teacher, { mode: 'battle', starter: 'science', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'battle', starter: 'science', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s, kid);
   h.send({ t: 'h', a: 'start' }); a.send({ t: 'rdy' }); b.send({ t: 'rdy' });
@@ -390,10 +390,10 @@ test('an open room persists counts only: no row names a guest, a code, a nicknam
   await h.next('ph', m => m.phase === 'between');
   h.send({ t: 'h', a: 'end' });
   await a.next('bye');
-  const run = q.get('SELECT * FROM live_runs WHERE id=?', s.id);
+  const run = await qa.get('SELECT * FROM live_runs WHERE id=?', s.id);
   assert.equal(run.players, 2); assert.equal(run.guests, 1); assert.equal(run.class_id, null);
-  assert.equal(q.get('SELECT COUNT(*) n FROM live_run_scores WHERE run_id=?', s.id).n, 0);
-  const all = JSON.stringify(q.all('SELECT * FROM live_runs')) + JSON.stringify(q.all('SELECT * FROM live_run_scores'));
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM live_run_scores WHERE run_id=?', s.id)).n, 0);
+  const all = JSON.stringify(await qa.all('SELECT * FROM live_runs')) + JSON.stringify(await qa.all('SELECT * FROM live_run_scores'));
   for (const seat of s.summary.players) assert.ok(typeof seat.name === 'number');
   assert.ok(!all.includes(s.code), 'no code'); assert.ok(!all.includes(a.join.tok.slice(0, 20)), 'no token');
   assert.ok(!all.includes(kid.id), 'no signed-in player outside a class run');
@@ -403,19 +403,19 @@ test('an open room persists counts only: no row names a guest, a code, a nicknam
 
 test('account deletion forgets live scores; retention drops classless runs after 90 days', async () => {
   const R = await import('../../server/services/classlive-results.js');
-  q.run("INSERT INTO live_runs(id, host_id, audience, mode, started_at, ended_at) VALUES ('old1', ?, 'open', 'battle', 1, 1)", teacher.id);
-  q.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('old1', ?, 5)", mia.id);
-  assert.equal(R.retention(), 1);
-  assert.equal(q.get("SELECT COUNT(*) n FROM live_runs WHERE id='old1'").n, 0);
-  q.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('x', 'u-gone', 5)");
-  R.forgetUser('u-gone');
-  assert.equal(q.get("SELECT COUNT(*) n FROM live_run_scores WHERE user_id='u-gone'").n, 0);
+  await qa.run("INSERT INTO live_runs(id, host_id, audience, mode, started_at, ended_at) VALUES ('old1', ?, 'open', 'battle', 1, 1)", teacher.id);
+  await qa.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('old1', ?, 5)", mia.id);
+  assert.equal(await R.retention(), 1);
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM live_runs WHERE id='old1'")).n, 0);
+  await qa.run("INSERT INTO live_run_scores(run_id, user_id, score) VALUES ('x', 'u-gone', 5)");
+  await R.forgetUser('u-gone');
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM live_run_scores WHERE user_id='u-gone'")).n, 0);
 });
 
 test('a grown-up hosts an open room (at most 30 players, nicknames only); a family room needs a family', async () => {
-  const s = open(mum, { mode: 'battle', starter: 'geo', audience: 'open', maxPlayers: 60 });
+  const s = await open(mum, { mode: 'battle', starter: 'geo', audience: 'open', maxPlayers: 60 });
   assert.equal(s.settings.maxPlayers, 30); assert.equal(s.nameMode, 'nicknames');
-  assert.equal(LS.createSession(mum, { mode: 'battle', starter: 'geo', audience: 'family', replace: true }).code, 'noFamily');
+  assert.equal((await LS.createSession(mum, { mode: 'battle', starter: 'geo', audience: 'family', replace: true })).code, 'noFamily');
   // The grown-up guard lets them reach the live pages and APIs.
   assert.equal((await call('/live', { user: mum })).status, 200);
   assert.equal((await call('/join', { user: mum })).status, 200);
@@ -423,25 +423,25 @@ test('a grown-up hosts an open room (at most 30 players, nicknames only); a fami
 });
 
 test('the shutdown drain saves every session and tells devices to come back', async () => {
-  const s = open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
+  const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
   const h = await hostSocket(s, teacher); const a = await player(s);
   h.send({ t: 'h', a: 'start' }); a.send({ t: 'rdy' }); await a.next('q');
   const LSock = await import('../../server/services/classlive-socket.js');
-  assert.equal(LSock.drainLive(), 1);
+  assert.equal(await LSock.drainLive(), 1);
   assert.equal((await a.next('bye')).why, 'restart');
-  assert.ok(q.get('SELECT 1 FROM live_runs WHERE id=?', s.id));
+  assert.ok(await qa.get('SELECT 1 FROM live_runs WHERE id=?', s.id));
 });
 
-test('expiry: past its hours the session ends and its code dies', () => {
-  const s = open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
+test('expiry: past its hours the session ends and its code dies', async () => {
+  const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
   s.endsAt = Date.now() - 1;
-  LS.sweep();
+  await LS.sweep();
   assert.equal(s.phase, 'ended'); assert.equal(s.why, 'expired'); assert.equal(LS.byJoinCode(s.code), null);
 });
 
 test('frames: a seat\'s frame gets the session name only, the pinned version, gzip; a stranger\'s token or a removed seat gets nothing', async () => {
-  const g = publish(teacher, liveHtml(), { title: 'Framed' });
-  const s = open(teacher, { mode: 'game', gameId: g.id, audience: 'open' });
+  const g = await publish(teacher, liveHtml(), { title: 'Framed' });
+  const s = await open(teacher, { mode: 'game', gameId: g.id, audience: 'open' });
   const a = await player(s);
   const r = await fetch(`${ctx.base}/live/frame/${a.wel.frame}`, { headers: { 'accept-encoding': 'gzip' } });
   assert.equal(r.status, 200);
@@ -453,22 +453,22 @@ test('frames: a seat\'s frame gets the session name only, the pinned version, gz
   assert.equal(init.user.displayName, init.live.nicks[a.join.nick], 'the nickname, never an account name');
   assert.equal(init.canSave, false);
   assert.equal(r.headers.get('set-cookie'), null);
-  LS.kick(s, a.join.seat);
+  await LS.kick(s, a.join.seat);
   assert.equal((await fetch(`${ctx.base}/live/frame/${a.wel.frame}`)).status, 403);
   assert.equal((await fetch(`${ctx.base}/live/frame/not-a-token`)).status, 403);
   a.ws.close();
 });
 
 test('a game hidden mid-session ends its game phase; joins and frames stop', async () => {
-  const g = publish(teacher, liveHtml(), { title: 'Hidden later' });
-  const s = open(teacher2, { mode: 'game', gameId: g.id, audience: 'open' });
+  const g = await publish(teacher, liveHtml(), { title: 'Hidden later' });
+  const s = await open(teacher2, { mode: 'game', gameId: g.id, audience: 'open' });
   const h = await hostSocket(s, teacher2);
   const a = await player(s);
   h.send({ t: 'h', a: 'start' }); a.send({ t: 'rdy' });
   await a.next('ph', m => m.phase === 'playing');
-  q.run("UPDATE games SET hidden_reason='reports' WHERE id=?", g.id);
+  await qa.run("UPDATE games SET hidden_reason='reports' WHERE id=?", g.id);
   assert.equal((await call('/api/live/join', { method: 'POST', body: { code: s.code } })).json.code, 'takenDown');
-  LS.sweep();
+  await LS.sweep();
   assert.equal((await a.next('bye')).why, 'takenDown');
   h.ws.close();
 });

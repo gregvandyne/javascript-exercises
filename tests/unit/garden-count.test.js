@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { forEachAsync } from '../../server/db/each.js';
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
@@ -128,7 +129,7 @@ test('words: every instruction, hint and number is a registered spoken line, sho
   for (const text of Object.values(T)) assert.doesNotMatch(text, /[–—]/, text);
 });
 
-test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', () => {
+test('registration: seeded, in the Number Quest course, and tagged chapter by chapter as units.json teaches', async () => {
   assert.ok(SEED_GAMES.includes('garden-count'));
   assert.equal(META.slug, 'garden-count'); assert.equal(META.title, 'Garden Count'); assert.equal(META.category, 'learning'); assert.equal(META.shelf, 'learn'); assert.equal(META.players_max, 1);
   const nq = catalog.COURSES.find(c => c.slug === 'number-quest');
@@ -137,7 +138,7 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
   assert.deepEqual(TAGS.GARDEN_CHAPTERS, { count: ['K.CC.A.1', 'K.CC.B.4', 'K.CC.B.5'], compare: ['K.CC.C.6', 'K.CC.C.7'], teens: ['K.NBT.A.1'] });
   assert.deepEqual(TAGS.gameCodes('garden-count', 'ccss-math'), Object.values(TAGS.GARDEN_CHAPTERS).flat());
   assert.deepEqual(STEPS.map(s => s.n), ['1.1', '1.2', '1.3']);
-  STEPS.forEach((s, i) => {
+  await forEachAsync(STEPS, async (s, i) => {
     const g = s.game.launchpad, st = s.standards.launchpad, id = CHAPTERS[i];
     assert.equal(g.slug, 'garden-count'); assert.equal(g.params, `chapter=${id}&lock=1`); assert.equal(g.chapterTitle, T[`ch.${id}`], `${s.n}: the chapter is named as the game names it`);
     // the step's lesson parameters reach the game as they were written
@@ -146,9 +147,9 @@ test('registration: seeded, in the Number Quest course, and tagged chapter by ch
     assert.deepEqual(PP.unpackParams(PP.packParams(PP.parseParams(g.params))), { chapter: id, lock: 1 });
     assert.deepEqual(GC.params(PP.parseParams(g.params)), { chapter: id, lock: true });
     // and the step is credited with exactly the chapter's codes: its primary codes, then the ones it also touches
-    assert.deepEqual(TAGS.stepGameCodes('garden-count', 'ccss-math', 'K', g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
+    assert.deepEqual(await TAGS.stepGameCodes('garden-count', 'ccss-math', 'K', g.params), [...st.primary, ...st.also], `${s.n}: chapter codes`);
   });
-  assert.deepEqual(TAGS.stepGameCodes('garden-count', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
+  assert.deepEqual(await TAGS.stepGameCodes('garden-count', 'ccss-math', '', ''), [], 'an unlocked step with no grade claims nothing as practice');
 });
 
 // ---------------------------------------------------------------------------------------------- the game, played

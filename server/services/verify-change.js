@@ -15,7 +15,7 @@
 //    (correction()), and the turn's card shows the truth either way: what changed, and what did not with the reason.
 // 4. Builders without a page tool (the drafts of Crossword, Word Hunt, Atlas Quest, Mistake Hunt, the Builder's saved
 //    versions) report the same way with kept(): "12 of 15 words kept, 3 removed by the filter".
-import { db } from '../db.js';
+import { db, txa } from '../db.js';
 
 /** The system-prompt rule every builder that changes something gets (a surface's own prompt, never the arcade
  *  Builder's pinned SYSTEM_PROMPT). */
@@ -29,6 +29,14 @@ const ROLLBACK = Symbol('dry run');
 export function dryRun(fn) {
   let out;
   try { db.transaction(() => { out = fn(); throw ROLLBACK; })(); } catch (e) { if (e !== ROLLBACK) throw e; }
+  return out;
+}
+/** dryRun for an async fn (docs/plans/zero-downtime-deploys.md PR 2d): fn() inside an async transaction (txa) that is
+ *  always rolled back; inside an open one it is a savepoint. Every database call fn makes must be the async one (qa):
+ *  a sync write inside throws in development and tests. -> fn's result */
+export async function dryRunAsync(fn) {
+  let out;
+  try { await txa(async () => { out = await fn(); throw ROLLBACK; }); } catch (e) { if (e !== ROLLBACK) throw e; }
   return out;
 }
 

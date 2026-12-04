@@ -18,41 +18,41 @@ const GLL = await import('../../server/services/grammar-lab-listing.js');
 const { CODES, makeT } = await import('../../server/i18n/index.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
 test.beforeEach(() => resetLimits());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const get = async (p, cookie = '', lang = '') => { const r = await fetch(base + p, { redirect: 'manual', headers: { ...(cookie ? { cookie } : {}), ...(lang ? { 'accept-language': lang } : {}) } }); return { status: r.status, text: await r.text() }; };
 const set = (on, users) => { config.grammarLab = on; config.grammarLabUsers = users; };
 let n = 0;
-function teacher() {
-  const admin = createUser({ username: `gllA${++n}x${Date.now() % 1000}`, password: 'admin-pass-12345' });
-  const s = S.createSchool({ id: admin.id }, { name: `GL List ${n}` }).school;
-  S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
-  const u = createUser({ username: `gllT${n}x${Date.now() % 1000}`, password: 'teach-pass-12345' });
-  S.addMember({ id: admin.id }, s.id, u.id, 'teacher', { rosterName: 'Mr Teach' });
-  const c = S.createClass({ id: u.id }, s.id, { name: '4b', grade: '4' }).class;
-  return { u: getUser(u.id), c, cookie: cookieFor(u.id) };
+async function teacher() {
+  const admin = await createUser({ username: `gllA${++n}x${Date.now() % 1000}`, password: 'admin-pass-12345' });
+  const s = (await S.createSchool({ id: admin.id }, { name: `GL List ${n}` })).school;
+  await S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
+  const u = await createUser({ username: `gllT${n}x${Date.now() % 1000}`, password: 'teach-pass-12345' });
+  await S.addMember({ id: admin.id }, s.id, u.id, 'teacher', { rosterName: 'Mr Teach' });
+  const c = (await S.createClass({ id: u.id }, s.id, { name: '4b', grade: '4' })).class;
+  return { u: await getUser(u.id), c, cookie: await cookieFor(u.id) };
 }
 const TERMS = ['grammar', 'Grammar Lab', 'punctuation', 'commas', 'capital letters', 'nouns', 'verbs', 'writing'];
 const shelf = (x, qs = '') => get(`/class/${x.c.id}?tab=lessons&view=oomba${qs}`, x.cookie);
 
 test('with the flag off: listed nowhere (Learn, the Words page, search, Find on Oomba, the sitemap)', async () => {
   set(false, []);
-  const x = teacher();
+  const x = await teacher();
   for (const [p, c] of [['/learn', ''], ['/learn', x.cookie], ['/learn/word-games', ''], ['/search?q=commas', ''], ['/search?q=grammar', x.cookie]]) {
     const r = await get(p, c);
     assert.doesNotMatch(r.text, /gl-learn|gl-search|\/courses\/grammar-lab/, `${p} ${c ? 'signed in' : 'signed out'}`);
   }
   assert.doesNotMatch((await shelf(x)).text, /oomba-course|\/teach\/grammar-lab/);
   assert.doesNotMatch((await get('/sitemap.xml')).text, /grammar-lab/);
-  assert.equal(GLL.listedFor(x.u), false); assert.equal(GLL.listedForAll(), false);
+  assert.equal(await GLL.listedFor(x.u), false); assert.equal(await GLL.listedForAll(), false);
 });
 
 test('restricted to testers: only the listed teacher sees it; signed out and the sitemap never', async () => {
-  const x = teacher(), other = teacher();
+  const x = await teacher(), other = await teacher();
   set(true, [x.u.username.toLowerCase()]);
   try {
     assert.match((await get('/search?q=commas', x.cookie)).text, /gl-search/);
@@ -111,7 +111,7 @@ test('open to everyone: search finds it by every grammar word, deep-links the un
 test('open to everyone: first in a teacher\'s Find on Oomba, with Assign; its box and the Words filter find it', async () => {
   set(true, ['*']);
   try {
-    const x = teacher();
+    const x = await teacher();
     const r = (await shelf(x)).text;
     assert.match(r, /oomba-course/); assert.match(r, /href="\/teach\/grammar-lab"/);
     assert.ok(r.indexOf('oomba-course') < r.indexOf('class="mygame shelf-game oomba-game" data-id'), 'first in the list');

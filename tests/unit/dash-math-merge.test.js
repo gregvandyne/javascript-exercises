@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.arcade = true; config.courses = true;   // the arcade games and courses this file tests (both hidden on the site by default)
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -26,27 +26,27 @@ const { tFor } = await import('../../server/i18n/index.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body } = {}) => {
-  const headers = { cookie: cookieFor(who.id), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
+  const headers = { cookie: await cookieFor(who.id), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
   const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json };
 };
 const POST = (body = {}) => ({ method: 'POST', body });
-const boss = createUser({ username: 'DashMergeBoss', password: 'secret123', role: 'admin' });
+const boss = await createUser({ username: 'DashMergeBoss', password: 'secret123', role: 'admin' });
 let worlds = 0;
-function world() {
+async function world() {
   const k = ++worlds;
-  const oak = S.createSchool(boss, { name: `DashMerge Oak ${k}` }).school;
-  const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user.id);
-  const A = S.createClass(T, oak.id, { name: '5A' }).class;
-  const kid = name => { const u = S.createSchoolAccount(T, oak.id, { rosterName: name }).user; S.addToClass(boss, A.id, u.id); return getUser(u.id); };
-  return { oak, T, A, a1: kid('Ada Apple'), a2: kid('Abe Acorn') };
+  const oak = (await S.createSchool(boss, { name: `DashMerge Oak ${k}` })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user.id);
+  const A = (await S.createClass(T, oak.id, { name: '5A' })).class;
+  const kid = async name => { const u = (await S.createSchoolAccount(T, oak.id, { rosterName: name })).user; await S.addToClass(boss, A.id, u.id); return await getUser(u.id); };
+  return { oak, T, A, a1: await kid('Ada Apple'), a2: await kid('Abe Acorn') };
 }
 async function layout(w, widgets) {
   await as(w.T)(`/class/${w.A.id}/dashboard`);
-  const l = D.layoutsOf(w.A.id, w.T.id)[0];
+  const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
   const r = await as(w.T)(`/api/dash/${w.A.id}/layouts/${l.id}`, POST({ widgets }));
   assert.equal(r.status, 200, r.text);
   return r.json.layout;
@@ -139,16 +139,16 @@ test('help per mode, in every language: each mode keeps its own instruction, ⓘ
 });
 
 test('every retired type migrates: a layout, the pins, a student screen, same id, state intact, boxes grown', async () => {
-  const w = world(); const T = as(w.T), K = as(w.a1);
+  const w = await world(); const T = as(w.T), K = as(w.a1);
   const l = await layout(w, [{ id: 'clock1', type: 'clock' }]);
   const olds = Object.keys(OLD).map((type, i) => ({ id: `old${type}`, type, x: 0, y: i * 3, w: 4, h: 3, s: { state: OLD[type] } }));
-  q.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify(olds), l.id);
-  q.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
+  await qa.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify(olds), l.id);
+  await qa.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
     JSON.stringify([{ id: 'myAngle', type: 'angle', x: 0, y: 0, w: 5, h: 5, s: { state: OLD.angle } }, { id: 'myGraph', type: 'graph', x: 6, y: 0, w: 5, h: 6, s: { state: OLD.graph } }]), '{}', JSON.stringify({ kind: 'color', id: 'sky' }), Date.now());
   // A pin of an old tool can't be made (tools are never pinned), but a stored one would still read (read like a layout).
-  q.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify([{ id: 'pinTimes', type: 'times', x: 0, y: 0, w: 6, h: 8, s: { state: OLD.times } }]), w.A.id);
+  await qa.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify([{ id: 'pinTimes', type: 'times', x: 0, y: 0, w: 6, h: 8, s: { state: OLD.times } }]), w.A.id);
 
-  const read = D.layoutsOf(w.A.id, w.T.id)[0].widgets;
+  const read = (await D.layoutsOf(w.A.id, w.T.id))[0].widgets;
   assert.equal(read.length, olds.length, 'none is dropped');
   for (const x of read) {
     const old = x.id.slice(3), home = MAP[old], t = D.widgetType(home);
@@ -165,15 +165,15 @@ test('every retired type migrates: a layout, the pins, a student screen, same id
   const grown = D.migrateWidgets([{ id: 'g1', type: 'fdp', x: 0, y: 0, w: 5, h: 4, s: {} }, { id: 'g2', type: 'clock', x: 0, y: 4, w: 3, h: 2, s: {} },
     { id: 'g3', type: 'angle', x: 6, y: 0, w: 5, h: 5, s: {} }, { id: 'g4', type: 'note', x: 6, y: 5, w: 3, h: 3, s: {} }]);
   assert.deepEqual(grown.map(x => [x.id, x.x, x.y, x.w, x.h]), [['g1', 0, 0, 5, 8], ['g2', 0, 8, 3, 2], ['g3', 6, 0, 5, 8], ['g4', 6, 8, 3, 3]]);
-  assert.deepEqual(D.pinsOf(w.A.id).map(x => [x.id, x.type, x.s.state.tab]), [['pinTimes', 'area', 'times']]);
-  const me = D.studentState(w.A.id, w.a1.id);
+  assert.deepEqual((await D.pinsOf(w.A.id)).map(x => [x.id, x.type, x.s.state.tab]), [['pinTimes', 'area', 'times']]);
+  const me = await D.studentState(w.A.id, w.a1.id);
   assert.deepEqual(me.widgets.map(x => [x.id, x.type, x.s.state.tab, x.s.state[x.s.state.tab]]), [['myAngle', 'geoboard', 'angle', OLD.angle], ['myGraph', 'chance', 'graph', OLD.graph]]);
   // The pages never carry a retired type.
   const tPage = (await T(`/class/${w.A.id}/dashboard`)).text, sPage = (await K(`/class/${w.A.id}/dashboard`)).text;
   for (const page of [tPage, sPage]) for (const old of Object.keys(MAP)) assert.doesNotMatch(page, new RegExp(`"type":"${old}"`), old);
   // Saved as the browser now has it: stored as the new types; a student's own screen too.
   await layout(w, read);
-  const stored = JSON.parse(q.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id).widgets);
+  const stored = JSON.parse((await qa.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets);
   assert.deepEqual(stored.map(x => [x.id, x.type, x.s.state.tab]), read.map(x => [x.id, x.type, x.s.state.tab]));
   const saved = (await K(`/api/dash/${w.A.id}/me`, POST({ widgets: me.widgets }))).json.state;
   assert.deepEqual(saved.widgets.map(x => [x.type, x.s.state.tab]), [['geoboard', 'angle'], ['chance', 'graph']]);
@@ -219,11 +219,11 @@ test('old states of the surviving tools load unchanged; a state of every mode is
 });
 
 test('sent copies: an old push opens as the mode; a new one carries the whole tool; nothing comes back', async () => {
-  const w = world(); const T = as(w.T), K = as(w.a1);
+  const w = await world(); const T = as(w.T), K = as(w.a1);
   await layout(w, [{ id: 'pv', type: 'placeval', s: { state: { v: 42, tab: 'base10', base10: { h: 2, t: 0, o: 5 } } } }]);
   // Pushed before the change (dash_pushes.data with an old type): opens for students as that mode.
   for (const [i, old] of Object.keys(OLD).entries()) {
-    q.run('INSERT INTO dash_pushes(id, class_id, day, kind, ref, title, by_id, created_at, data) VALUES (?,?,?,?,?,?,?,?,?)', `oldpush${i}`, w.A.id, D.dayOf(w.A), 'tool', `old${old}`, old, w.T.id, Date.now() - 1000 + i, JSON.stringify({ type: old, state: OLD[old] }));
+    await qa.run('INSERT INTO dash_pushes(id, class_id, day, kind, ref, title, by_id, created_at, data) VALUES (?,?,?,?,?,?,?,?,?)', `oldpush${i}`, w.A.id, await D.dayOf(w.A), 'tool', `old${old}`, old, w.T.id, Date.now() - 1000 + i, JSON.stringify({ type: old, state: OLD[old] }));
   }
   const live = (await K(`/api/dash/${w.A.id}/live`)).json;
   for (const [i, old] of Object.keys(OLD).entries()) {
@@ -231,7 +231,7 @@ test('sent copies: an old push opens as the mode; a new one carries the whole to
     assert.ok(p, old); assert.equal(p.href, `#tool-oldpush${i}`);
     assert.deepEqual([p.tool.type, p.tool.state.tab, p.tool.state[old]], [MAP[old], old, OLD[old]], old);
   }
-  assert.equal(q.get("SELECT data FROM dash_pushes WHERE id='oldpush0'").data, JSON.stringify({ type: 'base10', state: OLD.base10 }), 'the stored push is never rewritten');
+  assert.equal((await qa.get("SELECT data FROM dash_pushes WHERE id='oldpush0'")).data, JSON.stringify({ type: 'base10', state: OLD.base10 }), 'the stored push is never rewritten');
   // Sent now: the whole state (both modes) as the teacher has it.
   const r = await T(`/api/dash/${w.A.id}/pushes`, POST({ kind: 'tool', ref: 'pv', state: { v: 42, tab: 'base10', base10: { h: 3, t: 1, o: 0 } } }));
   assert.equal(r.status, 200, r.text);
@@ -246,19 +246,19 @@ test('sent copies: an old push opens as the mode; a new one carries the whole to
   assert.match(page, /keep: state => copies\.set\(pid, state\)/);
 });
 
-test('Practice it: each mode resolves its own games; ready-made layouts still make their tools', () => {
+test('Practice it: each mode resolves its own games; ready-made layouts still make their tools', async () => {
   // PRACTICE is keyed by mode (a retired tool's id is its mode's id): every key is a tool or a mode of one.
   const modes = new Set(D.WIDGETS.flatMap(x => x.modes || [x.id]));
   for (const k of Object.keys(D.PRACTICE)) assert.ok(modes.has(k), k);
   for (const [old, games] of Object.entries({ base10: ['rocket-supply'], times: ['sum-racer'], angle: ['keep-builder'], solids: ['shape-hunt', 'keep-builder'], transform: ['keep-builder'], balance: ['balance-bridge', 'machine-line'], graph: ['data-detective'] })) assert.deepEqual(D.PRACTICE[old], games, old);
   // practiceFor gives one list per mode with a game; the page looks each mode up (ctx.practiceOf) and the wrapper uses it.
-  const w = world();
-  const official = q.get("SELECT * FROM users WHERE username='OombaAcademy'") || createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' });
+  const w = await world();
+  const official = (await qa.get("SELECT * FROM users WHERE username='OombaAcademy'")) || (await createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' }));
   for (const slug of ['rocket-supply', 'sum-racer', 'data-detective']) {
-    const g = games.createGame(official.id, { title: slug, icon: '🎮' }); const v = games.addVersion(g.id, '<title>G</title><canvas></canvas>');
-    q.run("UPDATE games SET slug=?, source='seed', status='published', visibility='public', published_version_id=? WHERE id=?", slug, v.id || v, g.id);
+    const g = await games.createGame(official.id, { title: slug, icon: '🎮' }); const v = await games.addVersion(g.id, '<title>G</title><canvas></canvas>');
+    await qa.run("UPDATE games SET slug=?, source='seed', status='published', visibility='public', published_version_id=? WHERE id=?", slug, v.id || v, g.id);
   }
-  const p = D.practiceFor(w.A);
+  const p = await D.practiceFor(w.A);
   assert.deepEqual(['base10', 'times', 'graph', 'placeval'].map(k => (p[k] || []).map(x => x.href)), [['/play/rocket-supply'], ['/play/sum-racer'], ['/play/data-detective'], ['/play/rocket-supply']]);
   assert.match(fs.readFileSync('public/js/dash.js', 'utf8'), /practiceOf: mode => \(D\.practice \|\| \{\}\)\[mode\] \|\| \[\]/);
   assert.match(fs.readFileSync('public/js/dash-modes.js', 'utf8'), /practice: ctx\.practiceOf \? ctx\.practiceOf\(m\)/);

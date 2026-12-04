@@ -65,7 +65,7 @@ export async function produce({ id, script, locale = 'en', workDir, renderer, qu
   onStage('voicing');
   const voiceDir = path.join(workDir, 'voice');
   fs.mkdirSync(voiceDir, { recursive: true });
-  const provider = voice || pickProvider(locale);
+  const provider = voice || (await pickProvider(locale));
   const durations = [], clips = [];
   const allLines = script.scenes.flatMap((s, i) => s.lines.map((l, k) => ({ i, k, l })));
   let n = 0, used = provider;

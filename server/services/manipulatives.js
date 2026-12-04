@@ -19,7 +19,7 @@
 // Every board that is saved, pushed or sent in is rebuilt here (cleanState): an object, at most STATE_MAX characters,
 // sticky notes and labels checked with the site's word rules (textfilter.js), counts and sizes capped.
 import crypto from 'node:crypto';
-import { q, uid, now, audit } from '../db.js';
+import { q, uid, now, audit, qa } from '../db.js';
 import { config } from '../config.js';
 import { getUser } from '../auth.js';
 import * as S from './schools.js';
@@ -35,6 +35,8 @@ import { WORLD, OBJECTS, OBJ_MAX, OBJ_MAX_SQUARE, S_FLOOR, S_MAX, kindOf, objSiz
 import { buildPractice, PRACTICE_TABLE, PRACTICE_HELP, PRACTICE_MAX, STEPS_MAX, answerMatches } from '../../public/js/manip-practice.js';
 import { allow } from './ratelimit.js';
 import { TASKS } from '../../public/js/manip-tasks.js';
+
+import { filterAsync, flatMapAsync, someAsync } from '../db/each.js';
 
 export { TOOLS, TASKS };
 export const STATE_MAX = 200000;
@@ -58,57 +60,63 @@ const json = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 export const on = () => !!config.manipulatives;
 /** May this account host (save boards with share codes, run sessions, draft with AI)? (services/teacher-tools.js
  *  freeToolAccess: every school staff member and the platform admin.) */
-export const canHost = u => freeToolAccess(u, on()) === 'yes';
+export const canHost = async u => (await freeToolAccess(u, on())) === 'yes';
 /** May this host have the AI draft a board ("Draft with AI", services/manip-drafts.js)? The tool is free for every
  *  teacher, but its AI drafting stays a Teacher plan feature (services/teacher-tools.js toolAccess, the Oomba chat's rule;
  *  docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"). */
-export const canDraft = u => canHost(u) && toolAccess(u, on()) === 'yes';
+export const canDraft = async u => (await canHost(u)) && (await toolAccess(u, on())) === 'yes';
 /** A session's host, for its students: still staff the tools know (a host who left every school, or was banned, no
  *  longer keeps their students in a session). */
-const hostStill = u => freeToolAccess(u, on()) !== null;
-const isStudentOf = (u, classId) => {
-  const c = S.getClass(classId);
-  const m = u && c && !c.archived_at ? S.classMember(c.id, u.id) : null;
-  return !!(m && m.role === 'student' && S.membership(c.school_id, u.id));
+const hostStill = async u => (await freeToolAccess(u, on())) !== null;
+const isStudentOf = async (u, classId) => {
+  const c = await S.getClass(classId);
+  const m = u && c && !c.archived_at ? await S.classMember(c.id, u.id) : null;
+  return !!(m && m.role === 'student' && (await S.membership(c.school_id, u.id)));
 };
 /** May this host run a session for this class? Its own teacher, or an admin of its school (by membership). */
-export function canHostClass(u, c) {
-  if (!canHost(u) || !c || c.archived_at) return false;
-  const m = S.membership(c.school_id, u.id);
-  return !!m && (S.teaches(u, c.id) || m.role === 'admin');
+export async function canHostClass(u, c) {
+  if (!(await canHost(u)) || !c || c.archived_at) return false;
+  const m = await S.membership(c.school_id, u.id);
+  return !!m && ((await S.teaches(u, c.id)) || m.role === 'admin');
 }
 /** Lazy upkeep: sessions past SESSION_HOURS since they were started (or last reopened) end; ended ones older than
  *  KEEP_DAYS go (their work with them); recent boards not opened or changed for RECENT_DAYS go. */
-export function prune(t = now()) {
-  for (const r of q.all("SELECT id FROM manip_sessions WHERE status='active' AND opened_at<?", t - SESSION_HOURS * HOUR)) LIVE.forget(r.id);
-  q.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE status='active' AND opened_at<?", t, t - SESSION_HOURS * HOUR);
-  q.run("DELETE FROM manip_sessions WHERE status='ended' AND ended_at<?", t - KEEP_DAYS * DAY);
-  q.run("DELETE FROM manip_boards WHERE kind='recent' AND MAX(created_at, updated_at, opened_at)<?", t - RECENT_DAYS * DAY);
+export async function prune(t = now()) {
+  for (const r of await qa.all("SELECT id FROM manip_sessions WHERE status='active' AND opened_at<?", t - SESSION_HOURS * HOUR)) LIVE.forget(r.id);
+  await qa.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE status='active' AND opened_at<?", t, t - SESSION_HOURS * HOUR);
+  await qa.run("DELETE FROM manip_sessions WHERE status='ended' AND ended_at<?", t - KEEP_DAYS * DAY);
+  await qa.run("DELETE FROM manip_boards WHERE kind='recent' AND MAX(created_at, updated_at, opened_at)<?", t - RECENT_DAYS * DAY);
 }
 /** The sessions a student can see now: active ones for their classes (whose teacher may still host), and ones they
  *  joined that ended in the last hours. */
-export function studentSessions(u) {
+export async function studentSessions(u) {
   if (!on() || !u || u.is_guest || u.banned) return [];
   const t = now();
-  const rows = q.all(`SELECT s.*, c.name class_name, (SELECT 1 FROM manip_work w WHERE w.session_id=s.id AND w.user_id=?) joined FROM manip_sessions s
+  const rows = await qa.all(`SELECT s.*, c.name class_name, (SELECT 1 FROM manip_work w WHERE w.session_id=s.id AND w.user_id=?) joined FROM manip_sessions s
     JOIN class_members m ON m.class_id=s.class_id AND m.user_id=? AND m.status='active' AND m.role='student' JOIN classrooms c ON c.id=s.class_id
     WHERE c.archived_at IS NULL AND (s.status='active' AND s.opened_at>? OR s.ended_at>?) ORDER BY s.created_at DESC`, u.id, u.id, t - SESSION_HOURS * HOUR, t - SESSION_HOURS * HOUR);
-  return rows.filter(s => (s.status === 'active' || s.joined) && isStudentOf(u, s.class_id) && hostStill(getUser(s.host_id)));
+  return await filterAsync(
+    rows,
+    async s => (s.status === 'active' || s.joined) && (await isStudentOf(u, s.class_id)) && (await hostStill(await getUser(s.host_id)))
+  );
 }
 /** A student who may practice Manipulatives tasks on their own (docs/decisions.md "Manipulatives: tasks you can
  *  practice and assign"): an active student of a class (not archived) that has a teacher who may use Manipulatives (free for
  *  every teacher, as the live rooms they host are). */
-export function canPractice(u) {
+export async function canPractice(u) {
   if (!on() || !u || u.is_guest || u.banned) return false;
-  const rows = q.all(`SELECT DISTINCT t.user_id FROM class_members m JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL
+  const rows = await qa.all(`SELECT DISTINCT t.user_id FROM class_members m JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL
     JOIN class_members t ON t.class_id=m.class_id AND t.role='teacher' AND t.status='active'
     WHERE m.user_id=? AND m.role='student' AND m.status='active'`, u.id);
-  return rows.some(r => freeToolAccess(getUser(r.user_id), on()) === 'yes');
+  return await someAsync(
+    rows,
+    async r => (await freeToolAccess(await getUser(r.user_id), on())) === 'yes'
+  );
 }
 /** 'host' | 'student' | null (null: the normal 404). */
-export function roleOf(u) {
-  if (canHost(u)) return 'host';
-  if (studentSessions(u).length || canPractice(u)) return 'student';
+export async function roleOf(u) {
+  if (await canHost(u)) return 'host';
+  if ((await studentSessions(u)).length || (await canPractice(u))) return 'student';
   return null;
 }
 
@@ -235,10 +243,10 @@ export function cleanState(raw, bounds = null, tool = null) {
   if (text.length > STATE_MAX) return fail('tooBig');
   return ok({ state: text });
 }
-function newCode() {
+async function newCode() {
   for (;;) {
     const c = Array.from({ length: 8 }, () => CODE_ABC[crypto.randomInt(CODE_ABC.length)]).join('');
-    if (!q.get('SELECT 1 FROM manip_boards WHERE code=?', c) && !q.get('SELECT 1 FROM manip_sessions WHERE code=?', c)) return c;
+    if (!(await qa.get('SELECT 1 FROM manip_boards WHERE code=?', c)) && !(await qa.get('SELECT 1 FROM manip_sessions WHERE code=?', c))) return c;
   }
 }
 export const normCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
@@ -246,69 +254,69 @@ const cleanTitle = (s, d) => { const v = clipStr(s, LIMITS.titleChars).trim(); r
 
 /** A host saves a template (Save as template): it gets its own share code. Opening it (or starting a room with it)
  *  always gives a fresh copy; the template itself never changes. -> { ok, board: { id, code } } | fail */
-export function saveBoard(u, { tool, title, state } = {}) {
-  if (!canHost(u)) return fail('notFound');
+export async function saveBoard(u, { tool, title, state } = {}) {
+  if (!(await canHost(u))) return fail('notFound');
   const tl = toolOf(tool); if (!tl) return fail('badTool');
   const c = cleanState(state, null, tl.slug); if (!c.ok) return c;
-  if (q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='template'", u.id).n >= LIMITS.boards) return fail('tooMany');
-  const id = uid(12), code = newCode(), t = now();
-  q.run("INSERT INTO manip_boards(id, owner_id, code, tool, title, state, created_at, kind, updated_at, opened_at) VALUES (?,?,?,?,?,?,?,'template',?,?)", id, u.id, code, tl.slug, cleanTitle(title, tl.name), c.state, t, t, t);
+  if ((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='template'", u.id)).n >= LIMITS.boards) return fail('tooMany');
+  const id = uid(12), code = await newCode(), t = now();
+  await qa.run("INSERT INTO manip_boards(id, owner_id, code, tool, title, state, created_at, kind, updated_at, opened_at) VALUES (?,?,?,?,?,?,?,'template',?,?)", id, u.id, code, tl.slug, cleanTitle(title, tl.name), c.state, t, t, t);
   return ok({ board: { id, code, title: cleanTitle(title, tl.name) } });
 }
 const BOARD_COLS = 'id, code, tool, title, kind, created_at, updated_at, opened_at';
 /** The owner's templates, newest first (no states): the newest 100 for the home, or all of them ({ all: true }, the
  *  All boards page; at most LIMITS.boards can exist). */
-export const listBoards = (u, { all = false } = {}) => (canHost(u) ? q.all(`SELECT ${BOARD_COLS} FROM manip_boards WHERE owner_id=? AND kind='template' ORDER BY created_at DESC, rowid DESC LIMIT ${all ? LIMITS.boards : 100}`, u.id) : []);
+export const listBoards = async (u, { all = false } = {}) => ((await canHost(u)) ? await qa.all(`SELECT ${BOARD_COLS} FROM manip_boards WHERE owner_id=? AND kind='template' ORDER BY created_at DESC, rowid DESC LIMIT ${all ? LIMITS.boards : 100}`, u.id) : []);
 /** How many templates the owner has (the home's "See all boards" count). */
-export const countBoards = u => (canHost(u) ? q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='template'", u.id).n : 0);
+export const countBoards = async u => ((await canHost(u)) ? (await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='template'", u.id)).n : 0);
 /** The owner's recent boards, most recently used first (no states). opened_at 0: an AI draft not opened yet ("New"). */
-export const listRecent = u => (canHost(u) ? q.all(`SELECT ${BOARD_COLS} FROM manip_boards WHERE owner_id=? AND kind='recent' ORDER BY MAX(created_at, updated_at, opened_at) DESC, rowid DESC LIMIT ${RECENT_MAX}`, u.id) : []);
+export const listRecent = async u => ((await canHost(u)) ? await qa.all(`SELECT ${BOARD_COLS} FROM manip_boards WHERE owner_id=? AND kind='recent' ORDER BY MAX(created_at, updated_at, opened_at) DESC, rowid DESC LIMIT ${RECENT_MAX}`, u.id) : []);
 /** One of the owner's boards, with its state. */
-export const ownBoard = (u, id) => (u ? q.get(`SELECT ${BOARD_COLS}, state FROM manip_boards WHERE id=? AND owner_id=?`, String(id || ''), u.id) || null : null);
+export const ownBoard = async (u, id) => (u ? (await qa.get(`SELECT ${BOARD_COLS}, state FROM manip_boards WHERE id=? AND owner_id=?`, String(id || ''), u.id)) || null : null);
 /** The owner opens one of their boards: a recent board is theirs to go on with (and counts as used); a template comes
  *  as a fresh copy (fresh: true; the page saves the copy as a new recent board once it changes). */
-export function openBoard(u, id) {
-  const b = ownBoard(u, id); if (!b || !canHost(u)) return fail('notFound');
-  if (b.kind === 'recent') q.run('UPDATE manip_boards SET opened_at=? WHERE id=?', now(), b.id);
+export async function openBoard(u, id) {
+  const b = await ownBoard(u, id); if (!b || !(await canHost(u))) return fail('notFound');
+  if (b.kind === 'recent') await qa.run('UPDATE manip_boards SET opened_at=? WHERE id=?', now(), b.id);
   return ok({ board: { id: b.id, code: b.code, tool: b.tool, title: b.title, kind: b.kind, state: b.state, fresh: b.kind !== 'recent' } });
 }
 /** Only the owner deletes a board. */
-export function deleteBoard(u, id) {
-  const b = ownBoard(u, id); if (!b) return fail('notFound');
-  q.run('DELETE FROM manip_boards WHERE id=? AND owner_id=?', b.id, u.id);
-  q.run("DELETE FROM game_folder_items WHERE kind='board' AND game_id=?", b.id);   // out of every collection (game-folders.js)
-  q.run('DELETE FROM manip_chats WHERE owner_id=? AND board_key=?', u.id, b.id);   // its Oomba chat (services/manip-chat.js)
-  q.run("DELETE FROM chat_item_versions WHERE kind='board' AND item_id=?", b.id);   // its versions from the Oomba chat (companion-tools.js)
+export async function deleteBoard(u, id) {
+  const b = await ownBoard(u, id); if (!b) return fail('notFound');
+  await qa.run('DELETE FROM manip_boards WHERE id=? AND owner_id=?', b.id, u.id);
+  await qa.run("DELETE FROM game_folder_items WHERE kind='board' AND game_id=?", b.id);   // out of every collection (game-folders.js)
+  await qa.run('DELETE FROM manip_chats WHERE owner_id=? AND board_key=?', u.id, b.id);   // its Oomba chat (services/manip-chat.js)
+  await qa.run("DELETE FROM chat_item_versions WHERE kind='board' AND item_id=?", b.id);   // its versions from the Oomba chat (companion-tools.js)
   return ok();
 }
 /** Only the owner renames a board (the same word rules as any title). */
-export function renameBoard(u, id, title) {
-  const b = ownBoard(u, id); if (!b || !canHost(u)) return fail('notFound');
+export async function renameBoard(u, id, title) {
+  const b = await ownBoard(u, id); if (!b || !(await canHost(u))) return fail('notFound');
   const v = clipStr(title, LIMITS.titleChars).replace(/\s+/g, ' ').trim();
   if (!v) return fail('noTitle');
   const p = textProblem(v); if (p) return fail(p);
-  q.run('UPDATE manip_boards SET title=? WHERE id=?', v, b.id);
+  await qa.run('UPDATE manip_boards SET title=? WHERE id=?', v, b.id);
   return ok({ board: { id: b.id, title: v } });
 }
 /** A copy of one of the owner's boards, of the same kind (a template's copy gets its own share code). */
-export function duplicateBoard(u, id) {
-  const b = ownBoard(u, id); if (!b || !canHost(u)) return fail('notFound');
-  if (b.kind === 'template' && q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='template'", u.id).n >= LIMITS.boards) return fail('tooMany');
-  const nid = uid(12), code = newCode(), t = now(), title = `${b.title} (copy)`.slice(0, LIMITS.titleChars);
-  q.run('INSERT INTO manip_boards(id, owner_id, code, tool, title, state, created_at, kind, updated_at, opened_at) VALUES (?,?,?,?,?,?,?,?,?,?)', nid, u.id, code, b.tool, title, b.state, t, b.kind, t, t);
-  if (b.kind === 'recent') trimRecent(u.id);
+export async function duplicateBoard(u, id) {
+  const b = await ownBoard(u, id); if (!b || !(await canHost(u))) return fail('notFound');
+  if (b.kind === 'template' && (await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='template'", u.id)).n >= LIMITS.boards) return fail('tooMany');
+  const nid = uid(12), code = await newCode(), t = now(), title = `${b.title} (copy)`.slice(0, LIMITS.titleChars);
+  await qa.run('INSERT INTO manip_boards(id, owner_id, code, tool, title, state, created_at, kind, updated_at, opened_at) VALUES (?,?,?,?,?,?,?,?,?,?)', nid, u.id, code, b.tool, title, b.state, t, b.kind, t, t);
+  if (b.kind === 'recent') await trimRecent(u.id);
   return ok({ board: { id: nid, code, title, kind: b.kind } });
 }
 /** Keep the newest RECENT_MAX recent boards of an owner. */
-function trimRecent(ownerId) {
-  q.run(`DELETE FROM manip_boards WHERE owner_id=? AND kind='recent' AND id NOT IN (SELECT id FROM manip_boards WHERE owner_id=? AND kind='recent'
+async function trimRecent(ownerId) {
+  await qa.run(`DELETE FROM manip_boards WHERE owner_id=? AND kind='recent' AND id NOT IN (SELECT id FROM manip_boards WHERE owner_id=? AND kind='recent'
     ORDER BY MAX(created_at, updated_at, opened_at) DESC, rowid DESC LIMIT ${RECENT_MAX})`, ownerId, ownerId);
 }
 /** A new recent board (cleaned state text): opened 0 for an AI draft nobody opened yet. -> { id, code } */
-export function addRecent(u, slug, title, stateText, { opened = now() } = {}) {
-  const id = uid(12), code = newCode(), t = now();
-  q.run("INSERT INTO manip_boards(id, owner_id, code, tool, title, state, created_at, kind, updated_at, opened_at) VALUES (?,?,?,?,?,?,?,'recent',?,?)", id, u.id, code, slug, cleanTitle(title, toolOf(slug).name), stateText, t, t, opened);
-  trimRecent(u.id);
+export async function addRecent(u, slug, title, stateText, { opened = now() } = {}) {
+  const id = uid(12), code = await newCode(), t = now();
+  await qa.run("INSERT INTO manip_boards(id, owner_id, code, tool, title, state, created_at, kind, updated_at, opened_at) VALUES (?,?,?,?,?,?,?,'recent',?,?)", id, u.id, code, slug, cleanTitle(title, toolOf(slug).name), stateText, t, t, opened);
+  await trimRecent(u.id);
   return { id, code };
 }
 /**
@@ -316,53 +324,59 @@ export function addRecent(u, slug, title, stateText, { opened = now() } = {}) {
  * of theirs (a template is never written here: it only ever gives copies); without: a new recent board.
  * -> { ok, board: { id, at } } | fail
  */
-export function autosave(u, { id = null, tool, title, state } = {}) {
-  if (!canHost(u)) return fail('notFound');
+export async function autosave(u, { id = null, tool, title, state } = {}) {
+  if (!(await canHost(u))) return fail('notFound');
   const tl = toolOf(tool); if (!tl) return fail('badTool');
   const c = cleanState(state, null, tl.slug); if (!c.ok) return c;
   const t = now();
   if (id) {
-    const b = q.get("SELECT id, tool FROM manip_boards WHERE id=? AND owner_id=? AND kind='recent'", String(id), u.id);
+    const b = await qa.get("SELECT id, tool FROM manip_boards WHERE id=? AND owner_id=? AND kind='recent'", String(id), u.id);
     if (!b) return fail('notFound');
     if (b.tool !== tl.slug) return fail('otherTool');
-    q.run('UPDATE manip_boards SET state=?, updated_at=? WHERE id=?', c.state, t, b.id);
+    await qa.run('UPDATE manip_boards SET state=?, updated_at=? WHERE id=?', c.state, t, b.id);
     return ok({ board: { id: b.id, at: t } });
   }
-  prune(t);
-  const b = addRecent(u, tl.slug, title, c.state);
+  await prune(t);
+  const b = await addRecent(u, tl.slug, title, c.state);
   return ok({ board: { id: b.id, at: t } });
 }
 /** A share code opens a copy of a template: the tool and the board, for the opener's own board. Anyone who may use
  *  the page. (A recent board's code opens nothing: only templates are shared.) */
-export function openCode(u, code) {
-  if (!roleOf(u)) return fail('notFound');
-  const b = q.get("SELECT code, tool, title, state FROM manip_boards WHERE code=? AND kind='template'", normCode(code));
+export async function openCode(u, code) {
+  if (!(await roleOf(u))) return fail('notFound');
+  const b = await qa.get("SELECT code, tool, title, state FROM manip_boards WHERE code=? AND kind='template'", normCode(code));
   // A student who opens a code gets the board without the teacher's answers.
-  return b ? ok({ board: { code: b.code, tool: b.tool, title: b.title, state: canHost(u) ? b.state : withoutKeys(b.state) } }) : fail('noCode');
+  return b ? ok({ board: { code: b.code, tool: b.tool, title: b.title, state: (await canHost(u)) ? b.state : withoutKeys(b.state) } }) : fail('noCode');
 }
 
 // ---------------------------------------------------------------- live sessions
 /** The classes a host may run a session for. */
-export function hostClasses(u) {
-  if (!canHost(u)) return [];
-  const mine = S.classesOf(u.id, 'teacher');
-  const admin = S.schoolsOf(u.id).filter(s => s.role === 'admin').flatMap(s => S.classesOfSchool(s.id));
+export async function hostClasses(u) {
+  if (!(await canHost(u))) return [];
+  const mine = await S.classesOf(u.id, 'teacher');
+  const admin = await flatMapAsync(
+    (await S.schoolsOf(u.id)).filter(s => s.role === 'admin'),
+    async s => await S.classesOfSchool(s.id)
+  );
   const seen = new Set();
-  return [...mine, ...admin].filter(c => !seen.has(c.id) && seen.add(c.id) && canHostClass(u, c)).map(c => ({ id: c.id, name: c.name, school: c.school_name, students: c.students }));
+  return (await filterAsync(
+    [...mine, ...admin],
+    async c => !seen.has(c.id) && seen.add(c.id) && (await canHostClass(u, c))
+  )).map(c => ({ id: c.id, name: c.name, school: c.school_name, students: c.students }));
 }
-export const getSession = id => q.get('SELECT * FROM manip_sessions WHERE id=?', String(id || '')) || null;
-export function createSession(u, { classId, tool, title, boardId = null } = {}) {
-  const c = S.getClass(classId);
-  if (!canHostClass(u, c)) return fail('notFound');
+export const getSession = async id => (await qa.get('SELECT * FROM manip_sessions WHERE id=?', String(id || ''))) || null;
+export async function createSession(u, { classId, tool, title, boardId = null } = {}) {
+  const c = await S.getClass(classId);
+  if (!(await canHostClass(u, c))) return fail('notFound');
   // Started from one of the host's saved boards: its tool, and the board (its steps too) in the teacher's area.
-  const b = boardId ? ownBoard(u, boardId) : null;
+  const b = boardId ? await ownBoard(u, boardId) : null;
   if (boardId && !b) return fail('noBoard');
   const tl = toolOf(b ? b.tool : tool); if (!tl) return fail('badTool');
-  prune();
+  await prune();
   // One running session per class: a new one ends the one before it. (Started from the Manipulatives page, the route
   // asks the teacher first when that room is a Homeroom tool on the students' desks: routes/manipulatives.js.)
-  q.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE class_id=? AND status='active'", now(), c.id);
-  const id = uid(12), code = newCode();
+  await qa.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE class_id=? AND status='active'", now(), c.id);
+  const id = uid(12), code = await newCode();
   // A saved board was made on the big solo board: it goes into the teacher's area, made smaller if it must be.
   // The board is fitted into the teacher's area at one scale; if that would be too small to read, the area grows
   // taller (the session's `layout.th`) and the board is laid out again in fewer columns where it is a practice set.
@@ -370,9 +384,9 @@ export function createSession(u, { classId, tool, title, boardId = null } = {}) 
   if (fromBoard && (fromBoard.objects || []).some(o => o && o.st && o.st.key)) fromBoard.totals = false;
   const room = fromBoard ? JSON.stringify(fromBoard) : '{}';
   const t = now();
-  q.run('INSERT INTO manip_sessions(id, code, host_id, class_id, tool, title, created_at, room, room_at, opened_at) VALUES (?,?,?,?,?,?,?,?,?,?)', id, code, u.id, c.id, tl.slug,
+  await qa.run('INSERT INTO manip_sessions(id, code, host_id, class_id, tool, title, created_at, room, room_at, opened_at) VALUES (?,?,?,?,?,?,?,?,?,?)', id, code, u.id, c.id, tl.slug,
     cleanTitle(title, b ? b.title : `${tl.name} session`), t, room, b ? t : 0, t);
-  audit(u.id, 'manip.session', id, { class: c.id });
+  await audit(u.id, 'manip.session', id, { class: c.id });
   return ok({ session: { id, code } });
 }
 /**
@@ -382,71 +396,71 @@ export function createSession(u, { classId, tool, title, boardId = null } = {}) 
  * from the first step. What the area held before is replaced (the Hub asks the teacher first). Only the host's own
  * board, of the room's own tool. -> { ok } | { ok: false, code }
  */
-export function loadBoard(u, id, boardId) {
-  const s = getSession(id);
-  if (!isSessionHost(u, s)) return fail('notFound');
+export async function loadBoard(u, id, boardId) {
+  const s = await getSession(id);
+  if (!(await isSessionHost(u, s))) return fail('notFound');
   if (s.status !== 'active') return fail('ended');
-  const b = ownBoard(u, boardId); if (!b) return fail('noBoard');
+  const b = await ownBoard(u, boardId); if (!b) return fail('noBoard');
   if (b.tool !== s.tool) return fail('otherTool');
   const room = json(s.room || '{}', {}) || {}, lay = layoutOf(room);
   const next = fitTeacherArea(s.tool, migrate(s.tool, json(b.state, {}) || {}), lay);
   if ((next.objects || []).some(o => o && o.st && o.st.key)) next.totals = false;
-  q.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(next), now(), s.id);
-  if (stepsOf(next).length) { posOf(getSession(s.id)); LIVE.setStep(s.id, 0); keepStep(s.id); }
+  await qa.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(next), now(), s.id);
+  if (stepsOf(next).length) { posOf(await getSession(s.id)); LIVE.setStep(s.id, 0); await keepStep(s.id); }
   LIVE.publish(s.id, { t: 'dirty', k: 't' });
-  audit(u.id, 'manip.loadBoard', s.id, { board: b.id });
+  await audit(u.id, 'manip.loadBoard', s.id, { board: b.id });
   return ok();
 }
 /** The host's own sessions (newest first). */
-export function hostSessions(u) {
-  if (!canHost(u)) return [];
-  prune();
-  return q.all(`SELECT s.id, s.code, s.tool, s.title, s.status, s.created_at, s.opened_at, s.ended_at, s.class_id, c.name class_name,
+export async function hostSessions(u) {
+  if (!(await canHost(u))) return [];
+  await prune();
+  return await qa.all(`SELECT s.id, s.code, s.tool, s.title, s.status, s.created_at, s.opened_at, s.ended_at, s.class_id, c.name class_name,
     (SELECT COUNT(*) FROM manip_work w WHERE w.session_id=s.id) joined FROM manip_sessions s JOIN classrooms c ON c.id=s.class_id
     WHERE s.host_id=? ORDER BY s.created_at DESC LIMIT 30`, u.id);
 }
 /** The session's teacher, or the platform admin. */
-export const isSessionHost = (u, s) => !!(s && canHost(u) && (s.host_id === u.id || S.isPlatformAdmin(u)));
+export const isSessionHost = async (u, s) => !!(s && (await canHost(u)) && (s.host_id === u.id || S.isPlatformAdmin(u)));
 /** A student's session, if they may be in it (its class's student; its teacher may still host). */
-function studentSession(u, id) {
-  const s = getSession(id);
-  if (!s || !on() || !u || u.is_guest || u.banned || !isStudentOf(u, s.class_id) || !hostStill(getUser(s.host_id))) return null;
+async function studentSession(u, id) {
+  const s = await getSession(id);
+  if (!s || !on() || !u || u.is_guest || u.banned || !(await isStudentOf(u, s.class_id)) || !(await hostStill(await getUser(s.host_id)))) return null;
   return s;
 }
 /** Join with a code (or by id from the class list). A code from another class gets the same answer as a wrong one. */
-export function join(u, { code, id } = {}) {
-  prune();
-  const s = id ? getSession(id) : q.get('SELECT * FROM manip_sessions WHERE code=?', normCode(code));
-  if (!s || !studentSession(u, s.id)) return fail('notFound');
+export async function join(u, { code, id } = {}) {
+  await prune();
+  const s = id ? await getSession(id) : await qa.get('SELECT * FROM manip_sessions WHERE code=?', normCode(code));
+  if (!s || !(await studentSession(u, s.id))) return fail('notFound');
   if (s.status !== 'active') return fail('ended');
   const t = now();
-  if (!q.get('SELECT 1 FROM manip_work WHERE session_id=? AND user_id=?', s.id, u.id)) {
+  if (!(await qa.get('SELECT 1 FROM manip_work WHERE session_id=? AND user_id=?', s.id, u.id))) {
     // Their square in the room: the first free slot of the grid.
-    const used = new Set(q.all('SELECT slot FROM manip_work WHERE session_id=?', s.id).map(r => r.slot));
+    const used = new Set((await qa.all('SELECT slot FROM manip_work WHERE session_id=?', s.id)).map(r => r.slot));
     let slot = 0; while (used.has(slot)) slot++;
-    q.run("INSERT INTO manip_work(session_id, user_id, state, joined_at, updated_at, slot) VALUES (?,?,'{}',?,?,?)", s.id, u.id, t, t, slot);
+    await qa.run("INSERT INTO manip_work(session_id, user_id, state, joined_at, updated_at, slot) VALUES (?,?,'{}',?,?,?)", s.id, u.id, t, t, slot);
     LIVE.publish(s.id, { t: 'dirty' });
   }
   return ok({ session: { id: s.id, tool: s.tool } });
 }
 /** What a student's page reads: the session, the board their teacher pushed, their own board. Never anyone else's. */
-export function studentView(u, id) {
-  const s = studentSession(u, id);
-  const w = s && q.get('SELECT state, updated_at FROM manip_work WHERE session_id=? AND user_id=?', s.id, u.id);
+export async function studentView(u, id) {
+  const s = await studentSession(u, id);
+  const w = s && (await qa.get('SELECT state, updated_at FROM manip_work WHERE session_id=? AND user_id=?', s.id, u.id));
   if (!w) return null;
   return { id: s.id, code: s.code, tool: s.tool, title: s.title, status: s.status, pushed: s.pushed_state || null, pushedAt: s.pushed_at || 0, mine: w.state };
 }
-export function submitWork(u, id, state) { return saveArea(u, id, u ? u.id : '', state); }
+export async function submitWork(u, id, state) { return await saveArea(u, id, u ? u.id : '', state); }
 /** The roster name the class page shows its teachers (roster name, else display name). */
-const rosterNames = classId => new Map(S.roster(classId).map(p => [p.id, p.roster_name || p.display_name]));
+const rosterNames = async classId => new Map((await S.roster(classId)).map(p => [p.id, p.roster_name || p.display_name]));
 /** The teacher's dashboard: the session and each joined student's board. Host (or platform admin) only. */
-export function teacherView(u, id) {
-  const s = getSession(id);
-  if (!isSessionHost(u, s)) return null;
-  prune();
-  const fresh = getSession(s.id); if (!fresh) return null;
-  const names = rosterNames(fresh.class_id), c = S.getClass(fresh.class_id);
-  const work = q.all('SELECT user_id, state, joined_at, updated_at FROM manip_work WHERE session_id=? ORDER BY updated_at DESC', fresh.id)
+export async function teacherView(u, id) {
+  const s = await getSession(id);
+  if (!(await isSessionHost(u, s))) return null;
+  await prune();
+  const fresh = await getSession(s.id); if (!fresh) return null;
+  const names = await rosterNames(fresh.class_id), c = await S.getClass(fresh.class_id);
+  const work = (await qa.all('SELECT user_id, state, joined_at, updated_at FROM manip_work WHERE session_id=? ORDER BY updated_at DESC', fresh.id))
     .filter(w => names.has(w.user_id)).map(w => ({ id: w.user_id, name: names.get(w.user_id), state: w.state, joinedAt: w.joined_at, updatedAt: w.updated_at }));
   return { id: fresh.id, code: fresh.code, tool: fresh.tool, title: fresh.title, status: fresh.status, createdAt: fresh.created_at, className: c ? c.name : '',
     classId: fresh.class_id, pushed: !!fresh.pushed_state, pushedAt: fresh.pushed_at || 0, students: work };
@@ -497,11 +511,11 @@ function keysOf(objects) {
 }
 /** Push to every student: one of the host's own saved boards (boardId), or ({ own: true }) the host's own area as it is
  *  right now, with nothing saved first. */
-export function push(u, id, boardId, { own = false } = {}) {
-  const s = getSession(id);
-  if (!isSessionHost(u, s)) return fail('notFound');
+export async function push(u, id, boardId, { own = false } = {}) {
+  const s = await getSession(id);
+  if (!(await isSessionHost(u, s))) return fail('notFound');
   if (s.status !== 'active') return fail('ended');
-  const b = own ? areaBoard(s) : ownBoard(u, boardId); if (!b) return fail(own ? 'emptyArea' : 'noBoard');
+  const b = own ? areaBoard(s) : await ownBoard(u, boardId); if (!b) return fail(own ? 'emptyArea' : 'noBoard');
   if (b.tool !== s.tool) return fail('otherTool');
   const c = cleanState(b.state, null, b.tool); if (!c.ok) return c;
   // The board's steps become the session's deck (the teacher's area), from the first step; students get the board
@@ -513,53 +527,53 @@ export function push(u, id, boardId, { own = false } = {}) {
   const next = { ...room, layout: { ...lay, sh: Math.max(lay.sh || 0, sh) }, ...(steps && steps.length ? { __steps: steps } : {}) };
   // Push my board: its answer key stays with the session (PUSH_KEYS); a saved board's is read from the board itself.
   if (b.own && Object.keys(b.keys).length) next[PUSH_KEYS] = b.keys; else delete next[PUSH_KEYS];
-  q.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(next), now(), s.id);
-  if (steps && steps.length) { posOf(s); LIVE.setStep(s.id, 0); keepStep(s.id); }
+  await qa.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(next), now(), s.id);
+  if (steps && steps.length) { posOf(s); LIVE.setStep(s.id, 0); await keepStep(s.id); }
   // Students get it without the teacher's answers (never sent to a student).
-  q.run('UPDATE manip_sessions SET pushed_state=?, pushed_at=? WHERE id=?', JSON.stringify({ tool: b.tool, code: b.code, ...(b.own ? { own: true } : {}), state: withoutKeys(JSON.stringify(o)) }), now(), s.id);
+  await qa.run('UPDATE manip_sessions SET pushed_state=?, pushed_at=? WHERE id=?', JSON.stringify({ tool: b.tool, code: b.code, ...(b.own ? { own: true } : {}), state: withoutKeys(JSON.stringify(o)) }), now(), s.id);
   LIVE.publish(s.id, { t: 'dirty' });
   return ok();
 }
-export function end(u, id) {
-  const s = getSession(id);
-  if (!isSessionHost(u, s)) return fail('notFound');
-  if (s.status === 'active') q.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE id=?", now(), s.id);
+export async function end(u, id) {
+  const s = await getSession(id);
+  if (!(await isSessionHost(u, s))) return fail('notFound');
+  if (s.status === 'active') await qa.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE id=?", now(), s.id);
   LIVE.forget(s.id);
   return ok();
 }
 /** Reopen room (My boards, or the ended room's menu): an ended room runs again with the same join code, the teacher's
  *  area and every student's square as they were (a student who joins again gets their own square back). Its 12 hours
  *  start again; as with a new room, one running room per class (any other ends). Until KEEP_DAYS after it ended. */
-export function reopen(u, id) {
-  const s = getSession(id);
-  if (!isSessionHost(u, s) || !canHostClass(u, S.getClass(s.class_id))) return fail('notFound');
+export async function reopen(u, id) {
+  const s = await getSession(id);
+  if (!(await isSessionHost(u, s)) || !(await canHostClass(u, await S.getClass(s.class_id)))) return fail('notFound');
   if (s.status !== 'active') {
     const t = now();
-    for (const r of q.all("SELECT id FROM manip_sessions WHERE class_id=? AND status='active' AND id!=?", s.class_id, s.id)) LIVE.forget(r.id);
-    q.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE class_id=? AND status='active' AND id!=?", t, s.class_id, s.id);
-    q.run("UPDATE manip_sessions SET status='active', ended_at=NULL, opened_at=? WHERE id=?", t, s.id);
-    audit(u.id, 'manip.reopen', s.id, { class: s.class_id });
+    for (const r of await qa.all("SELECT id FROM manip_sessions WHERE class_id=? AND status='active' AND id!=?", s.class_id, s.id)) LIVE.forget(r.id);
+    await qa.run("UPDATE manip_sessions SET status='ended', ended_at=? WHERE class_id=? AND status='active' AND id!=?", t, s.class_id, s.id);
+    await qa.run("UPDATE manip_sessions SET status='active', ended_at=NULL, opened_at=? WHERE id=?", t, s.id);
+    await audit(u.id, 'manip.reopen', s.id, { class: s.class_id });
     LIVE.publish(s.id, { t: 'dirty' });
   }
   return ok({ session: { id: s.id, code: s.code } });
 }
 /** The teacher renames a room (the word rules of any title). */
-export function renameSession(u, id, title) {
-  const s = getSession(id);
-  if (!isSessionHost(u, s)) return fail('notFound');
+export async function renameSession(u, id, title) {
+  const s = await getSession(id);
+  if (!(await isSessionHost(u, s))) return fail('notFound');
   const v = clipStr(title, LIMITS.titleChars).replace(/\s+/g, ' ').trim();
   if (!v) return fail('noTitle');
   const p = textProblem(v); if (p) return fail(p);
-  q.run('UPDATE manip_sessions SET title=? WHERE id=?', v, s.id);
+  await qa.run('UPDATE manip_sessions SET title=? WHERE id=?', v, s.id);
   LIVE.publish(s.id, { t: 'dirty' });
   return ok({ session: { id: s.id, title: v } });
 }
 /** The teacher deletes an ended room, and its students' work with it (a running room is ended first). */
-export function deleteSession(u, id) {
-  const s = getSession(id);
-  if (!isSessionHost(u, s)) return fail('notFound');
+export async function deleteSession(u, id) {
+  const s = await getSession(id);
+  if (!(await isSessionHost(u, s))) return fail('notFound');
   if (s.status === 'active') return fail('notEnded');
-  q.run('DELETE FROM manip_sessions WHERE id=?', s.id);
+  await qa.run('DELETE FROM manip_sessions WHERE id=?', s.id);
   LIVE.forget(s.id);
   return ok();
 }
@@ -571,10 +585,10 @@ export function deleteSession(u, id) {
 // A student writes only their own square, the teacher writes any. Sticky-note text and bar labels a student typed reach
 // only that student and the teacher: everyone else gets the note's shape with no text, removed here, never sent.
 /** Who is in the room: { role: 'teacher', key: 't' } | { role: 'student', key: their id } | null (the normal 404). */
-export function roomRole(u, s) {
+export async function roomRole(u, s) {
   if (!s) return null;
-  if (isSessionHost(u, s)) return { role: 'teacher', key: 't' };
-  return studentSession(u, s.id) && q.get('SELECT 1 FROM manip_work WHERE session_id=? AND user_id=?', s.id, u.id) ? { role: 'student', key: u.id } : null;
+  if (await isSessionHost(u, s)) return { role: 'teacher', key: 't' };
+  return (await studentSession(u, s.id)) && (await qa.get('SELECT 1 FROM manip_work WHERE session_id=? AND user_id=?', s.id, u.id)) ? { role: 'student', key: u.id } : null;
 }
 /** A board as a classmate may see it: typed text gone (notes keep their shape and place; the teacher's notes stay). */
 export function forClassmates(stateText) {
@@ -588,11 +602,11 @@ export function forClassmates(stateText) {
   return JSON.stringify(o);
 }
 /** Everything the room page draws. Names: roster names for the teacher, display names for classmates (the class page's rule). */
-export function roomFor(u, id) {
-  prune();
-  const s = getSession(id), who = roomRole(u, s); if (!who) return null;
-  const c = S.getClass(s.class_id), roster = new Map(S.roster(s.class_id).map(p => [p.id, p]));
-  const rows = q.all('SELECT user_id, state, slot, updated_at FROM manip_work WHERE session_id=? ORDER BY slot', s.id).filter(w => roster.has(w.user_id));
+export async function roomFor(u, id) {
+  await prune();
+  const s = await getSession(id), who = await roomRole(u, s); if (!who) return null;
+  const c = await S.getClass(s.class_id), roster = new Map((await S.roster(s.class_id)).map(p => [p.id, p]));
+  const rows = (await qa.all('SELECT user_id, state, slot, updated_at FROM manip_work WHERE session_id=? ORDER BY slot', s.id)).filter(w => roster.has(w.user_id));
   const areas = rows.map(w => {
     const p = roster.get(w.user_id), mine = w.user_id === who.key;
     return { key: w.user_id, slot: w.slot, color: ROOM_COLORS[w.slot % ROOM_COLORS.length], updatedAt: w.updated_at, mine,
@@ -602,7 +616,7 @@ export function roomFor(u, id) {
   });
   // The deck: the teacher gets every step and where each student is; a student only the steps up to their own (a
   // future step is never sent), and the teacher's area without its steps.
-  const tState = json(s.room || '{}', {}) || {}, deck = deckFor(s, tState, who);
+  const tState = json(s.room || '{}', {}) || {}, deck = await deckFor(s, tState, who);
   // Push my board's answer key never leaves the server, and while it is the key, the answers typed in the teacher's
   // own boxes are not shown to students either.
   const pk = tState[PUSH_KEYS] && typeof tState[PUSH_KEYS] === 'object' ? tState[PUSH_KEYS] : null;
@@ -635,11 +649,11 @@ function posOf(s) {
   return s.status === 'active' ? LIVE.loadStep(s.id, saved) : saved;
 }
 /** Keep the running room's position with the session (see DECK_AT). The room's change time stays: nothing to redraw. */
-function keepStep(sid) {
-  const s = getSession(sid); if (!s) return;
+async function keepStep(sid) {
+  const s = await getSession(sid); if (!s) return;
   const pos = LIVE.stepOf(sid), room = json(s.room || '{}', {}) || {};
   room[DECK_AT] = { cur: pos.cur, pace: !!pos.pace, mine: Object.fromEntries(pos.mine) };
-  q.run('UPDATE manip_sessions SET room=? WHERE id=?', JSON.stringify(room), sid);
+  await qa.run('UPDATE manip_sessions SET room=? WHERE id=?', JSON.stringify(room), sid);
 }
 /** Where the deck is: the teacher's step, and a student's own while they go at their own pace (clamped to the deck). */
 export function stepIndex(s, steps, key) {
@@ -647,11 +661,11 @@ export function stepIndex(s, steps, key) {
   const i = pos.pace && key !== 't' && pos.mine.has(String(key)) ? pos.mine.get(String(key)) : pos.cur;
   return Math.min(Math.max(0, i), last);
 }
-function deckFor(s, tState, who) {
+async function deckFor(s, tState, who) {
   const steps = stepsOf(tState), pos = posOf(s);
   if (!steps.length) return { total: 0, cur: 0, pace: pos.pace, list: [] };
   if (who.role === 'teacher') {
-    const mine = {}; for (const w of q.all('SELECT user_id FROM manip_work WHERE session_id=?', s.id)) mine[w.user_id] = stepIndex(s, steps, w.user_id);
+    const mine = {}; for (const w of await qa.all('SELECT user_id FROM manip_work WHERE session_id=?', s.id)) mine[w.user_id] = stepIndex(s, steps, w.user_id);
     return { total: steps.length, cur: stepIndex(s, steps, 't'), pace: pos.pace, list: steps, mine };
   }
   const i = stepIndex(s, steps, who.key);
@@ -666,24 +680,24 @@ function squareBounds(s, L, key, tState) {
 /** Move the deck. The teacher: to a step ({ to }) or one along ({ dir }). A student: their own step, only while the
  *  teacher lets students go at their own pace, never past the last step. */
 export const STEP_LIMIT = 60;
-export function step(u, id, { dir = 0, to = null } = {}) {
-  const s = getSession(id), who = roomRole(u, s);
+export async function step(u, id, { dir = 0, to = null } = {}) {
+  const s = await getSession(id), who = await roomRole(u, s);
   if (!who) return fail('notFound');
   if (s.status !== 'active') return fail('ended');
   const steps = stepsOf(json(s.room || '{}', {}) || {}); if (!steps.length) return fail('notFound');
   const now0 = stepIndex(s, steps, who.key), last = steps.length - 1;
   const next = Math.min(last, Math.max(0, to !== null && Number.isFinite(+to) ? Math.round(+to) : now0 + Math.sign(+dir || 0)));
-  if (who.role === 'teacher') { LIVE.setStep(s.id, next); keepStep(s.id); return ok({ cur: next }); }
+  if (who.role === 'teacher') { LIVE.setStep(s.id, next); await keepStep(s.id); return ok({ cur: next }); }
   if (!posOf(s).pace) return fail('notFound');
   if (!allow(`mstep:${s.id}:${who.key}`, STEP_LIMIT, 60e3)) return fail('slow');
-  LIVE.setMine(s.id, who.key, next); keepStep(s.id);
+  LIVE.setMine(s.id, who.key, next); await keepStep(s.id);
   return ok({ cur: next });
 }
 /** "Students go at their own pace": the teacher only. Off snaps everyone back to the teacher's step. */
-export function pace(u, id, on) {
-  const s = getSession(id), who = roomRole(u, s);
+export async function pace(u, id, on) {
+  const s = await getSession(id), who = await roomRole(u, s);
   if (!who || who.role !== 'teacher') return fail('notFound');
-  posOf(s); LIVE.setPace(s.id, !!on); keepStep(s.id);
+  posOf(s); LIVE.setPace(s.id, !!on); await keepStep(s.id);
   return ok();
 }
 /** A square's notes or texts with their authors decided here: in the teacher's area all are the teacher's; the teacher
@@ -732,15 +746,15 @@ function lockedBy(prev, next, key, who) {
 /** Save one area: key 't' (the teacher's area) or a student's id. The teacher may save any; a student only their own.
  *  Note authors are kept here, not taken from the browser: a note the teacher adds is the teacher's (everyone reads it);
  *  a student can't change or remove the teacher's notes in their square. */
-export function saveArea(u, id, key, state) {
-  const s = getSession(id), who = roomRole(u, s);
+export async function saveArea(u, id, key, state) {
+  const s = await getSession(id), who = await roomRole(u, s);
   if (!who || (who.role === 'student' && key !== who.key)) return fail('notFound');
   if (s.status !== 'active') return fail('ended');
   // A student's square: its work space starts under the teacher's "Instructions" strip (the teacher's area's notes).
   const L = roomLayout(s.tool, layoutOf(json(s.room || '{}', {}) || {})), tState = json(s.room || '{}', {}) || {};
   const nextSteps = key === 't' ? stepsOf(typeof state === 'string' ? json(state, {}) : state) : [];
   const bounds = key === 't' ? { w: L.teacher.w, h: L.teacher.h - (nextSteps.length ? TEACHER_STEP_H : 0) } : squareBounds(s, L, key, tState);
-  const row = key === 't' ? { state: s.room || '{}' } : q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, String(key));
+  const row = key === 't' ? { state: s.room || '{}' } : await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, String(key));
   if (!row) return fail('notFound');
   const c = cleanState(state, key === 't' ? { ...bounds, teacher: true } : bounds, s.tool); if (!c.ok) return c;
   // A student's square never holds the teacher's answers (they could only have come from the page).
@@ -754,22 +768,22 @@ export function saveArea(u, id, key, state) {
   if (key === 't' && prev[DECK_AT]) next[DECK_AT] = prev[DECK_AT]; else delete next[DECK_AT];
   if (key === 't' && prev[PUSH_KEYS]) next[PUSH_KEYS] = prev[PUSH_KEYS]; else delete next[PUSH_KEYS];
   const text = JSON.stringify(next);
-  if (key === 't') q.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', text, now(), s.id);
-  else q.run('UPDATE manip_work SET state=?, updated_at=? WHERE session_id=? AND user_id=?', text, now(), s.id, String(key));
+  if (key === 't') await qa.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', text, now(), s.id);
+  else await qa.run('UPDATE manip_work SET state=?, updated_at=? WHERE session_id=? AND user_id=?', text, now(), s.id, String(key));
   LIVE.publish(s.id, { t: 'dirty', k: key });
   return ok();
 }
 /** The teacher's "Hide students' work": hidden (the default) or shown to the class. Everyone reads the room again. */
-export function showWork(u, id, show) {
-  const s = getSession(id), who = roomRole(u, s);
+export async function showWork(u, id, show) {
+  const s = await getSession(id), who = await roomRole(u, s);
   if (!who || who.role !== 'teacher') return fail('notFound');
-  q.run('UPDATE manip_sessions SET show_work=? WHERE id=?', show ? 1 : 0, s.id);
+  await qa.run('UPDATE manip_sessions SET show_work=? WHERE id=?', show ? 1 : 0, s.id);
   LIVE.publish(s.id, { t: 'dirty' });
   return ok({ showWork: !!show });
 }
 /** "Bring everyone to me": the teacher's view (a room rectangle), once, to every student. */
-export function bring(u, id, view = {}) {
-  const s = getSession(id), who = roomRole(u, s);
+export async function bring(u, id, view = {}) {
+  const s = await getSession(id), who = await roomRole(u, s);
   if (!who || who.role !== 'teacher') return fail('notFound');
   if (s.status !== 'active') return fail('ended');
   const v = { x: Math.round(num(view.x, -2000, 20000)), y: Math.round(num(view.y, -2000, 20000)), w: Math.round(num(view.w, 50, 20000, 800)), h: Math.round(num(view.h, 50, 20000, 600)) };
@@ -783,24 +797,24 @@ export function bring(u, id, view = {}) {
  * The result is memory only; the teacher sees each student's last one. -> { ok, results, right, total } | fail
  */
 export const CHECK_LIMIT = 5;
-function answerKeys(s) {
+async function answerKeys(s) {
   const p = json(s.pushed_state || 'null', null); if (!p) return null;
   if (p.own) {
     const pk = (json(s.room || '{}', {}) || {})[PUSH_KEYS], keys = new Map(pk && typeof pk === 'object' ? Object.entries(pk) : []);
     return keys.size ? keys : null;
   }
   if (!p.code) return null;
-  const b = q.get('SELECT state FROM manip_boards WHERE code=? AND owner_id=?', normCode(p.code), s.host_id); if (!b) return null;
+  const b = await qa.get('SELECT state FROM manip_boards WHERE code=? AND owner_id=?', normCode(p.code), s.host_id); if (!b) return null;
   const o = json(b.state, {}) || {}, keys = new Map();
   for (const x of Array.isArray(o.objects) ? o.objects : []) if (x && x.st && typeof x.st.key === 'string' && x.st.key) keys.set(String(x.id), { key: x.st.key, simplest: !!x.st.simplest, over: x.k === 'frac-eq' && x.st.op === '=' ? +x.st.b || 0 : 0 });
   return keys.size ? keys : null;
 }
-export function checkAnswers(u, id, answers = {}) {
-  const s = getSession(id), who = roomRole(u, s);
+export async function checkAnswers(u, id, answers = {}) {
+  const s = await getSession(id), who = await roomRole(u, s);
   if (!who || who.role !== 'student') return fail('notFound');
   if (s.status !== 'active') return fail('ended');
   if ((json(s.room || '{}', {}) || {}).checks !== true) return fail('notFound');
-  const keys = answerKeys(s); if (!keys) return fail('noAnswers');
+  const keys = await answerKeys(s); if (!keys) return fail('noAnswers');
   if (!allow(`mcheck:${s.id}:${who.key}`, CHECK_LIMIT, 60e3)) return fail('checkSlow');
   const given = answers && typeof answers === 'object' && !Array.isArray(answers) ? answers : {};
   const results = {}; let right = 0;
@@ -822,8 +836,8 @@ export function handFor(sid, key, up) {
   LIVE.setHand(sid, key, up);
   return ok();
 }
-export function hand(u, id, { up = true, key = null } = {}) {
-  const s = getSession(id), who = roomRole(u, s);
+export async function hand(u, id, { up = true, key = null } = {}) {
+  const s = await getSession(id), who = await roomRole(u, s);
   if (!who) return fail('notFound');
   if (s.status !== 'active') return fail('ended');
   if (who.role === 'student') return key && key !== who.key ? fail('notFound') : handFor(s.id, who.key, !!up);
@@ -832,8 +846,8 @@ export function hand(u, id, { up = true, key = null } = {}) {
   return ok();
 }
 /** A cursor through plain requests (when a socket can't connect). Memory only. */
-export function moveCursor(u, id, { x, y, touch } = {}) {
-  const s = getSession(id), who = roomRole(u, s);
+export async function moveCursor(u, id, { x, y, touch } = {}) {
+  const s = await getSession(id), who = await roomRole(u, s);
   if (!who) return fail('notFound');
   if (s.status === 'active') LIVE.setCursor(s.id, who.key, { x, y, touch });
   return ok();
@@ -969,20 +983,20 @@ const stamp = (ms, tz) => { try { return new Date(ms).toLocaleString('en-US', { 
  *  board, drawn in the browser: public/js/manip-room.js printSheet). Host (or platform admin) only. Times are in the
  *  teacher's own time zone: tz, the browser's (the Print sheet sends it), else the school's, else UTC (and it says so).
  *  -> { ok, pdf, filename } | fail */
-export function exportPdf(u, id, { tz: zone = '' } = {}) {
-  const v = teacherView(u, id); if (!v) return fail('notFound');
-  const c = S.getClass(v.classId), tl = toolOf(v.tool);
-  const tz = (S.isZone(zone) ? zone : null) || (c ? S.zoneOf(S.getSchool(c.school_id)) : null);
+export async function exportPdf(u, id, { tz: zone = '' } = {}) {
+  const v = await teacherView(u, id); if (!v) return fail('notFound');
+  const c = await S.getClass(v.classId), tl = toolOf(v.tool);
+  const tz = (S.isZone(zone) ? zone : null) || (c ? S.zoneOf(await S.getSchool(c.school_id)) : null);
   // Every area as the room draws it (asDrawn): one never saved yet is the tool's usual start, as on the screen.
   const blocks = v.students.length ? v.students.map(w => ({ heading: `${w.name}  (last saved ${stamp(w.updatedAt, tz)})`, lines: summarize(asDrawn(v.tool, w.state)) }))
     : [{ heading: 'No student work yet', lines: ['No student has joined or sent work in this session yet.'] }];
   // The board first, as the room's Print has it: the task (the deck's steps, every one: the teacher's export; else the
   // teacher's notes and texts), then the teacher's area as it is now (the session's row, read fresh here).
-  const area = asDrawn(v.tool, getSession(v.id).room || '{}') || {}, steps = stepsOf(area), task = printTaskOf(area);
+  const area = asDrawn(v.tool, (await getSession(v.id)).room || '{}') || {}, steps = stepsOf(area), task = printTaskOf(area);
   blocks.unshift({ heading: 'Teacher\'s area', lines: summarize(area) });
   if (task.length) blocks.unshift({ heading: steps.length ? 'Steps' : 'Task', lines: task.map((x, i) => `${i + 1}. ${x}`) });
   const pdf = makePdf(`${v.title} - ${tl ? tl.name : v.tool} - ${v.className} - work log - started ${stamp(v.createdAt, tz)}`, blocks);
-  audit(u.id, 'manip.export', v.id, { students: v.students.length });
+  await audit(u.id, 'manip.export', v.id, { students: v.students.length });
   return ok({ pdf, filename: `manipulatives-${v.code.toLowerCase()}.pdf` });
 }
 
@@ -1019,11 +1033,11 @@ export function sanitizeDraft(d, slug) {
   return { ...r, title: r.title === 'Practice' && d && d.title ? 'AI lesson draft' : r.title };
 }
 /** Does the brief carry the name of one of the host's students? (Names never go to the AI.) */
-export function namesIn(u, brief) {
+export async function namesIn(u, brief) {
   const words = new Set(String(brief || '').toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(w => w.length >= 3));
   const text = ` ${String(brief || '').toLowerCase().replace(/\s+/g, ' ')} `;
-  for (const c of hostClasses(u)) {
-    for (const p of S.roster(c.id).filter(x => x.role === 'student')) {
+  for (const c of await hostClasses(u)) {
+    for (const p of (await S.roster(c.id)).filter(x => x.role === 'student')) {
       for (const n of [p.roster_name, p.display_name, p.username]) {
         const v = String(n || '').toLowerCase().trim(); if (v.length < 3) continue;
         if (words.has(v) || text.includes(` ${v} `) || v.split(/\s+/).some(part => part.length >= 3 && words.has(part))) return true;
@@ -1064,14 +1078,14 @@ const templateDraft = (tl, { brief, task }) => ({ title: (task ? task.split(':')
  * none of the host's students; a grade K-8 or none; a task only from this tool's own library.
  * -> { ok, tool, brief, grade, task } (the request as it may be stored and sent) | { ok:false, code: 'notFound'|'badTool'|'brief'|'words'|'personal'|'names' }
  */
-export function draftRequest(u, { tool, brief, grade = '', task = '' } = {}) {
-  if (!canHost(u)) return fail('notFound');
-  if (!canDraft(u)) return fail('teacherPlan');
+export async function draftRequest(u, { tool, brief, grade = '', task = '' } = {}) {
+  if (!(await canHost(u))) return fail('notFound');
+  if (!(await canDraft(u))) return fail('teacherPlan');
   const tl = toolOf(tool); if (!tl) return fail('badTool');
   const b = clipStr(brief, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
   if (b.length < 3) return fail('brief');
   const p = textProblem(b); if (p) return fail(p);
-  if (namesIn(u, b)) return fail('names');
+  if (await namesIn(u, b)) return fail('names');
   const g = /^(K|[1-8])$/.test(String(grade)) ? String(grade) : '';
   // Only a task from this tool's own library is passed on (by its title and prompt).
   const tk = (TASKS[tl.slug] || []).find(x => `${x.title}: ${x.prompt}` === String(task)) || null;
@@ -1093,7 +1107,7 @@ export function jsonIn(text) {
 export async function runDraft(u, r, at = {}) {
   const tl = toolOf(r.tool);
   const template = reason => ok({ draft: sanitizeDraft(templateDraft(tl, { brief: r.brief, task: r.task }), tl.slug), ai: false, reason });
-  const client = hooks.create ? { messages: { create: hooks.create } } : anthropic('free');
+  const client = hooks.create ? { messages: { create: hooks.create } } : await anthropic('free');
   if (!client) return template('resting');
   let raw;
   const t0 = Date.now();
@@ -1107,7 +1121,7 @@ export async function runDraft(u, r, at = {}) {
       output_config: { effort: 'low' },
       messages: [{ role: 'user', content: prompt(tl, { grade: r.grade, brief: r.brief, task: r.task, current: r.current }) }],
     });
-    if (res && res.usage) aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+    if (res && res.usage) await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
     const block = ((res && res.content) || []).find(c => c.type === 'text');
     raw = jsonIn(block ? block.text : '');
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new SyntaxError('not a draft');
@@ -1115,34 +1129,34 @@ export async function runDraft(u, r, at = {}) {
   } catch (e) {
     return template(fallbackReason(logAiFail('manipulatives draft ai failed', { draft: at.draft || null, tool: tl.slug }, e, t0)));
   }
-  audit(u.id, 'manip.draft', tl.slug, {});
+  await audit(u.id, 'manip.draft', tl.slug, {});
   return ok({ draft: sanitizeDraft(raw, tl.slug), ai: true });
 }
 /** Both at once (the drafter's job runs them as two steps). -> { ok, draft, ai } | fail */
 export async function draftLesson(u, args = {}) {
-  const r = draftRequest(u, args); if (!r.ok) return r;
+  const r = await draftRequest(u, args); if (!r.ok) return r;
   return runDraft(u, r);
 }
 
 // ---------------------------------------------------------------- cleanup (accounts and classes)
 /** An account is deleted (services/account-delete.js): their boards, their work, the sessions they ran. */
-export function forgetUser(userId) {
-  q.run('DELETE FROM manip_boards WHERE owner_id=?', userId);
-  q.run('DELETE FROM manip_drafts WHERE owner_id=?', userId);
-  q.run('DELETE FROM manip_chats WHERE owner_id=?', userId);
-  q.run('DELETE FROM manip_work WHERE user_id=?', userId);
-  q.run('DELETE FROM manip_sessions WHERE host_id=?', userId);
+export async function forgetUser(userId) {
+  await qa.run('DELETE FROM manip_boards WHERE owner_id=?', userId);
+  await qa.run('DELETE FROM manip_drafts WHERE owner_id=?', userId);
+  await qa.run('DELETE FROM manip_chats WHERE owner_id=?', userId);
+  await qa.run('DELETE FROM manip_work WHERE user_id=?', userId);
+  await qa.run('DELETE FROM manip_sessions WHERE host_id=?', userId);
 }
 /** A student left a class: their work in its sessions goes. A class was deleted: its sessions go. */
-export function classLeft({ classId, userId = null } = {}) {
+export async function classLeft({ classId, userId = null } = {}) {
   if (!classId) return;
-  if (userId) q.run('DELETE FROM manip_work WHERE user_id=? AND session_id IN (SELECT id FROM manip_sessions WHERE class_id=?)', userId, classId);
-  else q.run('DELETE FROM manip_sessions WHERE class_id=?', classId);
+  if (userId) await qa.run('DELETE FROM manip_work WHERE user_id=? AND session_id IN (SELECT id FROM manip_sessions WHERE class_id=?)', userId, classId);
+  else await qa.run('DELETE FROM manip_sessions WHERE class_id=?', classId);
 }
 /** A school account merged into a student's own: the work moves with them (theirs wins where both joined). */
-export function accountMerged({ from, into }) {
-  q.run('UPDATE OR IGNORE manip_work SET user_id=? WHERE user_id=?', into, from);
-  q.run('DELETE FROM manip_work WHERE user_id=?', from);
+export async function accountMerged({ from, into }) {
+  await qa.run('UPDATE OR IGNORE manip_work SET user_id=? WHERE user_id=?', into, from);
+  await qa.run('DELETE FROM manip_work WHERE user_id=?', from);
 }
 S.onClassLeave(classLeft);
 S.onAccountMerge(accountMerged);

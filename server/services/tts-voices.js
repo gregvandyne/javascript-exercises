@@ -10,6 +10,8 @@ import { config, TTS_ALL_LOCALES } from '../config.js';
 import { setting, audit } from '../db.js';
 import { tFor } from '../i18n/index.js';
 
+import { filterAsync } from '../db/each.js';
+
 export const ROLES = ['narrator', 'friendly', 'bright', 'deep', 'wise', 'grumpy'];
 /** The OpenAI voices the admin may pick (from memory, not checked here: see docs/tts-design.md). */
 export const VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse', 'marin', 'cedar'];
@@ -92,9 +94,9 @@ export function normalise(v) {
 }
 let memo = null;
 /** The current choices (read once, refreshed when saved). */
-export function load() {
+export async function load() {
   if (memo) return memo;
-  let raw = null; try { raw = JSON.parse(setting(KEY) || 'null'); } catch { raw = null; }
+  let raw = null; try { raw = JSON.parse((await setting(KEY)) || 'null'); } catch { raw = null; }
   memo = normalise(raw);
   return memo;
 }
@@ -102,9 +104,9 @@ export function load() {
  * Check and save the admin's choices: locales outside TTS_LOCALES can't be switched on. -> { ok, settings } or
  * { ok: false, error }. Audited (only what changed).
  */
-export function save(actorId, posted) {
+export async function save(actorId, posted) {
   if (!posted || typeof posted !== 'object') return { ok: false, error: 'Nothing to save.' };
-  const before = load();
+  const before = await load();
   const merged = normalise({ locales: { ...before.locales, ...(posted.locales || {}) }, roles: { ...before.roles, ...(posted.roles || {}) } });
   // A posted value that normalise dropped (an unknown voice) is an error, not a silent no-op.
   for (const [l, x] of Object.entries(posted.locales || {})) {
@@ -119,21 +121,21 @@ export function save(actorId, posted) {
   const changed = {};
   for (const l of TTS_ALL_LOCALES) for (const k of ['on', 'narrator']) if (before.locales[l][k] !== merged.locales[l][k]) changed[`${l}.${k}`] = merged.locales[l][k];
   for (const r of Object.keys(DEFAULT_ROLES)) if (before.roles[r] !== merged.roles[r]) changed[`role.${r}`] = merged.roles[r];
-  setting(KEY, JSON.stringify(merged));
+  await setting(KEY, JSON.stringify(merged));
   memo = merged;
-  if (Object.keys(changed).length) audit(actorId, 'admin.tts.settings', '', changed);
+  if (Object.keys(changed).length) await audit(actorId, 'admin.tts.settings', '', changed);
   return { ok: true, settings: merged };
 }
 /** Tests: forget the in-memory copy. */
 export const _forget = () => { memo = null; };
 
 /** Is this locale allowed by TTS_LOCALES and switched on by the admin? */
-export const localeSwitchedOn = locale => !!locale && config.ttsLocales.includes(locale) && !!load().locales[locale]?.on;
+export const localeSwitchedOn = async locale => !!locale && config.ttsLocales.includes(locale) && !!(await load()).locales[locale]?.on;
 /** The locales a page may offer now (allowed and switched on). */
-export const onLocales = () => config.ttsLocales.filter(l => load().locales[l]?.on);
+export const onLocales = async () => await filterAsync(config.ttsLocales, async l => (await load()).locales[l]?.on);
 /** The provider voice for a role in a locale. */
-export function voiceFor(role, locale) {
-  const s = load();
+export async function voiceFor(role, locale) {
+  const s = await load();
   if (role === 'narrator' || !DEFAULT_ROLES[role]) return (s.locales[locale] && s.locales[locale].narrator) || DEFAULT_NARRATOR;
   return s.roles[role] || DEFAULT_ROLES[role];
 }

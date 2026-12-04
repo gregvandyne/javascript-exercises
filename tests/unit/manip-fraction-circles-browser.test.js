@@ -24,8 +24,8 @@ let chromium = null; try { ({ chromium } = await import('playwright-core')); } c
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'FractionCircleBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'FractionCircleBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -39,7 +39,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, hash, opts = { viewport: { width: 1280, height: 900 } }) {
   const ctx = await browser.newContext(opts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives${hash}`);
   return { ctx, page, errors };
@@ -166,7 +166,7 @@ test('solo: pieces join one circle, a full one says 1 whole, overflow starts a n
 
 test('an old saved board (each piece alone in its own circle) loads as circles and can be filled', { skip }, async () => {
   const { ctx, page, errors } = await open(boss, '#fraction-circles');
-  const code = M.saveBoard(boss, { tool: 'fraction-circles', title: 'Old circles', state: { v: 2, objects: [{ id: 'o1', k: 'fraction-circles', x: 1600, y: 900, s: 1, st: { placed: [{ id: 'a1', d: 4, rot: 90 }, { id: 'a2', d: 4, rot: 180 }, { id: 'a3', d: 3, rot: 0 }], mode: 'frac', rings: false } }] } }).board.code;
+  const code = (await M.saveBoard(boss, { tool: 'fraction-circles', title: 'Old circles', state: { v: 2, objects: [{ id: 'o1', k: 'fraction-circles', x: 1600, y: 900, s: 1, st: { placed: [{ id: 'a1', d: 4, rot: 90 }, { id: 'a2', d: 4, rot: 180 }, { id: 'a3', d: 3, rot: 0 }], mode: 'frac', rings: false } }] } })).board.code;
   await page.waitForSelector('#mp-redeem-in');
   await page.fill('#mp-redeem-in', code); await page.press('#mp-redeem-in', 'Enter');
   await page.waitForFunction(() => document.querySelectorAll('#mp-content .mp-fcc').length === 3);
@@ -178,14 +178,14 @@ test('an old saved board (each piece alone in its own circle) loads as circles a
 });
 
 test('the live room: a student fills a circle in their square, drags a piece between circles and deletes one', { skip }, async () => {
-  const oak = S.createSchool(boss, { name: 'Circle Oak' }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-  const c = S.createClass(boss, oak.id, { name: '4C' }).class;
-  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada 4C' }).user.id); S.addToClass(boss, c.id, kid.id);
-  const b = M.saveBoard(boss, { tool: 'fraction-circles', title: 'Wholes', state: { v: 2, objects: [{ id: 'fs', k: 'fraction-circles', x: 1500, y: 900, s: 1, st: { circles: [{ id: 'c1', ps: [] }, { id: 'c2', ps: [] }], sel: null, mode: 'frac', rings: false } }] } }).board;
-  const s = M.createSession(boss, { classId: c.id, tool: 'fraction-circles', title: 'Wholes' }).session;
-  assert.ok(M.join(kid, { code: s.code }).ok);
-  assert.ok(M.push(boss, s.id, b.id).ok);
+  const oak = (await S.createSchool(boss, { name: 'Circle Oak' })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+  const c = (await S.createClass(boss, oak.id, { name: '4C' })).class;
+  const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada 4C' })).user.id); await S.addToClass(boss, c.id, kid.id);
+  const b = (await M.saveBoard(boss, { tool: 'fraction-circles', title: 'Wholes', state: { v: 2, objects: [{ id: 'fs', k: 'fraction-circles', x: 1500, y: 900, s: 1, st: { circles: [{ id: 'c1', ps: [] }, { id: 'c2', ps: [] }], sel: null, mode: 'frac', rings: false } }] } })).board;
+  const s = (await M.createSession(boss, { classId: c.id, tool: 'fraction-circles', title: 'Wholes' })).session;
+  assert.ok((await M.join(kid, { code: s.code })).ok);
+  assert.ok((await M.push(boss, s.id, b.id)).ok);
   const { ctx, page, errors } = await open(kid, `#live/${s.id}`, { viewport: { width: 1440, height: 900 } });
   await page.waitForSelector('.rm-area.mine'); await page.waitForTimeout(400);
   await page.click('[data-rtool="loadpush"]');
@@ -207,11 +207,11 @@ test('the live room: a student fills a circle in their square, drags a piece bet
   let saved = null;
   for (let i = 0; i < 30 && !saved; i++) {
     await page.waitForTimeout(200);
-    const o = (JSON.parse(M.studentView(kid, s.id).mine || '{}').objects || []).find(x => x.k === 'fraction-circles');
+    const o = (JSON.parse((await M.studentView(kid, s.id)).mine || '{}').objects || []).find(x => x.k === 'fraction-circles');
     if (o && JSON.stringify(o.st.circles.map(c => c.ps.map(p => p.d))) === '[[3,3],[3]]') saved = o;
   }
   assert.ok(saved, 'the square saved its circles');
   assert.deepEqual(errors, []);
   await ctx.close();
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });

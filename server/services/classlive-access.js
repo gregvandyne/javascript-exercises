@@ -7,7 +7,7 @@
 //   family  a grown-up's family: only the family's linked children (and the host) join.
 //   open    anyone with the code. Guests play without an account; everyone, signed in or not, shows as a nickname.
 import { isGrownup, OFFICIAL, getUser } from '../auth.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import * as S from './schools.js';
 import * as games from './games.js';
 import { familyOfOwner, familiesOn } from './family.js';
@@ -30,34 +30,34 @@ export const TURN_MODES = new Set(['doodle']);
  *  (a parent may still host them for their family or an open room). */
 export const NOT_FOR_CLASS = new Set(['hero-of-sunvale']);
 /** Does this host get the class picker (teaches a class, or is school staff or the platform admin)? */
-export const teacherHost = u => !!u && (S.isStaff(u) || S.isPlatformAdmin(u) || S.classesOf(u.id, 'teacher').length > 0);
+export const teacherHost = async u => !!u && ((await S.isStaff(u)) || S.isPlatformAdmin(u) || (await S.classesOf(u.id, 'teacher')).length > 0);
 /** The most players a grown-up's open room may have, whatever LIVE_MAX_PLAYERS says (self-declared adults). */
 export const GROWNUP_OPEN_MAX = 30;
 
 /** Teachers and school admins, grown-ups and the platform admin. Kids and guests never host. */
-export const canHost = u => !!u && !u.is_guest && !u.banned && (S.isStaff(u) || isGrownup(u) || S.isPlatformAdmin(u));
+export const canHost = async u => !!u && !u.is_guest && !u.banned && ((await S.isStaff(u)) || isGrownup(u) || S.isPlatformAdmin(u));
 
 /** A launch game: made by the official account from seed-games/. */
-export function isOfficial(game) {
+export async function isOfficial(game) {
   if (!game || game.source !== 'seed') return false;
-  const o = q.get('SELECT username FROM users WHERE id=?', game.owner_id);
+  const o = await qa.get('SELECT username FROM users WHERE id=?', game.owner_id);
   return !!o && o.username === OFFICIAL;
 }
 
 /** The family a grown-up host owns (only while families are on), or null. */
-const hostFamily = host => (isGrownup(host) && familiesOn() ? familyOfOwner(host.id) : null);
+const hostFamily = async host => (isGrownup(host) && familiesOn() ? await familyOfOwner(host.id) : null);
 
 /**
  * Can host open a room for this audience? opts: { classId }. -> null when fine, or a refusal code:
  * 'audience' (unknown), 'notTeacher' (class: not a teacher of it), 'noFamily' (family: no family).
  */
-export function audienceRefusal(host, audience, { classId = null } = {}) {
+export async function audienceRefusal(host, audience, { classId = null } = {}) {
   if (!AUDIENCES.includes(audience)) return 'audience';
   if (audience === 'class') {
-    const c = classId && S.getClass(classId);
-    if (!c || c.archived_at || !S.teaches(host, c.id)) return 'notTeacher';
+    const c = classId && (await S.getClass(classId));
+    if (!c || c.archived_at || !(await S.teaches(host, c.id))) return 'notTeacher';
   }
-  if (audience === 'family' && !hostFamily(host)) return 'noFamily';
+  if (audience === 'family' && !(await hostFamily(host))) return 'noFamily';
   return null;
 }
 
@@ -67,26 +67,26 @@ export function audienceRefusal(host, audience, { classId = null } = {}) {
  * can see it: open rooms run public games only (reviewed); class rooms games that reach the class (class or school
  * sharing, or public); family rooms the host's family games (or public). The host must be able to see it too.
  */
-export function hostable(host, game, audience, { classId = null } = {}) {
+export async function hostable(host, game, audience, { classId = null } = {}) {
   if (!game || game.status === 'deleted') return { ok: false, code: 'notFound' };
   if (audience === 'class' && NOT_FOR_CLASS.has(game.slug)) return { ok: false, code: 'notForClass' };
-  if (isOfficial(game)) return game.published_version_id ? { ok: true, versionId: game.published_version_id, official: true } : { ok: false, code: 'notFound' };
+  if (await isOfficial(game)) return game.published_version_id ? { ok: true, versionId: game.published_version_id, official: true } : { ok: false, code: 'notFound' };
   if (!game.published_version_id || game.status !== 'published' || game.hidden_reason) return { ok: false, code: 'notPublished' };
-  if (!games.canView(host, game)) return { ok: false, code: 'notFound' };
+  if (!(await games.canView(host, game))) return { ok: false, code: 'notFound' };
   const vis = game.visibility;
   if (vis === 'public' && games.openToAll(game)) return { ok: true, versionId: game.published_version_id };
   // PUBLIC_GAMES off: a player's game left at 'public' is for its maker's connections and classes (services/games.js):
   // a class room of a class its maker is in, or a family room of the maker's own family.
-  if (vis === 'public' && audience === 'class') return classId && games.publicReachesClass(game, classId) ? { ok: true, versionId: game.published_version_id } : { ok: false, code: 'notShared' };
+  if (vis === 'public' && audience === 'class') return classId && (await games.publicReachesClass(game, classId)) ? { ok: true, versionId: game.published_version_id } : { ok: false, code: 'notShared' };
   if (vis === 'public' && audience === 'family') return game.owner_id === host.id ? { ok: true, versionId: game.published_version_id } : { ok: false, code: 'notShared' };
   if (audience === 'open') return { ok: false, code: 'notPublic' };
   if (audience === 'class') {
-    if (vis === 'class' && classId && games.gameLiveInClass(game.id, classId)) return { ok: true, versionId: game.published_version_id };
+    if (vis === 'class' && classId && (await games.gameLiveInClass(game.id, classId))) return { ok: true, versionId: game.published_version_id };
     // PUBLIC_GAMES off: a 'school' game left from before reaches the classes its maker is in (services/games.js).
-    if (vis === 'school' && games.legacySchool(game)) return classId && games.publicReachesClass(game, classId) ? { ok: true, versionId: game.published_version_id } : { ok: false, code: 'notShared' };
+    if (vis === 'school' && games.legacySchool(game)) return classId && (await games.publicReachesClass(game, classId)) ? { ok: true, versionId: game.published_version_id } : { ok: false, code: 'notShared' };
     if (vis === 'school') {
-      const c = classId && S.getClass(classId);
-      if (c && S.membership(c.school_id, game.owner_id)) return { ok: true, versionId: game.published_version_id };
+      const c = classId && (await S.getClass(classId));
+      if (c && (await S.membership(c.school_id, game.owner_id))) return { ok: true, versionId: game.published_version_id };
     }
     return { ok: false, code: 'notShared' };
   }
@@ -95,7 +95,7 @@ export function hostable(host, game, audience, { classId = null } = {}) {
 }
 
 /** 'accounts' only in a class room hosted by a teacher of that class; everywhere else 'nicknames' (everyone). */
-export const nameMode = (host, audience, classId) => (audience === 'class' && classId && S.teaches(host, classId) ? 'accounts' : 'nicknames');
+export const nameMode = async (host, audience, classId) => (audience === 'class' && classId && (await S.teaches(host, classId)) ? 'accounts' : 'nicknames');
 
 /**
  * How many players each live game is made for (docs/live-capacity.md, measured with scripts/live-load.js at 10, 20
@@ -131,10 +131,10 @@ export function capacityFor({ mode = null, slug = null, declared = null } = {}) 
 
 /** The most players this room may have: what the host asked (if any), never above the game's capacity, the site's
  *  LIVE_MAX_PLAYERS, or (a grown-up's open room) GROWNUP_OPEN_MAX. cap: capacityFor(...) of the game. */
-export function maxPlayersFor(host, audience, asked, cap = null) {
+export async function maxPlayersFor(host, audience, asked, cap = null) {
   const ceiling = Math.min(config.liveMaxPlayers, cap && cap.max ? cap.max : config.liveMaxPlayers);
   let max = Math.min(ceiling, Number.isInteger(asked) && asked >= 2 ? asked : ceiling);
-  if (audience === 'open' && isGrownup(host) && !S.isStaff(host)) max = Math.min(max, GROWNUP_OPEN_MAX);
+  if (audience === 'open' && isGrownup(host) && !(await S.isStaff(host))) max = Math.min(max, GROWNUP_OPEN_MAX);
   return max;
 }
 
@@ -142,12 +142,12 @@ export function maxPlayersFor(host, audience, asked, cap = null) {
  * May this person take a seat? user: the signed-in account, or null (a guest; a guest-cookie account counts as null).
  * -> { ok: true, kind: 'student'|'member'|'account'|'guest' } | { ok: false, code: 'signIn'|'notMember' }
  */
-export function joinCheck(session, user) {
+export async function joinCheck(session, user) {
   const u = user && !user.is_guest && !user.banned ? user : null;
   if (session.audience === 'class') {
-    const m = u && S.classMember(session.classId, u.id);
-    const c = S.getClass(session.classId);
-    if (m && m.role === 'student' && c && S.canViewClass(u, c)) return { ok: true, kind: 'student' };
+    const m = u && (await S.classMember(session.classId, u.id));
+    const c = await S.getClass(session.classId);
+    if (m && m.role === 'student' && c && (await S.canViewClass(u, c))) return { ok: true, kind: 'student' };
     // Shared from the Hub (docs/decisions.md "Live games start in the Hub"): anyone with the code joins too, as in an
     // open room (a guest, or an account that is not the class's student). Their scores are never saved to the class.
     if (session.shared) return { ok: true, kind: u ? 'account' : 'guest' };
@@ -157,8 +157,8 @@ export function joinCheck(session, user) {
     if (!u) return { ok: false, code: 'signIn' };
     // The family is the creator's (session.owner), whoever runs the game now (part 4: a co-host may be the host).
     const owner = ownerOf(session);
-    const fam = familyOfOwner(owner);
-    const linked = fam && q.get("SELECT 1 FROM family_children WHERE family_id=? AND child_id=? AND status='linked' AND unlinked_at IS NULL", fam.id, u.id);
+    const fam = await familyOfOwner(owner);
+    const linked = fam && (await qa.get("SELECT 1 FROM family_children WHERE family_id=? AND child_id=? AND status='linked' AND unlinked_at IS NULL", fam.id, u.id));
     if (!linked && u.id !== owner) return { ok: false, code: 'notMember' };
     return { ok: true, kind: 'member' };
   }
@@ -167,13 +167,13 @@ export function joinCheck(session, user) {
 
 /** The game must still be visible to this player (a game hidden or unshared mid-session stops reaching them).
  *  Official games and built-in modes: always. */
-export function seatCanView(session, user) {
+export async function seatCanView(session, user) {
   if (!session.gameId) return true;
-  const g = games.getGame(session.gameId);
+  const g = await games.getGame(session.gameId);
   if (!g) return false;
   if (session.official) return g.status !== 'deleted';
   const u = user && !user.is_guest ? user : null;
-  return games.canView(u, g) && !g.hidden_reason;
+  return (await games.canView(u, g)) && !g.hidden_reason;
 }
 
 // ---------------------------------------------------------------- part 4: co-hosts (docs/decisions.md "Oomba Live, part 4")
@@ -193,21 +193,21 @@ export const hooks = { familyGrownups: fam => (fam ? [fam.owner_id] : []) };
  *   family: the owner ('full'), or another grown-up of the owner's family ('limited'; nobody today, see hooks).
  *   open:   the owner only. Guests, banned accounts and kids never control a session.
  */
-export function controlTier(s, u) {
+export async function controlTier(s, u) {
   if (!s || !u || u.is_guest || u.banned) return null;
   const owner = ownerOf(s);
   if (s.audience === 'class') {
-    const c = S.getClass(s.classId);
+    const c = await S.getClass(s.classId);
     if (!c || c.archived_at) return null;
-    const cm = S.classMember(c.id, u.id);
+    const cm = await S.classMember(c.id, u.id);
     if (cm && cm.role === 'student') return null;
-    const m = S.membership(c.school_id, u.id);
+    const m = await S.membership(c.school_id, u.id);
     if (!m || (m.role !== 'teacher' && m.role !== 'admin')) return null;
-    return S.teaches(u, c.id) || m.role === 'admin' ? 'full' : 'limited';
+    return (await S.teaches(u, c.id)) || m.role === 'admin' ? 'full' : 'limited';
   }
   if (s.audience === 'family') {
     if (u.id === owner) return 'full';
-    const fam = familyOfOwner(owner);
+    const fam = await familyOfOwner(owner);
     if (!isGrownup(u) || !fam || !hooks.familyGrownups(fam).includes(u.id)) return null;
     return 'limited';
   }
@@ -216,22 +216,22 @@ export function controlTier(s, u) {
 
 /** Why u can't be invited as a co-host now: null, or 'cohostRoom' (open rooms have none), 'self', 'already',
  *  'notEligible' or 'full' (COHOST_MAX, pending invites included). */
-export function cohostRefusal(s, u) {
+export async function cohostRefusal(s, u) {
   if (!s || s.audience === 'open') return 'cohostRoom';
   if (!u) return 'notEligible';
   if (u.id === s.host.userId) return 'self';
   if ((s.cohosts && s.cohosts.has(u.id)) || (s.invites && s.invites.has(u.id))) return 'already';
-  if (!controlTier(s, u)) return 'notEligible';
+  if (!(await controlTier(s, u))) return 'notEligible';
   if (((s.cohosts && s.cohosts.size) || 0) + ((s.invites && s.invites.size) || 0) >= COHOST_MAX) return 'full';
   return null;
 }
 
 /** An adult's name as other adults of this room know it: the school roster name in class rooms, else the display name. */
-export function adultName(s, u) {
+export async function adultName(s, u) {
   if (!u) return '';
   if (s && s.audience === 'class') {
-    const c = S.getClass(s.classId);
-    const m = c && S.membership(c.school_id, u.id);
+    const c = await S.getClass(s.classId);
+    const m = c && (await S.membership(c.school_id, u.id));
     if (m && m.roster_name) return String(m.roster_name).slice(0, 60);
   }
   return String(u.display_name || u.username || '').slice(0, 60);
@@ -240,23 +240,23 @@ export function adultName(s, u) {
 /** The people the host may invite: [{ id, name, tier }]. Class rooms: the school's staff list a class teacher already
  *  sees under "Add a teacher" (no search, no free text); family rooms: the family's other grown-ups. Minus the host,
  *  current co-hosts, pending invites, and anyone not eligible. */
-export function cohostCandidates(s) {
+export async function cohostCandidates(s) {
   if (!s || s.audience === 'open') return [];
   let ids = [];
   if (s.audience === 'class') {
-    const c = S.getClass(s.classId);
+    const c = await S.getClass(s.classId);
     if (!c) return [];
-    ids = S.members(c.school_id, 'staff').filter(m => !m.banned).map(m => m.id);
+    ids = (await S.members(c.school_id, 'staff')).filter(m => !m.banned).map(m => m.id);
   } else if (s.audience === 'family') {
-    const fam = familyOfOwner(ownerOf(s));
+    const fam = await familyOfOwner(ownerOf(s));
     ids = fam ? hooks.familyGrownups(fam) : [];
   }
   const out = [];
   for (const id of ids) {
     if (id === s.host.userId || (s.cohosts && s.cohosts.has(id)) || (s.invites && s.invites.has(id))) continue;
-    const u = getUser(id);
-    const tier = controlTier(s, u);
-    if (tier) out.push({ id, name: adultName(s, u), tier });
+    const u = await getUser(id);
+    const tier = await controlTier(s, u);
+    if (tier) out.push({ id, name: await adultName(s, u), tier });
   }
   return out;
 }

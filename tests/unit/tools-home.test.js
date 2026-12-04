@@ -17,22 +17,22 @@ const { libraryHref } = await import('../../server/services/teacher-tools.js');
 const RL = await import('../../server/services/ratelimit.js');
 const { deicon } = await import('../support/deicon.js');
 const { tFor, CODES } = await import('../../server/i18n/index.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 /** A game of this person's with a saved version (Build lists a game once something was built in it). */
-function made(owner, title, at = null) {
-  const g = games.createGame(owner.id, { title });
-  games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  if (at) q.run('UPDATE games SET updated_at=? WHERE id=?', at, g.id);
-  return games.getGame(g.id);
+async function made(owner, title, at = null) {
+  const g = await games.createGame(owner.id, { title });
+  await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
+  if (at) await qa.run('UPDATE games SET updated_at=? WHERE id=?', at, g.id);
+  return await games.getGame(g.id);
 }
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => RL._reset());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function get(u, path, headers = {}) {
-  const r = await fetch(base + path, { headers: { ...(u ? { cookie: cookieFor(u.id) } : {}), ...headers }, redirect: 'manual' });
+  const r = await fetch(base + path, { headers: { ...(u ? { cookie: await cookieFor(u.id) } : {}), ...headers }, redirect: 'manual' });
   const raw = await r.text();
   return { status: r.status, text: deicon(raw), location: r.headers.get('location'), type: r.headers.get('content-type') || '' };
 }
@@ -41,25 +41,25 @@ const tabbar = s => (/<nav class="tabbar"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
 const navHrefs = s => [...s.matchAll(/class="navlink" href="([^"]+)"/g)].map(m => m[1]);
 const tabHrefs = s => [...s.matchAll(/class="tab" href="([^"]+)"/g)].map(m => m[1]);
 
-const boss = auth.createUser({ username: 'ToolsBoss', password: 'boss-password-1', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Tools Oak' }).school;
-const head = S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Head', role: 'admin' }).user;
-const teacher = auth.getUser(S.createSchoolAccount(head, oak.id, { rosterName: 'Mr Tools', role: 'teacher' }).user.id);
-const pupil = S.createSchoolAccount(head, oak.id, { rosterName: 'Tools Pupil' }).user;
-const kid = auth.createUser({ username: 'ToolsKid', password: 'rainbow-77' });
-const mum = auth.createUser({ username: 'ToolsMum', password: 'a-long-password-1', accountType: 'grownup' }); F.ensureFamily(mum);
+const boss = await auth.createUser({ username: 'ToolsBoss', password: 'boss-password-1', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Tools Oak' })).school;
+const head = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Head', role: 'admin' })).user;
+const teacher = await auth.getUser((await S.createSchoolAccount(head, oak.id, { rosterName: 'Mr Tools', role: 'teacher' })).user.id);
+const pupil = (await S.createSchoolAccount(head, oak.id, { rosterName: 'Tools Pupil' })).user;
+const kid = await auth.createUser({ username: 'ToolsKid', password: 'rainbow-77' });
+const mum = await auth.createUser({ username: 'ToolsMum', password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(mum);
 
 // The activities Make links to, as the site has them (official games, published).
 for (const [slug, title] of [['crossword', 'Crossword'], ['mistake-hunt', 'Mistake Hunt'], ['typing-zoo', 'Typing Zoo'], ['flashcards', 'Flashcards'], ['fraction-lab', 'Fraction Lab']]) {
-  if (games.getGameBySlug(slug)) continue;
-  const g = games.createGame(boss.id, { title, source: 'seed', slug });
-  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  if (await games.getGameBySlug(slug)) continue;
+  const g = await games.createGame(boss.id, { title, source: 'seed', slug });
+  const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
 }
 
 test('the teacher\'s bars: Classroom · Teaching tools, no Build and no Live (live games start in the Hub); the phone keeps "Tools"; Teaching tools opens /tools', async () => {
   for (const who of [teacher, head]) {
-    const s = shellFor(auth.getUser(who.id));
+    const s = await shellFor(await auth.getUser(who.id));
     assert.deepEqual(s.top.map(([k]) => k), ['classroom', 'tools']);
     assert.deepEqual(s.tabs.map(([k]) => k), ['classroom', 'tools', 'me']);
     assert.equal(s.top.find(([k]) => k === 'tools')[1], '/tools');
@@ -77,15 +77,15 @@ test('the teacher\'s bars: Classroom · Teaching tools, no Build and no Live (li
 
 test('grown-ups and the signed-out keep their own Build tab and /build; kids and students have Study tools', async () => {
   for (const who of [mum]) {
-    const s = shellFor(auth.getUser(who.id));
+    const s = await shellFor(await auth.getUser(who.id));
     assert.ok(s.top.some(([k, h]) => k === 'build' && h === '/build'), who.username);
     assert.ok(!s.top.some(([k]) => k === 'tools'));
   }
-  assert.ok(shellFor(null).top.some(([k]) => k === 'build'));
+  assert.ok((await shellFor(null)).top.some(([k]) => k === 'build'));
   // Kids and students: Study tools, its My activities in place of Build (docs/decisions.md "Students: Home, Study
   // tools, Me (30 Nov)").
   for (const who of [kid, pupil]) {
-    const s = shellFor(auth.getUser(who.id));
+    const s = await shellFor(await auth.getUser(who.id));
     assert.ok(s.top.some(([k, h]) => k === 'study' && h === '/study') && !s.top.some(([k]) => k === 'build' || k === 'tools'), who.username);
   }
   assert.equal((await get(kid, '/build')).location, '/study/mine');
@@ -123,13 +123,13 @@ test('Make: the title, lead, three tabs (Make current), the Builder card, one ca
   // Each card's way in opens for a teacher.
   // (Make slides opens a blank deck's editor: routes/teacher-decks.js)
   for (const [, , href] of cards) { const g = await get(teacher, href); if (href === '/decks/new') { assert.equal(g.status, 303); assert.match(g.location, /^\/decks\/\w+\/edit$/); } else assert.equal(g.status, 200, href); }
-  q.run('DELETE FROM teacher_decks WHERE owner_id=?', teacher.id);   // (the blank deck Make slides made: My library's preview stays empty below)
+  await qa.run('DELETE FROM teacher_decks WHERE owner_id=?', teacher.id);   // (the blank deck Make slides made: My library's preview stays empty below)
 });
 
 test('Make: My library\'s preview (search, type chips, the newest few with Open and Assign, See all)', async () => {
   const empty = await get(teacher, '/tools');
   assert.match(empty.text, /<section class="panel tls-lib"[\s\S]*Nothing here yet\./);
-  for (let i = 1; i <= 7; i++) made(teacher, `Tools game ${i}`, Date.now() - (10 - i) * 60e3);
+  for (let i = 1; i <= 7; i++) await made(teacher, `Tools game ${i}`, Date.now() - (10 - i) * 60e3);
   const r = await get(teacher, '/tools');
   const lib = (/<section class="panel tls-lib"[\s\S]*?<\/section>/.exec(r.text) || [''])[0];
   assert.match(lib, /<form class="tls-lib-q" method="get" action="\/tools" role="search"><input type="hidden" name="view" value="library">/);
@@ -184,17 +184,17 @@ test('redirects: /build and its views, /teach/lessons, a folder, with the query 
   assert.equal((await get(teacher, '/tools?view=all')).location, '/tools?view=library&type=games', 'All my games is My library\'s Games');
   // /build/new and /build/save keep working.
   assert.equal((await get(teacher, '/build/new')).status, 200);
-  const g = made(teacher, 'Saved game');
+  const g = await made(teacher, 'Saved game');
   assert.equal((await get(teacher, `/build/save?id=${g.id}`)).status, 200);
-  assert.equal(libraryHref(teacher, 'type=boards'), '/tools?view=library&type=boards');
-  assert.equal(libraryHref(kid, 'type=boards'), '/build?view=library&type=boards');
-  assert.equal(libraryHref(kid), '/build');
+  assert.equal(await libraryHref(teacher, 'type=boards'), '/tools?view=library&type=boards');
+  assert.equal(await libraryHref(kid, 'type=boards'), '/build?view=library&type=boards');
+  assert.equal(await libraryHref(kid), '/build');
 });
 
 test('Studio says "← My library" for teachers (My activities, Study tools, for kids); /teach says My library; /me points at Teaching tools', async () => {
-  const g = made(teacher, 'Back link');
+  const g = await made(teacher, 'Back link');
   assert.match((await get(teacher, `/studio/${g.id}`)).text, /<a class="backlink" href="\/tools\?view=library"><span class="flip" aria-hidden="true">←<\/span> My library<\/a>/);
-  const k = made(kid, 'Kid back');
+  const k = await made(kid, 'Kid back');
   assert.match((await get(kid, `/studio/${k.id}`)).text, /<a class="backlink" href="\/study\/mine"><span class="flip" aria-hidden="true">←<\/span> My activities<\/a>/);
   const teach = await get(teacher, '/teach');
   assert.match(teach.text, /<a class="btn btn-primary" href="\/tools\?view=library" id="teach-folder">[\s\S]*?My library<\/a>/);
@@ -226,14 +226,16 @@ test('every language has Teaching tools\' words, with no dashes', () => {
 test('the Oomba chat sends teachers to Teaching tools: its tabs as Go there targets, the page and its tab, the how-to steps', async () => {
   const CO = await import('../../server/services/companion.js');
   const H = await import('../../server/services/companion-help.js');
-  assert.deepEqual(CO.navTargets(teacher, 'teaching-tools').map(x => x.id), ['make', 'library', 'oomba']);
-  assert.deepEqual(CO.navTargets(kid, 'teaching-tools'), [], 'staff only');
-  assert.deepEqual(['make', 'library', 'oomba'].map(id => CO.navTarget(teacher, 'teaching-tools', id).href), ['/tools', '/tools?view=library', '/tools?view=oomba']);
-  assert.deepEqual(CO.navTarget(teacher, 'teaching-tools', 'library').page, { type: 'build', view: 'library' });
-  assert.deepEqual(CO.pageOf(teacher, { type: 'build', view: 'library' }), { type: 'build', view: 'library' });
-  assert.ok(CO.samePage({ type: 'build', view: 'library' }, CO.pageOf(teacher, { type: 'build', view: 'library' })));
+  assert.deepEqual((await CO.navTargets(teacher, 'teaching-tools')).map(x => x.id), ['make', 'library', 'oomba']);
+  assert.deepEqual(await CO.navTargets(kid, 'teaching-tools'), [], 'staff only');
+  assert.deepEqual(await Promise.all(
+    ['make', 'library', 'oomba'].map(async id => (await CO.navTarget(teacher, 'teaching-tools', id)).href)
+  ), ['/tools', '/tools?view=library', '/tools?view=oomba']);
+  assert.deepEqual((await CO.navTarget(teacher, 'teaching-tools', 'library')).page, { type: 'build', view: 'library' });
+  assert.deepEqual(await CO.pageOf(teacher, { type: 'build', view: 'library' }), { type: 'build', view: 'library' });
+  assert.ok(CO.samePage({ type: 'build', view: 'library' }, await CO.pageOf(teacher, { type: 'build', view: 'library' })));
   assert.ok(!CO.samePage({ type: 'build', view: 'library' }, { type: 'build', view: 'make' }), 'each tab is its own page');
-  assert.equal(CO.pageOf(kid, { type: 'build', view: 'library' }).view, undefined);
+  assert.equal((await CO.pageOf(kid, { type: 'build', view: 'library' })).view, undefined);
   for (const k of ['tools', 'myLibrary', 'findOomba']) assert.equal((await get(teacher, H.PAGES[k])).status, 200, k);
   for (const task of ['make-something', 'find-my-things', 'find-oomba-lessons']) assert.ok(H.TASKS.includes(task), task);
   const tool = CO.TOOLS.find(x => x.name === 'proposeNavigation');

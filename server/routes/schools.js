@@ -50,23 +50,25 @@ import { deskLink, aidePanel } from './homeroom.js';
 import { markView, cardViews } from './homeroom-views.js';
 import { canUseClass as hubOpenFor } from '../services/homeroom.js';
 
+import { filterAsync, someAsync } from '../db/each.js';
+
 export const router = Router();
 const CSS = raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}"><link rel="stylesheet" href="/css/schools.css?v=${VERSION}">`);
 const nameOf = r => r.roster_name || r.display_name;
 const err = (req, res, code, status = 400) => res.status(status).json({ error: req.t(`school.errors.${code}`) });
 const fieldErr = (res, field, error) => res.status(400).json({ error, field });
 const send = (req, res, r, extra = {}) => (r.ok ? res.json({ ok: true, ...extra }) : err(req, res, r.code, r.code === 'notFound' ? 404 : 400));
-const no = (req, res) => (req.path.startsWith('/api/') ? res.status(404).json({ error: req.t('school.errors.notFound') }) : notFound(req, res, req.t('school.errors.notFound')));
+const no = async (req, res) => (req.path.startsWith('/api/') ? res.status(404).json({ error: req.t('school.errors.notFound') }) : await notFound(req, res, req.t('school.errors.notFound')));
 const b = req => req.body || {};
 /** A form value that may be one string or (repeated field) an array. */
 const asList = v => (Array.isArray(v) ? v : v ? [v] : []).map(String).filter(Boolean);
 /** Staff (teacher or school admin) of this school by membership, not by the platform admin's all-access. */
-const staffHere = (u, schoolId) => { const m = u && S.membership(schoolId, u.id); return !!m && m.role !== 'student'; };
+const staffHere = async (u, schoolId) => { const m = u && (await S.membership(schoolId, u.id)); return !!m && m.role !== 'student'; };
 const selected = on => (on ? raw('selected') : '');
 const optional = (t, label) => html`${label} <span class="muted">${t('school.optional')}</span>`;
 /** "Signed in as … Not you? Sign out" on students' pages (classroom devices are shared): school-account students, and
  *  own accounts on the pages of a class they are a student in (classStudent). */
-export const studentNotYou = (req, classStudent = false) => (classStudent || accountKind(req.user) === 'student' ? notYou(req) : '');
+export const studentNotYou = async (req, classStudent = false) => (classStudent || (await accountKind(req.user)) === 'student' ? notYou(req) : '');
 
 // Time zones grouped by region, each with its current offset ("Europe/London · GMT+1"). Offsets move with daylight
 // saving, so the list is rebuilt about once an hour.
@@ -88,18 +90,18 @@ function zoneGroups() {
 const timeThere = (tz, intl) => { try { return new Intl.DateTimeFormat(intl, { timeZone: tz, hour: '2-digit', minute: '2-digit', weekday: 'short' }).format(new Date()); } catch { return ''; } };
 
 /** The teacher's one class (a teacher of exactly one class that isn't archived), or null: /teach opens it directly. */
-export function onlyClass(u) {
-  const mine = u ? S.classesOf(u.id, 'teacher') : [];
+export async function onlyClass(u) {
+  const mine = u ? await S.classesOf(u.id, 'teacher') : [];
   return mine.length === 1 ? mine[0] : null;
 }
 /** The list of the teacher's classes: /teach, or /teach?all=1 for a teacher of one class (whose /teach opens it). */
-export const classesHref = u => (onlyClass(u) ? '/teach?all=1' : '/teach');
+export const classesHref = async u => ((await onlyClass(u)) ? '/teach?all=1' : '/teach');
 /** Where a class page's back link goes: My classes for its teachers (with one class: the list, "All classes"), the
  *  school page for school admins who don't teach it. */
-export function classBack(req, c) {
+export async function classBack(req, c) {
   const t = req.t;
-  if (!S.teaches(req.user, c.id) && S.canManageSchool(req.user, c.school_id)) { const s = S.getSchool(c.school_id); return { back: `/school/${s.slug}`, backLabel: s.name }; }
-  return onlyClass(req.user) ? { back: '/teach?all=1', backLabel: t('teach.home.allClasses') } : { back: '/teach', backLabel: t('school.teach.title') };
+  if (!(await S.teaches(req.user, c.id)) && (await S.canManageSchool(req.user, c.school_id))) { const s = await S.getSchool(c.school_id); return { back: `/school/${s.slug}`, backLabel: s.name }; }
+  return (await onlyClass(req.user)) ? { back: '/teach?all=1', backLabel: t('teach.home.allClasses') } : { back: '/teach', backLabel: t('school.teach.title') };
 }
 
 // One-time login cards (new and reset passwords are shown once, then forgotten). In memory, 30 minutes, creator only.
@@ -122,15 +124,15 @@ const sameNames = S.sameNames;
 const sameNamesError = (req, s, matches) => req.t('school.errors.sameName', { count: matches.length, names: matches.map(p => `${nameOf(p)} (@${p.username})`).join(', '), school: s.name });
 
 // ================================================================ platform admin: Schools
-router.get('/admin/schools', requireAdmin, (req, res) => {
+router.get('/admin/schools', requireAdmin, async (req, res) => {
   // An older "Create school" link from a request: the one setup page now does the school, its admin and the welcome.
   if (req.query.request) return res.redirect(302, `/admin/schools/setup?request=${encodeURIComponent(String(req.query.request))}`);
-  const list = S.listSchools(); const admins = S.schoolAdminNames();
+  const list = await S.listSchools(); const admins = await S.schoolAdminNames();
   // ?request=<id>: "Create school" from a "Set up my school" request (/admin?tab=schoolreq). The name is filled in, and
   // adding the school marks the request done.
-  const reqRow = SR.getRequest(req.query.request);
+  const reqRow = await SR.getRequest(req.query.request);
   const fromRequest = reqRow && reqRow.status === 'open' ? reqRow : null;
-  const waiting = SR.openCount();
+  const waiting = await SR.openCount();
   const body = html`
   <div class="pagehead"><h1>${ico('🏫', { size: 36 })} Schools</h1>${waiting ? html`<a class="btn" href="/admin?tab=schoolreq">School requests&nbsp;<span class="badge">${waiting}</span></a>` : ''}</div>
   <section class="panel"><h2>Add a school</h2>
@@ -150,13 +152,13 @@ router.get('/admin/schools', requireAdmin, (req, res) => {
       <td data-label="Classes">${s.classes}</td><td data-label="Members">${s.staff + s.students} <span class="small muted">(${s.staff} staff, ${s.students} students)</span></td><td data-label="Added">${new Date(s.created_at).toISOString().slice(0, 10)}</td>
       <td><a class="btn btn-sm btn-danger" href="/admin/schools/${s.id}/delete">${ico('🗑️', { size: 18 })} Delete school</a></td></tr>`)}
   </tbody></table></div>` : emptyState({ emoji: '🏫', title: 'No schools yet', text: 'Add the first school above, then appoint its school admin on its People tab.' })}`;
-  page(req, res, { title: 'Schools', active: S.isSchoolStaff(req.user) ? 'me' : 'schools', body, bodyClass: ADMIN_BODY, head: html`${CSS}${ADMIN_CSS}`, back: '/admin', backLabel: 'Admin' });
+  await page(req, res, { title: 'Schools', active: (await S.isSchoolStaff(req.user)) ? 'me' : 'schools', body, bodyClass: ADMIN_BODY, head: html`${CSS}${ADMIN_CSS}`, back: '/admin', backLabel: 'Admin' });
 });
-router.post('/api/admin/schools', requireAdmin, (req, res) => {
-  const r = S.createSchool(req.user, { name: b(req).name });
+router.post('/api/admin/schools', requireAdmin, async (req, res) => {
+  const r = await S.createSchool(req.user, { name: b(req).name });
   if (!r.ok) return err(req, res, r.code);
   // Made from a "Set up my school" request: that request is done, and remembers the school.
-  if (b(req).request) SR.close(req.user, String(b(req).request), 'done', { schoolId: r.school.id });
+  if (b(req).request) await SR.close(req.user, String(b(req).request), 'done', { schoolId: r.school.id });
   // The first job for a new school is appointing its school admin (the request's sender's name filled in).
   res.json({ ok: true, redirect: `/school/${r.school.slug}?tab=people&new=1${b(req).request ? `&from=${encodeURIComponent(String(b(req).request))}` : ''}` });
 });
@@ -166,9 +168,9 @@ const schoolDomainList = s => { const d = S.settingsOf(s).googleDomains; return 
 
 // ---- Delete a school (services/school-delete.js): a confirm page that lists what goes, then the typed name.
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-router.get('/admin/schools/:id/delete', requireAdmin, (req, res) => {
-  const p = SD.schoolDeletePlan(req.params.id);
-  if (!p) return notFound(req, res, 'That school is gone.');
+router.get('/admin/schools/:id/delete', requireAdmin, async (req, res) => {
+  const p = await SD.schoolDeletePlan(req.params.id);
+  if (!p) return await notFound(req, res, 'That school is gone.');
   const { school: s, counts: c } = p;
   const goes = [
     [c.staff + c.students, html`${plural(c.staff + c.students, 'membership')} (${c.staff} staff, ${c.students} students): only the membership goes, never their own accounts`],
@@ -204,13 +206,13 @@ router.get('/admin/schools/:id/delete', requireAdmin, (req, res) => {
       <div class="row"><button class="btn btn-danger" type="submit">${ico('🗑️', { size: 18 })} Delete this school</button> <a class="btn" href="/admin/schools">Cancel</a></div>
     </form>`}
   </section>`;
-  page(req, res, { title: 'Delete school', active: 'schools', body, bodyClass: ADMIN_BODY, head: html`${CSS}${ADMIN_CSS}`, back: '/admin/schools', backLabel: 'Schools' });
+  await page(req, res, { title: 'Delete school', active: 'schools', body, bodyClass: ADMIN_BODY, head: html`${CSS}${ADMIN_CSS}`, back: '/admin/schools', backLabel: 'Schools' });
 });
-router.post('/api/admin/schools/:id/delete', requireAdmin, rateLimit('admin-delete', 30, 600e3), (req, res) => {
-  const s = S.getSchool(req.params.id);
+router.post('/api/admin/schools/:id/delete', requireAdmin, rateLimit('admin-delete', 30, 600e3), async (req, res) => {
+  const s = await S.getSchool(req.params.id);
   if (!s) return res.status(404).json({ error: 'That school is gone.' });
   if (String(b(req).confirm || '').trim() !== s.name.trim()) return fieldErr(res, 'confirm', 'Type the school\'s name exactly as shown.');
-  const r = SD.deleteSchool(req.user, s.id);
+  const r = await SD.deleteSchool(req.user, s.id);
   if (!r.ok && r.code === 'billing') return res.status(409).json({ error: `This school has a paid Stripe subscription that will still charge (${r.subscriptions.join(', ')}). Cancel it first.` });
   if (!r.ok) return res.status(404).json({ error: 'That school is gone.' });
   res.json({ ok: true, redirect: '/admin/schools?deleted=1', toast: 'School deleted.' });
@@ -223,17 +225,17 @@ router.post('/api/admin/schools/:id/delete', requireAdmin, rateLimit('admin-dele
 // gets a link to choose its own password: no password is written in the email, and there is nothing to hand over.
 // Also used later from the Schools list ("Welcome email") to send it again.
 const setupLangs = () => LOCALES.filter(l => CODES.includes(l.code));
-function setupContext(q0) {
-  const r = q0.request ? SR.getRequest(String(q0.request)) : null;
-  const school = q0.school ? S.getSchool(String(q0.school)) : r && r.school_id ? S.getSchool(r.school_id) : null;
+async function setupContext(q0) {
+  const r = q0.request ? await SR.getRequest(String(q0.request)) : null;
+  const school = q0.school ? await S.getSchool(String(q0.school)) : r && r.school_id ? await S.getSchool(r.school_id) : null;
   // The newest request linked to an existing school gives its email and language.
-  const req2 = r || (school ? SR.latestForSchool(school.id) : null);
+  const req2 = r || (school ? await SR.latestForSchool(school.id) : null);
   return { r: req2, school };
 }
-router.get('/admin/schools/setup', requireAdmin, (req, res) => {
-  const { r, school } = setupContext(req.query);
-  if (req.query.request && !r) return notFound(req, res, 'That request is gone (requests are deleted a year after they close).');
-  const admins = school ? S.members(school.id, 'admin') : [];
+router.get('/admin/schools/setup', requireAdmin, async (req, res) => {
+  const { r, school } = await setupContext(req.query);
+  if (req.query.request && !r) return await notFound(req, res, 'That request is gone (requests are deleted a year after they close).');
+  const admins = school ? await S.members(school.id, 'admin') : [];
   const lang = r && CODES.includes(r.locale) ? r.locale : 'en';
   const email = r ? r.email : '';
   const name = r ? r.contact_name || '' : '';
@@ -264,7 +266,7 @@ router.get('/admin/schools/setup', requireAdmin, (req, res) => {
       <button class="btn btn-primary" type="submit">${school ? '✉️ Send the welcome email' : '🏫 Set up and send the welcome'}</button>
     </form>
   </section>`;
-  page(req, res, { title: 'Set up a school', active: 'schools', body, bodyClass: ADMIN_BODY, head: html`${CSS}${ADMIN_CSS}`, back: '/admin?tab=schoolreq', backLabel: 'School requests', scripts: ['/js/admin-school-setup.js'] });
+  await page(req, res, { title: 'Set up a school', active: 'schools', body, bodyClass: ADMIN_BODY, head: html`${CSS}${ADMIN_CSS}`, back: '/admin?tab=schoolreq', backLabel: 'School requests', scripts: ['/js/admin-school-setup.js'] });
 });
 /** The email as it will look (sample names), in a language. */
 router.get('/admin/schools/setup/preview', requireAdmin, (req, res) => {
@@ -275,7 +277,7 @@ router.get('/admin/schools/setup/preview', requireAdmin, (req, res) => {
 });
 router.post('/api/admin/schools/setup', requireAdmin, rateLimit('school-setup', 60, 3600e3), async (req, res) => {
   const x = b(req);
-  const r = x.request ? SR.getRequest(String(x.request)) : null;
+  const r = x.request ? await SR.getRequest(String(x.request)) : null;
   if (x.request && !r) return res.status(404).json({ error: 'That request is gone.' });
   const email = normEmail(x.email);
   if (!email) return fieldErr(res, 'email', 'Type the email address the welcome goes to.');
@@ -285,53 +287,53 @@ router.post('/api/admin/schools/setup', requireAdmin, rateLimit('school-setup', 
   let user = null;
   // Check the admin's account before anything is made, so a typo never leaves a school with nobody in charge.
   if (account === 'existing') {
-    const u = getUserByName(String(x.username || '').trim());
+    const u = await getUserByName(String(x.username || '').trim());
     if (!u || u.is_guest || u.banned) return fieldErr(res, 'username', 'No account has that username.');
     if (u.account_type === 'grownup') return fieldErr(res, 'username', 'That is a family (parent) account: family accounts never join a school. Make a new school account for them instead.');
-    if (accountKind(u) === 'student' || (u.managed_school && x.schoolId && u.managed_school !== String(x.schoolId))) return fieldErr(res, 'username', 'That is another school\'s account.');
+    if ((await accountKind(u)) === 'student' || (u.managed_school && x.schoolId && u.managed_school !== String(x.schoolId))) return fieldErr(res, 'username', 'That is another school\'s account.');
     user = u;
   }
   const wanted = account === 'new' ? String(x.newUsername || '').trim() : '';
   if (wanted) {
     const n = cleanName(wanted, req.t, { realNames: true });
     if (!n.ok) return fieldErr(res, 'newUsername', n.error);
-    if (getUserByName(wanted) || isRetiredName(wanted)) return fieldErr(res, 'newUsername', 'That username is taken. Try another one.');
+    if ((await getUserByName(wanted)) || (await isRetiredName(wanted))) return fieldErr(res, 'newUsername', 'That username is taken. Try another one.');
   }
-  let school = x.schoolId ? S.getSchool(String(x.schoolId)) : null;
+  let school = x.schoolId ? await S.getSchool(String(x.schoolId)) : null;
   if (x.schoolId && !school) return res.status(404).json({ error: 'That school is gone.' });
   if (account === 'current') {
     if (!school) return res.status(400).json({ error: 'Choose a school first.' });
-    const m = S.membership(school.id, String(x.adminId || ''));
+    const m = await S.membership(school.id, String(x.adminId || ''));
     if (!m || m.role !== 'admin') return fieldErr(res, 'adminId', 'Choose one of the school\'s admins.');
-    user = getUserByName(S.members(school.id, 'admin').find(a => a.id === m.user_id).username);
+    user = await getUserByName((await S.members(school.id, 'admin')).find(a => a.id === m.user_id).username);
   }
   if (!school) {
-    const made = S.createSchool(req.user, { name: x.name });
+    const made = await S.createSchool(req.user, { name: x.name });
     if (!made.ok) return fieldErr(res, 'name', req.t(`school.errors.${made.code}`));
     school = made.school;
   }
   let cardKey = null;
   if (account === 'new') {
-    const made = S.createSchoolAccount(req.user, school.id, { rosterName, role: 'admin', username: wanted });
+    const made = await S.createSchoolAccount(req.user, school.id, { rosterName, role: 'admin', username: wanted });
     if (!made.ok) return made.code === 'usernameTaken' || made.code === 'badUsername' ? fieldErr(res, 'newUsername', 'That username is taken. Try another one.') : err(req, res, made.code);
     user = made.user;
     // Kept for a day in case the email can't go: the platform admin can print it and send it themselves.
     cardKey = keepCards(req.user, [card(made, 'admin')], { schoolId: school.id });
   } else if (account === 'existing') {
-    const m = S.membership(school.id, user.id);
-    if (!m || m.role !== 'admin') { const added = S.addMember(req.user, school.id, user.id, 'admin', { rosterName }); if (!added.ok) return err(req, res, added.code); }
+    const m = await S.membership(school.id, user.id);
+    if (!m || m.role !== 'admin') { const added = await S.addMember(req.user, school.id, user.id, 'admin', { rosterName }); if (!added.ok) return err(req, res, added.code); }
   }
-  if (r) { if (r.status === 'open') SR.close(req.user, r.id, 'done', { schoolId: school.id }); else SR.linkSchool(r.id, school.id); }
+  if (r) { if (r.status === 'open') await SR.close(req.user, r.id, 'done', { schoolId: school.id }); else await SR.linkSchool(r.id, school.id); }
   // The link to choose a password: only for an account the school made (its first password nobody else should hold).
-  const fresh = S.getSchool(school.id), u = getUserByName(user.username);
+  const fresh = await S.getSchool(school.id), u = await getUserByName(user.username);
   const t = tFor(CODES.includes(x.lang) ? x.lang : r && CODES.includes(r.locale) ? r.locale : 'en');
   const setUrl = u.managed_school === fresh.id ? `${siteBase()}/reset?t=${encodeURIComponent(welcomeToken(u))}` : null;
-  const name = rosterName || (S.membership(fresh.id, u.id) || {}).roster_name || '';
+  const name = rosterName || ((await S.membership(fresh.id, u.id)) || {}).roster_name || '';
   let sent;
   try { sent = await sendSchoolWelcome(t, { user: u, email, name, school: fresh.name, setUrl, schoolUrl: `${siteBase()}/school/${fresh.slug}`, loginUrl: `${siteBase()}/login`, days: WELCOME_DAYS }); }
   catch { sent = { status: 'failed', reason: 'error' }; }
   // Ids and the outcome only: the address stays in email_prefs and email_log.
-  audit(req.user.id, 'school.welcome_email', fresh.id, { user: u.id, status: sent.status, account });
+  await audit(req.user.id, 'school.welcome_email', fresh.id, { user: u.id, status: sent.status, account });
   const qs = new URLSearchParams({ tab: 'people', welcome: sent.status === 'sent' ? 'sent' : 'notsent', to: maskEmail(email) });
   if (sent.status !== 'sent' && sent.reason) qs.set('why', String(sent.reason).slice(0, 60));
   if (sent.status !== 'sent' && cardKey) qs.set('card', cardKey);
@@ -339,9 +341,9 @@ router.post('/api/admin/schools/setup', requireAdmin, rateLimit('school-setup', 
 });
 
 // ================================================================ the school page (school admins)
-const loadSchool = (req, res) => {
-  const s = S.getSchoolBySlug(req.params.slug);
-  if (!s || !S.canManageSchool(req.user, s.id)) { no(req, res); return null; }
+const loadSchool = async (req, res) => {
+  const s = await S.getSchoolBySlug(req.params.slug);
+  if (!s || !(await S.canManageSchool(req.user, s.id))) { await no(req, res); return null; }
   return s;
 };
 const SCHOOL_TABS = ['classes', 'people', 'settings'];
@@ -354,47 +356,47 @@ function chatOffNotice(req, s, tab) {
 }
 // /school: the School tab of a school admin's menu. An admin of one school goes to its People tab; of several, picks
 // one; anyone else (teachers, students, kids, the platform admin who isn't a school's admin) gets a 404.
-router.get('/school', requireUser, (req, res) => {
+router.get('/school', requireUser, async (req, res) => {
   const t = req.t;
-  const list = S.adminSchools(req.user);
-  if (!list.length) return no(req, res);
+  const list = await S.adminSchools(req.user);
+  if (!list.length) return await no(req, res);
   // The School tab opens on the overview: the setup checklist and the classes (People is one tap away).
   if (list.length === 1) return res.redirect(302, `/school/${encodeURIComponent(list[0].slug)}`);
   const en = key => (t.own(key) ? '' : raw(' lang="en" dir="ltr"'));
   const body = html`<div class="pagehead"><h1${en('school.pick.title')}>${ico('🏛️', { size: 36 })} ${t('school.pick.title')}</h1></div>
     <p class="muted"${en('school.pick.text')}>${t('school.pick.text')}</p>
     <div class="classgrid">${list.map(x => html`<div class="panel classcard"><a class="cc-name cc-link" href="/school/${x.slug}"><b>${x.name}</b></a></div>`)}</div>`;
-  page(req, res, { title: t(t.own('school.pick.title') ? 'school.pick.title' : 'nav.schools'), active: 'school', body, head: CSS });
+  await page(req, res, { title: t(t.own('school.pick.title') ? 'school.pick.title' : 'nav.schools'), active: 'school', body, head: CSS });
 });
 router.get('/school/:slug', requireUser, async (req, res) => {
-  const s = loadSchool(req, res); if (!s) return;
+  const s = await loadSchool(req, res); if (!s) return;
   const t = req.t;
   // Billing (school plans): school admins only, and only while paid-plan pages are on for this request.
-  const tabs = billingTabOn(req, s) && !s.archived_at ? [...SCHOOL_TABS, 'billing'] : SCHOOL_TABS;
+  const tabs = (await billingTabOn(req, s)) && !s.archived_at ? [...SCHOOL_TABS, 'billing'] : SCHOOL_TABS;
   const tab = tabs.includes(req.query.tab) ? req.query.tab : 'classes';
-  const content = await { classes: schoolClasses, people: schoolPeople, settings: schoolSettings, billing: schoolBillingTab }[tab](req, s);
-  const member = staffHere(req.user, s.id);
+  const content = await { classes: schoolClasses, people: schoolPeople, settings: schoolSettings, billing: schoolBillingTab }[tab](req, s); // db-async: awaited: every tab is awaited here
+  const member = await staffHere(req.user, s.id);
   const body = html`
   <div class="pagehead"><h1>${ico('🏫', { size: 36 })} ${s.name}</h1></div>
-  ${S.canManageSchool(req.user, s.id) && !s.archived_at ? setupChecklist(req, s, tabs) : ''}
+  ${(await S.canManageSchool(req.user, s.id)) && !s.archived_at ? await setupChecklist(req, s, tabs) : ''}
   ${chatOffNotice(req, s, tab)}
   <nav class="tabs" aria-label="${s.name}">${tabs.map(k => html`<a href="/school/${s.slug}?tab=${k}" ${k === tab ? raw('aria-current="page"') : ''}${t.own(`school.tabs.${k}`) ? '' : raw(' lang="en" dir="ltr"')}>${t(`school.tabs.${k}`)}</a>`)}</nav>
   ${content}`;
   // The School tab is current for the school's own admins; a teacher on a school page keeps Classes.
-  const active = member ? (S.membership(s.id, req.user.id).role === 'admin' ? 'school' : 'classes') : S.isSchoolStaff(req.user) ? 'me' : 'schools';
+  const active = member ? ((await S.membership(s.id, req.user.id)).role === 'admin' ? 'school' : 'classes') : (await S.isSchoolStaff(req.user)) ? 'me' : 'schools';
   // The school's own admins are on their first tab (School): no back arrow to Classroom, which is one tab away.
   const back = active === 'school' ? null : member ? '/teach' : '/admin/schools';
-  page(req, res, { title: s.name, active, body, head: CSS, scripts: tab === 'billing' ? ['/js/schools.js', '/js/family.js'] : tab === 'settings' ? ['/js/schools.js', '/js/brand.js'] : ['/js/schools.js'],
+  await page(req, res, { title: s.name, active, body, head: CSS, scripts: tab === 'billing' ? ['/js/schools.js', '/js/family.js'] : tab === 'settings' ? ['/js/schools.js', '/js/brand.js'] : ['/js/schools.js'],
     back, backLabel: member ? t('school.teach.title') : t('nav.schools') });
 });
 
 /** A new school's setup, in order, ticking itself off: ① teachers ② classes with their teacher ③ students in classes
  *  ④ the school's rules and time zone; and what a School plan adds (Billing, when that tab is on). Gone once ①-③ are done. */
-function setupChecklist(req, s, tabs) {
+async function setupChecklist(req, s, tabs) {
   const t = req.t;
-  const staff = S.members(s.id, 'staff'), students = S.members(s.id, 'student'), classes = S.classesOfSchool(s.id), placed = S.memberClasses(s.id);
+  const staff = await S.members(s.id, 'staff'), students = await S.members(s.id, 'student'), classes = await S.classesOfSchool(s.id), placed = await S.memberClasses(s.id);
   const steps = [
-    ['teachers', staff.length > 1 || S.invitesOf(s.id).length > 0 || openEmailInvites(s.id) > 0 || classes.length > 0, `/school/${s.slug}?tab=people#staff`],
+    ['teachers', staff.length > 1 || (await S.invitesOf(s.id)).length > 0 || (await openEmailInvites(s.id)) > 0 || classes.length > 0, `/school/${s.slug}?tab=people#staff`],
     ['classes', classes.length > 0 && classes.every(c => c.teachers), `/school/${s.slug}?tab=classes#class-list`],
     ['students', students.length > 0 && students.every(p => placed[p.id]), `/school/${s.slug}?tab=people#students`],
     ['rules', !!S.zoneOf(s), `/school/${s.slug}?tab=settings`],
@@ -409,8 +411,8 @@ function setupChecklist(req, s, tabs) {
 /** The school's staff as <option>s (the viewer marked "me"). */
 const staffOptions = (t, staff, me, chosen = '') => staff.map(p => html`<option value="${p.id}" ${selected(p.id === chosen)}>${nameOf(p)}${p.id === me.id ? ` (${t('school.me')})` : ''}</option>`);
 
-function classMenu(t, s, c) {
-  const canDelete = !S.everHadStudents(c.id);
+async function classMenu(t, s, c) {
+  const canDelete = !(await S.everHadStudents(c.id));
   return html`<details class="inline-menu"><summary class="btn btn-sm" aria-label="${t('school.moreFor', { name: c.name })}">⋯</summary><div class="menu">
     ${c.archived_at
       ? html`<form data-api="/api/classes/${c.id}/restore" data-reload data-toast="${t('school.class.restored', { name: c.name })}"><button class="btn btn-sm" type="submit">${t('school.class.restore')}</button></form>`
@@ -418,14 +420,16 @@ function classMenu(t, s, c) {
     ${canDelete ? html`<form data-api="/api/classes/${c.id}/delete" data-confirm="${t('school.class.deleteConfirm', { name: c.name })}"><input type="hidden" name="from" value="school"><button class="btn btn-sm btn-danger" type="submit">${t('school.class.delete')}</button></form>` : ''}
   </div></details>`;
 }
-function classTable(req, s, list) {
+async function classTable(req, s, list) {
   const t = req.t, f = req.fmt;
-  const toRead = P.toReadByClass(list.map(c => c.id));
+  const toRead = await P.toReadByClass(list.map(c => c.id));
   return html`<div class="panel tblwrap" id="class-list"><table class="tbl rtable classes"><thead><tr><th>${t('school.class.name')}</th><th>${t('school.class.grade')}</th><th>${t('school.class.teachers')}</th><th>${t('school.class.students')}</th><th>${t('school.class.lessons')}</th><th>${t('school.class.lastActivity')}</th><th>${t('school.class.code')}</th><th><span class="sr-only">${t('school.actions')}</span></th></tr></thead><tbody>
-    ${list.map(c => html`<tr><td><a class="cl-name-link" href="/class/${c.id}"><b>${c.name}</b></a>${toRead[c.id] ? html` <a class="chip-s warn" href="/class/${c.id}/progress#to-review">${ico('✍️', { size: 18 })} ${t('progress.teach.toRead', { count: toRead[c.id] })}</a>` : ''}${c.subject ? html`<div class="small muted">${c.subject}</div>` : ''}</td><td data-label="${t('school.class.grade')}">${c.grade || '–'}</td>
-      <td data-label="${t('school.class.teachers')}">${c.teachers || html`<a class="chip-s warn" href="/class/${c.id}?tab=settings#tch-h">${ico('⚠️', { size: 18 })} ${t('school.class.noTeacherChip')}</a>`}</td><td data-label="${t('school.class.students')}">${c.students}</td>
-      <td data-label="${t('school.class.lessons')}">${c.lessons}</td><td data-label="${t('school.class.lastActivity')}">${c.last_activity ? f.ago(c.last_activity) : html`<span class="muted">${t('school.class.noActivity')}</span>`}</td><td data-label="${t('school.class.code')}"><code dir="ltr">${c.join_code}</code></td>
-      <td class="tacts"><div class="acts">${classMenu(t, s, c)}</div></td></tr>`)}
+    ${await Promise.all(
+    list.map(async c => html`<tr><td><a class="cl-name-link" href="/class/${c.id}"><b>${c.name}</b></a>${toRead[c.id] ? html` <a class="chip-s warn" href="/class/${c.id}/progress#to-review">${ico('✍️', { size: 18 })} ${t('progress.teach.toRead', { count: toRead[c.id] })}</a>` : ''}${c.subject ? html`<div class="small muted">${c.subject}</div>` : ''}</td><td data-label="${t('school.class.grade')}">${c.grade || '–'}</td>
+        <td data-label="${t('school.class.teachers')}">${c.teachers || html`<a class="chip-s warn" href="/class/${c.id}?tab=settings#tch-h">${ico('⚠️', { size: 18 })} ${t('school.class.noTeacherChip')}</a>`}</td><td data-label="${t('school.class.students')}">${c.students}</td>
+        <td data-label="${t('school.class.lessons')}">${c.lessons}</td><td data-label="${t('school.class.lastActivity')}">${c.last_activity ? f.ago(c.last_activity) : html`<span class="muted">${t('school.class.noActivity')}</span>`}</td><td data-label="${t('school.class.code')}"><code dir="ltr">${c.join_code}</code></td>
+        <td class="tacts"><div class="acts">${await classMenu(t, s, c)}</div></td></tr>`)
+  )}
   </tbody></table></div>`;
 }
 /** The New class form. On the school page it asks who teaches the class; on My classes the creator teaches it. */
@@ -446,11 +450,11 @@ function newClassForm(t, { schools, me, staff = null, open = false, focus = fals
 }
 /** The school at a glance (Classes tab): classes, teachers, students, students not in a class, answers to review.
  *  The people numbers link to the People tab. */
-function schoolStats(req, s, live) {
+async function schoolStats(req, s, live) {
   const t = req.t;
-  const staff = S.members(s.id, 'staff'), students = S.members(s.id, 'student'), placed = S.memberClasses(s.id);
+  const staff = await S.members(s.id, 'staff'), students = await S.members(s.id, 'student'), placed = await S.memberClasses(s.id);
   const unplaced = students.filter(p => !placed[p.id]).length;
-  const byClass = P.toReadByClass(live.map(c => c.id));
+  const byClass = await P.toReadByClass(live.map(c => c.id));
   const toRead = Object.values(byClass).reduce((n, x) => n + x, 0);
   // Answers to review link to the class that has them (its Progress tab, at the list of answers to read); spread over
   // several classes, to the class list below, where each class shows its own count.
@@ -464,12 +468,12 @@ function schoolStats(req, s, live) {
     ${toRead ? html`<li class="warn"><a href="${Object.keys(byClass).filter(id => byClass[id]).length > 1 ? '#class-list' : `/class/${most.id}/progress#to-review`}">${ico('✍️', { size: 18 })} ${t('progress.teach.toRead', { count: toRead })}</a></li>` : ''}
   </ul>`;
 }
-function schoolClasses(req, s) {
-  const t = req.t; const live = S.classesOfSchool(s.id), old = S.classesOfSchool(s.id, { archived: true });
-  return html`${schoolStats(req, s, live)}
-  ${newClassForm(t, { schools: [s], me: req.user, staff: S.members(s.id, 'staff') })}
-    ${live.length ? classTable(req, s, live) : emptyState({ emoji: '🏫', title: t('school.class.none'), text: t('school.class.noneText') })}
-    ${old.length ? html`<details class="panel"><summary>${ico('🗄️', { size: 18 })} ${t('school.class.archived', { count: old.length })}</summary>${classTable(req, s, old)}</details>` : ''}`;
+async function schoolClasses(req, s) {
+  const t = req.t; const live = await S.classesOfSchool(s.id), old = await S.classesOfSchool(s.id, { archived: true });
+  return html`${await schoolStats(req, s, live)}
+  ${newClassForm(t, { schools: [s], me: req.user, staff: await S.members(s.id, 'staff') })}
+    ${live.length ? await classTable(req, s, live) : emptyState({ emoji: '🏫', title: t('school.class.none'), text: t('school.class.noneText') })}
+    ${old.length ? html`<details class="panel"><summary>${ico('🗄️', { size: 18 })} ${t('school.class.archived', { count: old.length })}</summary>${await classTable(req, s, old)}</details>` : ''}`;
 }
 
 /** A person's live classes in the school, as links (or "Not in a class"). */
@@ -501,23 +505,23 @@ function personRow(req, s, p, me, classes, ginfo, live = []) {
 }
 /** People removed from the staff list still have a staff account (no friends, no chat). Listed so that one who was
  *  added by mistake (a student who accepted a staff invite) can be put right after the event. */
-function formerStaffPanel(req, s) {
-  const t = req.t, list = S.formerStaff(s.id);
+async function formerStaffPanel(req, s) {
+  const t = req.t, list = await S.formerStaff(s.id);
   return list.length ? html`<details class="libdrop" id="former-staff"><summary class="btn btn-sm">${t('school.people.formerStaff')} <span class="count">${list.length}</span></summary><div>
     <p class="small muted">${t('school.people.formerStaffText')}</p>
     <ul class="plain">${list.map(p => html`<li class="row inv-row"><span><b>${p.roster_name || p.username}</b> <span class="small muted"><bdi>@${p.username}</bdi> · ${t(`school.roles.${p.role}`)}</span></span>
       <form data-api="/api/schools/${s.id}/members/${p.id}/not-staff" data-reload data-confirm="${t('school.people.notStaffConfirm', { name: p.roster_name || p.username })}"><button class="btn btn-sm" type="submit">${ico('↩️', { size: 18 })} ${t('school.people.notStaff')}</button></form></li>`)}</ul></div></details>` : '';
 }
-function schoolPeople(req, s) {
-  const t = req.t; const staff = S.members(s.id, 'staff'), classes = S.memberClasses(s.id), invites = S.invitesOf(s.id);
+async function schoolPeople(req, s) {
+  const t = req.t; const staff = await S.members(s.id, 'staff'), classes = await S.memberClasses(s.id), invites = await S.invitesOf(s.id);
   // Made from a "Set up my school" request: the sender's name goes in the first staff form (the platform admin only).
-  const fromReq = req.query.from && S.isPlatformAdmin(req.user) && !staff.length ? SR.getRequest(String(req.query.from)) : null;
+  const fromReq = req.query.from && S.isPlatformAdmin(req.user) && !staff.length ? await SR.getRequest(String(req.query.from)) : null;
   const preName = fromReq && fromReq.school_id === s.id ? fromReq.contact_name || '' : '';
   // Students who aren't in a class yet come first: they are the ones who still need placing.
-  const students = S.members(s.id, 'student').map((p, i) => ({ p, i, placed: classes[p.id] ? 1 : 0 })).sort((a, z) => a.placed - z.placed || a.i - z.i).map(x => x.p);
+  const students = (await S.members(s.id, 'student')).map((p, i) => ({ p, i, placed: classes[p.id] ? 1 : 0 })).sort((a, z) => a.placed - z.placed || a.i - z.i).map(x => x.p);
   const unplaced = students.filter(p => !classes[p.id]).length;
-  const live = S.classesOfSchool(s.id);
-  const ginfo = googleRosterInfo([...staff, ...students].map(p => p.id));
+  const live = await S.classesOfSchool(s.id);
+  const ginfo = await googleRosterInfo([...staff, ...students].map(p => p.id));
   const table = (rows, second, empty, id) => rows.length ? html`<div class="panel tblwrap"><table class="tbl rtable people" id="${id}"><thead><tr><th>${t('school.people.name')}</th><th>${second}</th><th>${t('school.class.classes')}</th><th><span class="sr-only">${t('school.actions')}</span></th></tr></thead><tbody>${rows.map(p => personRow(req, s, p, req.user, classes, ginfo, live))}</tbody></table></div>` : html`<p class="muted">${empty}</p>`;
   return html`
   ${req.query.new && !staff.some(p => p.role === 'admin') ? html`<p class="notice good">${ico('👋', { size: 18 })} ${t('school.people.newSchool')}</p>` : ''}
@@ -538,12 +542,12 @@ function schoolPeople(req, s) {
       <div class="formacts"><button class="btn btn-primary" type="submit" data-new="🪪 ${t('school.people.createStaff')}" data-existing="${S.isPlatformAdmin(req.user) ? `➕ ${t('school.people.addToSchool')}` : `✉️ ${t('school.people.sendInvite')}`}">${ico('🪪', { size: 18 })} ${t('school.people.createStaff')}</button></div>
     </form></div></details></div>
   ${table(staff, t('school.people.role'), t('school.people.noStaff'), 'staff-list')}
-  ${formerStaffPanel(req, s)}
+  ${await formerStaffPanel(req, s)}
   ${invites.length ? html`<section class="panel" id="staff-invites" aria-labelledby="si-h"><h3 id="si-h">${ico('✉️', { size: 22 })} ${t('school.people.invitesH')}</h3><p class="small muted">${t('school.people.invitesText')}</p>
     <ul class="plain">${invites.map(i => html`<li class="row inv-row"><span><b>${i.roster_name || i.username}</b> <span class="small muted"><bdi>@${i.username}</bdi> · ${t(`school.roles.${i.role}`)} · ${t('school.people.invitedWaiting')}</span></span>
       <form data-api="/api/schools/${s.id}/invites/${i.user_id}/cancel" data-reload><button class="btn btn-sm" type="submit">${t('school.people.inviteCancel')}</button></form></li>`)}</ul></section>` : ''}
-  ${emailInvitesPanel(req, s)}
-  ${staffGoogleInvites(req, s)}
+  ${await emailInvitesPanel(req, s)}
+  ${await staffGoogleInvites(req, s)}
   <div class="sec-row" id="students"><h2 class="sec-h">${ico('👩‍🎓', { size: 28 })} ${t('school.people.students')} <span class="count">${students.length}</span></h2>
     <details class="libdrop adddrop" id="add-students" ${students.length ? '' : raw('open')}><summary class="btn btn-sm">${ico('➕', { size: 18 })} ${t('school.people.addStudents')}</summary><div>
     <p class="small muted">${t('school.people.addStudentsText')}</p>
@@ -556,7 +560,7 @@ function schoolPeople(req, s) {
   ${students.length > 8 ? nameFilter(t, 'student-list', { toggle: unplaced ? [`${t('school.people.noClass')} (${unplaced})`, 'noclass'] : null }) : ''}
   ${table(students, t('school.people.grade'), t('school.people.noStudents'), 'student-list')}`;
 }
-function schoolSettings(req, s) {
+async function schoolSettings(req, s) {
   const t = req.t; const st = S.settingsOf(s); const tz = S.zoneOf(s);
   const yn = (name, val) => html`<select class="input" id="set-${name}" name="${name}"><option value="1" ${selected(val)}>${t('school.settings.yes')}</option><option value="0" ${selected(!val)}>${t('school.settings.no')}</option></select>`;
   // One form (one Save) in three groups: the school itself, classes and joining, and the game-site rules.
@@ -582,120 +586,122 @@ function schoolSettings(req, s) {
   ${st.chatNotice && st.chat === 'off' ? html`<form id="chat-notice-seen" data-api="/api/schools/${s.id}/settings" data-reload hidden><input type="hidden" name="chatNotice" value="seen"></form>` : ''}</section>
   ${schoolGoogleSettings(req, s)}
   ${companionSettings(req, s)}
-  ${S.canManageSchool(req.user, s.id) ? schoolBrandPanel(req, s, schoolBrandOf(s)) : ''}`;
+  ${(await S.canManageSchool(req.user, s.id)) ? schoolBrandPanel(req, s, schoolBrandOf(s)) : ''}`;
 }
 
 // ---- school page APIs
-const schoolApi = (req, res) => { const s = S.getSchool(req.params.id); if (!s || !S.canManageSchool(req.user, s.id)) { no(req, res); return null; } return s; };
-router.post('/api/schools/:id/settings', requireUser, (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
+const schoolApi = async (req, res) => { const s = await S.getSchool(req.params.id); if (!s || !(await S.canManageSchool(req.user, s.id))) { await no(req, res); return null; } return s; };
+router.post('/api/schools/:id/settings', requireUser, async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
   const x = b(req); const bool = v => v === true || v === '1' || v === 'true';
   // The daily Builder cap (school plans) is set on the Billing tab, so only where that tab is.
-  if (x.builderDailyCap !== undefined && !billingTabOn(req, s)) return no(req, res);
-  const r = S.updateSchool(req.user, s.id, { name: x.name, settings: { teachersCreateClasses: x.teachersCreateClasses !== undefined ? bool(x.teachersCreateClasses) : undefined, allowOwnAccounts: x.allowOwnAccounts !== undefined ? bool(x.allowOwnAccounts) : undefined, chat: x.chat, chatNotice: x.chatNotice === 'seen' ? false : undefined, publishing: x.publishing, timeZone: typeof x.timeZone === 'string' ? x.timeZone : undefined, builderDailyCap: x.builderDailyCap } });
+  if (x.builderDailyCap !== undefined && !(await billingTabOn(req, s))) return await no(req, res);
+  const r = await S.updateSchool(req.user, s.id, { name: x.name, settings: { teachersCreateClasses: x.teachersCreateClasses !== undefined ? bool(x.teachersCreateClasses) : undefined, allowOwnAccounts: x.allowOwnAccounts !== undefined ? bool(x.allowOwnAccounts) : undefined, chat: x.chat, chatNotice: x.chatNotice === 'seen' ? false : undefined, publishing: x.publishing, timeZone: typeof x.timeZone === 'string' ? x.timeZone : undefined, builderDailyCap: x.builderDailyCap } });
   if (!r.ok && r.code === 'badCap') return fieldErr(res, 'builderDailyCap', req.t('school.errors.badCap', { min: S.minDailyCap(), max: S.MAX_DAILY_CAP }));
   send(req, res, r);
 });
-router.post('/api/schools/:id/staff', requireUser, rateLimit('school-add', 120, 3600e3), (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
+router.post('/api/schools/:id/staff', requireUser, rateLimit('school-add', 120, 3600e3), async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
   const t = req.t; const { rosterName, role = 'teacher', username, account = 'new' } = b(req);
   if (!['teacher', 'admin'].includes(role)) return err(req, res, 'badRole');
   if (!String(rosterName || '').trim()) return fieldErr(res, 'rosterName', t('school.errors.staffName'));
   if (account === 'existing') {
     // They already have an Oomba Academy account: add it (no login card).
     if (!String(username || '').trim()) return fieldErr(res, 'username', t('school.errors.username'));
-    const u = getUserByName(username);
+    const u = await getUserByName(username);
     if (!u || u.is_guest || u.banned || u.account_type === 'grownup') return fieldErr(res, 'username', t('school.errors.noSuchUser'));
-    const m = S.membership(s.id, u.id);
+    const m = await S.membership(s.id, u.id);
     if (m && m.role === 'student') return fieldErr(res, 'username', t('school.errors.isStudent', { name: nameOf({ ...u, roster_name: m.roster_name }) }));
     if (m) return fieldErr(res, 'username', t('school.errors.alreadyStaff', { name: nameOf({ ...u, roster_name: m.roster_name }), role: t(`school.roles.${m.role}`) }));
     if (u.managed_school && u.managed_school !== s.id) return fieldErr(res, 'username', t('school.errors.otherSchoolNext'));
     // The platform admin appoints at once (a new school's first admin). A school admin sends an invite: the person is
     // asked on their My classes page and becomes staff only when they accept (a mistyped name never pulls in a stranger).
     if (S.isPlatformAdmin(req.user)) {
-      const r = S.addMember(req.user, s.id, u.id, role, { rosterName });
+      const r = await S.addMember(req.user, s.id, u.id, role, { rosterName });
       if (!r.ok) return err(req, res, r.code);
       return res.json({ ok: true, toast: t('school.people.added', { name: String(rosterName).trim(), role: t(`school.roles.${role}`) }) });
     }
-    const r = S.inviteStaff(req.user, s.id, u.id, role, { rosterName });
+    const r = await S.inviteStaff(req.user, s.id, u.id, role, { rosterName });
     if (!r.ok) return r.code === 'otherSchoolAccount' ? fieldErr(res, 'username', t('school.errors.otherSchoolNext')) : err(req, res, r.code);
     return res.json({ ok: true, toast: t('school.people.invited', { name: u.username, role: t(`school.roles.${role}`) }) });
   }
-  const r = S.createSchoolAccount(req.user, s.id, { rosterName, role });
+  const r = await S.createSchoolAccount(req.user, s.id, { rosterName, role });
   if (!r.ok) return err(req, res, r.code);
   res.json({ ok: true, redirect: `/cards/${keepCards(req.user, [card(r, role)], { schoolId: s.id })}` });
 });
-router.post('/api/schools/:id/invites/:uid/cancel', requireUser, (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
-  const r = S.cancelInvite(req.user, s.id, String(req.params.uid));
+router.post('/api/schools/:id/invites/:uid/cancel', requireUser, async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
+  const r = await S.cancelInvite(req.user, s.id, String(req.params.uid));
   if (!r.ok) return err(req, res, r.code, 404);
   res.json({ ok: true, toast: req.t('school.people.inviteCancelled') });
 });
 // The invited person answers (My classes / Teach): Accept makes them staff; Decline drops the invite.
-router.post('/api/staff-invites/:sid/:answer', requireUser, (req, res) => {
+router.post('/api/staff-invites/:sid/:answer', requireUser, async (req, res) => {
   const accept = req.params.answer === 'accept';
-  if (!accept && req.params.answer !== 'decline') return no(req, res);
-  const r = S.answerInvite(req.user, String(req.params.sid), accept);
+  if (!accept && req.params.answer !== 'decline') return await no(req, res);
+  const r = await S.answerInvite(req.user, String(req.params.sid), accept);
   if (!r.ok) return err(req, res, r.code, r.code === 'notFound' ? 404 : 400);
   res.json(accept ? { ok: true, toast: req.t('school.invite.accepted', { school: r.school.name }), redirect: '/teach' } : { ok: true, toast: req.t('school.invite.declined'), reload: true });
 });
 /** "Riverside Primary wants to add you as a Teacher: Accept / Decline" (My classes and Teach). */
-export function staffInvitesPanel(req) {
-  const t = req.t, list = S.invitesFor(req.user && req.user.id);
+export async function staffInvitesPanel(req) {
+  const t = req.t, list = await S.invitesFor(req.user && req.user.id);
   return list.length ? html`<section class="panel notice" id="my-invites" aria-labelledby="mi-h"><h2 id="mi-h">${ico('✉️', { size: 28 })} ${t('school.invite.h')}</h2>
     <ul class="plain">${list.map(i => html`<li class="row inv-row"><span>${t('school.invite.text', { school: i.school_name, role: t(`school.roles.${i.role}`) })}<br><span class="small inv-warn">${ico('⚠️', { size: 18 })} ${t('school.invite.warn')}</span></span>
       <span class="row"><form data-api="/api/staff-invites/${i.school_id}/accept" data-confirm="${t('school.invite.warn')}"><button class="btn btn-primary btn-sm" type="submit">${ico('✅', { size: 18 })} ${t('school.invite.accept')}</button></form>
       <form data-api="/api/staff-invites/${i.school_id}/decline" data-reload><button class="btn btn-sm" type="submit">${t('school.invite.decline')}</button></form></span></li>`)}</ul></section>` : '';
 }
-router.post('/api/schools/:id/students', requireUser, rateLimit('school-add', 120, 3600e3), (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
+router.post('/api/schools/:id/students', requireUser, rateLimit('school-add', 120, 3600e3), async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
   const { grade, classId } = b(req);
   const names = parseNames(b(req).names);
   if (!names.length) return fieldErr(res, 'names', req.t('school.errors.names'));
-  const c = classId ? S.getClass(classId) : null;
-  if (classId && (!c || c.school_id !== s.id || c.archived_at)) return no(req, res);
-  const same = sameNames(s.id, names);
+  const c = classId ? await S.getClass(classId) : null;
+  if (classId && (!c || c.school_id !== s.id || c.archived_at)) return await no(req, res);
+  const same = await sameNames(s.id, names);
   if (same.length) return fieldErr(res, 'names', sameNamesError(req, s, same));
-  const made = names.map(n => S.createSchoolAccount(req.user, s.id, { rosterName: n, grade })).filter(r => r.ok);
-  if (c) for (const r of made) S.addToClass(req.user, c.id, r.user.id, 'student');
+  const made = (await Promise.all(
+    names.map(async n => await S.createSchoolAccount(req.user, s.id, { rosterName: n, grade }))
+  )).filter(r => r.ok);
+  if (c) for (const r of made) await S.addToClass(req.user, c.id, r.user.id, 'student');
   res.json({ ok: true, redirect: `/cards/${keepCards(req.user, made.map(r => card(r)), { schoolId: s.id, classId: c ? c.id : null, back: 'people' })}` });
 });
-router.post('/api/schools/:id/members/:uid', requireUser, (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
+router.post('/api/schools/:id/members/:uid', requireUser, async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
   const { grade, role, rosterName } = b(req);
   if (role !== undefined && !['teacher', 'admin'].includes(role)) return err(req, res, 'badRole');
   if (role !== undefined && req.params.uid === req.user.id && role !== 'admin' && !S.isPlatformAdmin(req.user)) return err(req, res, 'ownRole');
-  send(req, res, S.updateMember(req.user, s.id, req.params.uid, { grade, role, rosterName }));
+  send(req, res, await S.updateMember(req.user, s.id, req.params.uid, { grade, role, rosterName }));
 });
 // People › Students: put a student who is in no class (or another one) in a class of this school.
-router.post('/api/schools/:id/members/:uid/class', requireUser, (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
-  const m = S.membership(s.id, String(req.params.uid)), c = S.getClass(String(b(req).classId || ''));
-  if (!m || m.role !== 'student' || !c || c.school_id !== s.id || c.archived_at) return no(req, res);
-  const r = S.addToClass(req.user, c.id, m.user_id, 'student');
+router.post('/api/schools/:id/members/:uid/class', requireUser, async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
+  const m = await S.membership(s.id, String(req.params.uid)), c = await S.getClass(String(b(req).classId || ''));
+  if (!m || m.role !== 'student' || !c || c.school_id !== s.id || c.archived_at) return await no(req, res);
+  const r = await S.addToClass(req.user, c.id, m.user_id, 'student');
   if (r && r.ok === false) return err(req, res, r.code);
   res.json({ ok: true, toast: req.t('school.class.addedN', { count: 1 }) });
 });
-router.post('/api/schools/:id/members/:uid/password', requireUser, (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
+router.post('/api/schools/:id/members/:uid/password', requireUser, async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
   // Not your own: a new password signs you out everywhere, this session too.
   if (req.params.uid === req.user.id) return err(req, res, 'ownRole');
-  const m = S.membership(s.id, req.params.uid);
-  const r = S.resetSchoolPassword(req.user, s.id, req.params.uid);
+  const m = await S.membership(s.id, req.params.uid);
+  const r = await S.resetSchoolPassword(req.user, s.id, req.params.uid);
   if (!r.ok) return err(req, res, r.code);
   res.json({ ok: true, redirect: `/cards/${keepCards(req.user, [{ name: (m && m.roster_name) || r.user.display_name, username: r.username, password: r.password, role: m && m.role !== 'student' ? m.role : null }], { schoolId: s.id })}` });
 });
-router.post('/api/schools/:id/members/:uid/remove', requireUser, (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
+router.post('/api/schools/:id/members/:uid/remove', requireUser, async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
   if (req.params.uid === req.user.id) return err(req, res, 'ownRole');
-  send(req, res, S.removeMember(req.user, s.id, req.params.uid));
+  send(req, res, await S.removeMember(req.user, s.id, req.params.uid));
 });
 // "Added by mistake": a person's own account that should never have been staff here (a child who accepted a staff invite).
 // Works for someone still on the staff list and for someone already removed (services/schools.js notStaff).
-router.post('/api/schools/:id/members/:uid/not-staff', requireUser, (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
+router.post('/api/schools/:id/members/:uid/not-staff', requireUser, async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
   if (req.params.uid === req.user.id) return err(req, res, 'ownRole');
-  const r = S.notStaff(req.user, s.id, String(req.params.uid));
+  const r = await S.notStaff(req.user, s.id, String(req.params.uid));
   if (!r.ok) return err(req, res, r.code, r.code === 'notFound' ? 404 : 400);
   res.json({ ok: true, toast: req.t('school.people.notStaffDone', { name: r.user.username }) });
 });
@@ -712,24 +718,24 @@ export const parseNames = S.parseNames;
 const DAY_MS = 864e5;
 const VIEW_ICON = { homeroom: '🏠', classroom: '🍎', dashboard: '🖥️' };
 /** The soonest open lesson due in the next 7 days (not late yet), or null. */
-function nextDue(classId, t = Date.now()) {
-  return L.classLessons(classId).filter(cl => cl.due_at && L.isOpen(cl, t) && ['today', 'upcoming'].includes(L.dueState(cl, t)) && cl.due_at - t < 7 * DAY_MS)
+async function nextDue(classId, t = Date.now()) {
+  return (await L.classLessons(classId)).filter(cl => cl.due_at && L.isOpen(cl, t) && ['today', 'upcoming'].includes(L.dueState(cl, t)) && cl.due_at - t < 7 * DAY_MS)
     .sort((a, z) => a.due_at - z.due_at)[0] || null;
 }
 async function classroomHome(req) {
   const t = req.t, u = req.user;
-  const schools = S.schoolsOf(u.id).filter(x => x.role !== 'student');
-  const mine = S.classesOf(u.id, 'teacher'), old = S.classesOf(u.id, 'teacher', { archived: true });
-  const toRead = P.toReadByClass(mine.map(c => c.id));
+  const schools = (await S.schoolsOf(u.id)).filter(x => x.role !== 'student');
+  const mine = await S.classesOf(u.id, 'teacher'), old = await S.classesOf(u.id, 'teacher', { archived: true });
+  const toRead = await P.toReadByClass(mine.map(c => c.id));
   const answers = Object.values(toRead).reduce((n, x) => n + x, 0);
-  const canCreate = schools.filter(x => S.canCreateClass(u, x.id));
-  const admins = schools.filter(x => S.canManageSchool(u, x.id));   // for the empty state
-  const hostLive = liveOn() && liveCanHost(u);
+  const canCreate = await filterAsync(schools, async x => await S.canCreateClass(u, x.id));
+  const admins = await filterAsync(schools, async x => await S.canManageSchool(u, x.id));   // for the empty state
+  const hostLive = liveOn() && (await liveCanHost(u));
   const wantNew = req.query.new === 'class';   // from "Make your first class": the New class form open and focused
   // Their own name (staff see real names; this is their own page).
-  const name = S.staffName(u) || u.display_name || u.username;
-  const card = c => {
-    const due = nextDue(c.id), room = liveOn() ? openForClass(c.id) : null;
+  const name = (await S.staffName(u)) || u.display_name || u.username;
+  const card = async c => {
+    const due = await nextDue(c.id), room = liveOn() ? openForClass(c.id) : null;
     const mineRoom = room && room.phase !== 'ended' && room.host && (room.host.userId === u.id || (room.cohosts && room.cohosts.has(u.id)));
     const chips = [
       c.requests ? html`<a class="chip-s warn" href="/class/${c.id}?tab=students#requests">✋ ${t('school.class.requestsN', { count: c.requests })}</a>` : '',
@@ -740,7 +746,7 @@ async function classroomHome(req) {
     ].filter(Boolean);
     // Its buttons: the class's views (docs/decisions.md "A simpler teacher home"), Homeroom only for a teacher Homeroom
     // lets in. Hosting a live game is in the Live tab and Homeroom's ⋯ menu; assigning is in the Classroom view.
-    const views = cardViews(req, c);
+    const views = await cardViews(req, c);
     return html`<div class="panel classcard th-class">
       <span class="cc-school small muted">${c.school_name}</span><a class="cc-name cc-link" href="/class/${c.id}"><b>${c.name}</b></a>
       <span class="small">${[c.subject, gradeLabel(t, c.grade), t('school.class.studentsN', { count: c.students })].filter(Boolean).join(' · ')}</span>
@@ -754,11 +760,11 @@ async function classroomHome(req) {
   return html`
   <div class="pagehead th-head"><div><h1>👋 ${t('teach.home.hello', { name })}</h1><p class="muted th-sum">${summary}</p></div>
     <a class="btn btn-primary" href="/tools?view=library" id="teach-folder">${ico('📁', { size: 20 })} ${t('myLibrary.title')}</a></div>
-  ${showLoop ? teacherLoop(t, { variant: 'compact', links: TL.loopLinks(u), state: loop, live: hostLive }) : config.teachLoopCard ? html`<p class="tl-week"><a href="/teach/loop" id="teach-loop-link">🗓️ ${t('teach.loop.page.link')}</a></p>` : ''}
+  ${showLoop ? teacherLoop(t, { variant: 'compact', links: await TL.loopLinks(u), state: loop, live: hostLive }) : config.teachLoopCard ? html`<p class="tl-week"><a href="/teach/loop" id="teach-loop-link">🗓️ ${t('teach.loop.page.link')}</a></p>` : ''}
   ${req.query.welcome === 'school' && admins[0] ? html`<p class="notice good" role="status" id="school-ready">🏫 ${t('teach.home.schoolReady', { school: admins[0].name })}</p>` : ''}
-  ${staffInvitesPanel(req)}
+  ${await staffInvitesPanel(req)}
   <section class="th-sec" id="my-classes" aria-labelledby="my-classes-h"><h2 id="my-classes-h">🍎 ${t('school.teach.title')}</h2>
-  ${mine.length ? html`<div class="classgrid th-classes">${mine.map(card)}${canCreate.length ? html`<div class="th-newclass">${newClassForm(t, { schools: canCreate, me: u, focus: wantNew })}</div>` : ''}</div>`
+  ${mine.length ? html`<div class="classgrid th-classes">${await Promise.all(mine.map(card))}${canCreate.length ? html`<div class="th-newclass">${newClassForm(t, { schools: canCreate, me: u, focus: wantNew })}</div>` : ''}</div>`
     : emptyState({ emoji: '🍎', title: admins.length ? t('school.teach.noneAdmin') : t('school.teach.none'), text: admins.length ? t('school.teach.noneAdminText', { school: admins[0].name }) : canCreate.length ? t('school.teach.noneText') : t('school.teach.noneAsk'),
       ...(admins.length ? { action: { href: `/school/${admins[0].slug}`, label: `🏫 ${t('me.tiles.school')}` } } : {}) })}
   ${canCreate.length && !mine.length ? newClassForm(t, { schools: canCreate, me: u, open: !admins.length, focus: wantNew }) : ''}
@@ -771,28 +777,28 @@ async function classroomHome(req) {
 router.get('/teach', requireUser, async (req, res) => {
   const t = req.t; const u = req.user;
   // The platform admin who isn't staff of a school works from Schools, not from an empty teacher page.
-  if (!S.isSchoolStaff(u)) return S.isPlatformAdmin(u) ? res.redirect('/admin/schools') : notFound(req, res, t('school.errors.notTeacher'));
+  if (!(await S.isSchoolStaff(u))) return S.isPlatformAdmin(u) ? res.redirect('/admin/schools') : await notFound(req, res, t('school.errors.notTeacher'));
   // The Teacher plan card moved to the Me page: old links (?plan=welcome after Checkout, ?plan=on from /trial) follow it.
   if (['welcome', 'on'].includes(req.query.plan)) return res.redirect(302, `/me/settings?plan=${req.query.plan}#teacher-plan`);
   // One class: My classes is that class. Not when the list is asked for (All classes, New class), with a welcome notice,
   // or with a staff invite to answer (those are said on the list).
-  const one = onlyClass(u), aiding = aidePanel(req);
-  if (one && !aiding && req.query.all === undefined && req.query.new === undefined && req.query.welcome === undefined && !S.invitesFor(u.id).length) {
+  const one = await onlyClass(u), aiding = await aidePanel(req);
+  if (one && !aiding && req.query.all === undefined && req.query.new === undefined && req.query.welcome === undefined && !(await S.invitesFor(u.id)).length) {
     res.set('Cache-Control', 'private, no-store');
     return res.redirect(302, `/class/${one.id}`);
   }
-  page(req, res, { title: t('nav.classroom'), active: 'classes', body: html`${await classroomHome(req)}${aiding}`, head: html`${CSS}${LOOP_CSS}` });
+  await page(req, res, { title: t('nav.classroom'), active: 'classes', body: html`${await classroomHome(req)}${aiding}`, head: html`${CSS}${LOOP_CSS}` });
 });
-router.post('/api/classes', requireUser, rateLimit('class-new', 60, 3600e3), (req, res) => {
+router.post('/api/classes', requireUser, rateLimit('class-new', 60, 3600e3), async (req, res) => {
   const t = req.t; const { schoolId, name, subject, grade, teacherId } = b(req);
-  const s = S.getSchool(schoolId);
-  if (!s || !S.canCreateClass(req.user, schoolId)) return no(req, res);
+  const s = await S.getSchool(schoolId);
+  if (!s || !(await S.canCreateClass(req.user, schoolId))) return await no(req, res);
   if (!String(name || '').trim()) return fieldErr(res, 'name', t('school.errors.className'));
   // The school page's form says who teaches the class; My classes' form makes the creator its teacher.
   const fromSchoolPage = teacherId !== undefined;
-  if (fromSchoolPage && !S.canManageSchool(req.user, s.id)) return no(req, res);
+  if (fromSchoolPage && !(await S.canManageSchool(req.user, s.id))) return await no(req, res);
   if (fromSchoolPage && !String(teacherId).trim()) return fieldErr(res, 'teacherId', t('school.errors.chooseTeacher'));
-  const r = S.createClass(req.user, s.id, { name, subject, grade, ...(fromSchoolPage ? { teacherId: String(teacherId) } : {}) });
+  const r = await S.createClass(req.user, s.id, { name, subject, grade, ...(fromSchoolPage ? { teacherId: String(teacherId) } : {}) });
   if (!r.ok) return r.code === 'badTeacher' ? fieldErr(res, 'teacherId', t('school.errors.badTeacher')) : err(req, res, r.code);
   if (fromSchoolPage) return res.json({ ok: true, toast: t('school.class.created', { name: r.class.name }), redirect: `/school/${s.slug}` });
   // A new class has no students yet: open it on the Students tab, with its welcome line (?made=1, teacherClass).
@@ -802,18 +808,21 @@ router.post('/api/classes', requireUser, rateLimit('class-new', 60, 3600e3), (re
 // "Make a class to keep scores" (after a live game played by guests: routes/quick-live.js, the results page): one page
 // that makes a class and its students' accounts from a pasted list of names, then shows the login cards to print.
 // Staff who may make a class only; everyone else gets a 404.
-const keepSchools = u => S.schoolsOf(u.id).filter(x => x.role !== 'student' && S.canCreateClass(u, x.id));
+const keepSchools = async u => await filterAsync(
+  await S.schoolsOf(u.id),
+  async x => x.role !== 'student' && (await S.canCreateClass(u, x.id))
+);
 /** The school the class goes into: the one asked for (it must be one of theirs), else their first. */
-const keepSchool = (u, id = '') => { const all = keepSchools(u); return (id ? all.find(x => x.id === String(id)) : all[0]) || null; };
-router.get('/teach/keep-scores', requireUser, (req, res) => {
-  const t = req.t, all = keepSchools(req.user), s = all[0];
-  if (!s) return no(req, res);
+const keepSchool = async (u, id = '') => { const all = await keepSchools(u); return (id ? all.find(x => x.id === String(id)) : all[0]) || null; };
+router.get('/teach/keep-scores', requireUser, async (req, res) => {
+  const t = req.t, all = await keepSchools(req.user), s = all[0];
+  if (!s) return await no(req, res);
   // Staff of one school see its name; staff of more than one choose.
   const where = all.length > 1
     ? html`<div class="field"><label for="ks-school">${t('school.class.school')}</label><select class="input" id="ks-school" name="schoolId">${all.map(x => html`<option value="${x.id}">${x.name}</option>`)}</select></div>`
     : html`<p class="small muted" id="ks-school">${ico('🏫', { size: 18 })} <bdi>${s.name}</bdi></p>`;
   res.set('Cache-Control', 'no-store');
-  page(req, res, { title: t('quickLive.keep.title'), active: 'classes', head: html`${CSS}<link rel="stylesheet" href="/css/quick-live.css">`, back: '/teach', backLabel: t('nav.classroom'),
+  await page(req, res, { title: t('quickLive.keep.title'), active: 'classes', head: html`${CSS}<link rel="stylesheet" href="/css/quick-live.css">`, back: '/teach', backLabel: t('nav.classroom'),
     body: html`<div class="ql"><h1>${ico('🪪', { size: 36 })} ${t('quickLive.keep.h')}</h1><p class="lead">${t('quickLive.keep.lead')}</p>
     <form class="panel ql-form" data-api="/api/teach/keep-scores" id="ql-keep" novalidate>
       ${where}
@@ -826,36 +835,36 @@ router.get('/teach/keep-scores', requireUser, (req, res) => {
       <p class="small muted ql-last">${t('quickLive.keep.note')}</p>
     </form></div>` });
 });
-router.post('/api/teach/keep-scores', requireUser, rateLimit('class-new', 60, 3600e3), (req, res) => {
-  const t = req.t, u = req.user, s = keepSchool(u, b(req).schoolId);
-  if (!s) return no(req, res);
+router.post('/api/teach/keep-scores', requireUser, rateLimit('class-new', 60, 3600e3), async (req, res) => {
+  const t = req.t, u = req.user, s = await keepSchool(u, b(req).schoolId);
+  if (!s) return await no(req, res);
   const name = String(b(req).name || '').trim();
   if (!name) return fieldErr(res, 'name', t('school.errors.className'));
   const names = parseNames(b(req).names);
   if (!names.length) return fieldErr(res, 'names', t('school.errors.names'));
-  const same = sameNames(s.id, names);
+  const same = await sameNames(s.id, names);
   if (same.length) return fieldErr(res, 'names', sameNamesError(req, s, same));
   const grade = String(b(req).grade || '').trim().slice(0, 12);
-  const r = S.createClass(u, s.id, { name, grade });
+  const r = await S.createClass(u, s.id, { name, grade });
   if (!r.ok) return err(req, res, r.code);
   const made = [];
-  for (const n of names) { const a = S.createSchoolAccount(u, s.id, { rosterName: n, grade }); if (a.ok) { S.addToClass(u, r.class.id, a.user.id, 'student'); made.push(card(a)); } }
+  for (const n of names) { const a = await S.createSchoolAccount(u, s.id, { rosterName: n, grade }); if (a.ok) { await S.addToClass(u, r.class.id, a.user.id, 'student'); made.push(card(a)); } }
   // No account could be made: no empty class is left behind and no empty page of cards is shown.
-  if (!made.length) { S.deleteClass(u, r.class.id); return fieldErr(res, 'names', t('school.errors.names')); }
+  if (!made.length) { await S.deleteClass(u, r.class.id); return fieldErr(res, 'names', t('school.errors.names')); }
   res.json({ ok: true, redirect: `/cards/${keepCards(u, made, { schoolId: s.id, classId: r.class.id })}` });
 });
 
 // ================================================================ a class
-const loadClass = (req, res, manage = true) => {
-  const c = S.getClass(req.params.id);
-  if (!c || !(manage ? S.canManageClass(req.user, c) : S.canViewClass(req.user, c))) { no(req, res); return null; }
+const loadClass = async (req, res, manage = true) => {
+  const c = await S.getClass(req.params.id);
+  if (!c || !(manage ? await S.canManageClass(req.user, c) : await S.canViewClass(req.user, c))) { await no(req, res); return null; }
   return c;
 };
 router.get('/class/:id', requireUser, async (req, res) => {
-  const c = S.getClass(req.params.id);
-  if (c && S.canManageClass(req.user, c)) return await teacherClass(req, res, c);
-  if (c && S.canViewClass(req.user, c)) return studentClass(req, res, c);
-  no(req, res);
+  const c = await S.getClass(req.params.id);
+  if (c && (await S.canManageClass(req.user, c))) return await teacherClass(req, res, c);
+  if (c && (await S.canViewClass(req.user, c))) return await studentClass(req, res, c);
+  await no(req, res);
 });
 // Standards was a tab too: taken off on 12 Nov 2026 (teachers found it confusing). Its page still answers at
 // /class/:id/standards (routes/standards.js) but nothing links to it.
@@ -864,10 +873,10 @@ router.get('/class/:id', requireUser, async (req, res) => {
 const CLASS_TABS = ['lessons', 'progress', 'students', 'settings'];
 /** The class header and its tabs (Lessons, Progress, Standards, Games, Students, Settings), shared with the progress pages. */
 /** The school's name over a class: a link to the school's page for its admins, to "Invite a teacher" for its teachers. */
-function schoolLink(req, s) {
+async function schoolLink(req, s) {
   if (s.archived_at) return s.name;
-  if (S.canManageSchool(req.user, s.id)) return html`<a href="/school/${s.slug}">${s.name}</a>`;
-  return staffHere(req.user, s.id) ? html`<a href="/school/${s.slug}/invite" id="school-invite-link">${s.name} · ${ico('✉️', { size: 16 })} ${req.t('school.emailInvite.teacherLink')}</a>` : s.name;
+  if (await S.canManageSchool(req.user, s.id)) return html`<a href="/school/${s.slug}">${s.name}</a>`;
+  return (await staffHere(req.user, s.id)) ? html`<a href="/school/${s.slug}/invite" id="school-invite-link">${s.name} · ${ico('✉️', { size: 16 })} ${req.t('school.emailInvite.teacherLink')}</a>` : s.name;
 }
 /** Phones only (public/css/schools.css .classtiles; docs/decisions.md "Action tiles on the class page, on phones"): a
  *  2×2 grid of Host a live game, Class dashboard, Build new game and Find Oomba games, under the class header on every
@@ -876,9 +885,9 @@ function schoolLink(req, s) {
  *  Homeroom teachers (the Classroom view, docs/decisions.md "A calmer Classroom view on phones"): hosting and the
  *  dashboard live in Homeroom's ⋯ menu and the Dashboard tab, so only Build new game and Find Oomba games are left, as
  *  one row of two small buttons (compact). */
-function classTiles(req, c, { host, dash, compact = false }) {
+async function classTiles(req, c, { host, dash, compact = false }) {
   const t = req.t;
-  const staff = !c.archived_at && S.schoolsOf(req.user.id).some(s => s.id === c.school_id && s.role !== 'student');
+  const staff = !c.archived_at && (await S.schoolsOf(req.user.id)).some(s => s.id === c.school_id && s.role !== 'student');
   const tiles = [
     host && { href: `/live?class=${c.id}`, emoji: '📡', label: t('live.entry.host'), hot: true },
     dash && { href: `/class/${c.id}/dashboard`, emoji: '🖥️', label: t('dash.entry.teacher') },
@@ -889,17 +898,17 @@ function classTiles(req, c, { host, dash, compact = false }) {
   if (!tiles.length) return '';
   // Phones (compact): the Google Classroom button spans the row under the two (class-views.css hides the Games tab's copy).
   if (compact) {
-    const gc = staff ? gcLessonsButton(req, c) : '';
+    const gc = staff ? await gcLessonsButton(req, c) : '';
     return html`<div class="classquick">${tiles.map(x => html`<a class="btn btn-sm classquick-b" href="${x.href}">${ico(x.emoji, { size: 16 })} <span>${x.label}</span></a>`)}${gc ? html`<div class="classquick-gc">${gc}</div>` : ''}</div>`;
   }
   return html`<div class="classtiles${tiles.length === 1 ? ' is-one' : ''}">${tiles.map(x => html`<a class="classtile${x.hot ? ' is-hot' : ''}" href="${x.href}"><span class="classtile-e">${ico(x.emoji, { size: 40 })}</span><span class="classtile-l">${x.label}</span></a>`)}</div>`;
 }
-export function classHeader(req, c, active) {
-  const t = req.t; const s = S.getSchool(c.school_id);
-  const students = S.roster(c.id).filter(p => p.role === 'student').length;
-  const requests = S.pendingRequests(c.id).length;
-  const toRead = P.toReadByClass([c.id])[c.id] || 0;
-  const chip = connectionsChip(req, c), host = !c.archived_at && liveOn() && liveCanHost(req.user), dash = DASH.isTeacher(req.user, c);
+export async function classHeader(req, c, active) {
+  const t = req.t; const s = await S.getSchool(c.school_id);
+  const students = (await S.roster(c.id)).filter(p => p.role === 'student').length;
+  const requests = (await S.pendingRequests(c.id)).length;
+  const toRead = (await P.toReadByClass([c.id]))[c.id] || 0;
+  const chip = await connectionsChip(req, c), host = !c.archived_at && liveOn() && (await liveCanHost(req.user)), dash = await DASH.isTeacher(req.user, c);
   // Games goes to the assigned games (?view=assigned): on a phone "Assigned to <class>" is not in the chip row, so the
   // tab is the way back to it (a bare /class/:id opens the first folder while nothing is assigned).
   const href = { lessons: `/class/${c.id}?view=assigned`, progress: `/class/${c.id}/progress`, standards: `/class/${c.id}/standards`, games: `/class/${c.id}#shared-games`, students: `/class/${c.id}?tab=students`, settings: `/class/${c.id}?tab=settings` };
@@ -913,28 +922,28 @@ export function classHeader(req, c, active) {
   // switcher's, so the header is one small line (the school, what the class is, how many students). Nobody else sees
   // any of it.
   const hostBtn = host ? html`<a class="btn btn-primary" href="/live?class=${c.id}" aria-label="${t('live.entry.host')}">${ico('📡', { size: 18 })} <span class="cv-btnt">${t('live.entry.host')}</span></a>` : '';
-  const views = markView(req, c, 'classroom', chip ? html`<div class="row classacts">${chip}</div>` : '');
+  const views = await markView(req, c, 'classroom', chip ? html`<div class="row classacts">${chip}</div>` : '');
   const meta = [c.subject, gradeLabel(t, c.grade), t('school.class.studentsN', { count: students })].filter(Boolean).join(' · ');
-  if (views) return html`<div class="cv-classhead"><h1 class="sr-only">${c.name}</h1><p class="small muted cv-classmeta"><span class="classschool">${schoolLink(req, s)}</span> · ${meta}</p></div>
+  if (views) return html`<div class="cv-classhead"><h1 class="sr-only">${c.name}</h1><p class="small muted cv-classmeta"><span class="classschool">${await schoolLink(req, s)}</span> · ${meta}</p></div>
   ${c.archived_at ? html`<div class="notice warn archbanner"><span>${ico('🗄️', { size: 18 })} ${t('school.class.archivedBanner')}</span><form data-api="/api/classes/${c.id}/restore" data-reload data-toast="${t('school.class.restored', { name: c.name })}"><button class="btn btn-sm" type="submit">${t('school.class.restore')}</button></form></div>` : ''}
-  ${classTiles(req, c, { host: false, dash: false, compact: true })}
+  ${await classTiles(req, c, { host: false, dash: false, compact: true })}
   ${classTabs(req, c, active, { href, icon, badge })}`;
-  return html`<div class="pagehead classhead"><div><span class="small muted classschool">${schoolLink(req, s)}</span><h1>${c.name}</h1>
+  return html`<div class="pagehead classhead"><div><span class="small muted classschool">${await schoolLink(req, s)}</span><h1>${c.name}</h1>
     <p class="muted">${meta}</p></div>
     ${!views && (chip || host || dash) ? html`<div class="row classacts">${chip}${dash ? html`<a class="btn" href="/class/${c.id}/dashboard" id="class-dash-link">${ico('🖥️', { size: 18 })} ${t('dash.entry.teacher')}</a>` : ''}${hostBtn}</div>` : ''}</div>
   ${c.archived_at ? html`<div class="notice warn archbanner"><span>${ico('🗄️', { size: 18 })} ${t('school.class.archivedBanner')}</span><form data-api="/api/classes/${c.id}/restore" data-reload data-toast="${t('school.class.restored', { name: c.name })}"><button class="btn btn-sm" type="submit">${t('school.class.restore')}</button></form></div>` : ''}
-  ${classTiles(req, c, { host, dash })}
+  ${await classTiles(req, c, { host, dash })}
   ${classTabs(req, c, active, { href, icon, badge })}`;
 }
 const classTabs = (req, c, active, { href, icon, badge }) => html`<nav class="tabs classtabs" aria-label="${c.name}">${CLASS_TABS.map(k => html`<a href="${href[k]}" ${k === active ? raw('aria-current="page"') : ''}><span aria-hidden="true">${ico(icon[k], { size: 18 })}</span> ${k === 'lessons' ? req.t('school.classTabs.games') : req.t(`school.classTabs.${k}`)}${badge[k] || ''}</a>`)}</nav>`;
 
-function requestsPanel(req, c, s, people) {
-  const t = req.t; const requests = S.pendingRequests(c.id);
+async function requestsPanel(req, c, s, people) {
+  const t = req.t; const requests = await S.pendingRequests(c.id);
   if (!requests.length) return '';
   // School accounts a join request might be the same student as. The ones in this class come first: the usual case is a
   // class that got login cards, then a child joins with their own account and is matched to their card.
   const inClass = new Set(people.map(p => p.id));
-  const accounts = S.members(s.id, 'student').filter(p => p.managed_school === s.id);
+  const accounts = (await S.members(s.id, 'student')).filter(p => p.managed_school === s.id);
   const here = accounts.filter(p => inClass.has(p.id)), elsewhere = accounts.filter(p => !inClass.has(p.id));
   const opts = (r, list) => list.map(p => html`<option value="${p.id}" data-confirm="${t('school.requests.mergeConfirm', { account: p.username, name: r.username })}">${nameOf(p)} (@${p.username})</option>`);
   return html`<section class="panel" id="requests" aria-labelledby="rq-h"><h2 id="rq-h">${ico('✋', { size: 28 })} ${t('school.requests.title', { count: requests.length })}</h2>
@@ -967,53 +976,55 @@ function studentRow(req, c, s, p, others, ginfo) {
 /** The Games tab's "Games students shared" (its sidebar, routes/game-shelf.js): games shared only with this class (each
  *  can be taken off it), and the ones taken off (each can be put back). Staff see students' real names.
  *  -> { count, pane() } */
-function classGamesPane(req, c, people) {
+async function classGamesPane(req, c, people) {
   const t = req.t, f = req.fmt;
-  const live = games.classGames(c.id, { limit: 200 });
-  const pane = () => {
-    const off = games.removedClassGames(c.id);
+  const live = await games.classGames(c.id, { limit: 200 });
+  const pane = async () => {
+    const off = await games.removedClassGames(c.id);
     const real = new Map(people.map(p => [p.id, nameOf(p)]));
     const who = g => { const n = real.get(g.owner_id); return n && n !== g.owner_name ? `@${g.owner_name} (${n})` : `@${g.owner_name}`; };
     return html`<div class="shelf-head" id="shared-games"><div class="shelf-title"><h2 id="shelf-h" tabindex="-1">${t('folders.studentShared')}</h2><p class="small muted">${t('school.classGames.text')}</p></div></div>
-    ${live.length ? html`<ul class="plain cg-list">${live.map(g => html`<li class="cg-row">
-      <a class="cg-cover" href="/g/${g.slug}" tabindex="-1" aria-hidden="true">${coverArt(g, 'cg-thumb')}</a>
+    ${live.length ? html`<ul class="plain cg-list">${await Promise.all(live.map(async g => html`<li class="cg-row">
+      <a class="cg-cover" href="/g/${g.slug}" tabindex="-1" aria-hidden="true">${await coverArt(g, 'cg-thumb')}</a>
       <div class="cg-body"><a href="/g/${g.slug}"><b dir="auto">${g.title}</b></a>
         <span class="small muted"><bdi>${t('school.classGames.by', { name: who(g) })}</bdi> · ${t('school.classGames.sharedAgo', { when: f.ago(g.shared_at) })}</span></div>
       <form class="cg-act" data-api="/api/classes/${c.id}/games/${g.id}/remove" data-reload data-confirm="${t('school.classGames.removeConfirm', { title: g.title, class: c.name })}"><button class="btn btn-sm" type="submit">${t('school.classGames.remove')}</button></form>
-    </li>`)}</ul>` : html`<div class="cl-none"><span class="emo">${ico('🎒', { size: 20 })}</span><div><b>${t('school.classGames.empty')}</b></div></div>`}
+    </li>`))}</ul>` : html`<div class="cl-none"><span class="emo">${ico('🎒', { size: 20 })}</span><div><b>${t('school.classGames.empty')}</b></div></div>`}
     ${off.length ? html`<details class="cg-off"><summary>${t('school.classGames.removedHeading', { count: off.length })}</summary>
-      <ul class="plain cg-list">${off.map(g => html`<li class="cg-row"><div class="cg-body">${games.canView(req.user, g) ? html`<b dir="auto">${g.icon} ${g.title}</b>` : html`<b>${ico('🎮', { size: 18 })} ${t('school.classGames.hiddenGame')}</b>`}
-        <span class="small muted"><bdi>${t('school.classGames.by', { name: who(g) })}</bdi></span></div>
-        <form class="cg-act" data-api="/api/classes/${c.id}/games/${g.id}/restore" data-reload><button class="btn btn-sm" type="submit">${t('school.classGames.restore')}</button></form></li>`)}</ul></details>` : ''}`;
+      <ul class="plain cg-list">${await Promise.all(
+      off.map(async g => html`<li class="cg-row"><div class="cg-body">${(await games.canView(req.user, g)) ? html`<b dir="auto">${g.icon} ${g.title}</b>` : html`<b>${ico('🎮', { size: 18 })} ${t('school.classGames.hiddenGame')}</b>`}
+          <span class="small muted"><bdi>${t('school.classGames.by', { name: who(g) })}</bdi></span></div>
+          <form class="cg-act" data-api="/api/classes/${c.id}/games/${g.id}/restore" data-reload><button class="btn btn-sm" type="submit">${t('school.classGames.restore')}</button></form></li>`)
+    )}</ul></details>` : ''}`;
   };
   return { count: live.length, pane };
 }
 /** The Games tab (docs/decisions.md "Folders in a sidebar, on Build and the class page"): the sidebar (Build new game,
  *  Assigned to <class>, Find Oomba games, My folders, Shared by colleagues, Games students shared, Google Classroom)
  *  and what is picked, swapped in place by public/js/shelf.js. Folders and Assign only for the school's staff. */
-function gamesShelfCtx(req, c, people) {
-  const staff = S.schoolsOf(req.user.id).some(s => s.id === c.school_id && s.role !== 'student');
+async function gamesShelfCtx(req, c, people) {
+  const staff = (await S.schoolsOf(req.user.id)).some(s => s.id === c.school_id && s.role !== 'student');
   // The Google Classroom button: the sidebar's foot on wider screens, the foot of the phone's Assigned view
   // (game-shelf.js phoneLib; CSS shows one).
-  const gc = gcLessonsButton(req, c);
-  return { kind: 'class', base: `/class/${c.id}`, c, staff: staff && !c.archived_at, folders: staff, assigned: assignedPane(req, c, { tools: gc }), students: classGamesPane(req, c, people), gc };
+  const gc = await gcLessonsButton(req, c);
+  return { kind: 'class', base: `/class/${c.id}`, c, staff: staff && !c.archived_at, folders: staff, assigned: await assignedPane(req, c, { tools: gc }), students: await classGamesPane(req, c, people), gc };
 }
 async function teacherClass(req, res, c) {
-  const t = req.t; const s = S.getSchool(c.school_id); const st = S.settingsOf(s);
+  const t = req.t; const s = await S.getSchool(c.school_id); const st = S.settingsOf(s);
   const tab = ['students', 'settings'].includes(req.query.tab) ? req.query.tab : 'lessons';
-  const people = S.roster(c.id), teachers = people.filter(p => p.role === 'teacher'), students = people.filter(p => p.role === 'student');
-  const others = S.classesOfSchool(s.id).filter(x => x.id !== c.id);
+  const people = await S.roster(c.id), teachers = people.filter(p => p.role === 'teacher'), students = people.filter(p => p.role === 'student');
+  const others = (await S.classesOfSchool(s.id)).filter(x => x.id !== c.id);
   const inClass = new Set(people.map(p => p.id));
-  const classes = S.memberClasses(s.id);
+  const classes = await S.memberClasses(s.id);
   // Students of the school who aren't in this class; the ones in no class at all first.
-  const schoolStudents = S.members(s.id, 'student').filter(p => !inClass.has(p.id)).map((p, i) => ({ p, i, placed: classes[p.id] ? 1 : 0 })).sort((a, z) => a.placed - z.placed || a.i - z.i).map(x => x.p);
-  const schoolStaff = S.members(s.id, 'staff').filter(p => !inClass.has(p.id));
+  const schoolStudents = (await S.members(s.id, 'student')).filter(p => !inClass.has(p.id)).map((p, i) => ({ p, i, placed: classes[p.id] ? 1 : 0 })).sort((a, z) => a.placed - z.placed || a.i - z.i).map(x => x.p);
+  const schoolStaff = (await S.members(s.id, 'staff')).filter(p => !inClass.has(p.id));
   const cardable = students.filter(p => p.managed_school === s.id).length;
-  const manager = S.canManageSchool(req.user, s.id);
-  const ginfo = googleRosterInfo(students.map(p => p.id));
+  const manager = await S.canManageSchool(req.user, s.id);
+  const ginfo = await googleRosterInfo(students.map(p => p.id));
 
   // Jump chips: requests, the roster, adding students and the class code (what a teacher needs while projecting) up top.
-  const nReq = S.pendingRequests(c.id).length;
+  const nReq = (await S.pendingRequests(c.id)).length;
   // Students already at the school: ticked into this class. With an empty class and students at the school who are in
   // no class yet, this list comes first and open (making new accounts for them would mean two login cards per child).
   const pickFirst = !students.length && schoolStudents.some(p => !classes[p.id]);
@@ -1028,15 +1039,15 @@ async function teacherClass(req, res, c) {
     </form></details>` : '';
   // The Google ways in, one card under New school accounts (the way most classes start): invites by school Google
   // account, and Google Classroom's import at its foot. The import alone (Google sign-in off) is a card of its own.
-  const gcHint = gcRosterHint(req, c);
-  const googlePanel = classInvitesPanel(req, c, s, gcHint) || (gcHint ? html`<section class="panel" id="gc-import">${gcHint}</section>` : '');
+  const gcHint = await gcRosterHint(req, c);
+  const googlePanel = (await classInvitesPanel(req, c, s, gcHint)) || (gcHint ? html`<section class="panel" id="gc-import">${gcHint}</section>` : '');
   // Login cards this teacher made for this class in the last day, still here to print (only for them).
   const myCards = [...CARDS.entries()].filter(([, v]) => v.by === req.user.id && v.classId === c.id && v.exp > Date.now()).sort((a, z) => z[1].exp - a[1].exp);
   const studentsTab = html`
   ${myCards.length ? html`<p class="notice" id="cards-again">${ico('🪪', { size: 18 })} ${t('school.cards.again', { count: myCards[0][1].cards.length })} <a class="btn btn-sm" href="/cards/${myCards[0][0]}">${t('school.cards.open')}</a></p>` : ''}
   ${jumpNav(t, [nReq ? ['requests', `✋ ${t('school.requests.title', { count: nReq })}`] : null, students.length ? ['roster', `👩‍🎓 ${t('school.class.studentsN', { count: students.length })}`] : null,
     ['add-students', `🪪 ${t('school.class.newAccounts')}`], ['class-code', html`🔑 ${t('school.class.joinCode')} <code dir="ltr">${c.join_code}</code>`]])}
-  ${requestsPanel(req, c, s, people)}
+  ${await requestsPanel(req, c, s, people)}
   ${students.length ? html`<section class="panel" id="roster" aria-labelledby="stu-h"><div class="panelhead"><h2 id="stu-h">${ico('👩‍🎓', { size: 28 })} ${t('school.class.studentsN', { count: students.length })}</h2>
       ${cardable ? html`<form data-api="/api/classes/${c.id}/cards" data-confirm="${t('school.class.reprintConfirm', { count: cardable })}"><button class="btn btn-sm" type="submit">${ico('🪪', { size: 18 })} ${t('school.class.reprint')}</button></form>` : ''}</div>
     ${students.length > 8 ? nameFilter(t, 'roster-list') : ''}
@@ -1058,9 +1069,9 @@ async function teacherClass(req, res, c) {
     <form data-api="/api/classes/${c.id}/code" data-reload data-confirm="${t('school.class.newCodeConfirm')}"><button class="btn btn-sm" type="submit">${ico('🔄', { size: 18 })} ${t('school.class.newCode')}</button></form>
     ${classGoogleJoin(req, c, s)}</section>`;
 
-  const admins = S.members(s.id, 'staff').filter(p => p.role === 'admin').map(nameOf).join(', ');
+  const admins = (await S.members(s.id, 'staff')).filter(p => p.role === 'admin').map(nameOf).join(', ');
   const iTeach = teachers.some(p => p.id === req.user.id);
-  const canDelete = !S.everHadStudents(c.id);
+  const canDelete = !(await S.everHadStudents(c.id));
   const settingsTab = html`
   <section class="panel"><h2>${ico('✏️', { size: 28 })} ${t('school.class.details')}</h2>
     <form class="formgrid detailsform" data-api="/api/classes/${c.id}" data-reload data-toast="${t('school.settings.saved')}" novalidate>
@@ -1086,42 +1097,42 @@ async function teacherClass(req, res, c) {
 
   // A teacher of one class lands here from My classes (/teach opens their one class): the teaching loop's card, while it
   // shows, comes with them, on the Lessons tab.
-  const loopHere = tab === 'lessons' && (onlyClass(req.user) || {}).id === c.id && TL.showCard(await TL.loopState(req.user));
-  const loopCard = loopHere ? teacherLoop(t, { variant: 'compact', links: TL.loopLinks(req.user), state: await TL.loopState(req.user), live: liveOn() && liveCanHost(req.user) }) : '';
+  const loopHere = tab === 'lessons' && ((await onlyClass(req.user)) || {}).id === c.id && TL.showCard(await TL.loopState(req.user));
+  const loopCard = loopHere ? teacherLoop(t, { variant: 'compact', links: await TL.loopLinks(req.user), state: await TL.loopState(req.user), live: liveOn() && (await liveCanHost(req.user)) }) : '';
   // Teams for live games live on the Students tab (owner, 18 Nov 2026), next to the roster they are made from.
-  const teams = tab === 'students' ? classTeamsSection(req, c) : { html: '', scripts: [] };
-  const gamesCtx = tab === 'lessons' ? gamesShelfCtx(req, c, people) : null;
-  if (gamesCtx && (shelfRedirect(req, res, gamesCtx) || shelfReply(req, res, gamesCtx))) return;
+  const teams = tab === 'students' ? await classTeamsSection(req, c) : { html: '', scripts: [] };
+  const gamesCtx = tab === 'lessons' ? await gamesShelfCtx(req, c, people) : null;
+  if (gamesCtx && (shelfRedirect(req, res, gamesCtx) || (await shelfReply(req, res, gamesCtx)))) return;
   // Just made on My classes (?made=1, POST /api/classes): a welcome line saying what to do next, the Hub when it is open
   // for this class. Only while the class still has no students.
   const made = req.query.made === '1' && !people.some(p => p.role === 'student')
-    ? html`<p class="notice good" role="status" id="class-made">${ico('🎉', { size: 18 })} ${t(hubOpenFor(req.user, c) ? 'school.class.madeHub' : 'school.class.made', { name: c.name })}</p>` : '';
-  const body = html`${classHeader(req, c, tab)}${made}${loopCard}
-  ${tab === 'students' ? html`${studentsTab}${teams.html}` : tab === 'settings' ? settingsTab : shelf(req, gamesCtx, { id: 'lessons' })}`;
-  page(req, res, { title: c.name, active: 'classes', body, head: loopHere ? html`${CSS}${LOOP_CSS}` : CSS, scripts: ['/js/schools.js', ...teams.scripts, ...(gamesCtx ? ['/js/shelf.js'] : [])], ...classBack(req, c) });
+    ? html`<p class="notice good" role="status" id="class-made">${ico('🎉', { size: 18 })} ${t((await hubOpenFor(req.user, c)) ? 'school.class.madeHub' : 'school.class.made', { name: c.name })}</p>` : '';
+  const body = html`${await classHeader(req, c, tab)}${made}${loopCard}
+  ${tab === 'students' ? html`${studentsTab}${teams.html}` : tab === 'settings' ? settingsTab : await shelf(req, gamesCtx, { id: 'lessons' })}`;
+  await page(req, res, { title: c.name, active: 'classes', body, head: loopHere ? html`${CSS}${LOOP_CSS}` : CSS, scripts: ['/js/schools.js', ...teams.scripts, ...(gamesCtx ? ['/js/shelf.js'] : [])], ...(await classBack(req, c)) });
 }
-function studentClass(req, res, c) {
-  const t = req.t; const s = S.getSchool(c.school_id);
-  const people = S.roster(c.id);
+async function studentClass(req, res, c) {
+  const t = req.t; const s = await S.getSchool(c.school_id);
+  const people = await S.roster(c.id);
   const teachers = people.filter(p => p.role === 'teacher'), classmates = people.filter(p => p.role === 'student' && p.id !== req.user.id);
   // A student's first day in the class (joined in the last day, by its code or once their teacher said yes): a welcome
   // line, pointing at My desk when the class has the Hub for them. No names but the class's, no prices.
-  const me = S.classMember(c.id, req.user.id);
-  const desk = deskLink(req, c);
+  const me = await S.classMember(c.id, req.user.id);
+  const desk = await deskLink(req, c);
   const welcome = me && me.role === 'student' && me.joined_at > Date.now() - 864e5
     ? html`<p class="notice good" role="status" id="class-welcome">${ico('🎒', { size: 18 })} ${t(desk ? 'classes.welcomeDesk' : 'classes.welcome', { name: c.name })}</p>` : '';
   const body = html`
   <div class="pagehead"><div><span class="small muted">${s.name}</span><h1>${c.name}</h1>
-    <p class="muted">${[c.subject, gradeLabel(t, c.grade)].filter(Boolean).join(' · ')}</p></div>${DASH.isStudent(req.user, c) ? html`<a class="btn" href="/class/${c.id}/dashboard" id="class-dash-link">${ico('🖥️', { size: 18 })} ${t('dash.entry.student')}</a>` : ''}${desk}${studentNotYou(req, me?.role === 'student')}</div>
+    <p class="muted">${[c.subject, gradeLabel(t, c.grade)].filter(Boolean).join(' · ')}</p></div>${(await DASH.isStudent(req.user, c)) ? html`<a class="btn" href="/class/${c.id}/dashboard" id="class-dash-link">${ico('🖥️', { size: 18 })} ${t('dash.entry.student')}</a>` : ''}${desk}${await studentNotYou(req, me?.role === 'student')}</div>
   ${welcome}
   ${classLiveBanner(req, c)}
-  ${manipBanner(req, c)}
-  ${myPointsPanel(req, c)}
-  ${studentLessonsPanel(req, c)}
-  ${studentGamesPanel(req, c, teachers)}
+  ${await manipBanner(req, c)}
+  ${await myPointsPanel(req, c)}
+  ${await studentLessonsPanel(req, c)}
+  ${await studentGamesPanel(req, c, teachers)}
   <div class="cols2"><section class="panel"><h2>${ico('🍎', { size: 28 })} ${t('school.class.teachers')}</h2><ul class="plain chips-list">${teachers.map(p => html`<li class="pp">${avatar(p, 28)} ${nameOf(p)}</li>`)}</ul></section>
   <section class="panel"><h2>${ico('👫', { size: 28 })} ${t('classes.classmates', { count: classmates.length })}</h2>${classmates.length ? html`<ul class="plain chips-list">${classmates.map(p => html`<li class="pp">${avatar(p, 28)} ${p.display_name}</li>`)}</ul>` : ''}</section></div>`;
-  page(req, res, { title: c.name, active: 'classes', body, head: CSS, back: HOME, backLabel: t('nav.home'), scripts: liveOn() ? ['/js/class-live.js'] : [] });
+  await page(req, res, { title: c.name, active: 'classes', body, head: CSS, back: HOME, backLabel: t('nav.home'), scripts: liveOn() ? ['/js/class-live.js'] : [] });
 }
 
 /** "My points" on a student's class page (docs/decisions.md "Dashboard points: reasons, whole-class points, the
@@ -1129,10 +1140,10 @@ function studentClass(req, res, c) {
  *  and the whole class's together), then two matching cards, "Just me" (their own points by reason and their latest
  *  awards) and "Whole class" (the class's points by reason and its latest awards). Never another student's name or
  *  points, never a ranking. Only once the class has points at all (a class that doesn't use them sees nothing new). */
-export function myPointsPanel(req, c) {
-  if (!DASH.isStudent(req.user, c) || !DASH.hasPoints(c)) return '';
-  const t = req.t, f = req.fmt, p = DASH.pointsMine(c, req.user.id);
-  const tz = S.zoneOf(S.getSchool(c.school_id)) || DASH.FALLBACK_TZ;
+export async function myPointsPanel(req, c) {
+  if (!(await DASH.isStudent(req.user, c)) || !(await DASH.hasPoints(c))) return '';
+  const t = req.t, f = req.fmt, p = await DASH.pointsMine(c, req.user.id);
+  const tz = S.zoneOf(await S.getSchool(c.school_id)) || DASH.FALLBACK_TZ;
   const day = at => f.date(at, { weekday: 'short', month: 'short', day: 'numeric', timeZone: tz });
   const word = r => t(`dash.w.score.r_${r}`), icon = r => REASON_ICON[r] || '⭐';
   const chips = r => { const keys = DASH.POINT_REASONS.filter(k => r[k]); return keys.length ? html`<ul class="plain mp-chips">${keys.map(k => html`<li class="mp-chip">${ico(icon(k), { size: 18 })} ${word(k)} <b>${f.int(r[k])}</b></li>`)}</ul>` : ''; };
@@ -1164,152 +1175,155 @@ export function classLiveBanner(req, c, n = 0) {
     <b>${ico('📡', { size: 18 })} ${t('classes.live.title')}</b> <span id="class-live-game${x}" data-live-game>${r ? r.title : ''}</span>
     <a class="btn btn-primary" id="class-live-join${x}" data-live-join href="${r ? `/join#${r.code}` : '/join'}">${t('classes.live.join')}</a></div>`;
 }
-router.get('/api/classes/:id/live', requireUser, (req, res) => {
-  const c = S.getClass(req.params.id);
-  if (!c || !S.canViewClass(req.user, c)) return res.status(404).json({ error: req.t('errors.api.notFound') });
+router.get('/api/classes/:id/live', requireUser, async (req, res) => {
+  const c = await S.getClass(req.params.id);
+  if (!c || !(await S.canViewClass(req.user, c))) return res.status(404).json({ error: req.t('errors.api.notFound') });
   res.set('Cache-Control', 'no-store');
   res.json({ live: liveRoomOf(c) });
 });
 
 /** "Games from our class" on a student's class page: games shared only with this class (everyone who can open this
  *  page can open each of them). */
-function studentGamesPanel(req, c, teachers = []) {
-  const t = req.t; const list = games.classGames(c.id, { limit: 200 });
+async function studentGamesPanel(req, c, teachers = []) {
+  const t = req.t; const list = await games.classGames(c.id, { limit: 200 });
   // A teacher's own game is credited with the name the class knows them by (as in the Teachers list), not a username.
   const staff = new Map(teachers.map(p => [p.id, nameOf(p)]));
   return html`<section class="panel" aria-labelledby="cg-h"><h2 id="cg-h">${ico('🎮', { size: 28 })} ${t('classes.games.heading')}</h2>
-    ${list.length ? cardGrid(list, { classPill: false, byName: g => staff.get(g.owner_id) || null }) : emptyState({ emoji: '🎒', title: t('classes.games.emptyTitle'), text: t('classes.games.emptyText'), action: req.user.is_guest ? null : { href: S.isSchoolStaff(req.user) ? '/tools' : '/build', label: t('classes.games.emptyAction') } })}
+    ${list.length ? await cardGrid(list, { classPill: false, byName: g => staff.get(g.owner_id) || null }) : emptyState({ emoji: '🎒', title: t('classes.games.emptyTitle'), text: t('classes.games.emptyText'), action: req.user.is_guest ? null : { href: (await S.isSchoolStaff(req.user)) ? '/tools' : '/build', label: t('classes.games.emptyAction') } })}
   </section>`;
 }
 
 // ---- class APIs
 // A class's teacher (or a school admin) takes a game off the class / puts it back. 404 when the game isn't on (or
 // wasn't taken off) this class's list.
-router.post('/api/classes/:id/games/:gid/remove', requireUser, (req, res) => {
-  const c = loadClass(req, res); if (!c) return;
-  const r = S.removeClassGame(req.user, c.id, String(req.params.gid));
+router.post('/api/classes/:id/games/:gid/remove', requireUser, async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return;
+  const r = await S.removeClassGame(req.user, c.id, String(req.params.gid));
   if (!r.ok) return err(req, res, 'gameNotHere', 404);
   res.json({ ok: true, toast: req.t('school.classGames.removed', { class: c.name }) });
 });
-router.post('/api/classes/:id/games/:gid/restore', requireUser, (req, res) => {
-  const c = loadClass(req, res); if (!c) return;
-  const r = S.restoreClassGame(req.user, c.id, String(req.params.gid));
+router.post('/api/classes/:id/games/:gid/restore', requireUser, async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return;
+  const r = await S.restoreClassGame(req.user, c.id, String(req.params.gid));
   if (!r.ok) return err(req, res, 'gameNotHere', 404);
   res.json({ ok: true, toast: req.t('school.classGames.restored', { class: c.name }) });
 });
 // (before /api/classes/:id, which would otherwise catch 'join')
-router.post('/api/classes/join', requireUser, rateLimit('class-join', 20, 3600e3), (req, res) => {
+router.post('/api/classes/join', requireUser, rateLimit('class-join', 20, 3600e3), async (req, res) => {
   // 7 numbers is a live game code, typed in the class box: on to the Join a game page with it (the code goes in the
   // #fragment, never in an address the server sees).
   const typed = String(b(req).code || '').replace(/[\s-]/g, '');
   if (/^\d{7}$/.test(typed)) return res.json({ ok: true, toast: req.t('classes.gameCode'), redirect: `/join#${typed}` });
-  const r = S.requestJoin(req.user, b(req).code);
+  const r = await S.requestJoin(req.user, b(req).code);
   if (!r.ok) return err(req, res, r.code);
   if (r.state === 'pending') return res.json({ ok: true, state: r.state, toast: req.t('classes.sent', { name: r.class.name }), redirect: '/classes?sent=1' });
   res.json({ ok: true, state: r.state, redirect: `/class/${r.class.id}` });
 });
-router.post('/api/classes/:id', requireUser, (req, res) => { const c = loadClass(req, res); if (!c) return; const { name, subject, grade } = b(req); if (!String(name || '').trim()) return fieldErr(res, 'name', req.t('school.errors.className')); send(req, res, S.updateClass(req.user, c.id, { name, subject, grade })); });
-router.post('/api/classes/:id/code', requireUser, (req, res) => { const c = loadClass(req, res); if (!c) return; send(req, res, S.newCode(req.user, c.id)); });
-router.post('/api/classes/:id/archive', requireUser, (req, res) => { const c = loadClass(req, res); if (!c) return; send(req, res, S.archiveClass(req.user, c.id, true)); });
-router.post('/api/classes/:id/restore', requireUser, (req, res) => { const c = loadClass(req, res); if (!c) return; send(req, res, S.archiveClass(req.user, c.id, false)); });
-router.post('/api/classes/:id/delete', requireUser, (req, res) => {
-  const c = loadClass(req, res); if (!c) return;
-  const s = S.getSchool(c.school_id);
+router.post('/api/classes/:id', requireUser, async (req, res) => { const c = await loadClass(req, res); if (!c) return; const { name, subject, grade } = b(req); if (!String(name || '').trim()) return fieldErr(res, 'name', req.t('school.errors.className')); send(req, res, await S.updateClass(req.user, c.id, { name, subject, grade })); });
+router.post('/api/classes/:id/code', requireUser, async (req, res) => { const c = await loadClass(req, res); if (!c) return; send(req, res, await S.newCode(req.user, c.id)); });
+router.post('/api/classes/:id/archive', requireUser, async (req, res) => { const c = await loadClass(req, res); if (!c) return; send(req, res, await S.archiveClass(req.user, c.id, true)); });
+router.post('/api/classes/:id/restore', requireUser, async (req, res) => { const c = await loadClass(req, res); if (!c) return; send(req, res, await S.archiveClass(req.user, c.id, false)); });
+router.post('/api/classes/:id/delete', requireUser, async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return;
+  const s = await S.getSchool(c.school_id);
   // Afterwards: back to the school page when deleted from there (or by a school admin who doesn't teach it), else My classes.
-  const toSchool = b(req).from === 'school' || (!S.teaches(req.user, c.id) && S.canManageSchool(req.user, s.id));
-  send(req, res, S.deleteClass(req.user, c.id), { toast: req.t('school.class.deleted', { name: c.name }), redirect: toSchool ? `/school/${s.slug}` : '/teach' });
+  const toSchool = b(req).from === 'school' || (!(await S.teaches(req.user, c.id)) && (await S.canManageSchool(req.user, s.id)));
+  send(req, res, await S.deleteClass(req.user, c.id), { toast: req.t('school.class.deleted', { name: c.name }), redirect: toSchool ? `/school/${s.slug}` : '/teach' });
 });
-router.post('/api/classes/:id/students', requireUser, rateLimit('school-add', 120, 3600e3), (req, res) => {
-  const c = loadClass(req, res); if (!c) return;
-  const t = req.t; const s = S.getSchool(c.school_id);
+router.post('/api/classes/:id/students', requireUser, rateLimit('school-add', 120, 3600e3), async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return;
+  const t = req.t; const s = await S.getSchool(c.school_id);
   const existing = asList(b(req).existing);
   if (existing.length || b(req).mode === 'existing') {
     if (!existing.length) return res.status(400).json({ error: t('school.errors.tickStudents') });
     // Students already at the school, ticked in the list: all must be students of this school.
-    if (existing.some(id => { const m = S.membership(s.id, id); return !m || m.role !== 'student'; })) return err(req, res, 'notInSchool');
-    for (const id of existing) S.addToClass(req.user, c.id, id, 'student');
+    if (await someAsync(
+      existing,
+      async id => { const m = await S.membership(s.id, id); return !m || m.role !== 'student'; }
+    )) return err(req, res, 'notInSchool');
+    for (const id of existing) await S.addToClass(req.user, c.id, id, 'student');
     return res.json({ ok: true, toast: t('school.class.addedN', { count: existing.length }) });
   }
   const names = parseNames(b(req).names);
   if (!names.length) return fieldErr(res, 'names', t('school.errors.names'));
-  const same = sameNames(s.id, names);
+  const same = await sameNames(s.id, names);
   if (same.length) return fieldErr(res, 'names', sameNamesError(req, s, same));
   const made = [];
-  for (const n of names) { const r = S.createSchoolAccount(req.user, s.id, { rosterName: n, grade: b(req).grade }); if (r.ok) { S.addToClass(req.user, c.id, r.user.id, 'student'); made.push(card(r)); } }
+  for (const n of names) { const r = await S.createSchoolAccount(req.user, s.id, { rosterName: n, grade: b(req).grade }); if (r.ok) { await S.addToClass(req.user, c.id, r.user.id, 'student'); made.push(card(r)); } }
   res.json({ ok: true, redirect: `/cards/${keepCards(req.user, made, { schoolId: s.id, classId: c.id })}` });
 });
 // New login cards for every school-account student in the class (old passwords stop working; they are signed out).
-router.post('/api/classes/:id/cards', requireUser, rateLimit('class-cards', 10, 3600e3), (req, res) => {
-  const c = loadClass(req, res); if (!c) return;
-  const students = S.roster(c.id).filter(p => p.role === 'student');
+router.post('/api/classes/:id/cards', requireUser, rateLimit('class-cards', 10, 3600e3), async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return;
+  const students = (await S.roster(c.id)).filter(p => p.role === 'student');
   const made = [], skipped = [];
   for (const p of students) {
     if (p.managed_school !== c.school_id) { skipped.push(nameOf(p)); continue; }
-    const sm = S.membership(c.school_id, p.id); if (!sm || sm.role !== 'student') continue;
-    const r = S.resetSchoolPassword(req.user, c.school_id, p.id);
+    const sm = await S.membership(c.school_id, p.id); if (!sm || sm.role !== 'student') continue;
+    const r = await S.resetSchoolPassword(req.user, c.school_id, p.id);
     if (r.ok) made.push({ name: nameOf(p), username: r.username, password: r.password });
   }
   if (!made.length) return err(req, res, 'noSchoolAccounts');
   res.json({ ok: true, redirect: `/cards/${keepCards(req.user, made, { schoolId: c.school_id, classId: c.id, skipped })}` });
 });
-router.post('/api/classes/:id/teachers', requireUser, (req, res) => {
-  const c = loadClass(req, res); if (!c) return;
+router.post('/api/classes/:id/teachers', requireUser, async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return;
   if (!String(b(req).userId || '').trim()) return fieldErr(res, 'userId', req.t('school.errors.chooseTeacher'));
-  const m = S.membership(c.school_id, b(req).userId);
+  const m = await S.membership(c.school_id, b(req).userId);
   if (!m || m.role === 'student') return err(req, res, 'badRole');
-  send(req, res, S.addToClass(req.user, c.id, m.user_id, 'teacher'));
+  send(req, res, await S.addToClass(req.user, c.id, m.user_id, 'teacher'));
 });
-const memberOf = (req, res, c) => { const m = S.classMember(c.id, req.params.uid); if (!m) { no(req, res); return null; } return m; };
-router.post('/api/classes/:id/students/:uid/remove', requireUser, (req, res) => {
-  const c = loadClass(req, res); if (!c) return; const m = memberOf(req, res, c); if (!m) return;
-  if (m.role === 'teacher' && S.roster(c.id).filter(p => p.role === 'teacher').length < 2) return err(req, res, 'lastTeacher');
-  const r = S.removeFromClass(req.user, c.id, m.user_id);
+const memberOf = async (req, res, c) => { const m = await S.classMember(c.id, req.params.uid); if (!m) { await no(req, res); return null; } return m; };
+router.post('/api/classes/:id/students/:uid/remove', requireUser, async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return; const m = await memberOf(req, res, c); if (!m) return;
+  if (m.role === 'teacher' && (await S.roster(c.id)).filter(p => p.role === 'teacher').length < 2) return err(req, res, 'lastTeacher');
+  const r = await S.removeFromClass(req.user, c.id, m.user_id);
   // Leaving a class yourself: the class may no longer be yours to open, so go back to My classes (or the school page).
   if (r.ok && m.user_id === req.user.id) {
-    const s = S.getSchool(c.school_id);
-    return res.json({ ok: true, toast: req.t('school.class.left', { name: c.name }), redirect: S.canManageSchool(req.user, s.id) ? `/school/${s.slug}` : '/teach' });
+    const s = await S.getSchool(c.school_id);
+    return res.json({ ok: true, toast: req.t('school.class.left', { name: c.name }), redirect: (await S.canManageSchool(req.user, s.id)) ? `/school/${s.slug}` : '/teach' });
   }
   send(req, res, r);
 });
-router.post('/api/classes/:id/students/:uid/move', requireUser, (req, res) => {
-  const c = loadClass(req, res); if (!c) return; const m = memberOf(req, res, c); if (!m) return;
-  if (m.role !== 'student') return no(req, res);
+router.post('/api/classes/:id/students/:uid/move', requireUser, async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return; const m = await memberOf(req, res, c); if (!m) return;
+  if (m.role !== 'student') return await no(req, res);
   if (!String(b(req).to || '').trim()) return fieldErr(res, 'to', req.t('school.errors.chooseClass'));
   // Teachers can move their students to any class of the same school (the other class's teacher sees them arrive).
-  const to = S.getClass(b(req).to);
-  if (!to || to.school_id !== c.school_id || to.archived_at || to.id === c.id) return no(req, res);
-  const p = S.roster(c.id).find(x => x.id === m.user_id);
-  send(req, res, S.moveStudent(req.user, c.id, to.id, m.user_id), { toast: req.t('school.class.moved', { name: p ? nameOf(p) : '', class: to.name }) });
+  const to = await S.getClass(b(req).to);
+  if (!to || to.school_id !== c.school_id || to.archived_at || to.id === c.id) return await no(req, res);
+  const p = (await S.roster(c.id)).find(x => x.id === m.user_id);
+  send(req, res, await S.moveStudent(req.user, c.id, to.id, m.user_id), { toast: req.t('school.class.moved', { name: p ? nameOf(p) : '', class: to.name }) });
 });
-router.post('/api/classes/:id/students/:uid/password', requireUser, (req, res) => {
-  const c = loadClass(req, res); if (!c) return; const m = memberOf(req, res, c); if (!m) return;
-  const sm = S.membership(c.school_id, m.user_id);
+router.post('/api/classes/:id/students/:uid/password', requireUser, async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return; const m = await memberOf(req, res, c); if (!m) return;
+  const sm = await S.membership(c.school_id, m.user_id);
   // Students only: staff passwords are reset by school admins on the People tab.
-  if (m.role !== 'student' || !sm || sm.role !== 'student') return no(req, res);
-  const r = S.resetSchoolPassword(req.user, c.school_id, m.user_id);
+  if (m.role !== 'student' || !sm || sm.role !== 'student') return await no(req, res);
+  const r = await S.resetSchoolPassword(req.user, c.school_id, m.user_id);
   if (!r.ok) return err(req, res, r.code);
   res.json({ ok: true, redirect: `/cards/${keepCards(req.user, [{ name: (sm && sm.roster_name) || r.user.display_name, username: r.username, password: r.password }], { schoolId: c.school_id, classId: c.id })}` });
 });
-const loadRequest = (req, res) => { const c = S.requestClass(req.params.rid); if (!c || !S.canManageClass(req.user, c)) { no(req, res); return null; } return c; };
-router.post('/api/join-requests/:rid/approve', requireUser, (req, res) => {
-  const c = loadRequest(req, res); if (!c) return;
+const loadRequest = async (req, res) => { const c = await S.requestClass(req.params.rid); if (!c || !(await S.canManageClass(req.user, c))) { await no(req, res); return null; } return c; };
+router.post('/api/join-requests/:rid/approve', requireUser, async (req, res) => {
+  const c = await loadRequest(req, res); if (!c) return;
   const { rosterName, sameAs } = b(req);
   if (!String(rosterName || '').trim() && !sameAs) return fieldErr(res, 'rosterName', req.t('school.errors.rosterName'));
-  send(req, res, S.approveRequest(req.user, req.params.rid, { rosterName, sameAs: sameAs || null }));
+  send(req, res, await S.approveRequest(req.user, req.params.rid, { rosterName, sameAs: sameAs || null }));
 });
-router.post('/api/join-requests/:rid/decline', requireUser, (req, res) => { const c = loadRequest(req, res); if (!c) return; send(req, res, S.declineRequest(req.user, req.params.rid)); });
+router.post('/api/join-requests/:rid/decline', requireUser, async (req, res) => { const c = await loadRequest(req, res); if (!c) return; send(req, res, await S.declineRequest(req.user, req.params.rid)); });
 
 // ================================================================ login cards
-router.get('/cards/:k', requireUser, (req, res) => {
+router.get('/cards/:k', requireUser, async (req, res) => {
   const t = req.t; const v = CARDS.get(req.params.k);
-  if (!v || v.by !== req.user.id || v.exp < Date.now()) return notFound(req, res, t('school.cards.gone'));
-  const s = S.getSchool(v.schoolId); const c = v.classId ? S.getClass(v.classId) : null;
+  if (!v || v.by !== req.user.id || v.exp < Date.now()) return await notFound(req, res, t('school.cards.gone'));
+  const s = await S.getSchool(v.schoolId); const c = v.classId ? await S.getClass(v.classId) : null;
   const site = `${siteHost(req).replace(/^www\./, '')}/login`;
   const back = v.back === 'class' && c ? { href: `/class/${c.id}?tab=students`, label: t('school.cards.backClass', { name: c.name }) }
     : s ? { href: `/school/${s.slug}?tab=people`, label: t('school.cards.backPeople') } : { href: '/teach', label: t('school.teach.title') };
   // A class with students and nothing assigned yet: the next thing to do is one tap away (Learn, where every game and
   // course has "Assign").
-  const nextGame = !!c && S.canManageClass(req.user, c) && !L.classLessons(c.id).length;
+  const nextGame = !!c && (await S.canManageClass(req.user, c)) && !(await L.classLessons(c.id)).length;
   const body = html`
   <div class="pagehead noprint cardsbar"><div><h1>${ico('🪪', { size: 36 })} ${t('school.cards.title')}</h1><p class="muted">${t('school.cards.count', { count: v.cards.length })}</p></div><div class="row"><button class="btn btn-primary" type="button" data-print>${ico('🖨️', { size: 18 })} ${t('school.cards.print')}</button><a class="btn" href="${back.href}">${back.label}</a></div></div>
   <p class="notice warn noprint">${t('school.cards.once')}</p>
@@ -1321,7 +1335,7 @@ router.get('/cards/:k', requireUser, (req, res) => {
     <div class="lc-name">${x.name}</div>
     <dl><dt>${t('school.cards.site')}</dt><dd dir="ltr">${site}</dd><dt>${t('school.cards.username')}</dt><dd dir="ltr"><b>${x.username}</b></dd><dt>${t('school.cards.password')}</dt><dd dir="ltr"><b>${x.password}</b></dd></dl>
   </div>`)}</div>`;
-  page(req, res, { title: t('school.cards.title'), active: 'classes', body, head: CSS, scripts: ['/js/schools.js'] });
+  await page(req, res, { title: t('school.cards.title'), active: 'classes', body, head: CSS, scripts: ['/js/schools.js'] });
 });
 
 // ================================================================ students: the Class tab (/classes)
@@ -1331,17 +1345,17 @@ router.get('/cards/:k', requireUser, (req, res) => {
 // Joining a class, the waiting list and "Not you?" stay. Only the teachers' names are shown (as on the class page),
 // never classmates.
 /** A student's next step in a class lesson (the first not done), for "Next: …". */
-function nextStep(cl, userId) {
-  const done = P.forStudent(cl.id, userId);
-  const s = L.steps(cl.lesson_id).find(x => !done[x.id] || done[x.id].status !== 'done');
+async function nextStep(cl, userId) {
+  const done = await P.forStudent(cl.id, userId);
+  const s = (await L.steps(cl.lesson_id)).find(x => !done[x.id] || done[x.id].status !== 'done');
   return s ? (s.title || s.game_title || '') : '';
 }
-function classSection(req, c, i, many) {
+async function classSection(req, c, i, many) {
   const t = req.t, u = req.user;
-  const todo = P.toDoFor(c.id, u.id), live = liveRoomOf(c);
-  const list = games.classGames(c.id, { limit: 9 });
-  const row = x => {
-    const total = x.cl.steps, doneN = total - x.left, step = nextStep(x.cl, u.id);
+  const todo = await P.toDoFor(c.id, u.id), live = liveRoomOf(c);
+  const list = await games.classGames(c.id, { limit: 9 });
+  const row = async x => {
+    const total = x.cl.steps, doneN = total - x.left, step = await nextStep(x.cl, u.id);
     const pct = Math.round(doneN / Math.max(1, total) * 100);
     return html`<li class="ct-todo"><div class="ct-todo-t"><b dir="auto">${x.title}</b>${dueChip(t, req.fmt, x.cl)}</div>
       <div class="cprog" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${doneN}" aria-label="${t('progress.student.doneOf', { done: doneN, total })}"><span style="width:${pct}%"></span></div>
@@ -1354,29 +1368,29 @@ function classSection(req, c, i, many) {
       <${raw(many ? 'h2' : 'h1')} class="cc-name" id="ct-${c.id}-h">${c.name}</${raw(many ? 'h2' : 'h1')}>${c.teachers ? html`<span class="cc-meta">${ico('🍎', { size: 18 })} ${c.teachers}</span>` : ''}
       ${live || todo.length ? html`<span class="cc-meta">${live ? html`<span class="chip-s warn">${ico('📡', { size: 18 })} ${t('classes.live.chip')}</span> ` : ''}${todo.length ? html`<span class="chip-s">${ico('📚', { size: 18 })} ${t('home.class.todo', { count: todo.length })}</span>` : ''}</span>` : ''}</a>
     <section class="panel ct-todos" aria-labelledby="ct-${c.id}-todo"><h3 id="ct-${c.id}-todo">${ico('✅', { size: 22 })} ${t('classes.tab.todo')}</h3>
-      ${todo.length ? html`<ol class="plain ct-list">${todo.map(row)}</ol>` : html`<p class="ct-done">${ico('🎉', { size: 18 })} ${t('classes.tab.allDone')}</p>`}</section>
+      ${todo.length ? html`<ol class="plain ct-list">${await Promise.all(todo.map(row))}</ol>` : html`<p class="ct-done">${ico('🎉', { size: 18 })} ${t('classes.tab.allDone')}</p>`}</section>
     <section class="ct-games" aria-labelledby="ct-${c.id}-games"><div class="rail-head"><h3 id="ct-${c.id}-games">${ico('🎮', { size: 22 })} ${t('classes.games.heading')}</h3>${list.length > 8 ? html`<a class="more" href="/class/${c.id}">${t('cards.seeAll')}</a>` : ''}</div>
-      ${list.length ? cardGrid(list.slice(0, 8), { classPill: false }) : html`<p class="small muted">${t('classes.games.emptyText')}</p>`}</section>
-    ${DASH.isStudent(u, S.getClass(c.id)) ? html`<p class="ct-dash"><a class="btn btn-sm" href="/class/${c.id}/dashboard">${ico('🖥️', { size: 18 })} ${t('dash.entry.student')}</a>${DASH.hasPoints(c) ? html` <a class="btn btn-sm" href="/class/${c.id}#my-points">${ico('⭐', { size: 18 })} ${t('dash.w.score.mine')}: ${req.fmt.int(DASH.pointsMine(c, u.id).mine)}</a>` : ''}</p>` : ''}
+      ${list.length ? await cardGrid(list.slice(0, 8), { classPill: false }) : html`<p class="small muted">${t('classes.games.emptyText')}</p>`}</section>
+    ${(await DASH.isStudent(u, await S.getClass(c.id))) ? html`<p class="ct-dash"><a class="btn btn-sm" href="/class/${c.id}/dashboard">${ico('🖥️', { size: 18 })} ${t('dash.entry.student')}</a>${(await DASH.hasPoints(c)) ? html` <a class="btn btn-sm" href="/class/${c.id}#my-points">${ico('⭐', { size: 18 })} ${t('dash.w.score.mine')}: ${req.fmt.int((await DASH.pointsMine(c, u.id)).mine)}</a>` : ''}</p>` : ''}
   </section>`;
 }
-router.get('/classes', requireUser, (req, res) => {
+router.get('/classes', requireUser, async (req, res) => {
   const t = req.t; const u = req.user;
   // Students and kids: their Home has To do, My desk and joining a class (docs/decisions.md "Students: Home, Study
   // tools, Me (30 Nov)"); a ?code= from a class's join link goes along.
-  if (kidShell(shellFor(u))) { const i = req.originalUrl.indexOf('?'); return res.redirect(302, `${HOME}${i >= 0 ? req.originalUrl.slice(i) : ''}`); }
-  const mine = S.classesOf(u.id, 'student'), waiting = S.myPendingRequests(u.id);
+  if (kidShell(await shellFor(u))) { const i = req.originalUrl.indexOf('?'); return res.redirect(302, `${HOME}${i >= 0 ? req.originalUrl.slice(i) : ''}`); }
+  const mine = await S.classesOf(u.id, 'student'), waiting = await S.myPendingRequests(u.id);
   // Staff work from their own My classes, and the platform admin from Schools, unless they are also a student somewhere.
   if (!mine.length && !waiting.length) {
-    if (S.isSchoolStaff(u)) return res.redirect('/teach');
+    if (await S.isSchoolStaff(u)) return res.redirect('/teach');
     if (S.isPlatformAdmin(u)) return res.redirect('/admin/schools');
   }
   const many = mine.length > 1;
   const body = html`
-  ${many || !mine.length ? html`<div class="pagehead"><h1>${ico('🏫', { size: 36 })} ${t('classes.title')}</h1>${studentNotYou(req, mine.length > 0)}</div>` : html`<div class="pagehead ct-top">${studentNotYou(req, true)}</div>`}
-  ${staffInvitesPanel(req)}
+  ${many || !mine.length ? html`<div class="pagehead"><h1>${ico('🏫', { size: 36 })} ${t('classes.title')}</h1>${await studentNotYou(req, mine.length > 0)}</div>` : html`<div class="pagehead ct-top">${await studentNotYou(req, true)}</div>`}
+  ${await staffInvitesPanel(req)}
   ${many ? html`<nav class="chips ajump ct-pick" aria-label="${t('classes.tab.pick')}"><span class="ajump-l" aria-hidden="true">${t('classes.tab.pick')}</span>${mine.map(c => html`<a class="chip" href="#class-${c.id}">${c.name}</a>`)}</nav>` : ''}
-  ${mine.length ? mine.map((c, i) => classSection(req, c, i, many))
+  ${mine.length ? await Promise.all(mine.map(async (c, i) => await classSection(req, c, i, many)))
     : waiting.length ? '' : emptyState({ emoji: '🏫', title: t('classes.none'), text: u.is_guest ? t('classes.guest') : t('classes.noneText') })}
   ${mine.length ? html`<p class="ct-more">${t('classes.tab.more')} <a class="btn btn-sm" href="/learn">${ico('💡', { size: 18 })} ${t('nav.learn')}</a> <a class="btn btn-sm" href="/read">${ico('📚', { size: 18 })} ${t('nav.read')}</a></p>` : ''}
   ${waiting.length || !u.is_guest ? html`<div class="cols2">
@@ -1388,5 +1402,5 @@ router.get('/classes', requireUser, (req, res) => {
     <form class="row" data-api="/api/classes/join" novalidate><label class="sr-only" for="jc">${t('classes.code')}</label>
       <input class="input code-input" id="jc" name="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr" placeholder="ABC123" required value="${/^[A-Za-z0-9]{6}$/.test(String(req.query.code || '')) ? String(req.query.code).toUpperCase() : ''}">
       <button class="btn btn-primary" type="submit">${t('classes.joinButton')}</button><span class="err form-err" role="alert"></span></form></section>`}</div>` : ''}`;
-  page(req, res, { title: mine.length === 1 ? mine[0].name : t('classes.title'), active: 'classes', body, head: CSS, scripts: liveOn() && mine.length ? ['/js/class-live.js'] : [] });
+  await page(req, res, { title: mine.length === 1 ? mine[0].name : t('classes.title'), active: 'classes', body, head: CSS, scripts: liveOn() && mine.length ? ['/js/class-live.js'] : [] });
 });

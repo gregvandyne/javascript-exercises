@@ -10,6 +10,7 @@ import { sessionUser, onSessionsEnded } from '../auth.js';
 import * as games from '../services/games.js';
 import * as runner from './runner.js';
 import * as turns from './turns.js';
+import { background } from '../db/background.js';
 
 export const CHECK_MS = 15e3;
 const subs = new Set();
@@ -35,7 +36,7 @@ export function sseHeaders(res) {
  * opts: { compat, job }: compat = the streamed POST of an old page, which ends once job (and the game) is idle.
  * -> the subscriber, or null when it answered 429 (too many streams for this game or this user).
  */
-export function open(req, res, game, { compat = false, job = null } = {}) {
+export async function open(req, res, game, { compat = false, job = null } = {}) {
   if (!compat) {
     const n = counts(game.id, req.user.id);
     if (n.game >= runner.LIMITS.subsPerGame || n.user >= runner.LIMITS.subsPerUser) { res.status(429).json({ error: req.t('studio.api.liveBusy') }); return null; }
@@ -51,7 +52,7 @@ export function open(req, res, game, { compat = false, job = null } = {}) {
     send(name, data) {
       if (sub.closed || res.writableEnded) return;
       res.write(frame(name, data));
-      if (name === 'done' && sub.owner) turns.markSeen(sub.gameId);   // the owner watched it end: no "ready" news
+      if (name === 'done' && sub.owner) background('builder seen', async () => await turns.markSeen(sub.gameId));   // the owner watched it end: no "ready" news (send stays sync)
       if (res.writableLength > runner.LIMITS.slowBytes) sub.close();
     },
     /** End the stream, after one last event (signedout, gone) when given. The build goes on. */
@@ -66,22 +67,22 @@ export function open(req, res, game, { compat = false, job = null } = {}) {
   res.on('close', () => gone(sub));
   res.on('error', () => gone(sub));
   subs.add(sub);
-  sub.ping = setInterval(() => { check(sub); if (!sub.closed && !res.writableEnded) res.write(': ping\n\n'); }, CHECK_MS);
+  sub.ping = setInterval(async () => { await check(sub); if (!sub.closed && !res.writableEnded) res.write(': ping\n\n'); }, CHECK_MS);
   sub.ping.unref();
-  runner.attach(game.id, sub);
+  await runner.attach(game.id, sub);
   if (compat && job) runner.idle(job).then(() => sub.close(), () => sub.close());
   return sub;
 }
 
 /** Still signed in (the same rules as every request) and still allowed to edit the game? Otherwise say why and close. */
-function check(sub) {
+async function check(sub) {
   if (sub.closed) return;
-  const u = sessionUser(sub.sessionId);
+  const u = await sessionUser(sub.sessionId);
   if (!u) return sub.close('signedout');
-  if (!games.canEdit(u, games.getGame(sub.gameId))) return sub.close('gone');
+  if (!games.canEdit(u, await games.getGame(sub.gameId))) return sub.close('gone');
 }
 /** Tests: run the 15-second checks now. */
-export function _tick() { for (const sub of [...subs]) check(sub); }
+export async function _tick() { for (const sub of [...subs]) await check(sub); }
 
 // Sign out (this session) and sign out everywhere or a password change (every session of the user, but except).
 onSessionsEnded(({ sessionId = null, userId = null, except = null }) => {

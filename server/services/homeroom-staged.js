@@ -35,7 +35,7 @@ export const TOOLS = {
   figures: { icon: '📐', href: '/figures', on: () => config.figures },
 };
 // Free for every school staff member (services/teacher-tools.js freeToolAccess), behind each tool's switch.
-const toolOk = (u, k) => !!TOOLS[k] && freeToolAccess(u, TOOLS[k].on()) === 'yes';
+const toolOk = async (u, k) => !!TOOLS[k] && (await freeToolAccess(u, TOOLS[k].on())) === 'yes';
 
 /** What is stored for the class (every teacher's items, unresolved). */
 export async function storedOf(classId) {
@@ -50,18 +50,18 @@ async function write(classId, list) {
   await qa.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', JSON.stringify(list.slice(0, STAGED_MAX)), classId);
 }
 /** One stored item as this teacher's desk shows it, or null when they can't use it (gone, another teacher's lesson). */
-function viewOf(u, x, locale, t) {
+async function viewOf(u, x, locale, t) {
   if (x.kind === 'game') {
-    const g = games.getGame(String(x.ref));
-    if (!HO.handable(u, g)) return null;
+    const g = await games.getGame(String(x.ref));
+    if (!(await HO.handable(u, g))) return null;
     const l = games.localizeGame(g, locale);
     return { id: x.id, kind: 'game', ref: g.id, pick: g.id, title: l.title, icon: g.icon || '🎮', href: g.slug ? `/play/${encodeURIComponent(g.slug)}` : null };
   }
   if (x.kind === 'lesson') {
-    const l = HL.getMine(u, String(x.ref));
+    const l = await HL.getMine(u, String(x.ref));
     if (!l) return null;
-    const g = games.getGame(l.game_id);
-    if (!HO.handable(u, g)) return null;
+    const g = await games.getGame(l.game_id);
+    if (!(await HO.handable(u, g))) return null;
     const set = l.base && l.base.set;
     return { id: x.id, kind: 'lesson', ref: l.id, pick: `L:${l.id}`, title: l.title, icon: g.icon || '📄', lesson: true,
       href: g.slug && set ? `/play/${encodeURIComponent(g.slug)}?chapter=${encodeURIComponent(set)}&lock=1` : null, code: set ? codeOf(set) : '' };
@@ -69,7 +69,7 @@ function viewOf(u, x, locale, t) {
   // One of the teacher's own Figures worksheets ('sheet', docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec
   // 2026)": Keep it for later from the chat's Open in Hub): kept for its owner only, picked again as W:<id>.
   if (x.kind === 'sheet') {
-    const w = toolOk(u, 'figures') && x.by === u.id ? F.ownWorksheet(u, String(x.ref)) : null;
+    const w = (await toolOk(u, 'figures')) && x.by === u.id ? await F.ownWorksheet(u, String(x.ref)) : null;
     if (!w) return null;
     return { id: x.id, kind: 'sheet', ref: w.id, pick: `W:${w.id}`, title: w.title || (t ? t('figures.sheet.untitled') : ''), icon: w.purpose === 'test' ? '📝' : '📐', href: `/figures/worksheets/${encodeURIComponent(w.id)}`, tool: true };
   }
@@ -78,17 +78,17 @@ function viewOf(u, x, locale, t) {
   const mt = /^manip:([a-z0-9-]{1,40})$/.exec(String(x.ref));
   if (mt) {
     const tl = manipTool(mt[1]);
-    if (!tl || !toolOk(u, 'manipulatives')) return null;
+    if (!tl || !(await toolOk(u, 'manipulatives'))) return null;
     return { id: x.id, kind: 'tool', ref: x.ref, pick: `T:${x.ref}`, title: tl.name, icon: tl.emoji, href: `/manipulatives#${tl.slug}`, tool: true, manip: tl.slug };
   }
-  if (!toolOk(u, x.ref)) return null;
+  if (!(await toolOk(u, x.ref))) return null;
   const tool = TOOLS[x.ref];
   return { id: x.id, kind: 'tool', ref: x.ref, pick: `T:${x.ref}`, title: t ? t(`homeroom.panel.${x.ref}`) : x.ref, icon: tool.icon, href: tool.href, tool: true };
 }
 /** The teacher's desk as this teacher sees it, oldest first: [{ id, kind, ref, pick, title, icon, href, lesson?, tool? }]. */
 export async function stagedFor(u, c, locale = 'en', t = null) {
-  if (!H.canUseClass(u, c)) return [];
-  return (await storedOf(c.id)).map(x => viewOf(u, x, locale, t)).filter(Boolean);
+  if (!(await H.canUseClass(u, c))) return [];
+  return (await Promise.all((await storedOf(c.id)).map(async x => await viewOf(u, x, locale, t)))).filter(Boolean);
 }
 /** What a pick id from the board names: a game id, 'L:<lesson id>' or 'T:<tool>'. */
 export function parsePick(pick) {
@@ -103,11 +103,11 @@ export function parsePick(pick) {
  * Already there: nothing changes (already: true). The class's teachers only. -> { ok, item, already? }
  */
 export async function stage(u, c, { kind, ref, pick } = {}) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
   const want = pick !== undefined ? parsePick(pick) : { kind: String(kind || ''), ref: String(ref || '') };
   if (!KINDS.includes(want.kind) || !want.ref) return fail('badStage');
   const item = { id: `d${Math.random().toString(36).slice(2, 10)}`, kind: want.kind, ref: want.ref.slice(0, 64), by: u.id, at: now() };
-  const view = viewOf(u, item, 'en', null);
+  const view = await viewOf(u, item, 'en', null);
   if (!view) return fail(want.kind === 'lesson' ? 'noLesson' : want.kind === 'tool' || want.kind === 'sheet' ? 'badStage' : 'pickGame');
   item.ref = view.ref;
   const list = await storedOf(c.id);
@@ -115,15 +115,15 @@ export async function stage(u, c, { kind, ref, pick } = {}) {
   if (have) return ok({ item: have, already: true });
   if (list.length >= STAGED_MAX) return fail('deskFull');
   await write(c.id, [...list, item]);
-  audit(u.id, 'homeroom.stage', c.id, { kind: item.kind, ref: item.ref });
+  await audit(u.id, 'homeroom.stage', c.id, { kind: item.kind, ref: item.ref });
   return ok({ item });
 }
 /** Take an item off the teacher's desk. The class's teachers only. -> { ok } */
 export async function unstage(u, c, id) {
-  if (!H.canUseClass(u, c)) return fail('notFound');
+  if (!(await H.canUseClass(u, c))) return fail('notFound');
   const list = await storedOf(c.id), it = list.find(x => x.id === String(id || ''));
-  if (!it || !viewOf(u, it, 'en', null)) return fail('notStaged');
+  if (!it || !(await viewOf(u, it, 'en', null))) return fail('notStaged');
   await write(c.id, list.filter(x => x !== it));
-  audit(u.id, 'homeroom.unstage', c.id, { kind: it.kind, ref: it.ref });
+  await audit(u.id, 'homeroom.unstage', c.id, { kind: it.kind, ref: it.ref });
   return ok();
 }

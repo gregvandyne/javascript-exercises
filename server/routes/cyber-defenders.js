@@ -86,23 +86,26 @@ function trickPackBody(req, cat) {
     <p class="small muted" lang="en" dir="ltr">The calm routine for every trick: do not reply, do not tap, tell a trusted adult. Cards are the Trick Inbox activity's own messages — the same ones students meet in Unit 4 and the boss round.</p></section></div>`;
 }
 
-router.get('/teachers/cyber-defenders', (req, res) => {
+router.get('/teachers/cyber-defenders', async (req, res) => {
   const t = req.t, cat = C.cyberCatalogue();
   if (req.query.print === 'tricks') {
-    return page(req, res, { title: `${t(`${K}.title`)} — Spot the Trick pack`, body: trickPackBody(req, cat), head: V.CSS + TRICK_CSS, bare: true, bodyClass: 'printpage', scripts: ['/js/print.js'] });
+    return await page(req, res, { title: `${t(`${K}.title`)} — Spot the Trick pack`, body: trickPackBody(req, cat), head: V.CSS + TRICK_CSS, bare: true, bodyClass: 'printpage', scripts: ['/js/print.js'] });
   }
   if (req.query.print === '1') {
     const body = html`<div class="printdoc csq-print"><h1 lang="en" dir="ltr">${ico('🦉', { size: 36 })} ${cat.program.name} — ${t(`${K}.print.h`)}</h1>
       <p class="muted" lang="en" dir="ltr">${cat.program.standards}</p>${mapAndNotes(req, cat)}</div>`;
-    return page(req, res, { title: `${t(`${K}.title`)} — ${t(`${K}.print.h`)}`, body, head: V.CSS, bare: true, bodyClass: 'printpage', scripts: ['/js/print.js'] });
+    return await page(req, res, { title: `${t(`${K}.title`)} — ${t(`${K}.print.h`)}`, body, head: V.CSS, bare: true, bodyClass: 'printpage', scripts: ['/js/print.js'] });
   }
-  const staff = !!req.user && !req.user.is_guest && S.isSchoolStaff(req.user);
-  const crew = [
+  const staff = !!req.user && !req.user.is_guest && (await S.isSchoolStaff(req.user));
+  const crew = await Promise.all([
     { slug: 'packet-post', key: 'packetPost', emoji: '📮', title: 'Packet Post' },
     { slug: 'would-you-rather', key: 'wouldYouRather', emoji: '🤔', title: 'Would You Rather?' },
     { slug: 'trick-inbox', key: 'trickInbox', emoji: '📥', title: 'Trick Inbox' },
     { slug: 'escape-the-post-office', key: 'escape', emoji: '🔐', title: 'Escape the Post Office' },
-  ].map(c => ({ ...c, live: launchGame(c.slug) }));
+  ].map(async c => ({
+    ...c,
+    live: await launchGame(c.slug)
+  })));
   const unitItem = u => html`<li class="panel"><b lang="en" dir="ltr">${t('cs.unit.n', { n: u.n })} · ${u.title}</b>${u.stamp ? html` <span class="chip-s">${ico('🏅', { size: 18 })} ${t(`${K}.units.stamp`, { stamp: u.stamp })}</span>` : ''}
     <ol class="csq-lessons" lang="en" dir="ltr">${(u.steps || []).map(s => html`<li>${s.n} ${(s.titles || {})['1b'] || s.n}${(s.titles || {})['2'] && s.titles['2'] !== s.titles['1b'] ? html` <span class="small muted">(Pro: ${s.titles['2']})</span>` : ''}</li>`)}</ol></li>`;
   const faqPairs = [1, 2, 3, 4, 5, 6].map(n => [`${K}.faq.q${n}`, `${K}.faq.a${n}`]).filter(([qk, ak]) => t.own(qk) && t.own(ak));
@@ -151,7 +154,7 @@ router.get('/teachers/cyber-defenders', (req, res) => {
       ...cat.registry.frameworks.commonSense.topics.map(topic => ({ '@type': 'AlignmentObject', alignmentType: 'teaches', educationalFramework: 'Common Sense Education Digital Citizenship Curriculum', targetName: topic })),
     ],
   };
-  page(req, res, {
+  await page(req, res, {
     title: t(`${K}.title`), description: t(`${K}.description`), body, bodyClass: 'lp-page', head: V.CSS,
     seo: {
       index: true, path, langs: seo.langsWithKey(`${K}.h1`), image: '/og/teachers.jpg', imageAlt: t(`${K}.title`),
@@ -169,15 +172,18 @@ router.get('/teachers/cyber-defenders', (req, res) => {
  *  teacher needs: the student course, the public teacher page (full standards map and per-unit notes)
  *  and its two print views. Staff of a school only, like every /teach page. Copy under teach.cd.*
  *  (English-first, like teachers.cd.*). */
-const staffPage = (req, res, next) => (S.isSchoolStaff(req.user) ? next() : notFound(req, res, req.t('school.errors.notTeacher')));
-router.get('/teach/cyber-defenders', requireUser, staffPage, (req, res) => {
+const staffPage = async (req, res, next) => ((await S.isSchoolStaff(req.user)) ? next() : await notFound(req, res, req.t('school.errors.notTeacher')));
+router.get('/teach/cyber-defenders', requireUser, staffPage, async (req, res) => {
   const t = req.t, cat = C.cyberCatalogue(), TK = 'teach.cd';
-  const games = [
+  const games = await Promise.all([
     { slug: 'packet-post', emoji: '📮', title: 'Packet Post' },
     { slug: 'would-you-rather', emoji: '🤔', title: 'Would You Rather?' },
     { slug: 'trick-inbox', emoji: '📥', title: 'Trick Inbox' },
     { slug: 'escape-the-post-office', emoji: '🔐', title: 'Escape the Post Office' },
-  ].map(g => ({ ...g, live: launchGame(g.slug) }));
+  ].map(async g => ({
+    ...g,
+    live: await launchGame(g.slug)
+  })));
   const stepsIn = band => C.steps(C.getCourse('cyber-defenders'), band).length;
   const body = html`
   <div class="pagehead"><h1>${ico('🦉', { size: 36 })} ${t(`${TK}.title`)}</h1><div class="row"><a class="btn btn-primary" href="/courses/cyber-defenders">${t(`${TK}.cta.open`)}</a><a class="btn" href="/teachers/cyber-defenders">${t(`${TK}.cta.public`)}</a><a class="btn" href="/teachers/cyber-defenders?print=1" target="_blank" rel="noopener">${ico('🖨️', { size: 18 })} ${t(`${TK}.cta.print`)}</a><a class="btn" href="/teachers/cyber-defenders?print=tricks" target="_blank" rel="noopener">${ico('🖨️', { size: 18 })} ${t(`${TK}.cta.tricks`)}</a></div></div>
@@ -190,5 +196,5 @@ router.get('/teach/cyber-defenders', requireUser, staffPage, (req, res) => {
   <ul class="csq-crew">${games.map(g => html`<li class="panel">${crewArt(g.slug, g.emoji)}<h3 lang="en" dir="ltr">${g.title}</h3>
     <div class="row">${g.live ? html`<a class="btn btn-primary" href="/play/${g.slug}" rel="nofollow">▶ ${t(`${K}.crew.try`)}</a>` : ''}</div></li>`)}</ul>
   <p class="small muted">${t(`${TK}.note`)}</p>`;
-  page(req, res, { title: t(`${TK}.title`), active: 'classes', body, head: V.CSS, back: '/teach', backLabel: t('school.teach.title') });
+  await page(req, res, { title: t(`${TK}.title`), active: 'classes', body, head: V.CSS, back: '/teach', backLabel: t('school.teach.title') });
 });

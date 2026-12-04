@@ -70,9 +70,9 @@ export async function durationOf(file) {
   return d;
 }
 
-export function pickProvider(locale, want = process.env.STORY_VOICE || 'auto') {
+export async function pickProvider(locale, want = process.env.STORY_VOICE || 'auto') {
   if (want === 'service' || want === 'local' || want === 'silent') return want;
-  if (tts.ttsEnabled() && V.ttsLocale(locale) && tts.localeOn(V.ttsLocale(locale))) return 'service';
+  if (tts.ttsEnabled() && V.ttsLocale(locale) && (await tts.localeOn(V.ttsLocale(locale)))) return 'service';
   const lv = localVoices();
   // No voice at all: the story fails at the voice stage ('voice') rather than becoming a silent video by accident.
   // 'silent' is only ever used when asked for (STORY_VOICE=silent: tests).
@@ -106,7 +106,10 @@ async function silentClip(text, out) {
  * voice: the site voice to read it (tts-voices VOICES; null: the language's narrator); pitch: the offline voice's shift.
  * A 'service' refusal or failure falls back to the local voice (when there is one).
  */
-export async function voiceLine(text, { locale = 'en', dir, index, provider = pickProvider(locale), voice = null, pitch = 1 }) {
+export async function voiceLine(text, { locale = 'en', dir, index, provider, voice = null, pitch = 1 }) {
+  if (provider === undefined)
+    provider = await pickProvider(locale);
+
   const s = tts.spokenText(text);
   if (!s) throw new Error('empty line');
   if (provider === 'service') {

@@ -14,7 +14,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -34,20 +34,22 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: `${SHOTS}/hr7c-${name}.png` }); } };
 
-const boss = createUser({ username: 'Hr7cbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Audit Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'Hr7cbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Audit Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 7', teacherId: teacher.id }).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 7', teacherId: teacher.id })).class;
 // (display names as the audit had them: one long word each, and one of two words)
 const NAMES = ['audkidawdcy', 'CosmicBeaver17', 'Ana Lopez Garcia', 'Bo'];
-const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); q.run('UPDATE users SET display_name=? WHERE id=?', n, u.id); return getUser(u.id); });
+const kids = await Promise.all(
+  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); await qa.run('UPDATE users SET display_name=? WHERE id=?', n, u.id); return await getUser(u.id); })
+);
 const [, , ana, bo] = kids;
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-function cookieOf(id, device = null) {
-  let c = ''; const sid = startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id);
-  if (device) q.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+async function cookieOf(id, device = null) {
+  let c = ''; const sid = await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id);
+  if (device) await qa.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
   return c;
 }
 
@@ -75,13 +77,13 @@ const noSideways = page => page.evaluate(() => document.documentElement.scrollWi
 
 test('6: "Your teacher can see your screen" never covers the dock (1024, 768, 390; dark; Hebrew)', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
-  H.setLive(teacher, cls, 'start');
-  const look = setInterval(() => HW.watch(cls, { tiles: [ana.id] }), 1500);
+  await H.setLive(teacher, cls, 'start');
+  const look = setInterval(async () => await HW.watch(cls, { tiles: [ana.id] }), 1500);
   try {
     for (const [vp, opts] of [[{ width: 1024, height: 768 }, {}], [{ width: 768, height: 1024 }, { dark: true }], [{ width: 390, height: 844 }, {}], [{ width: 1024, height: 768 }, { lang: 'he', dark: true }]]) {
       const label = `${vp.width}${opts.lang ? ` ${opts.lang}` : ''}${opts.dark ? ' dark' : ''}`;
-      HW.watch(cls, { tiles: [ana.id] });
-      const { ctx, page, errors } = await open(cookieOf(ana.id, cls.id), `/class/${cls.id}/desk`, vp, opts);
+      await HW.watch(cls, { tiles: [ana.id] });
+      const { ctx, page, errors } = await open(await cookieOf(ana.id, cls.id), `/class/${cls.id}/desk`, vp, opts);
       await page.waitForSelector('#hd-see .hd-seeon', { timeout: 15000 });
       if (opts.lang === 'he') assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
       await shot(page, `pill-${label.replace(/ /g, '-')}`);
@@ -94,21 +96,21 @@ test('6: "Your teacher can see your screen" never covers the dock (1024, 768, 39
       // and Library is still the thing under a tap on its middle
       const lib = await page.locator('.hd-dockbtn[data-hd="library"]').boundingBox();
       assert.ok(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-hd="library"]'), [lib.x + lib.width / 2, lib.y + lib.height / 2]), `${label}: Library is reachable`);
-      assert.ok(await noSideways(page) <= 1, `${label}: nothing sideways`);
+      assert.ok((await noSideways(page)) <= 1, `${label}: nothing sideways`);
       assert.deepEqual(errors, []);
       await ctx.close();
     }
-  } finally { clearInterval(look); H.setLive(teacher, cls, 'end'); }
+  } finally { clearInterval(look); await H.setLive(teacher, cls, 'end'); }
 });
 
 test('3: a shared-device desk reloaded after End class lands on the class sign-in', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  H.setLive(teacher, cls, 'start');
-  const { ctx, page, errors } = await open(cookieOf(bo.id, cls.id), `/class/${cls.id}/desk`, { width: 1024, height: 768 });
+  await H.setLive(teacher, cls, 'start');
+  const { ctx, page, errors } = await open(await cookieOf(bo.id, cls.id), `/class/${cls.id}/desk`, { width: 1024, height: 768 });
   await page.waitForSelector('#hd');
   // (the open desk's own poll would go to /hr by itself: this is the reload, so the poll is kept from noticing first)
   await page.route('**/api/desk/**', r => r.abort());
-  H.setLive(teacher, cls, 'end');
+  await H.setLive(teacher, cls, 'end');
   await page.reload();
   await page.waitForURL(u => new URL(u).pathname === '/hr', { timeout: 15000 });
   assert.equal(await page.locator('.hs-ended').count(), 1, 'Class ended');
@@ -121,7 +123,7 @@ test('3: a shared-device desk reloaded after End class lands on the class sign-i
 
 test('5: the desk panel in French has no English left (and the catalog search, the teacher\'s area)', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  const { ctx, page, errors } = await open(cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 1366, height: 768 }, { lang: 'fr' });
+  const { ctx, page, errors } = await open(await cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 1366, height: 768 }, { lang: 'fr' });
   await page.waitForSelector(`.hr-namebtn[data-hrdmenu="${ana.id}"]`);
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'fr');
   const ph = await page.getAttribute('#hr-cq', 'placeholder');
@@ -143,17 +145,17 @@ test('5: the desk panel in French has no English left (and the catalog search, t
 test('8: the selection toolbar stays clear of "While you were out" at 1280 (and in Hebrew)', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   // a sub used today's link: the teacher's board shows the card
-  const made = SB.createLink(teacher, cls, { day: 'today' }); assert.ok(made.ok, made.code);
-  const link = q.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
-  SB.log(link, 'live:start'); SB.log(link, 'hand:answer');
+  const made = await SB.createLink(teacher, cls, { day: 'today' }); assert.ok(made.ok, made.code);
+  const link = await qa.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
+  await SB.log(link, 'live:start'); await SB.log(link, 'hand:answer');
   for (const lang of ['', 'he']) {
     // a sticky note just beside the card (the inline end of the board), so its toolbar would be under the card
     const x = lang === 'he' ? 0.3 : 0.6;
-    H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up', x, y: 0.08, by: 't' }], texts: [], strokes: [] }, shapes: [] });
-    const { ctx, page, errors } = await open(cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 1280, height: 800 }, { lang });
+    await H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up', x, y: 0.08, by: 't' }], texts: [], strokes: [] }, shapes: [] });
+    const { ctx, page, errors } = await open(await cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 1280, height: 800 }, { lang });
     await page.waitForSelector('.hr-outnote');
     // (the board as wide as the window, as it was when this was found: no drawer beside it)
-    if (await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed') === 'true') { await page.click('#hr-rail [data-hrrail="lessons"]'); await page.click('[data-hr="fit"]'); await page.waitForTimeout(300); }
+    if ((await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed')) === 'true') { await page.click('#hr-rail [data-hrrail="lessons"]'); await page.click('[data-hr="fit"]'); await page.waitForTimeout(300); }
     await page.waitForSelector('.hr-area [data-note]');
     const nb = await page.locator('.hr-area [data-note]').first().boundingBox();
     await page.mouse.click(nb.x + nb.width / 2, nb.y + 6);
@@ -176,13 +178,13 @@ test('8: the selection toolbar stays clear of "While you were out" at 1280 (and 
 // .hr-fl); a floating drawer hides the card until it closes.
 test('8b: Hands opens above "While you were out" (Answered is clickable, 1440); at 390 an open drawer hides the card', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  const made = SB.createLink(teacher, cls, { day: 'today' }); assert.ok(made.ok || made.code, made.code);
-  const link = q.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
-  SB.log(link, 'live:start'); SB.log(link, 'hand:answer');
-  H.setLive(teacher, cls, 'start');
-  assert.ok(HV.raiseHand(bo, cls, 'question').ok);
+  const made = await SB.createLink(teacher, cls, { day: 'today' }); assert.ok(made.ok || made.code, made.code);
+  const link = await qa.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
+  await SB.log(link, 'live:start'); await SB.log(link, 'hand:answer');
+  await H.setLive(teacher, cls, 'start');
+  assert.ok((await HV.raiseHand(bo, cls, 'question')).ok);
   try {
-    const { ctx, page, errors } = await open(cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 1440, height: 900 });
+    const { ctx, page, errors } = await open(await cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 1440, height: 900 });
     await page.waitForSelector('.hr-outnote');
     // (test 8 left its own used link, so its card shows too: each sub link that was used has one)
     const cards = await page.locator('.hr-outnote').count();
@@ -199,7 +201,7 @@ test('8b: Hands opens above "While you were out" (Answered is clickable, 1440); 
     assert.deepEqual(errors, []);
     await ctx.close();
     // 390: a drawer floats over the board; the card waits behind it and is back when the drawer closes
-    const P = await open(cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 390, height: 844 });
+    const P = await open(await cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 390, height: 844 });
     await P.page.waitForSelector('.hr-outnote');
     await P.page.click('#hr-rail [data-hrrail="today"]');
     await P.page.waitForSelector('#hr-dr-today:not([hidden])');
@@ -208,13 +210,13 @@ test('8b: Hands opens above "While you were out" (Answered is clickable, 1440); 
     await P.page.click('#hr-dr-today [data-hrdrx]');
     await P.page.waitForSelector('#hr-outnotes', { state: 'visible' });
     await P.ctx.close();
-  } finally { HV.lowerHand(bo, cls); H.setLive(teacher, cls, 'end'); }
+  } finally { await HV.lowerHand(bo, cls); await H.setLive(teacher, cls, 'end'); }
 });
 
 test('9: /hr name buttons keep names whole at 1024 and 390', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  assert.ok(SI.openSignin(teacher, cls).ok);
-  const code = SI.signinOf(cls.id).code;
+  assert.ok((await SI.openSignin(teacher, cls)).ok);
+  const code = (await SI.signinOf(cls.id)).code;
   for (const vp of [{ width: 1024, height: 768 }, { width: 390, height: 844 }]) {
     const { ctx, page, errors } = await open('', `/hr#${code}`, vp);
     await page.waitForSelector('.hs-name');
@@ -235,7 +237,7 @@ test('9: /hr name buttons keep names whole at 1024 and 390', { timeout: 120000 }
       if (x.cut) assert.equal(x.title, x.text, `${vp.width}: "${x.text}" is cut, so its title has the whole name`);
     }
     assert.ok(out.some(x => x.text === 'CosmicBeaver17'));
-    assert.ok(await noSideways(page) <= 1);
+    assert.ok((await noSideways(page)) <= 1);
     assert.deepEqual(errors, []);
     await ctx.close();
   }

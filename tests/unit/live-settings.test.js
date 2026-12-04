@@ -41,12 +41,12 @@ test('late join is the existing autoLock: before start it decides the lock at st
   assert.equal(chosen.autoLock, true); assert.equal(chosen.board, undefined); assert.equal(chosen.bogus, undefined);
 });
 
-test('remembered defaults: saved, loaded (cleaned), reset', () => {
-  assert.equal(ST.loadPrefs(teacher.id), null);
-  ST.savePrefs(teacher.id, { settings: { secs: 20, board: 'off', evil: 'x' }, teams: { on: true, n: 4, scoring: 'sum' } });
-  assert.deepEqual(ST.loadPrefs(teacher.id), { settings: { secs: 20 }, teams: { on: true, n: 4, scoring: 'sum' } });
-  assert.ok(ST.resetPrefs(teacher.id));
-  assert.equal(ST.loadPrefs(teacher.id), null);
+test('remembered defaults: saved, loaded (cleaned), reset', async () => {
+  assert.equal(await ST.loadPrefs(teacher.id), null);
+  await ST.savePrefs(teacher.id, { settings: { secs: 20, board: 'off', evil: 'x' }, teams: { on: true, n: 4, scoring: 'sum' } });
+  assert.deepEqual(await ST.loadPrefs(teacher.id), { settings: { secs: 20 }, teams: { on: true, n: 4, scoring: 'sum' } });
+  assert.ok(await ST.resetPrefs(teacher.id));
+  assert.equal(await ST.loadPrefs(teacher.id), null);
 });
 
 test('needs help: each rule; offline is a status, not a flag; game modes only by accuracy', () => {

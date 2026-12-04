@@ -9,7 +9,7 @@
 // What is stored: the teacher's words after the checks (names of their students are refused before anything is
 // stored or sent; services/manipulatives.js draftRequest), the result's summary and the board. Never student work.
 // Rows go KEEP_DAYS after they end; the board stays in My boards (its own 60 days).
-import { q, uid, now } from '../db.js';
+import { uid, now, qa } from '../db.js';
 import { getUser } from '../auth.js';
 import { log } from './log.js';
 import * as M from './manipulatives.js';
@@ -36,8 +36,8 @@ export const busy = () => jobs.size;
 /** A draft's promise while it runs here (tests wait on it), else a resolved one. */
 export const settled = id => jobs.get(id) || Promise.resolve();
 
-export const get = id => q.get('SELECT * FROM manip_drafts WHERE id=?', String(id || '')) || null;
-export const liveFor = ownerId => q.get(`SELECT * FROM manip_drafts WHERE owner_id=? AND status IN ${LIVE_SQL}`, ownerId) || null;
+export const get = async id => (await qa.get('SELECT * FROM manip_drafts WHERE id=?', String(id || ''))) || null;
+export const liveFor = async ownerId => (await qa.get(`SELECT * FROM manip_drafts WHERE owner_id=? AND status IN ${LIVE_SQL}`, ownerId)) || null;
 
 /** What the page gets: no owner, the teacher's own words, numbers only for the steps and times. */
 export function view(r) {
@@ -55,19 +55,19 @@ export function view(r) {
  *  it the draft has ended either way (a starting board when the AI didn't answer), so the page never gives up first. */
 export const longest = () => AI_CALL.timeoutMs + 30e3;
 /** How long drafts take here: the newest timed ones (p50, p75 in ms), or first guesses (src 'default'); max: longest(). */
-export function eta(t = now()) {
-  const rows = q.all(`SELECT ended_at - started_at ms FROM manip_drafts WHERE status='done' AND started_at IS NOT NULL AND ended_at>? AND attempt=1
-    ORDER BY ended_at DESC LIMIT ${DRAFTS.ETA_SAMPLE}`, t - DRAFTS.ETA_WINDOW_DAYS * DAY).map(r => r.ms).filter(x => x >= 0).sort((a, b) => a - b);
+export async function eta(t = now()) {
+  const rows = (await qa.all(`SELECT ended_at - started_at ms FROM manip_drafts WHERE status='done' AND started_at IS NOT NULL AND ended_at>? AND attempt=1
+    ORDER BY ended_at DESC LIMIT ${DRAFTS.ETA_SAMPLE}`, t - DRAFTS.ETA_WINDOW_DAYS * DAY)).map(r => r.ms).filter(x => x >= 0).sort((a, b) => a - b);
   if (rows.length < DRAFTS.ETA_MIN) return { src: 'default', ...DRAFTS.ETA_DEFAULT, max: longest() };
   const at = p => rows[Math.min(rows.length - 1, Math.max(0, Math.ceil(p * rows.length) - 1))];
   return { src: 'data', p50: at(0.5), p75: at(0.75), max: longest() };
 }
 
 /** The draft the page shows: the unfinished one, else the newest finished one the teacher hasn't seen end. */
-export function current(u) {
+export async function current(u) {
   if (!u) return null;
-  return view(liveFor(u.id) || q.get(`SELECT * FROM manip_drafts WHERE owner_id=? AND status IN ('done','failed') AND seen_at IS NULL AND ended_at>?
-    ORDER BY ended_at DESC, rowid DESC LIMIT 1`, u.id, now() - DRAFTS.KEEP_DAYS * DAY));
+  return view((await liveFor(u.id)) || (await qa.get(`SELECT * FROM manip_drafts WHERE owner_id=? AND status IN ('done','failed') AND seen_at IS NULL AND ended_at>?
+    ORDER BY ended_at DESC, rowid DESC LIMIT 1`, u.id, now() - DRAFTS.KEEP_DAYS * DAY)));
 }
 
 /**
@@ -75,103 +75,103 @@ export function current(u) {
  * While one of theirs is unfinished, that one comes back (already: true) and nothing new starts.
  * -> { ok, job, already? } | fail
  */
-export function start(u, body = {}) {
-  const r = M.draftRequest(u, body); if (!r.ok) return r;
-  prune();
-  const live = liveFor(u.id);
+export async function start(u, body = {}) {
+  const r = await M.draftRequest(u, body); if (!r.ok) return r;
+  await prune();
+  const live = await liveFor(u.id);
   if (live) return ok({ job: view(live), already: true });
   const id = uid(16), t = now();
   try {
-    q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES (?,?,?,?,'queued',?)", id, u.id, r.tool,
+    await qa.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES (?,?,?,?,'queued',?)", id, u.id, r.tool,
       JSON.stringify({ brief: r.brief, grade: r.grade, task: r.task }), t);
   } catch {   // the unique index: another request of theirs got there first
-    const other = liveFor(u.id); if (other) return ok({ job: view(other), already: true });
+    const other = await liveFor(u.id); if (other) return ok({ job: view(other), already: true });
     return fail('aiFailed');
   }
   // A new draft takes over from any earlier one whose end they haven't seen.
-  q.run("UPDATE manip_drafts SET seen_at=? WHERE owner_id=? AND status IN ('done','failed') AND seen_at IS NULL", t, u.id);
+  await qa.run("UPDATE manip_drafts SET seen_at=? WHERE owner_id=? AND status IN ('done','failed') AND seen_at IS NULL", t, u.id);
   run(id);
-  return ok({ job: view(get(id)) });
+  return ok({ job: view(await get(id)) });
 }
 
 /** The teacher saw how a draft ended (it was put on their board, or the notice was shown). */
-export function seen(u, id) {
-  const r = get(id); if (!r || !u || r.owner_id !== u.id) return fail('notFound');
-  if (!r.seen_at && (r.status === 'done' || r.status === 'failed')) q.run('UPDATE manip_drafts SET seen_at=? WHERE id=?', now(), r.id);
+export async function seen(u, id) {
+  const r = await get(id); if (!r || !u || r.owner_id !== u.id) return fail('notFound');
+  if (!r.seen_at && (r.status === 'done' || r.status === 'failed')) await qa.run('UPDATE manip_drafts SET seen_at=? WHERE id=?', now(), r.id);
   return ok();
 }
 
 /** Each move of a running draft is written only while it is still running in this attempt. */
-function setStep(id, attempt, step, t0) {
-  const r = get(id); if (!r || r.status !== 'running' || r.attempt !== attempt) return false;
+async function setStep(id, attempt, step, t0) {
+  const r = await get(id); if (!r || r.status !== 'running' || r.attempt !== attempt) return false;
   const steps = parse(r.steps, []).slice(0, step); steps[step] = Math.max(0, now() - t0);
-  q.run("UPDATE manip_drafts SET step=?, steps=? WHERE id=? AND status='running' AND attempt=?", step, JSON.stringify(steps), id, attempt);
+  await qa.run("UPDATE manip_drafts SET step=?, steps=? WHERE id=? AND status='running' AND attempt=?", step, JSON.stringify(steps), id, attempt);
   return true;
 }
-function finish(id, attempt, fields) {
+async function finish(id, attempt, fields) {
   const cols = Object.keys(fields);
-  return q.run(`UPDATE manip_drafts SET ${cols.map(c => `${c}=?`).join(', ')}, ended_at=? WHERE id=? AND status='running' AND attempt=?`, ...cols.map(c => fields[c]), now(), id, attempt).changes > 0;
+  return (await qa.run(`UPDATE manip_drafts SET ${cols.map(c => `${c}=?`).join(', ')}, ended_at=? WHERE id=? AND status='running' AND attempt=?`, ...cols.map(c => fields[c]), now(), id, attempt)).changes > 0;
 }
 
 /** Runs a draft here (once per id at a time). -> its promise (never rejects). */
 export function run(id) {
   if (jobs.has(id)) return jobs.get(id);
   const p = (async () => {
-    const r0 = get(id);
+    const r0 = await get(id);
     if (!r0 || !['queued', 'interrupted', 'running'].includes(r0.status)) return;
     const attempt = r0.attempt + 1, t0 = now();
-    const begun = q.run(`UPDATE manip_drafts SET status='running', attempt=?, step=0, steps='[0]', started_at=COALESCE(started_at, ?) WHERE id=? AND status IN ${LIVE_SQL}`, attempt, t0, id).changes;
+    const begun = (await qa.run(`UPDATE manip_drafts SET status='running', attempt=?, step=0, steps='[0]', started_at=COALESCE(started_at, ?) WHERE id=? AND status IN ${LIVE_SQL}`, attempt, t0, id)).changes;
     if (!begun) return;
-    const owner = getUser(r0.owner_id);
+    const owner = await getUser(r0.owner_id);
     // 1. check: the words again (a student may have joined the class since), and that they may still draft.
-    const req = owner ? M.draftRequest(owner, { ...parse(r0.request, {}), tool: r0.tool }) : { ok: false, code: 'notFound' };
-    if (!req.ok) { finish(id, attempt, { status: 'failed', error: req.code }); return; }
+    const req = owner ? await M.draftRequest(owner, { ...parse(r0.request, {}), tool: r0.tool }) : { ok: false, code: 'notFound' };
+    if (!req.ok) { await finish(id, attempt, { status: 'failed', error: req.code }); return; }
     // 2. ai: the model chooses what goes on the board (or the tool's usual board without the AI: no key, the budget
     //    resting, or the AI failed or didn't answer within its budget; the summary's reason says which).
-    if (!setStep(id, attempt, 1, t0)) return;
+    if (!(await setStep(id, attempt, 1, t0))) return;
     const res = await M.runDraft(owner, req, { draft: id });
-    if (!res.ok) { finish(id, attempt, { status: 'failed', error: res.code }); return; }
+    if (!res.ok) { await finish(id, attempt, { status: 'failed', error: res.code }); return; }
     // 3. build: the app checked every problem and laid the board out (sanitizeDraft); 4. save: a recent board.
-    if (!setStep(id, attempt, 2, t0)) return;
+    if (!(await setStep(id, attempt, 2, t0))) return;
     const d = res.draft;
     const state = { ...d.board, __steps: (d.steps || []).map((text, i) => ({ id: `s${id.slice(0, 6)}${i}`, text })) };
     const c = M.cleanState(state, null, req.tool);
-    if (!c.ok) { finish(id, attempt, { status: 'failed', error: c.code }); return; }
-    if (!setStep(id, attempt, 3, t0)) return;
-    const cur = get(id); if (!cur || cur.status !== 'running' || cur.attempt !== attempt) return;
-    const b = M.addRecent(owner, req.tool, d.title, c.state, { opened: 0 });
+    if (!c.ok) { await finish(id, attempt, { status: 'failed', error: c.code }); return; }
+    if (!(await setStep(id, attempt, 3, t0))) return;
+    const cur = await get(id); if (!cur || cur.status !== 'running' || cur.attempt !== attempt) return;
+    const b = await M.addRecent(owner, req.tool, d.title, c.state, { opened: 0 });
     const summary = { title: d.title, n: d.n, steps: (d.steps || []).length, capped: !!d.capped, ai: !!res.ai, ...(res.ai ? {} : { reason: res.reason || 'resting' }) };
-    if (!finish(id, attempt, { status: 'done', board_id: b.id, result: JSON.stringify(summary) })) q.run('DELETE FROM manip_boards WHERE id=?', b.id);
-  })().catch(e => {
+    if (!(await finish(id, attempt, { status: 'done', board_id: b.id, result: JSON.stringify(summary) }))) await qa.run('DELETE FROM manip_boards WHERE id=?', b.id);
+  })().catch(async e => {
     log('error', 'manipulatives draft failed', { draft: id, error: e.message });
-    try { q.run("UPDATE manip_drafts SET status='failed', error='aiFailed', ended_at=? WHERE id=? AND status='running'", now(), id); } catch { /* closed */ }
+    try { await qa.run("UPDATE manip_drafts SET status='failed', error='aiFailed', ended_at=? WHERE id=? AND status='running'", now(), id); } catch { /* closed */ }
   }).finally(() => { jobs.delete(id); });
   jobs.set(id, p);
   return p;
 }
 
 /** Shutdown: drafts still running here are marked interrupted, for recover() at the next boot. -> how many. */
-export function handOff() {
+export async function handOff() {
   let n = 0;
-  for (const id of jobs.keys()) n += q.run("UPDATE manip_drafts SET status='interrupted' WHERE id=? AND status='running'", id).changes;
+  for (const id of jobs.keys()) n += (await qa.run("UPDATE manip_drafts SET status='interrupted' WHERE id=? AND status='running'", id)).changes;
   return n;
 }
 
 /** Boot, before any request: every unfinished draft belongs to the process that stopped. A recent one that may run
  *  again does (from the start: a draft is short); any other ends as failed ('restart'), and the page offers Try again. */
-export function recover(t = now()) {
+export async function recover(t = now()) {
   const out = { resumed: 0, stopped: 0 };
-  for (const r of q.all(`SELECT * FROM manip_drafts WHERE status IN ${LIVE_SQL} ORDER BY created_at`)) {
-    if (r.created_at > t - DRAFTS.RESUME_WITHIN_MS && r.attempt < DRAFTS.MAX_ATTEMPTS) { q.run("UPDATE manip_drafts SET status='interrupted' WHERE id=?", r.id); run(r.id); out.resumed++; }
-    else { q.run("UPDATE manip_drafts SET status='failed', error='restart', ended_at=? WHERE id=?", t, r.id); out.stopped++; }
+  for (const r of await qa.all(`SELECT * FROM manip_drafts WHERE status IN ${LIVE_SQL} ORDER BY created_at`)) {
+    if (r.created_at > t - DRAFTS.RESUME_WITHIN_MS && r.attempt < DRAFTS.MAX_ATTEMPTS) { await qa.run("UPDATE manip_drafts SET status='interrupted' WHERE id=?", r.id); run(r.id); out.resumed++; }
+    else { await qa.run("UPDATE manip_drafts SET status='failed', error='restart', ended_at=? WHERE id=?", t, r.id); out.stopped++; }
   }
   if (out.resumed + out.stopped) log('info', 'recovered manipulatives drafts', out);
   return out;
 }
 
 /** Finished drafts go after KEEP_DAYS (their boards stay in My boards). */
-export function prune(t = now()) {
-  q.run(`DELETE FROM manip_drafts WHERE status NOT IN ${LIVE_SQL} AND ended_at<?`, t - DRAFTS.KEEP_DAYS * DAY);
+export async function prune(t = now()) {
+  await qa.run(`DELETE FROM manip_drafts WHERE status NOT IN ${LIVE_SQL} AND ended_at<?`, t - DRAFTS.KEEP_DAYS * DAY);
 }
 
 /** Tests: forget the in-memory jobs. */

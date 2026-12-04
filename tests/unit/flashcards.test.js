@@ -10,7 +10,7 @@
 //   - the page and its registration: outside the Oomba Kit, the scanner passes it, Learn shelf, the starter library's
 //     sets all save, no ready-made card has an emoji, the sight-word and heart word sets (docs/decisions.md
 //     "Flashcards: sight words from current research (2 Dec 2026)"), every new site key in every language.
-import { reset, call, publish, official, kid, teacher, teacher2, mia, leo, mum, cls, q, RL } from './_live.js';
+import { reset, call, publish, official, kid, teacher, teacher2, mia, leo, mum, cls, q, RL, qa } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -38,7 +38,7 @@ const LIB = (() => { const box = { window: {} }; vm.runInNewContext(block('/* fl
 const plain = x => JSON.parse(JSON.stringify(x));
 const CARDS = [['habitat', 'where an animal lives', '🏞️'], ['predator', 'an animal that hunts others', '🦁'], ['prey', 'an animal that is hunted', '🐇'], ['7 x 8', '56', '']];
 const ITEMS = [{ t: 'Habitats', c: CARDS, a: 't' }];
-const GAME = publish(official, HTML, { source: 'seed', slug: 'flashcards', title: 'Flashcards' });
+const GAME = await publish(official, HTML, { source: 'seed', slug: 'flashcards', title: 'Flashcards' });
 
 // ---------------------------------------------------------------- the core
 test('paste: a card a line after a tab, " - ", ": ", " = " or the first comma (quotes kept together); bullets, numbers, a header and repeats dropped', () => {
@@ -168,15 +168,15 @@ test('saving, naming, renaming and copying a set through the routes; the Assign 
   const g = GAME;
   const r = await call(`/api/games/${g.id}/sets`, { method: 'POST', body: { items: ITEMS }, user: teacher });
   assert.equal(r.status, 200, r.text);
-  assert.equal(G.get(g.id, r.json.id).title, 'Habitats', 'named after its title');
+  assert.equal((await G.get(g.id, r.json.id)).title, 'Habitats', 'named after its title');
   assert.equal((await call(`/api/games/${g.id}/sets`, { method: 'POST', body: { items: [{ c: [['a', 'b']] }] }, user: teacher })).status, 400);
   // A student saves their own set now (private: tests/unit/flashcards-students.test.js); never over a teacher's.
   assert.equal((await call(`/api/games/${g.id}/sets`, { method: 'POST', body: { items: ITEMS, id: r.json.id }, user: mia })).status, 404, 'a student never changes a teacher\'s set');
   const rn = await call(`/api/games/${g.id}/sets/${r.json.id}/rename`, { method: 'POST', body: { title: 'Food webs' }, user: teacher });
-  assert.equal(rn.status, 200); assert.equal(G.get(g.id, r.json.id).items[0].t, 'Food webs');
+  assert.equal(rn.status, 200); assert.equal((await G.get(g.id, r.json.id)).items[0].t, 'Food webs');
   const dup = await call(`/api/games/${g.id}/sets/${r.json.id}/duplicate`, { method: 'POST', body: {}, user: teacher });
   assert.equal(dup.status, 200); assert.equal(dup.json.set.title, 'Copy of Food webs'); assert.equal(dup.json.set.items[0].t, 'Copy of Food webs');
-  assert.deepEqual(G.describe(g.id, parseParams(`chapter=${r.json.id}&lock=1`), 'flashcards'), { kind: 'one', label: 'Food webs: flashcards, 4 cards' });
+  assert.deepEqual(await G.describe(g.id, parseParams(`chapter=${r.json.id}&lock=1`), 'flashcards'), { kind: 'one', label: 'Food webs: flashcards, 4 cards' });
   const pg = await call(`/teach/assign?game=flashcards&opts=${encodeURIComponent(`chapter=${r.json.id}&lock=1`)}`, { user: teacher });
   assert.equal(pg.status, 200); assert.match(pg.text, /Food webs: flashcards, 4 cards/);
   const page = await call(`/play/flashcards?chapter=${r.json.id}&lock=1`, { user: mia });
@@ -209,7 +209,7 @@ test('AI cards: the topic is data in the user message; cards cleaned, deduplicat
   assert.equal((await call(url, { method: 'POST', body: { topic: 'x' }, user: teacher })).json.code, 'topic');
   const off = await call(url, { method: 'POST', body: { topic: 'plants', count: 10 }, user: teacher });
   assert.equal(off.status, 503); assert.equal(off.json.code, 'aiOff', 'no API key in tests');
-  const other = publish(official, '<!doctype html><title>t</title>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
+  const other = await publish(official, '<!doctype html><title>t</title>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
   assert.equal((await call(`/api/games/${other.id}/cards-ai`, { method: 'POST', body: { topic: 'plants' }, user: teacher })).status, 404, 'Flashcards only');
 });
 
@@ -217,20 +217,20 @@ test('AI cards: the topic is data in the user message; cards cleaned, deduplicat
 test('card progress: the assigned student writes their own cards; misses never go down; the teacher sees each student and the cards missed most', async () => {
   reset();
   const g = GAME;
-  const set = G.save(g.id, teacher.id, ITEMS, null, 'flashcards');
-  const a = F.assignGame(teacher, cls.id, g.id, { options: `chapter=${set.id}&lock=1` });
+  const set = await G.save(g.id, teacher.id, ITEMS, null, 'flashcards');
+  const a = await F.assignGame(teacher, cls.id, g.id, { options: `chapter=${set.id}&lock=1` });
   assert.ok(a.ok, JSON.stringify(a));
-  const clId = a.classLesson.id, step = q.get('SELECT s.* FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=?', clId);
-  assert.equal(FP.setOfStep(step).id, set.id);
+  const clId = a.classLesson.id, step = await qa.get('SELECT s.* FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=?', clId);
+  assert.equal((await FP.setOfStep(step)).id, set.id);
   const url = `/api/progress/${clId}/${step.id}/flash`;
   const send = (user, cards) => call(url, { method: 'POST', body: { cards }, user });
   assert.equal((await send(mia, [[3, 0], [1, 2], [0, 4], [-1, 0]])).status, 200);
   assert.equal((await send(leo, [[3, 0], [0, 1], [0, 2], [2, 0]])).status, 200);
   assert.equal((await send(mia, [[3, 0], [2, 1], [1, 0], [-1, 0]])).json.mastered, 1, 'the level is the latest');
-  assert.equal(q.get('SELECT marks FROM step_progress WHERE user_id=? AND step_id=?', mia.id, step.id).marks, '321-:0240', 'misses keep the larger count');
+  assert.equal((await qa.get('SELECT marks FROM step_progress WHERE user_id=? AND step_id=?', mia.id, step.id)).marks, '321-:0240', 'misses keep the larger count');
   assert.equal((await send(mia, [[3, 0]])).status, 400, 'one entry a card'); assert.equal((await send(mia, [[4, 0], [0, 0], [0, 0], [0, 0]])).status, 400);
   assert.equal((await send(teacher2, [[3, 0], [0, 0], [0, 0], [0, 0]])).status, 404, 'not their class'); assert.equal((await send(kid, [[3, 0], [0, 0], [0, 0], [0, 0]])).status, 404);
-  const sum = FP.summary(G.get(g.id, set.id), [P(mia, step), P(leo, step), null]);
+  const sum = FP.summary(await G.get(g.id, set.id), [await P(mia, step), await P(leo, step), null]);
   assert.deepEqual(sum.cards.map(c => [c.term, c.misses, c.students]), [['prey', 6, 2], ['predator', 3, 2]]);
   assert.deepEqual(sum.rows.map(r => r.mastered), [1, 1, 0]); assert.equal(sum.studied, 2);
   const page = await call(`/class/${cls.id}/progress/${clId}`, { user: teacher });
@@ -238,7 +238,7 @@ test('card progress: the assigned student writes their own cards; misses never g
   assert.match(page.text, /Cards missed most/); assert.match(page.text, /prey/); assert.match(page.text, /Missed 6 times, 2 students/); assert.match(page.text, /Mia Pupil/);
   assert.equal((await call(`/class/${cls.id}/progress/${clId}`, { user: mia })).status === 200 && /Cards missed most/.test((await call(`/class/${cls.id}/progress/${clId}`, { user: mia })).text), false, 'never to a student');
 });
-const P = (u, step) => q.get('SELECT * FROM step_progress WHERE user_id=? AND step_id=?', u.id, step.id);
+const P = async (u, step) => await qa.get('SELECT * FROM step_progress WHERE user_id=? AND step_id=?', u.id, step.id);
 
 // ---------------------------------------------------------------- printing
 test('print: cut-out cards (fronts then backs, each row swapped for double-sided printing) or a study sheet; every word through the filter; no answer key', () => {

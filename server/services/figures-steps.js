@@ -21,7 +21,7 @@
 // (some carry values) removed, never the figure's data (which holds the answer for many kinds, a ruler's reading say).
 // A student sees the answers and worked lines only when the teacher turned on "Show answers after the due date", the
 // due date is over (the school's time zone: lessons.lateFrom) and that student has handed in.
-import { q, now, tx, audit } from '../db.js';
+import { now, audit, qa, txa } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as F from './figures.js';
@@ -35,9 +35,9 @@ export const ANSWER_CHARS = 40;
 // ---------------------------------------------------------------- snapshot and assign
 /** The worksheet's questions as a step keeps them, or a failure: notFound (not the teacher's worksheet), empty, or
  *  noAnswer (questions: the numbers of the questions without an answer). */
-export function snapshot(u, worksheetId) {
-  const w = F.ownWorksheet(u, worksheetId); if (!w) return fail('notFound');
-  const items = F.itemsOf(w.id);
+export async function snapshot(u, worksheetId) {
+  const w = await F.ownWorksheet(u, worksheetId); if (!w) return fail('notFound');
+  const items = await F.itemsOf(w.id);
   if (!items.length) return fail('empty');
   const out = [], missing = [];
   items.forEach((it, i) => {
@@ -54,30 +54,35 @@ export function snapshot(u, worksheetId) {
 }
 const day = v => { if (v === null || v === undefined || v === '') return null; const s = String(v); if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return undefined; const t = Date.parse(`${s}T00:00:00Z`); return Number.isFinite(t) ? t : undefined; };
 /** Classes a teacher can assign a worksheet to: the ones they teach (not archived), as staff of a school. */
-export const classesFor = u => (F.canMake(u) && S.isStaff(u) ? S.classesOf(u.id, 'teacher').filter(c => !c.archived_at) : []);
+export const classesFor = async u => ((await F.canMake(u)) && (await S.isStaff(u)) ? (await S.classesOf(u.id, 'teacher')).filter(c => !c.archived_at) : []);
 /**
  * Assign a worksheet to one of the teacher's classes: a lesson "<worksheet title>" (kind 'figures') with one figures
  * step (the snapshot), assigned with its dates. showAnswers: answers and worked lines after the due date (needs one).
  * -> { ok, lesson, classLesson, step } | { ok: false, code }
  */
-export function assignWorksheet(u, worksheetId, classId, { opensAt = null, dueAt = null, showAnswers = false, students = [] } = {}) {
-  if (!F.canMake(u)) return fail('notFound');
-  const snap = snapshot(u, worksheetId); if (!snap.ok) return snap;
-  const c = S.getClass(String(classId || ''));
-  if (!c || c.archived_at || !S.teaches(u, c.id) || !S.isStaff(u)) return fail('noClass');
+export async function assignWorksheet(
+  u,
+  worksheetId,
+  classId,
+  { opensAt = null, dueAt = null, showAnswers = false, students = [] } = {}
+) {
+  if (!(await F.canMake(u))) return fail('notFound');
+  const snap = await snapshot(u, worksheetId); if (!snap.ok) return snap;
+  const c = await S.getClass(String(classId || ''));
+  if (!c || c.archived_at || !(await S.teaches(u, c.id)) || !(await S.isStaff(u))) return fail('noClass');
   const o = day(opensAt), d = day(dueAt);
   if (o === undefined || d === undefined) return fail('badDate');
   if (o !== null && d !== null && d < o) return fail('dueBeforeOpen');
   if (showAnswers && d === null) return fail('needsDue');
   const w = snap.worksheet;
-  try { return tx(() => {
-    const made = L.createLesson(u, c.school_id, { title: w.title || tEn('figures.sheet.untitled'), kind: 'figures', subject: '', grade: w.grade || '' });
+  try { return await txa(async () => {
+    const made = await L.createLesson(u, c.school_id, { title: w.title || tEn('figures.sheet.untitled'), kind: 'figures', subject: '', grade: w.grade || '' });
     if (!made.ok) throw Object.assign(new Error('lesson'), { r: made });
-    const step = L.addFiguresStep(u, made.lesson.id, { title: w.title, setId: w.id, items: snap.items, ofVersion: w.of_version, showAnswers });
+    const step = await L.addFiguresStep(u, made.lesson.id, { title: w.title, setId: w.id, items: snap.items, ofVersion: w.of_version, showAnswers });
     if (!step.ok) throw Object.assign(new Error('step'), { r: step });
-    const a = L.assign(u, c.id, made.lesson.id, { opensAt: o === null ? null : new Date(o).toISOString().slice(0, 10), dueAt: d === null ? null : new Date(d).toISOString().slice(0, 10), students: Array.isArray(students) ? students : [] });
+    const a = await L.assign(u, c.id, made.lesson.id, { opensAt: o === null ? null : new Date(o).toISOString().slice(0, 10), dueAt: d === null ? null : new Date(d).toISOString().slice(0, 10), students: Array.isArray(students) ? students : [] });
     if (!a.ok) throw Object.assign(new Error('assign'), { r: a });
-    audit(u.id, 'figures.assign', c.id, { worksheet: w.id, lesson: made.lesson.id, items: snap.items.length, show: !!showAnswers, ...(Array.isArray(students) && students.length ? { students: students.length } : {}) });
+    await audit(u.id, 'figures.assign', c.id, { worksheet: w.id, lesson: made.lesson.id, items: snap.items.length, show: !!showAnswers, ...(Array.isArray(students) && students.length ? { students: students.length } : {}) });
     return ok({ lesson: made.lesson, classLesson: a.classLesson, step: step.step });
   }); } catch (e) { if (e && e.r) return e.r; throw e; }
 }
@@ -88,74 +93,74 @@ export function assignWorksheet(u, worksheetId, classId, { opensAt = null, dueAt
 // 'lesson' (question_sets.lesson_id names the lesson); "Save to lesson" snapshots them into the step exactly as Assign
 // does, so the student page, marking, the gradebook and print are the same. A step whose students have started cannot
 // have its questions changed (their marks would no longer match): the teacher makes a copy of the lesson instead.
-const ownLessonSet = (u, setId, lessonId) => { const w = F.ownWorksheet(u, setId); return w && w.purpose === 'lesson' && w.lesson_id === lessonId ? w : null; };
+const ownLessonSet = async (u, setId, lessonId) => { const w = await F.ownWorksheet(u, setId); return w && w.purpose === 'lesson' && w.lesson_id === lessonId ? w : null; };
 /** A new lesson set for a Figure step being added (from the step form), in the teacher's language. -> { ok, id } */
-export function newLessonSet(u, lessonId, { title = '', lang = 'en' } = {}) {
-  const l = L.getLesson(lessonId);
-  if (!F.canMake(u) || !L.canEditLesson(u, l)) return fail('notFound');
-  return F.createWorksheet(u, { title: title || l.title, grade: l.grade, purpose: 'lesson', lessonId: l.id, lang });
+export async function newLessonSet(u, lessonId, { title = '', lang = 'en' } = {}) {
+  const l = await L.getLesson(lessonId);
+  if (!(await F.canMake(u)) || !(await L.canEditLesson(u, l))) return fail('notFound');
+  return await F.createWorksheet(u, { title: title || l.title, grade: l.grade, purpose: 'lesson', lessonId: l.id, lang });
 }
 /** "Edit questions" on a Figure step: the set its questions are edited in, the step's own lesson set if it still
  *  matches, else a new one made from the step's snapshot (a worksheet's Assign step, a copied lesson). -> { ok, id } */
-export function editStepSet(u, stepId, { lang = 'en' } = {}) {
-  const s = L.getStep(stepId), l = s && L.getLesson(s.lesson_id);
-  if (!F.canMake(u) || !s || s.kind !== FIGURES_KIND || !L.canEditLesson(u, l)) return fail('notFound');
-  const own = s.set_id ? ownLessonSet(u, s.set_id, l.id) : null;
+export async function editStepSet(u, stepId, { lang = 'en' } = {}) {
+  const s = await L.getStep(stepId), l = s && (await L.getLesson(s.lesson_id));
+  if (!(await F.canMake(u)) || !s || s.kind !== FIGURES_KIND || !(await L.canEditLesson(u, l))) return fail('notFound');
+  const own = s.set_id ? await ownLessonSet(u, s.set_id, l.id) : null;
   if (own) return ok({ id: own.id });
   const items = itemsOf(s).map(it => F.fromSnapshot(it, s.of_version));
-  const r = F.createWorksheet(u, { title: s.title || l.title, grade: l.grade, purpose: 'lesson', lessonId: l.id, items: [], lang });
+  const r = await F.createWorksheet(u, { title: s.title || l.title, grade: l.grade, purpose: 'lesson', lessonId: l.id, items: [], lang });
   if (!r.ok) return r;
-  for (const raw of items) { const c = F.addItem(u, r.id, raw); if (!c.ok) F.addItem(u, r.id, F.starterItem(raw.kind) || raw); }
-  q.run('UPDATE lesson_steps SET set_id=? WHERE id=?', r.id, s.id);
+  for (const raw of items) { const c = await F.addItem(u, r.id, raw); if (!c.ok) await F.addItem(u, r.id, F.starterItem(raw.kind) || raw); }
+  await qa.run('UPDATE lesson_steps SET set_id=? WHERE id=?', r.id, s.id);
   return ok({ id: r.id });
 }
 /** "Save to lesson": the lesson set's questions as they are now become its Figure step (a new step the first time,
  *  else that step's snapshot is replaced). Every question needs an answer, and a step students have started is kept.
  *  -> { ok, lesson, step } | { ok: false, code: notFound | empty | noAnswer (questions) | started } */
-export function saveToLesson(u, setId) {
-  const w = F.ownWorksheet(u, setId); if (!w || w.purpose !== 'lesson') return fail('notFound');
-  const l = L.getLesson(w.lesson_id); if (!L.canEditLesson(u, l)) return fail('notFound');
-  const snap = snapshot(u, w.id); if (!snap.ok) return snap;
-  const step = q.get('SELECT * FROM lesson_steps WHERE lesson_id=? AND set_id=? AND kind=?', l.id, w.id, FIGURES_KIND);
+export async function saveToLesson(u, setId) {
+  const w = await F.ownWorksheet(u, setId); if (!w || w.purpose !== 'lesson') return fail('notFound');
+  const l = await L.getLesson(w.lesson_id); if (!(await L.canEditLesson(u, l))) return fail('notFound');
+  const snap = await snapshot(u, w.id); if (!snap.ok) return snap;
+  const step = await qa.get('SELECT * FROM lesson_steps WHERE lesson_id=? AND set_id=? AND kind=?', l.id, w.id, FIGURES_KIND);
   if (step) {
-    if (L.stepWork(step.id)) return fail('started');
-    q.run('UPDATE lesson_steps SET items=?, of_version=?, title=? WHERE id=?', JSON.stringify(snap.items), w.of_version, step.title || w.title, step.id);
-    q.run('UPDATE lessons SET updated_at=? WHERE id=?', now(), l.id);
-    audit(u.id, 'figures.lessonStep.save', l.id, { step: step.id, items: snap.items.length });
-    return ok({ lesson: l, step: L.getStep(step.id) });
+    if (await L.stepWork(step.id)) return fail('started');
+    await qa.run('UPDATE lesson_steps SET items=?, of_version=?, title=? WHERE id=?', JSON.stringify(snap.items), w.of_version, step.title || w.title, step.id);
+    await qa.run('UPDATE lessons SET updated_at=? WHERE id=?', now(), l.id);
+    await audit(u.id, 'figures.lessonStep.save', l.id, { step: step.id, items: snap.items.length });
+    return ok({ lesson: l, step: await L.getStep(step.id) });
   }
-  const r = L.addFiguresStep(u, l.id, { title: w.title, setId: w.id, items: snap.items, ofVersion: w.of_version });
+  const r = await L.addFiguresStep(u, l.id, { title: w.title, setId: w.id, items: snap.items, ofVersion: w.of_version });
   if (!r.ok) return r;
-  audit(u.id, 'figures.lessonStep.add', l.id, { step: r.step.id, items: snap.items.length });
+  await audit(u.id, 'figures.lessonStep.add', l.id, { step: r.step.id, items: snap.items.length });
   return ok({ lesson: l, step: r.step });
 }
 /** A Figure step of a lesson drafted with AI (services/lesson-ai.js: its questions already checked and repaired): its
  *  lesson set and the step, saved at once like "Save to lesson" (the teacher edits the whole draft before using it).
  *  -> { ok, step } | fail */
-export function draftedStep(u, lessonId, s, { lang = 'en' } = {}) {
+export async function draftedStep(u, lessonId, s, { lang = 'en' } = {}) {
   const items = Array.isArray(s && s.figures) ? s.figures : [];
-  if (!items.length || !F.canMake(u)) return fail('empty');
-  const r = F.createWorksheet(u, { title: String(s.title || '').slice(0, 80), purpose: 'lesson', lessonId, items, lang });
+  if (!items.length || !(await F.canMake(u))) return fail('empty');
+  const r = await F.createWorksheet(u, { title: String(s.title || '').slice(0, 80), purpose: 'lesson', lessonId, items, lang });
   if (!r.ok) return r;
-  const saved = saveToLesson(u, r.id);
+  const saved = await saveToLesson(u, r.id);
   if (!saved.ok) return saved;
-  q.run('UPDATE lesson_steps SET body=?, minutes=? WHERE id=?', String(s.body || '').slice(0, 4000), Math.max(0, Math.min(240, Math.round(+s.minutes || 0))), saved.step.id);
-  return ok({ step: L.getStep(saved.step.id) });
+  await qa.run('UPDATE lesson_steps SET body=?, minutes=? WHERE id=?', String(s.body || '').slice(0, 4000), Math.max(0, Math.min(240, Math.round(+s.minutes || 0))), saved.step.id);
+  return ok({ step: await L.getStep(saved.step.id) });
 }
 /** Where a set's builder goes back to: its lesson (a lesson set whose lesson the teacher can still edit), else null. */
-export function lessonOfSet(u, w) {
+export async function lessonOfSet(u, w) {
   if (!w || w.purpose !== 'lesson' || !w.lesson_id) return null;
-  const l = L.getLesson(w.lesson_id); if (!L.canEditLesson(u, l)) return null;
-  const step = q.get('SELECT id FROM lesson_steps WHERE lesson_id=? AND set_id=? AND kind=?', l.id, w.id, FIGURES_KIND);
-  return { id: l.id, title: l.title, stepId: step ? step.id : null, started: step ? L.stepWork(step.id) > 0 : false };
+  const l = await L.getLesson(w.lesson_id); if (!(await L.canEditLesson(u, l))) return null;
+  const step = await qa.get('SELECT id FROM lesson_steps WHERE lesson_id=? AND set_id=? AND kind=?', l.id, w.id, FIGURES_KIND);
+  return { id: l.id, title: l.title, stepId: step ? step.id : null, started: step ? (await L.stepWork(step.id)) > 0 : false };
 }
 /** A Figure step's questions as print takes them (services/figures.js printHtml). */
 export const printItems = step => itemsOf(step).map(it => ({ kind: it.kind, data: it.data, hide: it.hide === undefined ? false : it.hide, question: String(it.question || ''), answer: String(it.answer || ''),
   work: Array.isArray(it.work) ? it.work.map(String) : [], answerType: isChoice(it) ? 'choice' : 'number', choices: isChoice(it) ? it.choices.map(String) : [], correct: isChoice(it) ? it.value : null }));
 /** The printable student sheet (and the answer key) of a Figure step: for the lesson's editors. -> html | null */
-export function stepPrintHtml(u, stepId, { t = tEn, lang = 'en', dir = 'ltr', key = false } = {}) {
-  const s = L.getStep(stepId), l = s && L.getLesson(s.lesson_id);
-  if (!s || s.kind !== FIGURES_KIND || !L.canEditLesson(u, l)) return null;
+export async function stepPrintHtml(u, stepId, { t = tEn, lang = 'en', dir = 'ltr', key = false } = {}) {
+  const s = await L.getStep(stepId), l = s && (await L.getLesson(s.lesson_id));
+  if (!s || s.kind !== FIGURES_KIND || !(await L.canEditLesson(u, l))) return null;
   return F.printHtml({ title: s.title || l.title, of_version: s.of_version }, printItems(s), { t, lang, dir, key });
 }
 
@@ -261,15 +266,15 @@ export function viewFor(step, cl, row, { lang = 'en', teacher = false, t = now()
 }
 
 // ---------------------------------------------------------------- teachers
-const managedCl = (u, clId) => { const cl = L.getClassLesson(clId); const c = cl && S.getClass(cl.class_id); return c && S.canManageClass(u, c) ? cl : null; };
+const managedCl = async (u, clId) => { const cl = await L.getClassLesson(clId); const c = cl && (await S.getClass(cl.class_id)); return c && (await S.canManageClass(u, c)) ? cl : null; };
 /** "Show answers after the due date" on or off for one assigned worksheet or graded passage set (L.HANDIN_KINDS; the
  *  class's managers). */
-export function setShowAnswers(u, clId, stepId, on) {
-  const cl = managedCl(u, clId); const s = cl && L.getStep(stepId);
+export async function setShowAnswers(u, clId, stepId, on) {
+  const cl = await managedCl(u, clId); const s = cl && (await L.getStep(stepId));
   if (!s || s.lesson_id !== cl.lesson_id || !L.HANDIN_KINDS.includes(s.kind)) return fail('notFound');
   if (on && !cl.due_at) return fail('needsDue');
-  q.run('UPDATE lesson_steps SET show_answers=? WHERE id=?', on ? 1 : 0, s.id);
-  audit(u.id, s.kind === FIGURES_KIND ? 'figures.showAnswers' : 'proof.showAnswers', cl.class_id, { step: s.id, on: !!on });
+  await qa.run('UPDATE lesson_steps SET show_answers=? WHERE id=?', on ? 1 : 0, s.id);
+  await audit(u.id, s.kind === FIGURES_KIND ? 'figures.showAnswers' : 'proof.showAnswers', cl.class_id, { step: s.id, on: !!on });
   return ok({ on: !!on });
 }
 /** Per question: how many of the class's students who handed in got it right (counts only: never a ranking). */

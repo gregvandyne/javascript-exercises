@@ -2,7 +2,7 @@
 // lesson's set, a Brain Board column) and its time stay with the run, in the summary, in the saved live_runs.items and
 // in "play the missed questions again", so a class run can say which standard every question practiced. Items without
 // a category save exactly as before.
-import { reset, open, hostSocket, player, teacher, mia, leo, cls, q } from './_live.js';
+import { reset, open, hostSocket, player, teacher, mia, leo, cls, q, qa } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -16,7 +16,7 @@ test('a saved class run keeps cat and secs per question; the summary and the mis
     { q: 'A bug is…', choices: ['a mistake in a program', 'a slow computer', 'a loud fan', 'a long cable'], answer: 0, secs: 20, cat: '1B-AP-15' },
     { q: 'No category here', choices: ['yes', 'no'], answer: 0, secs: 10 },
   ];
-  const s = open(teacher, { mode: 'battle', items, audience: 'class', classId: cls.id, lang: 'en' });
+  const s = await open(teacher, { mode: 'battle', items, audience: 'class', classId: cls.id, lang: 'en' });
   assert.deepEqual(s.items.map(it => it.cat), ['1B-AP-10', '1B-AP-15', undefined], 'the categories reach the session');
   const h = await hostSocket(s, teacher);
   const a = await player(s, mia), b = await player(s, leo);
@@ -34,14 +34,14 @@ test('a saved class run keeps cat and secs per question; the summary and the mis
   assert.deepEqual(sum.items.map(it => it.cat), ['1B-AP-10', '1B-AP-15', undefined]);
   assert.deepEqual(sum.items.map(it => it.secs), [15, 20, 10]);
   // saved: live_runs.items
-  const saved = JSON.parse(q.get('SELECT items FROM live_runs WHERE id=?', s.id).items);
+  const saved = JSON.parse((await qa.get('SELECT items FROM live_runs WHERE id=?', s.id)).items);
   assert.equal(saved.length, 3);
   assert.deepEqual(Object.keys(saved[0]).sort(), ['answer', 'answered', 'cat', 'choices', 'counts', 'q', 'right', 'secs', 'top_wrong']);
   assert.equal(saved[0].cat, '1B-AP-10'); assert.equal(saved[0].secs, 15); assert.equal(saved[0].right, 1); assert.equal(saved[0].answered, 2);
   assert.equal(saved[1].cat, '1B-AP-15'); assert.equal(saved[1].secs, 20);
   assert.ok(!('cat' in saved[2]), 'an item without a category saves as before'); assert.equal(saved[2].secs, 10);
   // the saved run's page and CSV still work with the extra field
-  assert.ok(R.persisted(teacher, s.id).items.every((it, i) => it.cat === items[i].cat));
+  assert.ok((await R.persisted(teacher, s.id)).items.every((it, i) => it.cat === items[i].cat));
   assert.match(R.csv({ players: [], items: saved }), /^question,right,answered,choice_a,choice_b,choice_c,choice_d\r\nWhich block repeats what is inside it\?,1,2,[01],[01],[01],[01]\r\n/m);
   // "play the missed questions again" keeps the category, so the next run's results carry it too
   const missed = R.missedOf(saved);

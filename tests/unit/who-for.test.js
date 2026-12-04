@@ -15,34 +15,34 @@ process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { q, today } = await import('../../server/db.js');
+const { today, qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const funnel = await import('../../server/services/funnel.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { server.close(); await fake.close(); });
 test.beforeEach(() => { config.stripeApiKey = 'rk_test_fake'; resetLimits(); });
 
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36';
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function call(u, path, { ua = CHROME, lang, method = 'GET', headers = {} } = {}) {
   const h = { accept: 'text/html', ...headers }; const c = [];
-  if (u) c.push(cookieFor(u.id)); if (lang) c.push(`lang=${lang}`); if (c.length) h.cookie = c.join('; ');
+  if (u) c.push(await cookieFor(u.id)); if (lang) c.push(`lang=${lang}`); if (c.length) h.cookie = c.join('; ');
   if (ua) h['user-agent'] = ua;
   const r = await fetch(base + path, { method, headers: h, redirect: 'manual' });
   return { status: r.status, text: await r.text(), location: r.headers.get('location'), headers: r.headers };
 }
-const picks = step => (q.get('SELECT SUM(n) n FROM funnel_counts WHERE day=? AND step=?', today(), step) || {}).n || 0;
+const picks = async step => ((await qa.get('SELECT SUM(n) n FROM funnel_counts WHERE day=? AND step=?', today(), step)) || {}).n || 0;
 const chooser = s => (/<div class="doors whofor ob-doors"[\s\S]*?<\/div>\s*<p class="center small ob-foot">/.exec(s) || [''])[0];
 const hrefs = s => [...s.matchAll(/href="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
 const form = s => /data-api="\/api\/auth\/signup"/.test(s);
 let n = 0;
-const kid = () => auth.createUser({ username: `WhoKid${++n}`, password: 'rainbow-77' });
-const grownup = () => { const u = auth.createUser({ username: `WhoParent${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); F.ensureFamily(u); return auth.getUser(u.id); };
+const kid = async () => await auth.createUser({ username: `WhoKid${++n}`, password: 'rainbow-77' });
+const grownup = async () => { const u = await auth.createUser({ username: `WhoParent${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(u); return await auth.getUser(u.id); };
 
 test('signed out, /signup asks "Who’s signing up?" with three plain links (kid, parent, teacher), instead of a form', async () => {
   const r = await call(null, '/signup');
@@ -66,7 +66,9 @@ test('signed out, /signup asks "Who’s signing up?" with three plain links (kid
 });
 
 test('each choice is counted once (people only) and leads to that path’s first step', async () => {
-  const before = Object.fromEntries(['who.grownup', 'who.kid', 'who.teacher'].map(s => [s, picks(s)]));
+  const before = Object.fromEntries(await Promise.all(
+    ['who.grownup', 'who.kid', 'who.teacher'].map(async s => [s, await picks(s)])
+  ));
   const g = await call(null, '/signup/for/grownup');
   assert.equal(g.status, 302); assert.equal(g.location, '/signup/parent');
   assert.match(g.headers.get('x-robots-tag'), /noindex/); assert.equal(g.headers.get('cache-control'), 'no-store');
@@ -75,24 +77,24 @@ test('each choice is counted once (people only) and leads to that path’s first
   assert.equal((await call(null, '/signup/for/kid?next=%2Fplans')).location, '/signup/kid?next=%2Fplans');
   assert.equal((await call(null, '/signup/for/kid?next=%2F%2Fevil.example')).location, '/signup/kid', 'an unsafe next is dropped');
   assert.equal((await call(null, '/signup/for/teacher')).location, '/signup/teacher');
-  assert.equal(picks('who.grownup'), before['who.grownup'] + 2);
-  assert.equal(picks('who.kid'), before['who.kid'] + 3);
-  assert.equal(picks('who.teacher'), before['who.teacher'] + 1);
+  assert.equal(await picks('who.grownup'), before['who.grownup'] + 2);
+  assert.equal(await picks('who.kid'), before['who.kid'] + 3);
+  assert.equal(await picks('who.teacher'), before['who.teacher'] + 1);
   // Robots, link previews and scripts aren't counted; an unknown choice goes back to the question, uncounted.
   for (const ua of ['Googlebot/2.1 (+http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0)', 'node', 'curl/8.0', '']) {
     assert.equal((await call(null, '/signup/for/teacher', { ua })).location, '/signup/teacher');
   }
-  assert.equal(picks('who.teacher'), before['who.teacher'] + 1);
+  assert.equal(await picks('who.teacher'), before['who.teacher'] + 1);
   // HEAD (link checkers, scanners) and prefetches lead on the same but count nothing.
   for (const opts of [{ method: 'HEAD' }, { headers: { 'sec-purpose': 'prefetch;prerender' } }, { headers: { purpose: 'prefetch' } }]) {
     assert.equal((await call(null, '/signup/for/teacher', opts)).location, '/signup/teacher');
   }
-  assert.equal(picks('who.teacher'), before['who.teacher'] + 1, 'HEAD and prefetch are not choices');
+  assert.equal(await picks('who.teacher'), before['who.teacher'] + 1, 'HEAD and prefetch are not choices');
   assert.match((await call(null, '/robots.txt')).text, /^Disallow: \/signup\/for\/$/m, 'the counting redirects are kept from crawlers');
   assert.doesNotMatch((await call(null, '/robots.txt')).text, /^Disallow: \/signup$/m, '/signup itself stays crawlable, so its noindex is seen');
   assert.equal((await call(null, '/signup/for/robot')).location, '/signup');
   // The admin report has the tally (choices, no "of step before").
-  const w = funnel.weekly().funnels.find(f => f.key === 'who');
+  const w = (await funnel.weekly()).funnels.find(f => f.key === 'who');
   assert.ok(w.tally); assert.deepEqual(w.steps.map(s => s.key), ['who.grownup', 'who.kid', 'who.teacher']);
   assert.ok(w.steps.every(s => s.rate === null));
 });
@@ -113,7 +115,7 @@ test('"I’m a kid" opens the kid form (a fun name and a password, nothing else)
 });
 
 test('skipped: a guest keeping their progress and a kid on their way to a page go straight to the kid’s step; /login never asks', async () => {
-  const guest = auth.createGuest();
+  const guest = await auth.createGuest();
   assert.equal((await call(guest, '/signup')).location, '/signup/kid');
   const up = await call(guest, '/signup/kid');
   assert.ok(form(up.text)); assert.match(up.text, /Keep your progress/); assert.doesNotMatch(up.text, /ob-back/);
@@ -127,8 +129,8 @@ test('skipped: a guest keeping their progress and a kid on their way to a page g
   const li = await call(null, '/login');
   assert.equal(chooser(li.text), ''); assert.match(li.text, /data-api="\/api\/auth\/login"/);
   // Signed in: no question, home as before.
-  assert.equal((await call(kid(), '/signup')).location, '/home');
-  assert.equal((await call(grownup(), '/signup')).location, '/family');
+  assert.equal((await call(await kid(), '/signup')).location, '/home');
+  assert.equal((await call(await grownup(), '/signup')).location, '/family');
 });
 
 test('before parents’ accounts open: "I’m a parent" says so honestly and links the parent page and the kid’s step', async () => {

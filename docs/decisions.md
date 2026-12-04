@@ -21870,6 +21870,72 @@ first 13 services moved to the async database API with it, in two batches, each 
 - Tests: tests/unit/hub-teacher-area-browser.test.js (the cards inside the band, Assigned zooms to them, still there
   after a reload).
 
+## Zero-downtime deploys: 2d batches 3 and 4 (4 Dec 2026)
+PR 2d of docs/plans/zero-downtime-deploys.md, its first part: the codemod (scripts/db-async-codemod.js) taught the
+repo's own patterns, and about 60 more routes, services and scripts moved to the async database API with it.
+- **Array callbacks keep their order.** A `filter`/`forEach`/`some`/`find`/`reduce` callback that starts awaiting the
+  database is rewritten to a helper of `server/db/each.js` that runs one item at a time, in order (an async callback in
+  `filter` would keep every item, a Promise being truthy). `map` stays `await Promise.all(list.map(async ...))`.
+- **Registries are followed, not guessed.** Tables of functions their own file calls by name (the companion actions,
+  the chat engine's surfaces, My library's kinds) and hook lists (`onClassLeave`, `onSignIn`, ...) are known to the
+  codemod, so a callback that becomes async gets its dispatcher awaited instead of stopping the run.
+- **Main's newer code checked by hand and by a scan**: every function these batches made async was looked for in what
+  main gained since they were written, and in every place where a promise would be used as a value (a condition, `!`,
+  an operand, a property, a template); none was left unawaited.
+- Behaviour is unchanged: the same SQL on the same connection. No Builder or Oomba chat guidance change (only how the
+  database is called); guidance-sync re-recorded, every group's note still holds.
+
+## Zero-downtime deploys: 2d, the rest of the server on the async API (4 Dec 2026)
+PR 2d of docs/plans/zero-downtime-deploys.md, its second part: every remaining service, route and script, and the boot
+path's recoveries and jobs, on `qa`/`txa`. Nothing in server/ or scripts/ calls the sync `q`/`tx` now; removing them
+and renaming `qa`/`txa` is the next part.
+- **A promise used as a value is the bug to hunt.** A function that became async still "works" where its value is only
+  tested: `req.user && companionFor(...)` is a promise, always truthy, so the Oomba chat's Teacher-plan gate would have
+  let everyone through. Every such place was found by a scan (a condition, `!`, an operand, a property read,
+  destructuring, a template, an argument) as well as by following callers, and awaited. Main's newer code was put
+  through the same scan; it had two of its own, found by the check below: the slide decks' and brand APIs' teacher gate
+  (`u => !!u && isStaff(u)`) and who may set a school's brand (`canManageSchool`) were truthy promises, so a student
+  could have downloaded a deck and any teacher set any school's brand. Both now await (tests/unit/brands.test.js).
+- **A write a caller can't wait for** (an event listener, a stream's send, a progress callback that must stay sync)
+  goes through `server/db/background.js`: it runs now, in order on SQLite, and a failure is logged, never thrown. 2e
+  lists each use.
+- **A socket handles one message at a time.** The live socket's (classlive-socket.js) and the manipulatives room's
+  (manip-socket.js) message handlers now wait for the database, so each socket queues its messages and runs them in the
+  order they came, its close last. Without it, the message a player sends right after the hello came while the hello
+  was still looking up the sign-in, was taken for a second hello and closed the socket ("This activity has ended"),
+  and a cursor could land after a newer one (tests/unit/brain-board-end-sr-browser.test.js failed one run in two).
+- **The Builder runner waits for what it already sent.** Its lookup events (version, done, turn) reach each viewer
+  through a queue of their own, and at a checkpoint and a build's end it waits (`caughtUp`) until they are delivered and
+  follow-ups past screening are stored, so a viewer sees the same order as before.
+- **Calls tests leave pending on purpose stay unawaited** (a job left running while the test moves the clock, a
+  Builder follow-up sent during a turn).
+- Behaviour is unchanged: the same SQL on the same connection, in the same order. No Builder or Oomba chat guidance
+  change (only how the database is called); guidance-sync re-recorded, every group's note still holds.
+- The read-modify-write list for 2e (500 functions in 95 files) is in the plan.
+
+## Zero-downtime deploys: a check for promises used as values (4 Dec 2026)
+With PR 2d most functions that touch the database are async, and the bug they leave behind is quiet: a caller that
+only tests a value keeps running on a promise, which is always truthy (`if (mayUse(u))`, `u && companionFor(u)`), never
+false after `!`, `[object Promise]` in a template and `{}` in JSON. scripts/check-awaits.js can't see it: it checks the
+database's own calls.
+- `scripts/check-promise-uses.js` (`npm run check-promise-uses`) finds a call of an async function (declared `async` at
+  the top of its module, or imported from one: named, namespace, `await import()`, re-exported) whose promise is a
+  condition, an operand, read, destructured, in a template or an object, an argument (except of Promise.all and the
+  like, assert.rejects and helpers that take a promise by design), or mixed with plain values through `?:`/`&&`/`||`;
+  and an async function handed to filter/some/find/sort/forEach/reduce, which never wait. A sync function whose value
+  is a promise or a plain value (`u => !!u && isStaff(u)`) is a find too: its callers can't tell. A local sync arrow
+  that only calls an async function (`const mk = n => createUser(n)`) is checked like one. `// promise-use: ok` skips a
+  line. It found nothing more on the tree as it stands (the places found while 2d landed are fixed in it). It can't
+  find an event handler made async whose calls now overlap (the sockets' message handlers in 2d): that is order, not a
+  value, and is found by the tests that drive the socket.
+- It reads with @babel/parser, which comes with jscodeshift (already a dev dependency for the codemod), so it is not
+  part of `npm test`; its tests (tests/unit/check-promise-uses.test.js, with a scan of the repository) skip where
+  jscodeshift isn't installed. Calls through methods and registries aren't followed (the codemod follows those).
+- While landing 2d two places of the inverse kind were found by hand and fixed: an await added inside a test's
+  `err(promise, code)` (the photo test would throw before checking), and the two Builder sends of the "two sends at
+  once" race test awaited one after the other (they run at once again).
+- No Builder or Oomba chat guidance change.
+
 ## Teacher decks (4 Dec 2026)
 
 The owner asked the Oomba chat for "a PowerPoint for multiplying fractions, a step by step guide", and it could only

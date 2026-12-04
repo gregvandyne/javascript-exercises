@@ -22,20 +22,20 @@ TOOLS.plansOn();
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const get = (who, p, headers = {}) => fetch(base + p, { headers: { ...(who ? { cookie: cookieFor(who.id) } : {}), ...headers }, redirect: 'manual' })
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const get = async (who, p, headers = {}) => fetch(base + p, { headers: { ...(who ? { cookie: await cookieFor(who.id) } : {}), ...headers }, redirect: 'manual' })
   .then(async r => { const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ } return { status: r.status, text, json, h: r.headers }; });
 
-const boss = createUser({ username: 'HvsBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Views Server Oak' }).school;
-const staff = n => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n, role: 'teacher' }).user.id);
-const lane = staff('Ms Lane'), plain = staff('Mr Plain');
-for (const u of [lane, plain]) TOOLS.givePlan(u.id);
+const boss = await createUser({ username: 'HvsBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Views Server Oak' })).school;
+const staff = async n => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n, role: 'teacher' })).user.id);
+const lane = await staff('Ms Lane'), plain = await staff('Mr Plain');
+for (const u of [lane, plain]) await TOOLS.givePlan(u.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [lane.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: '4B Math', teacherId: lane.id }).class;
-const other = S.createClass(boss, oak.id, { name: '5C Science', teacherId: lane.id }).class;
-const plainCls = S.createClass(boss, oak.id, { name: '3A Plain', teacherId: plain.id }).class;
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada' }).user.id); S.addToClass(boss, cls.id, kid.id);
+const cls = (await S.createClass(boss, oak.id, { name: '4B Math', teacherId: lane.id })).class;
+const other = (await S.createClass(boss, oak.id, { name: '5C Science', teacherId: lane.id })).class;
+const plainCls = (await S.createClass(boss, oak.id, { name: '3A Plain', teacherId: plain.id })).class;
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada' })).user.id); await S.addToClass(boss, cls.id, kid.id);
 const sections = text => [...text.matchAll(/<section class="cv-view[^"]*" data-cv-view="(\w+)"[^>]*>/g)].map(m => [m[1], !/ hidden/.test(m[0])]);
 
 test('each address is the same page: the shared bar and the view area, that view shown and the others empty', async () => {
@@ -86,7 +86,7 @@ test('each address is the same page: the shared bar and the view area, that view
   const prog = await get(lane, `/class/${cls.id}/progress`);
   assert.match(prog.text, /data-view="classroom"/); assert.match(prog.text, /<a href="\/class\/[^"]+" data-cv-go="classroom" aria-current="page">/);
   // in Spanish
-  const es = await fetch(`${base}/class/${cls.id}/dashboard`, { headers: { cookie: `${cookieFor(lane.id)}; lang=es` } }).then(r => r.text());
+  const es = await fetch(`${base}/class/${cls.id}/dashboard`, { headers: { cookie: `${await cookieFor(lane.id)}; lang=es` } }).then(r => r.text());
   assert.match(es, /Cambiar de clase/); assert.match(es, /data-cv-go="classroom"[^>]*>Resumen</);
 });
 
@@ -170,11 +170,11 @@ test('everyone else: the pages as before, the header ignored', async () => {
 });
 
 test('a game page may be framed by Homeroom\'s layer only when asked (?in=hr, in a frame); never otherwise', async () => {
-  const { q } = await import('../../server/db.js');
+  const { qa } = await import('../../server/db.js');
   const games = await import('../../server/services/games.js');
-  const g = games.createGame(boss.id, { title: 'Embed Pizza' });
-  const v = games.addVersion(g.id, '<!doctype html><title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, slug='embed-pizza-hv' WHERE id=?", v.id, g.id);
+  const g = await games.createGame(boss.id, { title: 'Embed Pizza' });
+  const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, slug='embed-pizza-hv' WHERE id=?", v.id, g.id);
   const plainPage = await get(lane, '/play/embed-pizza-hv');
   assert.equal(plainPage.h.get('x-frame-options'), 'DENY'); assert.match(plainPage.h.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.doesNotMatch(plainPage.text, /play-embed/);

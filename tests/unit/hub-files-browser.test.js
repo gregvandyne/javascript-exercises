@@ -27,15 +27,15 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HUBFILES_SHOTS || '';
 
-const boss = createUser({ username: 'HfbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Files Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms File', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HfbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Files Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms File', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 3F', teacherId: teacher.id }).class;
-for (const n of ['Ada', 'Ben']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 3F', teacherId: teacher.id })).class;
+for (const n of ['Ada', 'Ben']) { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -88,7 +88,7 @@ const PNG = (() => { const raw = Buffer.from([0, 0x2e, 0x8b, 0x57]); const chunk
 
 async function pageFor(vp = { width: 1280, height: 820 }) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/class/${cls.id}/hub`);
   await page.waitForSelector('#hr-stage');
@@ -219,7 +219,7 @@ test('Upload from your computer: a Word file draws in its sandboxed frame; a pic
 test('a PDF kept in My library opens at once on a fresh page (pdf.js is ready before it is picked)', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const HF = await import('../../server/services/hub-files.js');
-  const r = await HF.saveFile(teacher, cls, pdfOf(['One', 'Two', 'Three']), 'Quick.pdf'); HF.keep(teacher, r.file.id, true);
+  const r = await HF.saveFile(teacher, cls, pdfOf(['One', 'Two', 'Three']), 'Quick.pdf'); await HF.keep(teacher, r.file.id, true);
   const { ctx, page, errors } = await pageFor();
   await drawer(page);
   const card = page.locator(`#hr-panel [data-hrfile="${r.file.id}"]`);

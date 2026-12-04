@@ -29,7 +29,7 @@
 // Class contexts (an active student of any school, or anyone building from a school's pool) see only "{left} left
 // today", never a total, and their limit message names the class: children in a class are never compared by plan.
 // builder_turns.charged_to records who paid each message; a refund gives it back to the same source (turns.refund).
-import { q, today } from '../db.js';
+import { today, qa } from '../db.js';
 import { config } from '../config.js';
 import * as aiBudget from '../services/ai-budget.js';
 import { ownerPlan, planLimits } from '../services/billing.js';
@@ -45,29 +45,29 @@ import * as sparks from '../services/sparks.js';
  *  build with the Pro model", "Everyone builds like a teacher"). With BUILDER_FULL_FOR_ALL on (the default) that is
  *  every signed-in account in good standing; off, only the platform admin, school staff and class teachers. Guests
  *  never. user: a user row or a user id. */
-export function trustedMaker(user) {
-  const u = user && typeof user === 'object' ? user : (user ? getUser(user) : null);
+export async function trustedMaker(user) {
+  const u = user && typeof user === 'object' ? user : (user ? await getUser(user) : null);
   if (!u || u.is_guest || u.banned) return false;
   if (config.builderFullForAll) return true;
-  return isStaff(u) || classesOf(u.id, 'teacher').length > 0;
+  return (await isStaff(u)) || (await classesOf(u.id, 'teacher')).length > 0;
 }
 /** How long one build attempt may run for this builder (runner.js cap, the time estimate). */
-export const turnCapMs = user => (trustedMaker(user) ? config.builderStaffTurnMaxMs : config.builderTurnMaxMs);
+export const turnCapMs = async user => ((await trustedMaker(user)) ? config.builderStaffTurnMaxMs : config.builderTurnMaxMs);
 
 export const dailyTurns = () => Math.max(0, config.builderDailyTurns | 0);
 /** Turns one message uses: PRO_TURN_WEIGHT for "Pro quality", else 1. */
 export const weightOf = pro => (pro ? Math.max(1, config.proTurnWeight | 0) : 1);
 const idOf = user => (user && typeof user === 'object' ? user.id : user);
 /** The platform admin (unlimitedAi), from the user row or, given only an id, the row read from the database. */
-const unlimited = user => !!user && unlimitedAi(typeof user === 'object' ? user : getUser(user));
+const unlimited = async user => !!user && unlimitedAi(typeof user === 'object' ? user : await getUser(user));
 /** The first and last calendar day of day's UTC month ('YYYY-MM-01', 'YYYY-MM-31': days are compared as text). */
 const monthRange = day => [day.slice(0, 8) + '01', day.slice(0, 8) + '31'];
 
 /** The linked children a family's plan covers, first linked first: all of them (up to the plan's maxChildren) for a
  *  Family plan, only the first linked child for Basic. -> [child id] */
-export function coveredChildren(familyId, plan) {
+export async function coveredChildren(familyId, plan) {
   const max = planLimits(plan).maxChildren;
-  return q.all("SELECT child_id FROM family_children WHERE family_id=? AND status='linked' AND unlinked_at IS NULL ORDER BY linked_at, requested_at, child_id", familyId)
+  return (await qa.all("SELECT child_id FROM family_children WHERE family_id=? AND status='linked' AND unlinked_at IS NULL ORDER BY linked_at, requested_at, child_id", familyId))
     .slice(0, max).map(r => r.child_id);
 }
 /** The family whose plan pays a builder's extra messages: the grown-up owner's own family while its plan is entitled, or a
@@ -75,35 +75,35 @@ export function coveredChildren(familyId, plan) {
  *  Never for a member of a school with a plan (docs/decisions.md "Paid plans" §3.1, §4.3): they build from the school's
  *  pool, and family money is never used in class. A family child in a school without a plan keeps the family's extras,
  *  but as a class context sees only "{left} left today" (no "+N extra" counter). */
-export function familyOf(userId, side = null) {
+export async function familyOf(userId, side = null) {
   if (!userId) return null;
-  if ((side || classSide(userId)).entitled) return null;
+  if ((side || (await classSide(userId))).entitled) return null;
   // A grown-up builder: their own family's plan covers them while it is entitled (Basic too), outside maxChildren.
-  const own = q.get('SELECT id FROM families WHERE owner_id=?', userId);
-  if (own) return ownerPlan('family', own.id).entitled ? own.id : null;
-  const r = q.get("SELECT family_id FROM family_children WHERE child_id=? AND status='linked' AND unlinked_at IS NULL", userId);
+  const own = await qa.get('SELECT id FROM families WHERE owner_id=?', userId);
+  if (own) return (await ownerPlan('family', own.id)).entitled ? own.id : null;
+  const r = await qa.get("SELECT family_id FROM family_children WHERE child_id=? AND status='linked' AND unlinked_at IS NULL", userId);
   if (!r) return null;
-  const p = ownerPlan('family', r.family_id);
-  return p.entitled && coveredChildren(r.family_id, p.plan).includes(userId) ? r.family_id : null;
+  const p = await ownerPlan('family', r.family_id);
+  return p.entitled && (await coveredChildren(r.family_id, p.plan)).includes(userId) ? r.family_id : null;
 }
 /** A family's extra messages this UTC month: { used (turns, Pro weight counted, refunds given back), usd (what their AI
  *  calls cost, refunded builds included: those calls were paid) }. beforeDay: only up to the end of the day before
  *  (the grown-up's page never shows today, so it can't tell when a child is building). */
-export function familyMonth(familyId, day = today(), { beforeDay = false } = {}) {
+export async function familyMonth(familyId, day = today(), { beforeDay = false } = {}) {
   const [from, to] = monthRange(day);
-  const r = q.get(`SELECT COALESCE(SUM(CASE WHEN refunded=0 THEN weight ELSE 0 END), 0) used, COALESCE(SUM(usd), 0) usd FROM builder_turns
+  const r = await qa.get(`SELECT COALESCE(SUM(CASE WHEN refunded=0 THEN weight ELSE 0 END), 0) used, COALESCE(SUM(usd), 0) usd FROM builder_turns
     WHERE charged_to=? AND charged_day BETWEEN ? AND ? AND charged_day < ?`, `family:${familyId}`, from, to, beforeDay ? day : '9999');
   return { used: r.used, usd: r.usd };
 }
 /** The school and Teacher plan sides of a user together: { school, teacher, entitled (either has a plan: no family
  *  money in class), student }. */
-export function classSide(userId, day = today()) {
-  const side = schoolSide(userId), ts = teacherSide(userId, day);
+export async function classSide(userId, day = today()) {
+  const side = await schoolSide(userId), ts = await teacherSide(userId, day);
   return { ...side, teacher: ts.teacher, entitled: side.entitled || ts.entitled };
 }
 /** Extra messages of one family a child used on one UTC day. */
-const childExtrasOn = (userId, familyId, day) => q.get('SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE user_id=? AND charged_to=? AND charged_day=? AND refunded=0',
-  userId, `family:${familyId}`, day).n;
+const childExtrasOn = async (userId, familyId, day) => (await qa.get('SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE user_id=? AND charged_to=? AND charged_day=? AND refunded=0',
+  userId, `family:${familyId}`, day)).n;
 
 /**
  * What a user may send to the Builder today and who pays. user: a user row or a user id.
@@ -121,47 +121,47 @@ const childExtrasOn = (userId, familyId, day) => q.get('SELECT COALESCE(SUM(weig
  *    family's Spark Pack messages left (null when none, and in class contexts); sparkToday: how many this builder can
  *    still use today.
  */
-export function allowanceFor(user, day = today()) {
-  const id = idOf(user), daily = dailyTurns(), proWeight = trustedMaker(user) ? 1 : weightOf(true);
+export async function allowanceFor(user, day = today()) {
+  const id = idOf(user), daily = dailyTurns(), proWeight = (await trustedMaker(user)) ? 1 : weightOf(true);
   // The platform admin: no daily cap (the free pool pays, while the site's AI budget allows); takeTurn counts nothing.
-  if (unlimited(user)) return { source: 'free', pool: 'free', daily, proWeight, left: Math.max(1, daily), freeLeft: Math.max(1, daily), familyId: null, extraLeft: null, extraToday: 0, schoolId: null, classContext: false, sparkFamilyId: null, sparkLeft: null, sparkToday: 0 };
-  const used = id ? turnsUsed(id, day) : 0;
-  const side = classSide(id, day);
+  if (await unlimited(user)) return { source: 'free', pool: 'free', daily, proWeight, left: Math.max(1, daily), freeLeft: Math.max(1, daily), familyId: null, extraLeft: null, extraToday: 0, schoolId: null, classContext: false, sparkFamilyId: null, sparkLeft: null, sparkToday: 0 };
+  const used = id ? await turnsUsed(id, day) : 0;
+  const side = await classSide(id, day);
   const classContext = side.student || !!side.school || !!side.teacher;
   // 1. A school with a plan pays every message (its pool and the paid AI pool permitting), up to its daily cap.
-  if (side.school && aiBudget.ok('paid')) {
+  if (side.school && (await aiBudget.ok('paid'))) {
     const cap = side.school.cap;
     const left = Math.min(Math.max(0, cap - used), side.school.pool.left);
     return { source: `school:${side.school.id}`, pool: 'paid', daily: cap, proWeight, left, freeLeft: left, familyId: null, extraLeft: null, extraToday: 0, schoolId: side.school.id, teacherId: null, classContext: true, sparkFamilyId: null, sparkLeft: null, sparkToday: 0 };
   }
   // 2. The Teacher plan: the teacher's classes share its daily pool (the paid AI pool permitting).
-  if (side.teacher && aiBudget.ok('paid')) {
+  if (side.teacher && (await aiBudget.ok('paid'))) {
     const p = side.teacher.pool;
     return { source: `teacher:${side.teacher.id}`, pool: 'paid', daily: p.size, proWeight, left: p.left, freeLeft: p.left, familyId: null, extraLeft: null, extraToday: 0, schoolId: null, teacherId: side.teacher.id, classContext: true, sparkFamilyId: null, sparkLeft: null, sparkToday: 0 };
   }
-  const fam = familyOf(id, side);
+  const fam = await familyOf(id, side);
   // Spark Packs: the last source, after the free messages and the plan's extras (the paid pool permitting).
-  const bfam = sparks.builderFamily(id, side);
-  const sUsed = bfam ? sparks.usedOn(id, bfam, day) : 0;
-  const sfam = bfam && sparks.balance(bfam) > 0 ? bfam : null;
-  const sLeft = sfam && aiBudget.ok('paid') ? sparks.balance(sfam) : 0;
+  const bfam = await sparks.builderFamily(id, side);
+  const sUsed = bfam ? await sparks.usedOn(id, bfam, day) : 0;
+  const sfam = bfam && (await sparks.balance(bfam)) > 0 ? bfam : null;
+  const sLeft = sfam && (await aiBudget.ok('paid')) ? await sparks.balance(sfam) : 0;
   const sparkToday = Math.min(sLeft, Math.max(0, config.sparkDailyMax - sUsed));
   const spark = { sparkFamilyId: sfam, sparkLeft: sfam && !classContext ? sLeft : null, sparkToday };
   if (!fam) {
     const freeLeft = Math.max(0, daily - (used - sUsed));
-    const viaSpark = sparkToday > 0 && (freeLeft <= 0 || resting('free'));
+    const viaSpark = sparkToday > 0 && (freeLeft <= 0 || (await resting('free')));
     return { source: viaSpark ? `spark:${sfam}` : 'free', pool: viaSpark ? 'paid' : 'free', daily, proWeight, left: freeLeft + sparkToday, freeLeft: classContext ? freeLeft + sparkToday : freeLeft, familyId: null, extraLeft: null, extraToday: 0, schoolId: null, classContext, ...spark };
   }
-  const month = familyMonth(fam, day), mine = childExtrasOn(id, fam, day);
-  const lim = planLimits(ownerPlan('family', fam).plan);
+  const month = await familyMonth(fam, day), mine = await childExtrasOn(id, fam, day);
+  const lim = planLimits((await ownerPlan('family', fam)).plan);
   // The $ backstop and the paid pool's ceiling stop the extras (the child then has the free messages, like anyone).
-  const usable = month.usd < lim.aiUsd && aiBudget.ok('paid');
+  const usable = month.usd < lim.aiUsd && (await aiBudget.ok('paid'));
   const extraLeft = usable ? Math.max(0, lim.extra - month.used) : 0;
   const extraToday = Math.min(extraLeft, Math.max(0, config.familyChildDailyMax - mine));
   const freeLeft = Math.max(0, daily - (used - mine - sUsed));
   // The free daily messages come first; extras after them, or while the free pool rests; Spark Packs last.
-  const viaFamily = extraToday > 0 && (freeLeft <= 0 || resting('free'));
-  const viaSpark = !viaFamily && sparkToday > 0 && (freeLeft <= 0 || resting('free'));
+  const viaFamily = extraToday > 0 && (freeLeft <= 0 || (await resting('free')));
+  const viaSpark = !viaFamily && sparkToday > 0 && (freeLeft <= 0 || (await resting('free')));
   const left = freeLeft + extraToday + sparkToday;
   // In a class context the extras are not shown apart (only "{left} left today").
   return { source: viaFamily ? `family:${fam}` : viaSpark ? `spark:${sfam}` : 'free', pool: viaFamily || viaSpark ? 'paid' : 'free', daily, proWeight, left, freeLeft: classContext ? left : freeLeft, familyId: fam, extraLeft: classContext ? null : extraLeft, extraToday, schoolId: null, classContext, ...spark };
@@ -173,37 +173,37 @@ export function limitKey(a) {
   if (a.familyId || a.sparkFamilyId) return ['builder.errors.limitToday'];
   return ['builder.errors.limit', { count: a.daily }];
 }
-export function limitMessage(user, t) {
-  const [key, vars] = limitKey(allowanceFor(user));
+export async function limitMessage(user, t) {
+  const [key, vars] = limitKey(await allowanceFor(user));
   return vars ? t(key, vars) : t(key);
 }
 /** The Studio counter's numbers: { turnsLeft, freeLeft, extraLeft, sparkLeft, classContext }. */
-export function counter(user) {
-  const a = allowanceFor(user);
+export async function counter(user) {
+  const a = await allowanceFor(user);
   return { turnsLeft: a.left, freeLeft: a.freeLeft, extraLeft: a.extraLeft, sparkLeft: a.sparkLeft, classContext: a.classContext };
 }
 
-export function turnsUsed(user, day = today()) {
-  const r = q.get('SELECT turns FROM builder_usage WHERE user_id=? AND day=?', idOf(user), day);
+export async function turnsUsed(user, day = today()) {
+  const r = await qa.get('SELECT turns FROM builder_usage WHERE user_id=? AND day=?', idOf(user), day);
   return r ? r.turns : 0;
 }
-export const turnsLeft = (user, day = today()) => allowanceFor(user, day).left;
+export const turnsLeft = async (user, day = today()) => (await allowanceFor(user, day)).left;
 /** Use a message's turns. -> false (and nothing recorded) when no message is left today, else { source, pool, weight }.
  *  A message is taken while any turn is left; a Pro message may then use the last ones and count past the cap (the
  *  count shown never goes below 0). Runs inside the charge transaction (agent.js), so the family's month is read and
  *  charged at once. turnId: the build's row id (Spark Pack credits are recorded against it). */
-export function takeTurn(user, day = today(), { pro = false, turnId = null } = {}) {
-  const a = allowanceFor(user, day);
+export async function takeTurn(user, day = today(), { pro = false, turnId = null } = {}) {
+  const a = await allowanceFor(user, day);
   if (a.left <= 0) return false;
   const weight = pro ? a.proWeight : 1;   // a trusted maker's Pro message is one message
   // A Spark Pack message takes its credits now, in the same transaction (never more than are left; turnId: the build,
   // so giving it back returns these very credits).
-  if (a.source.startsWith('spark:') && !sparks.take(a.sparkFamilyId, idOf(user), weight, { turnId, day })) return false;
-  if (unlimited(user)) return { source: a.source, pool: a.pool, weight };   // not counted
-  q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=turns+excluded.turns', idOf(user), day, weight);
+  if (a.source.startsWith('spark:') && !(await sparks.take(a.sparkFamilyId, idOf(user), weight, { turnId, day }))) return false;
+  if (await unlimited(user)) return { source: a.source, pool: a.pool, weight };   // not counted
+  await qa.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=turns+excluded.turns', idOf(user), day, weight);
   return { source: a.source, pool: a.pool, weight };
 }
 /** Give back a message's turns (a build that ended badly for a server-side reason without saving anything). Never below 0. */
-export function refundTurn(userId, day, weight = 1) {
-  if (day) q.run('UPDATE builder_usage SET turns=MAX(0, turns-?) WHERE user_id=? AND day=?', Math.max(1, weight | 0), userId, day);
+export async function refundTurn(userId, day, weight = 1) {
+  if (day) await qa.run('UPDATE builder_usage SET turns=MAX(0, turns-?) WHERE user_id=? AND day=?', Math.max(1, weight | 0), userId, day);
 }

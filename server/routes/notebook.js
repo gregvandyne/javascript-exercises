@@ -22,14 +22,14 @@ const body = req => (req.body && typeof req.body === 'object' ? req.body : {});
 const quiet = (req, res, next) => { res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }); next(); };
 router.use('/api/notebook', quiet);
 
-router.get('/api/notebook', rateLimit('notebook-read', 600, 3600e3), (req, res) => send(req, res, NB.mine(req.user)));
-router.post('/api/notebook/tabs', rateLimit('notebook-tabs', 300, 3600e3), (req, res) => send(req, res, NB.tabs(req.user, body(req))));
-router.post('/api/notebook/pages/:id', rateLimit('notebook-save', 3000, 3600e3), (req, res) => send(req, res, NB.savePage(req.user, req.params.id, body(req).body, body(req).drawing)));
-router.post('/api/notebook/handout', rateLimit('notebook-handout', 600, 3600e3), (req, res) => {
-  const x = body(req), c = S.getClass(String(x.classId || ''));
+router.get('/api/notebook', rateLimit('notebook-read', 600, 3600e3), async (req, res) => send(req, res, await NB.mine(req.user)));
+router.post('/api/notebook/tabs', rateLimit('notebook-tabs', 300, 3600e3), async (req, res) => send(req, res, await NB.tabs(req.user, body(req))));
+router.post('/api/notebook/pages/:id', rateLimit('notebook-save', 3000, 3600e3), async (req, res) => send(req, res, await NB.savePage(req.user, req.params.id, body(req).body, body(req).drawing)));
+router.post('/api/notebook/handout', rateLimit('notebook-handout', 600, 3600e3), async (req, res) => {
+  const x = body(req), c = await S.getClass(String(x.classId || ''));
   if (!c || !req.user) return fail(req, res, 'notFound');
-  send(req, res, NB.handoutPage(req.user, c, x.handout, HO.deskView(c, req.user, req.locale)));
+  send(req, res, await NB.handoutPage(req.user, c, x.handout, await HO.deskView(c, req.user, req.locale)));
 });
-router.get('/api/notebook/of/:studentId', rateLimit('notebook-teacher', 600, 3600e3), (req, res) => send(req, res, NB.forTeacher(req.user, req.params.studentId, String(req.query.class || ''))));
+router.get('/api/notebook/of/:studentId', rateLimit('notebook-teacher', 600, 3600e3), async (req, res) => send(req, res, await NB.forTeacher(req.user, req.params.studentId, String(req.query.class || ''))));
 
-onEveryPage(req => (NB.canUse(req.user) ? '/js/notebook.js' : null));
+onEveryPage(async req => ((await NB.canUse(req.user)) ? '/js/notebook.js' : null));

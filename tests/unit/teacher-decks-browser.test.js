@@ -44,14 +44,14 @@ function fullest() {
 test('a teacher\'s slides: they fit at their limits, present, edit, and download as PowerPoint', async t => {
   if (!pw) return t.skip('needs Playwright');
   let browser; try { browser = await launch(); } catch { return t.skip('no Chromium'); }
-  const boss = auth.createUser({ username: 'TDeckBoss', password: 'a-long-password-1', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Slides School' }).school;
-  const teacher = auth.createUser({ username: 'TDeckTeach', password: 'a-long-password-1', displayName: 'Ms Slides' });
-  S.addMember(boss, school.id, teacher.id, 'teacher');
-  const full = TD.createDeck(teacher, fullest());
+  const boss = await auth.createUser({ username: 'TDeckBoss', password: 'a-long-password-1', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Slides School' })).school;
+  const teacher = await auth.createUser({ username: 'TDeckTeach', password: 'a-long-password-1', displayName: 'Ms Slides' });
+  await S.addMember(boss, school.id, teacher.id, 'teacher');
+  const full = await TD.createDeck(teacher, fullest());
   const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  let cookie = ''; auth.startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, teacher.id);
+  let cookie = ''; await auth.startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, teacher.id);
   const [name, value] = cookie.split('=');
   const problems = [];
   const watch = page => { page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); }); page.on('pageerror', e => problems.push(String(e))); };
@@ -111,7 +111,7 @@ test('a teacher\'s slides: they fit at their limits, present, edit, and download
     await page.fill('#tde-title', 'Multiplying fractions');
     await page.fill('#tdf-title', 'Multiplying fractions');
     await page.waitForFunction(() => document.getElementById('tde-save').textContent === 'Saved');
-    assert.equal(TD.deckOf(teacher, id).deck.title, 'Multiplying fractions');
+    assert.equal((await TD.deckOf(teacher, id)).deck.title, 'Multiplying fractions');
     await page.click('#tde-addwrap summary');
     await page.click('#tde-add [data-layout="example"]');
     await page.waitForFunction(() => document.querySelectorAll('.tde-pick').length === 2);
@@ -123,7 +123,7 @@ test('a teacher\'s slides: they fit at their limits, present, edit, and download
     await page.fill('#tdf-problem', '2/3 × 3/4');
     await page.fill('#tdf-steps', '2 × 3 = 6\n3 × 4 = 12\n6/12 = 1/2');
     await page.waitForFunction(() => document.getElementById('tde-problems').hidden);
-    assert.deepEqual(TD.deckOf(teacher, id).deck.slides[1].steps, ['2 × 3 = 6', '3 × 4 = 12', '6/12 = 1/2']);
+    assert.deepEqual((await TD.deckOf(teacher, id)).deck.slides[1].steps, ['2 × 3 = 6', '3 × 4 = 12', '6/12 = 1/2']);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/edit-new.png`, fullPage: true });
     // Download as PowerPoint: one slide per deck slide (the leading title slide is the file's own)
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60e3 }), page.click('#deck-pptx')]);

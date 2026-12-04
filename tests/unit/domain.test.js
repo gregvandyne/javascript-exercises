@@ -12,11 +12,11 @@ const { createApp } = await import('../../server/app.js');
 const D = await import('../../server/domain.js');
 const { legacyHosts, wwwTwin, publicHost } = await import('../../server/site.js');
 const { createUser, startSession, endSessions } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 
 const OLD = 'magic-cup.onrender.com', NEW = 'oomba.ai';
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 /** Raw HTTP so the test can set Host (fetch can't). */
 function request(port, { method = 'GET', path: p = '/', headers = {} } = {}) {
@@ -157,8 +157,8 @@ test('HSTS in production on the redirects, and never when PUBLIC_URL is plain ht
 // ---------------------------------------------------------------------------------------------------- the hand-off
 test('signed in on the old name: four hops, then the SAME session on the new name, and the clean address', async () => {
   on();
-  const u = createUser({ username: 'MoverKid', password: 'blue-otter-42' });
-  const oldJar = new Jar(cookieFor(u.id)); const original = oldJar.get('brb_session');
+  const u = await createUser({ username: 'MoverKid', password: 'blue-otter-42' });
+  const oldJar = new Jar(await cookieFor(u.id)); const original = oldJar.get('brb_session');
   const { hops, newJar } = await handoff(oldJar, new Jar(), '/me?tab=games');
   const [r1, r2, r3, r4] = hops;
   assert.equal(r1.status, 302); assert.equal(r1.headers.location, `https://${NEW}/auth/handoff/start?from=${OLD}&to=%2Fme%3Ftab%3Dgames`);
@@ -181,55 +181,55 @@ test('signed in on the old name: four hops, then the SAME session on the new nam
 
 test('a token is spent once, only in the browser that started it, and only while the session lives', async () => {
   on();
-  const u = createUser({ username: 'OnceKid', password: 'blue-otter-42' });
+  const u = await createUser({ username: 'OnceKid', password: 'blue-otter-42' });
   // Replay: the same token again (right browser) is refused.
-  let a = await handoff(new Jar(cookieFor(u.id)), new Jar());
+  let a = await handoff(new Jar(await cookieFor(u.id)), new Jar());
   const t = new URL(a.hops[2].headers.location).search;
   let r = await page(NEW, `/auth/handoff${t}`, a.newJar); assert.equal(r.status, 303); assert.match(r.headers.location, /\/login\?moved=1$/);
   // Someone else's browser (the attacker's link, no nonce): refused, and the token is burned for the right browser too.
-  const victimOld = new Jar(cookieFor(u.id)); const newJar = new Jar();
+  const victimOld = new Jar(await cookieFor(u.id)); const newJar = new Jar();
   const r1 = await page(OLD, '/me', victimOld); const r2 = await page(NEW, pathOf(r1.headers.location), newJar.take({ headers: {} }), { 'sec-fetch-site': 'cross-site' }); newJar.take(r2);
   const r3 = await page(OLD, pathOf(r2.headers.location), victimOld, { 'sec-fetch-site': 'cross-site' });
   r = await page(NEW, pathOf(r3.headers.location), new Jar(), { 'sec-fetch-site': 'cross-site' });
   assert.equal(r.status, 303); assert.match(r.headers.location, /\/login\?moved=1/); assert.equal([].concat(r.headers['set-cookie'] || []).some(c => c.startsWith('brb_session=')), false);
   r = await page(NEW, pathOf(r3.headers.location), newJar, { 'sec-fetch-site': 'cross-site' }); assert.match(r.headers.location, /\/login\?moved=1/, 'burned');
   // Signed out everywhere between issue and redeem: refused.
-  const j = new Jar(cookieFor(u.id)); const nj = new Jar();
+  const j = new Jar(await cookieFor(u.id)); const nj = new Jar();
   const s1 = await page(OLD, '/me', j); const s2 = await page(NEW, pathOf(s1.headers.location), nj, { 'sec-fetch-site': 'cross-site' }); nj.take(s2);
   const s3 = await page(OLD, pathOf(s2.headers.location), j, { 'sec-fetch-site': 'cross-site' });
-  endSessions(u.id);
+  await endSessions(u.id);
   r = await page(NEW, pathOf(s3.headers.location), nj, { 'sec-fetch-site': 'cross-site' }); assert.match(r.headers.location, /\/login\?moved=1&next=%2Fme/);
   // Banned between them: refused.
-  const j2 = new Jar(cookieFor(u.id)); const nj2 = new Jar();
+  const j2 = new Jar(await cookieFor(u.id)); const nj2 = new Jar();
   const b1 = await page(OLD, '/me', j2); const b2 = await page(NEW, pathOf(b1.headers.location), nj2, { 'sec-fetch-site': 'cross-site' }); nj2.take(b2);
   const b3 = await page(OLD, pathOf(b2.headers.location), j2, { 'sec-fetch-site': 'cross-site' });
-  q.run('UPDATE users SET banned=1 WHERE id=?', u.id);
+  await qa.run('UPDATE users SET banned=1 WHERE id=?', u.id);
   r = await page(NEW, pathOf(b3.headers.location), nj2, { 'sec-fetch-site': 'cross-site' }); assert.match(r.headers.location, /\/login\?moved=1/);
-  q.run('UPDATE users SET banned=0 WHERE id=?', u.id);
+  await qa.run('UPDATE users SET banned=0 WHERE id=?', u.id);
   // Expired.
   const keepTtl = D.HANDOFF.ttlMs; D.HANDOFF.ttlMs = -1;
-  try { a = await handoff(new Jar(cookieFor(u.id)), new Jar()); assert.match(a.hops[3].headers.location, /\/login\?moved=1/); } finally { D.HANDOFF.ttlMs = keepTtl; }
+  try { a = await handoff(new Jar(await cookieFor(u.id)), new Jar()); assert.match(a.hops[3].headers.location, /\/login\?moved=1/); } finally { D.HANDOFF.ttlMs = keepTtl; }
 });
 
 test('the hand-off never lengthens a sign-in: the rules of the original session still apply on the new name', async () => {
   on();
-  const u = createUser({ username: 'RuleKid', password: 'blue-otter-42' });
-  const oldJar = new Jar(cookieFor(u.id));
-  const sid = q.get('SELECT id, expires_at FROM sessions WHERE user_id=? ORDER BY created_at DESC LIMIT 1', u.id);
+  const u = await createUser({ username: 'RuleKid', password: 'blue-otter-42' });
+  const oldJar = new Jar(await cookieFor(u.id));
+  const sid = await qa.get('SELECT id, expires_at FROM sessions WHERE user_id=? ORDER BY created_at DESC LIMIT 1', u.id);
   const { hops, newJar } = await handoff(oldJar, new Jar());
   const sc = [].concat(hops[3].headers['set-cookie']).find(c => c.startsWith('brb_session='));
   const maxAge = +/Max-Age=(\d+)/.exec(sc)[1]; const want = Math.floor((sid.expires_at - Date.now()) / 1000) + 86400;
   assert.ok(Math.abs(maxAge - want) <= 3, `cookie for what the session has left (${maxAge} vs ${want})`);
-  assert.equal(q.get('SELECT COUNT(*) n FROM sessions WHERE user_id=?', u.id).n, 1, 'no new session row');
-  q.run('UPDATE sessions SET expires_at=? WHERE id=?', Date.now() - 1000, sid.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM sessions WHERE user_id=?', u.id)).n, 1, 'no new session row');
+  await qa.run('UPDATE sessions SET expires_at=? WHERE id=?', Date.now() - 1000, sid.id);
   const me = await page(NEW, '/me', newJar); assert.doesNotMatch(me.text, /RuleKid/, 'expired on both names');
 });
 
 test('already signed in on the new name: kept, nothing carried; a guest there is replaced; preferences come along', async () => {
   on();
-  const a = createUser({ username: 'HereKid', password: 'blue-otter-42' }), b = createUser({ username: 'ThereKid', password: 'blue-otter-42' });
-  const newJar = new Jar(cookieFor(a.id));
-  const r1 = await page(OLD, '/me', new Jar(cookieFor(b.id)));
+  const a = await createUser({ username: 'HereKid', password: 'blue-otter-42' }), b = await createUser({ username: 'ThereKid', password: 'blue-otter-42' });
+  const newJar = new Jar(await cookieFor(a.id));
+  const r1 = await page(OLD, '/me', new Jar(await cookieFor(b.id)));
   const r2 = await page(NEW, pathOf(r1.headers.location), newJar, { 'sec-fetch-site': 'cross-site' });
   assert.equal(r2.status, 303); assert.equal(r2.headers.location, `https://${NEW}/me`); assert.equal([].concat(r2.headers['set-cookie'] || []).length, 0);
   // Preferences only (signed out): lang + theme come along, but never over the new name's own.
@@ -248,9 +248,9 @@ test('open redirects and wrong names are refused; the per-address limit falls ba
   r = await page('app.internal:3000', '/auth/handoff?t=' + D.randomCode()); assert.equal(r.status, 404);
   const keep = D.HANDOFF.perIpHour; D.HANDOFF.perIpHour = 1;
   try {
-    const u = createUser({ username: 'RateKid', password: 'blue-otter-42' });
-    let res = await handoff(new Jar(cookieFor(u.id)), new Jar()); assert.match(res.hops[2].headers.location, /\/auth\/handoff\?t=/);
-    res = await handoff(new Jar(cookieFor(u.id)), new Jar()); assert.doesNotMatch(res.hops[2].headers.location, /t=/, 'over the limit: a plain redirect');
+    const u = await createUser({ username: 'RateKid', password: 'blue-otter-42' });
+    let res = await handoff(new Jar(await cookieFor(u.id)), new Jar()); assert.match(res.hops[2].headers.location, /\/auth\/handoff\?t=/);
+    res = await handoff(new Jar(await cookieFor(u.id)), new Jar()); assert.doesNotMatch(res.hops[2].headers.location, /t=/, 'over the limit: a plain redirect');
   } finally { D.HANDOFF.perIpHour = keep; }
 });
 

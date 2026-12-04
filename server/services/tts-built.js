@@ -60,7 +60,7 @@ export async function passed(g) {
 /** May this game's fixed lines be read by the AI voice: a Builder game (never an official one), published, not hidden,
  *  its maker in good standing, its published version passed by the scanner. Never a draft or a preview. */
 export const allowed = async g => !!config.ttsBuiltGames && !!g && g.status === 'published' && !!g.published_version_id && !g.hidden_reason
-  && !whyNot(g) && (await passed(g));
+  && !(await whyNot(g)) && (await passed(g));
 
 const cache = new Map();   // published version id -> Set of fixed lines
 /** The fixed lines of a game's published version (cached per version id), or null. */

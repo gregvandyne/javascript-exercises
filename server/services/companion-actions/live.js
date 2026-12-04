@@ -18,14 +18,16 @@ import { SUBJECTS, LEVELS, COUNTS, pickerFor } from '../../live/bank/index.js';
 import { no, clean, whichClass, classesOf, className, P, CLASS_REF } from './shared.js';
 import { canUseClass as hubFor } from '../homeroom.js';
 
+import { filterAsync } from '../../db/each.js';
+
 const OFF = 'Live activities are not available here.';
-const canTeach = (u, c) => !!c && !c.archived_at && S.teaches(u, c.id);
+const canTeach = async (u, c) => !!c && !c.archived_at && (await S.teaches(u, c.id));
 /** The teacher's open room (one they host), or null. */
 const openRoom = u => { const s = LS.hostSession(u.id); return s && s.phase !== 'ended' && LS.roleOf(s, u.id) === 'host' ? s : null; };
 /** Why a room cannot be opened now, for the AI (or ''). */
-function hostWhy(u, classId) {
-  if (!LS.liveOn() || !A.canHost(u)) return OFF;
-  if (classId && !canTeach(u, S.getClass(classId))) return 'That is not one of the teacher\'s classes any more.';
+async function hostWhy(u, classId) {
+  if (!LS.liveOn() || !(await A.canHost(u))) return OFF;
+  if (classId && !(await canTeach(u, await S.getClass(classId)))) return 'That is not one of the teacher\'s classes any more.';
   const old = LS.hostSession(u.id);
   if (old && old.phase !== 'ended') return 'The teacher has a live activity open already: they end it (or go back to it in the class\'s Hub, where it is the live pill) first.';
   return '';
@@ -34,13 +36,13 @@ function hostWhy(u, classId) {
 const defsOf = d => (d.pick && d.pick.pick ? d.pick : { pick: `mode:${(d.pick && d.pick.mode) || 'board'}`, set: 'bank', subject: (d.pick && d.pick.subject) || 'mixed', level: (d.pick && d.pick.level) || 'a8', count: QL.QUICK_COUNT, teams: 0, scoring: 'avg', share: false });
 const dataOf = d => ({ ...d, pick: defsOf(d), classes: d.classes || [] });
 /** The class the card plans with: its own, else the first it offers. */
-const planClass = d => S.getClass(d.classId || (d.classes || [])[0] || '');
+const planClass = async d => await S.getClass(d.classId || (d.classes || [])[0] || '');
 const pickName = (t, p) => (p.mode ? t(`live.mode.${LSU.MODE_KEY[p.mode]}`) : p.title || '');
 // Live games start in the Hub (docs/decisions.md "Live games start in the Hub"): the room is open in the class's Hub,
 // where the Live pill shows it (?live=room: never the setup layer); a class without a Hub for this teacher: its host screen.
-const hostLink = (u, classId, sid, t) => {
-  const c = S.getClass(classId);
-  return c && hubFor(u, c) ? { href: `/class/${encodeURIComponent(c.id)}/hub?live=room`, label: t('js.companion.act.live.host.openHub'), primary: true } : { href: `/live/host/${encodeURIComponent(sid)}`, label: t('js.companion.act.live.host.open'), primary: true };
+const hostLink = async (u, classId, sid, t) => {
+  const c = await S.getClass(classId);
+  return c && (await hubFor(u, c)) ? { href: `/class/${encodeURIComponent(c.id)}/hub?live=room`, label: t('js.companion.act.live.host.openHub'), primary: true } : { href: `/live/host/${encodeURIComponent(sid)}`, label: t('js.companion.act.live.host.open'), primary: true };
 };
 /** The room's setup as the done card says it: "Brain Board · A bit of everything · Ages 6–7", then who can join, "Most
  *  players: 10" and the teams ("Teams: Off", or "Teams: 3 · Total points"), all read back from the room when it was
@@ -74,29 +76,29 @@ export default [
       teams: P('Optional: 0 for no teams, or 2, 3 or 4 teams, only when the teacher said.'),
       scoring: P('Optional: how teams score, avg (average per player, the default) or sum (total points), only when the teacher said.'),
     },
-    plan(u, ctx, p) {
-      if (!LS.liveOn() || !A.canHost(u)) return no(OFF);
+    async plan(u, ctx, p) {
+      if (!LS.liveOn() || !(await A.canHost(u))) return no(OFF);
       // The class: the page's, the one named, or their only one; with several and none named, the card asks which.
       let c = null, classes = [];
-      const w = whichClass(u, ctx, p.classRef, { fit: x => canTeach(u, x) });
+      const w = await whichClass(u, ctx, p.classRef, { fit: async x => await canTeach(u, x) });
       if (w.c) c = w.c;
-      else if (w.ask) classes = classesOf(u).filter(x => canTeach(u, x)).slice(0, 6).map(x => x.id);
+      else if (w.ask) classes = (await filterAsync(await classesOf(u), async x => await canTeach(u, x))).slice(0, 6).map(x => x.id);
       else return w;
-      const cc = c || S.getClass(classes[0]);
-      const why = hostWhy(u, c ? c.id : null); if (why) return no(why);
+      const cc = c || (await S.getClass(classes[0]));
+      const why = await hostWhy(u, c ? c.id : null); if (why) return no(why);
       const gameId = has(p.gameId) ? String(p.gameId).trim().slice(0, 40) : null;
-      const picks = LSU.chatPicks(u, cc, gameId);
+      const picks = await LSU.chatPicks(u, cc, gameId);
       if (!picks.length) return no(gameId ? 'That activity cannot be played live with a class (or is not shared with it). The built-in live activities can: ask which one they want.' : OFF);
       const modes = picks.map(x => x.mode).filter(Boolean);
       if (!gameId && has(p.game) && !modes.includes(p.game)) return no(`That activity is not on offer for a live activity from the chat. On offer: ${modes.join(', ')}.`);
       if (has(p.topic) && p.topic !== 'mixed' && !SUBJECTS.includes(p.topic)) return no(`The question bank has no such subject. It has: mixed, ${SUBJECTS.join(', ')}.`);
       if (has(p.level) && !LEVELS.includes(p.level)) return no(`The question bank has no such level. It has: ${LEVELS.join(', ')}.`);
-      const q = QL.quickPlan(u, cc, { mode: p.game, subject: p.topic, level: p.level });
+      const q = await QL.quickPlan(u, cc, { mode: p.game, subject: p.topic, level: p.level });
       const pick = gameId ? picks[0] : picks.find(x => x.mode === (has(p.game) ? p.game : q.mode)) || picks[0];
-      const cap = LSU.capOf(u, pick);
+      const cap = await LSU.capOf(u, pick);
       let max = cap;
       if (has(p.players)) { max = Number(p.players); if (!Number.isInteger(max) || max < 2 || max > cap) return no(`Most players for this activity is 2 to ${cap}.`); }
-      const prefs = (ST.loadPrefs(u.id) || {}).teams || {};
+      const prefs = ((await ST.loadPrefs(u.id)) || {}).teams || {};
       let teams = LSU.teamsFor(pick) && prefs.on && LSU.CHAT_TEAMS.includes(prefs.n) ? prefs.n : 0;
       if (has(p.teams)) {
         teams = Number(p.teams);
@@ -114,24 +116,29 @@ export default [
         ai: `Set up a live activity for ${where}: ${what}${qs}, up to ${max} players, ${teams ? `${teams} teams scored by ${scoring}` : 'no teams'}. The card asks the setup questions itself with these answers filled in (activity, questions, who can join, most players, teams): the teacher changes any of them there and taps Open the room. Never ask them again in words, never send the teacher to the Hub's own setup, and never say the room is open yet. Once open it is in the class's Hub (the Live pill), and the class's students join from their desks. Say "hosting a live activity" (never a lesson): its results reach the class's Progress page only once it is played and ended.`,
       };
     },
-    check: (u, d) => hostWhy(u, d.classId),
+    check: async (u, d) => await hostWhy(u, d.classId),
     // The tap's answers, checked against the card's menu now (services/live-setup.js chatBody): '' or why not.
-    tap: (u, d, value) => { const r = LSU.chatBody(u, dataOf(d), value); return r.ok ? hostWhy(u, r.c.id) ? 'other' : '' : r.code === 'liveSetup' ? 'liveSetup' : 'other'; },
-    view(u, d0, t) {
-      const d = dataOf(d0), c = planClass(d), def = d.pick, lang = t.locale || 'en', bank = pickerFor(lang);
-      const picks = LSU.chatPicks(u, c, d.gameId || null);
+    tap: async (u, d, value) => { const r = await LSU.chatBody(u, dataOf(d), value); return r.ok ? (await hostWhy(u, r.c.id)) ? 'other' : '' : r.code === 'liveSetup' ? 'liveSetup' : 'other'; },
+    async view(u, d0, t) {
+      const d = dataOf(d0), c = await planClass(d), def = d.pick, lang = t.locale || 'en', bank = pickerFor(lang);
+      const picks = await LSU.chatPicks(u, c, d.gameId || null);
       const on = picks.find(x => x.v === def.pick) || picks[0];
       const subj = def.subject === 'mixed' ? bank.mixed : (bank.subjects.find(x => x.id === def.subject) || {}).name || bank.mixed;
       const line = on ? [pickName(t, on), ...(on.quiz && !on.own ? [subj, (bank.levels.find(x => x.id === def.level) || {}).name] : [])].filter(Boolean).join(' · ') : '';
       const L = k => t(`js.companion.act.live.setup.${k}`);
       return {
-        title: d.classId ? t('js.companion.act.live.host.ask', { class: className(d.classId) }) : L('askAny'),
+        title: d.classId ? t('js.companion.act.live.host.ask', { class: await className(d.classId) }) : L('askAny'),
         lines: line ? [line] : [],
         form: {
           kind: 'live', named: !!d.gameId,
-          classes: d.classId ? [] : d.classes.map(id => ({ v: id, label: className(id) })),
-          picks: picks.map(x => { const cap = LSU.capOf(u, x); return { v: x.v, label: pickName(t, x), icon: x.mode ? LSU.MODE_ICON[x.mode] : x.icon, ask: !!(x.quiz && !x.own), teams: LSU.teamsFor(x), cap, players: LSU.playerChips(cap) }; }),
-          sets: [{ v: 'bank', label: t('live.bankUi.bankGroup') }, ...LSU.readySets(u).map(s => ({ v: `set:${s.id}`, label: s.title }))],
+          classes: d.classId ? [] : await Promise.all(d.classes.map(async id => ({
+            v: id,
+            label: await className(id)
+          }))),
+          picks: await Promise.all(
+            picks.map(async x => { const cap = await LSU.capOf(u, x); return { v: x.v, label: pickName(t, x), icon: x.mode ? LSU.MODE_ICON[x.mode] : x.icon, ask: !!(x.quiz && !x.own), teams: LSU.teamsFor(x), cap, players: LSU.playerChips(cap) }; })
+          ),
+          sets: [{ v: 'bank', label: t('live.bankUi.bankGroup') }, ...(await LSU.readySets(u)).map(s => ({ v: `set:${s.id}`, label: s.title }))],
           subjects: [{ v: 'mixed', label: bank.mixed }, ...bank.subjects.map(x => ({ v: x.id, label: x.name }))],
           levels: bank.levels.map(x => ({ v: x.id, label: x.name })),
           counts: COUNTS.map(n => ({ v: n, label: String(n) })),
@@ -149,20 +156,20 @@ export default [
         },
       };
     },
-    run(u, d0, value) {
+    async run(u, d0, value) {
       const d = dataOf(d0);
-      const r = LSU.chatBody(u, d, value);
+      const r = await LSU.chatBody(u, d, value);
       if (!r.ok) return { ok: false, code: r.code === 'notFound' ? 'notFound' : 'error' };
-      if (hostWhy(u, r.c.id)) return { ok: false, code: 'error' };
+      if (await hostWhy(u, r.c.id)) return { ok: false, code: 'error' };
       // The form's own path (routes/live.js POST /api/live/sessions): its fields -> the room's options -> the room.
-      const o = LS.createSession(u, LSU.sessionOpts(r.body, { locale: d.lang || 'en' }));
+      const o = await LS.createSession(u, LSU.sessionOpts(r.body, { locale: d.lang || 'en' }));
       if (!o.ok) return { ok: false, code: o.code === 'notFound' ? 'notFound' : 'error' };
       // Who can join: also anyone with the code (the Hub's Share: services/homeroom-livegame.js share).
       if (r.share) HLG.share(r.c, u);
       // Remembered for next time, as the form remembers it (where the questions came from; a quick room's pick).
-      if (r.body.set) { try { ST.saveBankPref(u.id, { set: r.body.set, subject: r.body.bankSubject, level: r.body.bankLevel, count: r.body.bankCount, ...(r.body.bankBoard ? { board: r.body.bankBoard } : {}) }); } catch { /* not important */ } }
+      if (r.body.set) { try { await ST.saveBankPref(u.id, { set: r.body.set, subject: r.body.bankSubject, level: r.body.bankLevel, count: r.body.bankCount, ...(r.body.bankBoard ? { board: r.body.bankBoard } : {}) }); } catch { /* not important */ } }
       const back = LS.get(o.session.id);
-      return { ok: true, landed: !!back && back.phase !== 'ended' && back.classId === r.c.id, done: { classId: r.c.id, sid: o.session.id, hub: !!hubFor(u, r.c), share: !!r.share,
+      return { ok: true, landed: !!back && back.phase !== 'ended' && back.classId === r.c.id, done: { classId: r.c.id, sid: o.session.id, hub: !!(await hubFor(u, r.c)), share: !!r.share,
         // (what the room was made with, read back from the room itself: the card's lines say it, so the teacher sees the
         // room has their picks; the staging recheck, 1 Dec 2026)
         setup: { title: back ? back.title : '', ...(r.body.set === 'bank' ? { subject: r.body.bankSubject, level: r.body.bankLevel, ...(r.pick.mode === 'board' ? {} : { count: r.body.bankCount }) } : {}),
@@ -170,18 +177,18 @@ export default [
     },
     // Chat audit 3: a room's results are saved when it is played and ended (classlive-results.js save), and the
     // Progress page shows an open room meanwhile. The card says so, and where the room is now.
-    doneView: (u, d, t) => {
-      const hub = d.hub && hubFor(u, S.getClass(d.classId));
-      return { lines: [t(hub ? 'js.companion.act.live.setup.doneHub' : 'js.companion.act.live.host.done', { class: className(d.classId) }), ...setupLines(d.setup, t), ...(hub ? [t('js.companion.act.live.setup.pill')] : []), ...(d.share ? [t('js.companion.act.live.setup.shared')] : []), t('js.companion.act.live.host.results')],
-        links: [hostLink(u, d.classId, d.sid, t), { href: `/class/${encodeURIComponent(d.classId)}/progress#live-games`, label: t('js.companion.act.live.host.progress') }] };
+    doneView: async (u, d, t) => {
+      const hub = d.hub && (await hubFor(u, await S.getClass(d.classId)));
+      return { lines: [t(hub ? 'js.companion.act.live.setup.doneHub' : 'js.companion.act.live.host.done', { class: await className(d.classId) }), ...setupLines(d.setup, t), ...(hub ? [t('js.companion.act.live.setup.pill')] : []), ...(d.share ? [t('js.companion.act.live.setup.shared')] : []), t('js.companion.act.live.host.results')],
+        links: [await hostLink(u, d.classId, d.sid, t), { href: `/class/${encodeURIComponent(d.classId)}/progress#live-games`, label: t('js.companion.act.live.host.progress') }] };
     },
     // Only a room nobody has started yet: a game being played is ended on the host page.
-    undo(u, d) {
+    async undo(u, d) {
       const s = LS.get(d.sid);
       if (!s || s.phase === 'ended') return { ok: true, skipped: 1 };
       if (LS.roleOf(s, u.id) !== 'host') return { ok: false, code: 'notFound' };
       if (s.startedAt) return { ok: false, code: 'started' };
-      LS.endSession(s.id, 'ended');
+      await LS.endSession(s.id, 'ended');
       return { ok: true, skipped: 0 };
     },
   },
@@ -191,8 +198,8 @@ export default [
     id: 'endLive', area: 'live', risk: 'students', warn: 'end', undoable: false, dry: false,
     label: 'End the live activity the teacher is hosting now (it ends on every screen in it; an activity that was played keeps its results).',
     params: {},
-    plan(u, ctx) {
-      if (!LS.liveOn() || !A.canHost(u)) return no(OFF);
+    async plan(u, ctx) {
+      if (!LS.liveOn() || !(await A.canHost(u))) return no(OFF);
       const s = openRoom(u); if (!s) return no('The teacher has no live activity open.');
       return { data: { sid: s.id }, ai: `End the teacher's live activity "${clean(ctx, s.title, 60)}" (${s.startedAt ? 'being played' : 'not started yet'}).` };
     },
@@ -201,10 +208,10 @@ export default [
       const s = LS.get(d.sid);
       return { title: t('js.companion.act.live.end.ask', { title: s ? s.title : '' }), lines: s ? [t('js.companion.act.live.end.players', { count: s.seats.size })] : [] };
     },
-    run(u, d) {
+    async run(u, d) {
       const s = openRoom(u); if (!s || s.id !== d.sid) return { ok: false, code: 'notFound' };
       const played = !!s.startedAt, title = s.title;
-      LS.endSession(s.id, 'ended');
+      await LS.endSession(s.id, 'ended');
       const back = LS.get(s.id);
       return { ok: true, landed: !back || back.phase === 'ended', done: { sid: s.id, title, played } };
     },

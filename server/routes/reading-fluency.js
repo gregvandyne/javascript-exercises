@@ -48,20 +48,20 @@ const on = (req, res, next) => next(RF.fluencyOn() ? undefined : 'route');
 const fail = (req, res, r) => res.status(STATUS[r.code] || 400).json({ error: req.t(`fluency.errors.${STATUS[r.code] ? r.code : 'notFound'}`), code: r.code });
 const reply = (req, res, r) => (r.ok ? res.json(r) : fail(req, res, r));
 /** An API for teachers the tool lets in (everyone else: the API's normal 404). */
-const api = (req, res, next) => (RF.fluencyFor(req.user) ? next() : res.status(404).json({ error: req.t('errors.api.notFound') }));
+const api = async (req, res, next) => ((await RF.fluencyFor(req.user)) ? next() : res.status(404).json({ error: req.t('errors.api.notFound') }));
 
-router.get(PAGE, on, requireUser, (req, res, next) => {
+router.get(PAGE, on, requireUser, async (req, res, next) => {
   const u = req.user, t = req.t;
-  if (!RF.fluencyFor(u)) return next('route');
-  const classes = RF.classesFor(u);
+  if (!(await RF.fluencyFor(u))) return next('route');
+  const classes = await RF.classesFor(u);
   const want = { classId: typeof req.query.class === 'string' ? req.query.class : '', studentId: typeof req.query.student === 'string' ? req.query.student : '' };
   const pc = classes.find(c => c.id === want.classId), ps = pc && pc.students.find(s => s.id === want.studentId);
   // ?passage=<id>[&edit=1]: that passage picked (the Oomba chat's passage card: Open in Reading fluency, Edit); only the
   // teacher's own passage or a starter, and only their own opens in the editor
-  const passages = RF.passagesOf(u), starters = RF.startersFor(u), wantP = typeof req.query.passage === 'string' ? req.query.passage : '';
+  const passages = await RF.passagesOf(u), starters = await RF.startersFor(u), wantP = typeof req.query.passage === 'string' ? req.query.passage : '';
   const own = passages.find(p => p.id === wantP), pp = own || starters.find(p => p.id === wantP);
   const data = {
-    classes, passages, starters, scale: RF.scaleOf(u), scales: SCALES, asr: asrAssets(), ai: hasModel(), pdfjs: PDFJS, v: VERSION,
+    classes, passages, starters, scale: await RF.scaleOf(u), scales: SCALES, asr: asrAssets(), ai: hasModel(), pdfjs: PDFJS, v: VERSION,
     pick: { classId: pc ? pc.id : classes.length === 1 ? classes[0].id : '', studentId: ps ? ps.id : '', ...(pp ? { passageId: pp.id, edit: !!own && req.query.edit === '1' } : {}) }, limits: { words: RF.LIMITS.words, title: RF.LIMITS.title },
   };
   res.set({ 'Content-Security-Policy': fluencyCsp(), 'Permissions-Policy': FLUENCY_POLICY, 'Cache-Control': 'no-store' });
@@ -73,24 +73,24 @@ router.get(PAGE, on, requireUser, (req, res, next) => {
     <div id="rf-app" class="rf-app"><p class="muted">${t('fluency.loading')}</p></div>
     <noscript><p class="notice warn">${t('fluency.noScript')}</p></noscript>
   </div>${jsonData('page-data', data)}`;
-  page(req, res, { title: t('fluency.title'), active: 'classes', body, head: raw(`<link rel="stylesheet" href="/css/reading-fluency.css?v=${VERSION}">`), scripts: ['/js/reading-fluency.js'] });
+  await page(req, res, { title: t('fluency.title'), active: 'classes', body, head: raw(`<link rel="stylesheet" href="/css/reading-fluency.css?v=${VERSION}">`), scripts: ['/js/reading-fluency.js'] });
 });
 
-router.get('/api/reading-fluency/passages', on, api, (req, res) => res.json({ ok: true, passages: RF.passagesOf(req.user) }));
-router.get('/api/reading-fluency/starters', on, api, (req, res) => res.json({ ok: true, starters: RF.startersFor(req.user) }));
-router.post('/api/reading-fluency/starters/:id/copy', on, api, (req, res) => reply(req, res, RF.copyStarter(req.user, req.params.id)));
-router.post('/api/reading-fluency/passages', on, api, (req, res) => reply(req, res, RF.addPassage(req.user, req.body || {})));
-router.patch('/api/reading-fluency/passages/:id', on, api, (req, res) => reply(req, res, RF.updatePassage(req.user, req.params.id, req.body || {})));
-router.delete('/api/reading-fluency/passages/:id', on, api, (req, res) => reply(req, res, RF.removePassage(req.user, req.params.id)));
+router.get('/api/reading-fluency/passages', on, api, async (req, res) => res.json({ ok: true, passages: await RF.passagesOf(req.user) }));
+router.get('/api/reading-fluency/starters', on, api, async (req, res) => res.json({ ok: true, starters: await RF.startersFor(req.user) }));
+router.post('/api/reading-fluency/starters/:id/copy', on, api, async (req, res) => reply(req, res, await RF.copyStarter(req.user, req.params.id)));
+router.post('/api/reading-fluency/passages', on, api, async (req, res) => reply(req, res, await RF.addPassage(req.user, req.body || {})));
+router.patch('/api/reading-fluency/passages/:id', on, api, async (req, res) => reply(req, res, await RF.updatePassage(req.user, req.params.id, req.body || {})));
+router.delete('/api/reading-fluency/passages/:id', on, api, async (req, res) => reply(req, res, await RF.removePassage(req.user, req.params.id)));
 router.post('/api/reading-fluency/passages/:id/level', on, api, async (req, res) => reply(req, res, await RF.estimatePassageLevel(req.user, req.params.id)));
 router.post('/api/reading-fluency/readings', on, api, async (req, res) => reply(req, res, await RF.saveReading(req.user, req.body || {})));
-router.patch('/api/reading-fluency/readings/:id', on, api, (req, res) => reply(req, res, RF.correctReading(req.user, req.params.id, req.body || {})));
-router.post('/api/reading-fluency/readings/:id/levels', on, api, (req, res) => reply(req, res, RF.refreshLevels(req.user, req.params.id)));
-router.delete('/api/reading-fluency/readings/:id', on, api, (req, res) => reply(req, res, RF.removeReading(req.user, req.params.id)));
-router.put('/api/reading-fluency/scale', on, api, (req, res) => reply(req, res, RF.setScale(req.user, String((req.body || {}).scale || ''))));
-router.get('/api/reading-fluency/history/:classId/:studentId', on, api, (req, res) => {
-  const scale = SCALES.includes(req.query.scale) ? req.query.scale : RF.scaleOf(req.user);
-  const h = RF.historyOf(req.user, getClass(String(req.params.classId)), String(req.params.studentId), scale);
+router.patch('/api/reading-fluency/readings/:id', on, api, async (req, res) => reply(req, res, await RF.correctReading(req.user, req.params.id, req.body || {})));
+router.post('/api/reading-fluency/readings/:id/levels', on, api, async (req, res) => reply(req, res, await RF.refreshLevels(req.user, req.params.id)));
+router.delete('/api/reading-fluency/readings/:id', on, api, async (req, res) => reply(req, res, await RF.removeReading(req.user, req.params.id)));
+router.put('/api/reading-fluency/scale', on, api, async (req, res) => reply(req, res, await RF.setScale(req.user, String((req.body || {}).scale || ''))));
+router.get('/api/reading-fluency/history/:classId/:studentId', on, api, async (req, res) => {
+  const scale = SCALES.includes(req.query.scale) ? req.query.scale : await RF.scaleOf(req.user);
+  const h = await RF.historyOf(req.user, await getClass(String(req.params.classId)), String(req.params.studentId), scale);
   if (!h) return fail(req, res, { code: 'notFound' });
   res.set('Cache-Control', 'no-store').json({ ok: true, readings: h, charts: RF.chartsHtml(h, req.t, req.fmt) });
 });

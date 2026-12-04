@@ -28,13 +28,13 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
-const boss = createUser({ username: 'FlbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Card Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Page', role: 'teacher' }).user.id);
+const boss = await createUser({ username: 'FlbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Card Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Page', role: 'teacher' })).user.id);
 config.manipulativesUsers = [...(config.manipulativesUsers || []), teacher.username.toLowerCase()];
-S.createClass(boss, oak.id, { name: 'Room 2', grade: '2', teacherId: teacher.id });
+await S.createClass(boss, oak.id, { name: 'Room 2', grade: '2', teacherId: teacher.id });
 const K_TEXT = ST.currentStarters().find(s => s.levels.fp === 'K').text;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -48,9 +48,9 @@ test.after(async () => { CO.hooks.create = null; FL.hooks.create = null; config.
 test('the passage card: title, words, measured level, preview, Open in Reading fluency (picked) and Edit (the editor)', { skip, timeout: 180e3 }, async () => {
   for (const [vp, tag] of [[{ width: 1280, height: 800 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
     for (const scheme of ['light', 'dark']) {
-      CO.reset(teacher);
+      await CO.reset(teacher);
       const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, colorScheme: scheme });
-      const c = cookieOf(teacher.id);
+      const c = await cookieOf(teacher.id);
       await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }]);
       const page = await ctx.newPage();
       const errors = []; page.on('pageerror', e => errors.push(String(e)));

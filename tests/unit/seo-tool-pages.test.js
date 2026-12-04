@@ -18,8 +18,8 @@ const { segOf, langsWithKey, pageLangs } = await import('../../server/seo.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = u => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; };
-const get = async (p, who = null) => { const r = await fetch(base + p, { redirect: 'manual', headers: who ? { cookie: cookieFor(who) } : {} }); return { status: r.status, headers: r.headers, text: await r.text() }; };
+const cookieFor = async u => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; };
+const get = async (p, who = null) => { const r = await fetch(base + p, { redirect: 'manual', headers: who ? { cookie: await cookieFor(who) } : {} }); return { status: r.status, headers: r.headers, text: await r.text() }; };
 const one = (re, s) => (re.exec(s) || [])[1];
 const robots = h => one(/<meta name="robots" content="([^"]+)">/, h);
 const canonical = h => one(/<link rel="canonical" href="([^"]+)">/, h);
@@ -137,9 +137,9 @@ test('the tools themselves are unchanged: signed out they are not public pages',
 });
 
 test('a teacher who can open the tool gets the tool, not the sign-up', async () => {
-  const boss = createUser({ username: 'ToolPagesBoss', password: 'secret123', role: 'admin' });
-  const oak = S.createSchool(boss, { name: 'Tool Pages Oak' }).school;
-  const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user.id);
+  const boss = await createUser({ username: 'ToolPagesBoss', password: 'secret123', role: 'admin' });
+  const oak = (await S.createSchool(boss, { name: 'Tool Pages Oak' })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user.id);
   const r = await get('/teachers/manipulatives', T);
   assert.match(r.text, /href="\/manipulatives">Open the Manipulatives/);
   assert.doesNotMatch(r.text, /data-cta="signup">Get started/);

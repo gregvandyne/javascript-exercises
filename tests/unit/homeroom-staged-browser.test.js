@@ -15,7 +15,7 @@ import { boardTools } from './_hub-tools.js';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -36,27 +36,27 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/hrtd-${name}.png` }) : null);
 
-const boss = createUser({ username: 'HtdBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Teacher Desk Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HtdBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Teacher Desk Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const empty = S.createClass(boss, oak.id, { name: 'Room 1 (new)', teacherId: teacher.id }).class;
-const full = S.createClass(boss, oak.id, { name: 'Room 2', teacherId: teacher.id }).class;
-const kidIn = (c, n) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-const kids = ['Ava', 'Ben', 'Cleo'].map(n => kidIn(full, n));
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon) {
-  const g = games.createGame(official.id, { title, icon });
-  const v = games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
-  return games.getGame(g.id);
+const empty = (await S.createClass(boss, oak.id, { name: 'Room 1 (new)', teacherId: teacher.id })).class;
+const full = (await S.createClass(boss, oak.id, { name: 'Room 2', teacherId: teacher.id })).class;
+const kidIn = async (c, n) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+const kids = await Promise.all(['Ava', 'Ben', 'Cleo'].map(async n => await kidIn(full, n)));
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon) {
+  const g = await games.createGame(official.id, { title, icon });
+  const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  return await games.getGame(g.id);
 }
-const sudoku = made('Sudoku', 'sudoku-td', '🔢');
-const pizza = made('Fraction Pizza', 'fraction-pizza-td', '🍕');
-made('Arithmetic Lab', 'arithmetic-lab', '🧮');
-const lesson = HL.getMine(teacher, HL.saveLesson(teacher, { slug: 'arithmetic-lab', title: 'Long division warm-up', base: M.defaults('arithmetic-lab', 3), versions: [] }).lesson.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const sudoku = await made('Sudoku', 'sudoku-td', '🔢');
+const pizza = await made('Fraction Pizza', 'fraction-pizza-td', '🍕');
+await made('Arithmetic Lab', 'arithmetic-lab', '🧮');
+const lesson = await HL.getMine(teacher, (await HL.saveLesson(teacher, { slug: 'arithmetic-lab', title: 'Long division warm-up', base: M.defaults('arithmetic-lab', 3), versions: [] })).lesson.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -69,7 +69,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch && viewport.width < 600 });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${path}`);
   return { ctx, page, errors };
@@ -77,7 +77,7 @@ async function open(who, path, viewport, touch = false) {
 const settle = async page => { await page.waitForTimeout(450); await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); };
 const noSideways = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const tapCenter = async (page, sel) => { const b = await page.locator(sel).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
-const classLessons = c => q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=? AND removed_at IS NULL', c.id).n;
+const classLessons = async c => (await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=? AND removed_at IS NULL', c.id)).n;
 
 test('a tablet, a class with no students: stage on My desk, preview, hand out to Whole class from the card', { timeout: 150000 }, async t => {
   if (skip) return t.skip(skip);
@@ -97,7 +97,7 @@ test('a tablet, a class with no students: stage on My desk, preview, hand out to
     await page.waitForFunction(n => document.querySelectorAll('.hr-tdesk [data-hrstaged]').length === n, id === pizza.id ? 3 : 2);
   }
   assert.deepEqual((await HS.storedOf(empty.id)).map(x => x.kind), ['game', 'lesson', 'game']);
-  assert.equal(classLessons(empty), 0, 'staged, not assigned');
+  assert.equal(await classLessons(empty), 0, 'staged, not assigned');
   assert.ok(await noSideways(page));
   await settle(page); await shot(page, 'empty-class-tablet');
   // The lesson's card: Preview opens its own question set.
@@ -115,7 +115,7 @@ test('a tablet, a class with no students: stage on My desk, preview, hand out to
   await page.locator('.hr-smenu [data-sm="play"]').tap();
   await page.waitForSelector('.hr-player iframe');
   assert.match(await page.locator('.hr-player iframe').getAttribute('src'), /^\/play\/sudoku-td\?in=hr$/);
-  assert.equal(classLessons(empty), 0);
+  assert.equal(await classLessons(empty), 0);
   await page.locator('.hr-playback').tap(); await page.waitForSelector('.hr-player', { state: 'detached' });
   await page.goto(`${BASE}/class/${empty.id}/hub`);
   await page.waitForSelector('.hr-tdesk [data-hrstaged]');
@@ -135,13 +135,13 @@ test('a tablet, a class with no students: stage on My desk, preview, hand out to
   await settle(page); await shot(page, 'empty-roster-note-tablet');
   await page.tap('.hr-giveok');
   await page.waitForSelector('.hr-giveform', { state: 'detached' });
-  const ho = HO.boardView(empty).handouts;
-  assert.equal(ho.length, 1); assert.equal(ho[0].target, 'all'); assert.deepEqual(L.studentsOfLesson(ho[0].id), []);
+  const ho = (await HO.boardView(empty)).handouts;
+  assert.equal(ho.length, 1); assert.equal(ho[0].target, 'all'); assert.deepEqual(await L.studentsOfLesson(ho[0].id), []);
   assert.equal(await page.locator('.hr-tdesk [data-hrstaged]').count(), 3, 'it stays on My desk to hand out again');
   assert.deepEqual(errors, []);
   await ctx.close();
   // A student who joins later finds it on their desk.
-  const late = kidIn(empty, 'Dana Late');
+  const late = await kidIn(empty, 'Dana Late');
   const s = await open(late, `/class/${empty.id}/desk`, { width: 1180, height: 820 }, true);
   await s.page.waitForSelector('.hd-card');
   assert.match(await s.page.locator('.hd-card').first().innerText(), /Sudoku/);
@@ -176,7 +176,7 @@ test('a mouse at 1366 x 768: drag onto My desk, drag a card onto a student\'s de
   await settle(page); await shot(page, 'hand-out-from-desk-1366');
   await page.tap('.hr-giveok').catch(() => page.click('.hr-giveok'));
   await page.waitForSelector(`.hr-desk[data-sid="${kids[1].id}"] .hr-card`);
-  assert.deepEqual(L.studentsOfLesson(HO.boardView(full).handouts[0].id), [kids[1].id]);
+  assert.deepEqual(await L.studentsOfLesson((await HO.boardView(full)).handouts[0].id), [kids[1].id]);
   // take it off My desk
   await page.click('.hr-tdesk [data-hrstaged]');
   await page.waitForSelector('.hr-smenu');

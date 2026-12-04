@@ -69,8 +69,8 @@ test(`every teaching card (${CARDS.length}) on a phone: no marked word or label 
   if (env.skip) return t.skip(env.skip);
   assert.ok(only.length || CARDS.length > 150, `every topic: ${CARDS.length}`);
   const ctx = await env.browser.newContext({ viewport: SIZES[0], colorScheme: 'light', reducedMotion: 'reduce' });
-  const kid = H.newKid('glcard');
-  await ctx.addCookies([H.sessionCookie(kid.id, env.base)]);
+  const kid = await H.newKid('glcard');
+  await ctx.addCookies([await H.sessionCookie(kid.id, env.base)]);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const bad = [], seen = { pairs: 0, titles: 0, cards: new Set() };

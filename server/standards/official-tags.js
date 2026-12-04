@@ -198,18 +198,19 @@ function lockedCodes(slug, framework, options) {
  *  set; a step that opens no set (no "chapter=s-..." in its options) practises nothing. */
 export const SET_CODES = new Map();
 export const useSetCodes = (slug, framework, codes) => SET_CODES.set(slug, { framework, codes });
-function setStepCodes(slug, framework, options) {
+async function setStepCodes(slug, framework, options) {
   const s = SET_CODES.get(slug), ch = optionsOf(options).get('chapter') || '';
   if (!s || s.framework !== framework || !/^s-[a-z0-9]{10}$/.test(ch)) return [];
-  try { return [...s.codes(ch)]; } catch { return []; }
+  const codes = SET_CODES.get(slug).codes;
+  try { return [...(await codes(ch))]; } catch { return []; }
 }
 /** The codes a lesson's game step practises (counted as practice when a student finishes it). A game played at one
  *  level (Shark Plank, Word Peek) gives all its codes. A levelled game (LEVELLED) gives only what the step is known to
  *  play: the track or chapter the step is locked to (options "lock=1&level=4", "lock=1&chapter=recipe"), else its codes
  *  of the lesson's grade ("3", "K"; Tug of Math: that grade's question kinds), else nothing: a step never claims every
  *  grade a game spans, because it does not record which track the student played. */
-export function stepGameCodes(slug, framework, grade = '', options = '') {
-  if (SET_CODES.has(slug)) return setStepCodes(slug, framework, options);
+export async function stepGameCodes(slug, framework, grade = '', options = '') {
+  if (SET_CODES.has(slug)) return await setStepCodes(slug, framework, options);
   if (!LEVELLED.includes(slug)) return gameCodes(slug, framework);
   const locked = lockedCodes(slug, framework, options);
   if (locked) return locked;
@@ -220,8 +221,8 @@ export function stepGameCodes(slug, framework, grade = '', options = '') {
 /** The codes a lesson's game step covers (the "Covered by" column and the grade summary, never practice): what it
  *  practises, or, for a levelled game whose step says nothing either way (no grade, no lock), all the game's codes as
  *  coverage only. Tug of Math is the exception: it spans all eight grades, so an ungraded step covers nothing. */
-export function stepGameCover(slug, framework, grade = '', options = '') {
-  const practice = stepGameCodes(slug, framework, grade, options);
+export async function stepGameCover(slug, framework, grade = '', options = '') {
+  const practice = await stepGameCodes(slug, framework, grade, options);
   if (practice.length || !LEVELLED.includes(slug) || slug === 'tug-of-math' || grade || lockedCodes(slug, framework, options)) return practice;
   return gameCodes(slug, framework);
 }

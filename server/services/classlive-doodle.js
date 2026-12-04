@@ -264,11 +264,11 @@ function leaveWait(s, io, now) {
 }
 
 /** Every tick (100 ms): the turn's clock, the hints, a drawer who left, waiting for players, slow connections. */
-export function tick(s, io) {
+export async function tick(s, io) {
   const x = s.doodle, now = io.now();
   if (!x.rd) return;
   catchUp(s, io);
-  if (x.ph === 'done') { if (x.running && now - x.doneAt >= hooks.holdMs) io.end(s, 'ended'); return; }
+  if (x.ph === 'done') { if (x.running && now - x.doneAt >= hooks.holdMs) await io.end(s, 'ended'); return; }
   if (!x.running) return;
   const n = present(s, now).length;
   if (x.ph === 'wait') {

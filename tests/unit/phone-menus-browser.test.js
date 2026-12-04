@@ -18,7 +18,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/game-folders.js');
@@ -32,19 +32,19 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 let skip = !pw || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.PHONE_MENUS_SHOTS || '';
 
-seed({ quiet: true });
-const boss = auth.createUser({ username: 'PmBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Menu Oak' }).school;
-const head = S.createSchoolAccount(boss, school.id, { rosterName: 'Head', role: 'admin' }).user;
-const ana = auth.getUser(S.createSchoolAccount(head, school.id, { rosterName: 'Ana Teacher', role: 'teacher' }).user.id);
-TOOLS.givePlan(ana.id);
+await seed({ quiet: true });
+const boss = await auth.createUser({ username: 'PmBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Menu Oak' })).school;
+const head = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Head', role: 'admin' })).user;
+const ana = await auth.getUser((await S.createSchoolAccount(head, school.id, { rosterName: 'Ana Teacher', role: 'teacher' })).user.id);
+await TOOLS.givePlan(ana.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [ana.username.toLowerCase()] });
-const cls = S.createClass(ana, school.id, { name: '4B Math' }).class;
-const kid = S.createSchoolAccount(ana, school.id, { rosterName: 'Kid' }).user; S.addToClass(ana, cls.id, kid.id);
-const slugs = q.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug").map(r => r.slug)
+const cls = (await S.createClass(ana, school.id, { name: '4B Math' })).class;
+const kid = (await S.createSchoolAccount(ana, school.id, { rosterName: 'Kid' })).user; await S.addToClass(ana, cls.id, kid.id);
+const slugs = (await qa.all("SELECT slug FROM games WHERE source='seed' AND status='published' AND visibility='public' AND course_only=0 ORDER BY slug")).map(r => r.slug)
   .filter(s => !/-live$|algebra-builder/.test(s));
-const picked = slugs.slice(0, 3).map(s => games.getGameBySlug(s));
-for (const g of picked) assert.ok(F.assignGame(ana, cls.id, g.id).ok);
+const picked = await Promise.all(slugs.slice(0, 3).map(async s => await games.getGameBySlug(s)));
+for (const g of picked) assert.ok((await F.assignGame(ana, cls.id, g.id)).ok);
 
 let server, BASE, browser;
 test.before(async () => {
@@ -55,11 +55,11 @@ test.before(async () => {
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 });
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
-const cookieOf = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function open(url, { phone = true } = {}) {
   const opts = phone ? { ...pw.devices['iPhone 13'], viewport: { width: 390, height: 664 } } : { viewport: { width: 1440, height: 900 } };
   const ctx = await browser.newContext(opts);
-  const [name, value] = cookieOf(ana.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(ana.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${url}`);

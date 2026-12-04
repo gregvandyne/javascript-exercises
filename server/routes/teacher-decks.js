@@ -47,25 +47,25 @@ const thumbs = (deck, look, t) => deck.slides.map((s, i) => String(slideHtml(s, 
 const fileName = s => `${String(s || 'Slides').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'Slides'}.pptx`;
 
 // ------------------------------------------------------------------------------------------------ create
-router.post('/api/decks', requireUser, limit, (req, res) => {
-  if (!TD.canMake(req.user)) return res.status(403).json({ error: req.t('errors.api.notFound') });
-  const d = TD.createDeck(req.user);
+router.post('/api/decks', requireUser, limit, async (req, res) => {
+  if (!(await TD.canMake(req.user))) return res.status(403).json({ error: req.t('errors.api.notFound') });
+  const d = await TD.createDeck(req.user);
   res.json({ ok: true, redirect: `/decks/${d.id}/edit` });
 });
 
 // Make slides as a link: the teacher's blank deck (services/teacher-decks.js newDeck reuses one still blank), its editor.
 // A browser's prefetch makes nothing.
-router.get('/decks/new', requireUser, (req, res) => {
-  if (!TD.canMake(req.user)) return notFound(req, res);
+router.get('/decks/new', requireUser, async (req, res) => {
+  if (!(await TD.canMake(req.user))) return await notFound(req, res);
   if (/prefetch|prerender/i.test(String(req.get('Sec-Purpose') || req.get('Purpose') || ''))) return res.status(204).end();
   res.set('Cache-Control', 'no-store');
-  res.redirect(303, `/decks/${TD.newDeck(req.user).id}/edit`);
+  res.redirect(303, `/decks/${(await TD.newDeck(req.user)).id}/edit`);
 });
 
 // ------------------------------------------------------------------------------------------------ the editor
 router.get('/decks/:id/edit', requireUser, async (req, res) => {
-  const t = req.t, u = req.user, d = TD.deckOf(u, req.params.id);
-  if (!d) return notFound(req, res);
+  const t = req.t, u = req.user, d = await TD.deckOf(u, req.params.id);
+  if (!d) return await notFound(req, res);
   const look = await lookOf(u);
   // What the editor needs to draw its forms: each layout's fields (with their limits), the field names, the diagram kinds.
   const layouts = LAYOUT_IDS.map(k => ({ id: k, icon: LAYOUT_ICONS[k], name: t(`decks.layout.${k}`), what: t(`decks.layoutWhat.${k}`),
@@ -112,13 +112,13 @@ router.get('/decks/:id/edit', requireUser, async (req, res) => {
     <script type="application/json" id="deck-data">${raw(JSON.stringify(data).replace(/</g, '\\u003c'))}</script>
   </div>`;
   res.set('Cache-Control', 'private, no-store');
-  page(req, res, { title: d.deck.title || t('decks.untitled'), active: 'tools', head: CSS, body, back: '/tools?view=library', backLabel: t('myLibrary.title'),
+  await page(req, res, { title: d.deck.title || t('decks.untitled'), active: 'tools', head: CSS, body, back: '/tools?view=library', backLabel: t('myLibrary.title'),
     scripts: ['/js/deck-editor.js', '/js/deck-download.js'], i18n: ['js.deck-editor', 'js.deck-download'] });
 });
 
 router.post('/api/decks/:id', requireUser, limit, async (req, res) => {
   const t = req.t, u = req.user;
-  const r = TD.saveDeck(u, req.params.id, req.body && req.body.deck);
+  const r = await TD.saveDeck(u, req.params.id, req.body && req.body.deck);
   if (!r) return res.status(404).json({ error: t('errors.api.notFound') });
   const look = await lookOf(u);
   res.json({ ok: true, title: r.deck.title, thumbs: thumbs(r.deck.deck, look, t),
@@ -127,8 +127,8 @@ router.post('/api/decks/:id', requireUser, limit, async (req, res) => {
 
 // ------------------------------------------------------------------------------------------------ the slideshow
 router.get('/decks/:id', requireUser, async (req, res) => {
-  const t = req.t, u = req.user, d = TD.deckOf(u, req.params.id);
-  if (!d) return notFound(req, res);
+  const t = req.t, u = req.user, d = await TD.deckOf(u, req.params.id);
+  if (!d) return await notFound(req, res);
   hrFrame(req, res);
   const look = await lookOf(u), n = d.deck.slides.length;
   const body = html`<div class="tdp" id="tdp" style="${themeVars(look.theme)}" tabindex="-1">
@@ -146,12 +146,12 @@ router.get('/decks/:id', requireUser, async (req, res) => {
     <script type="application/json" id="tdp-data">${raw(JSON.stringify({ n, of: t('decks.slideOf', { n: '{n}', count: n }) }).replace(/</g, '\\u003c'))}</script>
   </div>`;
   res.set('Cache-Control', 'private, no-store');
-  page(req, res, { title: d.deck.title, bare: true, bodyClass: 'tdp-page', head: CSS, body, scripts: ['/js/deck-show.js'] });
+  await page(req, res, { title: d.deck.title, bare: true, bodyClass: 'tdp-page', head: CSS, body, scripts: ['/js/deck-show.js'] });
 });
 
 // ------------------------------------------------------------------------------------------------ PowerPoint
 router.get('/api/decks/:id/pptx', requireUser, rateLimit('deck', 30, 60e3), async (req, res) => {
-  const u = req.user, d = TD.deckOf(u, req.params.id);
+  const u = req.user, d = await TD.deckOf(u, req.params.id);
   if (!d) return res.status(404).json({ error: req.t('errors.api.notFound') });
   const { theme, source } = await B.themeForUser(u);
   const step = stepOf(d.deck);
@@ -167,12 +167,12 @@ router.get('/api/decks/:id/pptx', requireUser, rateLimit('deck', 30, 60e3), asyn
 });
 
 // ------------------------------------------------------------------------------------------------ My library's actions
-router.post('/api/decks/:id/duplicate', requireUser, limit, (req, res) => {
-  const d = TD.duplicateDeck(req.user, req.params.id, req.t('decks.copyWord'));
+router.post('/api/decks/:id/duplicate', requireUser, limit, async (req, res) => {
+  const d = await TD.duplicateDeck(req.user, req.params.id, req.t('decks.copyWord'));
   if (!d) return res.status(404).json({ error: req.t('errors.api.notFound') });
   res.json({ ok: true, id: d.id });
 });
-router.post('/api/decks/:id/delete', requireUser, limit, (req, res) => {
-  if (!TD.deleteDeck(req.user, req.params.id)) return res.status(404).json({ error: req.t('errors.api.notFound') });
+router.post('/api/decks/:id/delete', requireUser, limit, async (req, res) => {
+  if (!(await TD.deleteDeck(req.user, req.params.id))) return res.status(404).json({ error: req.t('errors.api.notFound') });
   res.json({ ok: true });
 });

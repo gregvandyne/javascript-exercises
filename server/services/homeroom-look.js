@@ -23,7 +23,7 @@
 // names: homeroom-sub.js), never on the projector, never sent to a student or a parent.
 // Seen (one reason, by its key: back when the reason changes, like a new handout or one more after due) and Snooze
 // today (the student, until the class's next school day) are the class's teachers' (homeroom_look, migration 0140).
-import { q, now, audit } from '../db.js';
+import { now, audit, qa } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
@@ -45,17 +45,17 @@ export const ACTS = Object.freeze({ stuck: 'look', hand: 'hands', ask: 'hands', 
  *  the daily sweep (pruneMarks) for classes nobody opens (docs/decisions.md "Hub privacy: aides, notebooks, watching"). */
 export const KEEP_DAYS = 30;
 /** Clear marks older than KEEP_DAYS: one class's (classId), or every class's. -> rows removed */
-export function pruneMarks(classId = null, at = now()) {
+export async function pruneMarks(classId = null, at = now()) {
   const before = at - KEEP_DAYS * 86400e3;
-  return classId ? q.run('DELETE FROM homeroom_look WHERE class_id=? AND at<?', classId, before).changes : q.run('DELETE FROM homeroom_look WHERE at<?', before).changes;
+  return classId ? (await qa.run('DELETE FROM homeroom_look WHERE class_id=? AND at<?', classId, before)).changes : (await qa.run('DELETE FROM homeroom_look WHERE at<?', before)).changes;
 }
-register('homeroom-look-retention', 86400e3, () => pruneMarks(), { firstAfterMs: 17 * 60e3 });
-const isoDay = (c, at) => new Date(AT.localDay(AT.zoneFor(c), at)).toISOString().slice(0, 10);
+register('homeroom-look-retention', 86400e3, async () => await pruneMarks(), { firstAfterMs: 17 * 60e3 });
+const isoDay = async (c, at) => new Date(AT.localDay(await AT.zoneFor(c), at)).toISOString().slice(0, 10);
 
 /** Score lesson plans with several tries this week: Map 'userId:classLessonId' -> { plays, right, total }. */
-function triesOf(c, at) {
+async function triesOf(c, at) {
   const out = new Map();
-  for (const r of q.all(`SELECT p.user_id u, p.class_lesson_id cl, p.score, p.plays, h.problems n, g.slug FROM step_progress p
+  for (const r of await qa.all(`SELECT p.user_id u, p.class_lesson_id cl, p.score, p.plays, h.problems n, g.slug FROM step_progress p
       JOIN class_lessons cl ON cl.id=p.class_lesson_id AND cl.removed_at IS NULL
       JOIN homeroom_handouts h ON h.class_lesson_id=cl.id AND h.hr_lesson IS NOT NULL AND h.grade='score' AND h.problems>0
       JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=cl.lesson_id AND s.kind='game' JOIN games g ON g.id=s.game_id
@@ -67,7 +67,7 @@ function triesOf(c, at) {
   }
   // A Manipulatives practice set (services/manip-tasks.js; progress.manipAnswer keeps each check): wrong checks in a row
   // (LOOK.manipRun or more, this week): the count is the run, and how many are right first time so far of all.
-  for (const r of q.all(`SELECT p.user_id u, p.class_lesson_id cl, p.marks, p.answer FROM step_progress p
+  for (const r of await qa.all(`SELECT p.user_id u, p.class_lesson_id cl, p.marks, p.answer FROM step_progress p
       JOIN class_lessons cl ON cl.id=p.class_lesson_id AND cl.removed_at IS NULL
       JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=cl.lesson_id AND s.kind='manip'
       WHERE cl.class_id=? AND p.updated_at>=?`, c.id, at - LOOK.weekMs)) {
@@ -83,14 +83,14 @@ function triesOf(c, at) {
  * on?, title?, minutes?, right?, total?, count?, kind? }] }], alphabetical. board / live: HO.boardView and HV.liveView
  * when the caller has them already (the board's poll).
  */
-export function compute(c, { board = null, live = null, at = now(), lang = 'en' } = {}) {
-  const b = board || HO.boardView(c, lang), lv = live || HV.liveView(c, b, at);
-  const att = b.att || AT.marksToday(c.id, at), sups = SUP.supportsOf(c.id);
+export async function compute(c, { board = null, live = null, at = now(), lang = 'en' } = {}) {
+  const b = board || (await HO.boardView(c, lang)), lv = live || (await HV.liveView(c, b, at));
+  const att = b.att || (await AT.marksToday(c.id, at)), sups = await SUP.supportsOf(c.id);
   const titles = new Map(b.handouts.map(h => [h.id, h.title]));
-  const tries = triesOf(c, at), asks = AT.openAsks(c.id), hands = new Map((lv.hands || []).map(h => [h.id, h]));
+  const tries = await triesOf(c, at), asks = await AT.openAsks(c.id), hands = new Map((lv.hands || []).map(h => [h.id, h]));
   const coll = new Intl.Collator(lang, { sensitivity: 'base', numeric: true });
   const out = [];
-  for (const s of H.studentsOf(c.id)) {
+  for (const s of await H.studentsOf(c.id)) {
     if (att[s.id] === 'absent') continue;
     const reasons = [], cards = b.desks[s.id] || [], sup = sups[s.id] || null;
     const d = lv.live ? lv.desks[s.id] : null;
@@ -117,14 +117,14 @@ export function compute(c, { board = null, live = null, at = now(), lang = 'en' 
 }
 
 // ---------------------------------------------------------------- Seen and Snooze today
-const marksOf = (c, at) => {
-  pruneMarks(c.id, at);
-  const today = isoDay(c, at), rows = q.all('SELECT user_id, rule, key, state, day FROM homeroom_look WHERE class_id=?', c.id);
+const marksOf = async (c, at) => {
+  await pruneMarks(c.id, at);
+  const today = await isoDay(c, at), rows = await qa.all('SELECT user_id, rule, key, state, day FROM homeroom_look WHERE class_id=?', c.id);
   return { snoozed: new Set(rows.filter(r => r.state === 'snooze' && r.day === today).map(r => r.user_id)), seen: new Set(rows.filter(r => r.state === 'seen').map(r => `${r.user_id}:${r.rule}:${r.key}`)) };
 };
 /** The list as it shows: Seen reasons and Snoozed students left out. -> { items, hidden } */
-export function shown(c, items, at = now()) {
-  const m = marksOf(c, at);
+export async function shown(c, items, at = now()) {
+  const m = await marksOf(c, at);
   let hidden = 0;
   const left = [];
   for (const x of items) {
@@ -140,36 +140,40 @@ export function shown(c, items, at = now()) {
  * What a viewer gets: the class's teachers and aides the whole list (aides read only), a sub only the live reasons
  * (stuck, hand) with first names (names: Map id -> first name), anyone else nothing. -> { ok, items, hidden, may }
  */
-export function listFor(u, c, { role = null, board = null, live = null, names = null, at = now(), lang = 'en' } = {}) {
-  const r = role || (H.canUseClass(u, c) ? 'teacher' : H.helperRole(u, c));
+export async function listFor(
+  u,
+  c,
+  { role = null, board = null, live = null, names = null, at = now(), lang = 'en' } = {}
+) {
+  const r = role || ((await H.canUseClass(u, c)) ? 'teacher' : await H.helperRole(u, c));
   if (!['teacher', 'aide', 'sub'].includes(r)) return fail('notFound');
-  const all = compute(c, { board, live, at, lang });
+  const all = await compute(c, { board, live, at, lang });
   const sub = r === 'sub';
   const list = sub ? all.map(x => ({ ...x, reasons: x.reasons.filter(y => LIVE_RULES.includes(y.rule)) })).filter(x => x.reasons.length) : all;
-  const v = shown(c, list, at);
+  const v = await shown(c, list, at);
   const items = v.items.map(x => (sub ? { id: x.id, name: (names && names.get(x.id)) || '', reasons: x.reasons.map(y => ({ rule: y.rule, key: y.key, minutes: y.minutes, ...(y.kind ? { kind: y.kind } : {}) })) } : x));
   return ok({ items, hidden: sub ? 0 : v.hidden, may: r === 'teacher' });
 }
 
 /** Seen / Snooze today / back on the list: { studentId, state: seen | snooze | '' , rule, key } by the class's teachers
  *  only (an aide reads the list; a sub never changes it). -> { ok } */
-export function mark(u, c, { studentId = '', state = '', rule = '', key = '' } = {}, at = now()) {
-  if (!H.canUseClass(u, c)) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound');
+export async function mark(u, c, { studentId = '', state = '', rule = '', key = '' } = {}, at = now()) {
+  if (!(await H.canUseClass(u, c))) return fail((await H.helperRole(u, c)) ? 'forbidden' : 'notFound');
   const sid = String(studentId || '');
-  if (!H.studentsOf(c.id).some(s => s.id === sid)) return fail('notInClass');
-  const day = isoDay(c, at);
-  pruneMarks(c.id, at);
+  if (!(await H.studentsOf(c.id)).some(s => s.id === sid)) return fail('notInClass');
+  const day = await isoDay(c, at);
+  await pruneMarks(c.id, at);
   if (state === 'snooze') {
-    q.run(`INSERT INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,?,?,?,?,?,?)
+    await qa.run(`INSERT INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,?,?,?,?,?,?)
       ON CONFLICT(class_id, user_id, rule, key) DO UPDATE SET state=excluded.state, day=excluded.day, set_by=excluded.set_by, at=excluded.at`, c.id, sid, '*', '*', 'snooze', day, u.id, at);
   } else if (state === 'seen') {
     if (!RULES.includes(rule) || typeof key !== 'string' || !/^[A-Za-z0-9_:.-]{1,60}$/.test(key)) return fail('badAction');
-    q.run(`INSERT INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,?,?,?,?,?,?)
+    await qa.run(`INSERT INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,?,?,?,?,?,?)
       ON CONFLICT(class_id, user_id, rule, key) DO UPDATE SET state=excluded.state, day=excluded.day, set_by=excluded.set_by, at=excluded.at`, c.id, sid, rule, key, 'seen', day, u.id, at);
   } else if (state === '') {
-    q.run('DELETE FROM homeroom_look WHERE class_id=? AND user_id=?', c.id, sid);
+    await qa.run('DELETE FROM homeroom_look WHERE class_id=? AND user_id=?', c.id, sid);
   } else return fail('badAction');
-  audit(u.id, 'homeroom.look', c.id, { state: state || 'back', rule: state === 'seen' ? rule : '' });
+  await audit(u.id, 'homeroom.look', c.id, { state: state || 'back', rule: state === 'seen' ? rule : '' });
   return ok();
 }
 
@@ -182,8 +186,8 @@ export const placeholder = i => `Student ${String.fromCharCode(65 + (i % 26))}${
  * a username or an id, and never whether a student has Hub supports (a disability or IEP hint stays in the app); the page maps the placeholders back to names in the browser (who: placeholder -> student id,
  * kept with the chat turn, never sent to the AI). -> { students, who }
  */
-export function forAi(u, items) {
-  const names = studentNames(u), who = {};
+export async function forAi(u, items) {
+  const names = await studentNames(u), who = {};
   const students = items.map((x, i) => {
     const p = placeholder(i); who[p] = x.id;
     return { student: p, atHome: !!x.home, reasons: x.reasons.map(r => ({ reason: r.rule, ...(r.title ? { handout: scrub(String(r.title).slice(0, 80), names).text } : {}),
@@ -193,9 +197,9 @@ export function forAi(u, items) {
 }
 
 // ---------------------------------------------------------------- cleaning up
-S.onClassLeave(({ classId, userId = null } = {}) => {
+S.onClassLeave(async ({ classId, userId = null } = {}) => {
   if (!classId) return;
-  if (userId) q.run('DELETE FROM homeroom_look WHERE class_id=? AND user_id=?', classId, userId);
-  else q.run('DELETE FROM homeroom_look WHERE class_id=?', classId);
+  if (userId) await qa.run('DELETE FROM homeroom_look WHERE class_id=? AND user_id=?', classId, userId);
+  else await qa.run('DELETE FROM homeroom_look WHERE class_id=?', classId);
 });
-S.onAccountMerge(({ from } = {}) => { if (from) { q.run('DELETE FROM homeroom_look WHERE user_id=?', from); q.run('DELETE FROM homeroom_seen WHERE user_id=?', from); } });
+S.onAccountMerge(async ({ from } = {}) => { if (from) { await qa.run('DELETE FROM homeroom_look WHERE user_id=?', from); await qa.run('DELETE FROM homeroom_seen WHERE user_id=?', from); } });

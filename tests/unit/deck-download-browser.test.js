@@ -39,14 +39,14 @@ function png(w, h) {
 test('a teacher downloads a course step as a PowerPoint file made in the browser, in their brand', async t => {
   if (!pw) return t.skip('needs Playwright');
   let browser; try { browser = await launch(); } catch { return t.skip('no Chromium'); }
-  const boss = auth.createUser({ username: 'DeckBoss', password: 'a-long-password-1', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Deck School' }).school;
-  const teacher = auth.createUser({ username: 'DeckTeach', password: 'a-long-password-1', displayName: 'Ms Deck' });
-  S.addMember(boss, school.id, teacher.id, 'teacher');
+  const boss = await auth.createUser({ username: 'DeckBoss', password: 'a-long-password-1', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Deck School' })).school;
+  const teacher = await auth.createUser({ username: 'DeckTeach', password: 'a-long-password-1', displayName: 'Ms Deck' });
+  await S.addMember(boss, school.id, teacher.id, 'teacher');
   await B.saveOwnBrand(teacher, { preset: 'chalkboard', logoPng: `data:image/png;base64,${png(120, 60).toString('base64')}` });
   const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  let cookie = ''; auth.startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, teacher.id);
+  let cookie = ''; await auth.startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, teacher.id);
   const [name, value] = cookie.split('=');
   try {
     const ctx = await browser.newContext({ acceptDownloads: true });
@@ -63,7 +63,7 @@ test('a teacher downloads a course step as a PowerPoint file made in the browser
     if (process.env.DECK_OUT) fs.copyFileSync(file, process.env.DECK_OUT);   // DECK_OUT=<file.pptx> keeps it to look at
     const zip = await JSZip.loadAsync(fs.readFileSync(file));
     const slides = Object.keys(zip.files).filter(f => /^ppt\/slides\/slide\d+\.xml$/.test(f));
-    const deck = C.slidesFor(teacher, course, step);
+    const deck = await C.slidesFor(teacher, course, step);
     assert.equal(slides.length, deck.length + 1, 'a title slide, then one per deck slide');
     const media = Object.keys(zip.files).filter(f => /^ppt\/media\/./.test(f));
     assert.ok(media.length >= 2 && media.every(f => /\.png$/.test(f)), `the pictures, as PNG only: ${media.join(', ')}`);

@@ -15,7 +15,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -31,11 +31,11 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 let chromium = null; try { ({ chromium } = await import('playwright-core')); } catch { /* not installed */ }
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 
-const boss = createUser({ username: 'NoPicsBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'No Pictures School' }).school;
-const tia = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Books', role: 'teacher' }).user.id);
-S.createClass(boss, oak.id, { name: '2N', grade: '2', teacherId: tia.id });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'NoPicsBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'No Pictures School' })).school;
+const tia = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Books', role: 'teacher' })).user.id);
+await S.createClass(boss, oak.id, { name: '2N', grade: '2', teacherId: tia.id });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -47,7 +47,7 @@ test.before(async () => {
   if (!skip) browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
 });
 test.after(async () => { SB.hooks.create = null; SB.hooks.screenImage = null; D.hooks.screenImage = null; SB.hooks.classify = null; G.hooks.generate = null; if (browser) await browser.close(); server.closeAllConnections(); server.close(); });
-test.beforeEach(() => { RL._reset(); q.run('DELETE FROM made_book_ai_days'); });
+test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); });
 
 // ---------------------------------------------------------------- SB-2: what the writer is told, and what it keeps
 const SETUP = { source: 'ai', kind: 'linear', grade: '2', length: 'short', level: 'growing', about: 'Two ducks look for their pond.' };
@@ -69,15 +69,15 @@ test('SB-2: a "No pictures" book: the writer hears nothing of pictures or art, k
   SB.hooks.create = async params => { calls.push(params); return answer({ reply: ART_REPLY, book: DUCKS }); };
   try {
     const id = (await SB.createBook(tia, { ...SETUP, pictures: 'none' })).id;
-    const row = () => q.get('SELECT * FROM made_books WHERE id=?', id);
-    const r = await SB.writeBook(tia, row(), { text: '' });
+    const row = async () => await qa.get('SELECT * FROM made_books WHERE id=?', id);
+    const r = await SB.writeBook(tia, await row(), { text: '' });
     assert.equal(r.reply, 'Here is your book about two ducks. Ask me for any changes!');
     assert.ok(r.book.pages.every(p => !p.pic && !p.upload), 'no picture on any page');
     assert.ok(r.book.cast.every(c => !c.art), 'no art for anyone');
     assert.doesNotMatch(calls[0].system, /CHARACTERS:|WORLDS|goldfish|picture books/);
     // a change: the book is sent without pictures or art
-    SB.applyBook(tia, id, SB.bookOf(row()), r.book, {});
-    const r2 = await SB.writeBook(tia, row(), { text: 'Make Dash a little braver.' });
+    await SB.applyBook(tia, id, SB.bookOf(await row()), r.book, {});
+    const r2 = await SB.writeBook(tia, await row(), { text: 'Make Dash a little braver.' });
     assert.ok(r2.book);
     const sent = calls.at(-1).messages[0].content;
     assert.doesNotMatch(sent, /"art"|"pic"|"alt"|ownPicture/, 'the book as the writer sees it has no pictures or art');
@@ -98,7 +98,7 @@ test('SB-2: a pictured book drawn from the art packs says a stand-in plainly', (
 const PNG = paint('Mood: bright pond', { w: 320, h: 240 });
 async function open(viewport, { lang = 'en', theme = 'light' } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: theme, ...(viewport.width < 600 ? { isMobile: true, hasTouch: true } : {}) });
-  const [name, value] = cookieOf(tia.id).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: theme, url: BASE }]);
+  const [name, value] = (await cookieOf(tia.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'theme', value: theme, url: BASE }]);
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/library/make?lang=${lang}`);

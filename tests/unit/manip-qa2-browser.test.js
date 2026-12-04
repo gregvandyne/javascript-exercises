@@ -24,15 +24,17 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'Qa2Boss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const oak = S.createSchool(boss, { name: 'QA2 Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-function room(name, tool = 'rekenreks') {
-  const c = S.createClass(boss, oak.id, { name }).class;
-  const kids = ['Zara', 'Leo'].map(k => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `${k} ${name}` }).user.id); S.addToClass(boss, c.id, u.id); return u; });
-  const s = M.createSession(boss, { classId: c.id, tool, title: `${name} room` }).session;
-  for (const k of kids) assert.ok(M.join(k, { code: s.code }).ok);
+const boss = await createUser({ username: 'Qa2Boss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const oak = (await S.createSchool(boss, { name: 'QA2 Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+async function room(name, tool = 'rekenreks') {
+  const c = (await S.createClass(boss, oak.id, { name })).class;
+  const kids = await Promise.all(
+    ['Zara', 'Leo'].map(async k => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `${k} ${name}` })).user.id); await S.addToClass(boss, c.id, u.id); return u; })
+  );
+  const s = (await M.createSession(boss, { classId: c.id, tool, title: `${name} room` })).session;
+  for (const k of kids) assert.ok((await M.join(k, { code: s.code })).ok);
   return { c, s, kids };
 }
 
@@ -68,7 +70,7 @@ const LAPTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
 async function open(who, path, opts = LAPTOP) {
   const ctx = await browser.newContext(opts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   page.on('dialog', d => { errors.push(`browser dialog: ${d.type()}`); d.dismiss(); });
   if (path) await page.goto(`${BASE}${path}`);
@@ -87,7 +89,7 @@ const hit = (a, b) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && 
 
 test('N1: in Homeroom\'s player an ended room offers no Reopen, and End says the tool comes off every desk; on its own page Reopen stays', async t => {
   if (skip) return t.skip(skip);
-  const { s } = room('N1');
+  const { s } = await room('N1');
   const P = await inPlayer(boss, `#live/${s.id}`, LAPTOP, 205);
   await P.f.locator('.rm-area[data-key="t"]').waitFor(); await P.page.waitForTimeout(400);
   await menu(P.f); await P.f.locator('.rm-menu [data-rtool="end"]').click();
@@ -98,14 +100,14 @@ test('N1: in Homeroom\'s player an ended room offers no Reopen, and End says the
   assert.doesNotMatch(text, /reopen/i, text);
   await P.f.locator('dialog.ob-dialog [data-ob="ok"]').click();
   await P.f.locator('.rm-bar .mp-tag.bad').waitFor();
-  assert.equal(M.getSession(s.id).status, 'ended');
+  assert.equal((await M.getSession(s.id)).status, 'ended');
   await menu(P.f);
   await shot(P.page, 'n1-ended-menu-inhr');
   assert.equal(await P.f.locator('[data-rtool="reopen"]').count(), 0, 'no Reopen inside Homeroom');
   assert.deepEqual(P.errors, []);
   await P.ctx.close();
   // The Manipulatives page on its own: the old words and Reopen.
-  const { s: s2 } = room('N1b');
+  const { s: s2 } = await room('N1b');
   const { ctx, page, errors } = await open(boss, `/manipulatives#live/${s2.id}`);
   await page.waitForSelector('.rm-area[data-key="t"]');
   await menu(page); await page.click('.rm-menu [data-rtool="end"]');
@@ -121,9 +123,9 @@ test('N1: in Homeroom\'s player an ended room offers no Reopen, and End says the
 
 test('N5: a student checks one box: "Not right yet. Try again." then "Right!"', async t => {
   if (skip) return t.skip(skip);
-  const { s, kids } = room('N5');
-  assert.ok(M.saveArea(boss, s.id, 't', { v: 2, checks: true, objects: [{ id: 'a1', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '13', size: 'S' } }] }).ok);
-  assert.ok(M.push(boss, s.id, null, { own: true }).ok);
+  const { s, kids } = await room('N5');
+  assert.ok((await M.saveArea(boss, s.id, 't', { v: 2, checks: true, objects: [{ id: 'a1', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '13', size: 'S' } }] })).ok);
+  assert.ok((await M.push(boss, s.id, null, { own: true })).ok);
   const { ctx, page, errors } = await open(kids[0], `/manipulatives#live/${s.id}`);
   await page.waitForSelector('[data-rtool="loadpush"]'); await page.click('[data-rtool="loadpush"]');
   await page.waitForSelector('.rm-area.mine .mp-answer');
@@ -208,7 +210,7 @@ test('N6: new pieces never land under the zoom pill on a phone (practice in Home
 
 test('N6: in the room, a new piece never lands under the zoom pill', async t => {
   if (skip) return t.skip(skip);
-  const { s } = room('N6', 'two-color-counters');
+  const { s } = await room('N6', 'two-color-counters');
   const { ctx, page, errors } = await open(boss, `/manipulatives#live/${s.id}`, { viewport: { width: 1024, height: 700 }, deviceScaleFactor: 1 });
   await page.waitForSelector('.rm-area[data-key="t"]'); await page.waitForTimeout(500);
   // Pan (the wheel) so the teacher's area starts just under the pill: its top left corner behind Fit.

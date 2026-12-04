@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reset, call, publish, official, teacher, kid, mia, mum, boss, auth, config, games, q } from './_live.js';
+import { reset, call, publish, official, teacher, kid, mia, mum, boss, auth, config, games, q, qa } from './_live.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const LOCAL = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell', '/opt/pw-browsers/chromium'];
@@ -23,10 +23,12 @@ const G = await import('../../server/services/game-sets.js');
 
 const html = slug => fs.readFileSync(path.join(ROOT, `seed-games/${slug}.html`), 'utf8');
 const SLUGS = ['crossword', 'word-hunt', 'atlas-quest'];
-const GAME = Object.fromEntries(SLUGS.map(s => [s, publish(official, html(s), { source: 'seed', slug: s, title: s })]));
-const MH = publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
-const guest = auth.createGuest();
-const fresh = u => (u ? auth.getUser(u.id) : null);
+const GAME = Object.fromEntries(await Promise.all(
+  SLUGS.map(async s => [s, await publish(official, html(s), { source: 'seed', slug: s, title: s })])
+));
+const MH = await publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
+const guest = await auth.createGuest();
+const fresh = async u => (u ? await auth.getUser(u.id) : null);
 
 /** The frame document a viewer gets for a game page (with its query), and its init. */
 async function frameFor(slug, u, query = '') {
@@ -44,7 +46,7 @@ test('the frame: make (BRB.canMake) for grown-ups who may host, AI on or off; ne
   reset();
   for (const key of ['', 'test-key']) await withKey(key, async () => {
     for (const slug of SLUGS) for (const [who, u, yes] of WHO) {
-      const { init } = await frameFor(slug, fresh(u));
+      const { init } = await frameFor(slug, await fresh(u));
       assert.equal(init.make, yes ? true : undefined, `${slug} ${who} (AI ${key ? 'on' : 'off'})`);
       // Saving a set follows it in these games (a family grown-up was already kept from sets by the fence).
       if (!yes || who === 'family grown-up') assert.equal(init.setSave, false, `${slug} ${who}: no set saving`);
@@ -52,9 +54,9 @@ test('the frame: make (BRB.canMake) for grown-ups who may host, AI on or off; ne
     }
   });
   // Only these three games: another set game has no make, and a child's set rights there are as they were.
-  const mh = (await frameFor('mistake-hunt', fresh(kid))).init;
+  const mh = (await frameFor('mistake-hunt', await fresh(kid))).init;
   assert.equal(mh.make, undefined); assert.equal(mh.setSave, undefined);
-  assert.equal((await frameFor('mistake-hunt', fresh(teacher))).init.make, undefined);
+  assert.equal((await frameFor('mistake-hunt', await fresh(teacher))).init.make, undefined);
   // A preview (owner/admin only) gets none, as with clues and My worksheets.
   for (const slug of SLUGS) {
     const g = GAME[slug];
@@ -66,12 +68,12 @@ test('the frame: make (BRB.canMake) for grown-ups who may host, AI on or off; ne
 
 // Flashcards is the one "Make your own" game open to students and children too (docs/decisions.md "Flashcards: students
 // make sets"): Make for them, their own sets only (makePrivate), never AI or pictures; never a guest or signed out.
-const FLASH = publish(official, html('flashcards'), { source: 'seed', slug: 'flashcards', title: 'Flashcards' });
+const FLASH = await publish(official, html('flashcards'), { source: 'seed', slug: 'flashcards', title: 'Flashcards' });
 test('Flashcards: Make for grown-ups who may host, and for a student and a child (their own sets, no AI); never a guest or signed out', async () => {
   reset();
   for (const key of ['', 'test-key']) await withKey(key, async () => {
     for (const [who, u, grown] of WHO) {
-      const { init } = await frameFor('flashcards', fresh(u));
+      const { init } = await frameFor('flashcards', await fresh(u));
       const kidLike = who === 'student' || who === 'child';
       assert.equal(init.make, grown || kidLike ? true : undefined, `${who} make (AI ${key ? 'on' : 'off'})`);
       assert.equal(init.makePrivate, kidLike ? true : undefined, `${who} makePrivate`);
@@ -100,7 +102,7 @@ const ITEMS = {
   'atlas-quest': [{ t: 'Western Europe', r: 'eu', q: [['map', 'FR'], ['cap', 'DE'], ['flag', 'IT']], a: [], h: true }],
 };
 test('the server: a student, a child, a guest and a family grown-up may not save a set or read a document in these games; a teacher may', async () => withKey('test-key', async () => {
-  reset(); q.run('DELETE FROM game_sets');
+  reset(); await qa.run('DELETE FROM game_sets');
   for (const slug of SLUGS) {
     const g = GAME[slug], base = `/api/games/${g.id}/sets`;
     assert.ok(G.SET_GAMES.get(slug)(ITEMS[slug]), `${slug}: the items are good`);
@@ -172,8 +174,8 @@ for (const slug of SLUGS) {
   test(`${slug} in the game: a teacher gets Make and their drafts; a student and a child get neither, their old drafts kept`, { skip, timeout: 240_000 }, async () => {
     const cfg = GAMES[slug], g = GAME[slug];
     for (const [who, u, yes] of [['teacher', teacher, true], ['family grown-up', mum, true], ['student', mia, false], ['child', kid, false]]) {
-      games.putSave(g.id, u.id, { [cfg.key]: JSON.stringify(cfg.save) });
-      const { doc, init } = await frameFor(slug, fresh(u));
+      await games.putSave(g.id, u.id, { [cfg.key]: JSON.stringify(cfg.save) });
+      const { doc, init } = await frameFor(slug, await fresh(u));
       assert.equal(init.make, yes ? true : undefined, `${slug} ${who}`);
       const o = await open(doc);
       try {
@@ -213,13 +215,13 @@ for (const slug of SLUGS) {
         assert.deepEqual(o.errors, [], `${slug} ${who}: no page errors`);
       } finally { await o.ctx.close(); }
       // The draft is left alone in the save.
-      assert.deepEqual(JSON.parse(games.getSave(g.id, u.id)[cfg.key]).mine.map(m => m.id), cfg.save.mine.map(m => m.id), `${slug} ${who}: the draft is kept`);
+      assert.deepEqual(JSON.parse((await games.getSave(g.id, u.id))[cfg.key]).mine.map(m => m.id), cfg.save.mine.map(m => m.id), `${slug} ${who}: the draft is kept`);
     }
   });
 }
 
 test('Atlas Quest\'s blank map on a phone (390 px): the zoomed map\'s numbers read at 11 px or more; Show answers lists the names', { skip, timeout: 240_000 }, async () => {
-  const { doc, init } = await frameFor('atlas-quest', fresh(mum));
+  const { doc, init } = await frameFor('atlas-quest', await fresh(mum));
   assert.equal(init.make, true);
   const o = await open(doc, { width: 390, height: 844 });
   try {
@@ -250,7 +252,7 @@ test('Atlas Quest\'s blank map on a phone (390 px): the zoomed map\'s numbers re
       assert.ok(m.lead >= 1, `${reg}: leaders ${m.lead} px`); assert.ok(m.sx <= m.w, `${reg}: no sideways scroll on the page`);
       const before = await o.frame.evaluate(() => document.querySelector('#aq-zoom svg').getBoundingClientRect().width);
       await o.frame.click('#aq-zoom-in');
-      assert.ok(await o.frame.evaluate(() => document.querySelector('#aq-zoom svg').getBoundingClientRect().width) > before * 1.3, `${reg}: + zooms in`);
+      assert.ok((await o.frame.evaluate(() => document.querySelector('#aq-zoom svg').getBoundingClientRect().width)) > before * 1.3, `${reg}: + zooms in`);
       await o.frame.press('#aq-zoom', 'Escape');
       assert.equal(await o.frame.evaluate(() => !!document.getElementById('aq-zoom')), false, `${reg}: Escape closes it`);
       assert.equal(await o.frame.evaluate(() => document.activeElement.id), 'aq-bl-zoom', `${reg}: focus back on the button`);
@@ -264,8 +266,8 @@ test('Atlas Quest\'s blank map on a phone (390 px): the zoomed map\'s numbers re
 
 test('Atlas Quest\'s quiz maker is five steps (375 px): Next says why it waits, Skip, Back, a lesson lands on Check, a draft opens on Check', { skip, timeout: 240_000 }, async () => withKey('test-key', async () => {
   const g = GAME['atlas-quest'];
-  games.putSave(g.id, teacher.id, { 'atlas-quest-v1': JSON.stringify(GAMES['atlas-quest'].save) });
-  const { doc, init } = await frameFor('atlas-quest', fresh(teacher));
+  await games.putSave(g.id, teacher.id, { 'atlas-quest-v1': JSON.stringify(GAMES['atlas-quest'].save) });
+  const { doc, init } = await frameFor('atlas-quest', await fresh(teacher));
   assert.equal(init.clues, true, 'the lesson upload is on (AI on)');
   const o = await open(doc, { width: 375, height: 812 });
   const f = o.frame, step = () => f.evaluate(() => window.__brbTest.stepNow());
@@ -326,12 +328,12 @@ test('Atlas Quest\'s quiz maker is five steps (375 px): Next says why it waits, 
 }));
 
 test('a student with a class code or a link still plays the teacher\'s crossword and word hunt', { skip, timeout: 240_000 }, async () => {
-  q.run('DELETE FROM game_sets');
+  await qa.run('DELETE FROM game_sets');
   for (const slug of ['crossword', 'word-hunt']) {
     const g = GAME[slug];
     const r = await call(`/api/games/${g.id}/sets`, { method: 'POST', body: { items: ITEMS[slug] }, user: teacher });
     assert.equal(r.status, 200, r.text);
-    const { doc, init } = await frameFor(slug, fresh(mia), `?chapter=${r.json.id}`);
+    const { doc, init } = await frameFor(slug, await fresh(mia), `?chapter=${r.json.id}`);
     assert.equal(init.make, undefined); assert.equal(init.set.id, r.json.id);
     const o = await open(doc);
     try {

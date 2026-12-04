@@ -231,7 +231,7 @@ test('"Select all" per section: picks what can be picked, reads "Clear all" when
   assert.equal(await page.evaluate(() => document.activeElement.dataset.all), 'chars:farm', 'focus stays on the button');
   assert.equal(await page.locator('.su-group[data-group="farm"] .su-pick[aria-pressed="true"] .su-desc', { hasText: 'You play as this one' }).count(), 1);
   await all('chars:dinosaurs').click(); await all('chars:heroes').click(); await settle();
-  assert.equal(await picked('dinosaurs'), 5); assert.ok(await picked('heroes') >= 9);
+  assert.equal(await picked('dinosaurs'), 5); assert.ok((await picked('heroes')) >= 9);
   await page.keyboard.press('Space');   // nothing: focus is on the heroes button, pressed -> clears heroes only
   await settle(); assert.equal(await picked('heroes'), 0); assert.equal(await picked('farm'), farm); assert.equal(await picked('dinosaurs'), 5); assert.equal(await live(), 'Cleared');
   // one card un-picked by hand: the button offers "Select all" again
@@ -314,10 +314,10 @@ test('keyboard only: through the steps to the plan; the plan marks custom rows; 
   await Promise.all([page.waitForURL(/\/studio\/[\w-]+$/), page.click('#su-open')]);
   const id = page.url().split('/').pop();
   await runner.idle(id);
-  const chat = loadChat(id).messages, first = chat[0];
+  const chat = (await loadChat(id)).messages, first = chat[0];
   assert.deepEqual(first.plan, { v: 1, type: { from: 'custom', text: 'a maze' }, look: '3d', world: { from: 'pack', id: 'castle-quest' }, characters: [{ from: 'pack', id: 'mage' }], learn: [], notes: 'add a secret door', play: 'solo' });
   assert.equal(first.uploads.length, 1); assert.equal(first.uploads[0].name, 'words.txt');
-  const k = kit2.kit2Of(games.getVersion(games.getGame(id).current_version_id).html);
+  const k = kit2.kit2Of((await games.getVersion((await games.getGame(id)).current_version_id)).html);
   assert.equal(`${k.world} ${k.hero}`, 'castle-quest mage');
   await page.waitForFunction(() => /Here is my activity plan/.test(document.querySelector('#st-log').textContent));
   await ctx.close();
@@ -327,12 +327,12 @@ test('"I’ll just describe it" and "Skip to the Builder" go straight to an empt
   const { ctx, page } = await open(390);
   await Promise.all([page.waitForURL(/\/studio\/[\w-]+$/), page.click('#su-direct')]);
   const id = page.url().split('/').pop();
-  assert.deepEqual(loadChat(id).messages, []); assert.equal(games.getGame(id).current_version_id, null);
+  assert.deepEqual((await loadChat(id)).messages, []); assert.equal((await games.getGame(id)).current_version_id, null);
   assert.equal(await page.inputValue('#st-input'), '');
   await page.goto(`${BASE}/build`); await Promise.all([page.waitForURL(/\/build\/new$/), page.click('#newgame')]);
   await page.click('#su-guide'); await page.click('.su-pick[data-step="type"][data-id="quiz"]'); await next(page);
   await Promise.all([page.waitForURL(/\/studio\/[\w-]+$/), page.click('#su-skipall')]);
-  assert.deepEqual(loadChat(page.url().split('/').pop()).messages, [], 'skipping sends nothing');
+  assert.deepEqual((await loadChat(page.url().split('/').pop())).messages, [], 'skipping sends nothing');
   // reduced motion is honoured by the site's own rule, and the page has no animation of its own
   assert.ok(!/animation|transition/.test(fs.readFileSync(new URL('../../public/css/build-setup.css', import.meta.url), 'utf8')));
   await ctx.close();
@@ -360,13 +360,13 @@ test('iPhone, 2D, "Select all" on Sea: the game draws the dolphin and the other 
   const id = page.url().split('/').pop();
   await runner.idle(id);
   assert.equal(sent.length, 1); assert.equal(sent[0].plan.look, '2d'); assert.deepEqual(sent[0].plan.characters.map(c => c.id), SEA, 'the plan with every animal reaches the chat');
-  const html = games.getVersion(games.getGame(id).current_version_id).html;
+  const html = (await games.getVersion((await games.getGame(id)).current_version_id)).html;
   assert.ok(html.includes("\n  hero2d: 'dolphin',\n") && html.includes(`\n  friends2d: [${SEA.slice(1).map(x => `'${x}'`).join(', ')}],\n`));
   assert.ok(html.includes('/vendor/art2d/animals/1.1.0/pack.js') && html.includes('/vendor/art2d/oomba2d/1.1.0/oomba2d.js'));
   // the game itself, at phone size
   await page.reload(); await page.waitForSelector('#st-frame[src*="/frame/"]');
   const game = await ctx.newPage(); const errors = []; game.on('pageerror', e => errors.push(String(e)));
-  await game.goto(BASE + await page.getAttribute('#st-frame', 'src'));
+  await game.goto(BASE + (await page.getAttribute('#st-frame', 'src')));
   await game.waitForFunction(() => window.Oomba2D && document.querySelector('canvas.a2d-portrait'), null, { timeout: 60_000 });
   assert.equal(await game.evaluate(() => document.querySelectorAll('.ok-title-hero canvas.ok-portrait').length), 0, 'the title shows the dolphin sprite, not the kit\'s hero');
   await game.waitForFunction(() => { const X = window.__brbTest; if (!X || !X.state) return false; const s = X.state().scene; if (s !== 'play' && X.start) X.start(); return s === 'play'; }, null, { timeout: 60_000, polling: 400 });
@@ -380,18 +380,18 @@ test('iPhone, 2D, "Select all" on Sea: the game draws the dolphin and the other 
 // ---------------------------------------------------------------- after #431: even cards, no chips, help, your lesson
 const S = await import('../../server/services/schools.js');
 const auth = await import('../../server/auth.js');
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { canvasTag } = await import('../../server/services/canvaskit.js');
 const { makePdf } = await import('./_crossword-files.js');
 let school = null;
 /** A teacher of a grade 4 class with two students, on /build/new from that class, at this width. */
 async function openTeacher(width, height = 844) {
   const { ctx, page } = await open(width, height);
-  const u = auth.getUserByName(`Layout${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[n - 1]}`);
-  if (!school) school = S.createSchool(u, { name: 'Layout School' }).school;
-  q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now());
-  const c = S.createClass(u, school.id, { name: '4B', grade: '4', teacherId: u.id }).class;
-  const a = S.createSchoolAccount(u, school.id, { rosterName: 'Ana Lee' }); S.addToClass(u, c.id, a.user.id);
+  const u = await auth.getUserByName(`Layout${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[n - 1]}`);
+  if (!school) school = (await S.createSchool(u, { name: 'Layout School' })).school;
+  await qa.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now());
+  const c = (await S.createClass(u, school.id, { name: '4B', grade: '4', teacherId: u.id })).class;
+  const a = await S.createSchoolAccount(u, school.id, { rosterName: 'Ana Lee' }); await S.addToClass(u, c.id, a.user.id);
   await page.goto(`${BASE}/build/new?for=class&class=${c.id}`);
   return { ctx, page };
 }
@@ -489,7 +489,7 @@ test('390 wide: "Your lesson" (a PDF read, Remove, a wrong file said), help as c
   assert.equal(await page.getAttribute('#su-told-in', 'maxlength'), '2000', 'a chat message\'s limit');
   await Promise.all([page.waitForURL(/\/studio\/[\w-]+$/), page.click('#su-open')]);
   const id = page.url().split('/').pop(); await runner.idle(id);
-  const first = loadChat(id).messages[0];
+  const first = (await loadChat(id)).messages[0];
   assert.equal(first.text, mine, 'the edited message is the first message');
   assert.deepEqual(first.plan.help, ['watch', 'count']); assert.deepEqual(first.plan.purpose, ['screen', 'worksheet', 'generator']); assert.equal(first.plan.played, 'both'); assert.equal(first.plan.lesson.mistakes, 'adding the denominators');
   assert.doesNotMatch(JSON.stringify(first.plan), /Ana/);

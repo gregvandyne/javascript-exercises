@@ -23,7 +23,7 @@ export const router = Router();
 const limit = rateLimit('brand', 30, 60e3);
 
 /** A teacher (school staff) or the platform admin: who downloads decks and sets a brand. */
-const teacher = u => !!u && !u.is_guest && isStaff(u);
+const teacher = async u => !!u && !u.is_guest && (await isStaff(u));
 function fail(req, res, e) {
   if (!(e instanceof B.BrandError)) throw e;
   res.status(e.status).json({ error: req.t(`brands.errors.${e.code}`) });
@@ -51,12 +51,12 @@ export function pictureOf(s, theme) {
 }
 router.get('/api/courses/:slug/:step/deck', requireUser, rateLimit('deck', 30, 60e3), async (req, res) => {
   const u = req.user;
-  if (!teacher(u)) return res.status(403).json({ error: req.t('errors.api.notFound') });
+  if (!(await teacher(u))) return res.status(403).json({ error: req.t('errors.api.notFound') });
   const c = C.getCourse(req.params.slug);
   const step = c && C.STEP_KEY.test(req.params.step) ? C.stepFor(u, c, req.params.step) : null;
   if (!step) return res.status(404).json({ error: req.t('errors.api.notFound') });
   const { theme, source } = await B.themeForUser(u, { classId: typeof req.query.class === 'string' ? req.query.class : null });
-  const slides = C.slidesFor(u, c, step);
+  const slides = await C.slidesFor(u, c, step);
   res.set('Cache-Control', 'private, no-store');
   res.json({
     file: `${String(step.title || 'Slides').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'Slides'}.pptx`,
@@ -70,16 +70,16 @@ router.get('/api/courses/:slug/:step/deck', requireUser, rateLimit('deck', 30, 6
 
 // ------------------------------------------------------------------------------------------------- a teacher's brand
 router.post('/api/me/brand', requireUser, limit, async (req, res) => {
-  if (!teacher(req.user)) return res.status(403).json({ error: req.t('errors.api.notFound') });
+  if (!(await teacher(req.user))) return res.status(403).json({ error: req.t('errors.api.notFound') });
   try { await B.saveOwnBrand(req.user, formBrand(req.body || {})); res.json({ ok: true }); } catch (e) { fail(req, res, e); }
 });
 router.post('/api/me/brand/use-school', requireUser, limit, async (req, res) => {
-  if (!teacher(req.user)) return res.status(403).json({ error: req.t('errors.api.notFound') });
+  if (!(await teacher(req.user))) return res.status(403).json({ error: req.t('errors.api.notFound') });
   await B.clearOwnBrand(req.user);
   res.json({ ok: true });
 });
 router.post('/api/me/brand/from-school', requireUser, limit, async (req, res) => {
-  if (!teacher(req.user)) return res.status(403).json({ error: req.t('errors.api.notFound') });
+  if (!(await teacher(req.user))) return res.status(403).json({ error: req.t('errors.api.notFound') });
   try {
     const b = await B.copySchoolBrand(req.user);
     if (!b) return res.status(409).json({ error: req.t('brands.errors.noSchoolBrand') });
@@ -97,18 +97,18 @@ router.post('/api/schools/:id/brand/remove', requireUser, limit, async (req, res
 
 // ------------------------------------------------------------------------------------------------- logos
 /** May this person see the logo in this folder? A teacher's: theirs alone. A school's: its staff. The platform admin. */
-function maySeeLogo(u, folder) {
+async function maySeeLogo(u, folder) {
   if (!u || u.is_guest) return false;
   if (isPlatformAdmin(u)) return true;
   const [kind, id] = [folder[0], folder.slice(2)];
   if (kind === 'u') return u.id === id;
-  const s = getSchool(id), m = s && membership(s.id, u.id);
+  const s = await getSchool(id), m = s && (await membership(s.id, u.id));
   return !!m && m.role !== 'student';
 }
 router.get('/brands/:folder/:file', requireUser, async (req, res) => {
   const { folder, file } = req.params;
   const key = `brands/${folder}/${file}`;
-  if (!/^[us]-[A-Za-z0-9_-]{1,40}$/.test(folder) || !/^[A-Za-z0-9_-]{1,40}\.png$/.test(file) || !maySeeLogo(req.user, folder)) return res.status(404).end();
+  if (!/^[us]-[A-Za-z0-9_-]{1,40}$/.test(folder) || !/^[A-Za-z0-9_-]{1,40}\.png$/.test(file) || !(await maySeeLogo(req.user, folder))) return res.status(404).end();
   res.set('Cache-Control', 'private, max-age=3600');
   if (!(await blob.send(res.type('png'), key, { dotfiles: 'deny', cacheControl: false }))) res.status(404).end();
 });

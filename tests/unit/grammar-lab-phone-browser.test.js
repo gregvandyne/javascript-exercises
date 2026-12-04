@@ -22,7 +22,7 @@ for (const band of Object.keys(PLAN)) {
       const out = await phoneRun(env, band, size);
       assertClean(out, `${band} at ${size.width}`);
       for (const k of out.kinds) kinds.add(k);
-      assert.ok(H.GL.masteredSet(out.kid).has(PLAN[band].play[1]), 'the topic played is mastered');
+      assert.ok((await H.GL.masteredSet(out.kid)).has(PLAN[band].play[1]), 'the topic played is mastered');
     }
     assert.ok(kinds.size >= 3, `at least three question formats: ${[...kinds]}`);
   });

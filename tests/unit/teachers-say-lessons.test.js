@@ -8,7 +8,7 @@
 //     theirs);
 //   - a student's desk and their To do (the Class tab) say "activity", and a kid's /build builds activities;
 //   - the mechanism: teacherT, the browser strings, and every teacher variant has its key in every locale.
-import { reset, call, open, config, teacher, cls, mia, kid, mum, S, auth, q, games, official } from './_live.js';
+import { reset, call, open, config, teacher, cls, mia, kid, mum, S, auth, q, games, official, qa } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,17 +18,17 @@ const I = await import('../../server/i18n/index.js');
 const { flatten } = I;
 
 TOOLS.plansOn();
-TOOLS.givePlan(teacher.id);
-const tia = auth.getUser(teacher.id);
+await TOOLS.givePlan(teacher.id);
+const tia = await auth.getUser(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [tia.username.toLowerCase()] });
-const made = (title, slug) => {
-  const g = games.createGame(official.id, { title, icon: '🍕' });
-  const v = games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=1 WHERE id=?", v.id, slug, g.id);
+const made = async (title, slug) => {
+  const g = await games.createGame(official.id, { title, icon: '🍕' });
+  const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=1 WHERE id=?", v.id, slug, g.id);
   return games.getGame(g.id);
 };
-const pizza = made('Fraction Pizza', 'fraction-pizza-sl');
-assert.ok(HO.handOut(tia, S.getClass(cls.id), { gameId: pizza.id, to: { kind: 'all' } }).ok);
+const pizza = await made('Fraction Pizza', 'fraction-pizza-sl');
+assert.ok((await HO.handOut(tia, await S.getClass(cls.id), { gameId: pizza.id, to: { kind: 'all' } })).ok);
 
 // What a person reads: the page without scripts and styles, tags and the site's footer, plus aria-labels, titles,
 // placeholders and alt text.
@@ -79,7 +79,7 @@ test('a teacher\'s key pages say "activity", never "game" (and never "lesson" fo
   // projector: a join code, not a "lesson code")
   const live = await call('/live?in=hr', { user: tia });
   assert.match(visible(live.text), /Host a live activity/);
-  const s = open(tia, { mode: 'battle', audience: 'class', classId: cls.id, starter: 'bank:mixed:a8:5' });
+  const s = await open(tia, { mode: 'battle', audience: 'class', classId: cls.id, starter: 'bank:mixed:a8:5' });
   const host = await call(`/live/host/${s.id}`, { user: tia });
   assert.equal(host.status, 200);
   const h = visible(host.text);
@@ -109,7 +109,7 @@ test('a student\'s desk and To do, and a kid\'s /build, say "activity" (games we
   // a family grown-up and a teacher both read "Live activity" now (it was Live game and Live lesson)
   assert.equal(I.tEn('live.host.title'), 'Live activity');
   assert.equal(I.teacherT(I.tEn)('live.host.title'), 'Live activity');
-  assert.ok(!auth.getUser(mum.id).is_guest && !S.isSchoolStaff(auth.getUser(mum.id)), 'a grown-up is not school staff');
+  assert.ok(!(await auth.getUser(mum.id)).is_guest && !(await S.isSchoolStaff(await auth.getUser(mum.id))), 'a grown-up is not school staff');
 });
 
 test('the mechanism: teacherT picks <key>ForTeachers where there is one; browser strings follow; every variant has its key everywhere', () => {

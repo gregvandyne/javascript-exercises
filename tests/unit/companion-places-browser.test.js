@@ -14,7 +14,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.companionTools = false;   // Oomba's own makeBoard / makeWorksheet (COMPANION_TOOLS=0); the chat's draft flow: companion-tools tests
 config.liveClassroom = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -33,22 +33,22 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.COMPANION_SHOTS || '';
 
-const boss = createUser({ username: 'CplBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Places Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'CplBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Places Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 config.manipulativesUsers = [teacher.username.toLowerCase()];
-const cls = S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: teacher.id }).class;
-for (const n of ['Ada', 'Ben']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+const cls = (await S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: teacher.id })).class;
+for (const n of ['Ada', 'Ben']) { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 {
-  const g = games.createGame(official.id, { title: 'Would You Rather Live' });
-  const v = games.addVersion(g.id, fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
+  const g = await games.createGame(official.id, { title: 'Would You Rather Live' });
+  const v = await games.addVersion(g.id, fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
 }
-const own = games.createGame(teacher.id, { title: 'My Studio Game' });
-games.addVersion(own.id, '<!doctype html><title>x</title><p>hi</p>', { createdBy: teacher.id, safetyStatus: 'pass' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const own = await games.createGame(teacher.id, { title: 'My Studio Game' });
+await games.addVersion(own.id, '<!doctype html><title>x</title><p>hi</p>', { createdBy: teacher.id, safetyStatus: 'pass' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 let sid = '';
 
 let server, BASE;
@@ -57,15 +57,15 @@ test.before(async () => {
   try { browser = await launch(); } catch { skip = 'needs Chromium'; return; }
   server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
-  const r = LS.createSession(teacher, { mode: 'wyr', audience: 'class', classId: cls.id });
+  const r = await LS.createSession(teacher, { mode: 'wyr', audience: 'class', classId: cls.id });
   assert.ok(r.ok !== false, `live game: ${r.code}`);
   sid = r.session ? r.session.id : r.id || r.sid;
 });
-test.after(async () => { CO.hooks.create = null; for (const s of LS.openSessions()) LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
+test.after(async () => { CO.hooks.create = null; for (const s of LS.openSessions()) await LS.endSession(s.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
 async function pageFor(viewport, scheme = 'light') {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: scheme });
-  await ctx.addCookies([{ name: cookieOf(teacher.id).split('=')[0], value: cookieOf(teacher.id).split('=').slice(1).join('='), url: BASE }]);
+  await ctx.addCookies([{ name: (await cookieOf(teacher.id)).split('=')[0], value: (await cookieOf(teacher.id)).split('=').slice(1).join('='), url: BASE }]);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
@@ -134,7 +134,7 @@ test('"Assign it" sends with the Send button (never greyed out, no false warning
   t.after(() => { config.companionTools = toolsWas; });
   for (const [vp, tag] of [[{ width: 1366, height: 860 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
     for (const scheme of ['light', 'dark']) {
-      CO.reset(teacher);
+      await CO.reset(teacher);
       const { ctx, page, errors } = await pageFor(vp, scheme);
       await page.goto(`${BASE}/teach`);
       await page.click('#oc-bubble');
@@ -150,19 +150,19 @@ test('"Assign it" sends with the Send button (never greyed out, no false warning
         if (after) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'I made a base-ten blocks board showing 245.' }] };
         return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_board', name: 'makeBoard', input: { tool: 'base-ten-blocks', title: 'Showing 245', steps: ['Count the hundreds, tens and ones.'], items: [{ value: 245, box: 'none' }] } }] };
       };
-      const boards = () => q.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', teacher.id).n, had = boards();
+      const boards = async () => (await qa.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', teacher.id)).n, had = await boards();
       await page.fill('#oc-in', 'Set up a base-ten blocks board showing 245');
       await page.keyboard.press('Enter');
       // Chat audit 7b: nothing is made until the teacher taps Make it on the card.
       await page.waitForSelector('[data-act="makeDo"]', { timeout: 20000 });
       await shot(page, `make-board-ask-${tag}-${scheme}`);
-      assert.equal(boards(), had, 'no board before the tap');
+      assert.equal(await boards(), had, 'no board before the tap');
       await page.click('[data-act="makeDo"]');
       await page.waitForSelector('[data-oc-made]', { timeout: 20000 });
       await shot(page, `made-board-card-${tag}-${scheme}`);
       const href = await page.$eval('[data-oc-made]', a => a.getAttribute('href'));
       const id = href.split('/').pop();
-      assert.ok(M.ownBoard(teacher, id), 'the board is saved');
+      assert.ok(await M.ownBoard(teacher, id), 'the board is saved');
       assert.equal(href, `/manipulatives#board/${id}`);
       if (tag === 'desktop' && scheme === 'light') {
         await page.click('[data-oc-made]');
@@ -184,7 +184,7 @@ test('a plotting worksheet: the limit asked first on a card, then the worksheet 
   const F = await import('../../server/services/figures.js');
   for (const [vp, tag] of [[{ width: 1366, height: 860 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
     for (const scheme of ['light', 'dark']) {
-      CO.reset(teacher);
+      await CO.reset(teacher);
       const plot = at => ({ plot: { from: 0, to: 10, step: 1, at, label: 'P' }, question: `Plot point P at ${at} on the number line.` });
       CO.hooks.create = async p => {
         const last = p.messages.at(-1), after = Array.isArray(last.content) && last.content.some(c => c.type === 'tool_result');
@@ -204,7 +204,7 @@ test('a plotting worksheet: the limit asked first on a card, then the worksheet 
       await shot(page, `plot-made-${tag}-${scheme}`);
       const href = await page.$eval('[data-oc-made]', a => a.getAttribute('href'));
       const id = href.split('/').pop();
-      assert.equal(F.itemsOf(id).length, 5);
+      assert.equal((await F.itemsOf(id)).length, 5);
       if (tag === 'desktop' && scheme === 'light') {
         await page.click('[data-oc-made]');
         await page.waitForURL(u => u.pathname === `/figures/worksheets/${id}`);

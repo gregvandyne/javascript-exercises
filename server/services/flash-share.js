@@ -14,11 +14,13 @@
 //   - every read checks the membership again (a student who left, an archived class: nothing); rows also go when the
 //     student leaves the class (onClassLeave), the class is deleted, the set is deleted or the account goes
 //     (game-sets.js remove and forgetUser). Nothing here goes to any AI.
-import { q, now, audit } from '../db.js';
+import { now, audit, qa } from '../db.js';
 import { getUser } from '../auth.js';
 import * as S from './schools.js';
 import { isAide } from './homeroom-aides.js';
 import { get as getSet, cleanFlashItems, FLASH_IMG } from './game-sets.js';
+
+import { filterAsync } from '../db/each.js';
 
 const ok = (x = {}) => ({ ok: true, ...x });
 const fail = code => ({ ok: false, code });
@@ -27,28 +29,28 @@ export const LIST_MAX = 200;
 const LINK = /\b(?:https?:\/\/|www\.)\S|\b[a-z0-9-]+\.(?:com|org|net|io|ly|gg|co|me|app|xyz)\b/i;
 
 /** Is this person an active student of this class (the class and the school live, still in the school)? */
-export function studentOf(c, userId) {
+export async function studentOf(c, userId) {
   if (!c || c.archived_at || !userId) return false;
-  const m = S.classMember(c.id, userId);
-  if (!m || m.role !== 'student' || !S.membership(c.school_id, userId)) return false;
-  const s = S.getSchool(c.school_id);
+  const m = await S.classMember(c.id, userId);
+  if (!m || m.role !== 'student' || !(await S.membership(c.school_id, userId))) return false;
+  const s = await S.getSchool(c.school_id);
   return !!s && !s.archived_at;
 }
 /** May this grown-up see the class's shared sets (its teachers, the school's admins, its aides)? */
-export const teacherOf = (u, c) => !!u && !!c && !c.archived_at && !u.is_guest && (S.canManageClass(u, c) || isAide(u, c));
+export const teacherOf = async (u, c) => !!u && !!c && !c.archived_at && !u.is_guest && ((await S.canManageClass(u, c)) || (await isAide(u, c)));
 /** May this grown-up hide a set from the class (its teachers and the school's admins; never an aide)? */
-export const canHide = (u, c) => !!u && !!c && !c.archived_at && !u.is_guest && S.canManageClass(u, c);
+export const canHide = async (u, c) => !!u && !!c && !c.archived_at && !u.is_guest && (await S.canManageClass(u, c));
 
 /** The classes a student may share with: [{ id, name }]. */
-export const shareClasses = u => (u && !u.is_guest && !u.banned ? S.classesOf(u.id, 'student').filter(c => studentOf(c, u.id)).map(c => ({ id: c.id, name: c.name })) : []);
+export const shareClasses = async u => (u && !u.is_guest && !u.banned ? (await filterAsync(await S.classesOf(u.id, 'student'), async c => await studentOf(c, u.id))).map(c => ({ id: c.id, name: c.name })) : []);
 /** The classes whose shared sets this grown-up sees in their list: the ones they teach and the ones they are an aide in. */
-export function teacherClasses(u) {
+export async function teacherClasses(u) {
   if (!u || u.is_guest || u.banned) return [];
   const out = new Map();
-  for (const c of S.classesOf(u.id, 'teacher')) if (teacherOf(u, c)) out.set(c.id, { id: c.id, name: c.name });
-  for (const r of q.all("SELECT c.id FROM homeroom_aides a JOIN classrooms c ON c.id=a.class_id WHERE a.user_id=? AND a.status='active' AND c.archived_at IS NULL", u.id)) {
-    const c = S.getClass(r.id);
-    if (c && !out.has(c.id) && teacherOf(u, c)) out.set(c.id, { id: c.id, name: c.name });
+  for (const c of await S.classesOf(u.id, 'teacher')) if (await teacherOf(u, c)) out.set(c.id, { id: c.id, name: c.name });
+  for (const r of await qa.all("SELECT c.id FROM homeroom_aides a JOIN classrooms c ON c.id=a.class_id WHERE a.user_id=? AND a.status='active' AND c.archived_at IS NULL", u.id)) {
+    const c = await S.getClass(r.id);
+    if (c && !out.has(c.id) && (await teacherOf(u, c))) out.set(c.id, { id: c.id, name: c.name });
   }
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -68,22 +70,22 @@ export function sharedItems(items) {
   return clean;
 }
 
-const nameFor = (c, userId) => {
-  const u = getUser(userId) || {};
-  const sm = S.membership(c.school_id, userId);
+const nameFor = async (c, userId) => {
+  const u = (await getUser(userId)) || {};
+  const sm = await S.membership(c.school_id, userId);
   return { roster: (sm && sm.roster_name) || u.display_name || u.username || '', display: u.display_name || u.username || '' };
 };
-const rowsOf = setId => q.all('SELECT * FROM flash_shares WHERE set_id=?', setId);
+const rowsOf = async setId => await qa.all('SELECT * FROM flash_shares WHERE set_id=?', setId);
 
 /** The share switch for one of the student's own sets: [{ id, name, on, hidden }] per class they may share with. */
-export function stateFor(u, setId) {
-  const rows = new Map(rowsOf(setId).filter(r => r.owner_id === u.id).map(r => [r.class_id, r]));
-  return shareClasses(u).map(c => { const r = rows.get(c.id); return { id: c.id, name: c.name, on: !!r && !r.hidden_at, hidden: !!(r && r.hidden_at) }; });
+export async function stateFor(u, setId) {
+  const rows = new Map((await rowsOf(setId)).filter(r => r.owner_id === u.id).map(r => [r.class_id, r]));
+  return (await shareClasses(u)).map(c => { const r = rows.get(c.id); return { id: c.id, name: c.name, on: !!r && !r.hidden_at, hidden: !!(r && r.hidden_at) }; });
 }
 /** Every one of the student's own sets that is shared or hidden somewhere: { setId: [{ id, on, hidden }] }. */
-export function mineFor(u, gameId) {
-  const live = new Set(shareClasses(u).map(c => c.id)), out = {};
-  for (const r of q.all('SELECT f.* FROM flash_shares f JOIN game_sets g ON g.id=f.set_id WHERE f.owner_id=? AND g.game_id=?', u.id, gameId)) {
+export async function mineFor(u, gameId) {
+  const live = new Set((await shareClasses(u)).map(c => c.id)), out = {};
+  for (const r of await qa.all('SELECT f.* FROM flash_shares f JOIN game_sets g ON g.id=f.set_id WHERE f.owner_id=? AND g.game_id=?', u.id, gameId)) {
     if (!live.has(r.class_id)) continue;
     (out[r.set_id] ||= []).push({ id: r.class_id, on: !r.hidden_at, hidden: !!r.hidden_at });
   }
@@ -93,26 +95,26 @@ export function mineFor(u, gameId) {
 /** Turn sharing on or off for one class. The set must be the student's own and the class one they are a student of.
  *  On: the cards are checked again (sharedItems). A set the teacher hid from that class stays hidden ('hidden').
  *  -> { ok, classes } | { ok: false, code: 'notFound'|'noClass'|'bad'|'hidden' } */
-export function setShare(u, gameId, setId, classId, on) {
-  const s = getSet(gameId, setId);
+export async function setShare(u, gameId, setId, classId, on) {
+  const s = await getSet(gameId, setId);
   if (!s || !u || s.ownerId !== u.id) return fail('notFound');
-  const c = S.getClass(String(classId || ''));
-  if (!c || !studentOf(c, u.id)) return fail('noClass');
-  const row = q.get('SELECT * FROM flash_shares WHERE set_id=? AND class_id=?', setId, c.id);
+  const c = await S.getClass(String(classId || ''));
+  if (!c || !(await studentOf(c, u.id))) return fail('noClass');
+  const row = await qa.get('SELECT * FROM flash_shares WHERE set_id=? AND class_id=?', setId, c.id);
   if (on) {
     if (row && row.hidden_at) return fail('hidden');
     if (!sharedItems(s.items)) return fail('bad');
-    if (!row) q.run('INSERT INTO flash_shares(set_id, class_id, owner_id, shared_at) VALUES (?,?,?,?)', setId, c.id, u.id, now());
-  } else if (row && !row.hidden_at) q.run('DELETE FROM flash_shares WHERE set_id=? AND class_id=?', setId, c.id);
-  audit(u.id, on ? 'flash.share' : 'flash.unshare', setId, { class: c.id });
-  return ok({ classes: stateFor(u, setId) });
+    if (!row) await qa.run('INSERT INTO flash_shares(set_id, class_id, owner_id, shared_at) VALUES (?,?,?,?)', setId, c.id, u.id, now());
+  } else if (row && !row.hidden_at) await qa.run('DELETE FROM flash_shares WHERE set_id=? AND class_id=?', setId, c.id);
+  await audit(u.id, on ? 'flash.share' : 'flash.unshare', setId, { class: c.id });
+  return ok({ classes: await stateFor(u, setId) });
 }
 
 /** A live share row: the set still there, its owner still a student of the class. */
-function liveRow(gameId, r) {
-  const c = S.getClass(r.class_id);
-  if (!c || !studentOf(c, r.owner_id)) return null;
-  const s = getSet(gameId, r.set_id);
+async function liveRow(gameId, r) {
+  const c = await S.getClass(r.class_id);
+  if (!c || !(await studentOf(c, r.owner_id))) return null;
+  const s = await getSet(gameId, r.set_id);
   if (!s || s.ownerId !== r.owner_id) return null;
   const items = sharedItems(s.items);
   return items ? { c, s, items } : null;
@@ -120,68 +122,70 @@ function liveRow(gameId, r) {
 const view = (x, r, by, extra = {}) => ({ id: x.s.id, title: x.items[0].t || x.s.title || '', n: x.items[0].c.length, items: x.items, by, classId: x.c.id, className: x.c.name, at: r.shared_at, ...extra });
 
 /** "Shared by my class": the sets classmates shared with the student's classes (not hidden, not their own). */
-export function listForStudent(u, gameId) {
-  const classes = shareClasses(u);
+export async function listForStudent(u, gameId) {
+  const classes = await shareClasses(u);
   if (!classes.length) return [];
-  const rows = q.all(`SELECT f.* FROM flash_shares f JOIN game_sets g ON g.id=f.set_id WHERE g.game_id=? AND f.hidden_at IS NULL AND f.owner_id!=?
+  const rows = await qa.all(`SELECT f.* FROM flash_shares f JOIN game_sets g ON g.id=f.set_id WHERE g.game_id=? AND f.hidden_at IS NULL AND f.owner_id!=?
     AND f.class_id IN (${classes.map(() => '?').join(',')}) ORDER BY f.shared_at DESC LIMIT ?`, gameId, u.id, ...classes.map(c => c.id), LIST_MAX);
   const seen = new Set(), out = [];
   for (const r of rows) {
     if (seen.has(r.set_id)) continue;
-    const x = liveRow(gameId, r); if (!x) continue;
-    seen.add(r.set_id); out.push(view(x, r, nameFor(x.c, r.owner_id).display));
+    const x = await liveRow(gameId, r); if (!x) continue;
+    seen.add(r.set_id); out.push(view(x, r, (await nameFor(x.c, r.owner_id)).display));
   }
   return out;
 }
 /** "Shared by students": every set shared with the classes this grown-up teaches or helps in, hidden ones marked. */
-export function listForTeacher(u, gameId) {
-  const classes = teacherClasses(u);
+export async function listForTeacher(u, gameId) {
+  const classes = await teacherClasses(u);
   if (!classes.length) return [];
-  const rows = q.all(`SELECT f.* FROM flash_shares f JOIN game_sets g ON g.id=f.set_id WHERE g.game_id=?
+  const rows = await qa.all(`SELECT f.* FROM flash_shares f JOIN game_sets g ON g.id=f.set_id WHERE g.game_id=?
     AND f.class_id IN (${classes.map(() => '?').join(',')}) ORDER BY f.shared_at DESC LIMIT ?`, gameId, ...classes.map(c => c.id), LIST_MAX);
   const out = [];
   for (const r of rows) {
-    const x = liveRow(gameId, r); if (!x) continue;
-    out.push(view(x, r, nameFor(x.c, r.owner_id).roster, { hidden: !!r.hidden_at, canHide: canHide(u, x.c) }));
+    const x = await liveRow(gameId, r); if (!x) continue;
+    out.push(view(x, r, (await nameFor(x.c, r.owner_id)).roster, { hidden: !!r.hidden_at, canHide: await canHide(u, x.c) }));
   }
   return out;
 }
 /** One student's sets shared with a class, for the student's page (its teachers): [{ id, title, n, hidden }]. */
-export function sharedByStudent(c, studentId, gameId) {
-  return q.all('SELECT f.* FROM flash_shares f JOIN game_sets g ON g.id=f.set_id WHERE g.game_id=? AND f.class_id=? AND f.owner_id=? ORDER BY f.shared_at DESC LIMIT ?', gameId, c.id, studentId, LIST_MAX)
-    .map(r => { const x = liveRow(gameId, r); return x ? { id: x.s.id, title: x.items[0].t || x.s.title || '', n: x.items[0].c.length, hidden: !!r.hidden_at } : null; }).filter(Boolean);
+export async function sharedByStudent(c, studentId, gameId) {
+  return (await Promise.all(
+    (await qa.all('SELECT f.* FROM flash_shares f JOIN game_sets g ON g.id=f.set_id WHERE g.game_id=? AND f.class_id=? AND f.owner_id=? ORDER BY f.shared_at DESC LIMIT ?', gameId, c.id, studentId, LIST_MAX))
+      .map(async r => { const x = await liveRow(gameId, r); return x ? { id: x.s.id, title: x.items[0].t || x.s.title || '', n: x.items[0].c.length, hidden: !!r.hidden_at } : null; })
+  )).filter(Boolean);
 }
 
 /** May this viewer open this set because it is shared with a class of theirs? -> { items, by, className, teacher } | null.
  *  A teacher (or aide) of the class sees hidden ones too; a classmate never does. */
-export function openFor(u, gameId, setId) {
+export async function openFor(u, gameId, setId) {
   if (!u || u.is_guest || u.banned) return null;
-  for (const r of rowsOf(setId)) {
+  for (const r of await rowsOf(setId)) {
     if (r.owner_id === u.id) continue;
-    const c = S.getClass(r.class_id);
-    const teach = teacherOf(u, c);
-    if (!teach && (r.hidden_at || !studentOf(c, u.id))) continue;
-    const x = liveRow(gameId, r); if (!x) continue;
-    const n = nameFor(x.c, r.owner_id);
+    const c = await S.getClass(r.class_id);
+    const teach = await teacherOf(u, c);
+    if (!teach && (r.hidden_at || !(await studentOf(c, u.id)))) continue;
+    const x = await liveRow(gameId, r); if (!x) continue;
+    const n = await nameFor(x.c, r.owner_id);
     return { items: x.items, by: teach ? n.roster : n.display, className: x.c.name, teacher: teach };
   }
   return null;
 }
 
 /** A teacher hides a shared set from their class (or shows it again). -> { ok, hidden } | { ok: false, code } */
-export function hide(u, gameId, setId, classId, hidden) {
-  const c = S.getClass(String(classId || ''));
-  if (!c || !teacherOf(u, c)) return fail('notFound');
-  if (!canHide(u, c)) return fail('forbidden');
-  const r = q.get('SELECT * FROM flash_shares WHERE set_id=? AND class_id=?', setId, c.id);
-  if (!r || !liveRow(gameId, r)) return fail('notFound');
-  q.run('UPDATE flash_shares SET hidden_at=?, hidden_by=? WHERE set_id=? AND class_id=?', hidden ? now() : null, hidden ? u.id : null, setId, c.id);
-  audit(u.id, hidden ? 'flash.share_hide' : 'flash.share_show', setId, { class: c.id });
+export async function hide(u, gameId, setId, classId, hidden) {
+  const c = await S.getClass(String(classId || ''));
+  if (!c || !(await teacherOf(u, c))) return fail('notFound');
+  if (!(await canHide(u, c))) return fail('forbidden');
+  const r = await qa.get('SELECT * FROM flash_shares WHERE set_id=? AND class_id=?', setId, c.id);
+  if (!r || !(await liveRow(gameId, r))) return fail('notFound');
+  await qa.run('UPDATE flash_shares SET hidden_at=?, hidden_by=? WHERE set_id=? AND class_id=?', hidden ? now() : null, hidden ? u.id : null, setId, c.id);
+  await audit(u.id, hidden ? 'flash.share_hide' : 'flash.share_show', setId, { class: c.id });
   return ok({ hidden: !!hidden });
 }
 
 // A student who leaves a class loses their shares there; a deleted class takes its rows.
-S.onClassLeave(({ classId, userId = null } = {}) => {
-  if (classId && userId) q.run('DELETE FROM flash_shares WHERE class_id=? AND owner_id=?', classId, userId);
-  else if (classId) q.run('DELETE FROM flash_shares WHERE class_id=?', classId);
+S.onClassLeave(async ({ classId, userId = null } = {}) => {
+  if (classId && userId) await qa.run('DELETE FROM flash_shares WHERE class_id=? AND owner_id=?', classId, userId);
+  else if (classId) await qa.run('DELETE FROM flash_shares WHERE class_id=?', classId);
 });

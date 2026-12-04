@@ -28,15 +28,15 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HUBROOMPAL_SHOTS || '';
 
-const boss = createUser({ username: 'HrpBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Pal Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Pal', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HrpBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Pal Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Pal', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id }).class;
-for (const n of ['Ada', 'Ben']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id })).class;
+for (const n of ['Ada', 'Ben']) { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -76,11 +76,11 @@ async function paletteHits(page) {
 
 test('the room\'s palette is never under the room dock or the chat bubble: 1280 and 1024 with the drawer open and closed, 390, 360', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
-  const run = HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true }); assert.ok(run.ok);
+  const run = await HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true }); assert.ok(run.ok);
   const cases = [[{ width: 1280, height: 800 }, true, '1280-drawer'], [{ width: 1280, height: 800 }, false, '1280'], [{ width: 1024, height: 768 }, true, '1024-drawer'], [{ width: 1024, height: 768 }, false, '1024'], [{ width: 390, height: 844 }, false, '390'], [{ width: 360, height: 740 }, false, '360'], [{ width: 1024, height: 768 }, true, '1024-drawer-pill', true], [{ width: 390, height: 844 }, false, '390-pill', true]];
   for (const [vp, drawer, tag, pill] of cases) {
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: SHOTS ? 2 : 1 });
-    const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+    const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e.stack || e)));
     await page.goto(`${BASE}/class/${cls.id}/hub`);
     await page.waitForSelector('#hr-roomdock [data-rd="end"]', { timeout: 15000 });
@@ -123,5 +123,5 @@ test('the room\'s palette is never under the room dock or the chat bubble: 1280 
     assert.deepEqual(errors.filter(e => !/ResizeObserver/.test(e)), [], `${tag}: no page errors`);
     await ctx.close();
   }
-  for (const x of HT.boardList(cls)) HT.removeTool(teacher, cls, x.id);
+  for (const x of await HT.boardList(cls)) await HT.removeTool(teacher, cls, x.id);
 });

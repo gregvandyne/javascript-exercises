@@ -20,28 +20,28 @@ const { areaCards } = await import('../../public/js/hub-area-list.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
-const boss = createUser({ username: 'EmBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Embed Oak' }).school;
-const mk = name => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id); TOOLS.givePlan(u.id); return u; };
-const teacher = mk('Ms Window'), other = mk('Mr Elsewhere');
+const boss = await createUser({ username: 'EmBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Embed Oak' })).school;
+const mk = async name => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' })).user.id); await TOOLS.givePlan(u.id); return u; };
+const teacher = await mk('Ms Window'), other = await mk('Mr Elsewhere');
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 4', teacherId: teacher.id }).class;
-const kid = (() => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada' }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); })();
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 4', teacherId: teacher.id })).class;
+const kid = await (async () => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada' })).user.id); await S.addToClass(boss, cls.id, u.id); return getUser(u.id); })();
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 let server, BASE;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); BASE = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.closeAllConnections(); server.close(); });
-const get = (p, u, frame = true) => fetch(BASE + p, { redirect: 'manual', headers: { cookie: cookieOf(u.id), ...(frame ? { 'sec-fetch-dest': 'iframe' } : {}) } });
+const get = async (p, u, frame = true) => fetch(BASE + p, { redirect: 'manual', headers: { cookie: await cookieOf(u.id), ...(frame ? { 'sec-fetch-dest': 'iframe' } : {}) } });
 const framedBySite = r => /frame-ancestors 'self'/.test(r.headers.get('content-security-policy') || '') && !r.headers.get('x-frame-options');
 
 let ws, view;
 test('a worksheet handed out is a card with view (the class lesson page), never play', async () => {
-  ws = Fig.createWorksheet(teacher, { title: 'Window sheet', grade: '4' });
-  assert.ok(Fig.addItem(teacher, ws.id, Fig.starterItem('rectangle')).ok);
-  const a = await fetch(`${BASE}/api/figures/worksheets/${ws.id}/assign`, { method: 'POST', headers: { cookie: cookieOf(teacher.id), 'content-type': 'application/json' }, body: JSON.stringify({ classId: cls.id }) });
+  ws = await Fig.createWorksheet(teacher, { title: 'Window sheet', grade: '4' });
+  assert.ok((await Fig.addItem(teacher, ws.id, Fig.starterItem('rectangle'))).ok);
+  const a = await fetch(`${BASE}/api/figures/worksheets/${ws.id}/assign`, { method: 'POST', headers: { cookie: await cookieOf(teacher.id), 'content-type': 'application/json' }, body: JSON.stringify({ classId: cls.id }) });
   assert.equal(a.status, 200, await a.text());
-  const cl = L.classLessons(cls.id).find(x => x.title === 'Window sheet');
-  const ho = HO.boardView(cls);
+  const cl = (await L.classLessons(cls.id)).find(x => x.title === 'Window sheet');
+  const ho = await HO.boardView(cls);
   const h = ho.handouts.find(x => x.id === cl.id);
   assert.equal(h.view, `/class/${cls.id}/lessons/${cl.id}`);
   assert.equal(h.play, undefined);
@@ -78,9 +78,9 @@ test('Figures pages in a window for their teachers; someone else\'s worksheet is
   assert.equal(theirs.status, 404);
 });
 
-test('a Manipulatives tool handed out: its card carries the tool to try', () => {
-  const r = HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' } });
+test('a Manipulatives tool handed out: its card carries the tool to try', async () => {
+  const r = await HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' } });
   assert.ok(r.ok, JSON.stringify(r));
-  const card = areaCards(HO.boardView(cls), {}).find(c => c.kind === 'tool');
+  const card = areaCards(await HO.boardView(cls), {}).find(c => c.kind === 'tool');
   assert.equal(card.manip, 'base-ten-blocks');
 });

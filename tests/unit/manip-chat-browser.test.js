@@ -23,8 +23,8 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'OombaChatBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'OombaChatBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -39,7 +39,7 @@ test.after(async () => { CO.hooks.create = null; if (browser) await browser.clos
 const LAPTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 async function open(hash, ctxOpts = LAPTOP) {
   const ctx = await browser.newContext(ctxOpts);
-  const [name, value] = cookieOf(boss.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(boss.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives${hash}`);
   await page.waitForSelector('#mp-board');
@@ -91,7 +91,7 @@ test('laptop: Draft with AI opens Oomba docked on the right; a change lands on t
     assert.doesNotMatch(await page.locator('.mk-ask').last().textContent(), /Which tool/);
     await send(page, 'Four clocks at half past for grade 2');
     await page.waitForSelector('.oc-change [data-act="mundo"]', { timeout: 15000 });
-    assert.ok(await clocks(page) > before, 'the new board is on the screen');
+    assert.ok((await clocks(page)) > before, 'the new board is on the screen');
     assert.match(await page.textContent('.oc-change'), /Board updated: Half hours/);
     assert.match(await page.textContent('.oc-change'), /4 problems, 2 steps/);
     // The context the AI got: the board on the screen (a new Clock board), never this page's other words.
@@ -125,7 +125,7 @@ test('laptop: Draft with AI opens Oomba docked on the right; a change lands on t
     assert.ok((await rect(page, '#mp-board')).w > b.w, 'the board widened again');
     assert.deepEqual(errors, []);
     await ctx.close();
-  } finally { CO.hooks.create = null; await C.allSettled(); CO.reset(boss); }
+  } finally { CO.hooks.create = null; await C.allSettled(); await CO.reset(boss); }
 });
 
 test('a refresh mid-answer loses nothing; a failed answer is calm and Try again keeps the words', { skip }, async () => {
@@ -140,7 +140,7 @@ test('a refresh mid-answer loses nothing; a failed answer is calm and Try again 
     assert.match(await page.textContent('#oc-log'), /Six clocks at half past/);
     A.release();
     await page.waitForSelector('.oc-change [data-act="mundo"]', { timeout: 15000 });
-    assert.equal(await page.locator('#mp-content .mp-obj').count() >= 6, true);
+    assert.equal((await page.locator('#mp-content .mp-obj').count()) >= 6, true);
     // The AI fails: the board unchanged, a calm line, the words kept.
     const n = await page.locator('#mp-content .mp-obj').count();
     await send(page, 'Now make them quarter hours');
@@ -159,7 +159,7 @@ test('a refresh mid-answer loses nothing; a failed answer is calm and Try again 
     assert.ok(A.calls.every(c => !/555-123-4567/.test(JSON.stringify(c.messages))));
     assert.deepEqual(errors, []);
     await ctx.close();
-  } finally { CO.hooks.create = null; await C.allSettled(); CO.reset(boss); }
+  } finally { CO.hooks.create = null; await C.allSettled(); await CO.reset(boss); }
 });
 
 test('iPhone 13: a sheet to the bottom (the tab bar steps aside); minimized to the Oomba bubble bottom right (a dot for a new answer); opens again', { skip }, async () => {
@@ -187,7 +187,7 @@ test('iPhone 13: a sheet to the bottom (the tab bar steps aside); minimized to t
     A.release();
     await page.waitForSelector('#oc-bubble .oc-dot:not([hidden])', { timeout: 15000 });
     assert.match(await page.getAttribute('#oc-bubble', 'aria-label'), /new answer/);
-    assert.ok(await page.locator('#mp-content .mp-obj').count() >= 4, 'the change landed while minimized');
+    assert.ok((await page.locator('#mp-content .mp-obj').count()) >= 4, 'the change landed while minimized');
     await shot(page, 'iphone13-minimized');
     assert.ok(vh > 0);
     await page.click('#oc-bubble');
@@ -198,5 +198,5 @@ test('iPhone 13: a sheet to the bottom (the tab bar steps aside); minimized to t
     await page.waitForSelector('#oc-bubble:not([hidden])');
     assert.deepEqual(errors, []);
     await ctx.close();
-  } finally { CO.hooks.create = null; await C.allSettled(); CO.reset(boss); }
+  } finally { CO.hooks.create = null; await C.allSettled(); await CO.reset(boss); }
 });

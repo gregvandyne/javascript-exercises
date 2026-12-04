@@ -19,17 +19,17 @@ const { createHistory, historyKey } = await import('../../public/js/figures-hist
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = (who, lang = '') => async (p, { body } = {}) => {
-  const headers = { ...(who ? { cookie: `${cookieFor(who.id)}${lang ? `; lang=${lang}` : ''}` } : lang ? { cookie: `lang=${lang}` } : {}) };
+  const headers = { ...(who ? { cookie: `${await cookieFor(who.id)}${lang ? `; lang=${lang}` : ''}` } : lang ? { cookie: `lang=${lang}` } : {}) };
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json, headers: r.headers };
 };
-const boss = createUser({ username: 'FigPolish', password: 'secret123', role: 'admin' });
-const other = createUser({ username: 'FigOther', password: 'secret123', role: 'admin' });
-const kid = createUser({ username: 'FigKid', password: 'secret123', role: 'kid', age: 10 });
+const boss = await createUser({ username: 'FigPolish', password: 'secret123', role: 'admin' });
+const other = await createUser({ username: 'FigOther', password: 'secret123', role: 'admin' });
+const kid = await createUser({ username: 'FigKid', password: 'secret123', role: 'kid', age: 10 });
 const LOCALES = fs.readdirSync(path.join(ROOT, 'server/i18n/locales')).map(f => f.replace(/\.json$/, ''));
 const NOTICE = 'Made with Oomba Academy. Everything Oomba Academy contributes to this figure is dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Anything original added by the person who made it is theirs.';
 

@@ -49,12 +49,12 @@ function handoutCard(req, x) {
   </li>`;
 }
 
-router.get('/family/class/:token', rateLimit('homeroom-parents', 600, 3600e3), (req, res) => {
-  if (!F.familiesOn(req)) return notFound(req, res);
+router.get('/family/class/:token', rateLimit('homeroom-parents', 600, 3600e3), async (req, res) => {
+  if (!F.familiesOn(req)) return await notFound(req, res);
   if (!req.user || req.user.is_guest) return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
-  if (!isGrownup(req.user)) return notFound(req, res);
-  const r = PV.viewFor(req.user, req.params.token, typeof req.query.class === 'string' ? req.query.class : '');
-  if (!r.ok) return notFound(req, res);
+  if (!isGrownup(req.user)) return await notFound(req, res);
+  const r = await PV.viewFor(req.user, req.params.token, typeof req.query.class === 'string' ? req.query.class : '');
+  if (!r.ok) return await notFound(req, res);
   res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
   const t = req.t, f = req.fmt, name = r.child.name, c = r.cls, self = `/family/class/${encodeURIComponent(req.params.token)}`;
   const chips = r.classes.length > 1 ? html`<nav class="pv-classes" aria-label="${t('homeroom.parents.classes')}">${r.classes.map(x => html`<a class="pv-chip${c && x.id === c.id ? ' on' : ''}" href="${self}?class=${encodeURIComponent(x.id)}"${c && x.id === c.id ? raw(' aria-current="page"') : ''} dir="auto">${x.name}</a>`)}</nav>` : '';
@@ -83,6 +83,6 @@ router.get('/family/class/:token', rateLimit('homeroom-parents', 600, 3600e3), (
     <p class="muted pv-lead">${t('homeroom.parents.lead', { name })}</p>
     ${chips}${main}
     <p class="small muted pv-foot">${t('homeroom.parents.foot')}</p></div>`;
-  page(req, res, { title: t('homeroom.parents.title', { name }), active: 'family', body, back: '/family', backLabel: t('homeroom.parents.back'),
+  await page(req, res, { title: t('homeroom.parents.title', { name }), active: 'family', body, back: '/family', backLabel: t('homeroom.parents.back'),
     head: raw(`<link rel="stylesheet" href="/css/homeroom-parents.css?v=${VERSION}">`) });
 });

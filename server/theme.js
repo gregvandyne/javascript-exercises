@@ -2,7 +2,7 @@
 //   pickTheme(...)   ?theme= → theme cookie → the signed-in user's saved choice (users.theme, '' = system) → system
 //   middleware       sets req.theme and req.themeSource; a GET page with ?theme= saves the choice and redirects without it
 // layout.js turns req.theme into <html data-theme> (only for Light or Dark), <meta name="color-scheme"> and theme-color.
-import { q } from './db.js';
+import { qa } from './db.js';
 import { config } from './config.js';
 import { readCookie, sameOrigin, isPageGet, withoutParam } from './i18n/index.js';
 
@@ -30,20 +30,20 @@ export function setThemeCookie(res, theme) {
   res.append('Set-Cookie', `${COOKIE}=${theme}; Path=/; Max-Age=${ONE_YEAR}; SameSite=Lax${secure}`);
 }
 /** Save a signed-in user's choice (guests too: their row carries over when they make an account). */
-export function saveUserTheme(user, theme) {
+export async function saveUserTheme(user, theme) {
   theme = normalizeTheme(theme); if (!user || !theme) return;
   const v = theme === 'system' ? '' : theme;
   if ((user.theme || '') === v) return;
-  q.run('UPDATE users SET theme=? WHERE id=?', v, user.id);
+  await qa.run('UPDATE users SET theme=? WHERE id=?', v, user.id);
   user.theme = v;
 }
 /** Runs after the session and language middleware. Same rules as ?lang= (see server/i18n/index.js). */
-export function middleware(req, res, next) {
+export async function middleware(req, res, next) {
   const query = typeof req.query.theme === 'string' ? req.query.theme : null;
   const picked = pickTheme({ query, cookie: readCookie(req, COOKIE), user: req.user });
   req.theme = picked.theme; req.themeSource = picked.source;
   if (picked.source === 'query') {
-    if (sameOrigin(req)) { setThemeCookie(res, picked.theme); saveUserTheme(req.user, picked.theme); }
+    if (sameOrigin(req)) { setThemeCookie(res, picked.theme); await saveUserTheme(req.user, picked.theme); }
     if (isPageGet(req)) return res.redirect(303, withoutParam(req.originalUrl, 'theme'));
   }
   next();

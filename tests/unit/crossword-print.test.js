@@ -165,12 +165,12 @@ test('the teacher’s own instructions: printed at the top of the puzzle as plai
 });
 
 // ---------------------------------------------------------------- the route
-const cw = publish(official, '<!doctype html><title>Crossword</title><p>crossword</p>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
+const cw = await publish(official, '<!doctype html><title>Crossword</title><p>crossword</p>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
 const post = (user, body, opts = {}) => call(`/api/games/${cw.id}/print`, { method: 'POST', body, user, ...opts });
 
 test('route: anyone may print the puzzle; only school staff get the answer key; a saved set\'s code and link', async () => {
   const { doc } = docFor();
-  const guest = auth.createGuest();
+  const guest = await auth.createGuest();
   for (const u of [teacher, mia, kid, mum, guest, null]) {
     const r = await post(u, { doc });
     assert.equal(r.status, 200, `${u ? u.username : 'a visitor'}: ${r.text}`);
@@ -188,7 +188,7 @@ test('route: anyone may print the puzzle; only school staff get the answer key; 
   assert.equal(b.status, 400); assert.equal(b.json.code, 'bad');
   assert.equal((await post(teacher, { doc: 'x' })).status, 400);
   // a saved set: its class code and link in the footer; a set id that isn't one of this game's: neither
-  const saved = G.save(cw.id, teacher.id, [{ t: 'Habitats', w: WORDS, r: 3, b: true, h: true }], null, 'crossword');
+  const saved = await G.save(cw.id, teacher.id, [{ t: 'Habitats', w: WORDS, r: 3, b: true, h: true }], null, 'crossword');
   const s = await post(mia, { doc: { ...doc, set: saved.id } });
   const code = saved.id.slice(2).toUpperCase();
   assert.ok(s.json.html.includes(`Class code: ${code.slice(0, 5)} ${code.slice(5)}`), s.json.html.slice(-400));
@@ -199,7 +199,7 @@ test('route: anyone may print the puzzle; only school staff get the answer key; 
   const he = await call(`/api/games/${cw.id}/print`, { method: 'POST', body: { doc }, headers: { 'accept-language': 'he' } });
   assert.equal(he.status, 200); assert.match(he.json.html, /dir="rtl"/); assert.match(he.json.html, /מאוזן/);
   // another game: no print
-  const other = publish(official, '<!doctype html><title>x</title>', { source: 'seed', slug: 'algebra-builder', title: 'Algebra Builder' });
+  const other = await publish(official, '<!doctype html><title>x</title>', { source: 'seed', slug: 'algebra-builder', title: 'Algebra Builder' });
   assert.equal((await call(`/api/games/${other.id}/print`, { method: 'POST', body: { doc } })).status, 404);
 });
 

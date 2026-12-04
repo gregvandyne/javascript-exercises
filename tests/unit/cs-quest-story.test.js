@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { q } = await import('../../server/db.js');
+const { q, qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const C = await import('../../server/services/courses.js');
 
@@ -34,7 +34,7 @@ function writeDeck(mutate) {
 }
 writeDeck(() => {});
 C.useDeckDir(tmp);
-seed({ quiet: true });
+await seed({ quiet: true });
 const course = C.getCourse('cs-quest');
 const beatSlide = () => C.getStep(course, '1b-1.5').slides.find(s => s.story);
 const storyProblems = () => C.deckProblems('1b').filter(p => p.includes('story was dropped'));
@@ -92,31 +92,31 @@ test('malformed story is dropped whole and reported once, the slide keeps its ar
   assert.deepEqual(storyProblems(), [], 'the untouched seed deck is clean again');
 });
 
-test('the intro completes like any no-game step and opens 1.1; totals count 21 steps', () => {
+test('the intro completes like any no-game step and opens 1.1; totals count 21 steps', async () => {
   let n = 0;
-  const kid = auth.createUser({ username: `storykid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-  C.setBand(kid, course, '1b');
+  const kid = await auth.createUser({ username: `storykid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+  await C.setBand(kid, course, '1b');
   const intro = C.getStep(course, '1b-0.1');
-  assert.equal(C.stateOf(kid, course, '1b-0.1').open, true, 'the intro is open first');
-  assert.equal(C.stateOf(kid, course, '1b-1.1').open, false, '1.1 waits for the intro');
+  assert.equal((await C.stateOf(kid, course, '1b-0.1')).open, true, 'the intro is open first');
+  assert.equal((await C.stateOf(kid, course, '1b-1.1')).open, false, '1.1 waits for the intro');
   const right = Object.fromEntries(intro.check.map(id => [id, C.item(id).answer]));
-  C.recordCheck(kid, course, intro, C.grade(intro, right));
-  assert.equal(C.stateOf(kid, course, '1b-0.1').complete, true, 'no game: the check completes the intro');
-  assert.equal(C.stateOf(kid, course, '1b-1.1').open, true, '1.1 opens next');
-  const ov = C.overview(kid, course, '1b');
+  await C.recordCheck(kid, course, intro, C.grade(intro, right));
+  assert.equal((await C.stateOf(kid, course, '1b-0.1')).complete, true, 'no game: the check completes the intro');
+  assert.equal((await C.stateOf(kid, course, '1b-1.1')).open, true, '1.1 opens next');
+  const ov = await C.overview(kid, course, '1b');
   assert.equal(ov.total, 21); assert.equal(ov.done, 1); assert.equal(ov.next.step.n, '1.1');
 });
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const get = async (p, u) => { const r = await fetch(base + p, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0', cookie: cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const get = async (p, u) => { const r = await fetch(base + p, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0', cookie: await cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 
 test('the intro page renders the stages: dim Spark, the team with its sprites and names, the map', async () => {
   let n = 0;
-  const kid = auth.createUser({ username: `storypage${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-  C.setBand(kid, course, '1b');
+  const kid = await auth.createUser({ username: `storypage${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+  await C.setBand(kid, course, '1b');
   const page = await get('/courses/cs-quest/1b-0.1', kid);
   assert.equal(page.status, 200);
   assert.match(page.text, /<figure class="smedia story" data-story data-scene="dim" data-lit="0">/, 'the dim stage');
@@ -135,7 +135,7 @@ test('the intro page renders the stages: dim Spark, the team with its sprites an
 
 test('a beat page renders the handoff: the outgoing character, the flown piece, the progress row', async () => {
   C.useDeckDir('seed-lessons/cs-quest/course');
-  const admin = q.get("SELECT * FROM users WHERE role='admin' LIMIT 1");
+  const admin = await qa.get("SELECT * FROM users WHERE role='admin' LIMIT 1");
   const page = await get('/courses/cs-quest/1b-3.3', admin);
   assert.equal(page.status, 200);
   assert.match(page.text, /data-scene="handoff" data-lit="2"/, 'the 3.3 beat: two pieces lit after it');
@@ -180,22 +180,22 @@ test('the Pro-only 3.4 step assigns Fair Data and completes only through the win
   assert.deepEqual(C.deckProblems('1b'), []);
   // Completion: the check alone does not complete it; the win gate is the standard one.
   let n = 0;
-  const kid = auth.createUser({ username: `fairkid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-  C.setBand(kid, course, '2');
+  const kid = await auth.createUser({ username: `fairkid${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+  await C.setBand(kid, course, '2');
   const { now } = await import('../../server/db.js');
-  for (const s of list.slice(0, list.indexOf(step))) q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cs-quest', s.key, '2', now(), now(), now(), now());
-  assert.ok(C.stateOf(kid, course, '2-3.4').open, '3.4 opens after 3.3');
-  assert.equal(C.stateOf(kid, course, '2-4.1').open, false, '4.1 waits for 3.4');
+  for (const s of list.slice(0, list.indexOf(step))) await qa.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cs-quest', s.key, '2', now(), now(), now(), now());
+  assert.ok((await C.stateOf(kid, course, '2-3.4')).open, '3.4 opens after 3.3');
+  assert.equal((await C.stateOf(kid, course, '2-4.1')).open, false, '4.1 waits for 3.4');
   const right = Object.fromEntries(step.check.map(id => [id, C.item(id).answer]));
-  C.recordCheck(kid, course, step, C.grade(step, right));
-  assert.ok(C.stateOf(kid, course, '2-3.4').checked && !C.stateOf(kid, course, '2-3.4').complete, 'the check alone does not complete a game step');
-  const post = async (p, u, body) => { const r = await fetch(base + p, { method: 'POST', redirect: 'manual', headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0', 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie: cookieFor(u.id) }, body: JSON.stringify(body) }); const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ } return { status: r.status, json }; };
+  await C.recordCheck(kid, course, step, C.grade(step, right));
+  assert.ok((await C.stateOf(kid, course, '2-3.4')).checked && !(await C.stateOf(kid, course, '2-3.4')).complete, 'the check alone does not complete a game step');
+  const post = async (p, u, body) => { const r = await fetch(base + p, { method: 'POST', redirect: 'manual', headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0', 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie: await cookieFor(u.id) }, body: JSON.stringify(body) }); const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ } return { status: r.status, json }; };
   assert.equal((await post('/api/courses/cs-quest/2-3.4/complete', kid, {})).status, 409, 'no completion before the game is entered');
   const play = await get('/play/data-detective?course=cs-quest&cstep=2-3.4&chapter=fair&band=2&lock=1', kid);
   assert.equal(play.status, 200, 'the play gate admits the Fair Data chapter for this step');
   assert.match(play.text, /"cstep":\{"course":"cs-quest","step":"2-3\.4"\}/, 'the play page carries the course step');
   assert.deepEqual((await post('/api/courses/cs-quest/2-3.4/complete', kid, {})).json, { ok: true, complete: true }, 'the reported win completes the step');
-  assert.ok(C.stateOf(kid, course, '2-3.4').complete);
-  assert.equal(C.stateOf(kid, course, '2-4.1').open, true, '4.1 opens next');
+  assert.ok((await C.stateOf(kid, course, '2-3.4')).complete);
+  assert.equal((await C.stateOf(kid, course, '2-4.1')).open, true, '4.1 opens next');
   C.useDeckDir(tmp);
 });

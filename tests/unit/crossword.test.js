@@ -248,7 +248,7 @@ test('the SDK and the play page: writeClues goes through the page, which checks 
   assert.match(play, /'brb:clues': m => Number\.isInteger\(m\.id\)/); assert.match(play, /case 'brb:clues': cluesForGame\(m\)/);
   const games = fs.readFileSync(path.join(ROOT, 'server/routes/games.js'), 'utf8');
   assert.match(games, /router\.post\('\/api\/games\/:id\/clues', requireUser, rateLimit\('game-clues'/);
-  assert.match(games, /if \(!liveCanHost\(req\.user\)\) return res\.status\(403\)/);
+  assert.match(games, /if \(!\(await liveCanHost\(req\.user\)\)\) return res\.status\(403\)/);
   // a document: at most 2 MB, PDF or .docx, the same grown-ups
   assert.match(sdk, /wordsFromDoc: wordsFromDoc/); assert.match(sdk, /file\.size > 2 \* 1024 \* 1024/);
   assert.match(play, /'brb:doc': m => .*m\.file instanceof Blob && m\.file\.size > 0 && m\.file\.size <= 2 \* 1024 \* 1024/);

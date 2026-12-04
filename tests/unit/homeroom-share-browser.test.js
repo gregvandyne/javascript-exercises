@@ -19,7 +19,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -40,29 +40,31 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.SHARE_SHOTS || '';
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/share-${name}.png` }) : null);
 
-const boss = createUser({ username: 'ShbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Share Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'ShbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Share Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], classShare: true, hubWindows: false, hubWindowsUsers: [] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id }).class;
-const kids = ['Ada', 'Ben', 'Cleo'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  ['Ada', 'Ben', 'Cleo'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
 const [ada, ben] = kids;
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-for (const u of kids) AT.mark(teacher, cls, u.id, 'present');
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+for (const u of kids) await AT.mark(teacher, cls, u.id, 'present');
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 const PAGE_GAME = `<title>Sum Racer</title><style>body{margin:0;font:700 28px system-ui;background:#FFF4C7;color:#141414;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:16px}
 .q{font-size:56px}.opts{display:flex;gap:14px}.opts button{font:800 34px system-ui;padding:14px 26px;border-radius:18px;border:0;background:#1E88E5;color:#fff}</style>
 <div class="q">7 + 5 = ?</div><div class="opts"><button>11</button><button id="b12">12</button><button>13</button></div><p id="score">Score: 3</p>
 <script>document.getElementById('b12').onclick=()=>{document.getElementById('score').textContent='Score: 4';document.body.style.background='#DFF5E1'};</script>`;
-function made(title, slug, icon, htmlText) {
-  const g = games.createGame(official.id, { title });
-  const v = games.addVersion(g.id, htmlText, { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
-  return games.getGame(g.id);
+async function made(title, slug, icon, htmlText) {
+  const g = await games.createGame(official.id, { title });
+  const v = await games.addVersion(g.id, htmlText, { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
+  return await games.getGame(g.id);
 }
-const sumRacer = made('Sum Racer', 'sum-racer-share', '🏎️', PAGE_GAME);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const sumRacer = await made('Sum Racer', 'sum-racer-share', '🏎️', PAGE_GAME);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -75,7 +77,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, path, viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -84,8 +86,8 @@ const LAPTOP = { width: 1366, height: 768 }, TABLET = { width: 820, height: 1180
 
 test('a student shows their screen to the class: ask, Share, the projector, stop', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
-  H.setLive(teacher, cls, 'start');
-  for (const k of [ada, ben]) assert.ok(HO.handOut(teacher, cls, { gameId: sumRacer.id, to: { kind: 'desk', id: k.id } }).ok);
+  await H.setLive(teacher, cls, 'start');
+  for (const k of [ada, ben]) assert.ok((await HO.handOut(teacher, cls, { gameId: sumRacer.id, to: { kind: 'desk', id: k.id } })).ok);
   const T = await open(teacher, `/class/${cls.id}/hub`, LAPTOP);
   const P = await open(teacher, `/class/${cls.id}/hub/projector`, PROJ);
   const A = await open(ada, `/class/${cls.id}/desk`, TABLET);
@@ -105,7 +107,7 @@ test('a student shows their screen to the class: ask, Share, the projector, stop
   await shot(T.page, 'teacher-look-ask');
   await askBtn.click();
   await T.page.waitForSelector('.hr-lkshare:has-text("Asked")');
-  assert.equal(SH.sharedSid(cls), '', 'nothing shows before her yes');
+  assert.equal(await SH.sharedSid(cls), '', 'nothing shows before her yes');
 
   // ---- Ada's desk: the card, a dialog with focus on it, the activity running beneath
   await A.page.waitForSelector('.hd-shcard[role="dialog"]', { timeout: 15000 });
@@ -151,7 +153,7 @@ test('a student shows their screen to the class: ask, Share, the projector, stop
   await A.page.waitForSelector('.hd-shbar', { state: 'detached' });
   await P.page.waitForSelector('.hr-projshare', { state: 'detached', timeout: 15000 });
   await T.page.waitForSelector('#hr-sharebar', { state: 'detached', timeout: 15000 });
-  assert.equal(SH.sharedSid(cls), '');
+  assert.equal(await SH.sharedSid(cls), '');
 
   // ---- Ben says Not now: the teacher hears it
   await T.page.click(`.hr-desk[data-sid="${ben.id}"] .hr-lvchip`);
@@ -182,8 +184,8 @@ test('a student shows their screen to the class: ask, Share, the projector, stop
 test('the desk, the doodle pad, reading, then an activity: drawn on the projector and in look', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
   const book = LIB.books().find(b => b.pages.length >= 4 && b.pages.length <= 12 && b.pages.every(x => x.image));
-  H.setLive(teacher, cls, 'start');
-  if (!HO.deskView(cls, ada).some(x => x.title === 'Sum Racer')) assert.ok(HO.handOut(teacher, cls, { gameId: sumRacer.id, to: { kind: 'desk', id: ada.id } }).ok);
+  await H.setLive(teacher, cls, 'start');
+  if (!(await HO.deskView(cls, ada)).some(x => x.title === 'Sum Racer')) assert.ok((await HO.handOut(teacher, cls, { gameId: sumRacer.id, to: { kind: 'desk', id: ada.id } })).ok);
   const A = await open(ada, `/class/${cls.id}/desk`, TABLET);
   await A.page.waitForSelector('.hd-card:has-text("Sum Racer")');
   const T = await open(teacher, `/class/${cls.id}/hub`, LAPTOP);
@@ -252,7 +254,7 @@ test('HUB_WINDOWS on: look has Ask to show to the class too', { timeout: 120000 
   if (skip) return t.skip(skip);
   Object.assign(config, { hubWindows: true, hubWindowsUsers: [] });
   try {
-    H.setLive(teacher, cls, 'start');
+    await H.setLive(teacher, cls, 'start');
     const B = await open(ben, `/class/${cls.id}/desk`, TABLET);
     await B.page.waitForSelector('.hd-card');
     const T = await open(teacher, `/class/${cls.id}/hub`, LAPTOP);

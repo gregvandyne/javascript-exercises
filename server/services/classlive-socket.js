@@ -68,27 +68,34 @@ function connection(ws, req) {
   }, hooks.pingMs);
   ping.unref?.();
 
-  ws.on('message', (data, isBinary) => {
+  // One message at a time, in the order they came, as when the handlers were sync: a message that comes while the
+  // hello is still looking up the sign-in waits for it (it would otherwise be taken for a second hello and closed),
+  // and the close waits for both, so a seat is never attached after its socket has gone.
+  let turn = Promise.resolve();
+  const inTurn = fn => (...args) => { turn = turn.then(() => fn(...args)).catch(e => hooks.log('error', 'live message failed', { sid: s ? s.id : null, error: e.message })); };
+  ws.on('message', inTurn(async (data, isBinary) => {
     if (isBinary) return close(1003, 'binary');
     const raw = String(data);
     const max = role === 'host' ? P.MAX.host : P.MAX.player;
     if (raw.length > max) return close(4413, 'too big');
-    if (!s) return hello(raw);
+    if (!s) return await hello(raw);
     const m = P.parse(raw, role);
     if (!m) return;
     const b = role === 'host' ? ctlBuckets : seat.buckets;
     if (b && !b.take(m.t)) { if (b.dropped(m.t)) close(4429, 'flood'); return; }
     if (s.phase === 'ended') return;
-    try { (role === 'host' ? fromHost : fromPlayer)(m); } catch (e) { hooks.log('error', 'live message failed', { sid: s.id, error: e.message }); }
-  });
+    try { if (role === 'host') await fromHost(m); else await fromPlayer(m); } catch (e) { hooks.log('error', 'live message failed', { sid: s.id, error: e.message }); }
+  }));
   ws.on('close', () => {
     clearTimeout(helloTimer); clearInterval(ping); live.delete(ws);
-    if (!s) return;
-    if (role === 'host') LS.detachHost(s, ws); else LS.detachSeat(s, seat, ws);
+    inTurn(async () => {
+      if (!s) return;
+      if (role === 'host') LS.detachHost(s, ws); else await LS.detachSeat(s, seat, ws);
+    })();
   });
   ws.on('error', () => {});
 
-  function hello(raw) {
+  async function hello(raw) {
     const m = P.parse(raw, 'host') || P.parse(raw, 'player');
     if (!m || m.t !== 'hello') return close(4401, 'no hello');
     if (m.v !== P.V) return close(4400, 'version');
@@ -97,9 +104,9 @@ function connection(ws, req) {
     if (tok && tok.f !== undefined) return close(4401, 'frame token');
     const sess = tok && LS.get(tok.s);
     if (!sess || sess.phase === 'ended') { LS.sendTo(ws, { t: 'bye', why: 'ended' }); return close(4404, 'no session'); }
-    const { u } = userFromRequest(req);
+    const { u } = await userFromRequest(req);
     if (tok.r === 'h' || tok.r === 'c') {
-      const ok = LS.controllerFor(sess, tok, u);
+      const ok = await LS.controllerFor(sess, tok, u);
       if (!ok.ok) {
         if (ok.why === 'cohostOff') { LS.sendTo(ws, { t: 'bye', why: 'cohostOff' }); return close(4403, 'cohost off'); }
         return close(4401, 'not host');
@@ -115,7 +122,7 @@ function connection(ws, req) {
     if (!st) { LS.sendTo(ws, { t: 'bye', why: 'expired' }); return close(4404, 'no seat'); }
     // A signed-in player's seat goes with their sign-in (a guest's with the token alone).
     if (tok.u && (!u || u.id !== tok.u)) return close(4401, 'not you');
-    if (!A.seatCanView(sess, tok.u ? u : null)) { LS.sendTo(ws, { t: 'bye', why: 'takenDown' }); return close(4404, 'taken down'); }
+    if (!(await A.seatCanView(sess, tok.u ? u : null))) { LS.sendTo(ws, { t: 'bye', why: 'takenDown' }); return close(4404, 'taken down'); }
     if (!allow(`lv-ws-seat:${sess.id}:${st.no}`, LIMITS.perSeat, 60e3)) return close(4429, 'seat reconnects');
     clearTimeout(helloTimer);
     s = sess; seat = st; role = 'player';
@@ -127,7 +134,7 @@ function connection(ws, req) {
     if (m.t === 'fr') { LS.sendTo(ws, { t: 'fr', f: m.f, tok: LS.frameToken(s, seat, m.f) }); return true; }
     return false;
   }
-  function fromPlayer(m) {
+  async function fromPlayer(m) {
     if (common(m)) return;
     switch (m.t) {
       case 'rdy': return LS.ready(s, seat, m.view);
@@ -135,13 +142,13 @@ function connection(ws, req) {
       case 'ev': return LS.event(s, seat, m);
       case 'sc': return LS.score(s, seat, m.n);
       case 'it': return LS.item(s, seat, m.i, m.ok);
-      case 'an': return LS.answer(s, seat, m, LS.hooks.now());
+      case 'an': return await LS.answer(s, seat, m, LS.hooks.now());
       case 'em': return LS.emote(s, seat, m.e);
       case 'pt': return LS.pickTeam(s, seat, m.k);
       default: return undefined;
     }
   }
-  function fromHost(m) {
+  async function fromHost(m) {
     if (m.t === 'pi') return common(m);
     const who = LS.actorOf(s, ctlUser, ws);
     if (!who) { LS.sendTo(ws, { t: 'bye', why: 'cohostOff' }); return close(4403, 'not a controller'); }
@@ -152,10 +159,10 @@ function connection(ws, req) {
     if (common(m)) return;
     switch (m.t) {
       case 'rdy': return LS.hostReady(s, m.cfg);
-      case 'h': { const { t, a, ...rest } = m; return LS.hostAction(s, a, rest, who); }
+      case 'h': { const { t, a, ...rest } = m; return await LS.hostAction(s, a, rest, who); }
       case 'st': return LS.setState(s, m.d);
       case 'ev': return LS.event(s, null, m);
-      case 'tm': return LS.teamAction(s, m, who);
+      case 'tm': return await LS.teamAction(s, m, who);
       case 'cf': return LS.setSettings(s, m.d, who);
       default: return undefined;
     }
@@ -165,8 +172,8 @@ function connection(ws, req) {
 /** Open live sockets (tests, shutdown). */
 export const socketCount = () => live.size;
 /** Shutdown: every session is saved and told to come back (bye restart), then the sockets close. */
-export function drainLive() {
-  const n = LS.drainLiveSessions();
+export async function drainLive() {
+  const n = await LS.drainLiveSessions();
   for (const ws of live) { try { ws.close(4503); } catch { /* gone */ } }
   return n;
 }

@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 const dbm = await import('../../server/db.js');
-const { q, db } = dbm;
+const { q, qa, db } = dbm;
 const { config } = await import('../../server/config.js');
 const ML = await import('../../server/services/my-library.js');
 const F = await import('../../server/services/game-folders.js');
@@ -20,12 +20,12 @@ const R = await import('../../server/services/rubrics.js');
 const auth = await import('../../server/auth.js');
 const { libraryWorld, oneOfEach, builderGame } = await import('../support/my-library-seed.js');
 
-const w = libraryWorld();
+const w = await libraryWorld();
 const { ana, ben, cls, made, school } = w;
 const kinds = list => list.map(it => it.kind);
 
-test('a teacher who made one of each kind sees every kind, newest change first, in one shape', () => {
-  const r = ML.libraryOf(ana);
+test('a teacher who made one of each kind sees every kind, newest change first, in one shape', async () => {
+  const r = await ML.libraryOf(ana);
   assert.deepEqual(kinds(r.items), ['rubric', 'quiz', 'book', 'plan', 'worksheet', 'board', 'activity', 'game']);
   assert.deepEqual(r.kinds, ML.KINDS, 'every kind is one this teacher can make');
   assert.deepEqual(r.filters.map(f => f.key), ['all', 'games', 'activities', 'boards', 'worksheets', 'plans', 'books', 'quizzes', 'rubrics', 'decks']);
@@ -57,28 +57,28 @@ test('a teacher who made one of each kind sees every kind, newest change first, 
   assert.deepEqual(Object.keys(by.quiz.actions), ['duplicate', 'archive'], 'a quiz set is archived, as on its page');
 });
 
-test('type filters and search (any case, accents ignored), and a cursor that goes on where the page stopped', () => {
+test('type filters and search (any case, accents ignored), and a cursor that goes on where the page stopped', async () => {
   for (const [type, want] of [['games', ['game']], ['activities', ['activity']], ['boards', ['board']], ['worksheets', ['worksheet']], ['plans', ['plan']], ['books', ['book']], ['quizzes', ['quiz']], ['rubrics', ['rubric']], ['board', ['board']]]) {
-    assert.deepEqual(kinds(ML.libraryOf(ana, { type }).items), want, type);
+    assert.deepEqual(kinds((await ML.libraryOf(ana, { type })).items), want, type);
   }
-  assert.deepEqual(kinds(ML.libraryOf(ana, { type: 'nonsense' }).items).length, 8, 'an unknown type is All');
-  assert.deepEqual(ML.libraryOf(ana, { q: 'SMOKE' }).items.map(it => it.title), ['Smoke test addition']);
-  assert.deepEqual(ML.libraryOf(ana, { q: 'arithmetic lab' }).items.map(it => it.kind), ['activity'], 'what it is counts too');
-  assert.deepEqual(ML.libraryOf(ana, { q: 'base ten' }).items.map(it => it.kind), ['board']);
-  assert.deepEqual(ML.libraryOf(ana, { q: 'fractions', type: 'boards' }).items, [], 'both at once');
-  q.run("UPDATE lessons SET title='Café maths' WHERE id=?", made.plan);
-  assert.deepEqual(ML.libraryOf(ana, { q: 'cafe' }).items.map(it => it.id), [made.plan], 'accents do not matter');
-  q.run("UPDATE lessons SET title='Fractions on a number line' WHERE id=?", made.plan);
+  assert.deepEqual(kinds((await ML.libraryOf(ana, { type: 'nonsense' })).items).length, 8, 'an unknown type is All');
+  assert.deepEqual((await ML.libraryOf(ana, { q: 'SMOKE' })).items.map(it => it.title), ['Smoke test addition']);
+  assert.deepEqual((await ML.libraryOf(ana, { q: 'arithmetic lab' })).items.map(it => it.kind), ['activity'], 'what it is counts too');
+  assert.deepEqual((await ML.libraryOf(ana, { q: 'base ten' })).items.map(it => it.kind), ['board']);
+  assert.deepEqual((await ML.libraryOf(ana, { q: 'fractions', type: 'boards' })).items, [], 'both at once');
+  await qa.run("UPDATE lessons SET title='Café maths' WHERE id=?", made.plan);
+  assert.deepEqual((await ML.libraryOf(ana, { q: 'cafe' })).items.map(it => it.id), [made.plan], 'accents do not matter');
+  await qa.run("UPDATE lessons SET title='Fractions on a number line' WHERE id=?", made.plan);
   // Pages of 3: the same eight, in the same order, none twice.
   const seen = []; let cursor = null, pages = 0;
-  do { const r = ML.libraryOf(ana, { limit: 3, cursor }); seen.push(...r.items.map(it => it.key)); cursor = r.next; pages++; } while (cursor && pages < 10);
+  do { const r = await ML.libraryOf(ana, { limit: 3, cursor }); seen.push(...r.items.map(it => it.key)); cursor = r.next; pages++; } while (cursor && pages < 10);
   assert.equal(pages, 3);
-  assert.deepEqual(seen, ML.libraryOf(ana).items.map(it => it.key));
+  assert.deepEqual(seen, (await ML.libraryOf(ana)).items.map(it => it.key));
 });
 
-test('"assigned to this class" is right for every kind that can be assigned', () => {
-  const at = () => Object.fromEntries(ML.libraryOf(ana, { classId: cls.id }).items.map(it => [it.kind, it]));
-  let by = at();
+test('"assigned to this class" is right for every kind that can be assigned', async () => {
+  const at = async () => Object.fromEntries((await ML.libraryOf(ana, { classId: cls.id })).items.map(it => [it.kind, it]));
+  let by = await at();
   assert.equal(by.activity.assigned, true, 'the owner\'s case: the activity is ✓ Assigned');
   assert.deepEqual(by.activity.assignment, { classLessonId: w.assigned.id });
   assert.equal(by.activity.assignable, 'page', 'assigned again from its own Assign page');
@@ -86,52 +86,52 @@ test('"assigned to this class" is right for every kind that can be assigned', ()
   assert.equal(by.board.assignable, 'live'); assert.equal(by.board.assigned, null, 'a board is started live, never assigned');
   assert.equal(by.rubric.assigned, null);
   // Assign each one with its own flow.
-  assert.ok(F.assignGame(ana, cls.id, made.game.id).ok);
-  assert.ok(FS.assignWorksheet(ana, made.worksheet, cls.id).ok);
-  assert.ok(L.assign(ana, cls.id, made.plan).ok);
-  assert.ok(SB.setShared(ana, made.book, [cls.id]).ok);
-  by = at();
+  assert.ok((await F.assignGame(ana, cls.id, made.game.id)).ok);
+  assert.ok((await FS.assignWorksheet(ana, made.worksheet, cls.id)).ok);
+  assert.ok((await L.assign(ana, cls.id, made.plan)).ok);
+  assert.ok((await SB.setShared(ana, made.book, [cls.id])).ok);
+  by = await at();
   for (const k of ['game', 'activity', 'worksheet', 'plan', 'book']) assert.equal(by[k].assigned, true, `${k} assigned`);
   assert.equal(by.book.assignment, null, 'a book is shared, with no assignment row');
   // Another class has none of them; taking one off shows at once.
-  const other = S.createClass(ana, school.id, { name: 'Room 5' }).class;
-  assert.ok(ML.libraryOf(ana, { classId: other.id }).items.every(it => it.assigned !== true));
-  assert.ok(L.unassign(ana, by.worksheet.assignment.classLessonId).ok);
-  assert.equal(at().worksheet.assigned, false);
+  const other = (await S.createClass(ana, school.id, { name: 'Room 5' })).class;
+  assert.ok((await ML.libraryOf(ana, { classId: other.id })).items.every(it => it.assigned !== true));
+  assert.ok((await L.unassign(ana, by.worksheet.assignment.classLessonId)).ok);
+  assert.equal((await at()).worksheet.assigned, false);
   // A quiz set sent as homework (LIVE_HOMEWORK on).
   const was = config.liveHomework; config.liveHomework = true;
   try {
-    assert.equal(at().quiz.assignable, 'toggle');
-    assert.ok(SETS.homework(ana, made.quiz, cls.id).ok);
-    assert.equal(at().quiz.assigned, true);
+    assert.equal((await at()).quiz.assignable, 'toggle');
+    assert.ok((await SETS.homework(ana, made.quiz, cls.id)).ok);
+    assert.equal((await at()).quiz.assigned, true);
   } finally { config.liveHomework = was; }
   // assignedIn reads the whole class in two queries, whatever the library holds.
-  const have = ML.assignedIn(cls.id);
+  const have = await ML.assignedIn(cls.id);
   assert.ok(have.has(`activity:${made.activity}`) && have.has(`plan:${made.plan}`) && have.has(`book:${made.book}`));
 });
 
-test('another teacher\'s things never appear, and students, kids and guests have no library', () => {
-  const benGame = builderGame(ben, 'Ben private game');
-  const theirs = oneOfEach(ben, school);
-  const mine = ML.libraryOf(ana).items.map(it => it.id);
+test('another teacher\'s things never appear, and students, kids and guests have no library', async () => {
+  const benGame = await builderGame(ben, 'Ben private game');
+  const theirs = await oneOfEach(ben, school);
+  const mine = (await ML.libraryOf(ana)).items.map(it => it.id);
   for (const id of [benGame.id, theirs.activity, theirs.board, theirs.worksheet, theirs.plan, theirs.book, theirs.quiz, theirs.rubric]) assert.ok(!mine.includes(id), `not ${id}`);
-  assert.ok(!ML.itemOf(ana, 'board', theirs.board), 'nor one by its id');
-  assert.ok(!ML.itemOf(ana, 'activity', theirs.activity));
-  assert.equal(ML.hasLibrary(w.kid), false);
-  assert.deepEqual(ML.libraryOf(w.kid).items, []);
-  const kidMade = builderGame(w.kid, 'Kid game');
-  assert.deepEqual(ML.libraryOf(w.kid).items, [], 'not even their own: students keep Build\'s All my games');
+  assert.ok(!(await ML.itemOf(ana, 'board', theirs.board)), 'nor one by its id');
+  assert.ok(!(await ML.itemOf(ana, 'activity', theirs.activity)));
+  assert.equal(await ML.hasLibrary(w.kid), false);
+  assert.deepEqual((await ML.libraryOf(w.kid)).items, []);
+  const kidMade = await builderGame(w.kid, 'Kid game');
+  assert.deepEqual((await ML.libraryOf(w.kid)).items, [], 'not even their own: students keep Build\'s All my games');
   assert.ok(kidMade);
-  assert.deepEqual(ML.libraryOf(null).items, []);
+  assert.deepEqual((await ML.libraryOf(null)).items, []);
 });
 
-test('what colleagues share with the school is in it, read only, with whose it is', () => {
-  const p = L.createLesson(ben, school.id, { title: 'Ben shared plan' }).lesson;
-  L.updateLesson(ben, p.id, { shared: true });
-  const quiz = SETS.createSet(ben, { title: 'Ben shared quiz', items: [{ q: 'Q?', choices: ['a', 'b'], answer: 0, secs: 20 }], shared: true }).set;
-  const rub = R.createRubric(ben, school.id, { title: 'Ben shared rubric', levels: [{ label: 'A', points: 1 }, { label: 'B', points: 2 }], criteria: [{ name: 'X', levels: ['a', 'b'] }] }).rubric;
-  R.updateRubric(ben, rub.id, { shared: true });
-  const by = Object.fromEntries(ML.libraryOf(ana, { classId: cls.id }).items.filter(it => it.readOnly).map(it => [it.kind, it]));
+test('what colleagues share with the school is in it, read only, with whose it is', async () => {
+  const p = (await L.createLesson(ben, school.id, { title: 'Ben shared plan' })).lesson;
+  await L.updateLesson(ben, p.id, { shared: true });
+  const quiz = (await SETS.createSet(ben, { title: 'Ben shared quiz', items: [{ q: 'Q?', choices: ['a', 'b'], answer: 0, secs: 20 }], shared: true })).set;
+  const rub = (await R.createRubric(ben, school.id, { title: 'Ben shared rubric', levels: [{ label: 'A', points: 1 }, { label: 'B', points: 2 }], criteria: [{ name: 'X', levels: ['a', 'b'] }] })).rubric;
+  await R.updateRubric(ben, rub.id, { shared: true });
+  const by = Object.fromEntries((await ML.libraryOf(ana, { classId: cls.id })).items.filter(it => it.readOnly).map(it => [it.kind, it]));
   assert.deepEqual(Object.keys(by).sort(), ['plan', 'quiz', 'rubric']);
   for (const it of Object.values(by)) {
     assert.equal(it.owner, 'Ben Patel');
@@ -139,49 +139,49 @@ test('what colleagues share with the school is in it, read only, with whose it i
     assert.deepEqual(Object.keys(it.actions), ['duplicate'], 'only a copy of one\'s own: no Delete');
   }
   assert.equal(by.plan.assignable, false, 'a colleague\'s lesson plan is copied first, then assigned');
-  assert.deepEqual(ML.libraryOf(ana, { shared: false }).items.filter(it => it.readOnly), [], 'shared: false leaves them out');
+  assert.deepEqual((await ML.libraryOf(ana, { shared: false })).items.filter(it => it.readOnly), [], 'shared: false leaves them out');
   // A teacher of another school never sees them.
-  const other = S.createSchool(w.boss, { name: 'Elsewhere' }).school;
-  const cy = S.createSchoolAccount(w.boss, other.id, { rosterName: 'Cy', role: 'teacher' }).user;
-  assert.deepEqual(ML.libraryOf(cy).items.filter(it => it.readOnly), []);
+  const other = (await S.createSchool(w.boss, { name: 'Elsewhere' })).school;
+  const cy = (await S.createSchoolAccount(w.boss, other.id, { rosterName: 'Cy', role: 'teacher' })).user;
+  assert.deepEqual((await ML.libraryOf(cy)).items.filter(it => it.readOnly), []);
 });
 
-test('a collection holds any kind, in its order, reordered by its keys; shared collections stay read only', () => {
-  const f = F.createFolder(ana, 'Fractions week').folder;
-  for (const [k, id] of [['plan', made.plan], ['game', made.game.id], ['board', made.board], ['activity', made.activity], ['worksheet', made.worksheet], ['book', made.book]]) assert.ok(F.addItem(ana, f.id, k, id).ok, k);
-  assert.equal(F.addItem(ana, f.id, 'board', made.board).already, true, 'once each');
-  const order = () => ML.collectionOf(ana, f.id).items.map(it => it.kind);
-  assert.deepEqual(order(), ['plan', 'game', 'board', 'activity', 'worksheet', 'book']);
-  assert.equal(F.foldersOf(ana.id).find(x => x.id === f.id).games, 6, 'every kind counts');
+test('a collection holds any kind, in its order, reordered by its keys; shared collections stay read only', async () => {
+  const f = (await F.createFolder(ana, 'Fractions week')).folder;
+  for (const [k, id] of [['plan', made.plan], ['game', made.game.id], ['board', made.board], ['activity', made.activity], ['worksheet', made.worksheet], ['book', made.book]]) assert.ok((await F.addItem(ana, f.id, k, id)).ok, k);
+  assert.equal((await F.addItem(ana, f.id, 'board', made.board)).already, true, 'once each');
+  const order = async () => (await ML.collectionOf(ana, f.id)).items.map(it => it.kind);
+  assert.deepEqual(await order(), ['plan', 'game', 'board', 'activity', 'worksheet', 'book']);
+  assert.equal((await F.foldersOf(ana.id)).find(x => x.id === f.id).games, 6, 'every kind counts');
   // Reordered as dragged: a game by its id, the rest as kind:id.
-  assert.ok(F.orderGames(ana, f.id, [`book:${made.book}`, made.game.id, `plan:${made.plan}`]).ok);
-  assert.deepEqual(order(), ['book', 'game', 'plan', 'board', 'activity', 'worksheet']);
-  assert.ok(F.removeItem(ana, f.id, 'board', made.board).ok);
-  assert.deepEqual(order(), ['book', 'game', 'plan', 'activity', 'worksheet']);
+  assert.ok((await F.orderGames(ana, f.id, [`book:${made.book}`, made.game.id, `plan:${made.plan}`])).ok);
+  assert.deepEqual(await order(), ['book', 'game', 'plan', 'board', 'activity', 'worksheet']);
+  assert.ok((await F.removeItem(ana, f.id, 'board', made.board)).ok);
+  assert.deepEqual(await order(), ['book', 'game', 'plan', 'activity', 'worksheet']);
   // Someone else's thing can't go in, and one deleted leaves every collection.
-  const benBoard = oneOfEach(ben, school).board;
-  assert.equal(F.addItem(ana, f.id, 'board', benBoard).ok, false);
-  assert.equal(F.addItem(ben, f.id, 'game', made.game.id).ok, false, 'not into someone else\'s folder');
-  const spare = auth.createUser({ username: `sparebook${Date.now() % 1e5}`, password: 'secret123' });
+  const benBoard = (await oneOfEach(ben, school)).board;
+  assert.equal((await F.addItem(ana, f.id, 'board', benBoard)).ok, false);
+  assert.equal((await F.addItem(ben, f.id, 'game', made.game.id)).ok, false, 'not into someone else\'s folder');
+  const spare = await auth.createUser({ username: `sparebook${Date.now() % 1e5}`, password: 'secret123' });
   assert.ok(spare);
   // Shared with the school: Ben sees what he can open (games he can see; none of Ana's private things), read only.
-  F.addGame(ana, f.id, made.lab.id);
-  F.shareFolder(ana, f.id, school.id);
-  const asBen = ML.collectionOf(ben, f.id);
+  await F.addGame(ana, f.id, made.lab.id);
+  await F.shareFolder(ana, f.id, school.id);
+  const asBen = await ML.collectionOf(ben, f.id);
   assert.equal(asBen.own, false);
   assert.ok(asBen.items.every(it => it.kind === 'game'), 'Ben sees only the games in it');
   assert.ok(asBen.items.every(it => it.readOnly), 'read only');
-  assert.equal(F.sharedWith(ben).find(x => x.id === f.id).games, asBen.items.length, 'the count is what he can open');
-  const copy = F.copyFolder(ben, f.id);
+  assert.equal((await F.sharedWith(ben)).find(x => x.id === f.id).games, asBen.items.length, 'the count is what he can open');
+  const copy = await F.copyFolder(ben, f.id);
   assert.ok(copy.ok);
-  assert.deepEqual(ML.collectionOf(ben, copy.folder.id).items.map(it => it.id), asBen.items.map(it => it.id));
+  assert.deepEqual((await ML.collectionOf(ben, copy.folder.id)).items.map(it => it.id), asBen.items.map(it => it.id));
   // Deleting a thing takes it out of every collection.
-  assert.ok(L.deleteLesson(ana, made.plan).ok);
-  assert.ok(!order().includes('plan'));
-  assert.equal(q.get("SELECT COUNT(*) n FROM game_folder_items WHERE kind='plan' AND game_id=?", made.plan).n, 0);
+  assert.ok((await L.deleteLesson(ana, made.plan)).ok);
+  assert.ok(!(await order()).includes('plan'));
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM game_folder_items WHERE kind='plan' AND game_id=?", made.plan)).n, 0);
 });
 
-test('migration 0153 on a database that already has folders: every folder and its order kept, items become kind game', () => {
+test('migration 0153 on a database that already has folders: every folder and its order kept, items become kind game', async () => {
   const entry = dbm.MIGRATIONS.find(m => m[0] === '0153_one_library');
   assert.ok(entry, 'listed');
   const old = new Database(':memory:');
@@ -210,23 +210,23 @@ test('migration 0153 on a database that already has folders: every folder and it
   assert.ok(old.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='game_folder_items_game'").get(), 'its index is back');
   old.close();
   // And this database ran it once.
-  assert.ok(q.get("SELECT 1 FROM migrations WHERE name='0153_one_library'"));
+  assert.ok(await qa.get("SELECT 1 FROM migrations WHERE name='0153_one_library'"));
 });
 
-test('every query My library makes uses an index (no full scan of a big table), and none per row', () => {
+test('every query My library makes uses an index (no full scan of a big table), and none per row', async () => {
   const seen = [];
-  const orig = { all: q.all, get: q.get };
-  q.all = (sql, ...p) => { seen.push([sql, p]); return orig.all(sql, ...p); };
-  q.get = (sql, ...p) => { seen.push([sql, p]); return orig.get(sql, ...p); };
+  const orig = { all: qa.all, get: qa.get };
+  qa.all = (sql, ...p) => { seen.push([sql, p]); return orig.all(sql, ...p); };
+  qa.get = (sql, ...p) => { seen.push([sql, p]); return orig.get(sql, ...p); };
   try {
-    ML.libraryOf(ana, { classId: cls.id });
+    await ML.libraryOf(ana, { classId: cls.id });
     const n1 = seen.length;
     // Twice as many things: the same number of queries.
-    oneOfEach(ana, school);
+    await oneOfEach(ana, school);
     seen.length = 0;
-    ML.libraryOf(ana, { classId: cls.id });
+    await ML.libraryOf(ana, { classId: cls.id });
     assert.ok(seen.length <= n1 + 2, `no query per row (${n1} then ${seen.length})`);
-  } finally { q.all = orig.all; q.get = orig.get; }
+  } finally { qa.all = orig.all; qa.get = orig.get; }
   const BIG = /^(SCAN) (games|game_sets|manip_boards|question_sets|question_set_items|lessons|lesson_steps|made_books|made_book_classes|live_sets|rubrics|class_lessons|game_folder_items|homeroom_lessons|school_members|users)\b(?! USING)/;
   const mine = seen.filter(([sql]) => /game_sets|manip_boards|question_sets|lessons|made_book|live_sets|rubrics|class_lessons|homeroom_lessons|FROM games/.test(sql));
   assert.ok(mine.length >= 8, 'the library\'s own queries were seen');

@@ -20,12 +20,12 @@ export const router = Router();
 const CSS = raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}"><link rel="stylesheet" href="/css/schools.css?v=${VERSION}">`);
 const b = req => req.body || {};
 const err = (req, res, code, status = 400, field) => res.status(status).json({ error: req.t(`rubrics.errors.${code}`), ...(field ? { field } : {}) });
-const no = (req, res) => (req.path.startsWith('/api/') ? res.status(404).json({ error: req.t('rubrics.errors.notFound') }) : notFound(req, res, req.t('rubrics.errors.notFound')));
-const send = (req, res, r, extra = {}) => (r.ok ? res.json({ ok: true, ...extra }) : r.code === 'notFound' ? no(req, res) : err(req, res, r.code));
+const no = async (req, res) => (req.path.startsWith('/api/') ? res.status(404).json({ error: req.t('rubrics.errors.notFound') }) : await notFound(req, res, req.t('rubrics.errors.notFound')));
+const send = async (req, res, r, extra = {}) => (r.ok ? res.json({ ok: true, ...extra }) : r.code === 'notFound' ? await no(req, res) : err(req, res, r.code));
 const optional = (t, label) => html`${label} <span class="muted">${t('school.optional')}</span>`;
 /** The schools where the user is staff (by membership; the platform admin works from Schools instead). */
-const staffSchools = u => S.schoolsOf(u.id).filter(s => s.role !== 'student');
-const isStaff = (u, schoolId) => ['admin', 'teacher'].includes(S.roleIn(u, schoolId));
+const staffSchools = async u => (await S.schoolsOf(u.id)).filter(s => s.role !== 'student');
+const isStaff = async (u, schoolId) => ['admin', 'teacher'].includes(await S.roleIn(u, schoolId));
 const pts = (t, p) => t('rubrics.pointsN', { count: +(+p).toFixed(1) });
 
 /** The lesson library's tabs, with Rubrics (routes/lessons.js shows the same three). */
@@ -38,26 +38,26 @@ const meta = (t, r) => [t('rubrics.criteriaN', { count: r.criteria.length }), t(
 const metaLine = parts => parts.filter(Boolean).map((x, i) => html`${i ? ' · ' : ''}<span class="nw">${x}</span>`);
 
 // ================================================================ library
-router.get('/teach/rubrics', requireUser, (req, res) => {
+router.get('/teach/rubrics', requireUser, async (req, res) => {
   const t = req.t, u = req.user;
-  const schools = staffSchools(u);
-  if (!schools.length) return S.isPlatformAdmin(u) ? res.redirect('/admin/schools') : no(req, res);
+  const schools = await staffSchools(u);
+  if (!schools.length) return S.isPlatformAdmin(u) ? res.redirect('/admin/schools') : await no(req, res);
   const school = schools.find(s => s.id === req.query.school) || schools[0];
   const tab = ['shared', 'starters'].includes(req.query.tab) ? req.query.tab : 'mine';
   const open = req.query.open === 'ai' ? 'ai' : null;
   const q = extra => `/teach/rubrics?school=${school.id}${extra || ''}`;
-  const row = (r, own) => html`<li class="panel lessonrow rb-row">
+  const row = async (r, own) => html`<li class="panel lessonrow rb-row">
     <a class="lr-main" href="/teach/rubrics/${r.id}"><b dir="auto">${r.title}</b><span class="small muted">${metaLine([own ? '' : r.owner_name, ...meta(t, r)])}</span>
       <span class="lr-chips">${r.shared ? html`<span class="chip-s">${ico('🏫', { size: 18 })} ${t('lessons.lesson.sharedChip')}</span>` : ''}${r.uses ? html`<span class="chip-s">${ico('📌', { size: 18 })} ${t('rubrics.usedN', { count: r.uses })}</span>` : ''}${r.source.startsWith('csq:') ? html`<span class="chip-s">${ico('💻', { size: 18 })} ${t('cs.program.title')}</span>` : ''}</span></a>
     <span class="acts">${own ? html`<details class="inline-menu"><summary class="btn btn-sm" aria-label="${t('school.moreFor', { name: r.title })}">⋯</summary><div class="menu">
         <a class="btn btn-sm" href="/teach/rubrics/${r.id}/print">${ico('🖨️', { size: 18 })} ${t('rubrics.print')}</a>
         <form data-api="/api/rubrics/${r.id}/copy"><button class="btn btn-sm" type="submit">${ico('📄', { size: 18 })} ${t('rubrics.copy')}</button></form>
         ${shareForm(t, r)}
-        ${deleteForm(t, r)}
+        ${await deleteForm(t, r)}
       </div></details>` : html`<form data-api="/api/rubrics/${r.id}/copy"><button class="btn btn-sm btn-primary" type="submit">${ico('📄', { size: 18 })} ${t('rubrics.copyMine')}</button></form>`}</span></li>`;
   let content;
   if (tab === 'mine') {
-    const list = R.rubricsOf(u.id, school.id);
+    const list = await R.rubricsOf(u.id, school.id);
     content = html`<div class="libtools">
       <form class="row grow" data-api="/api/rubrics" novalidate><input type="hidden" name="schoolId" value="${school.id}">
         <label class="sr-only" for="nr-t">${t('rubrics.editor.title')}</label><input class="input grow" id="nr-t" name="title" maxlength="${R.LIMITS.title}" placeholder="${t('rubrics.newPlaceholder')}" required>
@@ -70,11 +70,11 @@ router.get('/teach/rubrics', requireUser, (req, res) => {
           <div class="formacts wide"><button class="btn btn-primary" type="submit">${ico('✨', { size: 18 })} ${t('rubrics.ai.make')}</button><p class="small muted">${t('rubrics.ai.note')}</p></div>
         </form></details>
     </div>
-    ${list.length ? html`<ul class="plain lessonlist" id="rubric-list">${list.map(r => row(r, true))}</ul>`
+    ${list.length ? html`<ul class="plain lessonlist" id="rubric-list">${await Promise.all(list.map(async r => await row(r, true)))}</ul>`
       : emptyState({ emoji: '📏', title: t('rubrics.empty'), text: t('rubrics.emptyText') })}`;
   } else if (tab === 'shared') {
-    const list = R.sharedRubrics(u, school.id);
-    content = list.length ? html`<ul class="plain lessonlist">${list.map(r => row(r, false))}</ul>` : emptyState({ emoji: '🏫', title: t('rubrics.sharedEmpty'), text: t('rubrics.sharedEmptyText') });
+    const list = await R.sharedRubrics(u, school.id);
+    content = list.length ? html`<ul class="plain lessonlist">${await Promise.all(list.map(async r => await row(r, false)))}</ul>` : emptyState({ emoji: '🏫', title: t('rubrics.sharedEmpty'), text: t('rubrics.sharedEmptyText') });
   } else {
     const list = R.starters();
     const bands = [...new Set(list.map(s => s.band))];
@@ -90,7 +90,7 @@ router.get('/teach/rubrics', requireUser, (req, res) => {
   <p class="muted rb-intro">${t('rubrics.intro')}</p>
   <nav class="chips rb-subtabs" aria-label="${t('rubrics.title')}"><a class="chip" href="${q()}" ${tab === 'mine' ? raw('aria-current="page"') : ''}>${t('rubrics.mine')}</a><a class="chip" href="${q('&tab=shared')}" ${tab === 'shared' ? raw('aria-current="page"') : ''}>${t('rubrics.shared')}</a><a class="chip" href="${q('&tab=starters')}" ${tab === 'starters' ? raw('aria-current="page"') : ''}>${ico('💻', { size: 18 })} ${t('rubrics.starters.title')}</a></nav>
   ${content}`;
-  page(req, res, { title: t('rubrics.title'), active: 'classes', mid: true, body, head: CSS, scripts: ['/js/schools.js'], back: `/teach/lessons?school=${school.id}`, backLabel: t('lessons.library.title') });
+  await page(req, res, { title: t('rubrics.title'), active: 'classes', mid: true, body, head: CSS, scripts: ['/js/schools.js'], back: `/teach/lessons?school=${school.id}`, backLabel: t('lessons.library.title') });
 });
 function shareForm(t, r, id = null) {
   const toast = r.shared ? t('rubrics.unsharedToast') : t('rubrics.sharedToast');
@@ -98,8 +98,8 @@ function shareForm(t, r, id = null) {
   return html`<form data-api="/api/rubrics/${r.id}/share" data-reload data-toast="${toast}"><input type="hidden" name="shared" value="${r.shared ? '0' : '1'}"><button class="btn btn-sm" type="submit">${r.shared ? t('rubrics.unshare') : html`🏫 ${t('rubrics.share')}`}</button></form>`;
 }
 /** Delete: a rubric in use comes off its lessons too, and the confirm says so (detach=1). */
-function deleteForm(t, r, id = null) {
-  const uses = r.uses !== undefined ? r.uses : R.usage(r.id).length;
+async function deleteForm(t, r, id = null) {
+  const uses = r.uses !== undefined ? r.uses : (await R.usage(r.id)).length;
   const confirm = uses ? t('rubrics.deleteUsedConfirm', { title: r.title, count: uses }) : t('rubrics.deleteConfirm', { title: r.title });
   const inner = html`<input type="hidden" name="detach" value="${uses ? '1' : '0'}">`;
   if (id) return html`<form id="${id}" hidden data-api="/api/rubrics/${r.id}/delete" data-confirm="${confirm}">${inner}</form>`;
@@ -107,13 +107,13 @@ function deleteForm(t, r, id = null) {
 }
 
 // ================================================================ one rubric: editor / view
-router.get('/teach/rubrics/:id', requireUser, (req, res) => {
+router.get('/teach/rubrics/:id', requireUser, async (req, res) => {
   const t = req.t, u = req.user;
-  const r = R.getRubric(req.params.id);
-  if (!R.canSeeRubric(u, r)) return no(req, res);
-  const edit = R.canEditRubric(u, r);
-  const school = S.getSchool(r.school_id);
-  const uses = R.usage(r.id);
+  const r = await R.getRubric(req.params.id);
+  if (!(await R.canSeeRubric(u, r))) return await no(req, res);
+  const edit = await R.canEditRubric(u, r);
+  const school = await S.getSchool(r.school_id);
+  const uses = await R.usage(r.id);
   const notice = req.query.drafted ? html`<p class="notice ${req.query.drafted === 'ai' ? '' : 'warn'}">${req.query.drafted === 'ai' ? `✨ ${t('rubrics.ai.done')}` : t('rubrics.ai.template')}</p>`
     : req.query.copied ? html`<p class="notice good">${ico('📄', { size: 18 })} ${t('rubrics.copiedNotice')}</p>` : req.query.imported ? html`<p class="notice good">${ico('💻', { size: 18 })} ${t('rubrics.starters.added')}</p>` : '';
   const usedIn = uses.length ? html`<section class="panel"><h2>${ico('📌', { size: 28 })} ${t('rubrics.usedIn')}</h2><ul class="plain assignedlist">${uses.map(x => html`<li><a href="/teach/lessons/${x.lessonId}" dir="auto">${x.title}</a> <span class="small muted">${[x.whole ? t('rubrics.wholeLesson') : '', x.steps ? t('rubrics.stepsN', { count: x.steps }) : ''].filter(Boolean).join(' · ')}</span></li>`)}</ul></section>`
@@ -150,19 +150,19 @@ router.get('/teach/rubrics/:id', requireUser, (req, res) => {
   ${edit ? html`<details class="panel rb-preview"><summary>${ico('👀', { size: 18 })} ${t('rubrics.preview')}</summary>${rubricGrid(t, r)}</details>` : ''}
   ${usedIn}
   <form id="rc-${r.id}" hidden data-api="/api/rubrics/${r.id}/copy"></form>
-  ${edit ? html`${shareForm(t, r, `rsh-${r.id}`)}<div class="row rb-danger"><button class="btn btn-danger" type="submit" form="rdel-${r.id}">${t('rubrics.delete')}</button></div>${deleteForm(t, { ...r, uses: uses.length }, `rdel-${r.id}`)}` : ''}`;
-  page(req, res, { title: r.title, active: 'classes', mid: true, body, head: CSS, scripts: ['/js/schools.js'], back: `/teach/rubrics?school=${r.school_id}`, backLabel: t('rubrics.title') });
+  ${edit ? html`${shareForm(t, r, `rsh-${r.id}`)}<div class="row rb-danger"><button class="btn btn-danger" type="submit" form="rdel-${r.id}">${t('rubrics.delete')}</button></div>${await deleteForm(t, { ...r, uses: uses.length }, `rdel-${r.id}`)}` : ''}`;
+  await page(req, res, { title: r.title, active: 'classes', mid: true, body, head: CSS, scripts: ['/js/schools.js'], back: `/teach/rubrics?school=${r.school_id}`, backLabel: t('rubrics.title') });
 });
 
 /** Print view: the grid black on white, with lines to write a student's name and points (no site navigation). */
-router.get('/teach/rubrics/:id/print', requireUser, (req, res) => {
-  const t = req.t, r = R.getRubric(req.params.id);
-  if (!R.canSeeRubric(req.user, r)) return no(req, res);
+router.get('/teach/rubrics/:id/print', requireUser, async (req, res) => {
+  const t = req.t, r = await R.getRubric(req.params.id);
+  if (!(await R.canSeeRubric(req.user, r))) return await no(req, res);
   const body = html`<div class="printdoc rb-print"><div class="printbar row noprint"><a class="btn" href="/teach/rubrics/${r.id}">← ${t('rubrics.backToRubric')}</a><button class="btn btn-primary" type="button" data-print>${ico('🖨️', { size: 18 })} ${t('rubrics.print')}</button></div>
     <h1 dir="auto">${r.title}</h1>${r.description ? html`<p dir="auto">${r.description}</p>` : ''}
     <p class="rb-print-lines"><span>${t('rubrics.printName')} ____________________</span><span>${t('rubrics.printPoints', { max: +R.maxPoints(r).toFixed(1) })}</span></p>
     ${rubricGrid(t, r)}</div>`;
-  page(req, res, { title: r.title, body, head: CSS, bare: true, bodyClass: 'printpage', scripts: ['/js/print.js'] });
+  await page(req, res, { title: r.title, body, head: CSS, bare: true, bodyClass: 'printpage', scripts: ['/js/print.js'] });
 });
 
 // ================================================================ APIs
@@ -194,61 +194,61 @@ function saveErr(req, res, code, v) {
 }
 const blank = (t, title) => ({ title, levels: R.defaultLevels(t), criteria: [1, 2, 3].map(n => ({ name: t('rubrics.editor.criterionN', { n }), descs: [] })) });
 
-router.post('/api/rubrics', requireUser, rateLimit('rubric-new', 120, 3600e3), (req, res) => {
+router.post('/api/rubrics', requireUser, rateLimit('rubric-new', 120, 3600e3), async (req, res) => {
   const { schoolId, title } = b(req);
   if (!String(title || '').trim()) return err(req, res, 'rubricTitle', 400, 'title');
-  const r = R.createRubric(req.user, String(schoolId || ''), blank(req.t, title));
-  if (!r.ok) return send(req, res, r);
+  const r = await R.createRubric(req.user, String(schoolId || ''), blank(req.t, title));
+  if (!r.ok) return await send(req, res, r);
   res.json({ ok: true, redirect: `/teach/rubrics/${r.rubric.id}` });
 });
 /** ✨ Draft a rubric with AI: only the task and grade the teacher typed are sent (never students' work). */
 router.post('/api/rubrics/draft', requireUser, rateLimit('rubric-ai', 30, 3600e3), async (req, res) => {
   const { schoolId, task, grade, levels } = b(req);
-  if (!S.getSchool(schoolId) || !isStaff(req.user, schoolId)) return no(req, res);
+  if (!(await S.getSchool(schoolId)) || !(await isStaff(req.user, schoolId))) return await no(req, res);
   if (!String(task || '').trim()) return err(req, res, 'task', 400, 'task');
   let d;
   try { d = await draftRubric({ task: String(task).slice(0, 300), grade: String(grade || '').slice(0, 12), levels, locale: req.locale, t: req.t }); }
   catch { return err(req, res, 'aiFailed', 503); }
-  const r = R.createRubric(req.user, schoolId, d.draft, { source: d.ai ? 'ai' : '' });
-  if (!r.ok) return send(req, res, r);
-  audit(req.user.id, 'rubric.draft', r.rubric.id, { ai: d.ai });
+  const r = await R.createRubric(req.user, schoolId, d.draft, { source: d.ai ? 'ai' : '' });
+  if (!r.ok) return await send(req, res, r);
+  await audit(req.user.id, 'rubric.draft', r.rubric.id, { ai: d.ai });
   res.json({ ok: true, redirect: `/teach/rubrics/${r.rubric.id}?drafted=${d.ai ? 'ai' : 'template'}` });
 });
-router.post('/api/rubrics/import', requireUser, rateLimit('rubric-new', 120, 3600e3), (req, res) => {
+router.post('/api/rubrics/import', requireUser, rateLimit('rubric-new', 120, 3600e3), async (req, res) => {
   const { schoolId, key } = b(req);
-  if (!S.getSchool(schoolId) || !isStaff(req.user, schoolId)) return no(req, res);
-  const r = R.importStarter(req.user, schoolId, String(key || ''), req.t);
-  if (!r.ok) return send(req, res, r);
+  if (!(await S.getSchool(schoolId)) || !(await isStaff(req.user, schoolId))) return await no(req, res);
+  const r = await R.importStarter(req.user, schoolId, String(key || ''), req.t);
+  if (!r.ok) return await send(req, res, r);
   res.json({ ok: true, redirect: `/teach/rubrics/${r.rubric.id}?imported=1` });
 });
-router.post('/api/rubrics/:id', requireUser, (req, res) => {
+router.post('/api/rubrics/:id', requireUser, async (req, res) => {
   const body = b(req), t = req.t;
-  const r = R.getRubric(req.params.id); if (!R.canEditRubric(req.user, r)) return no(req, res);
+  const r = await R.getRubric(req.params.id); if (!(await R.canEditRubric(req.user, r))) return await no(req, res);
   const f = fromForm(body);
   const levels = f.levels || r.levels.map(l => ({ ...l })), criteria = f.criteria || r.criteria.map(c => ({ ...c, descs: [...c.descs] }));
   // JSON callers may send levels / criteria arrays directly.
   const lv = Array.isArray(body.levels) ? body.levels : levels, cr = Array.isArray(body.criteria) ? body.criteria : criteria;
   if (body.op) applyOp(t, body.op, lv, cr);
   const v = { title: body.title, description: body.description, levels: lv, criteria: cr };
-  const out = R.updateRubric(req.user, r.id, v);
-  if (!out.ok) return out.code === 'notFound' ? no(req, res) : saveErr(req, res, out.code, { levels: lv, criteria: cr });
+  const out = await R.updateRubric(req.user, r.id, v);
+  if (!out.ok) return out.code === 'notFound' ? await no(req, res) : saveErr(req, res, out.code, { levels: lv, criteria: cr });
   // A row button: back to the same place in the editor (the version in the address makes it a fresh page load).
   if (body.op) { const [name, arg] = String(body.op).split(':'); const at = /Level/.test(name) ? 'levels' : name === 'addCriterion' ? `crit-${cr.length - 1}` : `crit-${Math.max(0, Math.min(cr.length - 1, +arg + (name === 'down' ? 1 : name === 'up' ? -1 : 0)))}`;
     return res.json({ ok: true, redirect: `/teach/rubrics/${r.id}?v=${out.rubric.version}#${at}` }); }
   res.json({ ok: true });
 });
-router.post('/api/rubrics/:id/share', requireUser, (req, res) => {
+router.post('/api/rubrics/:id/share', requireUser, async (req, res) => {
   const v = b(req).shared;
-  send(req, res, R.updateRubric(req.user, req.params.id, { shared: v === true || v === '1' || v === 'true' }));
+  await send(req, res, await R.updateRubric(req.user, req.params.id, { shared: v === true || v === '1' || v === 'true' }));
 });
-router.post('/api/rubrics/:id/copy', requireUser, rateLimit('rubric-new', 120, 3600e3), (req, res) => {
-  const r = R.copyRubric(req.user, req.params.id, { t: req.t });
-  send(req, res, r, r.ok ? { redirect: `/teach/rubrics/${r.rubric.id}?copied=1` } : {});
+router.post('/api/rubrics/:id/copy', requireUser, rateLimit('rubric-new', 120, 3600e3), async (req, res) => {
+  const r = await R.copyRubric(req.user, req.params.id, { t: req.t });
+  await send(req, res, r, r.ok ? { redirect: `/teach/rubrics/${r.rubric.id}?copied=1` } : {});
 });
-router.post('/api/rubrics/:id/delete', requireUser, (req, res) => {
-  const r0 = R.getRubric(req.params.id);
+router.post('/api/rubrics/:id/delete', requireUser, async (req, res) => {
+  const r0 = await R.getRubric(req.params.id);
   const d = b(req).detach;
-  const r = R.deleteRubric(req.user, req.params.id, { detach: d === true || d === '1' || d === 'true' });
+  const r = await R.deleteRubric(req.user, req.params.id, { detach: d === true || d === '1' || d === 'true' });
   if (!r.ok && r.code === 'inUse') return res.status(409).json({ error: req.t('rubrics.errors.inUse', { count: r.uses.length }), code: 'inUse', uses: r.uses });
-  send(req, res, r, r.ok ? { redirect: `/teach/rubrics?school=${r0.school_id}`, toast: req.t('rubrics.deletedToast') } : {});
+  await send(req, res, r, r.ok ? { redirect: `/teach/rubrics?school=${r0.school_id}`, toast: req.t('rubrics.deletedToast') } : {});
 });

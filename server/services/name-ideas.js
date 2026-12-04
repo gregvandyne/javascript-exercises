@@ -25,7 +25,7 @@ export async function nameIdeas(count = 3) {
   const out = [];
   for (let i = 0; i < count * 8 && out.length < count; i++) {
     const v = nameIdea();
-    if (out.some(x => x.toLowerCase() === v.toLowerCase()) || isRetiredName(v)) continue;
+    if (out.some(x => x.toLowerCase() === v.toLowerCase()) || (await isRetiredName(v))) continue;
     if (await qa.get('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', v)) continue;
     out.push(v);
   }

@@ -16,7 +16,7 @@ const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
 const F = await import('../../server/services/figures.js');
 const FS = await import('../../server/services/figures-steps.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -24,13 +24,13 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.FIG_SHOTS || '';
 
-const boss = createUser({ username: 'FigAssignB', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Assign Browser Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-const A = S.createClass(boss, oak.id, { name: 'Grade 7 Math' }).class;
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Kim Kid' }).user.id);
-S.addToClass(boss, A.id, kid.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'FigAssignB', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Assign Browser Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+const A = (await S.createClass(boss, oak.id, { name: 'Grade 7 Math' })).class;
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Kim Kid' })).user.id);
+await S.addToClass(boss, A.id, kid.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -44,7 +44,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 const LAPTOP = () => ({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
 async function open(who, path, opts = LAPTOP()) {
   const ctx = await browser.newContext(opts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${path}`);
   return { ctx, page, errors };
@@ -53,7 +53,7 @@ const shot = async (page, name, full = false) => { if (SHOTS) await page.screens
 const isoDay = ms => new Date(ms).toISOString().slice(0, 10);
 
 test('assign from the builder, answer and hand in as a student, answers after the due date', { skip }, async () => {
-  const id = F.createWorksheet(boss, { title: 'Readings and triangles', grade: '7', items: [['reading.caliper', 7], ['protractor', 7], ['triangle', 7]].map(([gen, seed]) => ({ kind: F.genOf(gen).kind, gen, seed })) }).id;
+  const id = (await F.createWorksheet(boss, { title: 'Readings and triangles', grade: '7', items: [['reading.caliper', 7], ['protractor', 7], ['triangle', 7]].map(([gen, seed]) => ({ kind: F.genOf(gen).kind, gen, seed })) })).id;
   // The builder: Assign to class opens the form.
   const t = await open(boss, `/figures/worksheets/${id}`);
   await t.page.waitForSelector('.fg-item:nth-child(3)');
@@ -72,7 +72,7 @@ test('assign from the builder, answer and hand in as a student, answers after th
   const link = await t.page.getAttribute('#fg-assign-done a', 'href');
   assert.deepEqual(t.errors, []);
   await t.ctx.close();
-  const cl = L.getClassLesson(link.split('/').pop()), step = L.steps(cl.lesson_id)[0], items = FS.itemsOf(step);
+  const cl = await L.getClassLesson(link.split('/').pop()), step = (await L.steps(cl.lesson_id))[0], items = FS.itemsOf(step);
 
   // The student: three figures, blanks with units, no sideways scroll on a phone.
   const phone = await open(kid, link, { ...devices['iPhone 13'], deviceScaleFactor: 1 });
@@ -99,12 +99,12 @@ test('assign from the builder, answer and hand in as a student, answers after th
   assert.match(await s.page.textContent('.fs-score'), /You got 2 of 3 right \(67%\)/);
   assert.equal(await s.page.locator('.fs-mark.ok').count(), 2);
   // After the due date, with Show answers on: answers and worked lines.
-  q.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * 24 * 3600e3)}T00:00:00Z`), cl.id);
+  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.parse(`${isoDay(Date.now() - 3 * 24 * 3600e3)}T00:00:00Z`), cl.id);
   await s.page.reload();
   await s.page.waitForSelector('.fs-key');
   assert.equal(await s.page.locator('.fs-key').count(), 3);
   assert.match(await s.page.textContent('.fs-q:nth-child(3) .fs-key'), new RegExp(items[2].answer));
-  assert.ok(await s.page.locator('.fs-q:nth-child(3) .fs-work li').count() > 0);
+  assert.ok((await s.page.locator('.fs-q:nth-child(3) .fs-work li').count()) > 0);
   await shot(s.page, 'student-after-due-answers', true);
   assert.deepEqual(s.errors, []);
   await s.ctx.close();

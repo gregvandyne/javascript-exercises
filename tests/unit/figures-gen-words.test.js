@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/figures.js');
@@ -131,58 +131,58 @@ test('the Oomba Canvas self-test passes in every language (as in English): a num
 });
 
 // ---------------------------------------------------------------- the product
-const boss = createUser({ username: 'WordsBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Words Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Words' });
-const A = S.createClass(boss, oak.id, { name: '9A' }).class;
-const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tomas Teacher', role: 'teacher' }).user.id);
-const LT = getUser(T.id);
+const boss = await createUser({ username: 'WordsBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Words Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Words' });
+const A = (await S.createClass(boss, oak.id, { name: '9A' })).class;
+const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tomas Teacher', role: 'teacher' })).user.id);
+const LT = await getUser(T.id);
 // T has the Teacher plan, with paid plans on for everyone (docs/decisions.md "Figures and the Manipulatives: Teacher plan only").
 const TOOLS = await import('./_tools-plan.js');
-TOOLS.plansOn(); TOOLS.givePlan(T.id);
+TOOLS.plansOn(); await TOOLS.givePlan(T.id);
 
-test('migration 0101: question_sets.lang, English for every older set', () => {
-  assert.ok(q.all('PRAGMA table_info(question_sets)').some(c => c.name === 'lang' && c.dflt_value === "'en'"));
+test('migration 0101: question_sets.lang, English for every older set', async () => {
+  assert.ok((await qa.all('PRAGMA table_info(question_sets)')).some(c => c.name === 'lang' && c.dflt_value === "'en'"));
 });
 
-test('a worksheet keeps its language and deals in it; saved questions keep their words; choices stay linked; labels keep their answer', () => {
-  const es = F.createWorksheet(LT, { title: 'Hoja', lang: 'es' });
-  assert.equal(F.ownWorksheet(LT, es.id).lang, 'es');
-  assert.equal(F.createWorksheet(LT, { title: 'Sheet' }).ok, true);
-  assert.equal(F.ownWorksheet(LT, F.createWorksheet(LT, { title: 'Odd', lang: 'xx' }).id).lang, 'en', 'an unknown language is English');
+test('a worksheet keeps its language and deals in it; saved questions keep their words; choices stay linked; labels keep their answer', async () => {
+  const es = await F.createWorksheet(LT, { title: 'Hoja', lang: 'es' });
+  assert.equal((await F.ownWorksheet(LT, es.id)).lang, 'es');
+  assert.equal((await F.createWorksheet(LT, { title: 'Sheet' })).ok, true);
+  assert.equal((await F.ownWorksheet(LT, (await F.createWorksheet(LT, { title: 'Odd', lang: 'xx' })).id)).lang, 'en', 'an unknown language is English');
   // A starter question, a re-deal and a swap: in Spanish.
-  assert.ok(F.addItem(LT, es.id, { kind: 'rectangle', gen: 'rectangle', seed: 5 }).ok);
-  let it = F.itemsOf(es.id)[0];
+  assert.ok((await F.addItem(LT, es.id, { kind: 'rectangle', gen: 'rectangle', seed: 5 })).ok);
+  let it = (await F.itemsOf(es.id))[0];
   assert.equal(it.question, W.TABLES.es.rectangle.q); assert.equal(it.work[0], W.TABLES.es.rectangle.work[0]);
-  assert.ok(F.regenItem(LT, es.id, it.id).ok);
-  assert.equal(F.itemsOf(es.id)[0].question, W.TABLES.es.rectangle.q);
-  assert.ok(F.swapItem(LT, es.id, it.id, 'barGraph').ok);
-  it = F.itemsOf(es.id)[0];
+  assert.ok((await F.regenItem(LT, es.id, it.id)).ok);
+  assert.equal((await F.itemsOf(es.id))[0].question, W.TABLES.es.rectangle.q);
+  assert.ok((await F.swapItem(LT, es.id, it.id, 'barGraph')).ok);
+  it = (await F.itemsOf(es.id))[0];
   assert.equal(it.question, W.TABLES.es.barGraph.q, 'swapped: still Spanish');
   assert.deepEqual(it.data.categories, ['Apples', 'Bananas', 'Grapes'].map(x => W.TABLES.es.barGraph.fig[x]), 'the figure\'s words too');
   // A translated figure keeps its generator (and its answer) after a save and when the answer is looked up.
-  assert.ok(F.updateItem(LT, es.id, it.id, { question: 'Cuenta los alumnos.' }).ok);
-  it = F.itemsOf(es.id)[0];
+  assert.ok((await F.updateItem(LT, es.id, it.id, { question: 'Cuenta los alumnos.' })).ok);
+  it = (await F.itemsOf(es.id))[0];
   assert.equal(it.question, 'Cuenta los alumnos.'); assert.equal(it.gen, 'barGraph'); assert.ok(it.work.length && it.work[0] === W.TABLES.es.barGraph.work[0], 'its worked lines are still the generator\'s, in Spanish');
   const ans = F.answerOf(it); assert.ok(ans && Number.isFinite(ans.value), 'answerOf finds the Spanish figure\'s generator');
   // A Spanish choice question stays linked to its generator: the right option is worked out from the figure.
-  assert.ok(F.addItem(LT, es.id, { kind: 'pedigree', gen: 'pedigree', seed: 11 }).ok);
-  const ped = F.itemsOf(es.id).find(x => x.kind === 'pedigree');
+  assert.ok((await F.addItem(LT, es.id, { kind: 'pedigree', gen: 'pedigree', seed: 11 })).ok);
+  const ped = (await F.itemsOf(es.id)).find(x => x.kind === 'pedigree');
   assert.deepEqual(ped.choices, W.TABLES.es.pedigree.choices); assert.equal(ped.answerKey, 'gen:pedigree');
   assert.equal(ped.correct, F.generate('pedigree', 11).correct, 'the same right option as in English');
   assert.equal(F.answerOf(ped).value, ped.correct);
   // Assign: every question has its answer.
-  const r = FS.assignWorksheet(LT, es.id, S.createClass(boss, oak.id, { name: '9B', teacherId: T.id }).class.id);
+  const r = await FS.assignWorksheet(LT, es.id, (await S.createClass(boss, oak.id, { name: '9B', teacherId: T.id })).class.id);
   assert.equal(r.ok, true, JSON.stringify(r));
   // An English worksheet's saved question keeps its English words, whatever language the teacher uses now.
-  const en = F.createWorksheet(LT, { title: 'Old', items: [{ kind: 'rectangle', gen: 'rectangle', seed: 5 }] });
-  const old = F.itemsOf(en.id)[0];
+  const en = await F.createWorksheet(LT, { title: 'Old', items: [{ kind: 'rectangle', gen: 'rectangle', seed: 5 }] });
+  const old = (await F.itemsOf(en.id))[0];
   assert.equal(old.question, CAT.genOf('rectangle').q);
-  assert.ok(F.updateItem(LT, en.id, old.id, { hide: false }).ok);
-  assert.deepEqual(F.itemsOf(en.id)[0].work, old.work, 'kept in English');
+  assert.ok((await F.updateItem(LT, en.id, old.id, { hide: false })).ok);
+  assert.deepEqual((await F.itemsOf(en.id))[0].work, old.work, 'kept in English');
   // A saved English choice question with English options: still linked.
-  assert.ok(F.addItem(LT, en.id, { kind: 'osmosis', gen: 'osmosis', seed: 3 }).ok);
-  assert.equal(F.itemsOf(en.id).find(x => x.kind === 'osmosis').answerKey, 'gen:osmosis');
+  assert.ok((await F.addItem(LT, en.id, { kind: 'osmosis', gen: 'osmosis', seed: 3 })).ok);
+  assert.equal((await F.itemsOf(en.id)).find(x => x.kind === 'osmosis').answerKey, 'gen:osmosis');
 });
 
 test('the AI drafters and their templates: the worksheet\'s language in the prompt, its generators in it', async () => {
@@ -190,17 +190,17 @@ test('the AI drafters and their templates: the worksheet\'s language in the prom
   F.hooks.create = async req => { seen.push(req); return { model: 'mock', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify({ title: 'Prueba', items: [
     { kind: 'triangle', question: 'Imposible', data: JSON.stringify({ AB: 1, BC: 1, CA: 5 }), answerType: 'number', answerKey: 'sides.CA', choices: [], correct: 0 }] }) }] }; };
   try {
-    const w = F.createWorksheet(LT, { title: '', lang: 'fr' });
+    const w = await F.createWorksheet(LT, { title: '', lang: 'fr' });
     const r = await F.draftWorksheet(LT, w.id, { brief: 'triangles rectangles', count: 1 });
     assert.equal(r.ai, true); assert.equal(r.repaired, 1);
     assert.match(seen[0].messages[0].content, /in French/); assert.doesNotMatch(seen[0].messages[0].content, /US English/);
-    assert.equal(F.itemsOf(w.id)[0].question, W.TABLES.fr.triangle.q, 'repaired by its generator, in French');
-    const t = F.createWorksheet(LT, { title: '', purpose: 'test', lang: 'ja' });
+    assert.equal((await F.itemsOf(w.id))[0].question, W.TABLES.fr.triangle.q, 'repaired by its generator, in French');
+    const t = await F.createWorksheet(LT, { title: '', purpose: 'test', lang: 'ja' });
     seen.length = 0;
     F.hooks.create = async req => { seen.push(req); return { model: 'mock', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify({ title: 'Test', items: [{ gen: 'freeBody', kind: '', question: '', data: '', answerType: 'number', answerKey: '', choices: [], correct: 0 }] }) }] }; };
     await F.draftTest(LT, t.id, { topic: 'forces', subject: 'physics', count: 1 });
     assert.match(seen[0].messages[0].content, /in Japanese/);
-    assert.equal(F.itemsOf(t.id)[0].question.includes('kg'), true); assert.notEqual(F.itemsOf(t.id)[0].question, CAT.genOf('freeBody').q);
+    assert.equal((await F.itemsOf(t.id))[0].question.includes('kg'), true); assert.notEqual((await F.itemsOf(t.id))[0].question, CAT.genOf('freeBody').q);
   } finally { F.hooks.create = null; }
   // Without the AI: the template, in the language.
   for (const it of F.templateItems({ brief: 'area', count: 3, lang: 'de' })) assert.equal(it.question, W.TABLES.de[it.gen].q);

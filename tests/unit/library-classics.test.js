@@ -181,7 +181,7 @@ let server, BASE;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); BASE = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.closeAllConnections(); server.close(); });
 async function call(p, { method = 'GET', body, user = null } = {}) {
-  const headers = { ...(user ? { cookie: cookieOf(user.id) } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
+  const headers = { ...(user ? { cookie: await cookieOf(user.id) } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
   const r = await fetch(BASE + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json };
@@ -232,7 +232,7 @@ test('the reader: a text-only page has no picture and keeps its paragraphs; pict
   const { config, TTS_ALL_LOCALES } = await import('../../server/config.js');
   const V = await import('../../server/services/tts-voices.js');
   config.ttsEnabled = true; config.ttsProvider = 'mock'; config.ttsApiKey = ''; config.ttsLocales = [...TTS_ALL_LOCALES]; config.ttsMaxChars = 600;
-  V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: l === 'en' }])) });
+  await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: l === 'en' }])) });
   try {
     const n = sentences(w.pages[1].text).length;
     assert.equal((await call('/api/tts', { method: 'POST', body: { ctx: 'story', book: 'cl-whale', page: 2, s: n - 1, check: true } })).json.ok, true);
@@ -241,10 +241,10 @@ test('the reader: a text-only page has no picture and keeps its paragraphs; pict
 });
 
 test('progress and answers work by page number on a classic (the furthest page is the last one read)', async () => {
-  const s = librarySeed({ book: null });
+  const s = await librarySeed({ book: null });
   const kid = s.kids[0], b = LIB.getBook('cl-camel'), n = b.pages.length;
   assert.equal((await call(`/api/library/cl-camel/progress`, { method: 'POST', body: { page: 4 }, user: kid })).json.ok, true);
-  assert.equal(LIB.readOf(kid.id, 'cl-camel').page, 4);
+  assert.equal((await LIB.readOf(kid.id, 'cl-camel')).page, 4);
   const early = await call('/api/library/cl-camel/answer', { method: 'POST', body: { i: 0, c: 0 }, user: kid });
   assert.equal(early.json.code, 'readFirst');
   await call(`/api/library/cl-camel/progress`, { method: 'POST', body: { page: n }, user: kid });
@@ -252,10 +252,10 @@ test('progress and answers work by page number on a classic (the furthest page i
     const r = await call('/api/library/cl-camel/answer', { method: 'POST', body: { i, c: x.answer }, user: kid });
     assert.equal(r.json.right, true);
   }
-  const rd = LIB.readOf(kid.id, 'cl-camel');
+  const rd = await LIB.readOf(kid.id, 'cl-camel');
   assert.equal(rd.page, n); assert.equal(rd.marks, '111'); assert.ok(rd.quiz_at);
   // Assigning a classic works like any book.
-  assert.equal(LIB.assignStory(s.teacher, s.cls.id, 'cl-camel').ok, true);
+  assert.equal((await LIB.assignStory(s.teacher, s.cls.id, 'cl-camel')).ok, true);
 });
 
 test('dotWindow: every dot up to 24 pages, then 13 that slide with the reader and stop at either end', async () => {

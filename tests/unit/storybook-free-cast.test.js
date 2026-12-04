@@ -14,7 +14,7 @@
 import './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { call, teacher, teacher2, mia, q, RL, config } from './_live.js';
+import { call, teacher, teacher2, mia, q, RL, config, qa } from './_live.js';
 import * as SB from '../../server/services/storybook.js';
 import * as C from '../../server/services/oomba-chat.js';
 import * as D from '../../server/services/storybook-draw.js';
@@ -35,8 +35,8 @@ const BOOK = cast => ({ title: 'Tomas and Coco Help Out', kind: 'linear', cast, 
 let fake, calls;
 const writer = fn => { calls = []; SB.hooks.create = async params => { calls.push(params); return answer(fn(calls.length, params)); }; };
 const settle = async () => { await C.allSettled(); await D.settle(); await new Promise(r => setTimeout(r, 20)); await D.settle(); };
-const rowOf = id => q.get('SELECT * FROM made_books WHERE id=?', id);
-const draws = id => q.all('SELECT * FROM made_book_draws WHERE book_id=? ORDER BY target', id);
+const rowOf = async id => await qa.get('SELECT * FROM made_books WHERE id=?', id);
+const draws = async id => await qa.all('SELECT * FROM made_book_draws WHERE book_id=? ORDER BY target', id);
 const promptText = c => c.body.contents[0].parts.filter(p => p.text).map(p => p.text).join('\n');
 async function start(setup = SETUP) {
   const r = await call('/api/library/make/start', { method: 'POST', body: { setup }, user: teacher });
@@ -52,8 +52,8 @@ function kitWordsNotIn(book) {
   return [...new Set(words)].filter(w => w.length > 3 && !own.includes(w.toLowerCase()));
 }
 
-test.beforeEach(() => {
-  D._resetPace(); RL._reset(); q.run('DELETE FROM made_book_ai_days'); SB._resetPrune();
+test.beforeEach(async () => {
+  D._resetPace(); RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); SB._resetPrune();
   Object.assign(config, { storybookFreePerDay: 50, storybookPlanPerDay: 50, storybookPicturesFreePerDay: 40, storybookPicturesPlanPerDay: 40, storybookDrawAtOnce: 2, geminiKey: '', aiDailyBudgetUsd: 1000, aiMonthlyBudgetUsd: 100000 });
   SB.hooks.create = null; SB.hooks.classify = async () => null; SB.hooks.screen = null;
   D.hooks.screenImage = async () => 'allow';
@@ -100,7 +100,7 @@ test('the writer: a cast member with no "what", or a look that does not name it,
   const bad = BOOK([{ ...TOMAS, what: '' }, { ...COCO, look: 'a friendly green dinosaur with a long tail' }]);
   bad.pages[1].pic.setting = '';
   writer(n => (n === 1 ? { reply: 'Here it is.', book: bad } : { reply: 'Here is your book about Tomas and Coco.', book: BOOK([TOMAS, COCO]) }));
-  const r = await SB.writeBook(teacher, rowOf(id), {});
+  const r = await SB.writeBook(teacher, await rowOf(id), {});
   assert.equal(calls.length, 2);
   const back = calls[1].messages.at(-1).content;
   assert.match(back, /cast "Tomas": give "what"/);
@@ -113,14 +113,14 @@ test('the writer: a cast member with no "what", or a look that does not name it,
 test('the writer: a "what" or a setting that breaks the word rules is refused like any other word', async () => {
   const id = (await SB.createBook(teacher, SETUP)).id;
   writer(() => ({ reply: 'Done.', book: BOOK([TOMAS, { ...COCO, what: 'Mia Pupil' }]) }));
-  const r = await SB.writeBook(teacher, rowOf(id), {});
+  const r = await SB.writeBook(teacher, await rowOf(id), {});
   assert.equal(r.failed, 'unsafe', 'a student\'s name in "what" never reaches the book');
 });
 
 test('the reply to the teacher never mentions the art kit while Oomba paints the pictures', async () => {
   const id = (await SB.createBook(teacher, SETUP)).id;
   writer(() => ({ reply: 'Here is your book about Tomas and Coco. Coco has no matching animal picture, so the cast uses a green-looking friend drawn as the closest art, and the look describes her as a chameleon. Ask me for any changes!', book: BOOK([TOMAS, COCO]) }));
-  const r = await SB.writeBook(teacher, rowOf(id), {});
+  const r = await SB.writeBook(teacher, await rowOf(id), {});
   assert.equal(r.reply, 'Here is your book about Tomas and Coco. Ask me for any changes!');
   assert.equal(SB.kitFree('I used the art pack sprite for Coco.'), '');
   assert.equal(SB.kitFree('Coco is a chameleon.'), 'Coco is a chameleon.');
@@ -130,7 +130,7 @@ test('the reply to the teacher never mentions the art kit while Oomba paints the
 test('no kit sprite or world name ever reaches Google: a chameleon drawn by the triceratops sprite is painted as a chameleon', async () => {
   writer(() => ({ reply: 'Here is your book.', book: BOOK([TOMAS, COCO]) }));
   const id = await start();
-  const b = SB.bookOf(rowOf(id));
+  const b = SB.bookOf(await rowOf(id));
   assert.equal(b.cast.find(c => c.name === 'Coco').art, 'triceratops', 'the stand-in art is still kept for the fallback drawing');
   assert.ok(fake.calls.length >= 4, 'two sheets and two pages');
   const banned = kitWordsNotIn(b);
@@ -147,7 +147,7 @@ test('no kit sprite or world name ever reaches Google: a chameleon drawn by the 
   assert.match(p1, /Where: a windy hill in the park\./);
   assert.match(p1, /- Coco \(chameleon\): a small green chameleon/);
   // the audit trail: every picture's prompt is kept, exactly as sent
-  const rows = draws(id);
+  const rows = await draws(id);
   assert.ok(rows.length >= 4 && rows.every(d => d.state === 'done' && d.prompt));
   for (const d of rows) assert.ok(fake.calls.some(c => promptText(c).startsWith(d.prompt.split('\nReference picture')[0])), `${d.target}'s prompt is the one sent`);
 });
@@ -156,10 +156,10 @@ test('an old book (no "what", no look, kit art and world): the prompts carry no 
   writer(() => ({ reply: 'Here is your book.', book: BOOK([TOMAS, COCO]) }));
   const id = await start();
   // as books were before: the cast without "what" or a look, pictures without a setting
-  const b = SB.bookOf(rowOf(id));
+  const b = SB.bookOf(await rowOf(id));
   b.cast = b.cast.map(({ what, ...c }) => ({ ...c, look: '' }));
   for (const p of b.pages) delete p.pic.setting;
-  q.run('UPDATE made_books SET book=? WHERE id=?', JSON.stringify(b), id);
+  await qa.run('UPDATE made_books SET book=? WHERE id=?', JSON.stringify(b), id);
   fake.calls.length = 0;
   for (const tg of ['cast:Coco', 'page:p1']) {
     const r = await call(`/api/library/make/${id}/draw`, { method: 'POST', user: teacher, body: { target: tg } });
@@ -180,19 +180,19 @@ test('"What Oomba asked for": the owner sees each picture\'s prompt (no student 
   const id = await start();
   const ed = (await call(`/api/library/make/${id}`, { user: teacher })).json;
   assert.equal(ed.draws.pages.p1.asked, true); assert.equal(ed.draws.cast.Coco.asked, true);
-  const row = draws(id).find(d => d.target === 'page:p1');
+  const row = (await draws(id)).find(d => d.target === 'page:p1');
   const r = await call(`/api/library/make/${id}/asked?target=page:p1`, { user: teacher });
   assert.equal(r.status, 200, r.text); assert.equal(r.json.text, row.prompt);
   assert.match(r.json.text, /Where: a windy hill in the park\./);
-  assert.equal((await call(`/api/library/make/${id}/asked?target=cast:Coco`, { user: teacher })).json.text, draws(id).find(d => d.target === 'cast:coco').prompt);
+  assert.equal((await call(`/api/library/make/${id}/asked?target=cast:Coco`, { user: teacher })).json.text, (await draws(id)).find(d => d.target === 'cast:coco').prompt);
   for (const who of [teacher2, mia]) assert.equal((await call(`/api/library/make/${id}/asked?target=page:p1`, { user: who })).status, 404, `${who.username} can't see it`);
   assert.equal((await call(`/api/library/make/${id}/asked?target=page:nope`, { user: teacher })).status, 404);
   // a student's name typed into a look is taken out before the prompt is made, so it is never kept either
-  const b = SB.bookOf(rowOf(id)); b.cast[1].look = 'a small green chameleon who looks like Mia Pupil';
-  q.run('UPDATE made_books SET book=? WHERE id=?', JSON.stringify(b), id);
+  const b = SB.bookOf(await rowOf(id)); b.cast[1].look = 'a small green chameleon who looks like Mia Pupil';
+  await qa.run('UPDATE made_books SET book=? WHERE id=?', JSON.stringify(b), id);
   assert.equal((await call(`/api/library/make/${id}/draw`, { method: 'POST', user: teacher, body: { target: 'cast:Coco' } })).status, 200);
   await settle();
-  const kept = draws(id).find(d => d.target === 'cast:coco').prompt;
+  const kept = (await draws(id)).find(d => d.target === 'cast:coco').prompt;
   assert.match(kept, /chameleon/); assert.doesNotMatch(kept, /Mia|Pupil/);
   // the editor shows it, small, under the picture (the owner only)
   assert.match((await call(`/library/make/${id}`, { user: teacher })).text, /id="sb-repaint-all"/);
@@ -201,20 +201,20 @@ test('"What Oomba asked for": the owner sees each picture\'s prompt (no student 
 test('Paint all pictures again: every picture, painted ones too, against the day\'s pictures', async () => {
   writer(() => ({ reply: 'Here is your book.', book: BOOK([TOMAS, COCO]) }));
   const id = await start();
-  const total = draws(id).length, usedBefore = D.usedToday(teacher);
-  assert.ok(draws(id).every(d => d.state === 'done'));
+  const total = (await draws(id)).length, usedBefore = await D.usedToday(teacher);
+  assert.ok((await draws(id)).every(d => d.state === 'done'));
   const none = await call(`/api/library/make/${id}/repaint`, { method: 'POST', user: teacher, body: {} });
   assert.equal(none.status, 409, 'Paint pictures again: nothing fell back, nothing to do');
-  const before = new Map(draws(id).map(d => [d.target, d.pic_id]));
+  const before = new Map((await draws(id)).map(d => [d.target, d.pic_id]));
   fake.calls.length = 0;
   const r = await call(`/api/library/make/${id}/repaint`, { method: 'POST', user: teacher, body: { all: true } });
   assert.equal(r.status, 200, r.text); assert.equal(r.json.queued, total); assert.equal(r.json.more, 0);
   await settle();
   assert.equal(fake.calls.length, total);
-  assert.equal(D.usedToday(teacher), usedBefore + total, 'each one counts');
-  assert.ok(draws(id).every(d => d.state === 'done' && d.pic_id && d.pic_id !== before.get(d.target)), 'every picture painted anew');
+  assert.equal(await D.usedToday(teacher), usedBefore + total, 'each one counts');
+  assert.ok((await draws(id)).every(d => d.state === 'done' && d.pic_id && d.pic_id !== before.get(d.target)), 'every picture painted anew');
   // at most what is left today
-  config.storybookPicturesFreePerDay = D.usedToday(teacher) + 1; config.storybookPicturesPlanPerDay = config.storybookPicturesFreePerDay;
+  config.storybookPicturesFreePerDay = (await D.usedToday(teacher)) + 1; config.storybookPicturesPlanPerDay = config.storybookPicturesFreePerDay;
   const some = await call(`/api/library/make/${id}/repaint`, { method: 'POST', user: teacher, body: { all: true } });
   assert.equal(some.status, 200); assert.equal(some.json.queued, 1); assert.equal(some.json.more, total - 1);
   await settle();

@@ -10,7 +10,7 @@ const { createApp } = await import('../../server/app.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const RL = await import('../../server/services/ratelimit.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const DF = await import('../../server/services/deck-format.js');
 const TD = await import('../../server/services/teacher-decks.js');
 const ML = await import('../../server/services/my-library.js');
@@ -23,23 +23,23 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => RL._reset());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function call(u, path, { method = 'GET', body = null, headers = {} } = {}) {
   const r = await fetch(base + path, { method, redirect: 'manual',
-    headers: { ...(u ? { cookie: cookieFor(u.id) } : {}), ...(body ? { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' } : {}), ...headers },
+    headers: { ...(u ? { cookie: await cookieFor(u.id) } : {}), ...(body ? { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' } : {}), ...headers },
     ...(body ? { body: JSON.stringify(body) } : {}) });
   const text = await r.text();
   let json = null; try { json = JSON.parse(text); } catch { /* a page */ }
   return { status: r.status, text, json, location: r.headers.get('location'), headers: r.headers };
 }
 
-const boss = auth.createUser({ username: 'DeckBoss', password: 'boss-password-1', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Deck Oak' }).school;
-const head = S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Deckhead', role: 'admin' }).user;
-const ana = auth.getUser(S.createSchoolAccount(head, oak.id, { rosterName: 'Ms Ana', role: 'teacher' }).user.id);
-const ben = auth.getUser(S.createSchoolAccount(head, oak.id, { rosterName: 'Mr Ben', role: 'teacher' }).user.id);
-const pupil = auth.getUser(S.createSchoolAccount(head, oak.id, { rosterName: 'Deck Pupil' }).user.id);
-const kid = auth.createUser({ username: 'DeckKid', password: 'rainbow-77' });
+const boss = await auth.createUser({ username: 'DeckBoss', password: 'boss-password-1', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Deck Oak' })).school;
+const head = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Deckhead', role: 'admin' })).user;
+const ana = await auth.getUser((await S.createSchoolAccount(head, oak.id, { rosterName: 'Ms Ana', role: 'teacher' })).user.id);
+const ben = await auth.getUser((await S.createSchoolAccount(head, oak.id, { rosterName: 'Mr Ben', role: 'teacher' })).user.id);
+const pupil = await auth.getUser((await S.createSchoolAccount(head, oak.id, { rosterName: 'Deck Pupil' })).user.id);
+const kid = await auth.createUser({ username: 'DeckKid', password: 'rainbow-77' });
 
 /** A deck with one slide of every layout, each at its limits where it matters. */
 const FULL = () => ({
@@ -57,7 +57,7 @@ const FULL = () => ({
   ],
 });
 
-test('the format: a full deck passes, every layout in its own clean shape', () => {
+test('the format: a full deck passes, every layout in its own clean shape', async () => {
   const d = DF.cleanDeck(FULL());
   assert.equal(d.title, 'Multiplying fractions');
   assert.deepEqual(d.slides.map(s => s.layout), DF.LAYOUT_IDS);
@@ -66,7 +66,7 @@ test('the format: a full deck passes, every layout in its own clean shape', () =
   assert.deepEqual(d.slides[2].right, ['Tops times tops', 'Bottoms times bottoms']);
 });
 
-test('the format: too long, too many or missing is an error that says where and what, never a cut', () => {
+test('the format: too long, too many or missing is an error that says where and what, never a cut', async () => {
   const err = (deck, code, slide = null, field = null) => {
     try { DF.cleanDeck(deck); } catch (e) {
       assert.ok(e instanceof DF.DeckError, String(e));
@@ -106,7 +106,7 @@ test('the format: too long, too many or missing is an error that says where and 
   assert.equal(problemText(t, new DF.DeckError('tooLong', { slide: 2, field: 'steps 3' }, 90)), 'Slide 2, Steps 3: Too long for the slide: at most 90 characters.');
 });
 
-test('work in progress saves: a slide with a problem is kept (within its limits) and listed', () => {
+test('work in progress saves: a slide with a problem is kept (within its limits) and listed', async () => {
   const d = FULL();
   d.slides[1].text = 'x'.repeat(300);
   d.slides[5].items = [];
@@ -138,25 +138,25 @@ test('the PowerPoint file has one slide per deck slide: the title slide first, t
   assert.ok(notes.some(n => n.includes('Welcome everyone.')), 'speaker notes go in the notes');
 });
 
-test('who has decks: school staff; never a student, a kid or the signed-out', () => {
-  assert.equal(TD.canMake(ana), true);
-  assert.equal(TD.canMake(head), true);
-  assert.equal(TD.canMake(pupil), false);
-  assert.equal(TD.canMake(kid), false);
-  assert.equal(TD.canMake(null), false);
+test('who has decks: school staff; never a student, a kid or the signed-out', async () => {
+  assert.equal(await TD.canMake(ana), true);
+  assert.equal(await TD.canMake(head), true);
+  assert.equal(await TD.canMake(pupil), false);
+  assert.equal(await TD.canMake(kid), false);
+  assert.equal(await TD.canMake(null), false);
 });
 
 test('Make slides: a blank deck\'s editor, the same blank one again until it is used; a prefetch makes nothing', async () => {
-  const before = q.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id).n;
+  const before = (await qa.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id)).n;
   const pre = await call(ana, '/decks/new', { headers: { 'sec-purpose': 'prefetch' } });
   assert.equal(pre.status, 204);
-  assert.equal(q.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id).n, before);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id)).n, before);
   const a = await call(ana, '/decks/new');
   assert.equal(a.status, 303);
   assert.match(a.location, /^\/decks\/[A-Za-z0-9]+\/edit$/);
   const b = await call(ana, '/decks/new');
   assert.equal(b.location, a.location, 'still blank: the same deck');
-  assert.equal(q.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id).n, before + 1);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM teacher_decks WHERE owner_id=?', ana.id)).n, before + 1);
   for (const u of [pupil, kid]) assert.equal((await call(u, '/decks/new')).status, 404);
   assert.equal((await call(null, '/decks/new')).status, 302, 'signed out: sign in first');
 });
@@ -175,13 +175,13 @@ test('the editor saves work in progress, lists each problem in words, and draws 
   assert.match(r.json.thumbs[3], /<svg/, 'the diagram is drawn on the page');
   assert.deepEqual(r.json.problems.map(p => [p.slide, p.field]), [[2, 'text']]);
   assert.match(r.json.problems[0].text, /^Slide 2, The big idea: Too long/);
-  assert.equal(TD.deckOf(ana, id).title, 'Multiplying fractions');
+  assert.equal((await TD.deckOf(ana, id)).title, 'Multiplying fractions');
   // now it has a title: Make slides makes a new one
   assert.notEqual((await call(ana, '/decks/new')).location, `/decks/${id}/edit`);
 });
 
 test('a deck is its owner\'s alone: anyone else gets a 404, for every page and action', async () => {
-  const d = TD.createDeck(ana, FULL());
+  const d = await TD.createDeck(ana, FULL());
   for (const u of [ben, head, pupil]) {
     assert.equal((await call(u, `/decks/${d.id}`)).status, 404);
     assert.equal((await call(u, `/decks/${d.id}/edit`)).status, 404);
@@ -189,12 +189,12 @@ test('a deck is its owner\'s alone: anyone else gets a 404, for every page and a
     assert.equal((await call(u, `/api/decks/${d.id}`, { method: 'POST', body: { deck: FULL() } })).status, 404);
     assert.equal((await call(u, `/api/decks/${d.id}/delete`, { method: 'POST', body: {} })).status, 404);
   }
-  assert.equal(TD.deckOf(ana, d.id).deck.slides.length, 9, 'untouched');
-  assert.equal(TD.deckOf(ana, '../etc'), null);
+  assert.equal((await TD.deckOf(ana, d.id)).deck.slides.length, 9, 'untouched');
+  assert.equal(await TD.deckOf(ana, '../etc'), null);
 });
 
 test('the slideshow: every slide on the page, one shown; in a Hub window with ?in=hr', async () => {
-  const d = TD.createDeck(ana, FULL());
+  const d = await TD.createDeck(ana, FULL());
   const r = await call(ana, `/decks/${d.id}`);
   assert.equal(r.status, 200);
   assert.equal((r.text.match(/class="tdp-slide"/g) || []).length, 9);
@@ -208,7 +208,7 @@ test('the slideshow: every slide on the page, one shown; in a Hub window with ?i
 });
 
 test('Download as PowerPoint: the slides in the file\'s shape, each diagram\'s picture, the theme', async () => {
-  const d = TD.createDeck(ana, FULL());
+  const d = await TD.createDeck(ana, FULL());
   const r = await call(ana, `/api/decks/${d.id}/pptx`);
   assert.equal(r.status, 200);
   assert.equal(r.json.file, 'Multiplying fractions.pptx');
@@ -222,8 +222,8 @@ test('Download as PowerPoint: the slides in the file\'s shape, each diagram\'s p
 });
 
 test('My library lists decks (Slides), with Open, Edit, Duplicate and Delete; the Hub opens them', async () => {
-  const d = TD.createDeck(ana, { ...FULL(), title: 'Library slides' });
-  const r = ML.libraryOf(ana, { type: 'decks' });
+  const d = await TD.createDeck(ana, { ...FULL(), title: 'Library slides' });
+  const r = await ML.libraryOf(ana, { type: 'decks' });
   const it = r.items.find(x => x.id === d.id);
   assert.ok(it, 'listed');
   assert.equal(it.kind, 'deck');
@@ -231,17 +231,17 @@ test('My library lists decks (Slides), with Open, Edit, Duplicate and Delete; th
   assert.equal(it.openHref, `/decks/${d.id}`);
   assert.equal(it.editHref, `/decks/${d.id}/edit`);
   assert.deepEqual(Object.keys(it.actions), ['duplicate', 'delete']);
-  assert.ok(ML.libraryOf(ana).filters.some(f => f.key === 'decks'));
-  assert.ok(!ML.libraryOf(ben).items.some(x => x.id === d.id), 'never another teacher\'s');
+  assert.ok((await ML.libraryOf(ana)).filters.some(f => f.key === 'decks'));
+  assert.ok(!(await ML.libraryOf(ben)).items.some(x => x.id === d.id), 'never another teacher\'s');
   // Duplicate, then Delete the copy
   const dup = await call(ana, it.actions.duplicate.api, { method: 'POST', body: {} });
   assert.equal(dup.status, 200);
-  const copy = q.get("SELECT id, title FROM teacher_decks WHERE owner_id=? AND title='Library slides (copy)'", ana.id);
+  const copy = await qa.get("SELECT id, title FROM teacher_decks WHERE owner_id=? AND title='Library slides (copy)'", ana.id);
   assert.ok(copy);
   assert.equal((await call(ana, `/api/decks/${copy.id}/delete`, { method: 'POST', body: {} })).status, 200);
-  assert.equal(TD.deckOf(ana, copy.id), null);
+  assert.equal(await TD.deckOf(ana, copy.id), null);
   // the Hub: a card that opens the slideshow (in a window where the Hub has them: data-hrdeck)
-  const hub = HLIB.hubLibrary(ana, { id: 'x', school_id: oak.id }, { t: tFor('en') });
+  const hub = await HLIB.hubLibrary(ana, { id: 'x', school_id: oak.id }, { t: tFor('en') });
   const card = hub.find(x => x.kind === 'deck' && x.ref === d.id);
   assert.ok(card, 'in the Hub\'s My library');
   assert.equal(card.openHref, `/decks/${d.id}`);

@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { call, publish, official, teacher, teacher2, kid, mum, boss, q, auth, DATA } from './_live.js';
+import { call, publish, official, teacher, teacher2, kid, mum, boss, q, auth, DATA, qa } from './_live.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const P = await import('../../server/services/pdf-text.js');
@@ -136,7 +136,7 @@ test('limits: 2 MB, 5 pages, the type, a scanned PDF, an empty or damaged file; 
 });
 
 // ---------------------------------------------------------------- the route
-const cw = publish(official, '<!doctype html><title>Crossword</title><p>crossword</p>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
+const cw = await publish(official, '<!doctype html><title>Crossword</title><p>crossword</p>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
 const post = (user, body, cookie) => call(`/api/games/${cw.id}/words-from-doc`, { method: 'POST', body, user, cookie });
 const b64 = buf => buf.toString('base64');
 
@@ -155,7 +155,7 @@ test('route: a teacher and the admin get the words; a kid, a guest and a family 
     const m = await post(mum, { kind: 'docx', data: b64(makeDocx(LIST)) });
     assert.equal(m.status, 404);
     assert.equal((await call(`/api/games/${cw.id}/clues`, { method: 'POST', body: { words: ['cat'] }, user: mum })).status, 404, 'as for AI clues');
-    const guest = auth.createGuest();
+    const guest = await auth.createGuest();
     const gc = await post(guest, { kind: 'docx', data: b64(makeDocx(LIST)) });
     assert.equal(gc.status, 403);
     assert.equal((await post(null, { kind: 'docx', data: b64(makeDocx(LIST)) })).status, 401);
@@ -169,7 +169,7 @@ test('route: a teacher and the admin get the words; a kid, a guest and a family 
     const files = []; const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) f.isDirectory() ? walk(path.join(d, f.name)) : files.push(f.name); };
     walk(DATA);
     assert.ok(!files.some(f => /\.(pdf|docx)$/i.test(f)), files.join(','));
-    const logs = q.all("SELECT details FROM audit_log WHERE action='game.doc_words'");
+    const logs = await qa.all("SELECT details FROM audit_log WHERE action='game.doc_words'");
     assert.ok(logs.length >= 2); for (const l of logs) assert.doesNotMatch(l.details, /habitat|animal/);
   } finally { D.hooks.client = undefined; }
 });
@@ -218,7 +218,7 @@ test('route: the teacher\'s focus line goes to the AI cleaned (trimmed, at most 
     D.hooks.client = NO_AI;
     assert.equal((await post(teacher, { kind: 'docx', data: b64(makeDocx(LIST)), focus: 'Science words only' })).json.ai, false);
     // the focus is never logged
-    for (const l of q.all("SELECT details FROM audit_log WHERE action='game.doc_words'")) assert.doesNotMatch(l.details, /Science|water cycle|focus/i);
+    for (const l of await qa.all("SELECT details FROM audit_log WHERE action='game.doc_words'")) assert.doesNotMatch(l.details, /Science|water cycle|focus/i);
   } finally { D.hooks.client = undefined; }
 });
 

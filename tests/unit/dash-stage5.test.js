@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, MIGRATIONS } = await import('../../server/db.js');
+const { MIGRATIONS, qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -27,9 +27,9 @@ const { tFor } = await import('../../server/i18n/index.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { DM._setSiteProbe(null); server.close(); });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body } = {}) => {
-  const headers = { ...(who ? { cookie: cookieFor(who.id) } : {}) };
+  const headers = { ...(who ? { cookie: await cookieFor(who.id) } : {}) };
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
@@ -38,36 +38,36 @@ const as = who => async (p, { method = 'GET', body } = {}) => {
 const POST = (body = {}) => ({ method: 'POST', body });
 const pageData = html => JSON.parse(/<script[^>]*id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)[1].replace(/\\u003c/g, '<'));
 
-const boss = createUser({ username: 'Dash5Boss', password: 'secret123', role: 'admin' });
+const boss = await createUser({ username: 'Dash5Boss', password: 'secret123', role: 'admin' });
 let worlds = 0;
-function world() {
+async function world() {
   const k = ++worlds;
-  const oak = S.createSchool(boss, { name: `Dash5 Oak ${k}` }).school;
-  const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user.id);
-  const T2 = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' }).user.id);
-  const A = S.createClass(T, oak.id, { name: '5A' }).class, B = S.createClass(T2, oak.id, { name: '5B' }).class;
-  const kid = (name, c) => { const u = S.createSchoolAccount(T, oak.id, { rosterName: name }).user; if (c) S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-  const a1 = kid('Ada Apple', A), a2 = kid('Abe Acorn', A), a3 = kid('Ali Aspen', A), b1 = kid('Bea Bloom', B);
-  const stranger = createUser({ username: `Dash5Str${k}`, password: 'secret123' });
+  const oak = (await S.createSchool(boss, { name: `Dash5 Oak ${k}` })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user.id);
+  const T2 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' })).user.id);
+  const A = (await S.createClass(T, oak.id, { name: '5A' })).class, B = (await S.createClass(T2, oak.id, { name: '5B' })).class;
+  const kid = async (name, c) => { const u = (await S.createSchoolAccount(T, oak.id, { rosterName: name })).user; if (c) await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+  const a1 = await kid('Ada Apple', A), a2 = await kid('Abe Acorn', A), a3 = await kid('Ali Aspen', A), b1 = await kid('Bea Bloom', B);
+  const stranger = await createUser({ username: `Dash5Str${k}`, password: 'secret123' });
   return { oak, T, T2, A, B, a1, a2, a3, b1, stranger, REAL: /Ada Apple|Abe Acorn|Ali Aspen|Bea Bloom|Tia Teacher/ };
 }
 async function layout(w, widgets) {
   await as(w.T)(`/class/${w.A.id}/dashboard`);
-  const l = D.layoutsOf(w.A.id, w.T.id)[0];
+  const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
   const r = await as(w.T)(`/api/dash/${w.A.id}/layouts/${l.id}`, POST({ widgets }));
   assert.equal(r.status, 200, r.text);
   return r.json.layout;
 }
 const STAGE5 = ['video', 'site', 'camera', 'hallpass', 'jobs', 'mood', 'breathe', 'note', 'checklist'];
 
-test('migration 0081: hall passes, points and moods (0082 is Sum Spotter\'s shelf, tests/unit/sum-spotter.test.js)', () => {
+test('migration 0081: hall passes, points and moods (0082 is Sum Spotter\'s shelf, tests/unit/sum-spotter.test.js)', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names[names.indexOf('0081_dash_class_tools') + 1], '0082_sum_spotter_shelf');
   assert.equal(names.indexOf('0081_dash_class_tools'), names.indexOf('0080_dash_teaching_tools') + 1);
-  for (const tb of ['dash_passes', 'dash_points', 'dash_moods']) assert.ok(q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
+  for (const tb of ['dash_passes', 'dash_points', 'dash_moods']) assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
   // Minimal: a pass has a place, a state and two times; a point row is a count; a mood is a face's index.
-  assert.deepEqual(q.all('PRAGMA table_info(dash_passes)').map(c => c.name), ['id', 'class_id', 'user_id', 'place', 'day', 'state', 'asked_at', 'out_at']);
-  assert.deepEqual(q.all('PRAGMA table_info(dash_moods)').map(c => c.name), ['class_id', 'user_id', 'day', 'mood', 'at']);
+  assert.deepEqual((await qa.all('PRAGMA table_info(dash_passes)')).map(c => c.name), ['id', 'class_id', 'user_id', 'place', 'day', 'state', 'asked_at', 'out_at']);
+  assert.deepEqual((await qa.all('PRAGMA table_info(dash_moods)')).map(c => c.name), ['class_id', 'user_id', 'day', 'mood', 'at']);
 });
 
 test('the registry: every stage 5 type has a renderer and English words; who may add and pin each', () => {
@@ -205,7 +205,7 @@ test('may a site be framed: X-Frame-Options and frame-ancestors, as browsers rea
 });
 
 test('the CSP: the teacher\'s dashboard frames only the two video hosts; students and every other page keep the site\'s', async () => {
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'v1', type: 'video', s: { video: { p: 'youtube', id: 'aqz-KE-bpKQ' } } }, { id: 'st1', type: 'site', s: { url: 'https://maps.example.org/' } }]);
   const tp = await as(w.T)(`/class/${w.A.id}/dashboard`);
   const csp = tp.headers.get('content-security-policy');
@@ -227,7 +227,7 @@ test('the CSP: the teacher\'s dashboard frames only the two video hosts; student
 });
 
 test('a site window is framed through a wrapper: the teacher only, only a site that allows it, a CSP naming that site alone', async () => {
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'st1', type: 'site', s: { url: 'https://maps.example.org/world?z=2' } }, { id: 'st2', type: 'site', s: { url: 'https://nope.example.net/' } }, { id: 'v1', type: 'video' }]);
   DM._setSiteProbe(async url => ({ frame: url.includes('maps.') ? 'ok' : 'blocked', origins: [new URL(url).origin] }));
   try {
@@ -258,19 +258,19 @@ test('a site window is framed through a wrapper: the teacher only, only a site t
 });
 
 test('students never receive video, site or camera widgets: not pinned, not pushed, not addable, not in their page', async () => {
-  const w = world();
+  const w = await world();
   await layout(w, [
     { id: 'v1', type: 'video', s: { video: { p: 'youtube', id: 'aqz-KE-bpKQ' } }, pin: true },
     { id: 'st1', type: 'site', s: { url: 'https://maps.example.org/' }, pin: true },
     { id: 'cm1', type: 'camera', pin: true },
     { id: 'ck1', type: 'clock', pin: true },
   ]);
-  assert.deepEqual(D.pinsOf(w.A.id).map(x => x.type), ['clock']);
+  assert.deepEqual((await D.pinsOf(w.A.id)).map(x => x.type), ['clock']);
   // Even a pin flag forced into a stored layout is filtered when the pins are made.
-  const l = D.layoutsOf(w.A.id, w.T.id)[0];
-  q.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([...l.widgets.map(x => ({ ...x, pin: true }))]), l.id);
-  D.useLayout(w.T, w.A, l.id);
-  assert.deepEqual(D.pinsOf(w.A.id).map(x => x.type), ['clock']);
+  const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
+  await qa.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([...l.widgets.map(x => ({ ...x, pin: true }))]), l.id);
+  await D.useLayout(w.T, w.A, l.id);
+  assert.deepEqual((await D.pinsOf(w.A.id)).map(x => x.type), ['clock']);
   for (const kind of ['v1', 'st1', 'cm1']) assert.equal((await as(w.T)(`/api/dash/${w.A.id}/pushes`, POST({ kind: 'tool', ref: kind }))).status, 400);
   assert.deepEqual(D.cleanWidgets([{ id: 'x1', type: 'video' }, { id: 'x2', type: 'site' }, { id: 'x3', type: 'camera' }, { id: 'x4', type: 'breathe' }], 'student').map(x => x.type), ['breathe']);
   const page = await as(w.a1)(`/class/${w.A.id}/dashboard`);
@@ -302,11 +302,11 @@ test('the document camera: nothing recorded, stored or sent; the stream stops wh
 
 // ---------------------------------------------------------------- hall pass
 test('hall pass: fixed places, the teacher approves, one out at a time, a student sees only their own pass', async () => {
-  const w = world();
+  const w = await world();
   // No pinned pass, no asking.
   assert.equal((await as(w.a1)(`/api/dash/${w.A.id}/pass`, POST({ action: 'ask', place: 'bathroom' }))).status, 400);
   await layout(w, [{ id: 'hp', type: 'hallpass', s: { places: ['bathroom', 'water', 'teleporter'], oneOut: true, mins: 4 }, pin: true }]);
-  assert.deepEqual(D.pinsOf(w.A.id)[0].s.places, ['bathroom', 'water'], 'only places from the fixed list');
+  assert.deepEqual((await D.pinsOf(w.A.id))[0].s.places, ['bathroom', 'water'], 'only places from the fixed list');
   const ask = (who, place) => as(who)(`/api/dash/${w.A.id}/pass`, POST({ action: 'ask', place }));
   assert.equal((await ask(w.a1, 'nurse')).status, 400, 'a place the teacher does not offer');
   assert.equal((await ask(w.a1, 'my friend\'s house')).status, 400, 'no free text');
@@ -332,45 +332,45 @@ test('hall pass: fixed places, the teacher approves, one out at a time, a studen
   assert.equal((await ask(w.a1, 'water')).status, 400, 'already out');
   // Back: the pass ends (its row goes); now the second can go.
   r = await as(w.a1)(`/api/dash/${w.A.id}/pass`, POST({ action: 'back' })); assert.equal(r.json.mine, null);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id)).n, 0);
   assert.equal((await as(w.T)(`/api/dash/${w.A.id}/pass/teacher`, POST({ action: 'approve', pass: id2 }))).status, 200);
   // Declined: the student sees "not right now" and dismisses it.
   await ask(w.a3, 'bathroom');
-  const id3 = D.passList(w.A).find(x => x.state === 'asked').id;
+  const id3 = (await D.passList(w.A)).find(x => x.state === 'asked').id;
   await as(w.T)(`/api/dash/${w.A.id}/pass/teacher`, POST({ action: 'decline', pass: id3 }));
   assert.equal((await as(w.a3)(`/api/dash/${w.A.id}/live`)).json.pass.mine.state, 'declined');
-  assert.ok(!D.passList(w.A).some(x => x.id === id3), 'a declined pass is not on the teacher\'s list');
+  assert.ok(!(await D.passList(w.A)).some(x => x.id === id3), 'a declined pass is not on the teacher\'s list');
   await as(w.a3)(`/api/dash/${w.A.id}/pass`, POST({ action: 'ok' }));
   assert.equal((await as(w.a3)(`/api/dash/${w.A.id}/live`)).json.pass.mine, null);
   // With "one out at a time" off, two may be out.
   await layout(w, [{ id: 'hp', type: 'hallpass', s: { places: ['bathroom'], oneOut: false }, pin: true }]);
   await ask(w.a3, 'bathroom');
-  assert.equal((await as(w.T)(`/api/dash/${w.A.id}/pass/teacher`, POST({ action: 'approve', pass: D.passList(w.A).find(x => x.state === 'asked').id }))).status, 200);
-  assert.equal(D.passList(w.A).filter(x => x.state === 'out').length, 2);
+  assert.equal((await as(w.T)(`/api/dash/${w.A.id}/pass/teacher`, POST({ action: 'approve', pass: (await D.passList(w.A)).find(x => x.state === 'asked').id }))).status, 200);
+  assert.equal((await D.passList(w.A)).filter(x => x.state === 'out').length, 2);
 });
 
 test('hall pass: cleared daily; minimal data; account deletion forgets it', async () => {
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'hp', type: 'hallpass', pin: true }]);
-  D.passStudent(w.a1, w.A, { action: 'ask', place: 'water' });
-  D.passStudent(w.a2, w.A, { action: 'ask', place: 'library' });
-  assert.equal(D.passList(w.A).length, 2);
+  await D.passStudent(w.a1, w.A, { action: 'ask', place: 'water' });
+  await D.passStudent(w.a2, w.A, { action: 'ask', place: 'library' });
+  assert.equal((await D.passList(w.A)).length, 2);
   // Yesterday's passes are gone the next time anyone reads the class's passes.
-  q.run("UPDATE dash_passes SET day='2000-01-01' WHERE user_id=?", w.a1.id);
-  assert.deepEqual(D.passList(w.A).map(x => x.name), [w.a2.display_name]);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id).n, 0);
+  await qa.run("UPDATE dash_passes SET day='2000-01-01' WHERE user_id=?", w.a1.id);
+  assert.deepEqual((await D.passList(w.A)).map(x => x.name), [w.a2.display_name]);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id)).n, 0);
   // Any class's passes older than 36 hours go too.
-  const other = world(); await layout(other, [{ id: 'hp', type: 'hallpass', pin: true }]);
-  D.passStudent(other.a1, other.A, { action: 'ask', place: 'water' });
-  q.run('UPDATE dash_passes SET asked_at=? WHERE user_id=?', Date.now() - 40 * 3600e3, other.a1.id);
-  D.passList(w.A);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', other.a1.id).n, 0);
+  const other = await world(); await layout(other, [{ id: 'hp', type: 'hallpass', pin: true }]);
+  await D.passStudent(other.a1, other.A, { action: 'ask', place: 'water' });
+  await qa.run('UPDATE dash_passes SET asked_at=? WHERE user_id=?', Date.now() - 40 * 3600e3, other.a1.id);
+  await D.passList(w.A);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', other.a1.id)).n, 0);
   // The teacher clears the day.
-  D.passTeacher(w.T, w.A, { action: 'clear' });
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_passes WHERE class_id=?', w.A.id).n, 0);
-  D.passStudent(w.a1, w.A, { action: 'ask', place: 'water' });
-  D.forgetUser(w.a1.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id).n, 0);
+  await D.passTeacher(w.T, w.A, { action: 'clear' });
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_passes WHERE class_id=?', w.A.id)).n, 0);
+  await D.passStudent(w.a1, w.A, { action: 'ask', place: 'water' });
+  await D.forgetUser(w.a1.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id)).n, 0);
 });
 
 // ---------------------------------------------------------------- class jobs
@@ -396,9 +396,9 @@ test('class jobs: the chart turns a week at a time, everyone gets every job, nam
   assert.deepEqual(D.crewPeople(kids, { order: ['c', 'gone', 'a'], shift: 0 }).map(x => x.id), ['c', 'a', 'b']);
   assert.deepEqual(D.crewPeople(kids, null).map(x => x.name), ['Amy', 'Bo', 'Zed']);
   // Through the screens.
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'jb', type: 'jobs', s: { jobs: 'Line leader\nDoor holder', crew: { order: [w.a3.id, w.a1.id, 'nope'], shift: 1 } }, pin: true }]);
-  const pin = D.pinsOf(w.A.id)[0];
+  const pin = (await D.pinsOf(w.A.id))[0];
   assert.deepEqual(pin.s.crew, { order: [w.a3.id, w.a1.id, 'nope'], shift: 1 });
   const tl = (await as(w.T)(`/api/dash/${w.A.id}/live`)).json, sl = (await as(w.a2)(`/api/dash/${w.A.id}/live`)).json;
   assert.deepEqual(tl.crew.jb.map(x => x.id), [w.a3.id, w.a1.id, w.a2.id]);
@@ -417,7 +417,7 @@ test('class jobs: the chart turns a week at a time, everyone gets every job, nam
 
 // ---------------------------------------------------------------- points for each student
 test('points: positive reasons only, never below zero; a student sees only their own total', async () => {
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'sc', type: 'score', s: { mode: 'students' }, pin: true }]);
   const pts = b => as(w.T)(`/api/dash/${w.A.id}/points`, POST(b));
   assert.equal((await pts({ action: 'award', user: w.a1.id, reason: 'kind' })).status, 200);
@@ -432,14 +432,14 @@ test('points: positive reasons only, never below zero; a student sees only their
   // No minus: no negative reason, no negative amount, nothing below zero.
   for (const b of [{ action: 'award', user: w.a2.id, reason: 'rude' }, { action: 'minus', user: w.a2.id, reason: 'kind' }, { action: 'award', user: w.b1.id, reason: 'kind' }, { action: 'award', user: w.a2.id }])
     assert.notEqual((await pts(b)).status, 200, JSON.stringify(b));
-  assert.equal(D.pointsAll(w.A).list.find(x => x.id === w.a2.id).n, 1);
+  assert.equal((await D.pointsAll(w.A)).list.find(x => x.id === w.a2.id).n, 1);
   // An amount sent from a browser is ignored: an award is always exactly one point.
   await pts({ action: 'award', user: w.a2.id, reason: 'kind', n: -5 });
-  assert.equal(D.pointsAll(w.A).list.find(x => x.id === w.a2.id).n, 2);
+  assert.equal((await D.pointsAll(w.A)).list.find(x => x.id === w.a2.id).n, 2);
   await pts({ action: 'undo', user: w.a2.id, reason: 'kind' });
   for (let i = 0; i < 4; i++) await pts({ action: 'undo', user: w.a2.id, reason: 'teamwork' });
-  assert.equal(D.pointsAll(w.A).list.find(x => x.id === w.a2.id).n, 0, 'undo never goes below zero');
-  assert.ok(q.all('SELECT n FROM dash_points').every(x => x.n > 0), 'no zero or negative rows are kept');
+  assert.equal((await D.pointsAll(w.A)).list.find(x => x.id === w.a2.id).n, 0, 'undo never goes below zero');
+  assert.ok((await qa.all('SELECT n FROM dash_points')).every(x => x.n > 0), 'no zero or negative rows are kept');
   assert.ok(!D.POINT_REASONS.some(x => /bad|rude|late|minus|lose/i.test(x)));
   // A student: their own points and the class total only. No list, no other names, no ranking.
   const s1 = (await as(w.a1)(`/api/dash/${w.A.id}/live`)).json;
@@ -450,16 +450,16 @@ test('points: positive reasons only, never below zero; a student sees only their
   assert.equal((await as(w.a1)(`/api/dash/${w.A.id}/points`, POST({ action: 'award', user: w.a1.id, reason: 'kind' }))).status, 404);
   // Reset, and the teams scoreboard is untouched.
   await pts({ action: 'reset' });
-  assert.equal(D.pointsAll(w.A).total, 0);
+  assert.equal((await D.pointsAll(w.A)).total, 0);
   assert.deepEqual(D.cleanSettings(D.widgetType('score'), { teams: 'A\nB', scores: [3, -2] }), { mode: 'teams', teams: 'A\nB', scores: [3, -2] });
-  D.pointsAction(w.T, w.A, { action: 'award', user: w.a1.id, reason: 'kind' });
-  D.forgetUser(w.a1.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_points WHERE user_id=?', w.a1.id).n, 0);
+  await D.pointsAction(w.T, w.A, { action: 'award', user: w.a1.id, reason: 'kind' });
+  await D.forgetUser(w.a1.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_points WHERE user_id=?', w.a1.id)).n, 0);
 });
 
 // ---------------------------------------------------------------- polls and moods
 test('poll and mood privacy: students see only their own answer and face; the teacher sees counts, names on request', async () => {
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'md', type: 'mood', pin: true }, { id: 'ck', type: 'check' }]);
   // Quick check (poll / exit ticket): fixed choices, a student never sees the totals or anyone's answer.
   const ck = (await as(w.T)(`/api/dash/${w.A.id}/checks`, POST({ kind: 'choice', question: 'Exit ticket: 3 x 4?', options: ['12', '7'] }))).json.check;
@@ -491,13 +491,13 @@ test('poll and mood privacy: students see only their own answer and face; the te
   assert.match(c5, /el\('p', 'dw-public dw5-moodhidden', W\.countsHidden\)/);
   assert.match(fs.readFileSync('public/css/dash.css', 'utf8'), /\.dash-projector \.dw-private\{display:none!important\}/);
   // Today only; another class's student can't answer; account deletion forgets it.
-  q.run("UPDATE dash_moods SET day='2000-01-01' WHERE user_id=?", w.a3.id);
-  assert.deepEqual(D.moodCounts(w.A).counts, [1, 0, 0, 0, 1]);
+  await qa.run("UPDATE dash_moods SET day='2000-01-01' WHERE user_id=?", w.a3.id);
+  assert.deepEqual((await D.moodCounts(w.A)).counts, [1, 0, 0, 0, 1]);
   assert.equal((await as(w.b1)(`/api/dash/${w.A.id}/mood`, POST({ mood: 1 }))).status, 404);
-  D.forgetUser(w.a2.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM dash_moods WHERE user_id=?', w.a2.id).n, 0);
+  await D.forgetUser(w.a2.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_moods WHERE user_id=?', w.a2.id)).n, 0);
   // Without a pinned mood check-in, students can't send one.
-  const v = world(); await layout(v, [{ id: 'md', type: 'mood' }]);
+  const v = await world(); await layout(v, [{ id: 'md', type: 'mood' }]);
   assert.equal((await as(v.a1)(`/api/dash/${v.A.id}/mood`, POST({ mood: 1 }))).status, 400);
 });
 
@@ -625,10 +625,10 @@ test('safety: no AI, no network in the new modules, no prices or "Pro", names in
     assert.doesNotMatch(JSON.stringify(l.errors || {}), money, code);
   }
   // A student's screen with every stage 5 widget pinned: no real names, no prices, no outside addresses.
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'hp', type: 'hallpass', pin: true }, { id: 'jb', type: 'jobs', pin: true }, { id: 'md', type: 'mood', pin: true }, { id: 'sc', type: 'score', s: { mode: 'students' }, pin: true },
     { id: 'cl', type: 'checklist', s: { items: 'Tidy up' }, pin: true }, { id: 'br', type: 'breathe', pin: true }, { id: 'v1', type: 'video', s: { video: { p: 'vimeo', id: '76979871' } } }]);
-  D.pointsAction(w.T, w.A, { action: 'award', user: w.a2.id, reason: 'kind' });
+  await D.pointsAction(w.T, w.A, { action: 'award', user: w.a2.id, reason: 'kind' });
   const page = (await as(w.a1)(`/class/${w.A.id}/dashboard`)).text;
   assert.doesNotMatch(page, w.REAL); assert.doesNotMatch(page, money); assert.doesNotMatch(page, /vimeo\.com|76979871/);
   assert.equal(pageData(page).live.points.mine, 0);

@@ -24,7 +24,7 @@ export const _hooks = { client: null };
 /** -> { draft: { title, levels, criteria }, ai: boolean }. task: what the students do (the teacher's words). */
 export async function draftRubric({ task, grade = '', levels = 4, locale = 'en', t = tEn }) {
   const n = Math.max(LIMITS.levels[0], Math.min(LIMITS.levels[1], Math.round(+levels || 4)));
-  const client = _hooks.client || anthropic();
+  const client = _hooks.client || (await anthropic());
   if (!client) return { draft: templateRubric({ task, levels: n }, t), ai: false };
   const lang = LANGS[localeInfo(locale).code] || 'English (US)';
   const res = await client.messages.create({
@@ -37,7 +37,7 @@ title: a short title for the rubric.`,
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     messages: [{ role: 'user', content: `Task: ${String(task).slice(0, 300)}\nGrade: ${String(grade).slice(0, 20) || 'not given'}` }],
   }, { timeout: 60000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+  await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
   const block = (res.content || []).find(c => c.type === 'text');
   let d; try { d = JSON.parse(block ? block.text : '{}'); } catch { d = null; }
   if (!d || !Array.isArray(d.levels) || !Array.isArray(d.criteria) || d.levels.length < 2 || !d.criteria.length) return { draft: templateRubric({ task, levels: n }, t), ai: false };

@@ -17,7 +17,7 @@ const { KIT_PACKS } = await import('../../server/services/kit.js');
 const ROOT = path.resolve(import.meta.dirname, '../..');
 // the real game pins the shipped live pack (the shared harness knows only its test pack for kit 1.1.0)
 C.hooks.packHash = v => (v === '1.1.0' ? PACK_HASH : KIT_PACKS[v] && KIT_PACKS[v].live);
-publish(official, fs.readFileSync(path.join(ROOT, 'seed-games/brain-board.html'), 'utf8'), { source: 'seed', slug: 'brain-board', title: 'Brain Board' });
+await publish(official, fs.readFileSync(path.join(ROOT, 'seed-games/brain-board.html'), 'utf8'), { source: 'seed', slug: 'brain-board', title: 'Brain Board' });
 const ITEMS = [{ q: '9 + 2 = ?', choices: ['11', '10', '12', '13'], answer: 0, secs: 60 }, { q: '5 + 3 = ?', choices: ['8', '7', '9', '6'], answer: 0, secs: 60 }];
 
 let browser = null;
@@ -28,7 +28,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
     reset();
     const { chromium } = await import('playwright-core');
     browser ||= await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
-    const r = LS.createSession(teacher, { mode: 'board', items: ITEMS, audience: 'open' });
+    const r = await LS.createSession(teacher, { mode: 'board', items: ITEMS, audience: 'open' });
     assert.ok(r.ok, r.code);
     const s = r.session;
     const h = await hostSocket(s, teacher);

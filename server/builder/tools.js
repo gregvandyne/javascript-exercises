@@ -79,26 +79,26 @@ export function applyEdits(html, edits) {
 }
 
 /** ctx: { user, gameId, emit(name, data), state, locale, steps?, signal?, requests? (the builder's own messages: the style check respects them), plan? (the setup steps' choices, a game's first build: plan.js) } — state.scanFails counts failed scans this turn. */
-export function toolbox(ctx) {
+export async function toolbox(ctx) {
   const steps = ctx.steps || NO_STEPS;
-  const game = () => games.getGame(ctx.gameId);
-  const saved = () => { const g = game(); return g && g.current_version_id ? games.getVersion(g.current_version_id) : null; };
+  const game = async () => await games.getGame(ctx.gameId);
+  const saved = async () => { const g = await game(); return g && g.current_version_id ? await games.getVersion(g.current_version_id) : null; };
   // A first build from the Oomba chat (plan.chat, docs/decisions.md "Builder in the chat: audit 4 fixes"): a starter is
   // a draft, not a saved version, until the Builder's first save, so the teacher's Version 1 is the game made for them
   // (it was the bare starter, an unrelated "Equivalent fractions" activity, and the chat's game became Version 2).
   // edit_game works on the draft; a draft never saved is saved at the end as before (flushDraft, agent.js).
   const draftOn = !!(ctx.plan && ctx.plan.chat === true);
   let draft = null;
-  const current = () => saved() || draft;
+  const current = async () => (await saved()) || draft;
   // A build from the Oomba chat (ctx.one; docs/decisions.md "Builder in the chat and Studio: audit 5 fixes") makes ONE
   // version, however many times the Builder saves: its first save adds it, and every later save of the same build (the
   // automatic playtest's fix rounds, a second edit) replaces it, so a first build is "Version 1 of 1" and each change
   // adds exactly one. Before, the real Builder (claude.js) saved its edit and then each fix round, so the first build
   // showed "Version 2 of 2" (or "3 of 3") while the stand-in, which saves once, showed 1. ctx.base: the newest version
   // number when this build was charged (none yet: 0). A version that was published, sent for a check or reviewed meanwhile is kept.
-  const buildVersion = () => {
+  const buildVersion = async () => {
     if (!ctx.one) return null;
-    const g = game(), v = saved();
+    const g = await game(), v = await saved();
     if (!g || !v || v.number <= (Number(ctx.base) || 0) || v.id === g.published_version_id || v.id === g.pending_version_id) return null;
     return (v.review_status || 'none') === 'none' ? v : null;
   };
@@ -106,7 +106,7 @@ export function toolbox(ctx) {
   const stopped = () => !!(ctx.signal && ctx.signal.aborted);
   // A classroom activity's skill check (skill.js): the teacher's words (the setup's topic and their messages) and the
   // version this build started from, so its problems are checked against what was asked (regrouping, the digits).
-  const base0 = current();
+  const base0 = await current();
   const skillCtx = () => {
     const tp = ctx.plan && ctx.plan.topic;
     const topic = tp ? (tp.text || (tp.id ? tFor('en')(`buildSetup.canvas.topics.${tp.id}`) : '')) : '';
@@ -121,10 +121,10 @@ export function toolbox(ctx) {
   if (ctx.plan && ctx.state) playFor(ctx.state, ctx.plan);
   const plannedCast = () => (planned ? [planned.hero, ...planned.friends].filter(Boolean) : []);
   const plannedStart = () => `start_from_template with template "runner" or "catch"${planned.world ? `, world "${planned.world}"` : ''}${planned.hero ? `, sprite "${planned.hero}"` : ''}${planned.friends.length ? ` and friends ${JSON.stringify(planned.friends)}` : ''}`;
-  function saveVersion(rawHtml, notes, { evenIfStopped = false } = {}) {
+  async function saveVersion(rawHtml, notes, { evenIfStopped = false } = {}) {
     // Checked here, not only in exec(): start_from_template awaits the template files before it saves.
     if (stopped() && !evenIfStopped) return { ok: false, forModel: 'Stopped.', stop: true };
-    const g0 = game(); if (!g0 || g0.status === 'deleted') return { ok: false, forModel: 'The game was deleted.', stop: true };
+    const g0 = await game(); if (!g0 || g0.status === 'deleted') return { ok: false, forModel: 'The game was deleted.', stop: true };
     if (typeof rawHtml !== 'string' || rawHtml.trim().length < 20) return { ok: false, forModel: 'The game was empty. Send the complete game document.' };
     // The classroom look (templates/classroom-style.css): a <!--CLASSROOM_STYLE--> marker becomes the current shared block.
     rawHtml = withClassroomStyle(rawHtml);
@@ -134,7 +134,7 @@ export function toolbox(ctx) {
     if (Buffer.byteLength(rawHtml) > MAX_GAME_BYTES) return { ok: false, forModel: 'The game is bigger than 2 MB. Make it smaller.' };
     if (planned) {
       const missing = art2dMissing(rawHtml, planned);
-      if (missing.length) return { ok: false, forModel: `Not saved: the builder picked ${plannedCast().length ? `these characters for their 2D game (${plannedCast().join(', ')})` : 'a 2D world'} in the setup steps, and every version of this build must draw them with the 2D art, never the kit's own characters. Problems: ${missing.join('; ')}. ${current() && art2dMissing(current().html, planned).length === 0 ? 'Keep the CONFIG lines world, hero2d and friends2d and the 2D art tags of the current version exactly as they are (edit_game on other lines).' : `Call ${plannedStart()}, then make it theirs with edit_game.`}` };
+      if (missing.length) return { ok: false, forModel: `Not saved: the builder picked ${plannedCast().length ? `these characters for their 2D game (${plannedCast().join(', ')})` : 'a 2D world'} in the setup steps, and every version of this build must draw them with the 2D art, never the kit's own characters. Problems: ${missing.join('; ')}. ${(await current()) && art2dMissing((await current()).html, planned).length === 0 ? 'Keep the CONFIG lines world, hero2d and friends2d and the 2D art tags of the current version exactly as they are (edit_game on other lines).' : `Call ${plannedStart()}, then make it theirs with edit_game.`}` };
     }
     // A classroom activity (Oomba Canvas): its answer key must pass the kit's self-test (autotest.js canvasSelfTest), or
     // the version is not saved at all, so a broken activity can never be shared or published.
@@ -150,15 +150,15 @@ export function toolbox(ctx) {
     // Shown on the version card: no links or site names (the model may have read web pages), nothing the filter refuses.
     const n0 = cleanNote(stripLinks(notes), 200);
     const note = (n0 && cleanText(n0, 200).ok && n0) || 'New version';
-    const mine = buildVersion();
+    const mine = await buildVersion();
     const v = mine
-      ? games.replaceVersion(mine.id, html, { notes: note, safetyStatus: report.status, safetyReport: report, replay: true })
-      : games.addVersion(ctx.gameId, html, { notes: note, createdBy: ctx.user.id, safetyStatus: report.status, safetyReport: report });
+      ? await games.replaceVersion(mine.id, html, { notes: note, safetyStatus: report.status, safetyReport: report, replay: true })
+      : await games.addVersion(ctx.gameId, html, { notes: note, createdBy: ctx.user.id, safetyStatus: report.status, safetyReport: report });
     draft = null;
     // The safety program (not AI) ran, and the version is saved. k (flag/fail): how many things it listed at that level.
     const listed = (report.issues || []).filter(i => i.level === report.status).length;
     steps.start('check', { st: report.status, v: v.number, ...(listed ? { k: listed } : {}) });
-    const g = game();
+    const g = await game();
     const event = ['version', { id: v.id, number: v.number, notes: v.notes, status: report.status, issues: plainIssues(report), preview: previewUrl(v, g, ctx.user.id, ctx.locale), created_at: v.created_at }];
     let forModel = `Saved as version ${v.number}. Safety scan: ${report.status}.`;
     if (removed.length) forModel += ` The platform removed: ${[...new Set(removed)].join(', ')}.`;
@@ -187,18 +187,18 @@ export function toolbox(ctx) {
       steps.start('ask');
       return { ok: true, forModel: 'The question is on screen. Stop now and wait for the builder to answer.', event: ['ask', { question, options }], stop: true };
     },
-    write_game(input) {
-      return saveVersion(input && input.html, input && input.notes);
+    async write_game(input) { // db-async: awaited (exec takes a promise)
+      return await saveVersion(input && input.html, input && input.notes);
     },
-    edit_game(input) {
-      const cur = current();
+    async edit_game(input) { // db-async: awaited (exec takes a promise)
+      const cur = await current();
       if (!cur) return { ok: false, forModel: 'There is no game yet. Use write_game to build the whole game first.' };
       const r = applyEdits(cur.html, input && input.edits);
       if (!r.ok) return { ok: false, forModel: `No changes were made. ${r.error}` };
       if (r.html === cur.html) return { ok: false, forModel: 'Those edits did not change anything.' };
-      return saveVersion(r.html, input && input.notes);
+      return await saveVersion(r.html, input && input.notes);
     },
-    set_game(input) {
+    async set_game(input) { // db-async: awaited (exec takes a promise)
       input = input || {}; const fields = {}; const problems = [];
       const text = (k, v, max) => { if (v === undefined || v === null || v === '') return; const c = cleanText(String(v), max); if (c.ok && c.value) fields[k] = c.value; else problems.push(`${k} was not allowed`); };
       text('title', input.title, 60); text('description', input.description, 600);
@@ -209,7 +209,7 @@ export function toolbox(ctx) {
       if (input.players !== undefined) fields.players_max = Math.max(1, Math.min(8, Math.round(+input.players || 1)));
       if (input.cover && games.COVERS.includes(input.cover)) fields.cover = input.cover;
       if (!Object.keys(fields).length) return { ok: false, forModel: `Nothing was changed. ${problems.join('; ')}` };
-      const g = games.updateMeta(ctx.gameId, fields);
+      const g = await games.updateMeta(ctx.gameId, fields);
       steps.start('name', { title: fields.title, icon: fields.icon });
       const out = { title: g.title, icon: g.icon, description: g.description, category: g.category, tags: g.tags, orientation: g.orientation, players_max: g.players_max, cover: g.cover };
       return { ok: true, forModel: `Game details saved.${problems.length ? ' Skipped: ' + problems.join('; ') + '.' : ''}`, event: ['meta', out] };
@@ -219,7 +219,7 @@ export function toolbox(ctx) {
     // same two moments on every device (phone and tablet, portrait and landscape, desktop) as two contact sheets, with
     // the layout problems found at each size (snapshot.js VIEWS).
     async playtest_game() {
-      const cur = saved(); const g = game();
+      const cur = await saved(); const g = await game();
       if (!cur) return { ok: false, forModel: draft ? 'The starter is not saved yet: make it theirs with edit_game first (that saves version 1), then playtest.' : 'There is no game yet. Build it with write_game first.' };
       // The AI really asked for a playtest, so it gets a row; without screenshots that row says it couldn't run
       // (ok:false) and never claims a test happened. shown: the failure is on the card (the next round reads it).
@@ -327,11 +327,11 @@ export function toolbox(ctx) {
       steps.start('template');
       const startNote = (input && input.notes) || `Started from ${k2 ? worldById(k2.world).name : info ? info.title : key}`;
       let r;
-      if (draftOn && !saved()) {
+      if (draftOn && !(await saved())) {
         draft = { id: null, number: 0, draft: true, game_id: ctx.gameId, html, notes: startNote };
         if (k2 && ctx.state) ctx.state.kit2 = k2;
         r = { ok: true, forModel: `Started from ${info ? info.title : key}, NOT saved as a version yet: it is only the starting point, and your first save is version 1 (never leave the starter's own example content in it).` };
-      } else r = saveVersion(html, startNote);
+      } else r = await saveVersion(html, startNote);
       if (k2 && r.version && ctx.state) ctx.state.kit2 = k2;   // remembered: the next turns are Kit 2 turns
       if (r.ok && a2) r.forModel += ` It draws ${a2.world ? `the 2D world ${a2.world}` : 'the kit\'s own world'}${a2.hero ? ` with the sprite ${a2.hero} as the hero` : ''}${a2.friends ? ` and ${a2.friends.length} friend${a2.friends.length > 1 ? 's' : ''} in the game too (CONFIG.friends2d: ${a2.friends.join(', ')})` : ''} (CONFIG.world, CONFIG.hero2d, CONFIG.friends2d and the 2D art tags, see the 2D ART RULES): keep those lines and tags.`;
       else if (r.ok && !k2 && input && input.world && !ART2D_TEMPLATES.includes(key) && key !== 'world3d') r.forModel += ` This template does not draw the 2D worlds yet (only ${ART2D_TEMPLATES.join(' and ')} do): tell the builder so in one short sentence and give it the theme with the kit's own looks.`;
@@ -357,7 +357,7 @@ export function toolbox(ctx) {
    *  opts.playthrough (default on): then also play it all the way through (services/playthrough.js), keep that result on
    *  the version (publishing needs a pass) and add a failure to the report. */
   async function autoPlaytest(opts = {}) {
-    const cur = saved(), g = game();
+    const cur = await saved(), g = await game();
     if (!cur || !g || stopped()) return { ran: false };
     if (!autotest.hooks.raw && !snapshot.enabled()) return { ran: false };
     const row = steps.start('autotest', { v: cur.number });
@@ -379,7 +379,7 @@ export function toolbox(ctx) {
       pt = await playthrough.play(cur.html, { orientation: g.orientation, lang: ctx.locale || 'en', dir: localeInfo(ctx.locale || 'en').dir, title: g.title });
       if (perf) { perf.plays++; perf.playMs += Date.now() - t1; }
       if (stopped()) return { ran: false };
-      playthrough.record(cur.id, pt);
+      await playthrough.record(cur.id, pt);
     }
     const rep = autotest.buildReport(raw, { html: cur.html, version: cur.number, playthrough: pt, skill: skillCtx() });
     steps.info({ probs: rep.problems.length }, row);
@@ -399,7 +399,7 @@ export function toolbox(ctx) {
       const { html, fallback } = await templateHtml('canvas');
       if (fallback) return null;
       steps.start('template');
-      const r = saveVersion(withActivityData(html, canvasActivity(ctx.plan, tFor(ctx.locale || 'en'))), 'Started your classroom activity', { evenIfStopped: true });
+      const r = await saveVersion(withActivityData(html, canvasActivity(ctx.plan, tFor(ctx.locale || 'en'))), 'Started your classroom activity', { evenIfStopped: true });
       if (r.event) ctx.emit(r.event[0], r.event[1]);
       return r;
     }
@@ -407,7 +407,7 @@ export function toolbox(ctx) {
     const { html, fallback } = await templateHtml(planned.template, { world: planned.world, hero: planned.hero, friends: planned.friends });
     if (fallback) return null;
     steps.start('template');
-    const r = saveVersion(html, 'Started with the characters you picked', { evenIfStopped: true });
+    const r = await saveVersion(html, 'Started with the characters you picked', { evenIfStopped: true });
     if (r.event) ctx.emit(r.event[0], r.event[1]);
     return r;
   }
@@ -421,19 +421,19 @@ export function toolbox(ctx) {
    * -> true when the draft is there.
    */
   async function seedCanvas() {
-    if (!draftOn || !isActivity(ctx.plan) || saved() || draft) return false;
+    if (!draftOn || !isActivity(ctx.plan) || (await saved()) || draft) return false;
     const { html, fallback } = await templateHtml('canvas');
-    if (fallback || saved() || draft) return false;
+    if (fallback || (await saved()) || draft) return false;
     draft = { id: null, number: 0, draft: true, game_id: ctx.gameId, html: withActivityData(html, canvasActivity(ctx.plan, tFor(ctx.locale || 'en'))), notes: 'Started your classroom activity', seeded: true };
     return true;
   }
 
   /** A chat build's starter that was never saved (the Builder ended without a change): saved now as a version, as
    *  start_from_template always did, so the build is not lost. -> the saveVersion result (its event sent), or null. */
-  function flushDraft() {
-    if (!draft || saved()) return null;
+  async function flushDraft() {
+    if (!draft || (await saved())) return null;
     const d = draft;
-    const r = saveVersion(d.html, d.notes, { evenIfStopped: true });
+    const r = await saveVersion(d.html, d.notes, { evenIfStopped: true });
     if (r.event) ctx.emit(r.event[0], r.event[1]);
     return r;
   }

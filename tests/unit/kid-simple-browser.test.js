@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
@@ -31,36 +31,36 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.KIDSHOTS || '';
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
-seed({ quiet: true });
-const boss = createUser({ username: 'KsbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Maple Grove School' }).school;
+await seed({ quiet: true });
+const boss = await createUser({ username: 'KsbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Maple Grove School' })).school;
 // The school's own time zone, so every page dates things the same way (with none set the class screen uses the device's).
-S.updateSchool(boss, oak.id, { settings: { timeZone: 'America/New_York' } });
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' }).user.id);
+await S.updateSchool(boss, oak.id, { settings: { timeZone: 'America/New_York' } });
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' })).user.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const maths = S.createClass(boss, oak.id, { name: 'Maths 4B', grade: '4', teacherId: teacher.id }).class;
-const reading = S.createClass(boss, oak.id, { name: 'Reading Club', grade: '4', teacherId: teacher.id }).class;
-const mk = (roster, shown, avatar = '🦊') => { const r = S.createSchoolAccount(boss, oak.id, { rosterName: roster }); q.run('UPDATE users SET display_name=?, avatar=?, color=? WHERE id=?', shown, avatar, '#2f6bff', r.user.id); return getUser(r.user.id); };
-const maya = mk('Maya Test', 'Maya'), sam = mk('Sam Test', 'Sam', '🐢');
-for (const c of [maths, reading]) S.addToClass(boss, c.id, maya.id, 'student');
-S.addToClass(boss, maths.id, sam.id, 'student');
+const maths = (await S.createClass(boss, oak.id, { name: 'Maths 4B', grade: '4', teacherId: teacher.id })).class;
+const reading = (await S.createClass(boss, oak.id, { name: 'Reading Club', grade: '4', teacherId: teacher.id })).class;
+const mk = async (roster, shown, avatar = '🦊') => { const r = await S.createSchoolAccount(boss, oak.id, { rosterName: roster }); await qa.run('UPDATE users SET display_name=?, avatar=?, color=? WHERE id=?', shown, avatar, '#2f6bff', r.user.id); return await getUser(r.user.id); };
+const maya = await mk('Maya Test', 'Maya'), sam = await mk('Sam Test', 'Sam', '🐢');
+for (const c of [maths, reading]) await S.addToClass(boss, c.id, maya.id, 'student');
+await S.addToClass(boss, maths.id, sam.id, 'student');
 // A full class, so the scoreboard's list has to scroll (its last row must never sit under anything).
-for (let i = 0; i < 14; i++) S.addToClass(boss, maths.id, mk(`Kid${i} Test`, `Kid ${i}`).id, 'student');
-const kid = createUser({ username: 'KsbKid', password: 'rainbow-77', avatar: '🐙' });
+for (let i = 0; i < 14; i++) await S.addToClass(boss, maths.id, (await mk(`Kid${i} Test`, `Kid ${i}`)).id, 'student');
+const kid = await createUser({ username: 'KsbKid', password: 'rainbow-77', avatar: '🐙' });
 // Work: three activities across both classes (due at different days), one finished with a score.
 const day = n => Date.now() + n * 864e5;
-const give = (c, slug, due) => { const g = G.getGameBySlug(slug); const r = GF.assignGame(teacher, c.id, g.id, { dueAt: new Date(day(due)).toISOString().slice(0, 10) }); assert.ok(r.ok, slug); };
-give(maths, 'fraction-factory', 0); give(reading, 'word-hunt', 3); give(maths, 'sum-racer', 6); give(maths, 'garden-count', -2);
-const done = L.classPlan(maths.id).flatMap(g => g.lessons).find(cl => /Garden/.test(cl.title));
-const step = L.steps(done.lesson_id)[0];
-P.gameScore(maya, done.id, step.id, 9, '', false, 10);
-q.run("UPDATE step_progress SET status='done' WHERE class_lesson_id=? AND user_id=?", done.id, maya.id);
+const give = async (c, slug, due) => { const g = await G.getGameBySlug(slug); const r = await GF.assignGame(teacher, c.id, g.id, { dueAt: new Date(day(due)).toISOString().slice(0, 10) }); assert.ok(r.ok, slug); };
+await give(maths, 'fraction-factory', 0); await give(reading, 'word-hunt', 3); await give(maths, 'sum-racer', 6); await give(maths, 'garden-count', -2);
+const done = (await L.classPlan(maths.id)).flatMap(g => g.lessons).find(cl => /Garden/.test(cl.title));
+const step = (await L.steps(done.lesson_id))[0];
+await P.gameScore(maya, done.id, step.id, 9, '', false, 10);
+await qa.run("UPDATE step_progress SET status='done' WHERE class_lesson_id=? AND user_id=?", done.id, maya.id);
 // Points and the class goal.
-for (const [user, reason] of [[maya.id, 'teamwork'], ['class', 'effort'], [maya.id, 'creative'], ['class', 'kind']]) D.pointsAction(teacher, S.getClass(maths.id), { action: 'award', user, reason });
-D.goalAction(teacher, S.getClass(maths.id), { action: 'set', name: 'a movie afternoon', target: 20 });
-for (let i = 0; i < 6; i++) D.pointsAction(teacher, S.getClass(maths.id), { action: 'award', user: 'class', reason: 'teamwork' });
-D.createLayout(teacher, S.getClass(maths.id), { name: 'Points', widgets: [{ id: 'pts', type: 'score', x: 0, y: 0, w: 6, h: 5, s: { mode: 'students' } }] });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+for (const [user, reason] of [[maya.id, 'teamwork'], ['class', 'effort'], [maya.id, 'creative'], ['class', 'kind']]) await D.pointsAction(teacher, await S.getClass(maths.id), { action: 'award', user, reason });
+await D.goalAction(teacher, await S.getClass(maths.id), { action: 'set', name: 'a movie afternoon', target: 20 });
+for (let i = 0; i < 6; i++) await D.pointsAction(teacher, await S.getClass(maths.id), { action: 'award', user: 'class', reason: 'teamwork' });
+await D.createLayout(teacher, await S.getClass(maths.id), { name: 'Points', widgets: [{ id: 'pts', type: 'score', x: 0, y: 0, w: 6, h: 5, s: { mode: 'students' } }] });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -74,7 +74,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 const SIZES = { desktop: { width: 1440, height: 900 }, laptop: { width: 1280, height: 1000 }, phone: { width: 390, height: 844 } };
 async function open(who, path, size, { dark = false } = {}) {
   const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', hasTouch: size === 'phone', isMobile: size === 'phone' });
-  await ctx.addCookies([{ name: cookieOf(who.id).split('=')[0], value: cookieOf(who.id).split('=')[1], url: BASE }]);
+  await ctx.addCookies([{ name: (await cookieOf(who.id)).split('=')[0], value: (await cookieOf(who.id)).split('=')[1], url: BASE }]);
   const page = await ctx.newPage();
   const r = await page.goto(BASE + path, { waitUntil: 'networkidle' });
   return { ctx, page, status: r.status() };
@@ -115,7 +115,7 @@ test('Home at 1440 and 390: To do across two classes, the desk greyed then live,
     await shot(page, `home-notlive-${size}`);
     await ctx.close();
   }
-  H.setLive(teacher, S.getClass(maths.id), 'start');
+  await H.setLive(teacher, await S.getClass(maths.id), 'start');
   try {
     for (const size of ['desktop', 'phone']) {
       const { ctx, page } = await open(maya, '/home', size);
@@ -129,7 +129,7 @@ test('Home at 1440 and 390: To do across two classes, the desk greyed then live,
     await common(page, 'phone', 'home phone dark');
     await shot(page, 'home-live-phone-dark');
     await ctx.close();
-  } finally { H.setLive(teacher, S.getClass(maths.id), 'end'); }
+  } finally { await H.setLive(teacher, await S.getClass(maths.id), 'end'); }
   // The points filter: This month.
   const { ctx, page } = await open(maya, '/home?points=month#my-points', 'desktop');
   assert.equal(await page.locator('.kh-period a[aria-current="true"]').textContent(), 'This month');
@@ -138,10 +138,10 @@ test('Home at 1440 and 390: To do across two classes, the desk greyed then live,
 
 test('All done, a kid with no class, Study tools, My activities, Me, Edit my character and /hr\'s picker at 1440 and 390', async t => {
   if (skip) return t.skip(skip);
-  const calm = mk('Calm Test', 'Leo', '🦁');
-  S.addToClass(boss, reading.id, calm.id, 'student');
-  const wh = L.classPlan(reading.id).flatMap(g => g.lessons)[0];
-  for (const s of L.steps(wh.lesson_id)) q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?,'done',?,?) ON CONFLICT DO NOTHING", wh.id, s.id, calm.id, Date.now(), Date.now());   // nothing open for Leo
+  const calm = await mk('Calm Test', 'Leo', '🦁');
+  await S.addToClass(boss, reading.id, calm.id, 'student');
+  const wh = (await L.classPlan(reading.id)).flatMap(g => g.lessons)[0];
+  for (const s of await L.steps(wh.lesson_id)) await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?,'done',?,?) ON CONFLICT DO NOTHING", wh.id, s.id, calm.id, Date.now(), Date.now());   // nothing open for Leo
   const pages = [[calm, '/home', 'home-empty'], [kid, '/home', 'home-kid'], [maya, '/study', 'study'], [maya, '/study/mine', 'study-mine'], [maya, '/me', 'me'], [maya, '/me/character', 'me-character'], [maya, '/hr', 'hr-picker']];
   for (const [who, path, name] of pages) for (const size of ['desktop', 'phone']) {
     const { ctx, page, status } = await open(who, path, size);
@@ -213,7 +213,7 @@ test('Home on a phone: Join is never under the notebook button or its minimize c
   if (skip) return t.skip(skip);
   for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-    await ctx.addCookies([{ name: cookieOf(maya.id).split('=')[0], value: cookieOf(maya.id).split('=')[1], url: BASE }]);
+    await ctx.addCookies([{ name: (await cookieOf(maya.id)).split('=')[0], value: (await cookieOf(maya.id)).split('=')[1], url: BASE }]);
     const page = await ctx.newPage();
     await page.goto(BASE + '/home', { waitUntil: 'networkidle' });
     await page.waitForSelector('#nb-btn');
@@ -245,13 +245,13 @@ test('Home on a phone: Join is never under the notebook button or its minimize c
 // The scoreboard (Students) with a class goal at 1280x1000, in a short widget under another (the auditor's layout): a
 // class of three shows every row with no More; a class of sixteen shows as many whole rows as fit, with More for the
 // rest; clearing the goal gives the list its room at once, and setting it again takes it back.
-const tiny = S.createClass(boss, oak.id, { name: 'Trio', grade: '4', teacherId: teacher.id }).class;
-for (let i = 0; i < 3; i++) S.addToClass(boss, tiny.id, mk(`Trio${i} Test`, `Trio ${i}`).id, 'student');
-const full = S.createClass(boss, oak.id, { name: 'Full House', grade: '4', teacherId: teacher.id }).class;
-for (let i = 0; i < 16; i++) S.addToClass(boss, full.id, mk(`Full${i} Test`, `Full ${i}`).id, 'student');
+const tiny = (await S.createClass(boss, oak.id, { name: 'Trio', grade: '4', teacherId: teacher.id })).class;
+for (let i = 0; i < 3; i++) await S.addToClass(boss, tiny.id, (await mk(`Trio${i} Test`, `Trio ${i}`)).id, 'student');
+const full = (await S.createClass(boss, oak.id, { name: 'Full House', grade: '4', teacherId: teacher.id })).class;
+for (let i = 0; i < 16; i++) await S.addToClass(boss, full.id, (await mk(`Full${i} Test`, `Full ${i}`)).id, 'student');
 for (const c of [tiny, full]) {
-  D.goalAction(teacher, S.getClass(c.id), { action: 'set', name: 'a movie afternoon', target: 20 });
-  D.createLayout(teacher, S.getClass(c.id), { name: 'Points', widgets: [{ id: 'dice1', type: 'dice', x: 0, y: 0, w: 8, h: 3, s: {} }, { id: 'pts', type: 'score', x: 0, y: 3, w: 8, h: 3, s: { mode: 'students' } }] });
+  await D.goalAction(teacher, await S.getClass(c.id), { action: 'set', name: 'a movie afternoon', target: 20 });
+  await D.createLayout(teacher, await S.getClass(c.id), { name: 'Points', widgets: [{ id: 'dice1', type: 'dice', x: 0, y: 0, w: 8, h: 3, s: {} }, { id: 'pts', type: 'score', x: 0, y: 3, w: 8, h: 3, s: { mode: 'students' } }] });
 }
 async function board(c) {
   const lap = await open(teacher, `/class/${c.id}/dashboard`, 'laptop');
@@ -305,7 +305,7 @@ test('the Class screen\'s top bar has no date or clock (1280x800 and a phone): T
   if (skip) return t.skip(skip);
   for (const [size, vp] of [['1280', { width: 1280, height: 800 }], ['390', SIZES.phone]]) {
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, hasTouch: size === '390', isMobile: size === '390' });
-    await ctx.addCookies([{ name: cookieOf(teacher.id).split('=')[0], value: cookieOf(teacher.id).split('=')[1], url: BASE }]);
+    await ctx.addCookies([{ name: (await cookieOf(teacher.id)).split('=')[0], value: (await cookieOf(teacher.id)).split('=')[1], url: BASE }]);
     const page = await ctx.newPage();
     await page.goto(`${BASE}/class/${tiny.id}/dashboard`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.dw5-prow');

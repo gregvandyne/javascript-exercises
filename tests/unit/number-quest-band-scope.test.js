@@ -12,36 +12,36 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
 const C = await import('../../server/services/courses.js');
 const NQ = await import('../../server/services/number-quest-progress.js');
-seed({ quiet: true });
+await seed({ quiet: true });
 
 const course = C.getCourse('number-quest');
 let n = 0;
-const newKid = () => auth.createUser({ username: `nqbs${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const grownup = auth.createUser({ username: `nqbsgu${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Grown-up', accountType: 'grownup' });
+const newKid = async () => await auth.createUser({ username: `nqbs${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const grownup = await auth.createUser({ username: `nqbsgu${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Grown-up', accountType: 'grownup' });
 
 /** A learner who walked the whole Explorer street the real way (read, check passed, mission won), and nothing else. */
-function finishExplorer(u) {
-  C.setBand(u, course, 'explorer');
+async function finishExplorer(u) {
+  await C.setBand(u, course, 'explorer');
   for (const s of C.steps(course, 'explorer')) {
-    C.markRead(u, course, s);
-    C.recordCheck(u, course, s, { score: 3, passed: true });
-    if (s.game) { C.markPlayed(u, course, s); C.markCompleted(u, course, s); }
-    NQ.awardCheckPassed(u, course, s.key);
+    await C.markRead(u, course, s);
+    await C.recordCheck(u, course, s, { score: 3, passed: true });
+    if (s.game) { await C.markPlayed(u, course, s); await C.markCompleted(u, course, s); }
+    await NQ.awardCheckPassed(u, course, s.key);
   }
-  for (let unit = 1; unit <= 7; unit++) NQ.completeLap(u, course, 'explorer', unit, 1);
+  for (let unit = 1; unit <= 7; unit++) await NQ.completeLap(u, course, 'explorer', unit, 1);
   return u;
 }
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
 const get = async (path, cookie) => { const r = await fetch(base + path, { headers: { ...H, ...(cookie ? { cookie } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 const pick = async (cookie, band) => {
@@ -57,7 +57,7 @@ const PRO_UNITS = ['The Mixing Tower', 'The Cold Store', 'The Machine Hall', 'Th
 
 // ------------------------------------------------------------------------------------------------- 1. the level on screen
 test('the level on screen: a banner under the title names it (grades, units, its finale), above the progress panel, and switching to Pro changes it', async () => {
-  const kid = finishExplorer(newKid()); const ck = cookieFor(kid.id);
+  const kid = await finishExplorer(await newKid()); const ck = await cookieFor(kid.id);
   const ex = body((await get('/courses/number-quest', ck)).text);
   const exB = words(banner(ex));
   assert.ok(exB, 'the Explorer street has a level banner');
@@ -70,7 +70,7 @@ test('the level on screen: a banner under the title names it (grades, units, its
   assert.match(ex, /class="[^"]*nqp-band-explorer/);
 
   await pick(ck, 'pro');
-  assert.equal(C.getBand(kid, course), 'pro', 'the choice is saved for a signed-in learner');
+  assert.equal(await C.getBand(kid, course), 'pro', 'the choice is saved for a signed-in learner');
   const pro = body((await get('/courses/number-quest', ck)).text);
   const proB = words(banner(pro));
   assert.match(proB, /Pro/); assert.match(proB, /Grades 6–8/); assert.match(proB, /The Towers/);
@@ -85,7 +85,7 @@ test('the level on screen: a banner under the title names it (grades, units, its
   assert.doesNotMatch(pro, /id="step-explorer-/);
 
   // A grown-up has no level of their own: the banner says what is shown, and their street links still switch it.
-  const gu = body((await get('/courses/number-quest?street=pro', cookieFor(grownup.id))).text);
+  const gu = body((await get('/courses/number-quest?street=pro', await cookieFor(grownup.id))).text);
   const guB = words(banner(gu));
   assert.match(guB, /Now showing/); assert.match(guB, /Pro/); assert.match(guB, /Grades 6–8/);
   assert.match(gu, /href="\/courses\/number-quest\?street=explorer" id="street-explorer"/);
@@ -93,13 +93,13 @@ test('the level on screen: a banner under the title names it (grades, units, its
 
 // ------------------------------------------------------------------------------------------------- 2. completion per level
 test('completion is per level: finishing Explorer shows Explorer done, and Pro and Launchpad not started, on every count that names it', async () => {
-  const kid = finishExplorer(newKid()); const ck = cookieFor(kid.id);
+  const kid = await finishExplorer(await newKid()); const ck = await cookieFor(kid.id);
   // The records themselves were always per level: the Explorer steps only, under their own keys.
-  const stored = q.all('SELECT step, band FROM course_progress WHERE user_id=? AND course=?', kid.id, 'number-quest');
+  const stored = await qa.all('SELECT step, band FROM course_progress WHERE user_id=? AND course=?', kid.id, 'number-quest');
   assert.equal(stored.length, 23); assert.ok(stored.every(r => r.band === 'explorer' && r.step.startsWith('explorer-')));
-  assert.equal(C.overview(kid, course, 'explorer').done, 23);
-  assert.equal(C.overview(kid, course, 'pro').done, 0);
-  assert.equal(C.overview(kid, course, 'launchpad').done, 0);
+  assert.equal((await C.overview(kid, course, 'explorer')).done, 23);
+  assert.equal((await C.overview(kid, course, 'pro')).done, 0);
+  assert.equal((await C.overview(kid, course, 'launchpad')).done, 0);
 
   const ex = body((await get('/courses/number-quest', ck)).text);
   assert.match(ex, /Explorer: 23 of 23 steps done/);
@@ -125,7 +125,7 @@ test('completion is per level: finishing Explorer shows Explorer done, and Pro a
 
   // The teacher's class view: the row is the student's level now, and every level they worked in is listed with
   // its own count and status, so Explorer stays "completed" and Pro is not.
-  const [row] = C.classCourseProgress([kid], course);
+  const [row] = await C.classCourseProgress([kid], course);
   assert.equal(row.band, 'pro'); assert.equal(row.status, 'not-started'); assert.equal(row.done, 0);
   const by = Object.fromEntries(row.bands.map(b => [b.band, b]));
   assert.deepEqual(Object.keys(by), ['explorer', 'pro']);
@@ -135,14 +135,14 @@ test('completion is per level: finishing Explorer shows Explorer done, and Pro a
 
 test('the class progress page names the level of each count, and keeps a finished level completed after a switch', async () => {
   const S = await import('../../server/services/schools.js');
-  const boss = auth.createUser({ username: `nqbsboss${Date.now() % 1e6}`, password: 'correct-horse-12', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Band Scope School' }).school;
-  const teacher = S.createSchoolAccount(boss, school.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user;
-  const cls = S.createClass(teacher, school.id, { name: 'Tia 6A' }).class;
-  const pupil = S.createSchoolAccount(teacher, school.id, { rosterName: 'Pia Pupil' }).user; S.addToClass(teacher, cls.id, pupil.id);
-  finishExplorer(pupil);
-  C.setBand(pupil, course, 'pro');
-  const t = body((await get(`/class/${cls.id}/progress`, cookieFor(teacher.id))).text);
+  const boss = await auth.createUser({ username: `nqbsboss${Date.now() % 1e6}`, password: 'correct-horse-12', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Band Scope School' })).school;
+  const teacher = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user;
+  const cls = (await S.createClass(teacher, school.id, { name: 'Tia 6A' })).class;
+  const pupil = (await S.createSchoolAccount(teacher, school.id, { rosterName: 'Pia Pupil' })).user; await S.addToClass(teacher, cls.id, pupil.id);
+  await finishExplorer(pupil);
+  await C.setBand(pupil, course, 'pro');
+  const t = body((await get(`/class/${cls.id}/progress`, await cookieFor(teacher.id))).text);
   const panel = (/<details class="panel coursepanel" id="course-number-quest"[\s\S]*?<\/details>/.exec(t) || [''])[0];
   assert.ok(panel, 'the Number Quest panel is on the class progress page');
   assert.match(panel, /Explorer: 23 of 23 steps done/);

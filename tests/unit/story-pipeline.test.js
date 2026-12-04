@@ -18,7 +18,7 @@ const { LocalBlenderRenderer, hasBpy } = await import('../../server/stories/rend
 const { validateScript } = await import('../../server/services/story-script.js');
 
 const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
-const bpy = ffmpeg && await hasBpy();
+const bpy = ffmpeg && (await hasBpy());
 const why = !ffmpeg ? 'ffmpeg is not installed' : !bpy ? 'bpy (Blender as a Python module) is not installed' : false;
 
 const SCRIPT = {
@@ -35,14 +35,14 @@ const probe = file => JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-show_ent
 
 test('a tiny two-scene story, through every stage, to an MP4 with sound, a poster and captions', { skip: why, timeout: 15 * 60e3 }, async () => {
   assert.ok(validateScript(SCRIPT).ok);
-  const u = auth.createUser({ username: `Pipe${uid(5)}`, password: 'rainbow-77' });
-  const { story } = J.create(u, { idea: 'a bunny who cannot sleep', seconds: 45 });
-  const claimed = J.claimNext('test-worker');
+  const u = await auth.createUser({ username: `Pipe${uid(5)}`, password: 'rainbow-77' });
+  const { story } = await J.create(u, { idea: 'a bunny who cannot sleep', seconds: 45 });
+  const claimed = await J.claimNext('test-worker');
   assert.equal(claimed.id, story.id);
   const seen = new Set();
   const write = async args => { seen.add(args.idea); return { ok: true, script: validateScript(SCRIPT).script, attempts: 1 }; };
   const result = await runStory(claimed, { renderer: new LocalBlenderRenderer(), worker: 'test-worker', write, quality: 'test', voice: 'silent' });
-  const s = J.get(story.id);
+  const s = await J.get(story.id);
   assert.equal(result, 'done', s.error);
   assert.deepEqual([s.status, s.progress, s.title], ['done', 1, 'Moss and the Moon']);
   assert.ok(seen.has('a bunny who cannot sleep'), 'the writer got the idea');
@@ -64,26 +64,26 @@ test('a tiny two-scene story, through every stage, to an MP4 with sound, a poste
   assert.match(vtt, /Goodnight, Moss\./);
   assert.ok(fs.statSync(path.join(dir, 'poster.jpg')).size > 500);
   // a second worker finds nothing to do, and the finished story can't be moved again
-  assert.equal(J.claimNext('test-worker'), null);
-  assert.equal(J.transition(s.id, 'done', 'queued'), false);
+  assert.equal(await J.claimNext('test-worker'), null);
+  assert.equal(await J.transition(s.id, 'done', 'queued'), false);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('a render that fails marks the story failed with a reason the page can explain', { skip: why, timeout: 5 * 60e3 }, async () => {
-  const u = auth.createUser({ username: `Pipf${uid(5)}`, password: 'rainbow-77' });
-  const { story } = J.create(u, { idea: 'x', seconds: 45 });
-  const claimed = J.claimNext('test-worker');
+  const u = await auth.createUser({ username: `Pipf${uid(5)}`, password: 'rainbow-77' });
+  const { story } = await J.create(u, { idea: 'x', seconds: 45 });
+  const claimed = await J.claimNext('test-worker');
   assert.equal(claimed.id, story.id);
   const broken = { name: 'broken', probe: async () => ({ engine: 'eevee' }), render: async () => { throw new Error('no GPU, no CPU, no luck'); } };
   const write = async () => ({ ok: true, script: validateScript(SCRIPT).script });
   assert.equal(await runStory(claimed, { renderer: broken, worker: 'test-worker', write, quality: 'test', voice: 'silent' }), 'failed');
-  assert.deepEqual([J.get(story.id).status, J.get(story.id).error], ['failed', 'render']);
-  assert.ok(J.scriptOf(J.get(story.id)), 'the script is kept, so a retry doesn\'t pay for writing again');
+  assert.deepEqual([(await J.get(story.id)).status, (await J.get(story.id)).error], ['failed', 'render']);
+  assert.ok(J.scriptOf(await J.get(story.id)), 'the script is kept, so a retry doesn\'t pay for writing again');
   // a writer refusal fails at the writing stage
-  const { story: s2 } = J.create(u, { idea: 'y', seconds: 45 });
-  J.claimNext('test-worker');
-  assert.equal(await runStory(J.get(s2.id), { renderer: broken, worker: 'test-worker', write: async () => ({ ok: false, code: 'unsafe' }) }), 'failed');
-  assert.equal(J.get(s2.id).error, 'unsafe');
+  const { story: s2 } = await J.create(u, { idea: 'y', seconds: 45 });
+  await J.claimNext('test-worker');
+  assert.equal(await runStory(await J.get(s2.id), { renderer: broken, worker: 'test-worker', write: async () => ({ ok: false, code: 'unsafe' }) }), 'failed');
+  assert.equal((await J.get(s2.id)).error, 'unsafe');
   fs.rmSync(onDisk(J.storyPrefix(story.id)), { recursive: true, force: true });
 });
 
@@ -121,7 +121,7 @@ async function web() {
   const srv = await new Promise(r => { const s = app.listen(0, () => r(s)); });
   return { base: `http://127.0.0.1:${srv.address().port}`, close: () => new Promise(r => srv.close(r)) };
 }
-const signIn = u => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; };
+const signIn = async u => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; };
 const post = async (base, cookie, p, body) => { const r = await fetch(base + p, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json().catch(() => null) }; };
 
 test('changing a story: voice, music and words reuse every scene; a rewrite renders only what changed; a failed change keeps the old video', { skip: ffmpeg ? false : 'ffmpeg is not installed', timeout: 10 * 60e3 }, async () => {
@@ -129,11 +129,11 @@ test('changing a story: voice, music and words reuse every scene; a rewrite rend
   const old = { on: config.storyBuilder, key: config.anthropicKey, remakes: config.storyRemakeLimit, daily: config.storyDailyLimit };
   config.storyBuilder = true; config.anthropicKey = 'test-key'; config.storyRemakeLimit = 10; config.storyDailyLimit = 10;
   const renderer = new FakeRenderer();
-  const go = async (write = null) => { const c = J.claimNext('test-worker'); assert.ok(c, 'a job to run'); return runStory(c, { renderer, worker: 'test-worker', quality: 'test', voice: 'silent', ...(write ? { write } : {}) }); };
+  const go = async (write = null) => { const c = await J.claimNext('test-worker'); assert.ok(c, 'a job to run'); return runStory(c, { renderer, worker: 'test-worker', quality: 'test', voice: 'silent', ...(write ? { write } : {}) }); };
   try {
-    const u = auth.createUser({ username: `Edit${uid(5)}`, password: 'rainbow-77' });
-    const cookie = signIn(u);
-    const { story } = J.create(u, { idea: 'a bunny who cannot sleep', seconds: 45, style: 'bedtime', music: 'lullaby' });
+    const u = await auth.createUser({ username: `Edit${uid(5)}`, password: 'rainbow-77' });
+    const cookie = await signIn(u);
+    const { story } = await J.create(u, { idea: 'a bunny who cannot sleep', seconds: 45, style: 'bedtime', music: 'lullaby' });
     const writes = [];
     const write = async args => { writes.push(args); return { ok: true, script: validateScript(SCRIPT).script, attempts: 1 }; };
     assert.equal(await go(write), 'done');
@@ -147,9 +147,9 @@ test('changing a story: voice, music and words reuse every scene; a rewrite rend
     let r = await post(base, cookie, `/api/stories/${story.id}/remake`, { voice: 'onyx', music: 'playful' });
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.deepEqual(r.json.plan, { render: 0, reuse: 2 });
-    assert.equal(J.get(story.id).status, 'done', 'the old video plays while the new one is made');
+    assert.equal((await J.get(story.id)).status, 'done', 'the old video plays while the new one is made');
     assert.equal(await go(), 'done');
-    let s = J.get(story.id);
+    let s = await J.get(story.id);
     assert.deepEqual([s.version, s.voice, s.music, s.remake_status], [2, 'onyx', 'playful', '']);
     assert.equal(renderer.calls.length, 1, 'no scene rendered again');
     let meta = J.metaOf(s);
@@ -164,7 +164,7 @@ test('changing a story: voice, music and words reuse every scene; a rewrite rend
     assert.equal(r.status, 200, JSON.stringify(r.json));
     const v2 = sha(video);
     assert.equal(await go(), 'done');
-    s = J.get(story.id); meta = J.metaOf(s);
+    s = await J.get(story.id); meta = J.metaOf(s);
     assert.deepEqual([s.version, s.title, J.scriptOf(s).scenes[0].lines[0].say], [3, 'Moss Cannot Sleep', lines[0][0]]);
     assert.equal(renderer.calls.length, 1, 'still no scene rendered again');
     assert.ok(meta.render.stretched >= 1, 'the first scene grew: its clip was stretched to fit');
@@ -184,7 +184,7 @@ test('changing a story: voice, music and words reuse every scene; a rewrite rend
     assert.equal(await go(async args => { asked = args; return { ok: true, script: rewritten, attempts: 1 }; }), 'done');
     assert.deepEqual([asked.note, asked.style, asked.previous.title], ['make it funnier', 'funny', 'Moss Cannot Sleep'], 'the writer got the note, the new style and the current story');
     assert.deepEqual(renderer.calls[1], ['s2'], 'only the changed scene');
-    s = J.get(story.id);
+    s = await J.get(story.id);
     assert.deepEqual([s.version, s.style, s.title], [4, 'funny', 'Moss in the Forest']);
     assert.equal(fs.readdirSync(path.join(dir, 'clips')).length, 2, 'clips no version uses any more are removed');
 
@@ -195,12 +195,12 @@ test('changing a story: voice, music and words reuse every scene; a rewrite rend
     r = await post(base, cookie, `/api/stories/${story.id}/rewrite`, { note: 'look up at the sky' });
     assert.equal(r.status, 200);
     assert.equal(await go(async () => ({ ok: true, script: broken })), 'done');
-    s = J.get(story.id);
+    s = await J.get(story.id);
     assert.deepEqual([s.status, s.version, s.remake_status, s.remake_error, s.title], ['done', 4, 'failed', 'render', 'Moss in the Forest']);
     assert.equal(sha(video), v4, 'the old video is untouched');
     assert.ok(!fs.existsSync(path.join(dir, 'next')));
     assert.equal((await post(base, cookie, `/api/stories/${story.id}/remake-dismiss`, {})).status, 200);
-    assert.equal(J.get(story.id).remake_status, '');
+    assert.equal((await J.get(story.id)).remake_status, '');
     fs.rmSync(dir, { recursive: true, force: true });
   } finally {
     Object.assign(config, { storyBuilder: old.on, anthropicKey: old.key, storyRemakeLimit: old.remakes, storyDailyLimit: old.daily });
@@ -217,21 +217,21 @@ test('a change that is no longer being made never swaps its video in; a version 
   const old = { key: config.anthropicKey, remakes: config.storyRemakeLimit };
   config.anthropicKey = 'test-key'; config.storyRemakeLimit = 10;
   const renderer = new FakeRenderer();
-  const go = async (write = null) => { const c = J.claimNext('test-worker'); assert.ok(c, 'a job to run'); return runStory(c, { renderer, worker: 'test-worker', quality: 'test', voice: 'silent', ...(write ? { write } : {}) }); };
+  const go = async (write = null) => { const c = await J.claimNext('test-worker'); assert.ok(c, 'a job to run'); return runStory(c, { renderer, worker: 'test-worker', quality: 'test', voice: 'silent', ...(write ? { write } : {}) }); };
   try {
-    const u = auth.createUser({ username: `Gone${uid(5)}`, password: 'rainbow-77' });
-    const { story } = J.create(u, { idea: 'a bunny who cannot sleep', seconds: 45 });
+    const u = await auth.createUser({ username: `Gone${uid(5)}`, password: 'rainbow-77' });
+    const { story } = await J.create(u, { idea: 'a bunny who cannot sleep', seconds: 45 });
     assert.equal(await go(async () => ({ ok: true, script: validateScript(SCRIPT).script, attempts: 1 })), 'done');
     const dir = onDisk(J.storyPrefix(story.id)), video = path.join(dir, 'story.mp4');
     assert.deepEqual(versionMissing(dir), [], 'the first version is complete');
-    const v1 = sha(video), s1 = J.get(story.id);
+    const v1 = sha(video), s1 = await J.get(story.id);
     // A rewrite whose render is ended by the stall check while it runs.
-    assert.equal(J.requestRemake(u, J.get(story.id), { kind: 'rewrite', note: 'in the forest', options: {} }).ok, true);
+    assert.equal((await J.requestRemake(u, await J.get(story.id), { kind: 'rewrite', note: 'in the forest', options: {} })).ok, true);
     const moved = validateScript(SCRIPT).script; moved.title = 'Moss in the Forest'; moved.scenes[1].set = 'forest';
     const render0 = renderer.render.bind(renderer);
-    renderer.render = async spec => { const r = await render0(spec); J.failRemake(story.id, 'stalled'); return r; };
+    renderer.render = async spec => { const r = await render0(spec); await J.failRemake(story.id, 'stalled'); return r; };
     assert.equal(await go(async () => ({ ok: true, script: moved, attempts: 1 })), 'done');
-    const s2 = J.get(story.id);
+    const s2 = await J.get(story.id);
     assert.deepEqual([s2.version, s2.title, s2.remake_status], [s1.version, s1.title, 'failed']);
     assert.equal(sha(video), v1, 'the old video stays with the old words');
     assert.ok(!fs.existsSync(path.join(dir, 'next')));

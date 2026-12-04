@@ -37,22 +37,22 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.COMPANION_EDIT_SHOTS || '';
 
-seed({ quiet: true });
-const boss = createUser({ username: 'CedBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Edits Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+await seed({ quiet: true });
+const boss = await createUser({ username: 'CedBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Edits Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 config.manipulativesUsers = [teacher.username.toLowerCase()];
-const cls = S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: teacher.id }).class;
+const cls = (await S.createClass(boss, oak.id, { name: '4b math', grade: '4', teacherId: teacher.id })).class;
 // The owner's class: a student account whose username is smoke_teacher.
-const smoke = createUser({ username: 'smoke_teacher', password: 'kid-pass-12345' });
-S.addMember(boss, oak.id, smoke.id, 'student', { rosterName: 'Jamie Okafor' });
-S.addToClass(boss, cls.id, smoke.id, 'student');
-const AL = games.getGameBySlug('arithmetic-lab');
-const setId = GSETS.save(AL.id, teacher.id, [{ k: 'add', p: [[23, 45]], l: 'guided' }], null, 'arithmetic-lab', { title: 'Smoke test addition' }).id;
+const smoke = await createUser({ username: 'smoke_teacher', password: 'kid-pass-12345' });
+await S.addMember(boss, oak.id, smoke.id, 'student', { rosterName: 'Jamie Okafor' });
+await S.addToClass(boss, cls.id, smoke.id, 'student');
+const AL = await games.getGameBySlug('arithmetic-lab');
+const setId = (await GSETS.save(AL.id, teacher.id, [{ k: 'add', p: [[23, 45]], l: 'guided' }], null, 'arithmetic-lab', { title: 'Smoke test addition' })).id;
 const GAME = '<title>Farm Sums</title><style>b{}</style><canvas></canvas><script>let s = 1; BRB.sfx.play("win"); BRB.gameOver({ won: true, score: 3 })</script>';
-const farm = games.createGame(teacher.id, { title: 'Farm Sums' });
-games.addVersion(farm.id, GAME, { notes: 'First version', createdBy: teacher.id, safetyStatus: 'pass' });
+const farm = await games.createGame(teacher.id, { title: 'Farm Sums' });
+await games.addVersion(farm.id, GAME, { notes: 'First version', createdBy: teacher.id, safetyStatus: 'pass' });
 agent.registerProvider('cebrowser', {
   async run(ctx) {
     ctx.steps.start('write');
@@ -63,7 +63,7 @@ agent.registerProvider('cebrowser', {
 });
 CB.hooks.provider = 'cebrowser';
 PT.hooks.run = async () => ({ end: true, kind: 'free', ms: 1200, score: 3, endHow: 'played' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 /** The stand-in AI: the first call of an answer uses `tool`, the next one answers in words. Every call is kept. */
 const sentToAi = [];
@@ -90,7 +90,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
 const LAPTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
 async function open(p, opts, scheme) {
   const ctx = await browser.newContext({ ...opts, colorScheme: scheme });
-  const [name, ...rest] = cookieOf(teacher.id).split('=');
+  const [name, ...rest] = (await cookieOf(teacher.id)).split('=');
   await ctx.addCookies([{ name, value: rest.join('='), url: BASE }, { name: 'theme', value: scheme, url: BASE }]);
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
@@ -110,7 +110,7 @@ const noSideScroll = async page => assert.ok(await page.evaluate(() => document.
 
 test('the Lessons page, on a phone and a laptop: an Arithmetic Lab activity\'s problem count, through the card', { skip }, async () => {
   for (const [opts, scheme, tag] of [[PHONE, 'light', 'phone'], [LAPTOP, 'dark', 'laptop']]) {
-    GSETS.save(AL.id, teacher.id, [{ k: 'add', p: [[23, 45]], l: 'guided' }], setId, 'arithmetic-lab');
+    await GSETS.save(AL.id, teacher.id, [{ k: 'add', p: [[23, 45]], l: 'guided' }], setId, 'arithmetic-lab');
     standIn('doAction', { action: 'editActivity', params: { activity: 'smoke test addition', problems: 8 } }, 'Check the card, then tap Do it.');
     const { ctx, page, errors } = await open('/build', opts, scheme);
     try {
@@ -122,16 +122,16 @@ test('the Lessons page, on a phone and a laptop: an Arithmetic Lab activity\'s p
       assert.match(await card.textContent(), /Change “Smoke test addition” \(Arithmetic Lab\)\?/);
       assert.match(await card.textContent(), /Problems: 1 → 8/);
       assert.doesNotMatch(await page.textContent('#oc-log'), /\[student\] test addition|I can.t change/);
-      assert.equal(GSETS.get(AL.id, setId).items[0].p.length, 1, 'nothing changes before Do it');
+      assert.equal((await GSETS.get(AL.id, setId)).items[0].p.length, 1, 'nothing changes before Do it');
       await shot(page, `edit-activity-card-${tag}`);
       await noSideScroll(page);
       const done = await count(page, '#oc-log .oc-change');
       await card.locator('[data-act="actionDo"]').click();
       await page.waitForFunction(() => /Changed “Smoke test addition”\./.test(document.querySelector('#oc-log').textContent), null, { timeout: 15000 });
       await page.waitForFunction(n => document.querySelectorAll('#oc-log .oc-change').length > n, done, { timeout: 15000 });
-      const s = GSETS.get(AL.id, setId);
+      const s = await GSETS.get(AL.id, setId);
       assert.equal(s.items[0].p.length, 8, 'the same activity now has 8 problems');
-      assert.equal(GSETS.listMine(AL.id, teacher.id, 'arithmetic-lab').length, 1, 'never a second activity');
+      assert.equal((await GSETS.listMine(AL.id, teacher.id, 'arithmetic-lab')).length, 1, 'never a second activity');
       const links = await page.$$eval('#oc-log a.oc-open', as => as.map(a => a.getAttribute('href')));
       assert.ok(links.includes(`/play/arithmetic-lab?chapter=${setId}`), 'Open');
       assert.ok(links.some(h => h.startsWith(`/teach/assign?id=${AL.id}&opts=`)), 'Assign');
@@ -156,14 +156,14 @@ test('the Classroom home: a game built in the Builder, the confirm card, then th
     assert.match(log, /Change “Farm Sums”/);
     assert.match(log, /Change my farm sums game to have 8 questions/, 'the teacher\'s own words, as they go to the Builder');
     assert.match(log, /Version 1 stays in Versions\. The change makes version 2\./);
-    assert.equal(games.listVersions(farm.id).length, 1, 'nothing sent before the tap');
+    assert.equal((await games.listVersions(farm.id)).length, 1, 'nothing sent before the tap');
     await shot(page, 'edit-game-confirm-phone');
     await noSideScroll(page);
     await page.locator('#oc-log [data-act="buildSend"]').last().click();
     await page.waitForFunction(() => /Sent to the Builder\./.test(document.querySelector('#oc-log').textContent), null, { timeout: 15000 });
     // The building card turns into the done card (the panel polls the job): version 2, What changed.
     await page.waitForFunction(() => /Eight questions now/.test(document.querySelector('#oc-log').textContent), null, { timeout: 30000 });
-    assert.deepEqual(games.listVersions(farm.id).map(v => v.number).sort(), [1, 2]);
+    assert.deepEqual((await games.listVersions(farm.id)).map(v => v.number).sort(), [1, 2]);
     await shot(page, 'edit-game-done-phone');
     // A reload keeps the card where it is (the job's card is in the conversation).
     await page.reload();

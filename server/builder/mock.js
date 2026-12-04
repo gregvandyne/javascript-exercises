@@ -124,7 +124,7 @@ async function plan(ctx, m) {
       players: ['Almost ready! ', 'Who is playing?', PLAYER_CHIPS],
     }[next];
     await say(ctx, Q[0]);
-    tools.exec('ask_user', { question: Q[1], options: Q[2] });
+    await tools.exec('ask_user', { question: Q[1], options: Q[2] });
     return;
   }
   await build(ctx, m);
@@ -151,7 +151,7 @@ async function build(ctx, m) {
   if (pals.length) await say(ctx, `${pals.length === 1 ? `The ${pals[0].name.toLowerCase()} is` : `${pals.length} friends are`} in the game too, ${kind === 'runner' ? 'along the way' : 'watching from the sides'}${pals.length > 4 ? ' (a few at a time, taking turns)' : ''}. `);
   const learnBit = a.learn && a.learn !== 'none' ? ` It sneaks in some ${a.learn} too.` : '';
   await say(ctx, `Here's my plan for ${title} ${theme ? theme.emoji : info.icon}: ${PLANS[realKind] || PLANS.catch}${learnBit} Building it now…\n\n`);
-  tools.exec('set_game', {
+  await tools.exec('set_game', {
     title, icon: theme ? theme.emoji : aw ? worldLook(aw.id)[0] : info.icon,
     description: `${theme ? `A ${theme.name.toLowerCase()} game! ` : ''}${info.description}`.slice(0, 300),
     category: a.learn && a.learn !== 'none' ? 'learning' : (CATEGORY_FOR[kind] || info.category),
@@ -159,24 +159,24 @@ async function build(ctx, m) {
     players: a.players === 'two' || a.players === 'pass' || kind === 'duel' ? 2 : (info.players || 1),
     cover: theme ? theme.cover : info.cover,
   });
-  const r = tools.exec('write_game', { html, notes: `First version of ${title}` });
+  const r = await tools.exec('write_game', { html, notes: `First version of ${title}` });
   m.built = true;
   if (!r.ok) { await say(ctx, 'Hmm, the safety check found a problem. Ask me to fix it and I will!'); return; }
   await say(ctx, `Your game is ready! 🎉 Press Play in the preview and give it a go.`);
-  tools.exec('test_notes', { checklist: CHECK[realKind] || CHECK.default });
-  tools.exec('ask_user', { question: 'What should we change next?', options: nextChips(readTune(html)) });
+  await tools.exec('test_notes', { checklist: CHECK[realKind] || CHECK.default });
+  await tools.exec('ask_user', { question: 'What should we change next?', options: nextChips(readTune(html)) });
 }
 
 // ---- Game exists: edits ---------------------------------------------------------------------------
 async function followUp(ctx, m, cur) {
-  const { text, tools } = ctx; const g = tools.game();
+  const { text, tools } = ctx; const g = await tools.game();
   // A game that draws with the 2D art: another world or sprite hero is two CONFIG lines and a pack tag.
   if (m.art2d && (m.art2d.changed || (m.art2d.by === 'chip' && !isArt2dGame(cur.html)))) {
     const edits = art2dEdits(cur.html, m.art2d), aw = art2dWorld(m.art2d.world), ac = art2dCharacter(m.art2d.hero);
     if (edits.length) {
-      const r = tools.exec('edit_game', { edits, notes: `${aw ? `Now in ${aw.name}` : 'A new hero'}${aw && ac ? ` with the ${ac.name.toLowerCase()}` : ''}`.slice(0, 120) });
+      const r = await tools.exec('edit_game', { edits, notes: `${aw ? `Now in ${aw.name}` : 'A new hero'}${aw && ac ? ` with the ${ac.name.toLowerCase()}` : ''}`.slice(0, 120) });
       await say(ctx, r.ok ? `Done! ${aw ? `It is in ${aw.name} now` : 'New hero'}${ac ? `${aw ? ', with' : ':'} the ${ac.name.toLowerCase()}` : ''}. Press Play to see it.` : 'Hmm, I could not change that. Try asking another way.');
-      if (r.ok) tools.exec('ask_user', { question: 'What should we change next?', options: nextChips(readTune(cur.html)) });
+      if (r.ok) await tools.exec('ask_user', { question: 'What should we change next?', options: nextChips(readTune(cur.html)) });
       return;
     }
     if (m.art2d.by === 'chip') { await say(ctx, 'Those pictures are for running and catching games so far. Start a new running or catching game and pick them there!'); return; }
@@ -192,8 +192,8 @@ async function followUp(ctx, m, cur) {
   const kit = kitLayerFor(cur.html);
   if (/\b(ready|polish|finished|all done|it'?s done|publish|perfect|looks good)\b/.test(t)) {
     await say(ctx, 'Polish time! ✨ Here is a checklist of things to try in your game. Press Publish when you are happy with it!');
-    tools.exec('test_notes', { checklist: POLISH });
-    tools.exec('ask_user', { question: 'Anything else before you publish?', options: ['🚀 It is ready!', ...nextChips(tune).slice(0, 2)] });
+    await tools.exec('test_notes', { checklist: POLISH });
+    await tools.exec('ask_user', { question: 'Anything else before you publish?', options: ['🚀 It is ready!', ...nextChips(tune).slice(0, 2)] });
     return;
   }
   if (/\b(harder|faster|difficult|tricky|trickier|speed (it )?up|more challenging|too easy)\b/.test(t)) {
@@ -224,7 +224,7 @@ async function followUp(ctx, m, cur) {
   if (rename) {
     const c = cleanText(rename[1].trim(), 40);
     if (c.ok && c.value) {
-      tools.exec('set_game', { title: c.value }); said.push(`renamed it “${c.value}”`);
+      await tools.exec('set_game', { title: c.value }); said.push(`renamed it “${c.value}”`);
       if (kit) changes.name = [tune.name[0] || shownTitle(cur.html), c.value];   // the title the kit game shows
       // In a 3D game the title also shows inside the game (the title card), so keep CONFIG.title in step.
       if (isThreeGame(cur.html) && readConfig(cur.html, 'title') !== undefined) conf.title = c.value;
@@ -233,22 +233,22 @@ async function followUp(ctx, m, cur) {
   if (!Object.keys(changes).length && !Object.keys(conf).length) {
     if (said.length) { await say(ctx, `Done! I ${said.join(' and ')}.`); return; }
     await say(ctx, 'I can change lots of things! Try one of these, or tell me in your own words.');
-    tools.exec('ask_user', { question: 'What should we change?', options: [...nextChips(tune), 'Make it easier', 'Change the colours', '✨ Polish it'] });
+    await tools.exec('ask_user', { question: 'What should we change?', options: [...nextChips(tune), 'Make it easier', 'Change the colours', '✨ Polish it'] });
     return;
   }
-  if (theme && (changes.hero || (changes.look && said.some(x => x.startsWith('swapped in'))))) tools.exec('set_game', { icon: theme.emoji });
+  if (theme && (changes.hero || (changes.look && said.some(x => x.startsWith('swapped in'))))) await tools.exec('set_game', { icon: theme.emoji });
   const confEdits = configEdits(cur.html, conf);
   const edits = Object.keys(changes).length ? tuneEdits(cur.html, changes) : [];
   // Tidy the version note: drop only the trailing emoji from each phrase, keeping brackets, numbers and quotes
   // (so "added more stars (16) ⭐" becomes "added more stars (16)", not "added more stars16)").
   const notes = said.join(', ').replace(/\s*\p{Extended_Pictographic}️?/gu, '').replace(/^./, c => c.toUpperCase()).slice(0, 120);
   let r;
-  if (edits && confEdits && edits.length + confEdits.length) r = tools.exec('edit_game', { edits: [...confEdits, ...edits], notes });
-  else r = tools.exec('write_game', { html: applyConfig(withLayer(stripLayer(cur.html), { ...tune, ...changes }), conf), notes });
+  if (edits && confEdits && edits.length + confEdits.length) r = await tools.exec('edit_game', { edits: [...confEdits, ...edits], notes });
+  else r = await tools.exec('write_game', { html: applyConfig(withLayer(stripLayer(cur.html), { ...tune, ...changes }), conf), notes });
   if (!r.ok) { await say(ctx, 'Hmm, that change did not work. Try asking in a different way!'); return; }
   await say(ctx, `Done! I ${said.join(' and ')}. Press Play to try version ${r.version.number}.`);
-  tools.exec('test_notes', { checklist: ['Play a round and see the change', 'Check it is still fair and fun', 'Press Play again at the end'] });
-  tools.exec('ask_user', { question: 'What next?', options: nextChips({ ...tune, ...changes }) });
+  await tools.exec('test_notes', { checklist: ['Play a round and see the change', 'Check it is still fair and fun', 'Press Play again at the end'] });
+  await tools.exec('ask_user', { question: 'What next?', options: nextChips({ ...tune, ...changes }) });
 }
 const stripLayer = html => String(html).replace(new RegExp(`\\n?<script id="${LAYER_ID}"(?: data-kit="1")?>[\\s\\S]*?<\\/script>`), '');
 
@@ -307,8 +307,8 @@ const kindOf = (html, g, m) => {
   return t ? t.key : isThreeGame(html) ? 'island' : detectKind(`${g.title} ${g.tags || ''} ${g.description || ''}`) || DEFAULT_KIND;
 };
 async function upgrade(ctx, m, cur) {
-  const { tools } = ctx, g = tools.game();
-  if (usesKit(cur.html)) { await say(ctx, 'Your game already has the newest Oomba look! ✨ What should we change next?'); tools.exec('ask_user', { question: 'What next?', options: nextChips(readTune(cur.html)) }); return; }
+  const { tools } = ctx, g = await tools.game();
+  if (usesKit(cur.html)) { await say(ctx, 'Your game already has the newest Oomba look! ✨ What should we change next?'); await tools.exec('ask_user', { question: 'What next?', options: nextChips(readTune(cur.html)) }); return; }
   const kind = kindOf(cur.html, g, m), info = await templateInfo(kind), { html: base, fallback } = await templateHtml(kind);
   if (fallback) { await say(ctx, 'Hmm, I can’t do that one right now. Try again later!'); return; }
   const tune = readTune(cur.html), emoji = tune.hero && tune.hero[1], theme = emoji ? themeByKey((THEMES.find(x => x[2] === emoji) || [])[0]) : null;
@@ -316,11 +316,11 @@ async function upgrade(ctx, m, cur) {
   if (kind === 'island') for (const k of ['stars', 'platforms', 'sky']) { const v = readConfig(cur.html, k); if (v !== undefined) html = applyConfig(html, { [k]: v }); }
   if (kind === 'island' && readConfig(html, 'title') !== undefined) html = applyConfig(html, { title: g.title });
   await say(ctx, 'Upgrade time! ✨ I rebuilt your game with the new Oomba look: new characters, screens, sounds and every language. ');
-  const r = tools.exec('write_game', { html, notes: 'Upgraded to the new Oomba look' });
+  const r = await tools.exec('write_game', { html, notes: 'Upgraded to the new Oomba look' });
   if (!r.ok) { await say(ctx, 'Hmm, that did not work. Try asking in a different way!'); return; }
   await say(ctx, `Press Play to try version ${r.version.number}. Your old game is still in Versions if you want it back.`);
-  tools.exec('test_notes', { checklist: CHECK[kind] || CHECK.default });
-  tools.exec('ask_user', { question: 'What next?', options: nextChips(readTune(html)) });
+  await tools.exec('test_notes', { checklist: CHECK[kind] || CHECK.default });
+  await tools.exec('ask_user', { question: 'What next?', options: nextChips(readTune(html)) });
 }
 
 // ---- "Make it a live class game" (Oomba Live): the live pack's tag after the kit's, and a small block that says the game
@@ -351,10 +351,10 @@ async function makeLive(ctx, m, cur) {
   if (!html) { await say(ctx, 'To play live with a class, a game needs the new Oomba look first. Say "upgrade it" and then ask again!'); return; }
   if (html === cur.html) { await say(ctx, 'It is already a live class game! 📡 A teacher or grown-up can host it live.'); return; }
   await say(ctx, 'Making it a live class game 📡: everyone plays together, and the host sees all the scores. ');
-  const r = tools.exec('write_game', { html, notes: 'Made it a live class game (Oomba Live)' });
+  const r = await tools.exec('write_game', { html, notes: 'Made it a live class game (Oomba Live)' });
   if (!r.ok) { await say(ctx, 'Hmm, that did not work. Try asking again!'); return; }
   await say(ctx, 'Done! A teacher or grown-up can now host it live once it is published.');
-  tools.exec('ask_user', { question: 'What next?', options: nextChips(readTune(html)) });
+  await tools.exec('ask_user', { question: 'What next?', options: nextChips(readTune(html)) });
 }
 
 // ---- 3D games: CONFIG lines (stars, platforms, sky) --------------------------------------------
@@ -399,7 +399,7 @@ function threeDChanges(t, html, said) {
 }
 
 async function fixSafety(ctx, m, cur) {
-  const g = ctx.tools.game(), kind = m.answers.kind || kindOf(cur.html, g, m);
+  const g = await ctx.tools.game(), kind = m.answers.kind || kindOf(cur.html, g, m);
   const { html: base } = await templateHtml(kind);
   const tune = readTune(cur.html);
   await say(ctx, 'On it! 🛠️ I rebuilt the game without the part the safety check did not like.');
@@ -413,8 +413,8 @@ async function fixSafety(ctx, m, cur) {
     const named = base.replace(/<title>[^<]*<\/title>/i, `<title>${g.title}</title>`);
     html = withLayer(named, kitLayerFor(named) && !hasLayer(cur.html) ? {} : tune);
   }
-  const r = ctx.tools.exec('write_game', { html, notes: 'Fixed the safety check' });
-  if (r.ok) ctx.tools.exec('ask_user', { question: 'All fixed! What next?', options: nextChips(readTune(html)) });
+  const r = await ctx.tools.exec('write_game', { html, notes: 'Fixed the safety check' });
+  if (r.ok) await ctx.tools.exec('ask_user', { question: 'All fixed! What next?', options: nextChips(readTune(html)) });
 }
 
 // ---- A first message from the setup steps (plan.js): the answers are already there ---------------------------------
@@ -461,19 +461,19 @@ async function buildCanvas(ctx, m) {
   const p = ctx.plan, t = tFor(ctx.locale || 'en'), data = canvasActivity(p, t), title = data.task.title;
   m.built = true;
   await say(ctx, `Here is my plan: a classroom lesson${p.grade ? ` for grade ${p.grade}` : ''}. Students practise ${p.topic ? topicLabel(p.topic, t) : 'equivalent fractions'}, one problem at a time, with steps and up to 3 hints. Building it now…\n\n`);
-  ctx.tools.exec('set_game', { title, icon: '🧮', description: 'A classroom activity: build it, check it, one step at a time.', category: 'learning', tags: ['activity', p.tool || 'canvas'], players: 1, cover: 'mint' });
+  await ctx.tools.exec('set_game', { title, icon: '🧮', description: 'A classroom activity: build it, check it, one step at a time.', category: 'learning', tags: ['activity', p.tool || 'canvas'], players: 1, cover: 'mint' });
   const s = await ctx.tools.exec('start_from_template', { template: 'canvas', notes: 'Started your classroom activity' });
   if (!s.ok) { await say(ctx, 'Hmm, I could not start the activity. Ask me again!'); return; }
   // a plan that calls for figures (plan.figures): figure questions drawn by Oomba Figures, and its pinned tag first
   if (p.figures) Object.assign(data, figureSample(data));
   // (the core's tag and exactly the packs its figures' kinds need: figTag adds them from the kinds)
   const kinds = p.figures ? [...(data.problems || []), ...(data.gen ? [data.gen] : [])].map(q => q && q.fig && q.fig.kind).filter(Boolean) : [];
-  const cur0 = ctx.tools.current(), withFigs = p.figures ? cur0.html.replace(/(<script\b[^>]*\/vendor\/oomba-canvas\/)/, `${figTag('oomba-figures', undefined, { kinds })}\n$1`) : cur0.html;
+  const cur0 = await ctx.tools.current(), withFigs = p.figures ? cur0.html.replace(/(<script\b[^>]*\/vendor\/oomba-canvas\/)/, `${figTag('oomba-figures', undefined, { kinds })}\n$1`) : cur0.html;
   const cur = { ...cur0, html: withFigs }, html = withActivityData(cur.html, data).replace(/<title>[^<]*<\/title>/, `<title>${title.replace(/[<&]/g, '')}</title>`);
-  const r = ctx.tools.exec('write_game', { html, notes: `${title}: a fresh set for each student` });
+  const r = await ctx.tools.exec('write_game', { html, notes: `${title}: a fresh set for each student` });
   if (!r.ok) { await say(ctx, 'Hmm, the activity check found a problem. Ask me to fix it and I will!'); return; }
   await say(ctx, `I made ${title}: 5 problems where students build each answer, with steps and up to 3 hints. Each student gets a fresh set.\n\n✅ Every problem checked: each one can be solved, and an empty start is never right.\n📈 Each finished set goes to Progress.`);
-  ctx.tools.exec('ask_user', { question: 'What should we change next?', options: CANVAS_CHIPS });
+  await ctx.tools.exec('ask_user', { question: 'What should we change next?', options: CANVAS_CHIPS });
 }
 /** The mock's figure activity (a plan with figures): a free-body question, a Bohr model, a thermometer reading and a ray
  *  diagram, each with its worked answer; with a generator purpose, a free-body generator (each New sheet a fresh set). */
@@ -501,17 +501,17 @@ async function followUpCanvas(ctx, m, cur) {
     if (g && g.digits) g.digits = Math.min(4, g.digits + 1);
     else if (g && g.dens) g.dens = [...new Set([...g.dens, 6, 8])].filter(x => x <= 12);
     data.config = { ...data.config, count: Math.min(8, (data.config && data.config.count || 5) + 1) };
-    const r = tools.exec('write_game', { html: withActivityData(cur.html, data), notes: 'A bit harder' });
+    const r = await tools.exec('write_game', { html: withActivityData(cur.html, data), notes: 'A bit harder' });
     await say(ctx, r.ok ? 'Done: the numbers are a bit bigger, and there is one more problem in each set. It passed the activity check.' : 'Hmm, that change did not pass the activity check, so I kept the old one.');
   } else await say(ctx, 'I can make it harder or turn it into an arcade game. The real Builder can do much more!');
-  tools.exec('ask_user', { question: 'What should we change next?', options: CANVAS_CHIPS });
+  await tools.exec('ask_user', { question: 'What should we change next?', options: CANVAS_CHIPS });
 }
 
 /** The runner's checkpoint: null when the build was stopped, else the new messages (read and used at once). */
 async function readNew(ctx, round, wait = false) {
   const b = ctx.between ? await ctx.between(round, { waitMs: wait ? inboxWait() : 0 }) : { add: [] };
   if (b.stop) return null;
-  if (b.add.length) { (ctx.steps || NO_STEPS).start('read', { m: b.add.length }); if (ctx.settle) ctx.settle(); }
+  if (b.add.length) { (ctx.steps || NO_STEPS).start('read', { m: b.add.length }); if (ctx.settle) await ctx.settle(); }
   return b.add;
 }
 
@@ -524,20 +524,20 @@ export async function run(ctx) {
   await acknowledgeUploads(ctx);
   // Carried on after a restart, or a Continue: the message is the earlier one.
   const base = (ctx.resume && ctx.resume.original) || ctx.text;
-  const saved = !!(ctx.resume && ctx.resume.versions && ctx.resume.versions.length && ctx.tools.current());
+  const saved = !!(ctx.resume && ctx.resume.versions && ctx.resume.versions.length && (await ctx.tools.current()));
   if (saved && !early.length) {
     const v = ctx.resume.versions.at(-1).number;
     await say(ctx, `I'm back! Your game is saved as version ${v}, so I carried on from there.`);
-    ctx.tools.exec('test_notes', { checklist: CHECK.default });
-    ctx.tools.exec('ask_user', { question: 'What should we change next?', options: nextChips(readTune(ctx.tools.current().html)) });
+    await ctx.tools.exec('test_notes', { checklist: CHECK.default });
+    await ctx.tools.exec('ask_user', { question: 'What should we change next?', options: nextChips(readTune((await ctx.tools.current()).html)) });
     return { model: 'mock', tokensIn: 0, tokensOut: 0 };
   }
   // With a version saved before the restart, only the new messages are still to do.
   let text = [saved ? '' : base, ...early.map(e => e.text)].filter(Boolean).join('\n');
   if (early.length && base) await say(ctx, ctx.resume ? "I'm back, and I got your new message! " : 'Got your new message too! ');
   for (let pass = 0; pass < 4; pass++) {
-    const cur = ctx.tools.current();
-    if (!text) { if (!cur) ctx.tools.exec('ask_user', { question: 'What kind of game should we make?', options: KIND_CHIPS }); }
+    const cur = await ctx.tools.current();
+    if (!text) { if (!cur) await ctx.tools.exec('ask_user', { question: 'What kind of game should we make?', options: KIND_CHIPS }); }
     else {
       // The engine choice (kit2.js): a Kit 2 game, or a pick of one of the ready-made 3D worlds or characters, goes to
       // the Kit 2 side (mock-kit2.js); everything else is the old kit, exactly as before.
@@ -554,7 +554,7 @@ export async function run(ctx) {
       if (planned) await buildFromPlan(c2, m, k2);
       else if (cur && canvasVersion(cur.html)) await followUpCanvas(c2, m, cur);
       else if (cur && isKit2Game(cur.html)) await followUpKit2(c2, m, cur, k2 || {}, say);
-      else if (cur && k2) await buildKit2(c2, m, k2, say, { replaces: ctx.tools.game() });
+      else if (cur && k2) await buildKit2(c2, m, k2, say, { replaces: await ctx.tools.game() });
       else if (k2) await buildKit2(c2, m, k2, say);
       else if (cur) await followUp(c2, m, cur);
       else await plan(c2, m);

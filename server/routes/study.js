@@ -31,8 +31,8 @@ import { shelf, shelfRedirect, shelfReply } from './game-shelf.js';
 export const router = Router();
 export const STUDY = '/study', MINE = '/study/mine';
 /** Who has Study tools: students and kids (views/layout.js kidShell). */
-export const studyFor = u => !!u && !u.is_guest && kidShell(shellFor(u));
-const elsewhere = (req, res) => res.redirect(302, S.isSchoolStaff(req.user) ? '/tools' : '/build');
+export const studyFor = async u => !!u && !u.is_guest && kidShell(await shellFor(u));
+const elsewhere = async (req, res) => res.redirect(302, (await S.isSchoolStaff(req.user)) ? '/tools' : '/build');
 
 // The tools' small pictures, in Teaching tools' style (24px line icons on a tile of their own color).
 const SVG = {
@@ -51,14 +51,18 @@ const svg = (k, size = 26) => raw(`<svg width="${size}" height="${size}" viewBox
 /** The activities a student plays on their own as tools (their play page: /play/<slug>), in order. */
 export const STUDY_GAMES = Object.freeze([['flashcards', 'flashcards', 'soft'], ['crossword', 'crossword', 'soft'], ['mistakeHunt', 'mistake-hunt', 'bad'], ['algebra', 'algebra-builder', 'mint'], ['typing', 'typing-zoo', 'sparksoft']]);
 /** The tool cards this student gets: [{ key, name, href | nb, tile }]. */
-export function studyTools(u, t, locale) {
-  const game = slug => { const g = games.getGameBySlug(slug); return g && !slugHidden(slug) ? games.localizeGame(g, locale).title : null; };
+export async function studyTools(u, t, locale) {
+  const game = async slug => { const g = await games.getGameBySlug(slug); return g && !slugHidden(slug) ? games.localizeGame(g, locale).title : null; };
   const list = [
     config.storyBuilder && { key: 'story', name: t('study.cards.story.name'), href: '/stories/new', tile: 'spark' },
-    NB.canUse(u) && { key: 'notebook', name: t('study.cards.notebook.name'), nb: true, tile: 'mint' },
-    ...STUDY_GAMES.slice(0, 3).map(([key, slug, tile]) => { const name = game(slug); return name && { key, name, href: `/play/${slug}`, tile }; }),
-    M.roleOf(u) === 'student' && { key: 'manip', name: t('figures.tools.manipulatives'), href: '/manipulatives', tile: 'spark' },
-    ...STUDY_GAMES.slice(3).map(([key, slug, tile]) => { const name = game(slug); return name && { key, name, href: `/play/${slug}`, tile }; }),
+    (await NB.canUse(u)) && { key: 'notebook', name: t('study.cards.notebook.name'), nb: true, tile: 'mint' },
+    ...(await Promise.all(
+      STUDY_GAMES.slice(0, 3).map(async ([key, slug, tile]) => { const name = await game(slug); return name && { key, name, href: `/play/${slug}`, tile }; })
+    )),
+    (await M.roleOf(u)) === 'student' && { key: 'manip', name: t('figures.tools.manipulatives'), href: '/manipulatives', tile: 'spark' },
+    ...(await Promise.all(
+      STUDY_GAMES.slice(3).map(async ([key, slug, tile]) => { const name = await game(slug); return name && { key, name, href: `/play/${slug}`, tile }; })
+    )),
   ];
   return list.filter(Boolean);
 }
@@ -71,20 +75,20 @@ function head(req, tab) {
 }
 const CSS = raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}"><link rel="stylesheet" href="/css/tools-home.css?v=${VERSION}"><link rel="stylesheet" href="/css/kid-home.css?v=${VERSION}">`);
 
-router.get(STUDY, requireBuilder, (req, res) => {
+router.get(STUDY, requireBuilder, async (req, res) => {
   const t = req.t, u = req.user;
-  if (!studyFor(u)) return elsewhere(req, res);
-  const cards = studyTools(u, t, req.locale).map(c => html`<article class="tls-tool" data-tool="${c.key}">
+  if (!(await studyFor(u))) return await elsewhere(req, res);
+  const cards = (await studyTools(u, t, req.locale)).map(c => html`<article class="tls-tool" data-tool="${c.key}">
       <span class="tls-ico tls-ico-${c.tile}">${svg(c.key)}</span>
       <h3 class="tls-name" dir="auto">${c.name}</h3>
       <p class="tls-desc">${t(`study.cards.${c.key}.desc`)}</p>
       ${c.nb ? html`<button class="btn btn-primary tls-go" type="button" data-nb-open aria-controls="nb" aria-expanded="false">${t('study.cards.notebook.go')}</button>` : html`<a class="btn btn-primary tls-go" href="${c.href}">${t(`study.cards.${c.key}.go`)}</a>`}</article>`);
-  const mine = games.myGames(u.id, 3, { started: true });
+  const mine = await games.myGames(u.id, 3, { started: true });
   // What the Builder is doing (as Me's My activities tile said): how many are building, and how many are ready.
-  const news = [...buildStatus(u.id).values()], nb = news.filter(x => x === 'building').length, nr = news.filter(x => x === 'ready').length;
+  const news = [...(await buildStatus(u.id)).values()], nb = news.filter(x => x === 'building').length, nr = news.filter(x => x === 'ready').length;
   const status = [nb && t('me.tiles.building', { count: nb }), nr && t('me.tiles.ready', { count: nr })].filter(Boolean).join(' · ');
-  const row = g => html`<li class="tls-row" data-kind="game">
-      <a class="ml-cover" href="/studio/${g.id}" tabindex="-1" aria-hidden="true">${coverArt(g, 'ml-thumb', { draft: !g.published_version_id })}</a>
+  const row = async g => html`<li class="tls-row" data-kind="game">
+      <a class="ml-cover" href="/studio/${g.id}" tabindex="-1" aria-hidden="true">${await coverArt(g, 'ml-thumb', { draft: !g.published_version_id })}</a>
       <span class="tls-row-t"><a class="tls-row-name" href="/studio/${g.id}" dir="auto">${g.title}</a><span class="tls-row-sub">${t(g.published_version_id ? (g.visibility === 'class' ? 'study.mine.shared' : 'study.mine.published') : 'study.mine.draft')} · ${t('myLibrary.changed', { when: req.fmt.ago(g.updated_at) })}</span></span>
       <span class="tls-row-acts"><a class="btn" href="/studio/${g.id}">${ico('✏️', { size: 18 })} ${t('game.edit')}<span class="sr-only">: ${g.title}</span></a>${g.published_version_id || g.current_version_id ? html`<a class="btn btn-primary" href="/g/${g.slug}">▶ ${t('game.play')}<span class="sr-only">: ${g.title}</span></a>` : ''}</span></li>`;
   const body = html`${head(req, 'make')}
@@ -92,15 +96,15 @@ router.get(STUDY, requireBuilder, (req, res) => {
       <a class="tls-build" href="/build/new"><span class="tls-build-plus">${svg('plus', 32)}</span><span class="tls-build-t"><span class="tls-name">${t('study.build.title')}</span><span class="tls-build-d">${t('study.build.text')}</span></span></a>
       ${cards}</div></section>
     <section class="panel tls-lib" aria-labelledby="st-mine-h"><div class="tls-lib-head"><h2 id="st-mine-h">${t('study.tabs.mine')}</h2>${status ? html`<span class="small muted st-status" id="st-status">${status}</span>` : ''}<a class="tls-seeall" href="${MINE}">${t('toolsHome.recent.seeAll')}</a></div>
-      ${mine.length ? html`<ul class="tls-rows">${mine.map(row)}</ul>` : html`<p class="muted tls-none">${t('study.mine.empty')}</p>`}</section>`;
+      ${mine.length ? html`<ul class="tls-rows">${await Promise.all(mine.map(row))}</ul>` : html`<p class="muted tls-none">${t('study.mine.empty')}</p>`}</section>`;
   res.set('Cache-Control', 'private, no-store');
-  page(req, res, { title: t('nav.study'), active: 'study', head: CSS, body });
+  await page(req, res, { title: t('nav.study'), active: 'study', head: CSS, body });
 });
 
-router.get(MINE, requireBuilder, (req, res) => {
+router.get(MINE, requireBuilder, async (req, res) => {
   const t = req.t;
-  if (!studyFor(req.user)) return elsewhere(req, res);
-  const ctx = { ...buildShelfCtx(req, MINE), top: '' };
-  if (shelfRedirect(req, res, ctx) || shelfReply(req, res, ctx)) return;
-  page(req, res, { title: t('study.tabs.mine'), active: 'study', head: CSS, body: html`${head(req, 'mine')}${shelf(req, ctx)}`, scripts: ['/js/build.js', '/js/shelf.js'] });
+  if (!(await studyFor(req.user))) return await elsewhere(req, res);
+  const ctx = { ...(await buildShelfCtx(req, MINE)), top: '' };
+  if (shelfRedirect(req, res, ctx) || (await shelfReply(req, res, ctx))) return;
+  await page(req, res, { title: t('study.tabs.mine'), active: 'study', head: CSS, body: html`${head(req, 'mine')}${await shelf(req, ctx)}`, scripts: ['/js/build.js', '/js/shelf.js'] });
 });

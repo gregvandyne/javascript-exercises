@@ -20,13 +20,13 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'StepsBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const oak = S.createSchool(boss, { name: 'Steps Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-const A = S.createClass(boss, oak.id, { name: 'Steps 4A' }).class;
-const colleague = createUser({ username: 'StepsPal', password: 'secret123', role: 'admin' });
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Apple' }).user.id); S.addToClass(boss, A.id, kid.id);
+const boss = await createUser({ username: 'StepsBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const oak = (await S.createSchool(boss, { name: 'Steps Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+const A = (await S.createClass(boss, oak.id, { name: 'Steps 4A' })).class;
+const colleague = await createUser({ username: 'StepsPal', password: 'secret123', role: 'admin' });
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Apple' })).user.id); await S.addToClass(boss, A.id, kid.id);
 
 let server, BASE, browser;
 test.before(async () => {
@@ -42,7 +42,7 @@ const PHONE = () => ({ ...devices['iPhone 13'], deviceScaleFactor: 2 });
 const LAPTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 };
 async function open(who, hash, ctxOpts = PHONE(), query = '') {
   const ctx = await browser.newContext(ctxOpts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives${query}${hash}`);
   const cdp = ctxOpts.hasTouch ? await ctx.newCDPSession(page) : null;
@@ -53,7 +53,7 @@ const STEPS = ['Build 46 with rods and units.', 'Put each block in its column of
 const deck = () => STEPS.map((text, i) => ({ id: `s${i}`, text }));
 /** A board saved with these steps, opened through its share code, the board at the top of the screen. */
 async function load(page, tool, state) {
-  const code = M.saveBoard(boss, { tool, title: 'Steps test', state: { v: 2, ...state } }).board.code;
+  const code = (await M.saveBoard(boss, { tool, title: 'Steps test', state: { v: 2, ...state } })).board.code;
   await page.waitForSelector('#mp-redeem-in');
   await page.fill('#mp-redeem-in', code); await page.press('#mp-redeem-in', 'Enter');
   await page.waitForSelector('#mp-board'); await page.waitForTimeout(300);
@@ -132,9 +132,9 @@ test('right to left (Hebrew): the card reads from the right, Back points right a
 });
 
 test('a live square: the strip still shows only the current step (a future one never reaches the student)', { skip }, async () => {
-  const s = M.createSession(boss, { classId: A.id, tool: 'base-ten-blocks', title: 'Steps live' }).session;
-  assert.ok(M.join(kid, { code: s.code }).ok);
-  assert.ok(M.saveArea(boss, s.id, 't', { v: 2, objects: [], pieces: [], __steps: deck() }).ok);
+  const s = (await M.createSession(boss, { classId: A.id, tool: 'base-ten-blocks', title: 'Steps live' })).session;
+  assert.ok((await M.join(kid, { code: s.code })).ok);
+  assert.ok((await M.saveArea(boss, s.id, 't', { v: 2, objects: [], pieces: [], __steps: deck() })).ok);
   for (const [label, opts] of [['phone', PHONE()], ['laptop', LAPTOP]]) {
     const { ctx, page, errors } = await open(kid, `#live/${s.id}`, opts);
     await page.waitForSelector('.rm-area.mine .rm-strip'); await page.waitForTimeout(500);
@@ -145,14 +145,14 @@ test('a live square: the strip still shows only the current step (a future one n
     assert.deepEqual(errors, []);
     await ctx.close();
   }
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });
 
 test('a board pushed by share code into a live room: its steps become the deck; the student sees step 1 only', { skip }, async () => {
-  const saved = M.saveBoard(boss, { tool: 'base-ten-blocks', title: 'Pushed steps', state: { v: 2, ...blocks(), __steps: deck() } }).board;
-  const s = M.createSession(boss, { classId: A.id, tool: 'base-ten-blocks', title: 'Pushed live' }).session;
-  assert.ok(M.join(kid, { code: s.code }).ok);
-  assert.ok(M.push(boss, s.id, saved.id).ok);
+  const saved = (await M.saveBoard(boss, { tool: 'base-ten-blocks', title: 'Pushed steps', state: { v: 2, ...blocks(), __steps: deck() } })).board;
+  const s = (await M.createSession(boss, { classId: A.id, tool: 'base-ten-blocks', title: 'Pushed live' })).session;
+  assert.ok((await M.join(kid, { code: s.code })).ok);
+  assert.ok((await M.push(boss, s.id, saved.id)).ok);
   const { ctx, page, errors } = await open(kid, `#live/${s.id}`);
   await page.waitForSelector('[data-rtool="loadpush"]'); await page.click('[data-rtool="loadpush"]'); await page.waitForTimeout(600);
   await page.waitForSelector('.rm-area.mine .mp-obj.k-pv-chart');
@@ -163,7 +163,7 @@ test('a board pushed by share code into a live room: its steps become the deck; 
   await shot(page, 'phone-07-pushed-board-square');
   assert.deepEqual(errors, []);
   await ctx.close();
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });
 
 for (const [label, opts] of [['iPhone 13', PHONE], ['laptop', () => LAPTOP]]) {

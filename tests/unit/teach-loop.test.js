@@ -24,32 +24,32 @@ const { CODES } = await import('../../server/i18n/index.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const { deicon } = await import('../support/deicon.js');  // icons read back as the emoji they stand for
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => resetLimits());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') }; };
+const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: await cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') }; };
 const post = async (p, u, body = {}) => {
-  const r = await fetch(base + p, { method: 'POST', redirect: 'manual', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
+  const r = await fetch(base + p, { method: 'POST', redirect: 'manual', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: await cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
   return { status: r.status, json: await r.json().catch(() => null) };
 };
 const PRICE = /[$€£]\s?\d|\d\s?(?:€|USD|EUR|GBP)\b/;
 const card = s => { const i = s.indexOf('id="teach-loop"'); return i < 0 ? '' : s.slice(i, s.indexOf('</section>', i)); };
 
-const boss = auth.createUser({ username: 'LoopBoss', password: 'boss-password-1', role: 'admin' });
-const school = SC.createSchool(boss, { name: 'Loop School' }).school;
-const head = SC.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Loophead', role: 'admin' }).user;
-const teacher = SC.createSchoolAccount(head, school.id, { rosterName: 'Ms Lia Loop', role: 'teacher' }).user;
-const other = SC.createSchoolAccount(head, school.id, { rosterName: 'Mr Otto Other', role: 'teacher' }).user;
-const pupil = SC.createSchoolAccount(head, school.id, { rosterName: 'Pip Pupil' }).user;
-const cls = SC.createClass(teacher, school.id, { name: 'Loop 4C' }).class;
-assert.ok(SC.addToClass(teacher, cls.id, pupil.id).ok);
-const kid = auth.createUser({ username: 'LoopKid', password: 'rainbow-77' });
-const grownup = (() => { const u = auth.createUser({ username: 'LoopParent', password: 'a-long-password-1', accountType: 'grownup' }); F.ensureFamily(u); return auth.getUser(u.id); })();
-const guest = auth.createGuest();
+const boss = await auth.createUser({ username: 'LoopBoss', password: 'boss-password-1', role: 'admin' });
+const school = (await SC.createSchool(boss, { name: 'Loop School' })).school;
+const head = (await SC.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Loophead', role: 'admin' })).user;
+const teacher = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Ms Lia Loop', role: 'teacher' })).user;
+const other = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Mr Otto Other', role: 'teacher' })).user;
+const pupil = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Pip Pupil' })).user;
+const cls = (await SC.createClass(teacher, school.id, { name: 'Loop 4C' })).class;
+assert.ok((await SC.addToClass(teacher, cls.id, pupil.id)).ok);
+const kid = await auth.createUser({ username: 'LoopKid', password: 'rainbow-77' });
+const grownup = await (async () => { const u = await auth.createUser({ username: 'LoopParent', password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(u); return await auth.getUser(u.id); })();
+const guest = await auth.createGuest();
 
 test('a new teacher: the card near the top of /teach, nothing ticked, links to the real tools for their first class', async () => {
   const r = await get('/teach?all=1', teacher); assert.equal(r.status, 200);
@@ -74,22 +74,22 @@ test('a new teacher: the card near the top of /teach, nothing ticked, links to t
 });
 
 test('each step ticks itself off from real data: a lesson, assigning it, opening the gradebook, reviewing an answer', async () => {
-  const st = async () => (await TL.loopState(auth.getUser(teacher.id))).done;
+  const st = async () => (await TL.loopState(await auth.getUser(teacher.id))).done;
   assert.deepEqual(await st(), { plan: false, play: false, check: false, feedback: false });
-  const lesson = L.createLesson(teacher, school.id, { title: 'Loop lesson' }).lesson;
-  const q = L.addStep(teacher, lesson.id, { kind: 'question', title: 'Exit ticket', body: 'Why?' }).step;
+  const lesson = (await L.createLesson(teacher, school.id, { title: 'Loop lesson' })).lesson;
+  const q = (await L.addStep(teacher, lesson.id, { kind: 'question', title: 'Exit ticket', body: 'Why?' })).step;
   assert.equal((await st()).plan, true, 'Plan: a lesson in their library');
-  assert.equal(TL.loopLinks(auth.getUser(teacher.id)).builder, '/build/new', 'New game: the Builder');
-  const cl = L.assign(teacher, cls.id, lesson.id, {}).classLesson;
+  assert.equal((await TL.loopLinks(await auth.getUser(teacher.id))).builder, '/build/new', 'New game: the Builder');
+  const cl = (await L.assign(teacher, cls.id, lesson.id, {})).classLesson;
   assert.equal((await st()).play, true, 'Play: assigned to a class');
   // Check: only the teacher's own class pages count; another teacher's 404 doesn't tick theirs.
   assert.equal((await get(`/class/${cls.id}/progress`, other)).status, 404);
-  assert.equal((await TL.loopState(auth.getUser(other.id))).done.check, false);
+  assert.equal((await TL.loopState(await auth.getUser(other.id))).done.check, false);
   assert.equal((await get(`/class/${cls.id}/progress`, teacher)).status, 200);
   assert.equal((await st()).check, true, 'Check: the gradebook');
-  P.answer(pupil, cl.id, q.id, 'Because.');
+  await P.answer(pupil, cl.id, q.id, 'Because.');
   assert.equal((await st()).feedback, false);
-  P.review(teacher, cl.id, q.id, pupil.id, 'Good thinking!');
+  await P.review(teacher, cl.id, q.id, pupil.id, 'Good thinking!');
   assert.equal((await st()).feedback, true, 'Feedback: an answer reviewed');
   // All four done: the card goes, the small "How Oomba fits your week" link stays among the tools.
   const r = await get('/teach?all=1', teacher);
@@ -99,22 +99,22 @@ test('each step ticks itself off from real data: a lesson, assigning it, opening
 
 test('Check from the Standards tab, the CSV and one lesson\'s progress too (and "Needs attention first" lands sorted)', async () => {
   for (const [i, p] of [`/class/${cls.id}/standards`, `/class/${cls.id}/progress.csv`].entries()) {
-    const t = SC.createSchoolAccount(head, school.id, { rosterName: `Co Teacher ${'AB'[i]}`, role: 'teacher' }).user;
-    assert.ok(SC.addToClass(head, cls.id, t.id, 'teacher').ok);
-    assert.equal((await TL.loopState(auth.getUser(t.id))).done.check, false);
+    const t = (await SC.createSchoolAccount(head, school.id, { rosterName: `Co Teacher ${'AB'[i]}`, role: 'teacher' })).user;
+    assert.ok((await SC.addToClass(head, cls.id, t.id, 'teacher')).ok);
+    assert.equal((await TL.loopState(await auth.getUser(t.id))).done.check, false);
     assert.equal((await get(p, t)).status, 200, p);
-    assert.equal((await TL.loopState(auth.getUser(t.id))).done.check, true, p);
+    assert.equal((await TL.loopState(await auth.getUser(t.id))).done.check, true, p);
   }
-  const cl = L.classLessons(cls.id)[0];
+  const cl = (await L.classLessons(cls.id))[0];
   const r = await get(`/class/${cls.id}/progress/${cl.id}`, teacher);
   assert.equal(r.status, 200);
-  assert.ok(TL.loopLinks(auth.getUser(teacher.id)).attention.endsWith(`/progress/${cl.id}#needs-attention`));
+  assert.ok((await TL.loopLinks(await auth.getUser(teacher.id))).attention.endsWith(`/progress/${cl.id}#needs-attention`));
   // The link's anchor and sort chip are there for any class size (this class has one student).
   assert.match(r.text, /id="needs-attention" hidden><button class="chip" type="button" aria-pressed="false" data-sort="lp-steps">/);
 });
 
 test('Hide and Show again: per teacher, staff only; the card stays hidden until shown', async () => {
-  const fresh = SC.createSchoolAccount(head, school.id, { rosterName: 'Nia New', role: 'teacher' }).user;
+  const fresh = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Nia New', role: 'teacher' })).user;
   assert.ok(card((await get('/teach', fresh)).text));
   assert.equal((await post('/api/teach/loop/hide', fresh)).status, 200);
   const r = await get('/teach', fresh);
@@ -125,7 +125,7 @@ test('Hide and Show again: per teacher, staff only; the card stays hidden until 
   assert.match(lp.text, /data-api="\/api\/teach\/loop\/show"/);
   assert.equal((await post('/api/teach/loop/show', fresh)).status, 200);
   assert.ok(card((await get('/teach', fresh)).text));
-  assert.equal(JSON.parse(setting(`teach.loop:${fresh.id}`)).hidden, undefined);
+  assert.equal(JSON.parse(await setting(`teach.loop:${fresh.id}`)).hidden, undefined);
 });
 
 test('who may see and change it: staff only; students, kids, grown-ups and guests get 404, signed out goes to sign in', async () => {
@@ -138,13 +138,13 @@ test('who may see and change it: staff only; students, kids, grown-ups and guest
   for (const [who, u] of [['student', pupil], ['kid', kid], ['grown-up', grownup], ['guest', guest]]) {
     assert.equal((await get('/teach/loop', u)).status, 404, who);
     for (const a of ['hide', 'show']) assert.equal((await post(`/api/teach/loop/${a}`, u)).status, 404, `${who} ${a}`);
-    assert.equal(setting(`teach.loop:${u.id}`), null, `${who}: nothing stored`);
+    assert.equal(await setting(`teach.loop:${u.id}`), null, `${who}: nothing stored`);
     assert.doesNotMatch((await get('/classes', u)).text, /id="teach-loop"/, `${who}: no card`);
   }
   assert.match((await get('/teach/loop')).location || '', /\/login/);
   assert.equal((await post('/api/teach/loop/hide')).status, 401);
   // Opening a student's own lesson never counts as a teacher's Check.
-  TL.markCheck(pupil); assert.equal(setting(`teach.loop:${pupil.id}`), null);
+  await TL.markCheck(pupil); assert.equal(await setting(`teach.loop:${pupil.id}`), null);
 });
 
 test('the landing at "/" has no teaching-loop section any more (docs/decisions.md "Homepage: the one classroom tool for everything"); /teachers keeps it', async () => {
@@ -195,8 +195,8 @@ test('words: teach.loop in every language, the same placeholders, tool names the
 });
 
 test('no class yet: the class tools are plain words and one "Make your first class" button, not links that all go to /teach', async () => {
-  const solo = SC.createSchoolAccount(head, school.id, { rosterName: 'Nell Noclass', role: 'teacher' }).user;
-  const links = TL.loopLinks(auth.getUser(solo.id));
+  const solo = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Nell Noclass', role: 'teacher' })).user;
+  const links = await TL.loopLinks(await auth.getUser(solo.id));
   assert.equal(links.class, null);
   assert.equal(links.makeClass, '/teach?new=class');
   for (const k of ['assign', 'gradebook', 'csv', 'attention', 'standards', 'review', 'written']) assert.equal(links[k], null, k);
@@ -211,10 +211,10 @@ test('no class yet: the class tools are plain words and one "Make your first cla
 });
 
 test('no class, and only the school admin makes classes: no Make your first class button, one line to ask the admin', async () => {
-  const strict = SC.createSchool(boss, { name: 'Admins Make Classes' }).school;
-  SC.updateSchool(boss, strict.id, { settings: { teachersCreateClasses: false } });
-  const sam = SC.createSchoolAccount(boss, strict.id, { rosterName: 'Sam Asks', role: 'teacher' }).user;
-  const links = TL.loopLinks(auth.getUser(sam.id));
+  const strict = (await SC.createSchool(boss, { name: 'Admins Make Classes' })).school;
+  await SC.updateSchool(boss, strict.id, { settings: { teachersCreateClasses: false } });
+  const sam = (await SC.createSchoolAccount(boss, strict.id, { rosterName: 'Sam Asks', role: 'teacher' })).user;
+  const links = await TL.loopLinks(await auth.getUser(sam.id));
   assert.equal(links.makeClass, null, 'the form would refuse them');
   assert.equal(links.askAdmin, true);
   for (const p of ['/teach?all=1', '/teach/loop']) {
@@ -224,25 +224,25 @@ test('no class, and only the school admin makes classes: no Make your first clas
     assert.equal((c.match(/the school admin makes classes/g) || []).length, 1, `${p}: one line to ask the admin`);
   }
   // The same school's admin still gets the button.
-  const adm = SC.createSchoolAccount(boss, strict.id, { rosterName: 'Ada Admin', role: 'admin' }).user;
-  assert.equal(TL.loopLinks(auth.getUser(adm.id)).makeClass, '/teach?new=class');
-  assert.equal(TL.loopLinks(auth.getUser(adm.id)).askAdmin, false);
+  const adm = (await SC.createSchoolAccount(boss, strict.id, { rosterName: 'Ada Admin', role: 'admin' })).user;
+  assert.equal((await TL.loopLinks(await auth.getUser(adm.id))).makeClass, '/teach?new=class');
+  assert.equal((await TL.loopLinks(await auth.getUser(adm.id))).askAdmin, false);
 });
 
 test('deleting an account removes its teaching-loop row', async () => {
   const { deleteAccount } = await import('../../server/services/account-delete.js');
-  const u = auth.createUser({ username: 'LoopLeaver', password: 'leaver-pass-123', accountType: 'grownup' });
-  setting(`teach.loop:${u.id}`, JSON.stringify({ check: Date.now() }));
-  assert.ok(setting(`teach.loop:${u.id}`));
-  assert.equal(deleteAccount(u.id, null, { by: 'admin', parentMade: false }).ok, true);
-  assert.equal(setting(`teach.loop:${u.id}`), null);
+  const u = await auth.createUser({ username: 'LoopLeaver', password: 'leaver-pass-123', accountType: 'grownup' });
+  await setting(`teach.loop:${u.id}`, JSON.stringify({ check: Date.now() }));
+  assert.ok(await setting(`teach.loop:${u.id}`));
+  assert.equal((await deleteAccount(u.id, null, { by: 'admin', parentMade: false })).ok, true);
+  assert.equal(await setting(`teach.loop:${u.id}`), null);
 });
 
 test('off by default (TEACH_LOOP_CARD unset): no card and no small link on /teach or a class, /teach/loop still opens', async () => {
   const { config } = await import('../../server/config.js');
   config.teachLoopCard = false;
   try {
-    const fresh = SC.createSchoolAccount(head, school.id, { rosterName: 'Nell Nocard', role: 'teacher' }).user;
+    const fresh = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Nell Nocard', role: 'teacher' })).user;
     for (const p of ['/teach', '/teach?all=1']) {
       const r = await get(p, fresh); assert.equal(r.status, 200, p);
       assert.equal(card(r.text), '', `${p}: no card`);

@@ -50,21 +50,21 @@ const fail = (req, res, code, r = {}) => res.status(STATUS[code] || 400).json({ 
 const notFoundJson = (req, res) => res.status(404).json({ error: req.t('progress.errors.notFound') });
 
 /** School staff who manage this class (school admins and its teachers). Everyone else: an unknown page. */
-function loadClass(req, res) {
-  const c = S.getClass(req.params.id);
-  if (!c || !S.canManageClass(req.user, c)) { if (req.path.startsWith('/api/')) notFoundJson(req, res); else notFound(req, res); return null; }
+async function loadClass(req, res) {
+  const c = await S.getClass(req.params.id);
+  if (!c || !(await S.canManageClass(req.user, c))) { if (req.path.startsWith('/api/')) notFoundJson(req, res); else await notFound(req, res); return null; }
   return c;
 }
 /** The sync APIs: staff of the school (a platform admin who isn't staff has no Classroom of their own). */
-function staffClass(req, res) {
-  const c = loadClass(req, res); if (!c) return null;
-  if (!GC.mayConnect(req.user)) { res.status(403).json({ error: errText(req.t, 'staffOnly'), code: 'staffOnly' }); return null; }
+async function staffClass(req, res) {
+  const c = await loadClass(req, res); if (!c) return null;
+  if (!(await GC.mayConnect(req.user))) { res.status(403).json({ error: errText(req.t, 'staffOnly'), code: 'staffOnly' }); return null; }
   return c;
 }
-function staffLesson(req, res) {
-  const cl = L.getClassLesson(req.params.id); const c = cl && S.getClass(cl.class_id);
-  if (!cl || !c || !S.canManageClass(req.user, c)) { notFoundJson(req, res); return null; }
-  if (!GC.mayConnect(req.user)) { res.status(403).json({ error: errText(req.t, 'staffOnly'), code: 'staffOnly' }); return null; }
+async function staffLesson(req, res) {
+  const cl = await L.getClassLesson(req.params.id); const c = cl && (await S.getClass(cl.class_id));
+  if (!cl || !c || !(await S.canManageClass(req.user, c))) { notFoundJson(req, res); return null; }
+  if (!(await GC.mayConnect(req.user))) { res.status(403).json({ error: errText(req.t, 'staffOnly'), code: 'staffOnly' }); return null; }
   return { cl, c };
 }
 // Syncs per teacher: generous for a day of teaching, small enough that a stuck script can't hammer Google. The automatic
@@ -81,27 +81,27 @@ const postOpts = req => ({ origin: origin(req), description: req.t('gclassroom.p
 export const connectAsksAll = () => config.googleClassroomScopes !== 'read';
 // write=1: "Allow Oomba Academy to post to Classroom" (the optional scopes too); otherwise Connect (the read scopes, and
 // the write ones too with GOOGLE_CLASSROOM_SCOPES=full).
-router.post('/api/google-classroom/connect', on, auth.requireAccount, (req, res) => {
+router.post('/api/google-classroom/connect', on, auth.requireAccount, async (req, res) => {
   const u = req.user;
-  if (!GC.mayConnect(u)) return res.status(403).json({ error: errText(req.t, 'staffOnly'), code: 'staffOnly' });
+  if (!(await GC.mayConnect(u))) return res.status(403).json({ error: errText(req.t, 'staffOnly'), code: 'staffOnly' });
   if (!GC.canStore()) return fail(req, res, 'notSetUp');
   if (!allow(`gc-connect:${u.id}`, 20, 3600e3)) return fail(req, res, 'tooManyTries');
-  const c = S.getClass(String(b(req).back || ''));
-  const back = c && S.canManageClass(u, c) ? c.id : '';
+  const c = await S.getClass(String(b(req).back || ''));
+  const back = c && (await S.canManageClass(u, c)) ? c.id : '';
   const write = b(req).write === '1' || b(req).write === true ? 1 : 0;
   // a: a Connect that asks for the write scopes too (not the "Allow" step).
   const all = !write && connectAsksAll() ? 1 : 0;
   const tk = auth.signToken({ p: 'gcl', u: u.id, sh: sha16(req.sessionId), b: back, w: write, a: all }, 300);
   res.json({ ok: true, redirect: `/auth/google/classroom/start?t=${encodeURIComponent(tk)}` });
 });
-router.get('/auth/google/classroom/start', on, auth.requireAccount, (req, res) => {
+router.get('/auth/google/classroom/start', on, auth.requireAccount, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const tk = auth.readToken(String(req.query.t || ''));
-  if (!tk || tk.p !== 'gcl' || tk.u !== req.user.id || tk.sh !== sha16(req.sessionId) || !GC.mayConnect(req.user)) return res.redirect(303, '/teach');
+  if (!tk || tk.p !== 'gcl' || tk.u !== req.user.id || tk.sh !== sha16(req.sessionId) || !(await GC.mayConnect(req.user))) return res.redirect(303, '/teach');
   const f = newFlow(); const redirect = redirectUri(req);
   writeFlow(res, { s: f.state, n: f.nonce, v: f.verifier, r: redirect, i: 'classroom', u: req.user.id, b: tk.b || '', w: tk.w ? 1 : 0 });
   const url = new URL(endpoints().authorize);
-  const ident = G.identityOf(req.user.id);
+  const ident = await G.identityOf(req.user.id);
   const scopes = ['openid', 'email', ...REQUIRED_SCOPES, ...(tk.w || tk.a ? Object.values(OPTIONAL_SCOPES) : [])];
   const p = { client_id: config.googleClientId, redirect_uri: redirect, response_type: 'code', scope: scopes.join(' '),
     state: f.state, nonce: f.nonce, code_challenge: f.challenge, code_challenge_method: 'S256',
@@ -121,18 +121,18 @@ router.get('/auth/google/classroom/callback', on, async (req, res) => {
   if (!state || !safeEqual(state, flow.s) || !useState(flow.s)) return res.redirect(303, backTo(flow, 'gcerr=expired'));
   if (req.query.error) return res.redirect(303, backTo(flow, `gcerr=${req.query.error === 'access_denied' ? 'cancelled' : 'googleDown'}`));
   const code = typeof req.query.code === 'string' ? req.query.code : '';
-  if (!code || !GC.mayConnect(req.user)) return res.redirect(303, backTo(flow, 'gcerr=googleDown'));
+  if (!code || !(await GC.mayConnect(req.user))) return res.redirect(303, backTo(flow, 'gcerr=googleDown'));
   if (!GC.canStore()) return res.redirect(303, backTo(flow, 'gcerr=notSetUp'));
   try {
     const tok = await exchangeCode({ code, redirect: flow.r, verifier: flow.v });
     // The read scopes are needed; an optional one left unticked only keeps its feature hidden.
     if (GC.missingScopes(tok.scopes).length) return res.redirect(303, backTo(flow, 'gcerr=scopesMissing'));
     const claims = await verifyIdToken(tok.idToken, { nonce: flow.n });
-    const r = GC.saveConnection(req.user, { sub: claims.sub, email: claims.email, scopes: tok.scopes, refreshToken: tok.refreshToken });
+    const r = await GC.saveConnection(req.user, { sub: claims.sub, email: claims.email, scopes: tok.scopes, refreshToken: tok.refreshToken });
     if (!r.ok) return res.redirect(303, backTo(flow, `gcerr=${r.code}`));
     // The "Allow" step (write=1 from the page) says what it added. A Connect that asked for everything just says
     // connected: any box left unticked shows on the page as "Some of these are off", with the Allow button.
-    if (flow.w) return res.redirect(303, backTo(flow, GC.missingOptional(req.user.id).length === Object.keys(OPTIONAL_SCOPES).length ? 'gcerr=noneAllowed' : 'gc=allowed'));
+    if (flow.w) return res.redirect(303, backTo(flow, (await GC.missingOptional(req.user.id)).length === Object.keys(OPTIONAL_SCOPES).length ? 'gcerr=noneAllowed' : 'gc=allowed'));
     return res.redirect(303, backTo(flow, 'gc=connected'));
   } catch (e) {
     log('warn', 'google classroom connect failed', { reason: e instanceof OidcError ? e.reason : e.reason || 'error' });
@@ -140,7 +140,7 @@ router.get('/auth/google/classroom/callback', on, async (req, res) => {
   }
 });
 router.post('/api/google-classroom/disconnect', on, auth.requireAccount, async (req, res) => {
-  if (!GC.mayConnect(req.user) && !GC.connectionOf(req.user.id)) return res.status(403).json({ error: errText(req.t, 'staffOnly'), code: 'staffOnly' });
+  if (!(await GC.mayConnect(req.user)) && !(await GC.connectionOf(req.user.id))) return res.status(403).json({ error: errText(req.t, 'staffOnly'), code: 'staffOnly' });
   const r = await GC.disconnect(req.user);
   if (!r.ok) return fail(req, res, r.code);
   res.json({ ok: true, toast: req.t('gclassroom.connect.disconnected') });
@@ -148,71 +148,71 @@ router.post('/api/google-classroom/disconnect', on, auth.requireAccount, async (
 
 // ================================================================ the class's sync APIs
 router.post('/api/classes/:id/google-classroom/link', on, auth.requireAccount, syncLimit, async (req, res) => {
-  const c = staffClass(req, res); if (!c) return;
+  const c = await staffClass(req, res); if (!c) return;
   const r = await GC.link(req.user, c, b(req).courseId);
   if (!r.ok) return r.code === 'pickCourse' ? res.status(400).json({ error: errText(req.t, 'pickCourse'), field: 'courseId' }) : fail(req, res, r.code);
   res.json({ ok: true, toast: req.t('gclassroom.course.linked', { course: r.course.name }) });
 });
-router.post('/api/classes/:id/google-classroom/unlink', on, auth.requireAccount, (req, res) => {
-  const c = staffClass(req, res); if (!c) return;
-  const r = GC.unlink(req.user, c); if (!r.ok) return fail(req, res, r.code);
+router.post('/api/classes/:id/google-classroom/unlink', on, auth.requireAccount, async (req, res) => {
+  const c = await staffClass(req, res); if (!c) return;
+  const r = await GC.unlink(req.user, c); if (!r.ok) return fail(req, res, r.code);
   res.json({ ok: true, toast: req.t('gclassroom.course.unlinked') });
 });
 router.post('/api/classes/:id/google-classroom/roster', on, auth.requireAccount, syncLimit, async (req, res) => {
-  const c = staffClass(req, res); if (!c) return;
+  const c = await staffClass(req, res); if (!c) return;
   if (!allow(`gc-roster:${c.id}`, 20, 3600e3)) return fail(req, res, 'tooManyTries');
   const r = await GC.importRoster(req.user, c);
   if (!r.ok) return fail(req, res, r.code);
   res.json({ ok: true, toast: rosterText(req.t, r.counts) });
 });
 /** A student who left the Classroom class: action 'remove' takes them out of this class, 'keep' stops listing them. */
-router.post('/api/classes/:id/google-classroom/leavers', on, auth.requireAccount, (req, res) => {
-  const c = staffClass(req, res); if (!c) return;
+router.post('/api/classes/:id/google-classroom/leavers', on, auth.requireAccount, async (req, res) => {
+  const c = await staffClass(req, res); if (!c) return;
   const action = b(req).action === 'remove' ? 'remove' : b(req).action === 'keep' ? 'keep' : '';
   if (!action) return fail(req, res, 'badRequest');
-  const r = GC.settleLeaver(req.user, c, String(b(req).userId || ''), action);
+  const r = await GC.settleLeaver(req.user, c, String(b(req).userId || ''), action);
   if (!r.ok) return fail(req, res, r.code === 'notFound' ? 'notLeaver' : r.code);
   res.json({ ok: true, toast: req.t(action === 'remove' ? 'gclassroom.leavers.removed' : 'gclassroom.leavers.kept') });
 });
 /** The class's automatic sync: autoRoster '1' (re-import every 6 hours), autoGrades '1' with mode draft | assigned. */
-router.post('/api/classes/:id/google-classroom/auto', on, auth.requireAccount, (req, res) => {
-  const c = staffClass(req, res); if (!c) return;
+router.post('/api/classes/:id/google-classroom/auto', on, auth.requireAccount, async (req, res) => {
+  const c = await staffClass(req, res); if (!c) return;
   const on1 = v => v === '1' || v === true || v === 'on';
-  const r = GC.setAuto(req.user, c, { grades: on1(b(req).autoGrades) ? String(b(req).mode || 'draft') : '', roster: on1(b(req).autoRoster) });
+  const r = await GC.setAuto(req.user, c, { grades: on1(b(req).autoGrades) ? String(b(req).mode || 'draft') : '', roster: on1(b(req).autoRoster) });
   if (!r.ok) return fail(req, res, r.code);
   res.json({ ok: true, toast: req.t('gclassroom.auto.saved') });
 });
 router.post('/api/classes/:id/google-classroom/topic', on, auth.requireAccount, syncLimit, async (req, res) => {
-  const c = staffClass(req, res); if (!c) return;
+  const c = await staffClass(req, res); if (!c) return;
   const r = await GC.setTopicName(req.user, c, b(req).name, req.t('gclassroom.topic.default'));
   if (!r.ok) return fail(req, res, r.code);
   res.json({ ok: true, toast: req.t('gclassroom.topic.saved') });
 });
 router.post('/api/classes/:id/google-classroom/announce', on, auth.requireAccount, syncLimit, async (req, res) => {
-  const c = staffClass(req, res); if (!c) return;
+  const c = await staffClass(req, res); if (!c) return;
   const template = String(b(req).template || '');
   // A live game: the code of the one open for this class now (never one typed in).
   const live = template === 'live' && LS.liveOn() ? LS.openForClass(c.id) : null;
-  const f = GC.announceFixed(req.t, c, { template, code: live ? live.code : '', clId: b(req).clId }, origin(req));
+  const f = await GC.announceFixed(req.t, c, { template, code: live ? live.code : '', clId: b(req).clId }, origin(req));
   if (!f.ok) return fail(req, res, f.code);
   const r = await GC.announce(req.user, c, { template, fixed: f.fixed, note: b(req).note });
   if (!r.ok) return fail(req, res, r.code, r);
   res.json({ ok: true, toast: req.t('gclassroom.announce.done') });
 });
 router.post('/api/class-lessons/:id/google-classroom/post', on, auth.requireAccount, syncLimit, async (req, res) => {
-  const x = staffLesson(req, res); if (!x) return;
+  const x = await staffLesson(req, res); if (!x) return;
   const r = await GC.postLesson(req.user, x.cl, postOpts(req));
   if (!r.ok) return fail(req, res, r.code);
   res.json({ ok: true, toast: postText(req, r) });
 });
 router.post('/api/class-lessons/:id/google-classroom/material', on, auth.requireAccount, syncLimit, async (req, res) => {
-  const x = staffLesson(req, res); if (!x) return;
+  const x = await staffLesson(req, res); if (!x) return;
   const r = await GC.shareMaterial(req.user, x.cl, postOpts(req));
   if (!r.ok) return fail(req, res, r.code);
   res.json({ ok: true, toast: r.scheduled ? req.t('gclassroom.material.doneScheduled', { date: req.fmt.day(r.scheduled) }) : req.t('gclassroom.material.done') });
 });
 router.post('/api/class-lessons/:id/google-classroom/grades', on, auth.requireAccount, syncLimit, async (req, res) => {
-  const x = staffLesson(req, res); if (!x) return;
+  const x = await staffLesson(req, res); if (!x) return;
   const r = await GC.sendGrades(req.user, x.cl, String(b(req).mode || ''));
   if (!r.ok) return fail(req, res, r.code);
   res.json({ ok: true, toast: gradesText(req.t, r.counts) });
@@ -255,13 +255,13 @@ const allowForm = (req, c, { primary = true } = {}) => html`<form class="gc-allo
 const lockedNote = (req, c, key) => html`<div class="gc-locked"><p class="small muted">🔒 ${req.t(key)}</p>${allowForm(req, c, { primary: false })}</div>`;
 
 router.get('/class/:id/google-classroom', on, auth.requireUser, async (req, res) => {
-  const c = loadClass(req, res); if (!c) return;
+  const c = await loadClass(req, res); if (!c) return;
   const t = req.t, f = req.fmt, u = req.user;
-  const s = S.getSchool(c.school_id);
-  const staff = GC.mayConnect(u);
-  const state = GC.connectionState(u.id); const conn = GC.connectionOf(u.id);
-  const lk = GC.linkOf(c.id);
-  const can = k => state === 'ok' && GC.can(u.id, k);
+  const s = await S.getSchool(c.school_id);
+  const staff = await GC.mayConnect(u);
+  const state = await GC.connectionState(u.id); const conn = await GC.connectionOf(u.id);
+  const lk = await GC.linkOf(c.id);
+  const can = async k => state === 'ok' && (await GC.can(u.id, k));
   const flash = req.query.gc === 'connected' ? html`<p class="notice good" role="status">✅ ${t('gclassroom.connect.connectedToast')}</p>`
     : req.query.gc === 'allowed' ? html`<p class="notice good" role="status">✅ ${t('gclassroom.allow.done')}</p>` : '';
   const gerr = typeof req.query.gcerr === 'string' && ERRORS.includes(req.query.gcerr) ? html`<p class="notice warn" role="alert">${errText(t, req.query.gcerr)}</p>` : '';
@@ -270,10 +270,12 @@ router.get('/class/:id/google-classroom', on, auth.requireUser, async (req, res)
   const connectForm = label => html`<form data-api="/api/google-classroom/connect" novalidate><input type="hidden" name="back" value="${c.id}"><p class="err form-err" aria-live="polite"></p>
     <button class="btn btn-primary" type="submit" ${GC.canStore() ? '' : raw('disabled')}>🔗 ${label}</button></form>`;
   const FEATURES = [['coursework', 'post'], ['materials', 'materials'], ['announce', 'announce'], ['topics', 'topics']];
-  const missing = state === 'ok' ? GC.missingOptional(u.id) : [];
+  const missing = state === 'ok' ? await GC.missingOptional(u.id) : [];
   const allowedList = html`<h3 class="gc-sub">${t('gclassroom.allow.heading')}</h3><ul class="plain gc-allowed small">
     <li><span aria-hidden="true">✅</span> ${t('gclassroom.allow.features.read')}</li>
-    ${FEATURES.map(([k, key]) => html`<li class="${can(k) ? '' : 'muted'}"><span aria-hidden="true">${can(k) ? '✅' : '➖'}</span> ${t(`gclassroom.allow.features.${key}`)}<span class="sr-only"> · ${t(can(k) ? 'gclassroom.allow.on' : 'gclassroom.allow.off')}</span></li>`)}</ul>
+    ${await Promise.all(
+    FEATURES.map(async ([k, key]) => html`<li class="${(await can(k)) ? '' : 'muted'}"><span aria-hidden="true">${(await can(k)) ? '✅' : '➖'}</span> ${t(`gclassroom.allow.features.${key}`)}<span class="sr-only"> · ${t((await can(k)) ? 'gclassroom.allow.on' : 'gclassroom.allow.off')}</span></li>`)
+  )}</ul>
     ${missing.length ? html`<p class="small muted">${t(missing.length === FEATURES.length ? 'gclassroom.allow.textNone' : 'gclassroom.allow.textSome')}</p>${allowForm(req, c)}` : ''}`;
   const connectPanel = html`<section class="panel" id="gc-connect" aria-labelledby="gc-c-h"><h2 id="gc-c-h">🔗 ${t('gclassroom.connect.heading')}</h2>${flash}${gerr}
     ${!staff ? html`<p class="small muted">${t('gclassroom.errors.staffOnly')}</p>`
@@ -315,9 +317,9 @@ router.get('/class/:id/google-classroom', on, auth.requireUser, async (req, res)
   const ready = state === 'ok' && !!lk && staff;
   const domains = G.schoolDomains(s);
   const lastRoster = lk && lk.roster_at ? html`<p class="small muted" id="gc-roster-at">${t('gclassroom.roster.updated', { when: f.ago(lk.roster_at) })} · ${rosterText(t, JSON.parse(lk.roster_counts || '{}'))}</p>` : '';
-  const waiting = lk ? GC.pendingCount(c.id) : 0;
+  const waiting = lk ? await GC.pendingCount(c.id) : 0;
   const waitingLine = waiting ? html`<p class="small" id="gc-waiting">⏳ ${t('gclassroom.roster.waitingNow', { count: waiting })}</p>` : '';
-  const gone = lk ? GC.leavers(c.id) : [];
+  const gone = lk ? await GC.leavers(c.id) : [];
   const leaversBox = gone.length ? html`<div class="gc-leavers" id="gc-leavers"><h3 class="gc-sub">👋 ${t('gclassroom.leavers.heading')}</h3><p class="small muted">${t('gclassroom.leavers.text')}</p>
     <ul class="plain gc-leaver-list">${gone.map(x => {
       const name = x.roster_name || x.display_name || x.username;
@@ -327,12 +329,12 @@ router.get('/class/:id/google-classroom', on, auth.requireUser, async (req, res)
     })}</ul></div>` : '';
   const rosterPanel = ready ? html`<section class="panel" id="gc-roster"><h2>👩‍🎓 ${t('gclassroom.roster.heading')}</h2>
     <p class="small muted">${t('gclassroom.roster.text')}</p>
-    ${domains.length ? '' : html`<p class="notice warn small">${S.canManageSchool(u, s.id) ? tHtml(t, 'gclassroom.roster.noDomainsAdmin', { link: html`<a href="/school/${s.slug}?tab=settings#google">${t('google.invites.settingsLink')}</a>` }) : t('gclassroom.roster.noDomains')}</p>`}
+    ${domains.length ? '' : html`<p class="notice warn small">${(await S.canManageSchool(u, s.id)) ? tHtml(t, 'gclassroom.roster.noDomainsAdmin', { link: html`<a href="/school/${s.slug}?tab=settings#google">${t('google.invites.settingsLink')}</a>` }) : t('gclassroom.roster.noDomains')}</p>`}
     <form data-api="/api/classes/${c.id}/google-classroom/roster" data-reload><button class="btn btn-primary" type="submit">⬇️ ${t('gclassroom.roster.button')}</button></form>${lastRoster}${waitingLine}${leaversBox}</section>` : '';
 
   // Automatic sync: the roster switch (read scope only) and grades (needs posting allowed).
-  const paused = lk ? GC.autoPaused(lk) : '';
-  const autoBy = lk && lk.auto_by && lk.auto_by !== u.id ? auth.getUser(lk.auto_by) : null;
+  const paused = lk ? await GC.autoPaused(lk) : '';
+  const autoBy = lk && lk.auto_by && lk.auto_by !== u.id ? await auth.getUser(lk.auto_by) : null;
   const pausedNote = !paused ? ''
     : paused === 'reconnect' && lk.auto_by === u.id ? html`<div class="notice warn small gc-paused" role="status"><p>⏸️ ${t('gclassroom.auto.paused.reconnect')}</p>${connectForm(t('gclassroom.auto.reconnect'))}</div>`
     : paused === 'needsScope' && lk.auto_by === u.id ? html`<div class="notice warn small gc-paused" role="status"><p>⏸️ ${t('gclassroom.auto.paused.needsScope')}</p></div>`
@@ -341,19 +343,19 @@ router.get('/class/:id/google-classroom', on, auth.requireUser, async (req, res)
   const autoPanel = ready ? html`<section class="panel" id="gc-auto"><h2>🔁 ${t('gclassroom.auto.heading')}</h2>${pausedNote}
     <form class="gc-autoform" data-api="/api/classes/${c.id}/google-classroom/auto" data-reload novalidate>
       <label class="gc-check"><input type="checkbox" name="autoRoster" value="1" ${lk.auto_roster ? raw('checked') : ''}> <span><b>${t('gclassroom.auto.roster')}</b><span class="small muted gc-hint-line">${t('gclassroom.auto.rosterHint')}</span></span></label>
-      ${can('coursework') ? html`<label class="gc-check"><input type="checkbox" name="autoGrades" value="1" ${lk.auto_grades ? raw('checked') : ''}> <span><b>${t('gclassroom.auto.grades')}</b><span class="small muted gc-hint-line">${t('gclassroom.auto.gradesHint')}</span></span></label>
+      ${(await can('coursework')) ? html`<label class="gc-check"><input type="checkbox" name="autoGrades" value="1" ${lk.auto_grades ? raw('checked') : ''}> <span><b>${t('gclassroom.auto.grades')}</b><span class="small muted gc-hint-line">${t('gclassroom.auto.gradesHint')}</span></span></label>
         <fieldset class="gc-modes gc-auto-modes"><legend class="small">${t('gclassroom.grades.as')}</legend>
           <label class="gc-mode"><input type="radio" name="mode" value="draft" ${lk.auto_grades !== 'assigned' ? raw('checked') : ''}> <span>${t('gclassroom.grades.draft')}</span></label>
           <label class="gc-mode"><input type="radio" name="mode" value="assigned" ${lk.auto_grades === 'assigned' ? raw('checked') : ''}> <span>${t('gclassroom.grades.assigned')}</span></label></fieldset>
         ${autoBy ? html`<p class="small muted">${t('gclassroom.auto.by', { name: `@${autoBy.username}` })}</p>` : ''}`
       : html`<input type="hidden" name="autoGrades" value="${lk.auto_grades ? '1' : ''}"><input type="hidden" name="mode" value="${lk.auto_grades || 'draft'}">`}
       <p class="err form-err" aria-live="polite"></p><button class="btn btn-primary" type="submit">${t('gclassroom.auto.save')}</button></form>
-    ${can('coursework') ? '' : html`<p class="small muted gc-auto-locked">🔒 ${t('gclassroom.auto.locked')}</p>`}</section>` : '';
+    ${(await can('coursework')) ? '' : html`<p class="small muted gc-auto-locked">🔒 ${t('gclassroom.auto.locked')}</p>`}</section>` : '';
 
-  const posts = GC.postsOfClass(c.id);
-  const mats = GC.postsOfClass(c.id, 'material');
-  const lessons = L.classPlan(c.id).flatMap(g => g.lessons);
-  const lessonRow = cl => {
+  const posts = await GC.postsOfClass(c.id);
+  const mats = await GC.postsOfClass(c.id, 'material');
+  const lessons = (await L.classPlan(c.id)).flatMap(g => g.lessons);
+  const lessonRow = async cl => {
     const p = posts.get(cl.id); const m = mats.get(cl.id);
     // Assigned to some students: not posted (it would reach the whole Classroom course); a post made before stays, and
     // its grades go only to the students on the list.
@@ -361,31 +363,31 @@ router.get('/class/:id/google-classroom', on, auth.requireUser, async (req, res)
     const someNote = some ? html`<p class="small muted gc-some">👥 ${t(p ? 'gclassroom.post.somePosted' : 'gclassroom.post.someNot')}</p>` : '';
     const g = p && p.grades_at ? html`<span class="small muted">${t(p.grades_mode === 'assigned' ? 'gclassroom.grades.lastAssigned' : 'gclassroom.grades.lastDraft', { when: f.ago(p.grades_at) })} · ${gradesText(t, JSON.parse(p.grades_counts || '{}'))}</span>` : '';
     // What this lesson's grade in Classroom is (step 2c): the % right, the completion grade, or nothing (not graded).
-    const basis = GC.gradeBasis(cl.id);
+    const basis = await GC.gradeBasis(cl.id);
     const sends = html`<p class="small gc-sends" data-basis="${basis}">${t(`gclassroom.grades.sends.${basis}`)}</p>`;
-    const assignment = !can('coursework') ? '' : p ? html`<div class="gc-lesson-acts">${p.link ? html`<a class="btn btn-sm" href="${p.link}" target="_blank" rel="noopener noreferrer">↗ ${t('gclassroom.post.open')}</a>` : ''}
+    const assignment = !(await can('coursework')) ? '' : p ? html`<div class="gc-lesson-acts">${p.link ? html`<a class="btn btn-sm" href="${p.link}" target="_blank" rel="noopener noreferrer">↗ ${t('gclassroom.post.open')}</a>` : ''}
           ${sends}${basis === 'none' ? '' : html`<form class="gc-gradeform" data-api="/api/class-lessons/${cl.id}/google-classroom/grades" data-reload novalidate>
             <fieldset class="gc-modes"><legend class="small">${t('gclassroom.grades.as')}</legend>
               <label class="gc-mode"><input type="radio" name="mode" value="draft" checked> <span>${t('gclassroom.grades.draft')}</span></label>
               <label class="gc-mode"><input type="radio" name="mode" value="assigned"> <span>${t('gclassroom.grades.assigned')}</span></label></fieldset>
             <button class="btn btn-sm btn-primary" type="submit">📤 ${t(basis === 'score' ? 'gclassroom.grades.buttonScore' : 'gclassroom.grades.button')}</button></form>`}${g}</div>`
       : some ? '' : html`<form data-api="/api/class-lessons/${cl.id}/google-classroom/post" data-reload><button class="btn btn-sm" type="submit">📌 ${t('gclassroom.post.button')}</button></form>`;
-    const material = !can('materials') ? '' : m ? html`<span class="gc-mat-done"><span class="chip-s good">📎 ${t('gclassroom.material.shared')}</span>${m.link ? html` <a class="btn btn-sm" href="${m.link}" target="_blank" rel="noopener noreferrer">↗ ${t('gclassroom.material.open')}</a>` : ''}</span>`
+    const material = !(await can('materials')) ? '' : m ? html`<span class="gc-mat-done"><span class="chip-s good">📎 ${t('gclassroom.material.shared')}</span>${m.link ? html` <a class="btn btn-sm" href="${m.link}" target="_blank" rel="noopener noreferrer">↗ ${t('gclassroom.material.open')}</a>` : ''}</span>`
       : some ? '' : html`<form data-api="/api/class-lessons/${cl.id}/google-classroom/material" data-reload><button class="btn btn-sm" type="submit">📎 ${t('gclassroom.material.button')}</button></form>`;
     return html`<li class="gc-lesson" id="gc-l-${cl.id}"><div class="gc-lesson-head"><b dir="auto">${cl.title}</b>
       <span class="small muted">${cl.due_at ? t('gclassroom.post.due', { date: f.day(cl.due_at) }) : t('gclassroom.post.noDue')}</span>
-      ${p && can('coursework') ? html`<span class="chip-s good">✅ ${t('gclassroom.post.posted')}</span>` : ''}</div>
+      ${p && (await can('coursework')) ? html`<span class="chip-s good">✅ ${t('gclassroom.post.posted')}</span>` : ''}</div>
       <div class="gc-lesson-side">${assignment}${material}${someNote}</div></li>`;
   };
-  const topicForm = ready && can('topics') ? html`<form class="row gc-topicform" data-api="/api/classes/${c.id}/google-classroom/topic" data-reload novalidate>
+  const topicForm = ready && (await can('topics')) ? html`<form class="row gc-topicform" data-api="/api/classes/${c.id}/google-classroom/topic" data-reload novalidate>
       <label class="gc-topic-label" for="gc-topic"><span class="small">${t('gclassroom.topic.label')}</span>
         <input class="input" id="gc-topic" name="name" maxlength="${GC.TOPIC_MAX}" value="${lk.topic_name}" placeholder="${t('gclassroom.topic.default')}" dir="auto"></label>
       <button class="btn btn-sm" type="submit">${t('gclassroom.topic.save')}</button><span class="err" id="gc-topic-err" aria-live="polite"></span>
       <p class="small muted gc-topic-hint">${t('gclassroom.topic.hint')}</p></form>` : '';
-  const anyPost = can('coursework') || can('materials');
+  const anyPost = (await can('coursework')) || (await can('materials'));
   const lessonsPanel = ready ? html`<section class="panel" id="gc-lessons"><h2>📚 ${t('gclassroom.post.heading')}</h2>
-    ${anyPost ? html`<p class="small muted">${t('gclassroom.post.text')}</p>${can('materials') ? html`<p class="small muted">${t('gclassroom.material.text')}</p>` : ''}${can('coursework') ? html`<p class="small muted">${t('gclassroom.grades.text')}</p>` : ''}${topicForm}
-      ${lessons.length ? html`<ul class="plain gc-lessons">${lessons.map(lessonRow)}</ul>` : html`<p class="small muted">${t('gclassroom.post.noLessons')}</p>`}`
+    ${anyPost ? html`<p class="small muted">${t('gclassroom.post.text')}</p>${(await can('materials')) ? html`<p class="small muted">${t('gclassroom.material.text')}</p>` : ''}${(await can('coursework')) ? html`<p class="small muted">${t('gclassroom.grades.text')}</p>` : ''}${topicForm}
+      ${lessons.length ? html`<ul class="plain gc-lessons">${await Promise.all(lessons.map(lessonRow))}</ul>` : html`<p class="small muted">${t('gclassroom.post.noLessons')}</p>`}`
       : lockedNote(req, c, 'gclassroom.post.locked')}</section>` : '';
 
   // The class stream: three templates, each its own form. Oomba Academy adds only the fixed words shown.
@@ -393,9 +395,9 @@ router.get('/class/:id/google-classroom', on, auth.requireUser, async (req, res)
   const openLessons = lessons.filter(cl => L.isOpen(cl) && !cl.picked);   // never one assigned to some students
   const noteField = (id, max, { required = false } = {}) => html`<label class="gc-note-label" for="${id}"><span class="small">${t(required ? 'gclassroom.announce.message' : 'gclassroom.announce.note')}</span>
     <textarea class="input gc-note" id="${id}" name="note" rows="3" maxlength="${max}" dir="auto" ${required ? raw('required') : ''}></textarea></label><span class="err" id="${id}-err" aria-live="polite"></span>`;
-  const liveFixed = live ? GC.announceFixed(t, c, { template: 'live', code: live.code }, origin(req)) : null;
+  const liveFixed = live ? await GC.announceFixed(t, c, { template: 'live', code: live.code }, origin(req)) : null;
   const announcePanel = !ready ? '' : html`<section class="panel" id="gc-announce"><h2>📣 ${t('gclassroom.announce.heading')}</h2>
-    ${!can('announce') ? lockedNote(req, c, 'gclassroom.announce.locked') : html`<p class="small muted">${t('gclassroom.announce.text', { max: GC.ANNOUNCE_MAX })}</p>
+    ${!(await can('announce')) ? lockedNote(req, c, 'gclassroom.announce.locked') : html`<p class="small muted">${t('gclassroom.announce.text', { max: GC.ANNOUNCE_MAX })}</p>
       <details class="gc-tpl" ${req.query.live === '1' ? raw('open') : ''}><summary>🎮 ${t('gclassroom.announce.live')}</summary>
         ${live ? html`<form data-api="/api/classes/${c.id}/google-classroom/announce" data-reload novalidate><input type="hidden" name="template" value="live">
           <p class="small">${t('gclassroom.announce.adds')}</p><p class="gc-fixed" dir="auto">${liveFixed.fixed}</p>
@@ -416,18 +418,18 @@ router.get('/class/:id/google-classroom', on, auth.requireUser, async (req, res)
           <button class="btn btn-primary" type="submit">📣 ${t('gclassroom.announce.send')}</button></form></details>
       <p class="small muted gc-ann-rule">🛡️ ${t('gclassroom.announce.rule')}</p>`}</section>`;
 
-  const syncs = GC.recentSyncs(c.id);
+  const syncs = await GC.recentSyncs(c.id);
   const logPanel = syncs.length ? html`<section class="panel" id="gc-log"><h2>🧾 ${t('gclassroom.log.heading')}</h2><ul class="plain gc-log">${syncs.map(x => syncLine(req, x))}</ul></section>` : '';
 
-  page(req, res, { title: `${t('gclassroom.title')} · ${c.name}`, active: 'classes', head: CSS, ...classBack(req, c), scripts: ['/js/schools.js'],
-    body: html`${classHeader(req, c, null)}<div class="gc-page"><h2 class="gc-title">🎓 ${t('gclassroom.title')}</h2>${connectPanel}${coursePanel}${rosterPanel}${autoPanel}${lessonsPanel}${announcePanel}${logPanel}</div>` });
+  await page(req, res, { title: `${t('gclassroom.title')} · ${c.name}`, active: 'classes', head: CSS, ...(await classBack(req, c)), scripts: ['/js/schools.js'],
+    body: html`${await classHeader(req, c, null)}<div class="gc-page"><h2 class="gc-title">🎓 ${t('gclassroom.title')}</h2>${connectPanel}${coursePanel}${rosterPanel}${autoPanel}${lessonsPanel}${announcePanel}${logPanel}</div>` });
 });
 
 // ================================================================ pieces for other pages
 /** Lessons tab: a button to the class's Google Classroom page (school staff only). */
-export function gcLessonsButton(req, c) {
-  if (!GC.enabled() || !GC.mayConnect(req.user)) return '';
-  const lk = GC.linkOf(c.id);
+export async function gcLessonsButton(req, c) {
+  if (!GC.enabled() || !(await GC.mayConnect(req.user))) return '';
+  const lk = await GC.linkOf(c.id);
   return html`<a class="btn" href="${pagePath(c.id)}">🎓 ${req.t('gclassroom.title')}${lk ? html` <span class="chip-s good">✓</span>` : ''}</a>`;
 }
 /** Students tab: "Import from Google Classroom" (school staff only). */
@@ -436,51 +438,51 @@ export function gcLessonsButton(req, c) {
 // the linked course, Settings (the class's Classroom page) and Disconnect.
 registerIntegration({
   id: 'gclassroom', icon: '🎓',
-  available: req => GC.enabled() && GC.mayConnect(req.user),
-  status(req, c) {
+  available: async req => GC.enabled() && (await GC.mayConnect(req.user)),
+  async status(req, c) {
     const t = req.t, u = req.user;
     const base = { name: t('gclassroom.chip.name'), short: t('gclassroom.chip.short') };
     if (!GC.canStore()) return { ...base, state: 'off', body: html`<p class="small muted">${t('gclassroom.errors.notSetUp')}</p>` };
-    const state = GC.connectionState(u.id);
+    const state = await GC.connectionState(u.id);
     const connectBtn = label => html`<form data-api="/api/google-classroom/connect" novalidate><input type="hidden" name="back" value="${c.id}"><p class="err form-err" aria-live="polite"></p>
       <button class="btn btn-sm btn-primary" type="submit">${label}</button></form>`;
     if (state === 'none') return { ...base, state: 'off', body: html`<p class="small muted">${t('gclassroom.chip.what')}</p>${connectBtn(t('integrations.connect'))}` };
     if (state === 'reconnect') return { ...base, state: 'warn', body: html`<p class="small muted">${t('gclassroom.errors.reconnect')}</p>${connectBtn(t('integrations.reconnect'))}` };
-    const conn = GC.connectionOf(u.id); const lk = GC.linkOf(c.id);
+    const conn = await GC.connectionOf(u.id); const lk = await GC.linkOf(c.id);
     return { ...base, state: 'on', body: html`<p class="small">${t('gclassroom.connect.connectedAs', { email: ltr(conn.email) })}</p>
       <p class="small muted">${lk ? t('gclassroom.course.linkedTo', { course: lk.course_name }) : t('gclassroom.chip.notLinked')}</p>
       <div class="cx-acts"><a class="btn btn-sm" href="${pagePath(c.id)}">${t(lk ? 'gclassroom.chip.manage' : 'gclassroom.chip.link')}</a>
       <form data-api="/api/google-classroom/disconnect" data-reload data-confirm="${t('gclassroom.connect.disconnectConfirm')}"><button class="btn btn-sm" type="submit">${t('gclassroom.connect.disconnect')}</button></form></div>` };
   },
 });
-export function gcRosterHint(req, c) {
-  if (!GC.enabled() || !GC.mayConnect(req.user)) return '';
+export async function gcRosterHint(req, c) {
+  if (!GC.enabled() || !(await GC.mayConnect(req.user))) return '';
   // A row of its own with the link as a button (the Students tab puts it at the foot of the Google panel).
   return html`<p class="gc-hint">${ico('🎓', { size: 20 })} ${tHtml(req.t, 'gclassroom.roster.hint', { link: html`<a class="btn btn-sm" href="${pagePath(c.id)}#gc-roster">${req.t('gclassroom.roster.hintLink')}</a>` })}</p>`;
 }
 /** May this teacher post this class's lessons to its linked Classroom class now (connected, allowed to post, linked)? */
-export const gcCanPost = (req, c) => !!(GC.enabled() && req.user && GC.mayConnect(req.user) && GC.linkOf(c.id) && GC.connectionState(req.user.id) === 'ok' && GC.can(req.user.id, 'coursework'));
+export const gcCanPost = async (req, c) => !!(GC.enabled() && req.user && (await GC.mayConnect(req.user)) && (await GC.linkOf(c.id)) && (await GC.connectionState(req.user.id)) === 'ok' && (await GC.can(req.user.id, 'coursework')));
 /** The assign form: "Also post to Google Classroom", when this teacher is connected, allowed to post, and the class linked. */
-export function gcAssignField(req, c) {
-  if (!gcCanPost(req, c)) return '';
+export async function gcAssignField(req, c) {
+  if (!(await gcCanPost(req, c))) return '';
   // Unticked: a post reaches real students in Classroom and can't be taken back from here, so the teacher asks for it.
   return html`<label class="field gc-also wide"><span class="gc-check"><input type="checkbox" name="gcPost" value="1"> <span>🎓 ${req.t('gclassroom.post.also')}</span></span></label>`;
 }
 /** After an assign from that form: post it too. -> a line for the toast ('' when not asked). */
 export async function gcAfterAssign(req, classLesson) {
   const v = b(req).gcPost;
-  if (!GC.enabled() || !(v === '1' || v === true || v === 'on') || !classLesson || !GC.mayConnect(req.user)) return '';
-  const c = S.getClass(classLesson.class_id);
-  if (!c || !S.canManageClass(req.user, c) || !GC.linkOf(c.id)) return '';
+  if (!GC.enabled() || !(v === '1' || v === true || v === 'on') || !classLesson || !(await GC.mayConnect(req.user))) return '';
+  const c = await S.getClass(classLesson.class_id);
+  if (!c || !(await S.canManageClass(req.user, c)) || !(await GC.linkOf(c.id))) return '';
   if (!allow(`gc-sync:${req.user.id}`, GC.SYNCS_PER_HOUR, 3600e3)) return errText(req.t, 'tooManyTries');
   const r = await GC.postLesson(req.user, classLesson, postOpts(req));
   return r.ok ? postText(req, r) : `${req.t('gclassroom.post.failed')} ${errText(req.t, r.code)}`;
 }
 /** The live host screen (routes/live.js): "Announce in Classroom" for a class game, when the host can post to that
  *  class's linked Classroom stream. -> the link to the class page's announcement, or '' */
-export function gcLiveAnnounce(req, s) {
-  if (!GC.enabled() || !s || s.audience !== 'class' || !s.classId || !req.user || s.host.userId !== req.user.id || !GC.mayConnect(req.user)) return '';
-  const c = S.getClass(s.classId);
-  if (!c || !S.canManageClass(req.user, c) || !GC.linkOf(c.id) || GC.connectionState(req.user.id) !== 'ok' || !GC.can(req.user.id, 'announce')) return '';
+export async function gcLiveAnnounce(req, s) {
+  if (!GC.enabled() || !s || s.audience !== 'class' || !s.classId || !req.user || s.host.userId !== req.user.id || !(await GC.mayConnect(req.user))) return '';
+  const c = await S.getClass(s.classId);
+  if (!c || !(await S.canManageClass(req.user, c)) || !(await GC.linkOf(c.id)) || (await GC.connectionState(req.user.id)) !== 'ok' || !(await GC.can(req.user.id, 'announce'))) return '';
   return `${pagePath(c.id)}?live=1#gc-announce`;
 }

@@ -5,7 +5,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/game-folders.js');
@@ -16,37 +16,37 @@ const { deicon } = await import('../support/deicon.js');  // icons read back as 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (path, { method = 'GET', body, headers = {} } = {}) => {
-  const h = { cookie: cookieFor(who.id), ...headers }; if (body !== undefined) h['content-type'] = 'application/json';
+  const h = { cookie: await cookieFor(who.id), ...headers }; if (body !== undefined) h['content-type'] = 'application/json';
   const r = await fetch(base + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const raw = await r.text(), text = deicon(raw); let json = null; try { json = JSON.parse(raw, (k, v) => typeof v === 'string' ? deicon(v) : v); } catch { /* html */ }
   return { status: r.status, text, json, location: r.headers.get('location'), vary: r.headers.get('vary') || '' };
 };
 const shelfOnly = { 'X-Shelf': '1' };
 
-const boss = createUser({ username: 'ShelfHttpBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Oak Shelf' }).school;
-const head = S.createSchoolAccount(boss, oak.id, { rosterName: 'Head', role: 'admin' }).user;
-const ana = S.createSchoolAccount(head, oak.id, { rosterName: 'Ana Teacher', role: 'teacher' }).user;
-const ben = S.createSchoolAccount(head, oak.id, { rosterName: 'Ben Teacher', role: 'teacher' }).user;
-const cls = S.createClass(ana, oak.id, { name: 'Ana 5C' }).class;
-const kid = S.createSchoolAccount(ana, oak.id, { rosterName: 'Kid' }).user; S.addToClass(ana, cls.id, kid.id);
-const homeKid = createUser({ username: 'ShelfHomeKid', password: 'secret123' });
-function made(owner, { title = 'G', seed = false } = {}) {
-  const g = games.createGame(owner.id, { title });
-  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
-  if (seed) q.run("UPDATE games SET source='seed' WHERE id=?", g.id);
-  return games.getGame(g.id);
+const boss = await createUser({ username: 'ShelfHttpBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Oak Shelf' })).school;
+const head = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Head', role: 'admin' })).user;
+const ana = (await S.createSchoolAccount(head, oak.id, { rosterName: 'Ana Teacher', role: 'teacher' })).user;
+const ben = (await S.createSchoolAccount(head, oak.id, { rosterName: 'Ben Teacher', role: 'teacher' })).user;
+const cls = (await S.createClass(ana, oak.id, { name: 'Ana 5C' })).class;
+const kid = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Kid' })).user; await S.addToClass(ana, cls.id, kid.id);
+const homeKid = await createUser({ username: 'ShelfHomeKid', password: 'secret123' });
+async function made(owner, { title = 'G', seed = false } = {}) {
+  const g = await games.createGame(owner.id, { title });
+  const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  if (seed) await qa.run("UPDATE games SET source='seed' WHERE id=?", g.id);
+  return await games.getGame(g.id);
 }
-const o1 = made(boss, { title: 'Sum Sprint', seed: true }), o2 = made(boss, { title: 'Map Hop', seed: true }), o3 = made(boss, { title: 'Word Owl', seed: true });
-const anaGame = made(ana, { title: 'Ana Maze' });
-const fun = F.createFolder(ana, 'Fun Games').folder; F.addGame(ana, fun.id, o1.id); F.addGame(ana, fun.id, o2.id);
-const spare = F.createFolder(ana, 'Spare').folder;
-const benF = F.createFolder(ben, 'Grade 4 math').folder; F.addGame(ben, benF.id, o3.id); F.addGame(ben, benF.id, o1.id);
-const benPrivate = F.createFolder(ben, 'Ben private').folder; F.addGame(ben, benPrivate.id, o2.id);
-F.shareFolder(ben, benF.id, oak.id);
+const o1 = await made(boss, { title: 'Sum Sprint', seed: true }), o2 = await made(boss, { title: 'Map Hop', seed: true }), o3 = await made(boss, { title: 'Word Owl', seed: true });
+const anaGame = await made(ana, { title: 'Ana Maze' });
+const fun = (await F.createFolder(ana, 'Fun Games')).folder; await F.addGame(ana, fun.id, o1.id); await F.addGame(ana, fun.id, o2.id);
+const spare = (await F.createFolder(ana, 'Spare')).folder;
+const benF = (await F.createFolder(ben, 'Grade 4 math')).folder; await F.addGame(ben, benF.id, o3.id); await F.addGame(ben, benF.id, o1.id);
+const benPrivate = (await F.createFolder(ben, 'Ben private')).folder; await F.addGame(ben, benPrivate.id, o2.id);
+await F.shareFolder(ben, benF.id, oak.id);
 
 test('the sidebar renders for a teacher on Build and on the class page, the same items in the same markup', async () => {
   const build = await as(ana)('/tools?view=library');
@@ -109,7 +109,7 @@ test('the old folder page redirects to Build with the folder picked; one you can
   assert.match(made2.json.redirect, new RegExp(`^/class/${cls.id}\\?folder=`));
   const sneaky = await as(ben)('/api/game-folders', { method: 'POST', body: { name: 'Not his class', classId: cls.id } });
   assert.match(sneaky.json.redirect, /^\/tools\?folder=/, 'only back to a class you manage');
-  const gone = await as(ana)(`/api/game-folders/${F.foldersOf(ana.id).find(f => f.name === 'From the class').id}/delete`, { method: 'POST', body: { classId: cls.id } });
+  const gone = await as(ana)(`/api/game-folders/${(await F.foldersOf(ana.id)).find(f => f.name === 'From the class').id}/delete`, { method: 'POST', body: { classId: cls.id } });
   assert.equal(gone.json.redirect, `/class/${cls.id}`);
 });
 
@@ -124,17 +124,17 @@ test("a colleague's shared folder is read-only: no menu, no Remove, no reorder; 
     [`/api/game-folders/${benF.id}/games/${o3.id}/delete`, {}], [`/api/game-folders/${benF.id}/order`, { ids: [o1.id, o3.id] }], [`/api/game-folders/${benF.id}/share`, { schoolId: '' }], [`/api/game-folders/${benF.id}/up`, {}]]) {
     assert.equal((await as(ana)(path, { method: 'POST', body })).status, 404, path);
   }
-  assert.equal(F.getFolder(benF.id).name, 'Grade 4 math'); assert.equal(F.gamesIn(ben, benF.id).length, 2);
+  assert.equal((await F.getFolder(benF.id)).name, 'Grade 4 math'); assert.equal((await F.gamesIn(ben, benF.id)).length, 2);
   // On the class page: Assign to the class from it, and Copy comes back to the class.
   const k = await as(ana)(`/class/${cls.id}?folder=${benF.id}`, { headers: shelfOnly });
   assert.match(k.json.html, /Assign to Ana 5C/); assert.match(k.json.html, /name="classId" value="[^"]+"><button class="btn btn-primary" type="submit">📁 Copy to my folders/);
 });
 
 test('Assign all: each game the class can play, once; skips what it has; back on Assigned', async () => {
-  assert.ok(F.assignGame(ana, cls.id, o1.id).ok);
+  assert.ok((await F.assignGame(ana, cls.id, o1.id)).ok);
   const r = await as(ana)('/api/teach/assign-folder', { method: 'POST', body: { folderId: fun.id, classId: cls.id, dueAt: '2030-02-01' } });
   assert.equal(r.status, 200); assert.equal(r.json.toast, '1 activity assigned to Ana 5C · 1 skipped'); assert.equal(r.json.redirect, `/class/${cls.id}?view=assigned`);
-  assert.ok(F.assignmentOf(cls.id, o2.id));
+  assert.ok(await F.assignmentOf(cls.id, o2.id));
   const again = await as(ana)('/api/teach/assign-folder', { method: 'POST', body: { folderId: fun.id, classId: cls.id } });
   assert.equal(again.status, 400); assert.match(again.json.error, /Nothing new to assign/);
   assert.equal((await as(ana)('/api/teach/assign-folder', { method: 'POST', body: { folderId: benPrivate.id, classId: cls.id } })).status, 404, "not a folder you can open");
@@ -158,9 +158,9 @@ test("students and kids: never a teacher's folders or Assign; on Build their own
   assert.equal(page.status, 200); assert.equal(page.json, null, 'the student page, not a shelf answer');
   assert.doesNotMatch(page.text, /data-shelf|Fun Games|My folders|Assign to|assign-folder|game-folders/);
   for (const who of [kid, homeKid]) {
-    const own = F.createFolder(who, `${who.username} picks`).folder, other = F.createFolder(who, `${who.username} more`).folder;
-    const mineGame = made(who, { title: `${who.username} game` });
-    assert.ok(F.addGame(who, own.id, o1.id).ok); assert.ok(F.addGame(who, own.id, mineGame.id).ok);
+    const own = (await F.createFolder(who, `${who.username} picks`)).folder, other = (await F.createFolder(who, `${who.username} more`)).folder;
+    const mineGame = await made(who, { title: `${who.username} game` });
+    assert.ok((await F.addGame(who, own.id, o1.id)).ok); assert.ok((await F.addGame(who, own.id, mineGame.id)).ok);
     const b = await as(who)('/study/mine');
     assert.equal(b.status, 200); assert.match(b.text, /id="newgame"/);
     assert.match(b.text, /All my activities/); assert.match(b.text, /My folders/); assert.match(b.text, /New folder/);
@@ -181,15 +181,15 @@ test("students and kids: never a teacher's folders or Assign; on Build their own
     assert.equal((await as(who)(`/api/game-folders/${own.id}/share`, { method: 'POST', body: { schoolId: oak.id } })).status, 404, 'no school to share with');
     assert.equal((await as(who)('/api/teach/assign-folder', { method: 'POST', body: { folderId: own.id, classId: cls.id } })).status, 404);
     assert.ok((await as(who)(`/api/game-folders/order`, { method: 'POST', body: { ids: [other.id, own.id] } })).json.ok);
-    assert.deepEqual(F.foldersOf(who.id).map(x => x.id), [other.id, own.id]);
+    assert.deepEqual((await F.foldersOf(who.id)).map(x => x.id), [other.id, own.id]);
   }
 });
 
 test('Find Oomba activities opens on the right of the class page: the side item, one strip of filters, and the games', async () => {
   // Two official Learn games (owned by Oomba Academy, on the learn shelf, with a subject and grades in learn.js).
-  const off = q.get("SELECT * FROM users WHERE username='OombaAcademy'") || createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' });
-  const official = (slug, title) => { const g = made(off, { title, seed: true }); q.run("UPDATE games SET slug=?, shelf='learn', status='published', visibility='public' WHERE id=?", slug, g.id); return games.getGame(g.id); };
-  const sum = official('sum-racer', 'Sum Racer'), trail = official('word-trail', 'Word Trail');
+  const off = (await qa.get("SELECT * FROM users WHERE username='OombaAcademy'")) || (await createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' }));
+  const official = async (slug, title) => { const g = await made(off, { title, seed: true }); await qa.run("UPDATE games SET slug=?, shelf='learn', status='published', visibility='public' WHERE id=?", slug, g.id); return await games.getGame(g.id); };
+  const sum = await official('sum-racer', 'Sum Racer'), trail = await official('word-trail', 'Word Trail');
   const page = (await as(ana)(`/class/${cls.id}?view=oomba`)).text;
   assert.match(page, new RegExp(`<a class="shelf-item is-on" href="/class/${cls.id}\\?view=oomba" data-shelf-key="oomba" aria-current="true">`), 'the side item, picked');
   assert.match(page, /<h2 id="shelf-h" tabindex="-1">🦉 Oomba activities<\/h2>/);
