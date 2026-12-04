@@ -34,6 +34,12 @@ Done (4 Dec 2026):
   (PR 7). Their connection strings are Render secrets, set on the services when those PRs need them, never in
   `render.yaml` or the repository. Check point-in-time recovery and the backup window on each in the Render dashboard
   before the cutover (section 9).
+- **Staging is on R2** (4 Dec 2026): `scripts/files-to-r2.js --copy` put all 158 of staging's files (6.6 MB: 115 shots,
+  15 dash pictures, 28 AI voice clips) in `oomba-staging`, each checked by size and sha256, none failed; then
+  `BLOB_BACKEND=r2` and a deploy. The boot log says `"blobs":"r2"` with no storage errors. Staging's disk still holds the
+  files, so removing `BLOB_BACKEND` and redeploying puts it back. Production's bucket is `oomba-prod` (its
+  `BLOB_BUCKET` had a typo, `oomba_prod`, fixed the same day); production stays on the disk until /privacy and
+  /compliance name Cloudflare.
 
 ## 1. Why we get 502s (evidence)
 
