@@ -226,8 +226,8 @@ test('never under the open chat; full screen hides the chat and brings it back (
     await page.click('.hw-win .hw-acts [data-hwa="full"]');
     if (noFullscreen) {
       await page.waitForFunction(() => document.body.classList.contains('hw-fullpage'));
-      const r = await page.evaluate(() => ({ vis: getComputedStyle(document.getElementById('oc-root')).visibility, w: document.querySelector('.hw-win').getBoundingClientRect().width, vw: innerWidth }));
-      assert.equal(r.vis, 'hidden', 'the chat hidden');
+      const r = await page.evaluate(() => ({ vis: getComputedStyle(document.getElementById('oc-root')).display, w: document.querySelector('.hw-win').getBoundingClientRect().width, vw: innerWidth }));
+      assert.equal(r.vis, 'none', 'the chat hidden');
       assert.ok(Math.abs(r.w - r.vw) <= 2, `the full-window mode: the whole width (${r.w} of ${r.vw})`);
     } else {
       await page.waitForFunction(() => document.fullscreenElement && document.fullscreenElement.classList.contains('hw-isfull'), null, { timeout: 5000 });
@@ -237,7 +237,7 @@ test('never under the open chat; full screen hides the chat and brings it back (
     await page.click('.hw-win .hw-acts [data-hwa="full"]');
     await page.waitForFunction(() => !document.fullscreenElement && !document.body.classList.contains('hw-fullpage') && !document.querySelector('.hw-win').classList.contains('hw-isfull'));
     await page.waitForTimeout(400);   // (the page's own size settles after the browser leaves full screen)
-    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('oc-root')).visibility), 'visible', 'the chat is back');
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.getElementById('oc-root')).display), 'none', 'the chat is back');
     const back = await box(page);
     assert.ok(Math.abs(back.width - w.width) <= 2 && Math.abs(back.x - w.x) <= 2, `back to its size and place (${noFullscreen ? 'css' : 'api'}: ${JSON.stringify(w)} -> ${JSON.stringify(back)})`);
     assert.deepEqual(errors, []);
@@ -377,6 +377,10 @@ test('a phone without the Fullscreen API (iPhone Safari): full screen covers the
   await page.reload(); await page.waitForSelector('#hr-stage');
   await page.waitForFunction(() => !!document.getElementById('hw-layer'));
   assert.ok(await page.locator('.tabbar').isVisible(), 'the phone has its tab bar');
+  // (the Hub meets the tab bar, pinned by the same viewport, and the page never scrolls: on iPhone Safari 100dvh left a
+  // gap above the tab bar, the owner's report of 4 Dec 2026)
+  const fit = await page.evaluate(() => ({ main: Math.round(document.querySelector('main#main').getBoundingClientRect().bottom), tab: Math.round(document.querySelector('.tabbar').getBoundingClientRect().top), over: document.documentElement.scrollHeight - innerHeight }));
+  assert.ok(Math.abs(fit.main - fit.tab) <= 1 && fit.over <= 0, `the Hub meets the tab bar, nothing to scroll (${JSON.stringify(fit)})`);
   await playSudoku(page);
   await page.waitForSelector('.hw-win iframe.hr-playframe');
   const url = page.url();
@@ -387,11 +391,14 @@ test('a phone without the Fullscreen API (iPhone Safari): full screen covers the
       const on = el => { const R = el.getBoundingClientRect(), h = document.elementFromPoint(R.left + R.width / 2, R.top + R.height / 2); return !!h && el.contains(h); };
       const bars = ['.topbar', '.tabbar', '.cv-bar', '.hr-rail', '.hr-dock'].filter(s => [...document.querySelectorAll(s)].some(el => getComputedStyle(el).display !== 'none'));
       const fr = document.querySelector('.hw-win iframe').getBoundingClientRect();
-      return { exit: on(document.querySelector('.hw-win .hw-acts [data-hwa="full"]')), bars, frameBottom: Math.round(fr.bottom), vh: innerHeight, frameOnTop: !!document.elementFromPoint(195, innerHeight - 30)?.closest('.hw-win') };
+      const W = document.querySelector('.hw-win').getBoundingClientRect();
+      return { exit: on(document.querySelector('.hw-win .hw-acts [data-hwa="full"]')), bars, win: [W.left, W.top, W.right, W.bottom].map(Math.round), vw: innerWidth, frameBottom: Math.round(fr.bottom), vh: innerHeight, frameOnTop: !!document.elementFromPoint(195, innerHeight - 30)?.closest('.hw-win') };
     });
     assert.equal(r.exit, true, `${how}: Exit full screen is on top`);
     assert.deepEqual(r.bars, [], `${how}: the page's bars are out of the way`);
     assert.equal(r.frameOnTop, true, `${how}: the window, not the tab bar, at the bottom`);
+    assert.deepEqual(r.win, [0, 0, r.vw, r.vh], `${how}: the window is the whole screen, nothing left at the bottom`);
+    assert.ok(r.frameBottom >= r.vh - 2, `${how}: the activity reaches the bottom (${r.frameBottom} of ${r.vh})`);
     await shot(page, `phone-full-${how}`);
     if (how === 'button') await page.click('.hw-win .hw-acts [data-hwa="full"]');
     else await page.goBack();

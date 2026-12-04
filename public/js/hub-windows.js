@@ -217,6 +217,23 @@ export function hubWindows(ctx) {
     if (history.state && history.state.hwfull) return;
     for (const x of W.values()) if (x.full === 'css') setFull(x, null);
   });
+  // The full-window mode sized to what the screen shows, measured: on iPhone Safari the window, fixed to the whole
+  // viewport by its stylesheet, stopped short of the bottom (the owner's report of 4 Dec 2026). So its box is set to the
+  // visual viewport's size, and moved by however far it lands from the screen's corner (a container Safari positions
+  // it in). Again when the screen changes size (the toolbars show or hide, the phone turns).
+  const FIT = ['top', 'left', 'right', 'bottom', 'width', 'height'];
+  function fitFull(w) {
+    if (w.full !== 'css') return;
+    const vv = window.visualViewport, st = w.el.style, px = (k, v) => st.setProperty(k, `${Math.round(v * 100) / 100}px`, 'important');
+    px('top', 0); px('left', 0); st.setProperty('right', 'auto', 'important'); st.setProperty('bottom', 'auto', 'important');
+    px('width', vv ? vv.width : innerWidth); px('height', vv ? vv.height : innerHeight);
+    const r = w.el.getBoundingClientRect(), ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
+    if (Math.abs(r.left - ox) > 0.5 || Math.abs(r.top - oy) > 0.5) { px('left', ox - r.left); px('top', oy - r.top); }
+  }
+  function unfit(w) { for (const k of FIT) w.el.style.removeProperty(k); }
+  const refit = () => { for (const x of W.values()) if (x.full === 'css') fitFull(x); };
+  addEventListener('resize', refit);
+  if (window.visualViewport) { visualViewport.addEventListener('resize', refit); visualViewport.addEventListener('scroll', refit); }
   function setFull(w, mode) {
     const was = w.full;
     w.full = mode;
@@ -228,6 +245,7 @@ export function hubWindows(ctx) {
     const mi = w.el.querySelector('.hw-menu [data-hwa="full"] span');
     if (mi) mi.textContent = tw(mode ? 'exitFull' : 'full');
     w.el.setAttribute('aria-modal', String(modal(w)));
+    if (mode === 'css') fitFull(w); else if (was === 'css') unfit(w);
     if (mode) { raise(w); say(tw('fullOn', { title: w.o.title })); w.el.querySelector('.hw-acts [data-hwa="full"]')?.focus({ preventScroll: true }); }
     else if (was) { apply(w); say(tw('fullOff', { title: w.o.title })); }
   }
