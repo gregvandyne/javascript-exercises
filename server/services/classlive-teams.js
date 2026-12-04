@@ -333,7 +333,7 @@ export async function saveClassPlan(classId, cfg, plan, by = null, { merge = fal
     // merge (the end of a run): students who did not play keep their saved team
     if (merge) await q.run('DELETE FROM live_class_teams WHERE class_id=? AND team>?', classId, n);
     else await q.run('DELETE FROM live_class_teams WHERE class_id=?', classId);
-    for (const [userId, k] of plan) if (students.has(userId) && Number.isInteger(k) && k >= 1 && k <= n) await q.run('INSERT OR REPLACE INTO live_class_teams(class_id, user_id, team) VALUES (?,?,?)', classId, userId, k);
+    for (const [userId, k] of plan) if (students.has(userId) && Number.isInteger(k) && k >= 1 && k <= n) await q.run('INSERT INTO live_class_teams(class_id, user_id, team) VALUES (?,?,?) ON CONFLICT(class_id, user_id) DO UPDATE SET team=excluded.team', classId, userId, k);
     await q.run(`INSERT INTO live_class_team_cfg(class_id, n, presets, scoring, saved_by, saved_at) VALUES (?,?,?,?,?,?)
       ON CONFLICT(class_id) DO UPDATE SET n=excluded.n, presets=excluded.presets, scoring=excluded.scoring, saved_by=excluded.saved_by, saved_at=excluded.saved_at`,
     classId, n, JSON.stringify(presets), SCORING.includes(cfg.scoring) ? cfg.scoring : 'avg', by, Date.now());

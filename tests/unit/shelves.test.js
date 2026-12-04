@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { everyAsync, filterAsync, findAsync } from '../../server/db/each.js';
+import { sqliteOnly } from './_backend.js';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { db, q } = await import('../../server/db.js');
@@ -86,7 +87,7 @@ test('every Learn game has a known subject and grades; the lists the pages use a
   for (const s of L.SUBJECTS) if (s.hub) assert.ok(L.hubBySlug(s.hub), s.hub);
 });
 
-test('players\' games: Learning and Words categories -> Learn, anything else -> Play; a row\'s own shelf wins (SHELF_SQL = shelfOf)', () => {
+test('players\' games: Learning and Words categories -> Learn, anything else -> Play; a row\'s own shelf wins (SHELF_SQL = shelfOf)', sqliteOnly('the raw handle'), () => {
   const cases = [[{ shelf: '', category: 'learning' }, 'learn'], [{ shelf: '', category: 'words' }, 'learn'], [{ shelf: '', category: 'arcade' }, 'play'], [{ shelf: 'play', category: 'words' }, 'play'], [{ shelf: 'play', category: 'learning' }, 'play'], [{ shelf: 'learn', category: 'arcade' }, 'learn']];
   for (const [g, want] of cases) {
     assert.equal(G.shelfOf(g), want, JSON.stringify(g));
@@ -94,7 +95,7 @@ test('players\' games: Learning and Words categories -> Learn, anything else -> 
   }
 });
 
-test('the migration backfills an older database, and a re-import writes the shelf from the JSON', async () => {
+test('the migration backfills an older database, and a re-import writes the shelf from the JSON', sqliteOnly('replays SQLite migrations'), async () => {
   await q.run("UPDATE games SET shelf='' WHERE slug IN ('sum-racer', 'ring-rumble')");
   const mig = (await import('../../server/db.js')).MIGRATIONS;
   if (mig) {
@@ -178,7 +179,7 @@ test('course-owned games are never listed on Learn (topics, grid, favorites), fo
   // The fixture: an official game flagged course_only (reached only through a course), favorited by the kid, as is the real one.
   const fx = await G.getGameBySlug('crossword');
   await q.run('UPDATE games SET course_only=1 WHERE id=?', fx.id);
-  for (const g of [fx, await G.getGameBySlug(real)]) await q.run('INSERT OR IGNORE INTO likes(game_id, user_id, created_at) VALUES (?,?,?)', g.id, kid.id, Date.now());
+  for (const g of [fx, await G.getGameBySlug(real)]) await q.run('INSERT INTO likes(game_id, user_id, created_at) VALUES (?,?,?) ON CONFLICT DO NOTHING', g.id, kid.id, Date.now());
   try {
     for (const u of [null, kid, pupil, teacher, head, mum, boss, guest]) {
       for (const p of ['/learn', '/learn?how=solo', '/learn?subject=words', '/learn?subject=code', '/learn?how=live', '/learn?grade=3', ...(u === null || u === kid || u === boss || u === guest ? ['/'] : [])]) {

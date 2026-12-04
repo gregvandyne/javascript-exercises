@@ -35,7 +35,7 @@ const BAND = 'k-2', UNIT = 'commas', T = 'commas-in-a-series';
 let n = 0;
 const newKid = async () => await auth.createUser({ username: `gla7${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
 const sessionCookie = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); const at = c.indexOf('='); return { name: c.slice(0, at), value: c.slice(at + 1), url: base }; };
-const master = async (u, id) => await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
+const master = async (u, id) => await q.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1) ON CONFLICT(user_id, course, step) DO UPDATE SET band=excluded.band, read_at=excluded.read_at, checked_at=excluded.checked_at, check_score=excluded.check_score, played_at=excluded.played_at, completed_at=excluded.completed_at", u.id, id);
 const openUp = async u => { const p = GL.pathway(UNIT, BAND); for (const id of p.topics.slice(0, p.topics.indexOf(T))) await master(u, id); };
 const onScreen = async u => GL.questionFor(GL.topic(T), await GL.currentRun(u, T));
 const itemOf = id => GL.topic(T).items.find(x => x.id === id);

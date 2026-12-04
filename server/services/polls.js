@@ -13,8 +13,8 @@ export const MIN_SHOWN = 5;
 /** Count a vote (once per player, item and seat) and return the totals: { a, b, total }. */
 export async function vote(gameId, userId, item, choice, seat = 0) {
   return await tx(async () => {
-    const fresh = (await q.run('INSERT OR IGNORE INTO game_poll_votes(game_id, item, user_id, seat, choice, at) VALUES (?,?,?,?,?,?)', gameId, item, userId, seat, choice, now())).changes > 0;
-    if (fresh) await q.run(`INSERT INTO game_polls(game_id, item, a, b) VALUES (?,?,?,?) ON CONFLICT(game_id, item) DO UPDATE SET a=a+excluded.a, b=b+excluded.b`, gameId, item, choice === 0 ? 1 : 0, choice === 1 ? 1 : 0);
+    const fresh = (await q.run('INSERT INTO game_poll_votes(game_id, item, user_id, seat, choice, at) VALUES (?,?,?,?,?,?) ON CONFLICT DO NOTHING', gameId, item, userId, seat, choice, now())).changes > 0;
+    if (fresh) await q.run(`INSERT INTO game_polls(game_id, item, a, b) VALUES (?,?,?,?) ON CONFLICT(game_id, item) DO UPDATE SET a=game_polls.a+excluded.a, b=game_polls.b+excluded.b`, gameId, item, choice === 0 ? 1 : 0, choice === 1 ? 1 : 0);
     return await totals(gameId, item);
   });
 }

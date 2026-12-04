@@ -119,7 +119,7 @@ export async function assignSeat(by, schoolId, userId, { confirm = false } = {})
     if (st.assigned.some(a => a.user_id === userId)) return { ok: true, did: 'already' };
     if (st.assigned.length >= st.seats) return fail('full');
     if (!confirm && (await ownPaid(userId))) return fail('ownPaid');
-    await q.run('INSERT OR REPLACE INTO teacher_seats(school_id, user_id, assigned_by, assigned_at) VALUES (?,?,?,?)', schoolId, userId, by.id, now());
+    await q.run('INSERT INTO teacher_seats(school_id, user_id, assigned_by, assigned_at) VALUES (?,?,?,?) ON CONFLICT(school_id, user_id) DO UPDATE SET assigned_by=excluded.assigned_by, assigned_at=excluded.assigned_at', schoolId, userId, by.id, now());
     return { ok: true, did: 'given' };
   });
   if (r.did === 'given') await audit(by.id, 'billing.seat.give', `school:${schoolId}`, { user: userId });
@@ -138,7 +138,7 @@ export async function staffSeats(schoolId) {
   const given = new Set(st.assigned.map(a => a.user_id));
   return await Promise.all(
     (await q.all(`SELECT m.user_id, m.role, COALESCE(NULLIF(m.roster_name,''), u.display_name) AS name FROM school_members m JOIN users u ON u.id=m.user_id
-      WHERE m.school_id=? AND m.status='active' AND m.role IN ('teacher','admin') ORDER BY CASE m.role WHEN 'admin' THEN 0 ELSE 1 END, name COLLATE NOCASE`, schoolId))
+      WHERE m.school_id=? AND m.status='active' AND m.role IN ('teacher','admin') ORDER BY CASE m.role WHEN 'admin' THEN 0 ELSE 1 END, lower(COALESCE(NULLIF(m.roster_name,''), u.display_name))`, schoolId))
       .map(async r => {
         const own = await B.ownerPlan('teacher', r.user_id);
         return { ...r, seat: seated.has(r.user_id), given: given.has(r.user_id), own: own.entitled, paid: own.entitled && own.via === 'subscription' && own.subscription.status !== 'trialing' };
@@ -475,8 +475,8 @@ export async function seatTakesOver(by, schoolId, userId) {
   }
   return B.serialize(`checkout-start:teacher:${userId}`, async () => {
     if (!(await q.run('UPDATE teacher_trials SET replaced_by_school=?, replaced_at=? WHERE stripe_subscription_id=?', schoolId, now(), subId)).changes) {
-      await q.run(`INSERT OR IGNORE INTO teacher_trials(id, owner_kind, owner_id, user_id, school_id, email_hash, stripe_subscription_id, livemode, created_at, replaced_by_school, replaced_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?)`, uid(12), 'teacher', userId, userId, (await homeSchool(userId))?.id || null, null, subId, sub.livemode, now(), schoolId, now());
+      await q.run(`INSERT INTO teacher_trials(id, owner_kind, owner_id, user_id, school_id, email_hash, stripe_subscription_id, livemode, created_at, replaced_by_school, replaced_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`, uid(12), 'teacher', userId, userId, (await homeSchool(userId))?.id || null, null, subId, sub.livemode, now(), schoolId, now());
     }
     try { await S.cancelSubscriptionNow(subId, 'seat'); } catch (e) {
       await q.run('UPDATE teacher_trials SET replaced_by_school=NULL, replaced_at=NULL WHERE stripe_subscription_id=?', subId);
@@ -516,8 +516,8 @@ B.registerSyncHook(async ({ row, prev, event, owner, sub }) => {
   if (row.trial_end && (row.status === 'trialing' || (prev && prev.status === 'trialing'))) {
     const meta = (sub && sub.metadata) || {};
     const isTeacherOwner = owner.owner_kind === 'teacher';
-    const added = (await q.run(`INSERT OR IGNORE INTO teacher_trials(id, owner_kind, owner_id, user_id, school_id, email_hash, stripe_subscription_id, livemode, created_at)
-      VALUES (?,?,?,?,?,?,?,?,?)`, uid(12), owner.owner_kind, owner.owner_id, isTeacherOwner ? owner.owner_id : (meta.started_by || null),
+    const added = (await q.run(`INSERT INTO teacher_trials(id, owner_kind, owner_id, user_id, school_id, email_hash, stripe_subscription_id, livemode, created_at)
+      VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`, uid(12), owner.owner_kind, owner.owner_id, isTeacherOwner ? owner.owner_id : (meta.started_by || null),
     isTeacherOwner ? (meta.school_id || (await homeSchool(owner.owner_id))?.id || null) : owner.owner_id, meta.trial_key || null, row.stripe_subscription_id, row.livemode, now())).changes;
     if (added) { await funnel.bump('teacher.trial'); await audit(null, 'billing.trial.start', target, { subscription: row.stripe_subscription_id, until: row.trial_end }); }
     // The trial emails (services/nudges.js; idempotent): a teacher's own trial only (a school's seat trial has no one

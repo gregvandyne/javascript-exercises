@@ -40,8 +40,8 @@ const play = (await L.addStep(ana, lesson.id, { kind: 'game', gameId: g.id, body
 const cl = (await L.assign(ana, cls.id, lesson.id, {})).classLesson;
 
 test('migration 0090 adds step_progress.helped', async () => {
-  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0090_step_progress_helped'"));
-  assert.ok((await q.all('PRAGMA table_info(step_progress)')).some(c => c.name === 'helped'));
+  if (q.dialect === 'sqlite') assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0090_step_progress_helped'"));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('step_progress')")).some(c => c.name === 'helped'));
 });
 test('helped goes with the best score; an equal score without help clears it; older pages send no flag', async () => {
   const send = body => as(mia)(`/api/progress/${cl.id}/${play.id}/game`, { method: 'POST', body });

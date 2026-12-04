@@ -55,7 +55,7 @@ const c = client2();
 assert.equal((await c('/api/auth/signup', { method: 'POST', body: { username: 'ToldTeacher', password: 'secret12' } })).status, 200);
 const me = await auth.getUserByName('ToldTeacher');
 const school = (await S.createSchool(me, { name: 'Told School' })).school;
-await q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, me.id, 'teacher', now());
+await q.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING', school.id, me.id, 'teacher', now());
 const cls = (await S.createClass(me, school.id, { name: '5A', grade: '5', teacherId: me.id })).class;
 await S.addToClass(me, cls.id, (await S.createSchoolAccount(me, school.id, { rosterName: 'Zelda Quimby' })).user.id);
 

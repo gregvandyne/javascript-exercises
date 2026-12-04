@@ -9,6 +9,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sqliteOnly } from './_backend.js';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { now, migrate, q } = await import('../../server/db.js');
@@ -33,13 +34,13 @@ const newKid = async () => await auth.createUser({ username: `contain${Date.now(
 const course = C.getCourse('cyber-defenders');
 const right = id => C.item(id).answer;
 const allRight = step => Object.fromEntries(step.check.map(id => [id, right(id)]));
-const doneByHand = async (kid, step) => await q.run('INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cyber-defenders', step.key, step.band, now(), now(), now(), now());
+const doneByHand = async (kid, step) => await q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?) ON CONFLICT(user_id, course, step) DO UPDATE SET band=excluded.band, read_at=excluded.read_at, checked_at=excluded.checked_at, check_score=excluded.check_score, played_at=excluded.played_at, completed_at=excluded.completed_at', kid.id, 'cyber-defenders', step.key, step.band, now(), now(), now(), now());
 const doneBefore = async (kid, band, uptoKey) => { for (const s of C.steps(course, band)) { if (s.key === uptoKey) break; await doneByHand(kid, s); } };
 
 const FLAGGED = ['trick-inbox', 'escape-the-post-office'];
 const OPEN = ['would-you-rather', 'sum-racer', 'castle-clash', 'brain-board'];
 
-test('the flag: the two Cyber Defenders games are course_only, borrowed and open games are not', async () => {
+test('the flag: the two Cyber Defenders games are course_only, borrowed and open games are not', sqliteOnly('replays a SQLite migration'), async () => {
   for (const slug of FLAGGED) assert.equal((await G.getGameBySlug(slug)).course_only, 1, slug);
   for (const slug of [...OPEN, 'packet-post']) assert.equal((await G.getGameBySlug(slug)).course_only, 0, slug);
   assert.equal(C.courseOfSlug('trick-inbox').slug, 'cyber-defenders');

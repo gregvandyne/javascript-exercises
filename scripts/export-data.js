@@ -17,6 +17,7 @@ import * as blob from '../server/services/blobstore.js';
 // (Set after the imports, so the live database's own files are opened as usual.)
 process.umask(0o077);
 
+if (!db) { console.error('export-data.js packs the SQLite file: on Postgres (DB_BACKEND=pg) the move is scripts/sqlite-to-pg.js (zero-downtime plan PR 5).'); process.exit(1); }
 const DATA = path.resolve(config.dataDir);
 const onDisk = blob.backendName() === 'disk';
 const FOLDERS = [];

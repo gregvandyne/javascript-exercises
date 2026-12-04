@@ -31,7 +31,7 @@ const allRight = step => Object.fromEntries(step.check.map(id => [id, C.item(id)
 test('migrations: pending-wins table and the grade declaration date exist', async () => {
   const t = await q.get("SELECT name FROM sqlite_master WHERE type='table' AND name='course_pending_wins'");
   assert.ok(t);
-  const cols = (await q.all('PRAGMA table_info(nq_placement)')).map(r => r.name);
+  const cols = (await q.all("SELECT * FROM pragma_table_info('nq_placement')")).map(r => r.name);
   assert.ok(cols.includes('grade_declared_at'));
 });
 

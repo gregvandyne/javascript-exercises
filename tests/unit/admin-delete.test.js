@@ -4,6 +4,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sqliteOnly } from './_backend.js';
 
 const { startFakeGoogle } = await import('../support/fake-google.js');
 const fake = await startFakeGoogle();
@@ -65,11 +66,11 @@ const sub = async (kind, id, over = {}) => await q.run(`INSERT INTO billing_subs
   livemode, created_at, updated_at, cancel_at_period_end) VALUES (?,?,?,?,?,?,?,?,?,?)`, over.id || `sub_${uid()}`, 'cus_x', kind, id, over.plan || 'school',
   over.status || 'active', over.livemode ?? 0, t0, t0, over.cancel ? 1 : 0);
 
-test('every table with a school_id, class_id or class_lesson_id column is handled by the school delete', () => {
+test('every table with a school_id, class_id or class_lesson_id column is handled by the school delete', sqliteOnly('reads the SQLite catalogue'), () => {
   const handled = new Set([...SD.BY_SCHOOL, ...SD.BY_CLASS, ...SD.BY_CLASS_LESSON, ...Object.keys(SD.KEPT)]);
   const missing = [];
   for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()) {
-    const cols = db.prepare(`PRAGMA table_info(${name})`).all().map(c => c.name);
+    const cols = db.prepare(`SELECT * FROM pragma_table_info('${name}')`).all().map(c => c.name);
     if (cols.some(c => ['school_id', 'class_id', 'class_lesson_id'].includes(c)) && !handled.has(name)) missing.push(name);
   }
   assert.deepEqual(missing, [], 'add new tables to services/school-delete.js');

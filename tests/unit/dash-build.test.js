@@ -360,7 +360,7 @@ test('Make a question hides the answer on the teacher\'s screen until Show the a
 test('migration 0084: dash_builds holds only right / not yet per target, and is in every cleanup list', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names[names.indexOf('0083_staff_email_invites') + 1], '0084_dash_builds');
-  assert.deepEqual((await q.all('PRAGMA table_info(dash_builds)')).map(c => c.name), ['push_id', 'class_id', 'user_id', 'item', 'ok', 'tries', 'at']);
+  assert.deepEqual((await q.all("SELECT * FROM pragma_table_info('dash_builds')")).map(c => c.name), ['push_id', 'class_id', 'user_id', 'item', 'ok', 'tries', 'at']);
   assert.ok(SD.BY_CLASS.includes('dash_builds'));
   assert.match(fs.readFileSync('server/services/dash.js', 'utf8'), /DELETE FROM dash_builds WHERE user_id=\?/);
 });

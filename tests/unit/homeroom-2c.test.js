@@ -70,7 +70,7 @@ const pizza = await made(official, { title: 'Pizza Parts', slug: 'pizza-parts' }
 const mine = await made(rivera, { title: 'My Quiz Game', seed: false });
 const give = (who, body) => as(who)(`/api/homeroom/${cls.id}/handouts`, { body });
 const doneAll = async (u, clId) => { for (const s of await L.steps((await L.getClassLesson(clId)).lesson_id)) assert.ok((await P.markDone(u, clId, s.id)).ok); };
-const scoreOf = async (u, clId, points, max = 10) => await q.run("INSERT OR REPLACE INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?)", clId, '', u.id, 'rb-t', '{}', '[]', points, max, Date.now());
+const scoreOf = async (u, clId, points, max = 10) => await q.run("INSERT INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(class_lesson_id, step_id, user_id) DO UPDATE SET rubric_id=excluded.rubric_id, snapshot=excluded.snapshot, picks=excluded.picks, points=excluded.points, max_points=excluded.max_points, scored_at=excluded.scored_at", clId, '', u.id, 'rb-t', '{}', '[]', points, max, Date.now());
 const DAY = 86400e3;
 
 test('the trend rule, bands and the month: plain and tested', () => {

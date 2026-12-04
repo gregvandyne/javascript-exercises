@@ -75,8 +75,8 @@ test('migration 0080 is the newest; pushes carry data and pictures a use', async
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names[names.indexOf('0079_dash_everyday') + 1], '0080_dash_teaching_tools', 'stage 5 adds 0081 after it');
   assert.equal(names.filter(n => n.startsWith('0080')).length, 1);
-  assert.ok((await q.all('PRAGMA table_info(dash_pushes)')).some(c => c.name === 'data'));
-  assert.ok((await q.all('PRAGMA table_info(dash_pictures)')).some(c => c.name === 'use'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('dash_pushes')")).some(c => c.name === 'data'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('dash_pictures')")).some(c => c.name === 'use'));
 });
 
 test('the registry: the Teach group, a renderer and English words for every tool; who may add, pin and send each', () => {

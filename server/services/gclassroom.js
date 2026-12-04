@@ -395,7 +395,7 @@ export const leavers = async classId => await q.all(`SELECT r.user_id, r.gone_at
   JOIN gc_links k ON k.class_id=r.class_id AND k.course_id=r.course_id
   JOIN class_members m ON m.class_id=r.class_id AND m.user_id=r.user_id AND m.status='active' AND m.role='student'
   JOIN users u ON u.id=r.user_id JOIN classrooms c ON c.id=r.class_id LEFT JOIN school_members sm ON sm.school_id=c.school_id AND sm.user_id=r.user_id
-  WHERE r.class_id=? AND r.gone_at IS NOT NULL ORDER BY COALESCE(NULLIF(sm.roster_name,''), u.display_name) COLLATE NOCASE`, classId);
+  WHERE r.class_id=? AND r.gone_at IS NOT NULL ORDER BY lower(COALESCE(NULLIF(sm.roster_name,''), u.display_name))`, classId);
 /** A student who left Classroom: take them out of this class (remove) or keep them and stop listing them (keep). */
 export async function settleLeaver(u, c, userId, action) {
   const row = (await leavers(c.id)).find(r => r.user_id === userId); if (!row) return fail('notLeaver');

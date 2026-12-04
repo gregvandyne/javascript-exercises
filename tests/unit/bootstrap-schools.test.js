@@ -10,7 +10,7 @@ const { seedSchools } = await import('../../scripts/seed.js');
 const boss = await createUser({ username: 'BootBoss', password: 'secret123', role: 'admin' });
 const jvd = await createUser({ username: 'MsJVD', password: 'teacher-pass-123' });
 const NAME = 'Donaldson Way Elementary School';
-const schoolsNamed = async n => await q.all('SELECT * FROM schools WHERE name=? COLLATE NOCASE', n);
+const schoolsNamed = async n => await q.all('SELECT * FROM schools WHERE lower(name)=lower(?)', n);
 
 test('creates the school once and makes the existing account its admin, whatever the case of the names', async () => {
   const said = [];

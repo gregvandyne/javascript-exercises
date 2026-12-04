@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { call, publish, official, teacher, games, db, q } from './_live.js';
 import { renamedPath, canonicalSlug } from '../../server/services/slug-aliases.js';
 import { importGame } from '../../scripts/import-game.js';
+import { sqliteOnly } from './_backend.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -38,7 +39,7 @@ test('old addresses: 301 to the same path with the new slug, query string kept; 
   assert.notEqual((await call('/g/box-by-box-2')).status, 301, 'a different slug is left alone');
 });
 
-test('migration 0121: the old official row takes the new slug (same id, sets kept), a squatter moves aside, the seed updates that row', async () => {
+test('migration 0121: the old official row takes the new slug (same id, sets kept), a squatter moves aside, the seed updates that row', sqliteOnly('replays a SQLite migration'), async () => {
   // A database from before the rename: the official game under box-by-box with a teacher's saved set.
   const old = await publish(official, '<!doctype html><title>t</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'The Big Divide' });
   await q.run("UPDATE games SET slug='box-by-box' WHERE id=?", old.id);

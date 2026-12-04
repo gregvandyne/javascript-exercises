@@ -5,6 +5,7 @@ import path from 'node:path';
 import { db, DB_PATH } from '../server/db.js';
 import { config } from '../server/config.js';
 
+if (!db) { console.error('backup.js copies the SQLite file: on Postgres (DB_BACKEND=pg) backups are pg_dump (zero-downtime plan PR 8).'); process.exit(1); }
 const dest = path.resolve(process.argv[2] || path.join(config.dataDir, 'backups'));
 fs.mkdirSync(dest, { recursive: true });
 const file = path.join(dest, `brb-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);

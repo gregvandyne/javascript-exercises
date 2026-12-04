@@ -210,7 +210,7 @@ async function chargeTurn(user, day, a, { pro, turnId }) {
   // so giving it back returns these very credits).
   if (a.source.startsWith('spark:') && !(await sparks.take(a.sparkFamilyId, idOf(user), weight, { turnId, day }))) return false;
   if (await unlimited(user)) return { source: a.source, pool: a.pool, weight };   // not counted
-  await q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=turns+excluded.turns', idOf(user), day, weight);
+  await q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=builder_usage.turns+excluded.turns', idOf(user), day, weight);
   return { source: a.source, pool: a.pool, weight };
 }
 /** Give back a message's turns (a build that ended badly for a server-side reason without saving anything). Never below 0. */

@@ -108,7 +108,7 @@ export const incomingCount = async userId => (await q.get(`SELECT COUNT(*) n FRO
 /** Requests I sent that are still waiting. */
 export const outgoing = async userId => await q.all(`SELECT ${USER_COLS}, f.created_at FROM friends f JOIN users u ON u.id=f.friend_id WHERE f.user_id=? AND f.status='pending' AND u.banned=0 AND ${NOT_STAFF} ORDER BY f.created_at DESC`, userId);
 /** Accepted friends (banned accounts are left out). */
-export const list = async userId => await q.all(`SELECT ${USER_COLS}, f.created_at FROM friends f JOIN users u ON u.id=f.friend_id WHERE f.user_id=? AND f.status='accepted' AND u.banned=0 AND ${NOT_STAFF} ORDER BY u.display_name COLLATE NOCASE`, userId);
+export const list = async userId => await q.all(`SELECT ${USER_COLS}, f.created_at FROM friends f JOIN users u ON u.id=f.friend_id WHERE f.user_id=? AND f.status='accepted' AND u.banned=0 AND ${NOT_STAFF} ORDER BY lower(u.display_name)`, userId);
 export const count = async userId => (await q.get(`SELECT COUNT(*) n FROM friends f JOIN users u ON u.id=f.friend_id WHERE f.user_id=? AND f.status='accepted' AND u.banned=0 AND ${NOT_STAFF}`, userId)).n;
 export const status = async (a, b) => {
   const r = await q.get('SELECT status FROM friends WHERE user_id=? AND friend_id=?', a, b);

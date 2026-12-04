@@ -242,8 +242,8 @@ export async function adminDeletePlan(actor, userId) {
   return {
     user: u,
     refusal: await adminDeleteRefusal(actor, u),
-    schools: await q.all(`SELECT s.id, s.name, s.slug, m.role FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' ORDER BY s.name COLLATE NOCASE`, u.id),
-    createdSchools: await q.all('SELECT id, name, slug, archived_at FROM schools WHERE created_by=? ORDER BY name COLLATE NOCASE', u.id),
+    schools: await q.all(`SELECT s.id, s.name, s.slug, m.role FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' ORDER BY lower(s.name)`, u.id),
+    createdSchools: await q.all('SELECT id, name, slug, archived_at FROM schools WHERE created_by=? ORDER BY lower(name)', u.id),
     classes: (await q.get("SELECT COUNT(*) n FROM class_members WHERE user_id=? AND status='active'", u.id)).n,
     games: (await q.get("SELECT COUNT(*) n FROM games WHERE owner_id=?", u.id)).n,
     children: fam ? (await q.get('SELECT COUNT(*) n FROM family_children WHERE family_id=? AND unlinked_at IS NULL', fam.id)).n : 0,

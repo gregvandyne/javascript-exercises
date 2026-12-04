@@ -141,7 +141,7 @@ async function upsertInvite(
   by,
   { schoolId, classId = null, role, email, rosterName = '', grade = '', userId = null }
 ) {
-  const old = await q.get("SELECT * FROM google_invites WHERE school_id=? AND IFNULL(class_id,'')=? AND email=? AND status='open'", schoolId, classId || '', email);
+  const old = await q.get("SELECT * FROM google_invites WHERE school_id=? AND COALESCE(class_id,'')=? AND email=? AND status='open'", schoolId, classId || '', email);
   if (old) {
     // A renew only extends the invite (and takes a new roster name): an open "connect this account" invite stays one,
     // unless this entry is itself a connect for a (new) account.

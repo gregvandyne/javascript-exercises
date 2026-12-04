@@ -85,7 +85,7 @@ export async function ensureFamily(grownup) {
   if (!isGrownup(grownup)) return null;
   const f = await familyOfOwner(grownup.id); if (f) return f;
   const id = uid(12);
-  await q.run('INSERT OR IGNORE INTO families(id, owner_id, created_at) VALUES (?,?,?)', id, grownup.id, now());
+  await q.run('INSERT INTO families(id, owner_id, created_at) VALUES (?,?,?) ON CONFLICT DO NOTHING', id, grownup.id, now());
   const fam = await familyOfOwner(grownup.id);
   if (fam.id === id) await audit(grownup.id, 'family.create', fam.id);
   return fam;

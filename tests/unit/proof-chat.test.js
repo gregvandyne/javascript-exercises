@@ -48,8 +48,8 @@ test('migration 0105: after 0104, the chat and insight tables', async () => {
   const { MIGRATIONS } = await import('../../server/db.js');
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0105_mistake_hunt_chat') > names.indexOf('0104_mistake_hunt_shelf'));
-  assert.ok((await q.all('PRAGMA table_info(proof_chats)')).some(c => c.name === 'pending_id'));
-  assert.ok((await q.all('PRAGMA table_info(proof_insights)')).some(c => c.name === 'handed'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('proof_chats')")).some(c => c.name === 'pending_id'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('proof_insights')")).some(c => c.name === 'handed'));
 });
 
 test('chat: a reply-only turn; the AI sees the set and its planted mistakes, never a student', async () => {

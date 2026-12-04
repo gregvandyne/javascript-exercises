@@ -231,7 +231,7 @@ test('refusals after the socket opens, in the kid\'s words: Builder off, too fas
   await refused(listen(owner, g.id), 'fast', 4429);
   await reset(); const daily = config.sttDailyClips; config.sttDailyClips = 1;
   try { const s = listen(owner, g.id); await s.next('ready'); s.ws.send(JSON.stringify({ type: 'cancel' })); await s.closed; await refused(listen(owner, g.id), 'daily', 4429); } finally { config.sttDailyClips = daily; }
-  await reset(); await q.run("INSERT INTO stt_usage(day, user_id, clips, seconds) VALUES (date('now'), 'someone', 1, ?)", config.sttDailyMinutes * 60);
+  await reset(); await q.run("INSERT INTO stt_usage(day, user_id, clips, seconds) VALUES (?, 'someone', 1, ?)", new Date().toISOString().slice(0, 10), config.sttDailyMinutes * 60);
   await refused(listen(owner, g.id), 'site', 4503);
   await reset();
   const first = listen(owner, g.id); await first.next('ready');
@@ -461,7 +461,7 @@ test('fallback upload: skips the builder\'s own daily cap (counted once), never 
     await reset(); config.sttDailyClips = 1;
     s = listen(owner, g.id); await s.next('ready'); s.ws.send(pcm(100, 24000)); await sleep(50);
     live.drainLive(); e = await s.next('error'); await s.closed;
-    await q.run("INSERT INTO stt_usage(day, user_id, clips, seconds) VALUES (date('now'), 'someone', 1, ?)", config.sttDailyMinutes * 60);
+    await q.run("INSERT INTO stt_usage(day, user_id, clips, seconds) VALUES (?, 'someone', 1, ?)", new Date().toISOString().slice(0, 10), config.sttDailyMinutes * 60);
     let calls = 0; const f = stt.hooks.fetch; stt.hooks.fetch = async (...a) => { calls++; return f(...a); };
     try { const r = await up(e.liveId); assert.equal(r.status, 503); assert.equal(r.json.code, 'site'); } finally { stt.hooks.fetch = f; }
     assert.equal(calls, 0, 'the audio never went to the service');
@@ -475,7 +475,7 @@ test('restart: the fallback id survives the process (it is in the database), so 
     const me = (await q.get("SELECT id FROM users WHERE username='LiveOwner'")).id;
     const up = (id, c = owner, gid = g.id) => c(`/api/studio/${gid}/transcribe`, { method: 'POST', body: WEBM(), headers: { 'content-type': 'audio/webm', 'x-clip-ms': '2000', 'x-live-id': id } });
     // A session the old process had open when it stopped (no end ran there): its row is still 'open', its clip counted.
-    await q.run("INSERT INTO stt_usage(day, user_id, clips, seconds) VALUES (date('now'), ?, 1, 0)", me);
+    await q.run("INSERT INTO stt_usage(day, user_id, clips, seconds) VALUES (?, ?, 1, 0)", new Date().toISOString().slice(0, 10), me);
     await q.run("INSERT INTO stt_live(id, user_id, game_id, state, until) VALUES ('old-process-id', ?, ?, 'open', ?)", me, g.id, Date.now() + 60e3);
     assert.equal((await up('old-process-id', other, g2.id)).status, 200, 'someone else\'s id: an ordinary clip of theirs');
     assert.equal((await q.get("SELECT COUNT(*) AS n FROM stt_live WHERE id='old-process-id'")).n, 1, 'and it is still there for its owner');

@@ -26,6 +26,7 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { now, audit, q, tx } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import { getUser, accountKind, BCRYPT_COST, sign } from '../auth.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
@@ -236,7 +237,7 @@ export async function teacherRows(c) {
 const studentIn = async (c, userId) => (await signinStudents(c)).find(u => u.id === userId) || null;
 async function upsert(c, userId, by, fields) {
   const t = now();
-  await q.run('INSERT OR IGNORE INTO homeroom_signins(class_id, user_id, updated_at) VALUES (?,?,?)', c.id, userId, t);
+  await q.run('INSERT INTO homeroom_signins(class_id, user_id, updated_at) VALUES (?,?,?) ON CONFLICT DO NOTHING', c.id, userId, t);
   const cols = Object.keys(fields);
   await q.run(`UPDATE homeroom_signins SET ${cols.map(k => `${k}=?`).join(', ')}, updated_by=?, updated_at=? WHERE class_id=? AND user_id=?`, ...cols.map(k => fields[k]), by.id, t, c.id, userId);
 }
@@ -310,6 +311,6 @@ S.onClassLeave(async ({ classId, userId = null } = {}) => {
 });
 S.onAccountMerge(async ({ from, into } = {}) => {
   if (!from || !into) return;
-  await q.run('UPDATE OR IGNORE homeroom_signins SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('homeroom_signins', ['class_id'], into, from);
   await q.run('DELETE FROM homeroom_signins WHERE user_id=?', from);
 });

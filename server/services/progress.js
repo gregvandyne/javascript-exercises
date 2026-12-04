@@ -606,7 +606,7 @@ export async function toReadByLesson(classId) {
   return await q.all(`SELECT c.id cl, l.title, COUNT(*) n FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL
     JOIN lessons l ON l.id=c.lesson_id JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id
     JOIN class_members m ON m.class_id=c.class_id AND m.user_id=p.user_id AND m.status='active' AND m.role='student'
-    WHERE c.class_id=? AND s.kind='question' AND p.answer!='' AND p.reviewed_at IS NULL AND ${L.assignedSql('c.id', 'p.user_id')} GROUP BY c.id ORDER BY c.position`, classId);
+    WHERE c.class_id=? AND s.kind='question' AND p.answer!='' AND p.reviewed_at IS NULL AND ${L.assignedSql('c.id', 'p.user_id')} GROUP BY c.id, l.title ORDER BY c.position`, classId);
 }
 /** The first answer waiting for review for each student in a class lesson: { 'userId:clId': stepId }. */
 export async function firstNewAnswers(classId) {

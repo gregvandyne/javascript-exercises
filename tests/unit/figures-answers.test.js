@@ -51,7 +51,7 @@ test('migration 0099: once, after 0098; a question stored before it is a number 
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.filter(n => n.startsWith('0099')).length, 1);
   assert.ok(names.indexOf('0099_figures_answer_types') > names.indexOf('0098_manipulatives_saving'));
-  const cols = (await q.all('PRAGMA table_info(question_set_items)')).map(c => c.name);
+  const cols = (await q.all("SELECT * FROM pragma_table_info('question_set_items')")).map(c => c.name);
   for (const c of ['answer_type', 'choices', 'correct']) assert.ok(cols.includes(c), c);
   const id = (await F.createWorksheet(boss, { title: 'Old' })).id;
   await q.run('INSERT INTO question_set_items(id, set_id, pos, kind, data, question, answer_key, answer) VALUES (?,?,?,?,?,?,?,?)', uid(12), id, 0, 'rectangle', JSON.stringify({ AB: 5, BC: 2 }), 'Area?', 'area', '10');

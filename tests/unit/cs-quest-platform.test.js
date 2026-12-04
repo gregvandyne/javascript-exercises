@@ -437,7 +437,7 @@ test('migration 0044 adds each column once: run twice on a pre-CS-Quest schema i
     CREATE TABLE lesson_steps (id TEXT PRIMARY KEY, lesson_id TEXT NOT NULL, kind TEXT NOT NULL, items TEXT NOT NULL DEFAULT '');`);
   const m = MIGRATIONS.find(x => x[0] === '0044_cs_quest_steps');
   assert.ok(m && m[1] === '' && typeof m[2] === 'function', 'a function migration with no SQL');
-  const cols = tbl => conn.prepare(`PRAGMA table_info(${tbl})`).all().map(c => c.name);
+  const cols = tbl => conn.prepare(`SELECT * FROM pragma_table_info('${tbl}')`).all().map(c => c.name);
   m[2](conn); m[2](conn);
   assert.deepEqual(cols('lesson_steps'), ['id', 'lesson_id', 'kind', 'items', 'options', 'standards', 'template', 'rubric'], 'each column once');
   assert.deepEqual(cols('lessons'), ['id', 'title', 'template_key', 'template_version']);

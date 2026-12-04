@@ -238,7 +238,7 @@ for (const width of [320, 390]) {
       const kid = await auth.createUser({ username: `gltbp${width}${++n}`, password: 'correct-horse-12' });
       // the topics before it mastered, so it is open
       const [band, uid] = unit.split('/'), p = GL.pathway(uid, band);
-      for (const id of p.topics.slice(0, p.topics.indexOf(topic))) await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, ?, 1, 1, 0, NULL, 1)", kid.id, id, band);
+      for (const id of p.topics.slice(0, p.topics.indexOf(topic))) await q.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, ?, 1, 1, 0, NULL, 1) ON CONFLICT(user_id, course, step) DO UPDATE SET band=excluded.band, read_at=excluded.read_at, checked_at=excluded.checked_at, check_score=excluded.check_score, played_at=excluded.played_at, completed_at=excluded.completed_at", kid.id, id, band);
       const P = await pageAs(kid, { width });
       await P.page.goto(`${base}/courses/grammar-lab/${unit}/${topic}`);
       await P.page.waitForSelector('#gl-welcome:not([hidden])');

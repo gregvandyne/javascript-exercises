@@ -445,9 +445,10 @@ test('RUN-17 refund table: server-side ends without a version give the turn back
 test('RUN-18 one unfinished build per game: a second row throws, and two sends at once start one build', async () => {
   const u = await newUser(); const g = await newGame(u);
   await turns.create({ gameId: g.id, userId: u.id, status: 'running' });
-  await assert.rejects(async () => await turns.create({ gameId: g.id, userId: u.id }), /UNIQUE/);
+  await assert.rejects(async () => await turns.create({ gameId: g.id, userId: u.id }), /UNIQUE|unique constraint/);
   const g2 = await newGame(u); const gate = hold();
-  const [a, b] = await Promise.all([build(u, g2), build(u, g2, 'make it harder')]);
+  // Which of the two gets there first is up to the database (on Postgres, not always the first sent).
+  const [a, b] = (await Promise.all([build(u, g2), build(u, g2, 'make it harder')])).sort((x, y) => y.status - x.status);
   assert.deepEqual([a.status, b.status], [202, 200]); assert.ok(b.body.followUp, 'the second one is a follow-up of the first');
   assert.equal((await q.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', g2.id)).n, 1);
   const old = await build(u, g2, 'make it harder', { compat: true });   // the streamed POST of old pages: busy, as before

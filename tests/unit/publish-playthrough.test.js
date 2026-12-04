@@ -41,8 +41,8 @@ const user = async (o = {}) => await auth.createUser({ username: `Pt${o.role ===
 const version = async (g, html, o = {}) => await games.addVersion(g.id, html, { createdBy: g.owner_id, safetyStatus: 'pass', ...o });
 
 test('migration 0102 adds the playthrough result to every version', async () => {
-  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0102_version_playthrough'"));
-  const cols = (await q.all('PRAGMA table_info(game_versions)')).map(c => c.name);
+  if (q.dialect === 'sqlite') assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0102_version_playthrough'"));
+  const cols = (await q.all("SELECT * FROM pragma_table_info('game_versions')")).map(c => c.name);
   assert.ok(cols.includes('playthrough_status') && cols.includes('playthrough_report'));
 });
 

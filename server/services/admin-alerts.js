@@ -207,7 +207,7 @@ async function finish(b, status, error = null) {
   await q.run('UPDATE admin_alert_batches SET status=?, error=?, sent_at=?, message=NULL WHERE id=?', status, error ? clip(error, 200) : null, status === 'sent' ? now() : null, b.id);
   await q.run('UPDATE admin_alerts SET status=?, sent_at=? WHERE batch_id=?', status, status === 'sent' ? now() : null, b.id);
 }
-const claimAgain = async (b, at) => (await q.run("UPDATE admin_alert_batches SET status='sending', claimed_at=?, attempts=attempts+1 WHERE id=? AND status=? AND IFNULL(claimed_at,0)=?",
+const claimAgain = async (b, at) => (await q.run("UPDATE admin_alert_batches SET status='sending', claimed_at=?, attempts=attempts+1 WHERE id=? AND status=? AND COALESCE(claimed_at,0)=?",
   at, b.id, b.status, b.claimed_at ?? 0)).changes === 1;
 
 /** Sends a claimed batch to each recipient not done yet. -> 'sent' | 'skipped' | 'retry' | 'failed' | 'off' */

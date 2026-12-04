@@ -3,6 +3,7 @@
 // itself is services/admin-analytics.js. Never a password, token, email, IP or session; for a child only the username,
 // display name, the grown-up or school they belong to, and counts. Guests and the official account are left out.
 import { now, today, q } from '../db.js';
+import { sql } from '../db/dialect.js';
 import { OFFICIAL } from '../auth.js';
 
 export const TYPES = ['kid', 'grownup', 'teacher', 'staff', 'admin'];
@@ -30,7 +31,7 @@ export const likeEsc = s => `%${String(s).replace(/[\\%_]/g, c => '\\' + c)}%`;
 /** Real accounts made per UTC day for the last `days` days (oldest first, zeros included). */
 export async function signupsByDay(days = 30, at = now()) {
   const start = Date.parse(today(at) + 'T00:00:00Z') - (days - 1) * 86400e3;
-  const got = new Map((await q.all(`SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch') AS day, COUNT(*) n FROM users
+  const got = new Map((await q.all(`SELECT ${sql.day('created_at')} AS day, COUNT(*) n FROM users
     WHERE is_guest=0 AND username<>? AND created_at>=? GROUP BY day`, OFFICIAL, start)).map(r => [r.day, r.n]));
   return Array.from({ length: days }, (_, i) => { const day = today(start + i * 86400e3); return { day, n: got.get(day) || 0 }; });
 }

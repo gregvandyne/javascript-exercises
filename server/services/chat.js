@@ -79,7 +79,7 @@ export async function canChat(me, other, t = tEn) {
 async function usage(userId, day = today()) {
   return (await q.get('SELECT * FROM chat_usage WHERE user_id=? AND day=?', userId, day)) || { user_id: userId, day, sent: 0, blocked: 0, paused_until: 0 };
 }
-const bump = async (userId, col) => await q.run(`INSERT INTO chat_usage(user_id, day, ${col}) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET ${col}=${col}+1`, userId, today());
+const bump = async (userId, col) => await q.run(`INSERT INTO chat_usage(user_id, day, ${col}) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET ${col}=chat_usage.${col}+1`, userId, today());
 /** ms timestamp until which text chat is paused for this user (0 = not paused). */
 export async function pausedUntil(userId) {
   const u = await q.get('SELECT MAX(paused_until) t FROM chat_usage WHERE user_id=?', userId);
@@ -88,7 +88,7 @@ export async function pausedUntil(userId) {
 }
 async function recordBlocked(userId) {
   // The count this refusal made (RETURNING): two at once each see their own, so the pause starts once.
-  const u = await q.get("INSERT INTO chat_usage(user_id, day, blocked) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET blocked=blocked+1 RETURNING blocked", userId, today());
+  const u = await q.get("INSERT INTO chat_usage(user_id, day, blocked) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET blocked=chat_usage.blocked+1 RETURNING blocked", userId, today());
   if (u.blocked >= PAUSE_AFTER && u.blocked % PAUSE_AFTER === 0) {
     await q.run('UPDATE chat_usage SET paused_until=? WHERE user_id=? AND day=?', now() + PAUSE_MS, userId, today());
     await audit(userId, 'chat.paused', userId, { blocked: u.blocked });
@@ -249,7 +249,7 @@ export async function inbox(me, t = tEn) {
 
 export async function block(me, otherId) {
   if (!otherId || otherId === me.id) return false;
-  await q.run('INSERT OR IGNORE INTO chat_blocks(user_id, blocked_id, created_at) VALUES (?,?,?)', me.id, otherId, now());
+  await q.run('INSERT INTO chat_blocks(user_id, blocked_id, created_at) VALUES (?,?,?) ON CONFLICT DO NOTHING', me.id, otherId, now());
   // Nothing from a blocked person should keep a badge lit.
   await q.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND from_id=? AND read_at IS NULL', now(), me.id, otherId);
   await q.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND from_id=? AND read_at IS NULL', now(), otherId, me.id);

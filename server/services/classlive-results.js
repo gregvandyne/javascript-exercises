@@ -11,6 +11,7 @@
 // who ran them (live_run_log: adults' joins, leaves, removals, handoffs and key actions; a class student only in class
 // runs), shown to the run's viewers in "Who ran this game".
 import { uid, q, tx } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import * as T from './classlive-teams.js';
 import { needsHelp } from './classlive-dash.js';
 import { getUser } from '../auth.js';
@@ -110,8 +111,9 @@ export async function save(s, sum = summary(s)) {
   const host = await getUser(ownerId);
   const classRun = s.audience === 'class' && s.classId && host && (await S.teaches(host, s.classId));
   await tx(async () => {
-    await q.run(`INSERT OR REPLACE INTO live_runs(id, host_id, class_id, class_lesson_id, step_id, audience, mode, game_id, version_id, set_id, title,
-      started_at, ended_at, players, guests, items, scored_by, teams, settings) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    await q.run(`INSERT INTO live_runs(id, host_id, class_id, class_lesson_id, step_id, audience, mode, game_id, version_id, set_id, title,
+      started_at, ended_at, players, guests, items, scored_by, teams, settings) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET host_id=excluded.host_id, class_id=excluded.class_id, class_lesson_id=excluded.class_lesson_id, step_id=excluded.step_id, audience=excluded.audience, mode=excluded.mode, game_id=excluded.game_id, version_id=excluded.version_id, set_id=excluded.set_id, title=excluded.title, started_at=excluded.started_at, ended_at=excluded.ended_at, players=excluded.players, guests=excluded.guests, items=excluded.items, scored_by=excluded.scored_by, teams=excluded.teams, settings=excluded.settings`,
     id, ownerId, classRun ? s.classId : null, classRun ? s.clId : null, classRun ? s.stepId : null, s.audience, s.mode,
     s.gameId, s.versionId, s.setId, s.title, s.startedAt || (emptyClassRun(s, sum) ? 0 : s.createdAt), s.endedAt || Date.now(), sum.players.length, sum.guests,
     // The question texts the host wrote (or a starter set's): never anything a player sent.
@@ -130,7 +132,8 @@ export async function save(s, sum = summary(s)) {
       done.add(userId);
       const m = await S.classMember(s.classId, userId);
       if (!m || m.role !== 'student') continue;
-      await q.run('INSERT OR REPLACE INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,?,?,?)', id, userId, p.score, 0, p.correct, p.answered, p.team || 0, p.bonus || 0, p.marks || '');
+      await q.run(`INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(run_id, user_id) DO UPDATE SET score=excluded.score, rank=excluded.rank, correct=excluded.correct, answered=excluded.answered, team=excluded.team, bonus=excluded.bonus, marks=excluded.marks`, id, userId, p.score, 0, p.correct, p.answered, p.team || 0, p.bonus || 0, p.marks || '');
       if (s.clId && s.stepId) { const u = await getUser(userId); if (u) await progress.gameScore(u, s.clId, s.stepId, p.score, 'live'); }
     }
   });
@@ -188,7 +191,7 @@ export async function persisted(u, runId) {
   try { teams = run.teams ? JSON.parse(run.teams) : null; } catch { /* none */ }
   try { settings = run.settings ? JSON.parse(run.settings) : null; } catch { /* none */ }
   const scores = run.class_id ? await q.all(`SELECT r.user_id, r.score, r.correct, r.answered, r.team, r.bonus, r.marks, u.display_name, u.username FROM live_run_scores r
-    JOIN users u ON u.id=r.user_id WHERE r.run_id=? ORDER BY u.display_name COLLATE NOCASE, u.username`, run.id) : [];
+    JOIN users u ON u.id=r.user_id WHERE r.run_id=? ORDER BY lower(u.display_name), u.username`, run.id) : [];
   return { run, items, scores, teams, settings };
 }
 
@@ -305,7 +308,7 @@ export async function mergeLiveData({ from, into }) {
     await q.run(`DELETE FROM ${t} WHERE user_id=? AND class_id IN (SELECT class_id FROM ${t} WHERE user_id=?)`, into, from);
     await q.run(`UPDATE ${t} SET user_id=? WHERE user_id=?`, into, from);
   }
-  await q.run('UPDATE OR IGNORE live_run_scores SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('live_run_scores', ['run_id'], into, from);
   await q.run('UPDATE live_run_log SET target_user=? WHERE target_user=?', into, from);
   await q.run('DELETE FROM live_run_scores WHERE user_id=?', from);
 }
@@ -314,7 +317,7 @@ S.onAccountMerge(mergeLiveData);
 // ---------------------------------------------------------------- saved support (class teachers; LIVE_SAVE_SUPPORT)
 /** A class's saved support: [{ user_id, extra_time, read_aloud, simple, display_name, username }] (active students). */
 export const classSupport = async classId => await q.all(`SELECT s.user_id, s.extra_time, s.read_aloud, s.simple, u.display_name, u.username FROM live_support s
-  JOIN class_members m ON m.class_id=s.class_id AND m.user_id=s.user_id AND m.status='active' JOIN users u ON u.id=s.user_id WHERE s.class_id=? ORDER BY u.display_name COLLATE NOCASE`, classId);
+  JOIN class_members m ON m.class_id=s.class_id AND m.user_id=s.user_id AND m.status='active' JOIN users u ON u.id=s.user_id WHERE s.class_id=? ORDER BY lower(u.display_name)`, classId);
 /** One student's saved support row, or null. */
 export const supportRow = async (classId, userId) => (await q.get('SELECT extra_time, read_aloud, simple FROM live_support WHERE class_id=? AND user_id=?', classId, userId)) || null;
 /** Save one student's support for a class ({ time, read, simple }); all off deletes the row. -> saved (bool). Homeroom's

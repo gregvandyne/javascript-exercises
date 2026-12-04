@@ -37,7 +37,7 @@ export async function studentReport(classId, userId, t = now()) {
       SUM(p.status='done') done, MAX(p.updated_at) last, EXISTS (SELECT 1 FROM homeroom_handouts h WHERE h.class_lesson_id=c.id) takenBack
     FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NOT NULL JOIN lessons l ON l.id=c.lesson_id
     JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id
-    WHERE c.class_id=? AND p.user_id=? AND ${assignedSql('c.id', 'p.user_id')} GROUP BY c.id ORDER BY c.removed_at DESC LIMIT 50`, classId, userId))
+    WHERE c.class_id=? AND p.user_id=? AND ${assignedSql('c.id', 'p.user_id')} GROUP BY c.id, l.title ORDER BY c.removed_at DESC LIMIT 50`, classId, userId))
     .map(r => ({ ...r, done: Math.min(r.done || 0, r.total), takenBack: !!r.takenBack }));
   const lv = await SC.classLive(classId, 12);
   const live = lv.runs.filter(r => lv.by.has(`${r.id}:${userId}`)).map(r => ({ run: r, result: lv.by.get(`${r.id}:${userId}`) }));

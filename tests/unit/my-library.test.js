@@ -6,6 +6,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
+import { sqliteOnly } from './_backend.js';
 const dbm = await import('../../server/db.js');
 const { q, db } = dbm;
 const { config } = await import('../../server/config.js');
@@ -210,10 +211,10 @@ test('migration 0153 on a database that already has folders: every folder and it
   assert.ok(old.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='game_folder_items_game'").get(), 'its index is back');
   old.close();
   // And this database ran it once.
-  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0153_one_library'"));
+  if (q.dialect === 'sqlite') assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0153_one_library'"));
 });
 
-test('every query My library makes uses an index (no full scan of a big table), and none per row', async () => {
+test('every query My library makes uses an index (no full scan of a big table), and none per row', sqliteOnly('EXPLAIN QUERY PLAN'), async () => {
   const seen = [];
   const orig = { all: q.all, get: q.get };
   q.all = (sql, ...p) => { seen.push([sql, p]); return orig.all(sql, ...p); };

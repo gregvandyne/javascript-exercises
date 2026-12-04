@@ -29,7 +29,7 @@ const kid = async () => await auth.createUser({ username: `Fun${++k}Kid${Date.no
 test('the table holds daily totals only: day, step, n (no ids of any kind)', async () => {
   const cols = (await q.all("SELECT name FROM pragma_table_info('funnel_counts')")).map(c => c.name);
   assert.deepEqual(cols.sort(), ['day', 'n', 'step']);
-  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0027_funnel'"));
+  if (q.dialect === 'sqlite') assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0027_funnel'"));
 });
 
 test('bump: known steps only, adds up per day; weekly compares the last 7 days with the 7 before', async () => {

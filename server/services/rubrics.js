@@ -12,6 +12,7 @@
 // Nobody else sees a rubric (students, family accounts, guests, other schools' teachers: not found).
 // Scores keep a snapshot of the rubric they were given with, so editing or deleting a rubric never changes a result.
 import { uid, now, audit, q, tx } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import * as S from './schools.js';
 import * as T from './lesson-templates.js';
 
@@ -86,8 +87,8 @@ export const sharedRubrics = async (u, schoolId) => (await q.all(`SELECT ${COLS}
 /** Rubrics a teacher can attach to a lesson of this school: their own (and, for its admins, every rubric of the school). */
 export async function attachable(u, schoolId) {
   if (!u) return [];
-  if (await S.canManageSchool(u, schoolId)) return (await q.all('SELECT * FROM rubrics WHERE school_id=? ORDER BY owner_id!=?, title COLLATE NOCASE', schoolId, u.id)).map(withData);
-  return (await isStaffOf(u, schoolId)) ? (await q.all('SELECT * FROM rubrics WHERE school_id=? AND owner_id=? ORDER BY title COLLATE NOCASE', schoolId, u.id)).map(withData) : [];
+  if (await S.canManageSchool(u, schoolId)) return (await q.all('SELECT * FROM rubrics WHERE school_id=? ORDER BY owner_id!=?, lower(title)', schoolId, u.id)).map(withData);
+  return (await isStaffOf(u, schoolId)) ? (await q.all('SELECT * FROM rubrics WHERE school_id=? AND owner_id=? ORDER BY lower(title)', schoolId, u.id)).map(withData) : [];
 }
 
 /** Two default columns sets: 'points' Beginning 1 · Developing 2 · Secure 3 · Excellent 4. t gives the labels. */
@@ -123,7 +124,7 @@ export async function copyRubric(u, id, { force = false, t = null } = {}) {
 /** Where a rubric is attached: [{ lessonId, title, steps: n, whole: bool }] (lessons not archived). */
 export async function usage(id) {
   const rows = await q.all(`SELECT l.id, l.title, l.rubric_id=? whole, (SELECT COUNT(*) FROM lesson_steps s WHERE s.lesson_id=l.id AND s.rubric_id=?) steps FROM lessons l
-    WHERE l.archived_at IS NULL AND (l.rubric_id=? OR EXISTS (SELECT 1 FROM lesson_steps s WHERE s.lesson_id=l.id AND s.rubric_id=?)) ORDER BY l.title COLLATE NOCASE`, id, id, id, id);
+    WHERE l.archived_at IS NULL AND (l.rubric_id=? OR EXISTS (SELECT 1 FROM lesson_steps s WHERE s.lesson_id=l.id AND s.rubric_id=?)) ORDER BY lower(l.title)`, id, id, id, id);
   return rows.map(x => ({ lessonId: x.id, title: x.title, whole: !!x.whole, steps: x.steps }));
 }
 /** Delete a rubric. While it is attached to a lesson or step it is refused ('inUse', with uses) unless detach is set:
@@ -312,7 +313,7 @@ export const forgetLesson = async lessonId => await q.run('DELETE FROM rubric_sc
 export const forgetStep = async stepId => await q.run('DELETE FROM rubric_scores WHERE step_id=?', stepId);
 S.onClassLeave(async ({ classId, userId = null } = {}) => { if (classId && !userId) await q.run('DELETE FROM rubric_scores WHERE class_lesson_id NOT IN (SELECT id FROM class_lessons)'); });
 S.onAccountMerge(async ({ from, into }) => {
-  await q.run('UPDATE OR IGNORE rubric_scores SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('rubric_scores', ['class_lesson_id', 'step_id'], into, from);
   await q.run('DELETE FROM rubric_scores WHERE user_id=?', from);
   await q.run('UPDATE rubrics SET owner_id=? WHERE owner_id=?', into, from);
 });

@@ -57,7 +57,7 @@ function client() {
 async function signup(name) { const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text); return { c, user: await auth.getUserByName(name) }; }
 const teacher = await signup('FigureTeacher'), kid = await signup('FigureKid');
 const school = (await S.createSchool(teacher.user, { name: 'Figure School' })).school;
-await q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, teacher.user.id, 'teacher', now());
+await q.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING', school.id, teacher.user.id, 'teacher', now());
 const pageData = h => JSON.parse(/<script type="application\/json" id="page-data">([\s\S]*?)<\/script>/.exec(h)[1]);
 
 // ---------------------------------------------------------------- the FIGURE RULES

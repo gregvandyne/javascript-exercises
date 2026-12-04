@@ -55,7 +55,7 @@ async function signup(name) { const c = client(); const r = await c('/api/auth/s
 const kid = await signup('CanvasKid');
 const teacher = await signup('CanvasTeacher'), other = await signup('OtherTeacher');
 const school = (await S.createSchool(teacher.user, { name: 'Canvas School' })).school;
-for (const u of [teacher.user, other.user]) await q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now());
+for (const u of [teacher.user, other.user]) await q.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING', school.id, u.id, 'teacher', now());
 const cls = (await S.createClass(teacher.user, school.id, { name: '4B', grade: '4', teacherId: teacher.user.id })).class;
 const otherSchool = (await S.createSchool(other.user, { name: 'Other School' })).school;
 const theirs = (await S.createClass(other.user, otherSchool.id, { name: '2C', grade: '2' })).class;

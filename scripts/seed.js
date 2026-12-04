@@ -112,7 +112,7 @@ export async function seedSchools(by, raw, say = () => {}) {
     if (name.length < 2 || !adminName) { say('BOOTSTRAP_SCHOOLS: each entry needs a "name" and an "admin" username: one skipped'); continue; }
     const user = await getUserByName(adminName);
     if (!user || user.is_guest) { say(`BOOTSTRAP_SCHOOLS: no account called "${adminName}": "${name}" skipped`); continue; }
-    let school = await q.get('SELECT * FROM schools WHERE name=? COLLATE NOCASE ORDER BY archived_at IS NOT NULL, created_at LIMIT 1', name);
+    let school = await q.get('SELECT * FROM schools WHERE lower(name)=lower(?) ORDER BY archived_at IS NOT NULL, created_at LIMIT 1', name);
     if (school && school.archived_at) { say(`BOOTSTRAP_SCHOOLS: "${name}" is archived: skipped`); continue; }
     if (!school) {
       const r = await schools.createSchool(by, { name });

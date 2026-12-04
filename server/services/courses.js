@@ -26,6 +26,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { now, q } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import * as games from './games.js';
 import { onAccountMerge } from './schools.js';
 
@@ -785,7 +786,7 @@ export async function stateOf(user, course, key) {
 
 async function upsert(user, course, step, fields) {
   const t = now();
-  await q.run('INSERT OR IGNORE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,NULL,NULL,0,NULL,NULL)', user.id, course.slug, step.key, step.band);
+  await q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,NULL,NULL,0,NULL,NULL) ON CONFLICT DO NOTHING', user.id, course.slug, step.key, step.band);
   const sets = Object.keys(fields).map(k => `${k}=${fields[k] === 'now' ? `COALESCE(${k}, ${t})` : '?'}`);
   const vals = Object.values(fields).filter(v => v !== 'now');
   await q.run(`UPDATE course_progress SET ${sets.join(', ')} WHERE user_id=? AND course=? AND step=?`, ...vals, user.id, course.slug, step.key);
@@ -866,7 +867,7 @@ export const onPendingWin = (slug, fn) => { pendingHandlers.set(slug, fn); };
  *  this — their facts are progress the moment they happen — so it writes nothing for them. */
 export async function stashPendingFact(user, course, step, kind, score = null) {
   if (!isGuestUser(user) || !course || !step || !['check', 'played', 'win'].includes(kind)) return;
-  await q.run('INSERT OR IGNORE INTO course_pending_wins(user_id, course, step, kind, score, created_at) VALUES (?,?,?,?,?,?)',
+  await q.run('INSERT INTO course_pending_wins(user_id, course, step, kind, score, created_at) VALUES (?,?,?,?,?,?) ON CONFLICT DO NOTHING',
     user.id, course.slug, step.key, kind, Number.isInteger(score) ? score : null, now());
   if (kind === 'check' && Number.isInteger(score)) {
     await q.run('UPDATE course_pending_wins SET score=MAX(COALESCE(score, 0), ?) WHERE user_id=? AND course=? AND step=? AND kind=?',
@@ -926,7 +927,7 @@ export async function applyPendingWins(user) {
  *  with another account's; the win the student earned must not be stranded on the guest row). */
 export async function transferPendingWins(fromId, toId) {
   if (!fromId || !toId || fromId === toId) return;
-  await q.run('UPDATE OR IGNORE course_pending_wins SET user_id=? WHERE user_id=?', toId, fromId);
+  await moveRows('course_pending_wins', ['course', 'step', 'kind'], toId, fromId);
   await q.run('DELETE FROM course_pending_wins WHERE user_id=?', fromId);
 }
 
@@ -946,11 +947,11 @@ export const playHref = (course, step) => (step.game ? `/play/${step.game.slug}?
 
 // A school account merged into a student's own account brings its course progress (the student's own rows win).
 onAccountMerge(async ({ from, into }) => {
-  await q.run('UPDATE OR IGNORE course_progress SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('course_progress', ['course', 'step'], into, from);
   await q.run('DELETE FROM course_progress WHERE user_id=?', from);
-  await q.run('UPDATE OR IGNORE course_bands SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('course_bands', ['course'], into, from);
   await q.run('DELETE FROM course_bands WHERE user_id=?', from);
-  await q.run('UPDATE OR IGNORE course_pending_wins SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('course_pending_wins', ['course', 'step', 'kind'], into, from);
   await q.run('DELETE FROM course_pending_wins WHERE user_id=?', from);
 });
 

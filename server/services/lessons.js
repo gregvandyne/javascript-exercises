@@ -9,6 +9,7 @@
 // Assigned lessons are live links: editing the lesson changes it for every class. A lesson is in a class at most once;
 // removing it from the class keeps the students' work (class_lessons.removed_at), and assigning it again brings it back.
 import { uid, now, audit, q, tx } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import * as S from './schools.js';
 import * as games from './games.js';
 import * as CSTA from '../standards/csta.js';
@@ -99,7 +100,7 @@ export const canSeeShared = async (u, l) => !!(u && l && l.shared && !l.archived
 const ownsFolder = async (u, f) => !!(u && f && f.owner_id === u.id && (await isStaffOf(u, f.school_id)));
 
 // ---------------------------------------------------------------- folders
-export const foldersOf = async (ownerId, schoolId) => await q.all('SELECT * FROM lesson_folders WHERE owner_id=? AND school_id=? ORDER BY position, name COLLATE NOCASE', ownerId, schoolId);
+export const foldersOf = async (ownerId, schoolId) => await q.all('SELECT * FROM lesson_folders WHERE owner_id=? AND school_id=? ORDER BY position, lower(name)', ownerId, schoolId);
 /** Folders as a flat list in tree order with depth, for menus. */
 export async function folderTree(ownerId, schoolId) {
   const all = await foldersOf(ownerId, schoolId), out = [];
@@ -113,7 +114,7 @@ export async function createFolder(u, schoolId, { name, parentId = null }) {
   if (parentId) { const p = await getFolder(parentId); if (!(await ownsFolder(u, p)) || p.school_id !== schoolId) return fail('notFound'); }
   const id = uid(10);
   await q.run('INSERT INTO lesson_folders(id, school_id, owner_id, parent_id, name, position, created_at) VALUES (?,?,?,?,?,?,?)', id, schoolId, u.id, parentId || null, n,
-    await nextPos('lesson_folders', 'owner_id=? AND school_id=? AND parent_id IS ?', u.id, schoolId, parentId || null), now());
+    await nextPos('lesson_folders', 'owner_id=? AND school_id=? AND parent_id IS NOT DISTINCT FROM ?', u.id, schoolId, parentId || null), now());
   return ok({ folder: await getFolder(id) });
 }
 export async function renameFolder(u, folderId, name) {
@@ -139,21 +140,21 @@ export async function moveFolder(u, folderId, parentId) {
     const p = await getFolder(parentId); if (!(await ownsFolder(u, p)) || p.school_id !== f.school_id) return fail('notFound');
     for (let x = p; x; x = await getFolder(x.parent_id)) if (x.id === f.id) return fail('folderLoop');
   }
-  await q.run('UPDATE lesson_folders SET parent_id=?, position=? WHERE id=?', parentId || null, await nextPos('lesson_folders', 'owner_id=? AND school_id=? AND parent_id IS ?', f.owner_id, f.school_id, parentId || null), f.id);
+  await q.run('UPDATE lesson_folders SET parent_id=?, position=? WHERE id=?', parentId || null, await nextPos('lesson_folders', 'owner_id=? AND school_id=? AND parent_id IS NOT DISTINCT FROM ?', f.owner_id, f.school_id, parentId || null), f.id);
   return ok();
 }
 
 // ---------------------------------------------------------------- lessons
 const LESSON_COLS = `l.*, (SELECT COUNT(*) FROM lesson_steps s WHERE s.lesson_id=l.id) steps,
   (SELECT COUNT(*) FROM class_lessons cl JOIN classrooms c ON c.id=cl.class_id WHERE cl.lesson_id=l.id AND cl.removed_at IS NULL) assigned`;
-export const lessonsIn = async (ownerId, schoolId, folderId = null) => await q.all(`SELECT ${LESSON_COLS} FROM lessons l WHERE l.owner_id=? AND l.school_id=? AND l.folder_id IS ? AND l.archived_at IS NULL
+export const lessonsIn = async (ownerId, schoolId, folderId = null) => await q.all(`SELECT ${LESSON_COLS} FROM lessons l WHERE l.owner_id=? AND l.school_id=? AND l.folder_id IS NOT DISTINCT FROM ? AND l.archived_at IS NULL
   ORDER BY l.position, l.created_at`, ownerId, schoolId, folderId || null);
-export const allLessonsOf = async (ownerId, schoolId) => await q.all(`SELECT ${LESSON_COLS} FROM lessons l WHERE l.owner_id=? AND l.school_id=? AND l.archived_at IS NULL ORDER BY l.title COLLATE NOCASE`, ownerId, schoolId);
+export const allLessonsOf = async (ownerId, schoolId) => await q.all(`SELECT ${LESSON_COLS} FROM lessons l WHERE l.owner_id=? AND l.school_id=? AND l.archived_at IS NULL ORDER BY lower(l.title)`, ownerId, schoolId);
 /** Lessons that were in a class and were removed (not in it now): any teacher of the class can bring them back. */
 export const removedFrom = async classId => await q.all(`SELECT DISTINCT l.id, l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id
   WHERE cl.class_id=? AND cl.removed_at IS NOT NULL AND l.archived_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM class_lessons x WHERE x.class_id=cl.class_id AND x.lesson_id=cl.lesson_id AND x.removed_at IS NULL)
-  ORDER BY l.title COLLATE NOCASE`, classId);
+  ORDER BY lower(l.title)`, classId);
 /** Lessons colleagues shared with the school (not the viewer's own). */
 export const sharedLessons = async (u, schoolId) => await q.all(`SELECT ${LESSON_COLS}, COALESCE(NULLIF(m.roster_name,''), u.display_name) owner_name FROM lessons l JOIN users u ON u.id=l.owner_id
   LEFT JOIN school_members m ON m.school_id=l.school_id AND m.user_id=l.owner_id WHERE l.school_id=? AND l.shared=1 AND l.archived_at IS NULL AND l.owner_id!=? ORDER BY l.updated_at DESC LIMIT 200`, schoolId, u.id);
@@ -191,7 +192,7 @@ export async function createLesson(
   const id = uid(10), t = now(), v = c.v;
   await q.run(`INSERT INTO lessons(id, school_id, owner_id, folder_id, title, summary, subject, grade, objectives, position, created_at, updated_at, template_key, template_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     id, schoolId, u.id, folderId || null, v.title, v.summary, v.subject, v.grade, v.objectives,
-    await nextPos('lessons', 'owner_id=? AND school_id=? AND folder_id IS ?', u.id, schoolId, folderId || null), t, t, v.template_key, v.template_version);
+    await nextPos('lessons', 'owner_id=? AND school_id=? AND folder_id IS NOT DISTINCT FROM ?', u.id, schoolId, folderId || null), t, t, v.template_key, v.template_version);
   const k = LESSON_KINDS.includes(kind) ? kind : v.template_key ? 'course' : 'lesson';
   if (k !== 'lesson') await q.run('UPDATE lessons SET kind=? WHERE id=?', k, id);
   await audit(u.id, 'lesson.create', id, { school: schoolId, ...(v.template_key ? { template: v.template_key, version: v.template_version } : {}) });
@@ -230,7 +231,7 @@ export async function deleteLesson(u, lessonId) {
 export async function moveLesson(u, lessonId, folderId) {
   const l = await getLesson(lessonId); if (!(await canEditLesson(u, l)) || l.owner_id !== u.id) return fail('notFound');
   if (folderId) { const f = await getFolder(folderId); if (!(await ownsFolder(u, f)) || f.school_id !== l.school_id) return fail('notFound'); }
-  await q.run('UPDATE lessons SET folder_id=?, position=? WHERE id=?', folderId || null, await nextPos('lessons', 'owner_id=? AND school_id=? AND folder_id IS ?', l.owner_id, l.school_id, folderId || null), l.id);
+  await q.run('UPDATE lessons SET folder_id=?, position=? WHERE id=?', folderId || null, await nextPos('lessons', 'owner_id=? AND school_id=? AND folder_id IS NOT DISTINCT FROM ?', l.owner_id, l.school_id, folderId || null), l.id);
   return ok();
 }
 /** Swap an item with its neighbour (dir -1 = up, 1 = down) among rows that share the same scope. */
@@ -247,12 +248,12 @@ async function shift(table, id, dir, scopeSql, scopeParams) {
 }
 export async function reorderLesson(u, lessonId, dir) {
   const l = await getLesson(lessonId); if (!(await canEditLesson(u, l))) return fail('notFound');
-  await shift('lessons', l.id, dir, 'owner_id=? AND school_id=? AND folder_id IS ? AND archived_at IS NULL', [l.owner_id, l.school_id, l.folder_id || null]);
+  await shift('lessons', l.id, dir, 'owner_id=? AND school_id=? AND folder_id IS NOT DISTINCT FROM ? AND archived_at IS NULL', [l.owner_id, l.school_id, l.folder_id || null]);
   return ok();
 }
 export async function reorderFolder(u, folderId, dir) {
   const f = await getFolder(folderId); if (!(await ownsFolder(u, f))) return fail('notFound');
-  await shift('lesson_folders', f.id, dir, 'owner_id=? AND school_id=? AND parent_id IS ?', [f.owner_id, f.school_id, f.parent_id || null]);
+  await shift('lesson_folders', f.id, dir, 'owner_id=? AND school_id=? AND parent_id IS NOT DISTINCT FROM ?', [f.owner_id, f.school_id, f.parent_id || null]);
   return ok();
 }
 /** A quiz step's snapshot of a set's items: text, choices and the answer, plus the CSTA id (cat) and the seconds each
@@ -308,7 +309,7 @@ export async function copyLesson(u, lessonId, { folderId } = {}) {
     // Common Core tags (lesson_standards, services/standards-ccss.js) come along, on the copied steps.
     for (const t of await q.all('SELECT step_id, framework, code FROM lesson_standards WHERE lesson_id=?', l.id)) {
       if (!stepIds.has(t.step_id)) continue;
-      await q.run('INSERT OR IGNORE INTO lesson_standards(lesson_id, step_id, framework, code, added_by, created_at) VALUES (?,?,?,?,?,?)', r.lesson.id, stepIds.get(t.step_id), t.framework, t.code, u.id, now());
+      await q.run('INSERT INTO lesson_standards(lesson_id, step_id, framework, code, added_by, created_at) VALUES (?,?,?,?,?,?) ON CONFLICT DO NOTHING', r.lesson.id, stepIds.get(t.step_id), t.framework, t.code, u.id, now());
     }
   });
   await audit(u.id, 'lesson.copy', r.lesson.id, { from: l.id });
@@ -638,7 +639,7 @@ export async function storyResults(req, res, c, cl) {
 }
 // A school account merged into the student's own one (schools.mergeIntoAccount): their place on lists moves with them.
 S.onAccountMerge(async ({ from, into }) => {
-  await q.run('UPDATE OR IGNORE class_lesson_students SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('class_lesson_students', ['class_lesson_id'], into, from);
   await q.run('DELETE FROM class_lesson_students WHERE user_id=?', from);
 });
 
@@ -766,7 +767,7 @@ export async function assign(
     if (await q.get('SELECT 1 FROM class_lessons WHERE class_id=? AND lesson_id=? AND removed_at IS NULL', c.id, l.id)) return { ok: false, code: 'alreadyAssigned', className: c.name };
     const picked = Array.isArray(students) ? [...new Set(students.map(String))] : [];
     const bad = await checkStudents(c.id, picked); if (bad) return fail(bad);
-    const pos = await nextPos('class_lessons', 'class_id=? AND unit_id IS ? AND removed_at IS NULL', c.id, unitId || null);
+    const pos = await nextPos('class_lessons', 'class_id=? AND unit_id IS NOT DISTINCT FROM ? AND removed_at IS NULL', c.id, unitId || null);
     const id = old ? old.id : uid(10);
     if (old) await q.run('UPDATE class_lessons SET removed_at=NULL, unit_id=?, position=?, opens_at=?, due_at=?, assigned_by=?, assigned_at=? WHERE id=?', unitId || null, pos, o, d, u.id, now(), id);
     else await q.run('INSERT INTO class_lessons(id, class_id, lesson_id, unit_id, position, opens_at, due_at, assigned_by, assigned_at) VALUES (?,?,?,?,?,?,?,?,?)', id, c.id, l.id, unitId || null, pos, o, d, u.id, now());
@@ -853,7 +854,7 @@ export async function updateAssignment(u, clId, { unitId, opensAt, dueAt, studen
   const v = { unit_id: cl.unit_id, opens_at: cl.opens_at, due_at: cl.due_at, position: cl.position };
   if (unitId !== undefined) {
     if (unitId) { const un = await getUnit(unitId); if (!un || un.class_id !== cl.class_id) return fail('notFound'); }
-    if ((unitId || null) !== cl.unit_id) { v.unit_id = unitId || null; v.position = await nextPos('class_lessons', 'class_id=? AND unit_id IS ? AND removed_at IS NULL', cl.class_id, v.unit_id); }
+    if ((unitId || null) !== cl.unit_id) { v.unit_id = unitId || null; v.position = await nextPos('class_lessons', 'class_id=? AND unit_id IS NOT DISTINCT FROM ? AND removed_at IS NULL', cl.class_id, v.unit_id); }
   }
   if (opensAt !== undefined) { const o = dateOrNull(opensAt); if (o === undefined) return fail('badDate'); v.opens_at = o; }
   if (dueAt !== undefined) { const d = dateOrNull(dueAt); if (d === undefined) return fail('badDate'); v.due_at = d; }
@@ -886,7 +887,7 @@ export async function assignAgain(
 ) {
   const opts = (stepKind === 'game' ? cleanOptions(options) : null) ?? String(options || '');
   const twins = await q.all(`SELECT cl.id, cl.lesson_id, s.id step_id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind=? AND l.archived_at IS NULL
-    JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind=? AND s.game_id IS ? AND COALESCE(s.options,'')=? AND COALESCE(s.items,'')=?
+    JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind=? AND s.game_id IS NOT DISTINCT FROM ? AND COALESCE(s.options,'')=? AND COALESCE(s.items,'')=?
     WHERE cl.class_id=? AND cl.removed_at IS NOT NULL AND (SELECT COUNT(*) FROM lesson_steps x WHERE x.lesson_id=l.id)=1
       AND NOT EXISTS (SELECT 1 FROM class_lessons y WHERE y.class_id=cl.class_id AND y.lesson_id=cl.lesson_id AND y.removed_at IS NULL)
     ORDER BY cl.removed_at DESC, cl.id`, kind, stepKind, gameId || null, opts, String(items || ''), classId);
@@ -900,7 +901,7 @@ export async function assignAgain(
 }
 export async function reorderAssignment(u, clId, dir) {
   const cl = await getClassLesson(clId); if (!cl || !(await managed(u, cl.class_id))) return fail('notFound');
-  await shift('class_lessons', cl.id, dir, 'class_id=? AND unit_id IS ? AND removed_at IS NULL', [cl.class_id, cl.unit_id || null]);
+  await shift('class_lessons', cl.id, dir, 'class_id=? AND unit_id IS NOT DISTINCT FROM ? AND removed_at IS NULL', [cl.class_id, cl.unit_id || null]);
   return ok();
 }
 /** A lesson as a class sees it: for the class's managers, or its students once open. */

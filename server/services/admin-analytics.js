@@ -15,6 +15,7 @@
 // - live games joined: live_run_scores (one row per Oomba Live game a signed-in player was scored in; a game with no
 //   class is kept 90 days); hosted: live_runs.host_id
 import { now, today, q } from '../db.js';
+import { sql } from '../db/dialect.js';
 import { OFFICIAL } from '../auth.js';
 import { TYPE_SQL, METHOD_SQL, TYPES, TYPE_LABEL, METHOD_LABEL, rangeStart, likeEsc, cell, iso, CSV_MAX } from './admin-users.js';
 import { COURSES, bandsFor, allBandsFor, steps, getBand, overview } from './courses.js';
@@ -29,7 +30,7 @@ export const ACTIVE = { '': 'Any time', '1d': 'Active in the last day', '7d': 'A
 export const JOINED = { all: 'Any time', today: 'Today', '7d': 'Last 7 days', '30d': 'Last 30 days' };
 /** Sort keys: [SQL, default direction, label]. Every column of the table sorts. */
 export const SORTS = {
-  name: ['u.username COLLATE NOCASE', 'asc', 'Name'],
+  name: ['u.username', 'asc', 'Name'],
   type: ['type', 'asc', 'Type'],
   joined: ['u.created_at', 'desc', 'Joined'],
   login: ['u.last_login_at', 'desc', 'Last login'],
@@ -104,7 +105,7 @@ function gameSteps() {
   try { for (const c of COURSES) for (const b of allBandsFor(c)) for (const s of steps(c, b)) if (s.game) keys.push(`${c.slug}|${s.key}`); } catch { /* no decks: read + check counts */ }
   return (gameStepKeys = JSON.stringify(keys));
 }
-const STEP_DONE = "c.read_at IS NOT NULL AND c.checked_at IS NOT NULL AND (c.completed_at IS NOT NULL OR (c.course || '|' || c.step) NOT IN (SELECT value FROM json_each(?)))";
+const STEP_DONE = `c.read_at IS NOT NULL AND c.checked_at IS NOT NULL AND (c.completed_at IS NOT NULL OR (c.course || '|' || c.step) NOT IN (${sql.jsonList('?')}))`;
 
 /** One page of accounts with their numbers. filters: cleanFilters() output. -> { rows, total, page, pages, perPage } */
 export async function listUsers(filters = DEFAULTS, { perPage = PER_PAGE, at = now() } = {}) {
@@ -142,11 +143,11 @@ export async function listUsers(filters = DEFAULTS, { perPage = PER_PAGE, at = n
 async function linked(ids) {
   const j = JSON.stringify(ids);
   const parent = new Map((await q.all(`SELECT fc.child_id id, MIN(f.username) v FROM family_children fc JOIN families fa ON fa.id=fc.family_id JOIN users f ON f.id=fa.owner_id
-    WHERE fc.status='linked' AND fc.unlinked_at IS NULL AND fc.child_id IN (SELECT value FROM json_each(?)) GROUP BY fc.child_id`, j)).map(r => [r.id, r.v]));
+    WHERE fc.status='linked' AND fc.unlinked_at IS NULL AND fc.child_id IN (${sql.jsonList('?')}) GROUP BY fc.child_id`, j)).map(r => [r.id, r.v]));
   const children = new Map((await q.all(`SELECT fa.owner_id id, COUNT(*) v FROM families fa JOIN family_children fc ON fc.family_id=fa.id
-    WHERE fc.status='linked' AND fc.unlinked_at IS NULL AND fa.owner_id IN (SELECT value FROM json_each(?)) GROUP BY fa.owner_id`, j)).map(r => [r.id, r.v]));
-  const schools = new Map((await q.all(`SELECT id, GROUP_CONCAT(name, ', ') v FROM (SELECT DISTINCT sm.user_id id, s.name FROM school_members sm JOIN schools s ON s.id=sm.school_id
-    WHERE sm.status='active' AND sm.user_id IN (SELECT value FROM json_each(?)) ORDER BY s.name) GROUP BY id`, j)).map(r => [r.id, r.v]));
+    WHERE fc.status='linked' AND fc.unlinked_at IS NULL AND fa.owner_id IN (${sql.jsonList('?')}) GROUP BY fa.owner_id`, j)).map(r => [r.id, r.v]));
+  const schools = new Map((await q.all(`SELECT id, ${sql.groupConcat('name', "', '")} v FROM (SELECT DISTINCT sm.user_id id, s.name FROM school_members sm JOIN schools s ON s.id=sm.school_id
+    WHERE sm.status='active' AND sm.user_id IN (${sql.jsonList('?')}) ORDER BY s.name) t GROUP BY id`, j)).map(r => [r.id, r.v]));
   return id => ({ parent: parent.get(id) || null, children: children.get(id) || 0, schools: schools.get(id) || '' });
 }
 
@@ -171,7 +172,7 @@ export async function userAnalytics(userId, at = now()) {
   const u = await q.get('SELECT * FROM users WHERE id=?', userId);
   if (!u) return null;
   const days = lastDays(30, at); const from = startOfDay(days[0]);
-  const plays = mapOf(await q.all("SELECT strftime('%Y-%m-%d', started_at / 1000, 'unixepoch') day, COUNT(*) n FROM plays WHERE user_id=? AND started_at>=? GROUP BY day", u.id, from));
+  const plays = mapOf(await q.all(`SELECT ${sql.day('started_at')} AS day, COUNT(*) n FROM plays WHERE user_id=? AND started_at>=? GROUP BY day`, u.id, from));
   const ai = mapOf(await q.all('SELECT day, turns n FROM builder_usage WHERE user_id=? AND day>=?', u.id, days[0]));
   const active = new Set((await q.all('SELECT day FROM user_days WHERE user_id=? AND day>=?', u.id, days[0])).map(r => r.day));
   const daily = days.map(day => ({ day, plays: plays.get(day) || 0, ai: ai.get(day) || 0, active: active.has(day) ? 1 : 0 }));

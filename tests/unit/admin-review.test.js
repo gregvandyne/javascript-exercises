@@ -5,6 +5,7 @@
 import './_setup.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { sqliteOnly } from './_backend.js';
 process.env.BRB_SNAPSHOTS = '0';
 const { db, now, GRANDFATHER_SQL, MIGRATIONS, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
@@ -31,7 +32,7 @@ let n = 0;
 const mk = async (p = 'Rev', o = {}) => await auth.createUser({ username: `${p}${++n}`, password: 'secret123', ...o });
 const admin = await mk('Boss', { role: 'admin' });
 const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const friendsWith = async (a, b) => { await q.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", a.id, b.id, now()); await q.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", b.id, a.id, now()); };
+const friendsWith = async (a, b) => { await q.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?) ON CONFLICT(user_id, friend_id) DO UPDATE SET status=excluded.status, created_at=excluded.created_at", a.id, b.id, now()); await q.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?) ON CONFLICT(user_id, friend_id) DO UPDATE SET status=excluded.status, created_at=excluded.created_at", b.id, a.id, now()); };
 /** Link child to a new grown-up's family (a confirmed link, as services/family.js leaves it). */
 async function linkParent(child) {
   const parent = await mk('Parent', { accountType: 'grownup' });
@@ -145,7 +146,7 @@ test('a model approval from before (no person) no longer covers public, but stil
   assert.equal(pub.approvedForPublic(await games.getVersion(v.id)), true, 'seed (official) games count as approved');
 });
 
-test('grandfathering: games public before the change stay public and count as approved; drafts and friends games do not', async () => {
+test('grandfathering: games public before the change stay public and count as approved; drafts and friends games do not', sqliteOnly('replays a SQLite migration'), async () => {
   const kid = await mk('Old');
   const mkGame = async (title, vis, status = 'published') => {
     const g = await games.createGame(kid.id, { title }); const v = await games.addVersion(g.id, GOOD);

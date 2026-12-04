@@ -63,7 +63,7 @@ const quiz = await made('Fraction Pizza Quiz', 'fraction-pizza-2c', '🍕', teac
 const room = await H.roomOf(cls.id);
 await H.saveGroups(teacher, cls, { groups: room.groups, members: Object.fromEntries(kids.map((k, i) => [k.id, room.groups[i % 3].id])) });
 const doneAll = async (u, clId) => { for (const s of await L.steps((await L.getClassLesson(clId)).lesson_id)) await P.markDone(u, clId, s.id); };
-const score = async (u, clId, pts) => await q.run("INSERT OR REPLACE INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?)", clId, '', u.id, 'rb-b', '{}', '[]', pts, 10, Date.now());
+const score = async (u, clId, pts) => await q.run("INSERT INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(class_lesson_id, step_id, user_id) DO UPDATE SET rubric_id=excluded.rubric_id, snapshot=excluded.snapshot, picks=excluded.picks, points=excluded.points, max_points=excluded.max_points, scored_at=excluded.scored_at", clId, '', u.id, 'rb-b', '{}', '[]', pts, 10, Date.now());
 const DAY = 86400e3;
 // Four handouts over the last weeks: a scored lesson in versions, a game by completion, a scored quiz, practice.
 const h1 = (await HO.handOut(teacher, cls, { gameId: lab.id, to: { kind: 'all' }, grade: 'score' })).classLesson;

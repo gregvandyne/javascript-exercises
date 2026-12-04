@@ -56,7 +56,7 @@ test('migrations 0092 and 0093: there once, in order, their tables and columns e
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.indexOf('0093_manipulatives_room'), names.indexOf('0092_manipulatives') + 1);
   assert.equal(names.indexOf('0094_manipulatives_show_work'), names.indexOf('0093_manipulatives_room') + 1);
-  assert.ok((await q.all('PRAGMA table_info(manip_sessions)')).some(c => c.name === 'room')); assert.ok((await q.all('PRAGMA table_info(manip_work)')).some(c => c.name === 'slot'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('manip_sessions')")).some(c => c.name === 'room')); assert.ok((await q.all("SELECT * FROM pragma_table_info('manip_work')")).some(c => c.name === 'slot'));
   assert.equal(names.filter(n => n.startsWith('0092')).length, 1);
   assert.ok(names.indexOf('0092_manipulatives') > names.indexOf('0091_story_library'));
   assert.ok(names.slice(names.indexOf('0092_manipulatives') + 1).every(n => n > '0092_manipulatives'), 'numbered in order');

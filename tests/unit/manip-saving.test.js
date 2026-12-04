@@ -60,8 +60,8 @@ test('migration 0098: after 0094, its tables and columns; boards saved before it
   const i = names.indexOf('0098_manipulatives_saving');
   assert.ok(i > names.indexOf('0094_manipulatives_show_work'));
   assert.equal(names.filter(x => x.startsWith('0098')).length, 1);
-  assert.ok((await q.all('PRAGMA table_info(manip_boards)')).some(c => c.name === 'kind'));
-  assert.ok((await q.all('PRAGMA table_info(manip_sessions)')).some(c => c.name === 'opened_at'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('manip_boards')")).some(c => c.name === 'kind'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('manip_sessions')")).some(c => c.name === 'opened_at'));
   assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='manip_drafts_one_live'"));
   const { boss } = await world();
   assert.equal((await M.ownBoard(boss, (await M.saveBoard(boss, { tool: 'clock', title: 'Old kind', state: {} })).board.id)).kind, 'template');
@@ -90,7 +90,7 @@ test('a draft job: queued, running through its steps, done as a recent board ("N
     const second = await startDraft(boss, { tool: 'money', brief: 'Make 75 cents' });
     assert.equal(second.json.already, true); assert.equal(second.json.job.id, id);
     assert.equal((await q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', boss.id)).n, 1);
-    await assert.rejects(async () => await q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES ('x', ?, 'clock', '{}', 'queued', 0)", boss.id), /UNIQUE/);
+    await assert.rejects(async () => await q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES ('x', ?, 'clock', '{}', 'queued', 0)", boss.id), /UNIQUE|unique constraint/);
     ai.release(); await D.settled(id);
     row = await D.get(id);
     assert.equal(row.status, 'done'); assert.equal(row.step, 3); assert.equal(JSON.parse(row.steps).length, 4);

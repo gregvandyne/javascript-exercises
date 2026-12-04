@@ -93,7 +93,7 @@ test('migration 0109 (after 0108): the awards and the class\'s own points; both 
     assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
     assert.ok(SD.BY_CLASS.includes(tb), `${tb} goes with the school`);
   }
-  assert.ok((await q.all('PRAGMA table_info(dash_class)')).some(c => c.name === 'points_gc'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('dash_class')")).some(c => c.name === 'points_gc'));
 });
 
 test('reasons: a fixed, positive list of at most 12 with the owner\'s examples, the first version\'s keys kept, aliases read, every locale', () => {

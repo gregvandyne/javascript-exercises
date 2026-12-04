@@ -70,7 +70,7 @@ export async function smokeSeed(by, { env = process.env, say = () => {} } = {}) 
   if (!by) return { ok: false, skipped: 'no admin account' };
   const names = smokeNames(env);
 
-  let school = await q.get('SELECT * FROM schools WHERE name=? COLLATE NOCASE AND archived_at IS NULL ORDER BY created_at LIMIT 1', SMOKE_SCHOOL);
+  let school = await q.get('SELECT * FROM schools WHERE lower(name)=lower(?) AND archived_at IS NULL ORDER BY created_at LIMIT 1', SMOKE_SCHOOL);
   if (!school) {
     const r = await schools.createSchool(by, { name: SMOKE_SCHOOL });
     if (!r.ok) return { ok: false, skipped: `could not create the school (${r.code})` };

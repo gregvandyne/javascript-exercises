@@ -13,6 +13,7 @@ delete process.env.TRUST_PROXY;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
+import { sqliteOnly } from './_backend.js';
 
 const { ROOT, lines, startServer: start } = await import('./_proc.js');
 /** A server process with its data folder under this test's temp folder. */
@@ -364,7 +365,7 @@ test('index.js: SIGTERM lets a running Builder turn finish its stream, refuses n
   assert.equal(log.find(l => l.msg === 'stopped').code, 0);
 });
 
-test('index.js: SESSION_SECRET warning in production, REQUIRE_SESSION_SECRET refuses to start, bad settings stop the start', async () => {
+test('index.js: SESSION_SECRET warning in production, REQUIRE_SESSION_SECRET refuses to start, bad settings stop the start', sqliteOnly('reads the database file'), async () => {
   let s = await startServer({ NODE_ENV: 'production' });
   assert.ok(lines(s.out()).some(l => l.level === 'warn' && /SESSION_SECRET is not set/.test(l.msg)));
   s.child.kill('SIGTERM'); await s.exited;

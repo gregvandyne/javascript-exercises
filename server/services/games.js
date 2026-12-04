@@ -29,7 +29,7 @@ export const ORIENTATIONS = ['any', 'portrait', 'landscape'];
 export const slugify = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'game';
 export async function uniqueSlug(title, exceptId = null) {
   const base = slugify(title); let s = base, i = 2;
-  while (SLUG_ALIASES.has(s) || (await q.get('SELECT 1 FROM games WHERE slug=? AND id IS NOT ?', s, exceptId))) s = `${base}-${i++}`;
+  while (SLUG_ALIASES.has(s) || (await q.get('SELECT 1 FROM games WHERE slug=? AND id IS DISTINCT FROM ?', s, exceptId))) s = `${base}-${i++}`;
   return s;
 }
 
@@ -172,7 +172,7 @@ export function visibleWhere(user) {
   const pub = publicWhere();
   return {
     sql: `${base} AND (${pub.sql} OR g.owner_id=? OR (g.visibility='friends' AND g.owner_id IN (SELECT friend_id FROM friends WHERE user_id=? AND status='accepted'))
-      OR (${config.publicGames ? '1' : '0'} AND g.visibility='school' AND g.owner_id IN (SELECT a.user_id FROM school_members a JOIN school_members b ON b.school_id=a.school_id WHERE b.user_id=? AND a.status='active' AND b.status='active'))
+      OR (${config.publicGames ? 'TRUE' : 'FALSE'} AND g.visibility='school' AND g.owner_id IN (SELECT a.user_id FROM school_members a JOIN school_members b ON b.school_id=a.school_id WHERE b.user_id=? AND a.status='active' AND b.status='active'))
       OR ${FAMILY_WHERE}
       OR ${CLASS_SQL})`,
     params: [...Array(pub.params).fill(user.id), user.id, user.id, user.id, user.id, user.id, user.id]
@@ -256,7 +256,7 @@ export async function favorites(viewer, userId, limit = 24, offset = 0) {
   const v = visibleWhere(viewer);
   // A child's likes on their own grown-up's games (left from when the game was 'family') are shown only to that family:
   // anyone else would learn whose child they are.
-  const fam = viewer && (viewer.role === 'admin' || viewer.id === userId) ? '' : ` AND NOT (${OWNERS_CHILD('l.user_id', 'g.owner_id')} AND g.owner_id IS NOT ? AND ${viewer ? `NOT ${OWNERS_CHILD('?', 'g.owner_id')}` : '1'})`;
+  const fam = viewer && (viewer.role === 'admin' || viewer.id === userId) ? '' : ` AND NOT (${OWNERS_CHILD('l.user_id', 'g.owner_id')} AND g.owner_id IS DISTINCT FROM ? AND ${viewer ? `NOT ${OWNERS_CHILD('?', 'g.owner_id')}` : 'TRUE'})`;
   const famParams = fam ? (viewer ? [viewer.id, viewer.id] : [null]) : [];
   return decorate(await q.all(`${SELECT} JOIN likes l ON l.game_id=g.id AND l.user_id=? WHERE ${v.sql}${hiddenSql('g')}${fam} ORDER BY l.created_at DESC LIMIT ? OFFSET ?`, userId, ...v.params, ...famParams, limit, offset));
 }
@@ -332,7 +332,7 @@ export const classGamesForTeacher = async (userId, schoolId, limit = 100) => awa
 export async function liveClasses(gameId, viewerId = null) {
   return (await q.all(`SELECT c.id, c.name, c.school_id, s.name AS school_name, (${LIVE_IN_CLASS('?')} OR ${SCHOOL_ADMIN_OF_C}) AS mine
     FROM games g JOIN game_classes gc ON gc.game_id=g.id ${LINK_JOINS} WHERE g.id=? AND ${LIVE_LINK_WHERE}
-    ORDER BY s.name COLLATE NOCASE, c.name COLLATE NOCASE`, viewerId, viewerId, gameId)).map(r => ({ ...r, mine: !!r.mine }));
+    ORDER BY lower(s.name), lower(c.name)`, viewerId, viewerId, gameId)).map(r => ({ ...r, mine: !!r.mine }));
 }
 /** "Shared with: 5B, Art Club" for a 'class' game, for a viewer who can already see it: the owner and platform admins
  *  get every class name; anyone else gets the names of the classes they are in (or run as a school admin) and a count
@@ -382,7 +382,7 @@ export async function recordPlay(gameId, userId, via = '') {
   return id;
 }
 export async function endPlay(playId, userId) {
-  const p = await q.get('SELECT * FROM plays WHERE id=? AND user_id IS ?', playId, userId || null); if (!p) return;
+  const p = await q.get('SELECT * FROM plays WHERE id=? AND user_id IS NOT DISTINCT FROM ?', playId, userId || null); if (!p) return;
   const t = now(); await q.run('UPDATE plays SET ended_at=?, seconds=? WHERE id=?', t, Math.min(6 * 3600, Math.round((t - p.started_at) / 1000)), playId);
 }
 /** SQL: is the player `childCol` one of the linked children of the game's (grown-up) owner `ownerCol`? */

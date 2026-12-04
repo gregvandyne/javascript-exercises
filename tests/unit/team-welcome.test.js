@@ -6,6 +6,7 @@
 import { auth, db, PW, KID_PW, call, as, kid, grownup, fresh, q } from './_made.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sqliteOnly } from './_backend.js';
 const team = await import('../../server/services/team.js');
 const S = await import('../../server/services/schools.js');
 
@@ -206,7 +207,7 @@ test('admin: three panels, each with its own on/off and text (line breaks kept);
   assert.equal((await team.welcomeSettings('teacher')).text, 'Teachers line.');
 });
 
-test('the backfill: kids welcomed before this change (audit team.welcome) are not welcomed again', async () => {
+test('the backfill: kids welcomed before this change (audit team.welcome) are not welcomed again', sqliteOnly('replays a SQLite migration'), async () => {
   const k = await kid(`Back${fresh()}`);
   await q.run("INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES ('wb1', NULL, 'team.welcome', ?, ?, ?)", k.id, JSON.stringify({ message: 'm-old', child: true }), Date.now());
   const sql = db.MIGRATIONS.find(m => m[0] === '0057_team_welcomes')[1];

@@ -37,7 +37,7 @@ export const ITEM_EXISTS = `CASE i.kind
   WHEN 'book' THEN EXISTS (SELECT 1 FROM made_books x WHERE x.id=i.game_id)
   WHEN 'quiz' THEN EXISTS (SELECT 1 FROM live_sets x WHERE x.id=i.game_id AND x.archived_at IS NULL)
   WHEN 'rubric' THEN EXISTS (SELECT 1 FROM rubrics x WHERE x.id=i.game_id)
-  ELSE 0 END`;
+  ELSE FALSE END`;
 /** "kind:id" for an item, or a bare game id (the form a folder's games have always been sent in). -> { kind, id } */
 export function refOf(key) {
   const s = String(key || ''), at = s.indexOf(':');

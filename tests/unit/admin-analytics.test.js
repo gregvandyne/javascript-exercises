@@ -5,6 +5,7 @@
 import './_setup.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { sqliteOnly } from './_backend.js';
 process.env.BRB_SNAPSHOTS = '0';
 const {
   db,
@@ -31,7 +32,7 @@ const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k
 const fakeRes = { append() {} };
 const dayOf = t => today(t);
 const addPlay = async (userId, gameId, t = now(), seconds = 30) => await q.run('INSERT INTO plays(id, game_id, user_id, started_at, ended_at, seconds) VALUES (?,?,?,?,?,?)', uid(12), gameId, userId, t, t + seconds * 1000, seconds);
-const addTurns = async (userId, day, turns) => await q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=turns+excluded.turns', userId, day, turns);
+const addTurns = async (userId, day, turns) => await q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=builder_usage.turns+excluded.turns', userId, day, turns);
 const row = async (f, id) => (await AA.listUsers(AA.cleanFilters(f), { perPage: 5000 })).rows.find(r => r.id === id);
 const course = C.getCourse('cs-quest');
 const gameStep = C.steps(course, '1b').find(s => s.game), plainStep = C.steps(course, '1b').find(s => !s.game);
@@ -78,7 +79,7 @@ test('days active: the first signed-in request of a UTC day counts the day (once
   assert.equal((await AA.userAnalytics(u.id)).totals.days30, 4);
 });
 
-test('the migration backfills last login, sign-ins and days active from what is stored', async () => {
+test('the migration backfills last login, sign-ins and days active from what is stored', sqliteOnly('replays a SQLite migration'), async () => {
   const u = await mk('Back'); const made = await mk('BackMade');
   const t = now() - 3 * DAY;
   await q.run("INSERT INTO sessions(id, user_id, created_at, expires_at, ua, last_active, via) VALUES (?,?,?,?,'',?,NULL)", uid(32), u.id, t, t + 10 * DAY, t + DAY);
@@ -200,9 +201,9 @@ test('DAU / WAU / MAU, new vs returning, active per day and the most active peop
   const newbie = await mk('Dau'), regular = await mk('Dau'), monthly = await mk('Dau'), lapsed = await mk('Dau'), guest = await auth.createGuest();
   await q.run('UPDATE users SET created_at=? WHERE id=?', at - 2 * DAY, newbie.id);
   for (const id of [regular.id, monthly.id, lapsed.id]) await q.run('UPDATE users SET created_at=? WHERE id=?', at - 300 * DAY, id);
-  const on = async (u, d) => await q.run('INSERT OR IGNORE INTO user_days(user_id, day) VALUES (?,?)', u.id, today(at - d * DAY));
+  const on = async (u, d) => await q.run('INSERT INTO user_days(user_id, day) VALUES (?,?) ON CONFLICT DO NOTHING', u.id, today(at - d * DAY));
   await on(newbie, 0); await on(newbie, 1); for (const d of [0, 1, 2, 3, 8, 9]) await on(regular, d); await on(monthly, 20); await on(lapsed, 40);
-  await q.run('INSERT OR IGNORE INTO user_days(user_id, day) VALUES (?,?)', guest.id, today(at));
+  await q.run('INSERT INTO user_days(user_id, day) VALUES (?,?) ON CONFLICT DO NOTHING', guest.id, today(at));
   const a = await AA.activeCounts(at);
   assert.equal(a.dau, 2); assert.equal(a.wau, 2); assert.equal(a.mau, 3);
   assert.equal(a.newThisWeek, 1); assert.equal(a.returningThisWeek, 1);
@@ -272,7 +273,7 @@ test('retention: sign-ins and active days older than 400 days go', async () => {
 });
 
 // ---------------------------------------------------------------- performance
-test('5,000 accounts with 60,000 plays: the table sorts and the page renders in well under a second', async tc => {
+test('5,000 accounts with 60,000 plays: the table sorts and the page renders in well under a second', sqliteOnly('bulk insert through the raw handle'), async tc => {
   const times = [];
   const t = now(); const N = 5000;
   const owner = await mk('PerfOwner');
@@ -281,8 +282,8 @@ test('5,000 accounts with 60,000 plays: the table sorts and the page renders in 
   );
   const insU = db.prepare("INSERT INTO users(id, username, display_name, created_at, last_seen, last_login_at, friend_code) VALUES (?,?,?,?,?,?,NULL)");
   const insP = db.prepare('INSERT INTO plays(id, game_id, user_id, started_at, seconds) VALUES (?,?,?,?,30)');
-  const insD = db.prepare('INSERT OR IGNORE INTO user_days(user_id, day) VALUES (?,?)');
-  const insB = db.prepare('INSERT OR IGNORE INTO builder_usage(user_id, day, turns) VALUES (?,?,?)');
+  const insD = db.prepare('INSERT INTO user_days(user_id, day) VALUES (?,?) ON CONFLICT DO NOTHING');
+  const insB = db.prepare('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT DO NOTHING');
   const insG = db.prepare("INSERT INTO games(id, slug, owner_id, title, status, visibility, plays, created_at, updated_at) VALUES (?,?,?,?,'published','public',?,?,?)");
   await tx(async () => {
     for (let i = 0; i < N; i++) {

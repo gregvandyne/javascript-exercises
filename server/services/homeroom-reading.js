@@ -25,6 +25,7 @@
 // handout on their own desk that is not waiting (In order). Nothing here reaches the AI: the quiz is made from the book
 // alone, before and apart from any student.
 import { now, audit, uid, q } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import { esc } from '../views/html.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
@@ -338,6 +339,6 @@ S.onClassLeave(async ({ classId, userId = null } = {}) => {
 });
 S.onAccountMerge(async ({ from, into } = {}) => {
   if (!from || !into) return;
-  await q.run('UPDATE OR IGNORE homeroom_reading SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('homeroom_reading', ['class_lesson_id'], into, from);
   await q.run('DELETE FROM homeroom_reading WHERE user_id=?', from);
 });

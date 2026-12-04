@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { uid, now, q } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import { TEMPLATES, BY_ID, generateItem, rngFromSeed } from '../../seed-lessons/number-quest/placement/generator.js';
 import * as NQ from './number-quest-progress.js';
 import * as T from './number-quest-tiers.js';
@@ -794,7 +795,7 @@ async function finishTestOut(user, row, state) {
   const tier = T.TIERS.includes(state.tier) ? state.tier : T.DEFAULT_TIER; // runs saved before the tiers carry none
   let marks = { awarded: false, marks: 0, total: await NQ.totalMarks(user, COURSE) };
   if (passed && !user.is_guest) { // a guest's pass is applauded, never recorded (addendum)
-    await q.run('INSERT OR IGNORE INTO nq_testout(user_id, course, tier, unit, passed_at) VALUES (?,?,?,?,?)', user.id, COURSE_SLUG, tier, row.unit, now());
+    await q.run('INSERT INTO nq_testout(user_id, course, tier, unit, passed_at) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING', user.id, COURSE_SLUG, tier, row.unit, now());
     marks = await NQ.awardTestOutPassed(user, COURSE, tier, row.unit);
   }
   return { kind: 'testout', tier, unit: row.unit, passed, correctCount: state.correctCount, needed: TESTOUT_PASS,
@@ -804,9 +805,9 @@ async function finishTestOut(user, row, state) {
 // A school account merged into a student's own account brings its placement with it (the student's own
 // row wins, as with the progress layer); test-outs merge, in-flight runs stay with the old account.
 onAccountMerge(async ({ from, into }) => {
-  await q.run('UPDATE OR IGNORE nq_placement SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('nq_placement', [], into, from);
   await q.run('DELETE FROM nq_placement WHERE user_id=?', from);
-  await q.run('UPDATE OR IGNORE nq_testout SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('nq_testout', ['course', 'tier', 'unit'], into, from);
   await q.run('DELETE FROM nq_testout WHERE user_id=?', from);
 });
 

@@ -45,7 +45,7 @@ const workLink = (d, t) => ({ href: `/class/${encodeURIComponent(d.classId)}/pro
 /** The order of an assignment's list on the class page (its unit's, or the lessons outside a unit), as L.reorderAssignment sees it. */
 async function listOf(clId) {
   const cl = await clNow(clId); if (!cl) return null;
-  return (await q.all('SELECT id FROM class_lessons WHERE class_id=? AND unit_id IS ? AND removed_at IS NULL ORDER BY position, rowid', cl.class_id, cl.unit_id || null)).map(r => r.id);
+  return (await q.all('SELECT id FROM class_lessons WHERE class_id=? AND unit_id IS NOT DISTINCT FROM ? AND removed_at IS NULL ORDER BY position, rowid', cl.class_id, cl.unit_id || null)).map(r => r.id);
 }
 /** One of the class's units by its name. -> { un } | { error } */
 async function unitIn(ctx, c, ref) {

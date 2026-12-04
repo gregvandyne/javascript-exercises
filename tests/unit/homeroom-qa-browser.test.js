@@ -262,7 +262,7 @@ test('F1: on a phone a busy desk shows Next up and the new tool first, in view, 
   for (let k = 0; k < 18; k++) {
     const r = await HO.handOutTask(teacher, room, { tasks: ['clock/elapsed-time'], count: 1, to: { kind: 'all' } }); assert.ok(r.ok, r.code);
     const step = await q.get('SELECT * FROM lesson_steps WHERE lesson_id=?', r.classLesson.lesson_id);
-    await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?, 'done', ?, ?) ON CONFLICT DO UPDATE SET status='done'", r.classLesson.id, step.id, leo.id, Date.now(), Date.now());
+    await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?, 'done', ?, ?) ON CONFLICT(class_lesson_id, step_id, user_id) DO UPDATE SET status='done'", r.classLesson.id, step.id, leo.id, Date.now(), Date.now());
   }
   const l = (await L.createLesson(teacher, oak.id, { title: 'Place value week' })).lesson;
   await L.addStep(teacher, l.id, { kind: 'text', title: 'Read this', body: 'Tens and ones.' });

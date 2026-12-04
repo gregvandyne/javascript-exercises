@@ -40,7 +40,7 @@ const post = async (p, u, body) => {
 };
 let n = 0;
 const newKid = async () => await auth.createUser({ username: `g68b${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = async (u, id) => await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '6-8', 1, 1, 0, NULL, 1)", u.id, id);
+const master = async (u, id) => await q.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '6-8', 1, 1, 0, NULL, 1) ON CONFLICT(user_id, course, step) DO UPDATE SET band=excluded.band, read_at=excluded.read_at, checked_at=excluded.checked_at, check_score=excluded.check_score, played_at=excluded.played_at, completed_at=excluded.completed_at", u.id, id);
 const T = id => GL.topic(id);
 const units68 = id => GL.unitsWith(id).filter(p => p.band === '6-8').map(p => p.id);
 const item = id => T(id.replace(/-\d+$/, '')).items.find(it => it.id === id);

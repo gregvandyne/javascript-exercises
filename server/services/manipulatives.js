@@ -20,6 +20,7 @@
 // sticky notes and labels checked with the site's word rules (textfilter.js), counts and sizes capped.
 import crypto from 'node:crypto';
 import { uid, now, audit, q, tx } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import { config } from '../config.js';
 import { getUser } from '../auth.js';
 import * as S from './schools.js';
@@ -1169,7 +1170,7 @@ export async function classLeft({ classId, userId = null } = {}) {
 }
 /** A school account merged into a student's own: the work moves with them (theirs wins where both joined). */
 export async function accountMerged({ from, into }) {
-  await q.run('UPDATE OR IGNORE manip_work SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('manip_work', ['session_id'], into, from);
   await q.run('DELETE FROM manip_work WHERE user_id=?', from);
 }
 S.onClassLeave(classLeft);

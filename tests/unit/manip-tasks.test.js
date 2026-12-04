@@ -167,7 +167,7 @@ test('Homeroom: a task handed out is a graded handout; the desk card opens the s
   assert.equal(b.tool, 'rekenreks'); assert.equal(b.session, ''); assert.equal(b.prob.prompt, v.prompt); assert.equal(b.prob.box, '2'); assert.equal(b.prob.n, 5);
   assert.ok((await HT.versionsOf(cls)).get(bo.id));
   for (const t of await q.all("SELECT name FROM sqlite_master WHERE type='table'")) {
-    const cols = (await q.all(`PRAGMA table_info(${t.name})`)).map(c => c.name);
+    const cols = (await q.all(`SELECT * FROM pragma_table_info('${t.name}')`)).map(c => c.name);
     for (const c of cols) assert.equal((await q.get(`SELECT COUNT(*) n FROM ${t.name} WHERE CAST(${c} AS TEXT) LIKE ?`, `%${v.prompt.slice(0, 30)}%`)).n, 0, `the problem is never stored (${t.name}.${c})`);
   }
   // Needs a look: three wrong checks in a row

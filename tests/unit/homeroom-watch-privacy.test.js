@@ -61,7 +61,7 @@ const teacher = (await session(rivera)).cookie, aide = (await session(kim)).cook
 const C = `/api/homeroom/${cls.id}`, DK = `/api/desk/${cls.id}`;
 const deskState = s => call(`${DK}/state`, { cookie: s.cookie });
 const board = (ids, extra = '') => call(`${C}/pulse?hv=&w=${ids.map(u => u.id).join(',')}${extra}`, { cookie: teacher });
-const pad = async u => await q.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, u.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
+const pad = async u => await q.run('INSERT INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id, user_id) DO UPDATE SET strokes=excluded.strokes, updated_at=excluded.updated_at', cls.id, u.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
 const PIC = 'data:image/webp;base64,' + 'A'.repeat(2000);
 const snap = s => call(`${DK}/snap`, { cookie: s.cookie, body: { img: PIC, w: 240, h: 150, cur: [0.5, 0.5], on: '' } });
 for (const u of [ava, ben, cleo, dev]) await pad(u);
