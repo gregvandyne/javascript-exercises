@@ -346,8 +346,15 @@ input.dw-digin::placeholder{color:var(--muted);opacity:.6}
 .dw-noise .dw-note{font-size:.8rem;line-height:1.3}
 .dw-noise-status{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-height:44px;font-weight:800;font-size:clamp(1rem,min(12cqh,5cqi),1.8rem)}
 .dw-micbtn{margin-inline-start:auto}
-.dw-noise-face{font-size:1.5em;line-height:1}
-.dw-micchip.is-on{background:var(--bad-bg);color:var(--bad-ink);box-shadow:inset 0 0 0 2px var(--danger)}
+.dw-noise-face{font-size:1.5em;line-height:1;inline-size:1.2em;text-align:center}
+/* Steady labels (public/js/dash-noise.js steady): every text in one grid cell, only the current one visible, so the
+   label keeps the width of its longest text and the line never rewraps when the state changes. */
+.dw-steady{display:inline-grid}
+.dw-steady>span{grid-area:1/1;visibility:hidden}
+.dw-steady>span[data-on]{visibility:visible}
+.dw-noise-msg{margin:0;color:var(--bad-ink);font-weight:700}
+/* Mic on: the red dot and red words, with no box or fill around them (Greg, 4 Dec 2026) */
+.dw-micchip.is-on{color:var(--bad-ink)}
 .dw-meter{position:relative;height:clamp(22px,18cqh,56px);border-radius:999px;background:var(--card-2);box-shadow:inset 0 0 0 2px var(--line);overflow:hidden}
 .dw-meter-zone{position:absolute;inset-block:0;inset-inline-start:0;background:color-mix(in srgb,var(--ok) 22%,transparent);border-inline-end:3px dashed var(--ok)}
 .dw-meter-fill{position:absolute;inset-block:6px;inset-inline-start:6px;max-width:calc(100% - 12px);border-radius:999px;background:var(--ok);inline-size:0}
@@ -2266,7 +2273,8 @@ button.dw5-clbox:focus-visible{outline:3px solid var(--focus);outline-offset:2px
 .dash-stkbtn[aria-pressed="true"]{background:var(--current);border-color:var(--current);color:var(--on-current)}
 .dash-stkghost{position:fixed;z-index:1000;width:96px;height:96px;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none;opacity:.9;filter:drop-shadow(0 6px 12px rgba(20,20,20,.25))}
 /* The panel: a drawer at the side of the board (the board makes room for it), a sheet at the bottom on a phone. */
-.dash-stkpanel{position:fixed;z-index:60;top:var(--s4);bottom:var(--s4);inset-inline-end:var(--s4);width:360px;display:flex;flex-direction:column;gap:var(--s2);background:var(--card);color:var(--text);border-radius:var(--r);padding:var(--s4);box-shadow:var(--shadow-lg)}
+/* (--stk-top and --stk-bottom: the dashboard's own top and bottom, set by public/js/dash-stickers.js placePanel) */
+.dash-stkpanel{position:fixed;z-index:60;top:var(--stk-top,var(--s4));bottom:var(--stk-bottom,var(--s4));inset-inline-end:var(--s4);width:360px;display:flex;flex-direction:column;gap:var(--s2);background:var(--card);color:var(--text);border-radius:var(--r);padding:var(--s4);box-shadow:var(--shadow-lg)}
 .dash-stkpanel[hidden]{display:none}
 .dash-stk-open .dash{padding-inline-end:calc(360px + 2 * var(--s4))}
 .dash-stkhead{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}

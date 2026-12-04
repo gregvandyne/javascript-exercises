@@ -410,6 +410,21 @@ export function createStickers(opts) {
     document.addEventListener('pointercancel', ev => { if (pick && ev.pointerId === pick.id) { if (pick.on) delete pick.b.dataset.dragged; pick = null; endGhost(); } });
     return { el: root, q, show, filtered, theme, lang, shape };
   }
+  /** The panel spans the dashboard's own height (Greg, 4 Dec 2026: it covered the site's header and the Stickers,
+   *  Projector and Edit screen buttons): from the top of the board, never above anything stuck to the top of the
+   *  screen (the site's bar; the class switcher where it sticks), down to the board's bottom, kept on screen. The
+   *  phone's bottom sheet (dash.css) ignores this. */
+  function placePanel() {
+    if (!panel || panel.el.hidden) return;
+    const r = grid.getBoundingClientRect(), gap = 8;
+    const stuck = [...document.querySelectorAll('.topbar, .dash-switch')]
+      .filter(e => ['sticky', 'fixed'].includes(getComputedStyle(e).position)).map(e => e.getBoundingClientRect().bottom);
+    const top = Math.max(gap, r.top, ...stuck.map(b => b + gap));
+    const bottom = Math.max(gap, window.innerHeight - Math.min(r.bottom, window.innerHeight - gap));
+    panel.el.style.setProperty('--stk-top', `${Math.round(top)}px`);
+    panel.el.style.setProperty('--stk-bottom', `${Math.round(bottom)}px`);
+  }
+  const placeSoon = () => requestAnimationFrame(placePanel);
   const api = {
     render,
     draw: () => { if (idx) draw(); },
@@ -421,6 +436,7 @@ export function createStickers(opts) {
       panel ||= makePanel();
       panel.el.hidden = false;
       document.body.classList.add('dash-stk-open');
+      placePanel(); requestAnimationFrame(placePanel);   // (again once the board has made room for the panel)
       document.getElementById('dash-stickers-btn')?.setAttribute('aria-expanded', 'true');
       panel.show();
       ready().then(() => panel.show()).catch(() => { const c = panel.el.querySelector('.dash-stkcount'); if (c) c.textContent = W.failed; });
@@ -436,6 +452,7 @@ export function createStickers(opts) {
     },
     toggle() { if (panel && !panel.el.hidden) api.close(); else api.open(); },
   };
-  addEventListener('resize', () => requestAnimationFrame(() => api.draw()));
+  addEventListener('resize', () => requestAnimationFrame(() => { api.draw(); placePanel(); }));
+  addEventListener('scroll', placeSoon, { passive: true, capture: true });
   return api;
 }

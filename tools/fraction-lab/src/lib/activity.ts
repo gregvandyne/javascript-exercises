@@ -3,7 +3,7 @@
 // server/services/game-sets.js cleanFractionItems checks it the same way). Both are read back through the same checks,
 // so a stale or hand-edited entry can shift an activity but never break it. Later versions must keep reading older items.
 
-import { ITEMS, type Item } from './items.ts'
+import { ITEMS, itemOf, type Item } from './items.ts'
 import { kind, type KindName } from './kinds.ts'
 import { DEFAULT_PLAN, MAX_PROBLEMS, parsePlan, makeProblems, planFits, storePlan, SET_SIZE, type Plan } from './plan.ts'
 import { isValidProblem, type Mode, type Problem } from './problem.ts'
@@ -70,7 +70,7 @@ export function newActivity(kindName: KindName, random: () => number = Math.rand
     ...shared,
     kind: 'fractionOfWhole',
     problems: makeProblems(DEFAULT_PLAN, SET_SIZE, random),
-    item: 'donut',
+    item: 'petri',
     plan: { ...DEFAULT_PLAN },
   }
 }
@@ -79,7 +79,7 @@ export function newActivity(kindName: KindName, random: () => number = Math.rand
 export const displayTitle = (activity: Pick<Activity, 'title' | 'kind'>) =>
   activity.title.trim() || kind(activity.kind).title
 
-/** The item problem `index` (from 0) is worked on: Mixed goes donut, pizza, cookie… and round again. */
+/** The item problem `index` (from 0) is worked on: Mixed goes Petri dish, microscope view, colony plate… and round again. */
 export const itemFor = (choice: ItemChoice, index: number): Item =>
   choice === 'mixed' ? ITEMS[index % ITEMS.length] : choice
 
@@ -155,7 +155,7 @@ export type StoredActivity = {
    * not typed yet. Multiplying fractions: the two factors as written, ["2 1/3", "3/4"].
    */
   p: unknown[][]
-  /** Fraction of a whole's item, or "mixed"; a donut when it's missing. */
+  /** Fraction of a whole's item, or "mixed"; a Petri dish when it's missing. */
   i?: string
   /** Multiplying fractions' card and overlay colours; blue and yellow when it's missing. */
   c?: string[]
@@ -185,7 +185,7 @@ export function toStored(activity: Activity): StoredActivity {
       [numerator, denominator, whole].map((n) => (Number.isFinite(n) ? n : null)),
     )
     stored.g = storePlan(activity.plan)
-    if (activity.item !== 'donut') stored.i = activity.item
+    if (activity.item !== 'petri') stored.i = activity.item
   }
   if (activity.mode === 'watch') stored.m = 'w'
   if (activity.perStudent) stored.r = 1
@@ -238,7 +238,8 @@ export function fromStored(data: unknown, { forStudent = false } = {}): Activity
     .filter((p) => !forStudent || isValidProblem(p))
     .slice(0, MAX_PROBLEMS)
   if (forStudent && !problems.length) return null
-  const item = d.i === 'mixed' ? 'mixed' : ITEMS.find((it) => it === d.i) ?? 'donut'
+  // (a food saved before the lab samples opens as the sample that replaced it: items.ts itemOf)
+  const item = d.i === 'mixed' ? 'mixed' : itemOf(d.i) ?? 'petri'
   return {
     ...shared,
     kind: 'fractionOfWhole',

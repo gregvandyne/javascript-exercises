@@ -144,8 +144,8 @@ test('make problems with AI: only with BRB.canWriteClues; the problems land in t
     await g.viewIs('edit');
     assert.equal(await g.frame.getByRole('heading', { name: /Make problems with AI/ }).count(), 0);
   } finally { await g.ctx.close(); }
-  // with it: the teacher's line and how many go out; the problems, the food and the title come in
-  g = await open({ width: 1280, height: 800, clues: true, draft: { title: 'Pizza halves', food: 'pizza', problems: [[1, 2, 8], [1, 4, 12], [3, 4, 20]] } });
+  // with it: the teacher's line and how many go out; the problems, the lab sample and the title come in
+  g = await open({ width: 1280, height: 800, clues: true, draft: { title: 'Cell halves', food: 'scope', problems: [[1, 2, 8], [1, 4, 12], [3, 4, 20]] } });
   try {
     await g.frame.getByRole('button', { name: /I’m a teacher/ }).click();
     await g.frame.getByRole('button', { name: 'Fraction of a whole' }).first().click();
@@ -158,13 +158,13 @@ test('make problems with AI: only with BRB.canWriteClues; the problems land in t
     const asks = await g.msgs('brb:fractions');
     assert.deepEqual(asks.map((m) => [m.ask, m.kind, m.count]), [['halves and fourths, grade 3', 'whole', 5]]);
     await g.shot('ai-made');
-    // Share: the AI's problems are what students get, with the food it picked
+    // Share: the AI's problems are what students get, with the lab sample it picked
     await g.frame.getByRole('button', { name: 'Share with students' }).click();
     await g.frame.locator('[data-code]').waitFor();
     const [save] = await g.msgs('brb:set-save');
     assert.deepEqual(save.items[0].p, [[1, 2, 8], [1, 4, 12], [3, 4, 20]]);
-    assert.equal(save.items[0].i, 'pizza');
-    assert.equal(save.title, 'Pizza halves');
+    assert.equal(save.items[0].i, 'scope');
+    assert.equal(save.title, 'Cell halves');
     assert.deepEqual(g.errors, []);
   } finally { await g.ctx.close(); }
   // an error from the AI is said in the panel, and nothing changes

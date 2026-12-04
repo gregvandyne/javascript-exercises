@@ -187,12 +187,16 @@ export const timeTotal = it => it.p.reduce((t, x) => t + (it.n || TIME_PARTS[it.
 
 // ---------------------------------------------------------------- Fraction Lab: one activity per set
 // One item, the game's compact form without the title (tools/fraction-lab/src/lib/activity.ts toItem; the title is the
-// set's own name): { t?: 'm' (Multiplying fractions; none: Fraction of a whole), p: problems (1 to 20), i?: the food
-// (Fraction of a whole), c?: [card, overlay] colors (Multiplying), m?: 'w' (Watch), r?: 1 (a new set for each student),
+// set's own name): { t?: 'm' (Multiplying fractions; none: Fraction of a whole), p: problems (1 to 20), i?: the lab
+// sample (Fraction of a whole; a food named by an older set is kept as the sample that replaced it, FRACTION.former), c?: [card, overlay] colors (Multiplying), m?: 'w' (Watch), r?: 1 (a new set for each student),
 // g?: the problem settings (with r only) }. Numbers, fixed words and factors like "2 1/3" only, never free text. A
 // problem is checked by the game's own rules (tools/fraction-lab/src/lib/problem.ts isValidProblem, product.ts
 // productIssues), mirrored here and cross-checked against them in tests/unit/fraction-lab.test.js.
-export const FRACTION = { max: 20, items: ['donut', 'pizza', 'cookie', 'cake', 'watermelon', 'cheese'], colors: ['blue', 'yellow', 'red', 'green', 'orange', 'purple', 'pink', 'teal'] };
+export const FRACTION = {
+  max: 20, items: ['petri', 'scope', 'colony', 'crystal', 'beaker', 'seeds'],
+  // the foods the samples replaced (docs/decisions.md "Fraction Lab: lab samples instead of food"; items.ts FORMER)
+  former: { donut: 'petri', pizza: 'scope', cookie: 'colony', cake: 'crystal', watermelon: 'beaker', cheese: 'seeds' },
+  colors: ['blue', 'yellow', 'red', 'green', 'orange', 'purple', 'pink', 'teal'] };
 /** Fraction of a whole: numerator/denominator of whole, 2 to 12 equal groups, a whole up to 60 that splits evenly. */
 export const fractionOk = ([n, d, w]) => [n, d, w].every(Number.isInteger) && d >= 2 && d <= 12 && n >= 1 && n < d && w >= d && w <= 60 && w % d === 0;
 /** "2 1/3", "3" or "2/3" as { whole, numerator, denominator }, or null (product.ts parseFactor). */
@@ -263,7 +267,11 @@ export function cleanFractionItems(raw) {
     }
   } else {
     if (it.c !== undefined) return null;
-    if (it.i !== undefined) { if (it.i !== 'mixed' && !FRACTION.items.includes(it.i)) return null; out.i = it.i; }
+    if (it.i !== undefined) {
+      const i = Object.hasOwn(FRACTION.former, it.i) ? FRACTION.former[it.i] : it.i;
+      if (i !== 'mixed' && !FRACTION.items.includes(i)) return null;
+      out.i = i;
+    }
   }
   if (it.m !== undefined) { if (it.m !== 'w') return null; out.m = 'w'; }
   if (it.r !== undefined) { if (it.r !== 1) return null; out.r = 1; }
@@ -275,7 +283,7 @@ export function cleanFractionItems(raw) {
   }
   return [out];
 }
-const FRACTION_ITEM = { donut: 'donut', pizza: 'pizza', cookie: 'cookie', cake: 'cake', watermelon: 'watermelon', cheese: 'cheese', mixed: 'mixed foods' };
+const FRACTION_ITEM = { petri: 'Petri dish', scope: 'microscope view', colony: 'colony plate', crystal: 'crystal dish', beaker: 'beaker', seeds: 'seed tray', mixed: 'mixed lab samples' };
 
 // ---------------------------------------------------------------- Crossword: one puzzle per set
 // [{ t: title ('' allowed), w: [[word, clue], ...] (3-30), r: the layout's seed, b: word bank shown, h: hints allowed }].
@@ -868,7 +876,7 @@ export function labelOf(slug, items) {
   }
   if (slug === 'fraction-lab') {
     const n = a.p.length;
-    return `${a.t === 'm' ? 'Multiplying fractions' : `Fraction of a whole (${FRACTION_ITEM[a.i || 'donut']})`}, ${n} problem${n === 1 ? '' : 's'}${a.r ? ' (different for each student)' : ''}${a.m === 'w' ? ', Watch' : ''}`;
+    return `${a.t === 'm' ? 'Multiplying fractions' : `Fraction of a whole (${FRACTION_ITEM[FRACTION.former[a.i] || a.i || 'petri'] || 'Petri dish'})`}, ${n} problem${n === 1 ? '' : 's'}${a.r ? ' (different for each student)' : ''}${a.m === 'w' ? ', Watch' : ''}`;
   }
   if (slug === CANVAS_KIND) return `${items.length} question${items.length === 1 ? '' : 's'}`;
   if (slug === 'mistake-hunt') {

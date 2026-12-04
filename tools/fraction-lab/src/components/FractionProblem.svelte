@@ -20,7 +20,7 @@
 
   type Props = {
     problem: Problem
-    /** The food being shared, and so its words: "sprinkles" or "pepperoni". */
+    /** The lab sample being shared, and so its words: "germs" or "cells". */
     item: Item
     /** Watch mode: no −/+ or taps; each press plays the next step by itself. */
     watch: boolean
@@ -39,7 +39,7 @@
   /** Seeds and holes pop up where they're dealt; everything else is thrown. */
   const pops = ARRIVAL[item] === 'pop'
   /** Drawn toppings (chocolate chips, candles) fly as their own drawing. */
-  const FlyingTopping = item === 'donut' || item === 'pizza' ? null : ITEM_TOPPING[item]
+  const FlyingTopping = $derived(ITEM_TOPPING[item])
   const share = shareOf(problem)
   const pieces = fractionName(problem.denominator, 2)
   const COLORS = ['#ff4d4d', '#ffb020', '#ffe14d', '#2fbf71', '#3d8bff', '#9b5cff']
@@ -789,20 +789,12 @@
       </span>
     {/each}
     {#each flying as f (f.id)}
-      {#if FlyingTopping}
-        <!-- The same drawing as the landed topping, spinning as it flies. -->
-        <svg
-          class="topping"
-          viewBox="-16 -16 32 32"
-          style={`transform: translate(${f.x}px, ${f.y}px) scale(${donut?.unitScale() ?? 1})`}
-        ><FlyingTopping rotation={f.rotation} toward={f.rotation} /></svg>
-      {:else}
-      <span
-        class="sprinkle"
-        class:pepperoni={item === 'pizza'}
-        style={`transform: translate(${f.x}px, ${f.y}px) rotate(${f.rotation}deg) scale(${donut?.unitScale() ?? 1});${item === 'pizza' ? '' : ` background: ${f.color}`}`}
-      ></span>
-      {/if}
+      <!-- The same drawing as the landed topping, spinning as it flies. -->
+      <svg
+        class="topping"
+        viewBox="-16 -16 32 32"
+        style={`transform: translate(${f.x}px, ${f.y}px) scale(${donut?.unitScale() ?? 1})`}
+      ><FlyingTopping rotation={f.rotation} toward={f.rotation} /></svg>
     {/each}
   </div>
 </main>
@@ -1233,32 +1225,7 @@
     z-index: 3;
   }
 
-  .flying .sprinkle {
-    position: absolute;
-    left: -13px;
-    top: -4.5px;
-    width: 26px;
-    height: 9px;
-    border-radius: 4.5px;
-    box-shadow: 1px 2.5px 0 #2b2b3a2e;
-  }
-
-  /* A thrown pepperoni: matches the landed one (rim, red middle, flecks of fat). */
-  .flying .pepperoni {
-    left: -11.5px;
-    top: -11.5px;
-    width: 23px;
-    height: 23px;
-    border-radius: 50%;
-    background:
-      radial-gradient(circle at 34% 39%, #f3b892 0 1.9px, transparent 2.3px),
-      radial-gradient(circle at 65% 57%, #f3b892 0 1.6px, transparent 2px),
-      radial-gradient(circle at 48% 70%, #f3b892 0 1.7px, transparent 2.1px),
-      radial-gradient(circle at 48% 48%, #c4372b 0 9px, #a3261f 9.4px);
-    box-shadow: 1px 2.5px 0 #2b2b3a33;
-  }
-
-  /* A thrown chocolate chip or candle: its own drawing, 32 units across like the landed one. */
+  /* A thrown topping: its own drawing, 32 units across like the landed one. */
   .flying .topping {
     position: absolute;
     left: -16px;

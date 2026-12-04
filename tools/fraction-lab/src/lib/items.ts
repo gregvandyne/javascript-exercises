@@ -1,15 +1,26 @@
-// The round food a problem is worked on, and the words students see for it (in the player's language: i18n.ts).
+// The round lab sample a problem is worked on, and the words students see for it (in the player's language: i18n.ts).
+// The samples replaced six foods (docs/decisions.md "Fraction Lab: lab samples instead of food"); a saved activity or
+// link that names a food opens with the sample in its place (itemOf).
 import { t, tn } from './i18n.ts'
 
-export type Item = 'donut' | 'pizza' | 'cookie' | 'cake' | 'watermelon' | 'cheese'
+export type Item = 'petri' | 'scope' | 'colony' | 'crystal' | 'beaker' | 'seeds'
 
-/** Every item, in the order the editor lists them. The donut is the default. */
-export const ITEMS: Item[] = ['donut', 'pizza', 'cookie', 'cake', 'watermelon', 'cheese']
+/** Every item, in the order the editor lists them. The Petri dish is the default. */
+export const ITEMS: Item[] = ['petri', 'scope', 'colony', 'crystal', 'beaker', 'seeds']
+
+/** The food each sample took the place of, as saved activities and links may still name them. */
+const FORMER: Record<string, Item> = { donut: 'petri', pizza: 'scope', cookie: 'colony', cake: 'crystal', watermelon: 'beaker', cheese: 'seeds' }
+
+/** An item from a saved or sent name (a sample, or the food it replaced), or null for anything else. */
+export function itemOf(value: unknown): Item | null {
+  if (typeof value !== 'string') return null
+  return ITEMS.find((item) => item === value) ?? (Object.hasOwn(FORMER, value) ? FORMER[value] : null)
+}
 
 export type ItemWords = {
-  /** For a list of items to choose from: "Donut". */
+  /** For a list of items to choose from: "Petri dish". */
   label: string
-  /** More than one topping, as a prompt asks for them: "sprinkles". */
+  /** More than one topping, as a prompt asks for them: "germs". */
   toppings: string
 }
 
@@ -30,26 +41,25 @@ export const ITEM_WORDS: Record<Item, ItemWords> = Object.fromEntries(
 
 /**
  * How an item's toppings arrive: thrown in an arc from the edge of the screen, or
- * popping up in place, for toppings that grow out of the food (seeds, holes).
+ * popping up in place, for toppings that grow where they are (colonies, bubbles, sprouts).
  */
 export type Arrival = 'throw' | 'pop'
 
 export const ARRIVAL: Record<Item, Arrival> = {
-  donut: 'throw',
-  pizza: 'throw',
-  cookie: 'throw',
-  cake: 'throw',
-  watermelon: 'pop',
-  cheese: 'pop',
+  petri: 'throw',
+  scope: 'throw',
+  colony: 'pop',
+  crystal: 'throw',
+  beaker: 'pop',
+  seeds: 'pop',
 }
 
-/** Reads `?item=pizza`, `?item=cheese` and so on. Anything else is a donut. */
+/** Reads `?item=scope`, `?item=seeds` (or a former food) and so on. Anything else is a Petri dish. */
 export function itemFromParams(params: URLSearchParams): Item {
-  const value = params.get('item')
-  return ITEMS.find((item) => item === value) ?? 'donut'
+  return itemOf(params.get('item')) ?? 'petri'
 }
 
-/** "1 sprinkle", "2 sprinkles": the topping word for a count. */
+/** "1 germ", "2 germs": the topping word for a count. */
 export function toppingsFor(item: Item, count: number): string {
   return tn(`top.${item}`, count)
 }
