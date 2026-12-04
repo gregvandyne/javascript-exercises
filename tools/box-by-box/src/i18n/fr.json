@@ -413,6 +413,7 @@
 "q.pressCheck":"Appuie sur Vérifier, ou sur Entrée.",
 "q.skip.addCarried":"{a} × {b} = {p}. Ajoute maintenant la retenue de {c} : combien font {p} + {c} ?",
 "q.notQuite":"Pas tout à fait.",
+"q.notYet": "Pas encore.",
 "q.skip.notIt":"Ce n’est pas {x}. Compte avec ▲ pour trouver.",
 "q.skip.notItMul":"{x}, ce n’est pas {a} × {b}. Compte de {a} en {a} avec ▲ pour trouver.",
 "q.skip.first":"Compte d’abord avec ▲.",
