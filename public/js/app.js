@@ -278,11 +278,12 @@ on(window, 'pageshow', e => { if (e.persisted) $$('[data-busy]').forEach(b => { 
 
 // ---- 🌐 language menu and the account menu behind the avatar (Me, My school, Settings: Theme, Plans): a <details> of
 // plain links (works without JS); here we add Escape, outside-click and arrow keys ----
-if (FIRST) for (const d of $$('[data-langpick],[data-acctpick]')) {
+if (FIRST) for (const d of $$('[data-langpick],[data-acctpick],[data-classpick]')) {
   const links = () => $$('li > a', d);
   const close = (focus = true) => { if (!d.open) return; d.open = false; if (focus) $('summary', d).focus(); };
-  // The language menu opens on the current language, the account menu on its first item.
-  const first = () => (d.matches('[data-langpick]') && links().find(a => a.getAttribute('aria-current') === 'true')) || links()[0];
+  // The language menu opens on the current language, the class switcher (routes/homeroom-views.js) on the current class,
+  // the account menu on its first item.
+  const first = () => (d.matches('[data-langpick],[data-classpick]') && links().find(a => a.getAttribute('aria-current') === 'true')) || links()[0];
   d.addEventListener('toggle', () => { if (d.open) { const a = first(); if (a) a.focus(); } });
   d.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }

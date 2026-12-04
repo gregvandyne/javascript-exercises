@@ -13,6 +13,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import { html, raw } from '../views/html.js';
+import { ico } from '../views/icon.js';
 import { page, notFound, VERSION } from '../views/layout.js';
 import { config } from '../config.js';
 import * as auth from '../auth.js';
@@ -454,7 +455,8 @@ registerIntegration({
 });
 export function gcRosterHint(req, c) {
   if (!GC.enabled() || !GC.mayConnect(req.user)) return '';
-  return html`<p class="small gc-hint">🎓 ${tHtml(req.t, 'gclassroom.roster.hint', { link: html`<a href="${pagePath(c.id)}#gc-roster">${req.t('gclassroom.roster.hintLink')}</a>` })}</p>`;
+  // A row of its own with the link as a button (the Students tab puts it at the foot of the Google panel).
+  return html`<p class="gc-hint">${ico('🎓', { size: 20 })} ${tHtml(req.t, 'gclassroom.roster.hint', { link: html`<a class="btn btn-sm" href="${pagePath(c.id)}#gc-roster">${req.t('gclassroom.roster.hintLink')}</a>` })}</p>`;
 }
 /** May this teacher post this class's lessons to its linked Classroom class now (connected, allowed to post, linked)? */
 export const gcCanPost = (req, c) => !!(GC.enabled() && req.user && GC.mayConnect(req.user) && GC.linkOf(c.id) && GC.connectionState(req.user.id) === 'ok' && GC.can(req.user.id, 'coursework'));

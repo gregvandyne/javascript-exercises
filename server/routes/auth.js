@@ -16,7 +16,7 @@ import { CharacterError, saveCharacter, clearCharacter } from '../services/chara
 import { characterPanel } from '../views/character.js';
 import { isSchoolStaff, isPlatformAdmin, schoolToSetUp, soloSchoolAdmin, invitesFor, staffName, noFriendsAccount, classesOf, setOwnStaffName, teacherToBe, adminSchools } from '../services/schools.js';
 import { cleanRealName, REAL_NAME_MAX, cleanName } from '../services/textfilter.js';
-import { navBadges } from '../services/badges.js';
+import { navBadges, unreadHref } from '../services/badges.js';
 import { rateLimit, allow, count, ipOf, loginLockKey, GUESTS_PER_IP_HOUR, SIGNUP } from '../services/ratelimit.js';
 import { availableLocales, normalizeCode, tHtml, setLangCookie, saveUserLang } from '../i18n/index.js';
 import { THEMES, THEME_ICONS, normalizeTheme, setThemeCookie, saveUserTheme } from '../theme.js';
@@ -507,16 +507,19 @@ export function chatPanel(req) {
  */
 function kidMe(req, res) {
   const t = req.t, u = req.user;
-  const nb = navBadges(u), friendsN = (nb.requests || 0) + (nb.unread || 0);
+  const nb = navBadges(u);
   const classes = classesOf(u.id, 'student');
-  const sub = [nb.requests && t('me.tiles.requests', { count: nb.requests }), nb.unread && t('me.tiles.unread', { count: nb.unread })].filter(Boolean).join(' · ');
+  // The Me tab's badge, said where it comes from: new messages are a row of their own at the top that opens the thread
+  // they are in (the inbox when they are from more than one person); friend requests stay on Friends.
+  const sub = nb.requests ? t('me.tiles.requests', { count: nb.requests }) : '';
   const row = (href, emo, label, extra = '', badge = 0, id = '') => html`<li><a class="me-row" href="${href}"${id ? html` id="${id}"` : ''}><span class="me-i" aria-hidden="true">${ico(emo, { size: 30 })}</span><span class="me-rt"><span>${label}</span>${extra ? html`<small>${extra}</small>` : ''}</span>${badge ? html`<span class="badge" aria-label="${t('layout.badgeNew', { count: badge })}">${badge > 9 ? '9+' : badge}</span>` : html`<span class="me-chev flip" aria-hidden="true">›</span>`}</a></li>`;
   const body = html`<div class="me-k">
     <section class="panel me-card">${avatar(u, 112)}<h1 dir="auto">${u.display_name}</h1><span class="me-user" dir="ltr">${u.username}</span>
       <a class="btn btn-primary" href="/me/character" id="me-character">${ico('🎨', { size: 20 })} ${t('kidMe.character')}</a></section>
     ${meFamilyPanel(req)}
     <ul class="me-list">
-      ${noFriendsAccount(u) ? '' : row('/friends', '👫', t('me.tiles.friends'), sub || t('kidMe.friendsSub'), friendsN, 'me-friends')}
+      ${nb.unread ? row(unreadHref(u), '💬', t('me.tiles.unread', { count: nb.unread }), '', nb.unread, 'me-unread') : ''}
+      ${noFriendsAccount(u) ? '' : row('/friends', '👫', t('me.tiles.friends'), sub || t('kidMe.friendsSub'), nb.requests || 0, 'me-friends')}
       ${row('/favorites', '❤️', t('me.tiles.favorites'), t('kidMe.favoritesSub'), 0, 'me-favorites')}
       ${classes.map(c => row(`/class/${c.id}`, '🏫', t('kidMe.myClass'), c.name, 0, ''))}
       ${row('/me/settings', '⚙️', t('me.tiles.settings'), t('kidMe.settingsSub'), 0, 'me-settings')}
@@ -561,8 +564,8 @@ router.get('/me', auth.requireUser, (req, res) => {
     // Oomba team's messages.
     !noFriends && ['👫', t('me.tiles.friends'), '/friends', nb_.requests ? t('me.tiles.requests', { count: nb_.requests }) : ''],
     // the Me badge's source, said where it comes from: new messages on the Chat tile
-    noFriends ? ['📬', t('team.name'), '/chat', nb_.unread ? t('me.tiles.unread', { count: nb_.unread }) : '']
-      : ['💬', t('me.tiles.chat'), '/chat', nb_.unread ? t('me.tiles.unread', { count: nb_.unread }) : ''],
+    noFriends ? ['📬', t('team.name'), nb_.unread ? unreadHref(u) : '/chat', nb_.unread ? t('me.tiles.unread', { count: nb_.unread }) : '']
+      : ['💬', t('me.tiles.chat'), nb_.unread ? unreadHref(u) : '/chat', nb_.unread ? t('me.tiles.unread', { count: nb_.unread }) : ''],
     u.role === 'admin' && ['🛡️', t('me.tiles.admin'), '/admin'],
     // Settings (/me/settings): plan and billing, language, appearance, password and sign out.
     ['⚙️', t('me.tiles.settings'), '/me/settings'],

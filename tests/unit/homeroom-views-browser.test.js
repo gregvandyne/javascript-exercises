@@ -181,7 +181,8 @@ test('Classroom keeps its tab and scroll; deep links and a reload on every view;
     assert.equal(await sideways(page), 0, k);
   }
   // another class from the switcher: the same view of it
-  await page.selectOption('#hr-class', cls2.id);
+  await page.click('#hr-class > summary');
+  await page.click(`#hr-class a[data-cv-class="${cls2.id}"]`);
   await page.waitForURL(`${BASE}/class/${cls2.id}`);
   await shown(page, 'classroom');
   assert.deepEqual(errors, []);
@@ -288,7 +289,8 @@ test('Classroom on a phone is calm: no Live button, Build and Find in one row, O
   if (bub) assert.ok(bub.y >= seg.y + seg.height || bub.x >= seg.x + seg.width, 'Oomba does not cover the switch');
   assert.equal(await sideways(page), 0);
   // All classes (the switcher's last option): the list of classes
-  await page.selectOption('#hr-class', { label: 'All classes' });
+  await page.click('#hr-class > summary');
+  await page.click('#hr-class a[data-cv-all]');
   await page.waitForURL(/\/teach\?all=1$/);
   // Homeroom's ⋯ menu: Host a live activity, the address the tile had, opened in Homeroom's layer
   await page.goto(`${BASE}/class/${cls.id}/hub`); await page.waitForSelector('.hr-desk');

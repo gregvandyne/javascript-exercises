@@ -13,8 +13,26 @@
 /* (the switcher and the tabs are the bar's own items: on a short bar, the Oomba chat open beside it, public/js/class-views.js
    fit() narrows the switcher, its name ending in an ellipsis (cv-slim, cv-snug); the tabs stay whole and on its row) */
 .cv-nav{display:contents}
-/* (the id: the class page's stylesheet makes every select.input 50px tall) */
-#cv-bar .cv-class{flex:none;width:auto;min-width:0;max-width:240px;height:46px;min-height:0;border-radius:999px;font-weight:800;font-size:1.05rem;padding-block:6px;padding-inline:16px 36px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+/* the class switcher (routes/homeroom-views.js classPicker): our own menu, a pill like the tabs beside it */
+#cv-bar .cv-class{position:relative;flex:none;min-width:0;max-width:240px}
+#cv-bar .cv-classbtn{display:flex;align-items:center;gap:8px;height:46px;padding-inline:16px 14px;border:2px solid var(--line);border-radius:999px;background:var(--card);box-shadow:0 3px 0 var(--line);font-weight:800;font-size:1.05rem;color:var(--text);cursor:pointer;list-style:none;user-select:none}
+#cv-bar .cv-classbtn::-webkit-details-marker{display:none}
+#cv-bar .cv-classbtn .cv-chev{margin-inline-start:auto}
+#cv-bar .cv-classbtn:hover{background:var(--hover)}
+#cv-bar .cv-classbtn:focus-visible{outline:3px solid var(--focus,var(--link));outline-offset:2px}
+#cv-bar .cv-class[open]>.cv-classbtn{border-color:var(--accent-line,var(--line));box-shadow:0 1px 0 var(--line);transform:translateY(2px)}
+.cv-classname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-chev{flex:none;font-size:.8em;color:var(--muted);transition:transform .15s}
+.cv-class[open] .cv-chev{transform:rotate(180deg)}
+.cv-classmenu{position:absolute;inset-inline-start:0;top:calc(100% + 8px);z-index:90;min-width:max(100%,220px);max-width:min(320px,calc(100vw - 24px));max-height:min(60vh,420px);overflow:auto;overscroll-behavior:contain;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-lg)}
+.cv-classlist{list-style:none;margin:0;padding:0}
+#cv-bar .cv-classlist a{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px 0 8px;border-radius:var(--r-sm);color:var(--text);font-weight:700;text-decoration:none}
+.cv-classlist a>span:last-child{min-width:0;overflow-wrap:anywhere}
+#cv-bar .cv-classlist a:hover,#cv-bar .cv-classlist a:focus-visible{background:var(--hover);text-decoration:none}
+#cv-bar .cv-classlist a[aria-current]{color:var(--link);background:var(--accent-soft)}
+.cv-check{flex:none;width:1.2em;text-align:center;font-weight:800}
+.cv-classall{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+#cv-bar .cv-classall a{color:var(--link)}
 .cv-bar .hr-tabs{margin:0;flex:none}
 .cv-bar .hr-tabs a[aria-busy="true"]{cursor:progress;opacity:.7}
 .cv-acts{display:none;align-items:center;flex-wrap:nowrap;gap:8px;flex:1 1 auto;min-width:0;
@@ -73,7 +91,8 @@
   .cv-bar.cv-snug{padding-inline:8px;gap:6px}
   .cv-bar.cv-snug .hr-tabs a{padding:0 7px;font-size:.875rem}
   #cv-bar.cv-slim .cv-class{max-width:9.5rem}
-  #cv-bar.cv-snug .cv-class{max-width:7.5rem;padding-inline:12px 26px;font-size:.95rem}
+  #cv-bar.cv-snug .cv-class{max-width:7.5rem}
+  #cv-bar.cv-snug .cv-classbtn{padding-inline:12px 10px;gap:4px;font-size:.95rem}
   #cv-bar.cv-bare .cv-class{max-width:6rem}
 }
 
@@ -152,7 +171,8 @@ body.cv-page.dash-projector .cv-projname{display:block;font-size:1.6rem;margin:0
 @media (max-width:819px){
   .cv-bar{position:relative;top:auto;padding:8px}
   /* (the switcher keeps room for a class's name: "Room 12", not "Room"; a long name ends in an ellipsis) */
-  #cv-bar .cv-class{max-width:none;flex:1 1 128px;min-width:128px;padding-inline:12px 28px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+  #cv-bar .cv-class{max-width:none;flex:1 1 128px;min-width:128px}
+  #cv-bar .cv-classbtn{padding-inline:12px 10px;justify-content:space-between}
   .cv-acts{max-width:calc(100% - 136px);gap:6px}
   .cv-acts .btn{padding-inline:10px}
   .cv-acts .hr-grow{display:none}
@@ -165,7 +185,8 @@ body.cv-page.dash-projector .cv-projname{display:block;font-size:1.6rem;margin:0
 @media (max-height:520px) and (min-width:600px) and (orientation:landscape){
   .cv-bar:not(.cv-two){flex-wrap:nowrap;min-height:0;flex-shrink:0;padding:6px 12px;gap:8px}
   .cv-bar:not(.cv-two) .hr-tabs{order:0;flex:0 1 auto}
-  #cv-bar:not(.cv-two) .cv-class{flex:0 1 auto;height:42px;max-width:200px}
+  #cv-bar:not(.cv-two) .cv-class{flex:0 1 auto;max-width:200px}
+  #cv-bar:not(.cv-two) .cv-classbtn{height:42px}
 }
 /* the smallest phones: the pill's three words fit (360 px) */
 @media (max-width:400px){.cv-bar .hr-tabs a{padding:0 4px;min-width:0}}
