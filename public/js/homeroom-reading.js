@@ -104,7 +104,13 @@ export function readingLayer(opts) {
   function push(hash) { if (location.hash !== hash) history.pushState({ ...(history.state || {}), hrread: hash }, '', `${plain()}${hash}`); }
   function close() {
     if (!R.el) return;
-    if (history.state && history.state.hrread && location.hash === history.state.hrread) { history.back(); return; }
+    if (history.state && history.state.hrread && location.hash === history.state.hrread) {
+      history.back();
+      // (a reader frame that loaded a page of its own, e.g. Next tapped before its script took the link over, holds the
+      // step back: it goes back in the frame and the desk never hears. Still open a moment later: close it here)
+      const el = R.el; setTimeout(() => { if (R.el === el && hashOf()) { hide(); history.replaceState(history.state, '', plain()); } }, 400);
+      return;
+    }
     hide();
     if (hashOf()) history.replaceState(history.state, '', plain());
   }

@@ -120,6 +120,29 @@ test('the dock\'s Library: books for the class\'s grade, a book read in the desk
   } finally { H.setLive(teacher, cls, 'end'); }
 });
 
+test('Next tapped before the reader\'s script has loaded: the page stays the desk\'s reader, and Back to my desk still closes it', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  // (the full browser run on a busy machine tapped Next while public/js/library.js was still loading: the plain link
+  // loaded ?p=2 in the frame without in=hr, and the frame then held the desk's step back, so the reader stayed open)
+  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ivy' }).user.id); S.addToClass(boss, cls.id, kid.id);
+  const { ctx, page, errors } = await open(getUser(kid.id), `/class/${cls.id}/desk`, VIEWS[0][1], true);
+  await page.waitForSelector('.hd-desk');
+  await page.click('.hd-dockbtn[data-hd="library"]');
+  await page.locator('.hd-rd .rdp-book', { hasText: bookB.title }).first().waitFor();
+  let held = true; await ctx.route('**/js/library.js*', async r => { if (held) await new Promise(z => setTimeout(z, 3000)); await r.continue(); });
+  await page.locator('.hd-rd .rdp-book', { hasText: bookB.title }).first().click();
+  const h = await page.waitForSelector('.hd-rdframe'); const f = await h.contentFrame();
+  await f.waitForSelector('#rd-next'); await f.click('#rd-next');
+  await f.waitForURL(/p=2/);
+  assert.match(f.url(), /[?&]in=hr(&|$)/, 'the page loaded by the link is still the desk\'s reader');
+  held = false;
+  await page.click('.hd-rd [data-rd="close"]');
+  await page.waitForSelector('.hd-rd', { state: 'detached', timeout: 5000 });
+  assert.doesNotMatch(page.url(), /#library/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('a Reading handout: Read, the quiz, 3 notes, on a tablet, a Chromebook and a phone', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
   for (const [name, vp, touch] of VIEWS) {

@@ -292,6 +292,9 @@ router.get('/library/:id/read', (req, res) => {
   const rd = u ? LIB.readOf(u.id, bk.id) : null;
   const n = bk.pages.length;
   const p0 = Math.max(1, Math.min(n + 1, Math.floor(+req.query.p || 1)));
+  // (Back and Next are plain links until public/js/library.js takes them over: one tapped before it has loaded keeps the
+  // page's own settings, so in the desk's frame it stays the desk's reader and an assignment stays one)
+  const pageHref = p => `?${new URLSearchParams([...['in', 'hr', 'big', 'aloud', 'cl', 'step'].filter(k => typeof req.query[k] === 'string' && req.query[k]).map(k => [k, req.query[k].slice(0, 80)]), ['p', String(p)]])}`;
   const cls = ctx ? S.getClass(L.getClassLesson(ctx.clId).class_id) : null;
   const back = cls ? { href: `/class/${cls.id}`, label: cls.name } : { href: `/library/${bk.id}`, label: t('library.title') };
   const pg = bk.pages[Math.min(p0, n) - 1];
@@ -313,10 +316,10 @@ router.get('/library/:id/read', (req, res) => {
     : html`<figure class="rd-pic"><img id="rd-img" src="${pg.image.src}" alt="${pg.image.alt}" width="${pg.image.w || 720}" height="${pg.image.h || 400}"></figure>
       <p class="rd-text" id="rd-text" lang="en" dir="ltr" aria-live="polite" data-len="${lenOf(pg.words)}">${pg.text}</p>`}
       <nav class="rd-nav" aria-label="${t('library.pagesLabel')}">
-        <a class="btn rd-prev" id="rd-prev" href="?p=${Math.max(1, p0 - 1)}"${p0 <= 1 ? raw(' aria-disabled="true" tabindex="-1"') : ''}><span class="flip" aria-hidden="true">◀</span> ${t('library.back')}</a>
+        <a class="btn rd-prev" id="rd-prev" href="${pageHref(Math.max(1, p0 - 1))}"${p0 <= 1 ? raw(' aria-disabled="true" tabindex="-1"') : ''}><span class="flip" aria-hidden="true">◀</span> ${t('library.back')}</a>
         ${dotsOf(n, p0)}
         <span class="rd-count small muted" id="rd-count">${t('library.pageOf', { page: Math.min(p0, n), pages: n })}</span>
-        <a class="btn btn-primary rd-next" id="rd-next" href="?p=${p0 + 1}">${p0 >= n ? t('library.toQuestions') : t('library.next')} <span class="flip" aria-hidden="true">▶</span></a>
+        <a class="btn btn-primary rd-next" id="rd-next" href="${pageHref(p0 + 1)}">${p0 >= n ? t('library.toQuestions') : t('library.next')} <span class="flip" aria-hidden="true">▶</span></a>
       </nav></div>
     ${routine ? html`<section class="rd-end rd-hrend" id="rd-end"${p0 > n ? '' : raw(' hidden')} aria-labelledby="rd-end-h">
       <div class="rd-end-head"><img src="${bk.cover.src}" alt="" width="${bk.cover.w || 440}" height="${bk.cover.h || 330}">
