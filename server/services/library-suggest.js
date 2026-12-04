@@ -18,7 +18,7 @@
 //   6. nothing fits: a few books readers like (most read), then the easiest at or near the reader's grade.
 // Nothing here writes the wish anywhere (no table, no log line); only the AI spend is recorded (ai-budget.js).
 import crypto from 'node:crypto';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { anthropic } from '../builder/anthropic.js';
 import { screenInput } from '../builder/screen.js';
 import * as aiBudget from './ai-budget.js';
@@ -153,20 +153,20 @@ const GRADE_WORDS = /\b(grade|gr|year|\d+(st|nd|rd|th)?|pre|k|kindergarten|presc
 const near = (g, want) => (want ? Math.abs(LIB.GRADES.indexOf(g) - LIB.GRADES.indexOf(want)) : 0);
 let popularCache = { at: 0, ids: [] };
 /** Books readers open most (story_reads rows), refreshed every few minutes. */
-function popular() {
+async function popular() {
   if (Date.now() - popularCache.at > 5 * 60e3) {
-    popularCache = { at: Date.now(), ids: q.all('SELECT book_id, COUNT(*) n FROM story_reads GROUP BY book_id ORDER BY n DESC LIMIT 20').map(r => r.book_id) };
+    popularCache = { at: Date.now(), ids: (await qa.all('SELECT book_id, COUNT(*) n FROM story_reads GROUP BY book_id ORDER BY n DESC LIMIT 20')).map(r => r.book_id) };
   }
   return popularCache.ids;
 }
 export const _resetPopular = () => { popularCache = { at: 0, ids: [] }; };
 
 /** The local keyword match: titles count 3, page text 1 (with a few related words), then the grade. -> ids */
-export function localMatch(wish, grade = null) {
+export async function localMatch(wish, grade = null) {
   const want = gradeOfWish(wish) || grade;
   const terms = fold(fold(wish).replace(GRADE_WORDS, ' ')).split(' ').filter(w => w.length > 1 && !STOP.has(w)).slice(0, 8);
   const groups = terms.map(w => { const s = stem(w); return [...new Set([s, ...(ALSO[s] || ALSO[w] || [])])]; });
-  const pop = popular();
+  const pop = await popular();
   const rank = b => (pop.includes(b.id) ? pop.indexOf(b.id) : 999);
   const all = LIB.books();
   if (!groups.length) {
@@ -188,8 +188,8 @@ export function localMatch(wish, grade = null) {
   return scored.slice(0, MAX_IDS).map(x => x.b.id);
 }
 /** Nothing fits: books readers like, then the easiest at or near the reader's grade. -> 4 ids */
-export function starters(grade = null) {
-  const out = popular().filter(id => LIB.getBook(id) && (!grade || near(LIB.getBook(id).grade, grade) <= 1)).slice(0, 2);
+export async function starters(grade = null) {
+  const out = (await popular()).filter(id => LIB.getBook(id) && (!grade || near(LIB.getBook(id).grade, grade) <= 1)).slice(0, 2);
   const easy = LIB.books().filter(b => !out.includes(b.id)).sort((a, b) => near(a.grade, grade || 'k') - near(b.grade, grade || 'k')
     || LIB.GRADES.indexOf(a.grade) - LIB.GRADES.indexOf(b.grade));
   return [...out, ...easy.map(b => b.id)].slice(0, 4);
@@ -225,8 +225,8 @@ export async function suggest(text, { grade = null } = {}) {
   const screen = await (hooks.screen || screenInput)(wish);
   if (!screen || !screen.ok) { const r = { ok: false, code: 'screened' }; cachePut(k, r); return r; }
   let ids = await askModel(wish, gr), by = 'model';
-  if (ids === null) { ids = localMatch(wish, gr); by = 'local'; }
-  const r = ids.length ? { ok: true, by, ids, none: false } : { ok: true, by, ids: starters(gradeOfWish(wish) || gr), none: true };
+  if (ids === null) { ids = await localMatch(wish, gr); by = 'local'; }
+  const r = ids.length ? { ok: true, by, ids, none: false } : { ok: true, by, ids: await starters(gradeOfWish(wish) || gr), none: true };
   if (by === 'model') cachePut(k, r);      // a local answer is free; the model is asked again next time
   return r;
 }

@@ -97,22 +97,22 @@ export const GAME_TOKEN_SEC = 2 * 3600;
 export const listedGame = g => !!g && lines.TTS_GAMES.has(g.slug) && isOfficial(g) && g.status === 'published' && !!g.published_version_id && !g.hidden_reason;
 /** A game made in the Builder whose fixed lines may be read (services/tts-built.js): published, not hidden, its
  *  published version passed by the safety scanner. Never an official game, a draft or a preview. */
-export const builtGame = g => !listedGame(g) && BG.allowed(g);
-export const gameAllowed = g => listedGame(g) || TG.allowed(g) || builtGame(g);
+export const builtGame = async g => !listedGame(g) && (await BG.allowed(g));
+export const gameAllowed = async g => listedGame(g) || TG.allowed(g) || (await builtGame(g));
 /**
  * The play page's tts data for a game, or null (TTS off, no locale on, a game that may not use AI voices, nobody signed
  * in, a guest included). -> { tok, langs } where tok is bound to the user and the game for 2 hours.
  */
-export function playData(user, game) {
-  if (!user || !tts.ttsEnabled() || !gameAllowed(game)) return null;
+export async function playData(user, game) {
+  if (!user || !tts.ttsEnabled() || !(await gameAllowed(game))) return null;
   const langs = tts.onLocales();
   if (!langs.length) return null;
   return { tok: signToken({ k: 'tts', g: game.id, u: user.id }, GAME_TOKEN_SEC), langs };
 }
 /** The frame's INIT.tts for a game ({ langs }) or null: the same rule as playData. versionId: the version this frame
  *  shows; a Builder game's frame gets it only for the published version (the one its lines come from). */
-export const frameData = (user, game, versionId = null) => {
-  const d = playData(user, game);
+export const frameData = async (user, game, versionId = null) => {
+  const d = await playData(user, game);
   if (!d || (versionId && !listedGame(game) && versionId !== game.published_version_id)) return null;
   return { langs: d.langs };
 };
@@ -131,12 +131,12 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 export const questionText = (qq, choices = []) => [String(qq || ''), ...(choices.length > 4 ? [] : choices).map((c, k) => `${LETTERS[k] || k + 1}: ${c}`)].map(s => tts.tidy(s)).filter(Boolean).map(s => (/[.!?。！？]$/.test(s) ? s : s + '.')).join(' ');
 
 /** -> { text, locale, role, rate } or { error: [status, code] }. */
-function resolve(req, b) {
+async function resolve(req, b) {
   if (b.ctx === 'game') {
     const tok = readToken(typeof b.tok === 'string' ? b.tok : '');
     if (!tok || tok.k !== 'tts' || !tok.u || !req.user || req.user.id !== tok.u) return { error: [403, 'token'] };
     const g = games.getGame(tok.g);
-    if (!gameAllowed(g) || !games.canView(req.user, g)) return { error: [404, 'off'] };
+    if (!(await gameAllowed(g)) || !games.canView(req.user, g)) return { error: [404, 'off'] };
     if (typeof b.text !== 'string') return { error: [422, 'long'] };
     const locale = V.ttsLocale(b.lang);
     if (!locale || !tts.localeOn(locale)) return { error: [404, 'off'] };
@@ -163,7 +163,7 @@ function resolve(req, b) {
     }
     // Any other Builder game: exactly one of the fixed lines of its published, scanner-passed version (never what a
     // player typed, never a string put together while playing), in the one fixed role, whatever the page asked for.
-    const fixed = BG.allowedText(g, b.text) || lines.kitLine(locale, b.text);
+    const fixed = (await BG.allowedText(g, b.text)) || lines.kitLine(locale, b.text);
     if (!fixed) return { error: [422, 'filtered'] };
     return { text: fixed, locale, role: BG.ROLE, rate: V.rateBucket(b.rate) };
   }
@@ -270,7 +270,7 @@ router.post('/api/tts', async (req, res) => {
   if (!tts.ttsEnabled()) return fail(res, 404, 'off');
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   if (!allow(`tts:${whoFor(req, b)}`, LIMITS.perMinute, 60e3)) return fail(res, 429, 'fast');
-  const r = resolve(req, b);
+  const r = await resolve(req, b);
   if (r.error) return fail(res, r.error[0], r.error[1]);
   if (!tts.localeOn(r.locale)) return fail(res, 404, 'off');
   const why = tts.speakable(r.text, { user: req.user, ctx: b.ctx });
@@ -298,7 +298,7 @@ router.get('/tts/:file', async (req, res) => {
   const m = /^([0-9a-f]{64})\.mp3$/.exec(req.params.file);
   const site = req.headers['sec-fetch-site'];
   if (site && site !== 'same-origin' && site !== 'none') return res.status(403).end();
-  const row = m && await tts.cached(m[1]);
+  const row = m && (await tts.cached(m[1]));
   if (!row) return res.status(404).end();
   res.set({ 'Cache-Control': 'private, max-age=2592000, immutable', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' });
   if (!(await blob.send(res.type('audio/mpeg'), tts.keyOf(m[1]), { dotfiles: 'deny', acceptRanges: true, cacheControl: false }))) res.status(404).end();   // services/blobstore.js

@@ -168,7 +168,7 @@ test('taken back and removed work stays in the student report, marked, and never
   const [tm] = gameLessons(cls, timeMaster), [ov] = gameLessons(cls, maps);
   assert.ok(tm.removed_at && ov.removed_at);
   done(ov.id, kids[0].id);
-  const rep = SR.studentReport(cls.id, kids[0].id);
+  const rep = await SR.studentReport(cls.id, kids[0].id);
   const tb = rep.removed.find(x => x.id === tm.id), rm = rep.removed.find(x => x.id === ov.id);
   assert.deepEqual([tb.title, tb.done, tb.total, tb.takenBack], ['Time Master', 1, 1, true]);
   assert.deepEqual([rm.title, rm.done, rm.takenBack], ['Map Hop', 1, false]);
@@ -181,7 +181,7 @@ test('taken back and removed work stays in the student report, marked, and never
   const at = page.text.indexOf('id="sp-removed-h"'), sec = page.text.slice(at, page.text.indexOf('</table>', at));
   assert.doesNotMatch(sec, /\u2014|\u2013/, 'no em or en dashes in the new lines');
   // a student with no work on it has nothing listed; still only the class's staff see the report
-  assert.deepEqual(SR.studentReport(cls.id, kids[3].id).removed.map(x => x.id).filter(id => id === tm.id), []);
+  assert.deepEqual((await SR.studentReport(cls.id, kids[3].id)).removed.map(x => x.id).filter(id => id === tm.id), []);
   assert.equal((await as(other)(`/class/${cls.id}/student/${kids[0].id}`)).status, 404);
   assert.equal((await as(kids[0])(`/class/${cls.id}/student/${kids[0].id}`)).status, 404);
   for (const k of kids) assert.equal(HO.deskView(cls, k).some(x => x.id === tm.id || x.id === ov.id), false);
@@ -203,7 +203,7 @@ test('Take back, then hand the same activity out again: the same class lesson co
   const h = q.get('SELECT in_order, grade, target FROM homeroom_handouts WHERE class_lesson_id=?', tm.id);
   assert.deepEqual({ ...h }, { in_order: 0, grade: 'score', target: 'all' }, "this hand-out's settings");
   assert.ok(HO.deskView(cls, kids[0]).some(x => x.id === tm.id));
-  assert.equal(SR.studentReport(cls.id, kids[0].id).removed.some(x => x.id === tm.id), false, 'back in the class, so no longer listed as taken back');
+  assert.equal((await SR.studentReport(cls.id, kids[0].id)).removed.some(x => x.id === tm.id), false, 'back in the class, so no longer listed as taken back');
   // while it is on the desks, the same activity for the same students is still refused (no second copy)
   assert.equal((await give(cls, { gameId: timeMaster.id, to: { kind: 'all' } })).json.code, 'alreadyOnDesk');
   // taken back again, then handed to one group: the same class lesson, for exactly them

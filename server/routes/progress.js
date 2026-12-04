@@ -112,8 +112,8 @@ router.post('/api/progress/:clid/:sid/game', requireUser, rateLimit('progress', 
 });
 /** Flashcards (services/flash-progress.js): each card's state on the student's own assigned set, from Learn and Test:
  *  { cards: [[level -1..3, misses]] } in the set's order. -> { ok, mastered, n } */
-router.post('/api/progress/:clid/:sid/flash', requireUser, rateLimit('progress', 240, 60e3), (req, res) => {
-  const r = FP.record(req.user, req.params.clid, req.params.sid, b(req).cards);
+router.post('/api/progress/:clid/:sid/flash', requireUser, rateLimit('progress', 240, 60e3), async (req, res) => {
+  const r = await FP.record(req.user, req.params.clid, req.params.sid, b(req).cards);
   if (!r.ok) return r.code === 'notFound' ? no(req, res) : res.status(400).json({ error: req.t('errors.api.badRequest'), code: r.code });
   res.json({ ok: true, mastered: r.mastered, n: r.n });
 });
@@ -188,7 +188,7 @@ export const lateKind = x => (x.late ? 'late' : x.lateDone ? 'doneLate' : '');
 
 /** The gradebook: students down the side, assigned lessons across the top. Lessons that haven't opened are greyed out
  *  and left out of Overall; cells with answers to review go straight to the student's first one. */
-router.get('/class/:id/progress', requireUser, (req, res) => {
+router.get('/class/:id/progress', requireUser, async (req, res) => {
   const c = checkPage(req, res); if (!c) return;
   const t = req.t, f = req.fmt;
   const gb = P.classProgress(c.id);
@@ -341,11 +341,11 @@ router.get('/class/:id/progress', requireUser, (req, res) => {
   </section>` : '';
   // Also played (services/also-played.js): the Learn games each student played on their own while in this class (this
   // page is the class's staff's only: loadClass).
-  const alsoPanel = gb.students.length ? alsoPlayedPanel({ t, f, students: gb.students, played: alsoPlayed(c.id), hrefOf: p => studentHref(c, p) }) : '';
+  const alsoPanel = gb.students.length ? alsoPlayedPanel({ t, f, students: gb.students, played: await alsoPlayed(c.id), hrefOf: p => studentHref(c, p) }) : '';
   // Jump chips to the sections below the gradebook (only the ones on this page).
   const nav = gb.students.length ? jumpNav(t, [gb.lessons.length ? ['gb', `🎮 ${t('school.classTabs.games')}`] : null, ...shownCourses.map(course => [`course-${course.slug}`, `${course.emoji} ${t(`${course.key}.title`)}`]), typingPanel ? ['typing', `⌨️ ${t('progress.typing.title')}`] : null, alsoPanel ? ['also-played', `🎮 ${t('progress.alsoPlayed.title')}`] : null, livePanel ? ['live-games', `📡 ${t('folders.liveHistory')}`] : null]) : '';
   // Homeroom teachers (step 2c): the Classroom tab's calm overview of the last weeks, above everything that was here.
-  const overview = classroomOverview(req, c);
+  const overview = await classroomOverview(req, c);
   page(req, res, { title: `${t('progress.gradebook.title')} · ${c.name}`, active: 'classes', body: html`${classHeader(req, c, 'progress')}${overview}${nav}${body}${coursePanels}${glPanel}${typingPanel}${alsoPanel}${livePanel}`,
     head: overview ? raw(`${CSS}<link rel="stylesheet" href="/css/homeroom-overview.css?v=${VERSION}">`) : CSS, ...classBack(req, c), scripts: ['/js/schools.js', ...(overview ? ['/js/homeroom-overview.js'] : [])] });
 });
@@ -401,7 +401,7 @@ router.get('/class/:id/progress.csv', requireUser, (req, res) => {
 });
 
 /** One lesson, under the class tabs: every student × every step, then the written answers with feedback forms. */
-router.get('/class/:cid/progress/:clid', requireUser, (req, res) => {
+router.get('/class/:cid/progress/:clid', requireUser, async (req, res) => {
   const c = checkPage(req, res); if (!c) return;
   const lp = P.lessonProgress(req.params.clid);
   if (!lp || lp.cl.class_id !== c.id) return no(req, res);
@@ -526,13 +526,15 @@ router.get('/class/:cid/progress/:clid', requireUser, (req, res) => {
     </section>`;
   });
   // Graded Mistake Hunt sets (services/proof-steps.js): counts per kind of mistake, each student's result in roster order.
-  const proofs = lp.steps.map((s, i) => ({ s, i })).filter(({ s }) => s.kind === L.PROOF_KIND).map(({ s, i }) => {
-    const full = fullSteps.find(x => x.id === s.id) || s, cells = lp.students.map(p => p.cells[i]);
-    return proofResultsHtml(t, { step: full, cl: lp.cl, totals: PS.typeTotals(full, cells.filter(Boolean)), rows: lp.students.map((p, k) => ({ p, result: PS.resultOf(full, cells[k]) })),
-      studentsN: lp.students.length, lang: req.locale || 'en', hints: PS.hintsOn(full), nameOf: p => html`<span class="pp">${avatar(p, 28)}${staffStudentName(p)}</span>`,
-      // Oomba's read (Phase 3): counts only to the AI, the code's own read as the fallback; Teacher plan.
-      insight: (() => { const c = PI.card(req.user, lp.cl.id, s.id, { t, lang: req.locale || 'en' }); return c.ok ? proofInsightHtml(t, c, { cl: lp.cl, step: s, plans: plansOn() }) : ''; })() });
-  });
+  const proofs = await Promise.all(
+    lp.steps.map((s, i) => ({ s, i })).filter(({ s }) => s.kind === L.PROOF_KIND).map(async ({ s, i }) => {
+      const full = fullSteps.find(x => x.id === s.id) || s, cells = lp.students.map(p => p.cells[i]);
+      return proofResultsHtml(t, { step: full, cl: lp.cl, totals: PS.typeTotals(full, cells.filter(Boolean)), rows: lp.students.map((p, k) => ({ p, result: PS.resultOf(full, cells[k]) })),
+        studentsN: lp.students.length, lang: req.locale || 'en', hints: PS.hintsOn(full), nameOf: p => html`<span class="pp">${avatar(p, 28)}${staffStudentName(p)}</span>`,
+        // Oomba's read (Phase 3): counts only to the AI, the code's own read as the fallback; Teacher plan.
+        insight: await (async () => { const c = await PI.card(req.user, lp.cl.id, s.id, { t, lang: req.locale || 'en' }); return c.ok ? proofInsightHtml(t, c, { cl: lp.cl, step: s, plans: plansOn() }) : ''; })() });
+    })
+  );
   // Flashcards sets (services/flash-progress.js): each student's cards (mastered, learning, missed, not studied) and the
   // cards the class missed most.
   const flashes = lp.steps.map((s, i) => ({ s, i })).filter(({ s }) => s.kind === 'game').map(({ s, i }) => {
@@ -816,8 +818,8 @@ router.post('/api/progress/:clid/:sid/proofread', requireUser, rateLimit('progre
 /** Oomba's read of a graded Mistake Hunt step (services/proof-insights.js; docs/decisions.md "Mistake Hunt, Phase 3"):
  *  the class's teachers with the Teacher plan. GET -> { facts (counts only), summary (the code's read), insight (Oomba's
  *  fresh read or null), stale }; POST asks Oomba (counts only go to the AI) and caches it until a new hand-in. */
-router.get('/api/proof/insights/:clid/:sid', requireUser, (req, res) => {
-  const r = PI.card(req.user, req.params.clid, req.params.sid, { t: req.t, lang: req.locale || 'en' });
+router.get('/api/proof/insights/:clid/:sid', requireUser, async (req, res) => {
+  const r = await PI.card(req.user, req.params.clid, req.params.sid, { t: req.t, lang: req.locale || 'en' });
   if (!r.ok) return r.code === 'notFound' ? no(req, res) : res.status(403).json({ error: req.t('errors.api.badRequest'), code: r.code });
   res.set('Cache-Control', 'no-store');
   res.json({ access: r.access, ...(r.access === 'yes' ? { facts: r.facts, summary: r.summary, insight: r.insight, stale: r.stale } : {}) });

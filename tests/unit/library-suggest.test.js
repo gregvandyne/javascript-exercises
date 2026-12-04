@@ -105,7 +105,7 @@ test('no client, an error, a refusal or a timeout: the local keyword match answe
   assert.equal(r.by, 'model'); assert.equal(calls.length, 1);
 });
 
-test('the local match: grade words, related words, and starter books when nothing fits', () => {
+test('the local match: grade words, related words, and starter books when nothing fits', async () => {
   assert.equal(SUG.gradeOfWish('an easy one'), '1');
   assert.equal(SUG.gradeOfWish('grade 3 please'), '3');
   assert.equal(SUG.gradeOfWish('for 2nd grade'), '2');
@@ -113,13 +113,13 @@ test('the local match: grade words, related words, and starter books when nothin
   assert.equal(SUG.gradeOfWish('kindergarten'), 'k');
   assert.equal(SUG.gradeOfWish('dinosaurs'), null);
   for (const [s, g] of [['K', 'k'], ['Kindergarten', 'k'], ['3rd', '3'], ['Grade 2', '2'], ['5', '4-5'], ['', null]]) assert.equal(SUG.gradeOfText(s), g, s);
-  const easy = SUG.localMatch('something easy');
+  const easy = await SUG.localMatch('something easy');
   assert.ok(easy.length && easy.every(id => LIB.getBook(id).grade === '1'), easy.join());
-  const g3 = SUG.localMatch('grade 3 stories');
+  const g3 = await SUG.localMatch('grade 3 stories');
   assert.ok(g3.length && g3.every(id => LIB.getBook(id).grade === '3'));
-  assert.ok(SUG.localMatch('something about space').length > 0, 'space finds the moon and stars');
-  assert.deepEqual(SUG.localMatch('zzqx wobblefrump'), []);
-  const st = SUG.starters('k');
+  assert.ok((await SUG.localMatch('something about space')).length > 0, 'space finds the moon and stars');
+  assert.deepEqual(await SUG.localMatch('zzqx wobblefrump'), []);
+  const st = await SUG.starters('k');
   assert.equal(st.length, 4); assert.ok(st.every(id => LIB.getBook(id)));
 });
 

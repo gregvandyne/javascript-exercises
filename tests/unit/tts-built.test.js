@@ -65,8 +65,8 @@ test.beforeEach(() => {
 test.afterEach(() => off());
 const say = (user, body) => call('/api/tts', { method: 'POST', body, user });
 const fresh = g => games.getGame(g.id);
-const tokFor = (user, g) => R.playData(user, fresh(g)).tok;
-const ask = (user, g, text, extra = {}) => say(user, { ctx: 'game', tok: tokFor(user, g), text, lang: 'en', ...extra });
+const tokFor = async (user, g) => (await R.playData(user, fresh(g))).tok;
+const ask = async (user, g, text, extra = {}) => say(user, { ctx: 'game', tok: await tokFor(user, g), text, lang: 'en', ...extra });
 const refused = async (user, g, text, why) => {
   const r = await ask(user, g, text);
   assert.deepEqual([r.status, r.json], [422, { code: 'filtered' }], `${why || text}: ${r.text}`);
@@ -75,40 +75,40 @@ const HELLO = 'Welcome to Animal Echo! Type an animal, then press the button.';
 
 test('which games: a published Builder game whose version passed the scanner; never a flagged, failed, unscanned, hidden or draft one, a banned maker, or with the switches off', async () => {
   off();
-  assert.equal(R.playData(mia, kidGame), null, 'site voices off');
+  assert.equal(await R.playData(mia, kidGame), null, 'site voices off');
   assert.deepEqual((await say(mia, { ctx: 'game', tok: 'x', text: HELLO, lang: 'en' })).json, { code: 'off' });
   on(['en']);
-  assert.equal(BG.allowed(kidGame), true); assert.equal(R.builtGame(kidGame), true);
-  assert.ok(R.playData(mia, kidGame).tok); assert.deepEqual(R.frameData(mia, kidGame), { langs: ['en'] });
-  assert.equal(R.playData(null, kidGame), null, 'nobody signed in');
+  assert.equal(await BG.allowed(kidGame), true); assert.equal(await R.builtGame(kidGame), true);
+  assert.ok((await R.playData(mia, kidGame)).tok); assert.deepEqual(await R.frameData(mia, kidGame), { langs: ['en'] });
+  assert.equal(await R.playData(null, kidGame), null, 'nobody signed in');
   // The owner's kill switch.
   config.ttsBuiltGames = false;
-  assert.equal(R.playData(mia, kidGame), null); assert.equal(R.frameData(mia, kidGame), null);
+  assert.equal(await R.playData(mia, kidGame), null); assert.equal(await R.frameData(mia, kidGame), null);
   config.ttsBuiltGames = true;
   // No language switched on: nothing.
-  on([]); assert.equal(R.playData(mia, kidGame), null); on(['en']);
+  on([]); assert.equal(await R.playData(mia, kidGame), null); on(['en']);
   // The scanner's stored result decides: only 'pass'.
-  const vid = kidGame.published_version_id, tok = tokFor(mia, kidGame);
+  const vid = kidGame.published_version_id, tok = await tokFor(mia, kidGame);
   for (const status of ['flag', 'fail', 'unchecked']) {
     q.run('UPDATE game_versions SET safety_status=? WHERE id=?', status, vid);
-    assert.equal(BG.allowed(fresh(kidGame)), false, status); assert.equal(R.playData(mia, fresh(kidGame)), null, status);
+    assert.equal(await BG.allowed(fresh(kidGame)), false, status); assert.equal(await R.playData(mia, fresh(kidGame)), null, status);
     assert.deepEqual((await say(mia, { ctx: 'game', tok, text: HELLO, lang: 'en' })).json, { code: 'off' }, `${status}: a token minted earlier is refused`);
   }
   q.run("UPDATE game_versions SET safety_status='pass' WHERE id=?", vid);
   assert.equal((await say(mia, { ctx: 'game', tok, text: HELLO, lang: 'en' })).status, 200);
   // Hidden, unpublished, deleted: off.
   q.run("UPDATE games SET hidden_reason='test' WHERE id=?", kidGame.id);
-  assert.equal(R.playData(mia, fresh(kidGame)), null); assert.equal((await say(mia, { ctx: 'game', tok, text: HELLO, lang: 'en' })).json.code, 'off');
+  assert.equal(await R.playData(mia, fresh(kidGame)), null); assert.equal((await say(mia, { ctx: 'game', tok, text: HELLO, lang: 'en' })).json.code, 'off');
   q.run("UPDATE games SET hidden_reason='', status='draft' WHERE id=?", kidGame.id);
-  assert.equal(R.playData(mia, fresh(kidGame)), null); assert.equal(R.playData(kid, fresh(kidGame)), null, 'not even for its maker');
+  assert.equal(await R.playData(mia, fresh(kidGame)), null); assert.equal(await R.playData(kid, fresh(kidGame)), null, 'not even for its maker');
   q.run("UPDATE games SET status='published' WHERE id=?", kidGame.id);
   // A maker who is banned: off.
   q.run('UPDATE users SET banned=1 WHERE id=?', kid.id);
-  assert.equal(R.playData(mia, fresh(kidGame)), null);
+  assert.equal(await R.playData(mia, fresh(kidGame)), null);
   q.run('UPDATE users SET banned=0 WHERE id=?', kid.id);
-  assert.ok(R.playData(mia, fresh(kidGame)).tok);
+  assert.ok((await R.playData(mia, fresh(kidGame))).tok);
   // An official game is never a "Builder game": a listed one keeps its registered lines, an unlisted one gets nothing.
-  assert.equal(R.builtGame(seedGame), false); assert.equal(BG.allowed(unlistedSeed), false); assert.equal(R.playData(mia, unlistedSeed), null);
+  assert.equal(await R.builtGame(seedGame), false); assert.equal(await BG.allowed(unlistedSeed), false); assert.equal(await R.playData(mia, unlistedSeed), null);
   await refused(mia, seedGame, HELLO, 'an official game is matched against its registered lines, not its stored HTML');
 });
 
@@ -121,15 +121,15 @@ test('the real scanner: a clean game passes and gets the voice; a game the scann
     return { g: games.getGame(g.id), v };
   };
   const clean = mk('scan-clean', ECHO);
-  assert.equal(clean.v.safety_status, 'pass'); assert.ok(R.playData(mia, clean.g).tok);
+  assert.equal(clean.v.safety_status, 'pass'); assert.ok((await R.playData(mia, clean.g)).tok);
   // Something that looks like an email address in the game: the scanner flags it for a person, so no AI voice.
   const flagged = mk('scan-flagged', ECHO.replace("'Level 3 is next.'", "'Level 3 is next.', mail: 'write to sam@example.com'"));
-  assert.equal(flagged.v.safety_status, 'flag'); assert.equal(R.playData(mia, flagged.g), null);
+  assert.equal(flagged.v.safety_status, 'flag'); assert.equal(await R.playData(mia, flagged.g), null);
   // Not scanned yet (saved, never published through the scanner): nothing.
   const g = games.createGame(kid.id, { title: 'unscanned', slug: 'scan-none' });
   const v = games.addVersion(g.id, ECHO, { createdBy: kid.id });
   q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
-  assert.equal(v.safety_status, 'unchecked'); assert.equal(R.playData(mia, games.getGame(g.id)), null);
+  assert.equal(v.safety_status, 'unchecked'); assert.equal(await R.playData(mia, games.getGame(g.id)), null);
 });
 
 test('the allowlist comes from the stored source: whole fixed strings, markup text, text attributes and their sentences; nothing with a slot', () => {
@@ -189,7 +189,7 @@ test('a line from a different game is refused; each game reads only its own stor
   assert.deepEqual(sent, []);
   assert.equal((await ask(mia, otherGame, 'Three, two, one, lift off!')).status, 200);
   // A token is bound to its game and its player: mia's token for one game can't be used by leo, or forged for another.
-  const tok = tokFor(mia, kidGame);
+  const tok = await tokFor(mia, kidGame);
   assert.equal((await say(leo, { ctx: 'game', tok, text: HELLO, lang: 'en' })).status, 403);
   assert.equal((await say(null, { ctx: 'game', tok, text: HELLO, lang: 'en' })).status, 403);
   assert.deepEqual(sent, ['Three, two, one, lift off!']);
@@ -208,10 +208,10 @@ test('the allowlist follows the published version: a new version\'s lines at onc
   // A new version the scanner did not pass: the voice stops for the game.
   const v3 = games.addVersion(g.id, ECHO, { createdBy: kid.id, safetyStatus: 'flag' });
   q.run('UPDATE games SET published_version_id=? WHERE id=?', v3.id, g.id);
-  assert.equal(R.playData(mia, games.getGame(g.id)), null);
+  assert.equal(await R.playData(mia, games.getGame(g.id)), null);
   // A version id that belongs to another game is never used.
   q.run('UPDATE games SET published_version_id=? WHERE id=?', otherGame.published_version_id, g.id);
-  assert.equal(BG.allowed(games.getGame(g.id)), false); assert.equal(BG.linesFor(games.getGame(g.id)), null);
+  assert.equal(await BG.allowed(games.getGame(g.id)), false); assert.equal(await BG.linesFor(games.getGame(g.id)), null);
 });
 
 test('one fixed friendly role whatever the page asks; the rate buckets as for every game; nothing is pinned (no warm-up)', async () => {
@@ -277,8 +277,8 @@ test('play page and frame: the Voices button, the token and INIT.tts for the pub
   assert.equal(preview.status, 200); assert.ok(!preview.text.includes('"tts":{'), 'no INIT.tts in a preview');
   // A frame showing a version that is not the published one (a draft saved after publishing): none.
   const draft = games.addVersion(kidGame.id, OTHER, { createdBy: kid.id, safetyStatus: 'pass' });
-  assert.equal(R.frameData(kid, fresh(kidGame), draft.id), null);
-  assert.deepEqual(R.frameData(kid, fresh(kidGame), v.id), { langs: ['en', 'fr'] });
+  assert.equal(await R.frameData(kid, fresh(kidGame), draft.id), null);
+  assert.deepEqual(await R.frameData(kid, fresh(kidGame), v.id), { langs: ['en', 'fr'] });
   const draftFrame = await call(`/frame/${auth.signToken({ v: draft.id, g: kidGame.id, u: kid.id }, 60)}`, { user: kid });
   assert.equal(draftFrame.status, 200); assert.ok(!draftFrame.text.includes('"tts":{'), 'no INIT.tts for a version that is not published');
   // A private game: only its viewers (the maker) get a token, and nobody else's request is answered.

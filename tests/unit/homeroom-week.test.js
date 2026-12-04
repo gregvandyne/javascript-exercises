@@ -289,14 +289,14 @@ test('due dates: a day and a time, checked, shown on the board and the desk, sor
   // Ava is absent on Tuesday; Wednesday morning: the Tuesday handout is after due for Ben and Cleo, never for Ava
   await at(tue + 60 * MIN, () => assert.ok(AT.mark(rivera, A, kids[0].id, 'absent').ok));
   await at(tue + 2 * 60 * MIN, () => assert.ok(HO.handOut(rivera, A, { gameId: made('Bingo', 'bingo-hw').id, to: { kind: 'all' }, dueAt: NEXT.days[1], dueTime: '14:00' }).ok));
-  await at(localAt(NEXT.days[2], 8), () => {
+  await at(localAt(NEXT.days[2], 8), async () => {
     const b = HO.boardView(A), bingo = b.handouts.find(h => h.title === 'Bingo'), sud = b.handouts.find(h => h.title === 'Sudoku Garden');
     assert.equal(b.desks[kids[1].id].find(x => x.id === bingo.id).late, true, 'after due, for the teacher');
     assert.equal(b.desks[kids[0].id].find(x => x.id === bingo.id).late, undefined, 'missed while away: never after due by itself');
     assert.equal(b.desks[kids[1].id].find(x => x.id === sud.id).late, true);
     assert.equal(b.desks[kids[1].id].find(x => x.id === b.handouts.find(h => h.title === 'Fraction Pizza').id).late, undefined, 'not due yet');
     // the overview: when it is due under the column, after due in the cell (not for Ava)
-    const ov = OV.overview(A);
+    const ov = await OV.overview(A);
     const col = ov.columns.findIndex(x => x.id === bingo.id);
     assert.equal(ov.columns[col].dueMin, 840);
     const cell = n => ov.students.find(s => s.name === n).cells[col];

@@ -291,7 +291,7 @@ test('insights: counts only go to the AI (no names, no work, no passages), cache
 test('insights: the code\'s read names the kinds missed most, no ranking; plan note for free teachers; never students', async () => {
   const w = await assigned();
   await call(w.api, { method: 'POST', body: { edits: [[], []], handIn: true }, user: mia });
-  const c = PI.card(teacher, w.cl.id, w.step.id, { t: (k, v) => `${k}${v ? JSON.stringify(v) : ''}`, lang: 'en' });
+  const c = await PI.card(teacher, w.cl.id, w.step.id, { t: (k, v) => `${k}${v ? JSON.stringify(v) : ''}`, lang: 'en' });
   assert.ok(c.ok);
   assert.ok(c.facts.kinds.length >= 3 && c.facts.kinds.every(x => x.found === 0 && x.missed >= 1));
   assert.ok(c.summary.lines.some(l => l.startsWith('proof.insight.missedLine')));
