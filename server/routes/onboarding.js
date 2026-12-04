@@ -127,6 +127,7 @@ router.get('/signup/kid', (req, res) => {
     <form data-api="/api/auth/signup" data-next="${kidAfter(next)}" novalidate>${guardFields()}
       <div class="field"><label for="username">${t('auth.page.nameLabelSignup')}</label>
         <input class="input" id="username" name="username" dir="ltr" autocomplete="username" required minlength="3" maxlength="16" autocapitalize="off" spellcheck="false" placeholder="${t('auth.page.namePlaceholder')}" aria-describedby="username-hint">
+        <button class="btn btn-sm name-idea" type="button" data-name-idea="username" hidden>🎲 ${t('auth.page.pickName')}</button>
         <span class="hint" id="username-hint">${t('auth.page.nameHint')}</span>${errSpan('username')}</div>
       <div class="field"><label for="password">${t('auth.page.passwordLabel')}</label>
         <span class="pw-row"><input class="input" id="password" name="password" type="password" dir="ltr" autocomplete="new-password" required minlength="6" aria-describedby="password-hint">
