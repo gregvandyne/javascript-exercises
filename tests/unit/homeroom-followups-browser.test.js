@@ -97,7 +97,7 @@ const tourFits = page => page.evaluate(() => {
 
 test('the first-run guide at 1366, 820 and 390: six steps, Next and Skip, the board still works, kept on the server, Show me around', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
-  IN.setSeen(teacher, 'tour', false);
+  await IN.setSeen(teacher, 'tour', false);
   const { ctx, page, errors } = await open(teacher, `/class/${A.id}/hub`, LAPTOP);
   await page.waitForSelector('.hr-tourcard', { timeout: 8000 });
   const want = ['Arrange seats like your room', "Your teacher's area", 'Hand out an activity', 'My desk', "Ask Oomba for today's plan", 'Start class'];
@@ -125,7 +125,7 @@ test('the first-run guide at 1366, 820 and 390: six steps, Next and Skip, the bo
   await page.waitForSelector('.hr-tourcard', { state: 'detached' });
   await page.waitForFunction(() => true);
   await page.waitForTimeout(300);
-  assert.equal(IN.seen(teacher, 'tour'), true, 'kept on the server');
+  assert.equal(await IN.seen(teacher, 'tour'), true, 'kept on the server');
   await page.reload(); await page.waitForSelector('#hr-world .hr-desk'); await page.waitForTimeout(1300);
   assert.equal(await page.locator('.hr-tourcard').count(), 0, 'not again');
   // Show me around (the ⋯ menu): again, and Skip closes it
@@ -143,7 +143,7 @@ test('the first-run guide at 1366, 820 and 390: six steps, Next and Skip, the bo
 
   // a tablet and a phone (touch): the same steps, nothing sideways, Skip
   for (const [vp, tag] of [[TABLET, '820'], [PHONE, '390']]) {
-    IN.setSeen(teacher, 'tour', false);
+    await IN.setSeen(teacher, 'tour', false);
     const T = await open(teacher, `/class/${A.id}/hub`, vp, true);
     await T.page.waitForSelector('.hr-tourcard', { timeout: 8000 });
     for (let i = 0; i < 6; i++) {
@@ -158,7 +158,7 @@ test('the first-run guide at 1366, 820 and 390: six steps, Next and Skip, the bo
     await T.ctx.close();
   }
   // the empty class: its own first step, the join code and Google Classroom
-  IN.setSeen(teacher, 'tour', false);
+  await IN.setSeen(teacher, 'tour', false);
   const em = await open(teacher, `/class/${E.id}/hub`, LAPTOP);
   await em.page.waitForSelector('.hr-tourcard', { timeout: 8000 });
   const first = await em.page.locator('.hr-tourcard').innerText();
@@ -168,7 +168,7 @@ test('the first-run guide at 1366, 820 and 390: six steps, Next and Skip, the bo
   await settle(em.page); await shot(em.page, 'tour-1366-empty');
   await em.page.click('.hr-tourcard [data-tour="skip"]');
   await em.ctx.close();
-  IN.setSeen(teacher, 'tour', true);
+  await IN.setSeen(teacher, 'tour', true);
 });
 
 test('the student\'s intro card on a first desk (and the K-2 one with pictures and Read to me), once', { timeout: 200000 }, async t => {
@@ -185,7 +185,7 @@ test('the student\'s intro card on a first desk (and the K-2 one with pictures a
       await D.page.click('[data-intro="ok"]');
       await D.page.waitForSelector('.hd-intro', { state: 'detached' });
       await D.page.waitForTimeout(300);
-      assert.equal(IN.seen(kid, 'desk'), true);
+      assert.equal(await IN.seen(kid, 'desk'), true);
       await D.page.reload(); await D.page.waitForSelector('.hd-dock'); await D.page.waitForTimeout(600);
       assert.equal(await D.page.locator('.hd-intro').count(), 0, 'once');
     } else { await D.page.keyboard.press('Escape'); await D.page.waitForSelector('.hd-intro', { state: 'detached' }); }
@@ -194,13 +194,13 @@ test('the student\'s intro card on a first desk (and the K-2 one with pictures a
   }
   // K-2: big pictures, few words, Read to me on each line, a big OK
   for (const [vp, tag] of [[TABLET, '820'], [PHONE, '390'], [LAPTOP, '1366']]) {
-    IN.setSeen(kim, 'desk', false);
+    await IN.setSeen(kim, 'desk', false);
     const D = await open(kim, `/class/${K.id}/desk`, vp, vp !== LAPTOP);
     await D.page.waitForSelector('.hd-intro-bg.k2 .hd-intro', { timeout: 8000 });
     const txt = await D.page.locator('.hd-intro').innerText();
     assert.match(txt, /Hi! This is your desk\.[\s\S]*Tap the hand if you need help\.[\s\S]*Your teacher can see your screen in class\. Your desk shows when\./);
     const canRead = await D.page.evaluate(() => !!window.speechSynthesis);
-    if (canRead) assert.ok(await D.page.locator('.hd-intro [data-hrread]').count() >= 4, 'Read to me on each line');
+    if (canRead) assert.ok((await D.page.locator('.hd-intro [data-hrread]').count()) >= 4, 'Read to me on each line');
     const ic = await D.page.locator('.hd-introic').first().boundingBox();
     assert.ok(ic.width >= (vp === PHONE ? 52 : 70), 'big pictures');
     assert.ok(await noSideways(D.page));
@@ -213,7 +213,7 @@ test('the student\'s intro card on a first desk (and the K-2 one with pictures a
 
 test('Needs a look: the count on the rail\'s Today, the list in Today with reasons and actions, Seen; never on the projector', { timeout: 200000 }, async t => {
   if (skip) return t.skip(skip);
-  IN.setSeen(teacher, 'tour', true);
+  await IN.setSeen(teacher, 'tour', true);
   const yesterday = new Date(now() - 86400e3).toISOString().slice(0, 10);
   for (const g of [pizza, sudoku, ladder]) assert.ok(HO.handOut(teacher, A, { gameId: g.id, to: { kind: 'desk', id: dev.id }, dueAt: yesterday }).ok);
   assert.ok(AT.ask(eli, A, { kind: 'question', text: 'Which page do I read?' }, now() - 2 * 3600e3).ok);
@@ -258,7 +258,7 @@ test('Needs a look: the count on the rail\'s Today, the list in Today with reaso
 
 test('Finish class: Oomba\'s follow-up card in the chat, names from the page; a suggestion confirmed adds to the next school day\'s plan', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
-  IN.setSeen(teacher, 'tour', true);
+  await IN.setSeen(teacher, 'tour', true);
   const plan = HP.cleanPlan(teacher, A, { name: 'Fractions day', parts: [{ kind: 'slides', minutes: 5, title: 'Fractions' },
     { kind: 'work', minutes: 15, title: 'Pizza time', groups: [{ group: 'Stretch', gameId: pizza.id }, { group: 'Building', gameId: ladder.id }, { group: 'On track', gameId: sudoku.id }] }] }).plan;
   q.run("UPDATE homeroom_rooms SET day_plan='' WHERE class_id=?", A.id);

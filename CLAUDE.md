@@ -50,7 +50,9 @@ Oomba really does, so the two move in sync.
     (docs/decisions.md "Hub: the Teacher Area (4 Dec 2026)"; public/js/hub-area.js) is a teacher-only panel across the
     top of the Hub, never on the class screen: a card for everything students have from the class, Ready cards for
     what was My desk; it replaces My desk and the Assigned drawer, and windows open under it. A teacher's play
-    in a window is a preview that never saves; See it as a student shows the student's path. Full screen on a window
+    in a window is a preview that never saves; See it as a student shows the student's path. A lesson plan, worksheet or
+    Manipulatives set opens as the teacher's view (`?in=hr` pages: services/hr-embed.js, docs/decisions.md "Hub: lessons,
+    worksheets and Manipulatives in windows (4 Dec 2026)"), whose links to other pages open a new tab. Full screen on a window
     hides the chat: the one exception to the live layer never covering the open chat. Guidance never sends a teacher to
     another page to open these, and says activity, never game.
   - showing a student's screen to the class (docs/decisions.md "Hub: a student shows their screen to the class (3 Dec

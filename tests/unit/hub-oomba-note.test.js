@@ -23,7 +23,7 @@ const oak = S.createSchool(boss, { name: 'Oomba Note Oak' }).school;
 const staff = name => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
 const planned = staff('Ms Plan'), free = staff('Mr Free'), tester = staff('Ms Tester'), aide = staff('Mr Aide');
 TOOLS.givePlan(planned.id);
-for (const u of [planned, free, tester, aide]) IN.setSeen(u, 'tour');
+for (const u of [planned, free, tester, aide]) await IN.setSeen(u, 'tour');
 Object.assign(config, { homeroom: true, homeroomUsers: ['*'], manipulativesUsers: [tester.username.toLowerCase()] });
 const clsOf = u => S.createClass(boss, oak.id, { name: `Room ${u.username}`, teacherId: u.id }).class;
 const pc = clsOf(planned), fc = clsOf(free), tc = clsOf(tester);

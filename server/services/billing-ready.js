@@ -3,7 +3,7 @@
 // shown, not even a prefix of it (a row says "a live restricted key", never the key). Rows that can't be checked by
 // code (the lawyer's sign-off, the Stripe Dashboard's own settings) are in docs/billing-go-live.md.
 import { config } from '../config.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import * as S from './stripe.js';
 import { billingKeyGaps } from '../i18n/billing-keys.js';
 
@@ -23,8 +23,8 @@ function keyKind() {
 }
 
 /** The latest webhook event Stripe signed in live mode (only verified events are ever stored). */
-const lastLiveEvent = () => q.get('SELECT type, result, received_at FROM billing_events WHERE livemode=1 ORDER BY received_at DESC LIMIT 1');
-const lastLiveGoodEvent = () => q.get(`SELECT type, result, received_at FROM billing_events WHERE livemode=1 AND result IN (${[...GOOD_RESULTS].map(() => '?').join(',')}) ORDER BY received_at DESC LIMIT 1`, ...GOOD_RESULTS);
+const lastLiveEvent = async () => await qa.get('SELECT type, result, received_at FROM billing_events WHERE livemode=1 ORDER BY received_at DESC LIMIT 1');
+const lastLiveGoodEvent = async () => await qa.get(`SELECT type, result, received_at FROM billing_events WHERE livemode=1 AND result IN (${[...GOOD_RESULTS].map(() => '?').join(',')}) ORDER BY received_at DESC LIMIT 1`, ...GOOD_RESULTS);
 
 // The page waits at most this long for Stripe's price list (the cached list answers at once; Check again reads it anew).
 const PRICE_WAIT_MS = 6000;
@@ -52,7 +52,7 @@ export async function readiness({ refresh = false } = {}) {
   row('secret', 'STRIPE_WEBHOOK_SECRET is set', !!config.stripeWebhookSecret, config.stripeWebhookSecret ? `set${config.stripeWebhookSecretOld ? ' (and STRIPE_WEBHOOK_SECRET_OLD)' : ''}` : 'not set',
     `In Stripe (live mode): Developers → Webhooks → add the endpoint ${site()}/api/billing/webhook with the 15 events in docs/billing-go-live.md (customer.subscription.trial_will_end included), then copy its signing secret (whsec_…) into STRIPE_WEBHOOK_SECRET.`);
 
-  const good = lastLiveGoodEvent(), last = lastLiveEvent();
+  const good = await lastLiveGoodEvent(), last = await lastLiveEvent();
   const wrongMode = last && last.result === 'mode_mismatch';
   row('webhook', 'The webhook has received a signed live-mode event', !!good,
     good ? `last one ${ago(good.received_at)} (${good.type}: ${good.result})${last && last.received_at > good.received_at && !GOOD_RESULTS.has(last.result) ? `; latest: ${last.result}` : ''}`

@@ -10,7 +10,7 @@
 //     AI is off, resting or failed, or nobody asked yet). No rankings of students anywhere.
 //   - On demand ("Ask Oomba"), cached per assigned lesson and step (proof_insights) until a new hand-in arrives (hand-ins
 //     are final, so the number handed in is the cache's key) or the teacher reads the page in another language.
-import { q, now, audit } from '../db.js';
+import { now, audit, qa } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
@@ -38,9 +38,9 @@ function stepFor(u, clId, stepId) {
   return { cl, step: s };
 }
 /** The class's students' rows for the step (the current roster only). */
-function rowsOf(cl, step) {
+async function rowsOf(cl, step) {
   const ids = new Set(S.roster(cl.class_id).filter(p => p.role === 'student').map(p => p.id));
-  return { rows: q.all('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=?', cl.id, step.id).filter(r => ids.has(r.user_id)), students: ids.size };
+  return { rows: (await qa.all('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=?', cl.id, step.id)).filter(r => ids.has(r.user_id)), students: ids.size };
 }
 
 /**
@@ -96,8 +96,8 @@ export function readAnswer(raw) {
 }
 
 /** The cached read, when there is one: { read, tips, handed, lang, at }. */
-const cached = (cl, step) => {
-  const r = q.get('SELECT * FROM proof_insights WHERE class_lesson_id=? AND step_id=?', cl.id, step.id);
+const cached = async (cl, step) => {
+  const r = await qa.get('SELECT * FROM proof_insights WHERE class_lesson_id=? AND step_id=?', cl.id, step.id);
   if (!r) return null;
   try { const b = JSON.parse(r.body); return { read: String(b.read || ''), tips: Array.isArray(b.tips) ? b.tips.map(String) : [], handed: r.handed, lang: r.lang, at: r.created_at }; } catch { return null; }
 };
@@ -107,11 +107,11 @@ const fresh = (c, f, lang) => !!c && c.handed === f.handed && c.lang === lang;
  * Everything the card and GET need: { ok, access ('yes'|'plan'), facts, summary, insight (fresh cached read or null),
  * stale (an older read exists) } | fail ('notFound', 'notAllowed').
  */
-export function card(u, clId, stepId, { t, lang = 'en' }) {
+export async function card(u, clId, stepId, { t, lang = 'en' }) {
   const s = stepFor(u, clId, stepId); if (!s) return fail('notFound');
   const access = planTools(u); if (!access) return fail('notAllowed');
-  const { rows, students } = rowsOf(s.cl, s.step);
-  const f = factsOf(s.step, rows, students), c = cached(s.cl, s.step);
+  const { rows, students } = await rowsOf(s.cl, s.step);
+  const f = factsOf(s.step, rows, students), c = await cached(s.cl, s.step);
   return ok({ access, facts: f, summary: summary(t, lang, f), insight: fresh(c, f, lang) ? { read: c.read, tips: c.tips, at: c.at } : null, stale: !!c && !fresh(c, f, lang) });
 }
 
@@ -120,10 +120,10 @@ export async function ask(u, clId, stepId, { lang = 'en' } = {}) {
   const s = stepFor(u, clId, stepId); if (!s) return fail('notFound');
   const access = planTools(u);
   if (access !== 'yes') return fail(access === 'plan' ? 'teacherPlan' : 'notAllowed');
-  const { rows, students } = rowsOf(s.cl, s.step);
+  const { rows, students } = await rowsOf(s.cl, s.step);
   const f = factsOf(s.step, rows, students);
   if (!f.handed) return fail('noneYet');
-  const c = cached(s.cl, s.step);
+  const c = await cached(s.cl, s.step);
   if (fresh(c, f, lang)) return ok({ insight: { read: c.read, tips: c.tips, at: c.at }, ai: true, cached: true });
   const client = aiHooks.create ? { messages: { create: aiHooks.create } } : anthropic('free');
   if (!client) return ok({ insight: null, ai: false, reason: 'resting' });
@@ -133,7 +133,7 @@ export async function ask(u, clId, stepId, { lang = 'en' } = {}) {
     if (res && res.usage) aiBudget.recordUsage(res.model || config.builderModel, res.usage);
     const block = ((res && res.content) || []).find(x => x.type === 'text');
     const out = readAnswer(jsonIn(block ? block.text : ''));
-    q.run(`INSERT INTO proof_insights(class_lesson_id, step_id, lang, handed, body, created_at) VALUES (?,?,?,?,?,?)
+    await qa.run(`INSERT INTO proof_insights(class_lesson_id, step_id, lang, handed, body, created_at) VALUES (?,?,?,?,?,?)
       ON CONFLICT(class_lesson_id, step_id) DO UPDATE SET lang=excluded.lang, handed=excluded.handed, body=excluded.body, created_at=excluded.created_at`,
     s.cl.id, s.step.id, lang, f.handed, JSON.stringify(out), now());
     audit(u.id, 'proof.insight', s.cl.class_id, { step: s.step.id, handed: f.handed });

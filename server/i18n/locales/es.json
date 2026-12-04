@@ -2610,7 +2610,9 @@
         "readyLead": "Listo para probarlo primero. Los estudiantes no lo ven hasta que lo repartes.",
         "classLead": "Asignado desde la página de la clase.",
         "noWindow": "Esto todavía no se abre en una ventana. Está en los pupitres de los estudiantes.",
-        "nothing": "No hay nada que hacer aquí."
+        "nothing": "No hay nada que hacer aquí.",
+        "viewBadge": "Vista del docente",
+        "tryBadge": "Pruébalo: no se guarda nada"
       }
     },
     "stories": {
@@ -7229,7 +7231,8 @@
       "gone": "Este archivo se eliminó.",
       "notYours": "Solo el docente que añadió este archivo puede abrirlo.",
       "moveHint": "Arrastra la barra para moverlo y la esquina para cambiar su tamaño.",
-      "openBig": "Abrir en grande"
+      "openBig": "Abrir en grande",
+      "popOut": "Abrir en una ventana"
     },
     "reading-fluency": {
       "noClasses": "Todavía no tienes clases con las que hacer una lectura.",

@@ -2611,7 +2611,9 @@
         "readyLead": "Klaar om eerst uit te proberen. Leerlingen zien het pas als je het uitdeelt.",
         "classLead": "Toegewezen op de klaspagina.",
         "noWindow": "Dit opent nog niet in een venster. Het ligt op de tafels van de leerlingen.",
-        "nothing": "Hier valt niets te doen."
+        "nothing": "Hier valt niets te doen.",
+        "viewBadge": "Weergave voor leraren",
+        "tryBadge": "Uitproberen: er wordt niets opgeslagen"
       }
     },
     "stories": {
@@ -7230,7 +7232,8 @@
       "gone": "Dit bestand is verwijderd.",
       "notYours": "Alleen de leraar die dit bestand heeft toegevoegd kan het openen.",
       "moveHint": "Sleep de balk om het te verplaatsen en de hoek om het formaat te wijzigen.",
-      "openBig": "Groot openen"
+      "openBig": "Groot openen",
+      "popOut": "Openen in een venster"
     },
     "reading-fluency": {
       "noClasses": "Je hebt nog geen klassen om een leesbeurt mee te doen.",

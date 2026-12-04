@@ -107,20 +107,20 @@ test('kept per class and between visits; take it off; a full desk', async () => 
   assert.equal((await stagedApi(rivera, empty)).json.staged.length, 3);
   assert.equal((await stagedApi(rivera, second)).json.staged.length, 0, 'another class has its own desk');
   assert.ok((await stagedApi(rivera, second, { action: 'add', pick: ladder.id })).json.ok);
-  assert.deepEqual(HS.storedOf(empty.id).map(x => x.kind), ['game', 'lesson', 'tool']);
+  assert.deepEqual((await HS.storedOf(empty.id)).map(x => x.kind), ['game', 'lesson', 'tool']);
   assert.equal((await stagedApi(rivera, empty)).json.staged.length, 3, 'still there after using another class');
-  const tool = HS.storedOf(empty.id).find(x => x.kind === 'tool');
+  const tool = (await HS.storedOf(empty.id)).find(x => x.kind === 'tool');
   let r = await stagedApi(rivera, empty, { action: 'remove', id: tool.id });
   assert.equal(r.status, 200); assert.match(r.json.toast, /Taken off your desk/); assert.equal(r.json.staged.length, 2);
   assert.equal((await stagedApi(rivera, empty, { action: 'remove', id: tool.id })).json.code, 'notStaged');
   // a full desk
-  const list = HS.storedOf(second.id);
+  const list = await HS.storedOf(second.id);
   q.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', JSON.stringify([...list, ...Array.from({ length: HS.STAGED_MAX - 1 }, (_, i) => ({ id: `dx${i}`, kind: 'tool', ref: 'figures', by: rivera.id, at: 1 }))]), second.id);
-  assert.equal(HS.stage(rivera, second, { pick: pizza.id }).code, 'deskFull');
+  assert.equal((await HS.stage(rivera, second, { pick: pizza.id })).code, 'deskFull');
   q.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', JSON.stringify(list), second.id);
   // staging leaves the teacher's area's version alone (desks and the projector use it)
   const v = H.boardState(second.id).v;
-  assert.ok(HS.stage(rivera, second, { pick: pizza.id }).ok);
+  assert.ok((await HS.stage(rivera, second, { pick: pizza.id })).ok);
   assert.equal(H.boardState(second.id).v, v);
 });
 
@@ -130,13 +130,13 @@ test('only the class\'s teachers; a co-teacher sees the games, not another teach
     assert.equal((await stagedApi(who, empty, { action: 'add', pick: ladder.id })).status, 404);
     assert.equal((await stagedApi(who, empty, { action: 'remove', id: gameItem.id })).status, 404);
   }
-  assert.equal(HS.stage(other, empty, { pick: ladder.id }).code, 'notFound');
-  assert.deepEqual(HS.stagedFor(other, empty), []);
+  assert.equal((await HS.stage(other, empty, { pick: ladder.id })).code, 'notFound');
+  assert.deepEqual(await HS.stagedFor(other, empty), []);
   const coSees = (await stagedApi(co, empty)).json.staged;
   assert.deepEqual(coSees.map(x => x.kind), ['game'], 'a co-teacher: the game, not Ms Rivera\'s lesson');
   assert.equal((await stagedApi(co, empty, { action: 'remove', id: lessonItem.id })).json.code, 'notStaged');
   // Students: Room Two has Word Ladder and Fraction Pizza on the teacher's desk; nothing of it on Ava's side.
-  const staged = HS.storedOf(second.id);
+  const staged = await HS.storedOf(second.id);
   assert.equal(staged.length, 2);
   const leak = text => staged.some(x => text.includes(x.id)) || /Word Ladder|Fraction Pizza|"staged"/.test(text);
   const desk = await as(kid2)(`/class/${second.id}/desk`);
@@ -181,22 +181,22 @@ test('Whole class with nobody in the class: a game and a lesson wait for whoever
   assert.equal(HO.boardView(empty).handouts.find(x => x.id === h.id).students, 1);
 });
 
-test('a teacher\'s account deleted takes their items off every teacher\'s desk; the class\'s go with it', () => {
+test('a teacher\'s account deleted takes their items off every teacher\'s desk; the class\'s go with it', async () => {
   const t = staff('Mr Temp'); TOOLS.givePlan(t.id);
   config.homeroomUsers.push(t.username.toLowerCase());
   assert.ok(S.addToClass(boss, second.id, t.id).ok);
   const hop = made('Map Hop', 'map-hop');
-  const r = HS.stage(t, second, { pick: hop.id });
+  const r = await HS.stage(t, second, { pick: hop.id });
   assert.ok(r.ok && !r.already);
-  assert.equal(HS.storedOf(second.id).length, 3);
+  assert.equal((await HS.storedOf(second.id)).length, 3);
   const res = AD.deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.ok(res.ok, JSON.stringify(res));
-  const after = HS.storedOf(second.id);
+  const after = await HS.storedOf(second.id);
   assert.ok(after.every(x => x.by !== t.id));
   assert.equal(after.length, 2, 'Ms Rivera\'s stay');
   // the class goes: its room row (and the desk with it) goes too
   const tmp = S.createClass(boss, oak.id, { name: 'Tmp', teacherId: rivera.id }).class;
-  assert.ok(HS.stage(rivera, tmp, { pick: pizza.id }).ok);
+  assert.ok((await HS.stage(rivera, tmp, { pick: pizza.id })).ok);
   q.run('DELETE FROM classrooms WHERE id=?', tmp.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_rooms WHERE class_id=?', tmp.id).n, 0);
 });

@@ -21784,3 +21784,50 @@ own engine.
 - Guidance: companion-help.js `win` steps in hub-assigned, hub-handout, hub-tool-start and hub-windows; companion.js
   HUB_WINDOWS_LINE; CLAUDE.md. Still to come (plan PRs 4 to 6): windows for lesson plans, worksheets and Manipulatives;
   due date from a card; the tour's My desk step; retiring the drawer's code.
+## Zero-downtime deploys: the codemod (4 Dec 2026)
+PR 2c of docs/plans/zero-downtime-deploys.md: `scripts/db-async-codemod.js` (jscodeshift, a dev dependency only) and the
+first 13 services moved to the async database API with it, in two batches, each batch's tests green.
+- **Why a codemod that follows callers.** A function that starts awaiting the database becomes async, and every caller
+  that used its value must await it too, in any file. Done by hand across ~5,000 sites that is where a missed `await`
+  hides (a Promise is truthy, so `if (seen(u))` silently changes meaning). The codemod resolves imports (named,
+  namespace, `await import()`), so it follows a function to its real callers, tests included, until nothing changes.
+- **It never guesses.** Where an `await` can't simply be added (an array callback other than `map`, a callback of
+  something not known to await it, a method, getter or generator, `assert.throws`, a function passed as a value) it
+  writes nothing and prints the place. Those are fixed by hand or the module waits for its callers (2d). Only functions
+  it changed are followed: one that was already async keeps its callers, some of which start it without waiting on
+  purpose.
+- **`.map(cb)` becomes `await Promise.all(list.map(async cb))`**: same order, every item waited for. Reads run
+  concurrently there; on SQLite they still run one at a time.
+- **Read-modify-write is listed, not fixed.** Each batch prints the functions that read then write outside one
+  transaction (within the file, through its own helpers); a cross-module one is added by hand. They are atomic today
+  only because SQLite runs on one connection with sync calls; 2e makes each one an atomic update, an upsert or a `txa`.
+  The list is in the plan.
+- **Express 5** passes a rejected async handler to the error handler, so routes that became async need no wrapper.
+- Behaviour is unchanged: the same SQL on the same connection; `scripts/check-awaits.js` passes.
+
+## Hub: lessons, worksheets and Manipulatives in windows (4 Dec 2026)
+
+- Plan PR 4 of docs/plans/hub-teacher-area.md (its first part; section 2.4). With Hub windows on, every Teacher Area
+  card but a book's now opens in a window when tapped, as a game's card already did (it supersedes "Cards with no window
+  yet ... open their ⋯ menu instead" in "Hub: the Teacher Area (4 Dec 2026)"):
+  - a lesson plan of several steps, a Figures worksheet, a Manipulatives practice set, grammar work or a lesson assigned
+    in Overview: the lesson as the class's teachers see it (`/class/:cid/lessons/:clid`, its progress and steps), with
+    the badge "Teacher's view". boardView gives these handouts `view` (homeroom-handouts.js previewOf), never `play`;
+  - a Manipulatives tool handed out: its own page to try (`/manipulatives#<tool>`), badge "Try it: nothing is saved";
+  - a Ready worksheet or Figures (My desk's items): the Figures page itself.
+  - A book's card still opens its ⋯ menu ("doesn't open in a window"): the reader is the book's own page.
+- services/hr-embed.js `hrFrame(req, res)`: a page asked for with `?in=hr` from a frame (Sec-Fetch-Dest: iframe), and
+  only once the route has let the user in, is served without the site's chrome (req.hrEmbed, views/layout.js) and may be
+  framed by this site only (frame-ancestors 'self'), as the play page's and the Manipulatives page's `?in=hr`. Used by
+  the class lesson page (the class's teachers only: a student's request is never framed) and every Figures page (after
+  its gate). Every other request is exactly as before.
+- In such a window a link to another page opens a new tab (public/js/hr-window-page.js, added by the layout when
+  req.hrWin): the Hub stays where it is, and the window never tries to show a page that refuses to be framed. Links
+  within the page and its buttons work as usual.
+- A board file's Open big is labelled "Pop out to a window" while the windows are on (it already opened one).
+- Tests: tests/unit/hub-window-embeds.test.js (view on the handout and the card, framing only for the class's teachers,
+  Figures, a tool's slug); tests/unit/hub-teacher-area-browser.test.js (a worksheet's card opens the lesson in a window
+  without the site's chrome, its links open a new tab; a tool's card opens the tool).
+- Still to come in plan PR 4: the owner's decisions 7 and 8 (one behaviour for Manipulatives and Figures, retiring the
+  board takeovers "Start with my class" and Figures' "Show on my screen"; only the Hub or the Dashboard on the class
+  screen). They reverse earlier decisions and remove working features, so they come as their own pull request.

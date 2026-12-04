@@ -22,10 +22,10 @@ const staff = (req, res) => {
   return false;
 };
 
-router.get('/teach/loop', requireUser, (req, res) => {
+router.get('/teach/loop', requireUser, async (req, res) => {
   if (!staff(req, res)) return;
   const t = req.t, u = req.user;
-  const state = TL.loopState(u), links = TL.loopLinks(u);
+  const state = await TL.loopState(u), links = TL.loopLinks(u);
   const body = html`<div class="pagehead"><div><h1>${ico('🗓️', { size: 36 })} ${t('teach.loop.page.title')}</h1><p class="muted">${t('teach.loop.page.lead')}</p></div></div>
   ${teacherLoop(t, { variant: 'page', links, state, live: liveOn() && liveCanHost(u), headingTag: 'h2', scheme: shotScheme(req) })}
   <div class="row tl-foot">${state.hidden && !state.all ? html`<form data-api="/api/teach/loop/show" data-reload data-toast="${t('teach.loop.page.shown', { classroom: t('nav.classroom') })}"><button class="btn" type="submit">${ico('🔁', { size: 18 })} ${t('teach.loop.page.show', { classroom: t('nav.classroom') })}</button></form>` : ''}<a class="btn" href="/teach">${ico('🍎', { size: 18 })} ${t('nav.classroom')}</a></div>`;

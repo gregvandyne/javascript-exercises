@@ -254,7 +254,7 @@ test('onboarding: the guide once per teacher (kept on the server), Show me aroun
     assert.match(p1.text, /"tour":true/);
     assert.match((await as(rivera)(`/class/${E.id}/hub`)).text, /"joinCode":"[^"]+"/, 'the empty class\'s first step has its join code');
     assert.equal((await as(rivera)(`${API(A.id)}/tour`, { body: { done: true } })).status, 200);
-    assert.equal(IN.seen(rivera, 'tour'), true);
+    assert.equal(await IN.seen(rivera, 'tour'), true);
     assert.match((await as(rivera)(`/class/${E.id}/hub`)).text, /"tour":false/, 'once per teacher, every class');
     assert.equal((await as(other)(`${API(A.id)}/tour`, { body: { done: true } })).status, 404, 'another teacher');
     // an aide gets no guide (their page has neither)
@@ -269,7 +269,7 @@ test('onboarding: the guide once per teacher (kept on the server), Show me aroun
     assert.equal((await as(cleo)(`/api/desk/${A.id}/intro`, { body: { done: true } })).status, 200);
     assert.match((await as(cleo)(`/class/${A.id}/desk`)).text, /"intro":false/);
     assert.equal((await as(rivera)(`/api/desk/${A.id}/intro`, { body: { done: true } })).status, 404, 'a teacher has no desk');
-    assert.equal(IN.setSeen(cleo, 'nope').code, 'badAction');
+    assert.equal((await IN.setSeen(cleo, 'nope')).code, 'badAction');
   } finally { config.homeroomOnboarding = false; }
   assert.match((await as(ben)(`/class/${A.id}/desk`)).text, /"intro":false/, 'off with HOMEROOM_ONBOARDING=0');
 });
@@ -386,9 +386,9 @@ test('Oomba follow-ups: Finish class offers a card by rules (no AI call, no name
   CO.hooks.create = null;
 });
 
-test('deleting: the account takes its seen marks and Needs a look marks; the class takes the class\'s', () => {
+test('deleting: the account takes its seen marks and Needs a look marks; the class takes the class\'s', async () => {
   assert.ok(NL.mark(rivera, A, { studentId: fay.id, state: 'snooze' }).ok);
-  IN.setSeen(fay, 'desk', true);
+  await IN.setSeen(fay, 'desk', true);
   const look = () => q.get('SELECT COUNT(*) n FROM homeroom_look WHERE user_id=?', fay.id).n;
   assert.equal(look(), 1);
   assert.ok(deleteAccount(fay.id, boss, { by: 'admin', leaveSchools: true }).ok);

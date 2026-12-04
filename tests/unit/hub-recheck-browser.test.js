@@ -34,7 +34,7 @@ const boss = createUser({ username: 'HabBoss', password: 'secret123', role: 'adm
 const oak = S.createSchool(boss, { name: 'Assigned Browser Oak' }).school;
 const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
 TOOLS.givePlan(teacher.id);
-IN.setSeen(teacher, 'tour');
+await IN.setSeen(teacher, 'tour');
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
 const empty = S.createClass(boss, oak.id, { name: 'New 3A', teacherId: teacher.id }).class;
 const cls = S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id }).class;
@@ -76,7 +76,7 @@ async function open(c, viewport, { touch = false, query = '' } = {}) {
 const settle = async page => { await page.waitForTimeout(400); };
 test('the More menu is above the first-run guide; at 390 the dock scrolls before Start class, its end fading', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  IN.setSeen(teacher, 'tour', false); config.homeroomOnboarding = true;
+  await IN.setSeen(teacher, 'tour', false); config.homeroomOnboarding = true;
   try {
     const { ctx, page, errors } = await open(cls, { width: 1440, height: 900 });
     await page.waitForSelector('.hr-tourcard', { timeout: 10000 });
@@ -88,7 +88,7 @@ test('the More menu is above the first-run guide; at 390 the dock scrolls before
     assert.deepEqual(blocked, [], 'every More item takes its tap (Aides first)');
     assert.deepEqual(errors, []);
     await ctx.close();
-  } finally { IN.setSeen(teacher, 'tour'); }
+  } finally { await IN.setSeen(teacher, 'tour'); }
   const { ctx, page, errors } = await open(cls, { width: 390, height: 844 }, { touch: true });
   await page.waitForSelector('#hr-dock .hr-dockstart');
   const m = await page.evaluate(() => { const sc = document.querySelector('#hr-dock .hr-dockscroll'), st = document.querySelector('#hr-dock .hr-dockstart');
