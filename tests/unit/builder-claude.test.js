@@ -107,7 +107,7 @@ test('Claude provider: streams text, runs tools, makes versions, caches the syst
 
   const chat = await loadChat(g.id);
   assert.doesNotMatch(JSON.stringify(chat.messages), /<script|<canvas/, 'no game source in the transcript');
-  const row = (await import('../../server/db.js')).q.get('SELECT tokens_in, tokens_out FROM builder_chats WHERE game_id=?', g.id);
+  const row = await q.get('SELECT tokens_in, tokens_out FROM builder_chats WHERE game_id=?', g.id);
   assert.ok(row.tokens_in >= 600 && row.tokens_out >= 168, 'usage recorded');
 
   // next turn: history is rebuilt from the transcript as text only

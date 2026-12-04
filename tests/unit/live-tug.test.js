@@ -229,8 +229,8 @@ test('a late joiner goes to the smaller team and gets a question; teams stay two
   h.send({ t: 'h', a: 'end' });
   await h.next('ph', x => x.phase === 'ended');
   const { q: dbq } = await import('./_live.js');
-  assert.equal(dbq.get('SELECT COUNT(*) AS n FROM live_class_teams WHERE class_id=?', s.classId).n, 0);
-  assert.equal(dbq.get('SELECT scored_by FROM live_runs WHERE id=?', s.id).scored_by, 'server');
+  assert.equal((await dbq.get('SELECT COUNT(*) AS n FROM live_class_teams WHERE class_id=?', s.classId)).n, 0);
+  assert.equal((await dbq.get('SELECT scored_by FROM live_runs WHERE id=?', s.id)).scored_by, 'server');
   for (const c of [h, m, l]) c.ws.close();
 });
 
