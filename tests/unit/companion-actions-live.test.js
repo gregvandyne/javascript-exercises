@@ -13,7 +13,7 @@ const D = await import('../../server/services/dash.js');
 const games = await import('../../server/services/games.js');
 const { isOfficial } = await import('../../server/services/classlive-access.js');
 const { gameHidden } = await import('../../server/services/game-focus.js');
-H.boot();
+await H.boot();
 // The live rooms these tests open live in memory, with their timers: gone at the end, so the process can exit.
 test.after(() => LS._reset());
 

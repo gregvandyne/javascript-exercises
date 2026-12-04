@@ -94,17 +94,17 @@ test('the projector state and the hub carry the room; the room page gets mp-onhu
 });
 
 test('Figures on the class screen: own worksheet only, the answer once shown, stop', async () => {
-  assert.equal(HPR.setPresent(ana, cls, { worksheetId: bensWs.id }).code, 'notFound', 'another teacher\'s worksheet');
-  assert.equal(HPR.setPresent(ben, cls, { worksheetId: bensWs.id }).code, 'notFound', 'not this teacher\'s class');
+  assert.equal((await HPR.setPresent(ana, cls, { worksheetId: bensWs.id })).code, 'notFound', 'another teacher\'s worksheet');
+  assert.equal((await HPR.setPresent(ben, cls, { worksheetId: bensWs.id })).code, 'notFound', 'not this teacher\'s class');
   const a = await call(`/api/homeroom/${cls.id}/present`, { body: { worksheetId: ws.id, item: 0 } });
   assert.equal(a.status, 200);
   const p = a.json.present;
   assert.equal(p.title, 'Two angles'); assert.equal(p.i, 0); assert.equal(p.n, 2);
   assert.match(p.svg, /<svg/); assert.doesNotMatch(p.svg, /\sdata-(?!of=)[a-z-]+="/, 'no data-* values');
   assert.equal(p.answer, undefined, 'the answer hidden');
-  const shown = HPR.setPresent(ana, cls, { item: 0, showAnswer: true }).present;
+  const shown = (await HPR.setPresent(ana, cls, { item: 0, showAnswer: true })).present;
   assert.ok(shown.answer, 'shown');
-  const next = HPR.setPresent(ana, cls, { item: 1 }).present;
+  const next = (await HPR.setPresent(ana, cls, { item: 1 })).present;
   assert.equal(next.i, 1); assert.equal(next.answer, undefined, 'a new question starts hidden');
   // the projector's poll: present, then only its version when unchanged
   const s1 = await call(`/api/homeroom/${cls.id}/state`);
@@ -114,5 +114,5 @@ test('Figures on the class screen: own worksheet only, the answer once shown, st
   // a student never sets it
   assert.equal((await call(`/api/homeroom/${cls.id}/present`, { who: kid, body: { stop: true } })).status >= 400, true);
   assert.equal((await call(`/api/homeroom/${cls.id}/present`, { body: { stop: true } })).json.present, null);
-  assert.equal(HPR.viewOf(cls.id), null);
+  assert.equal(await HPR.viewOf(cls.id), null);
 });

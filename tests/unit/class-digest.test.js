@@ -74,17 +74,17 @@ const NAMES = ['Zelda', 'Quixote', 'Yuri', 'Nakamura', 'Xena', 'Okafor', ANSWER,
 const anaSlot = () => D.slotFor(D.prefsOf(ana.id), Date.now());
 
 // ---------------------------------------------------------------- schedule
-test('schedule: Monday 7:00 in the school\'s time zone by default; the teacher can pick day, hour and zone; bad values are refused', () => {
+test('schedule: Monday 7:00 in the school\'s time zone by default; the teacher can pick day, hour and zone; bad values are refused', async () => {
   const p = D.prefsOf(ana.id);
   assert.deepEqual([p.on, p.day, p.hour, p.zone, p.zoneFrom], [true, 1, 7, 'America/Chicago', 'school']);
   const lone = auth.createUser({ username: `Lone${uid(4)}`, password: PW });
   assert.equal(D.prefsOf(lone.id).zone, D.FALLBACK_TZ);
-  assert.equal(D.savePrefs(ana.id, { day: 7 }).code, 'badDay');
-  assert.equal(D.savePrefs(ana.id, { hour: '24' }).code, 'badHour');
-  assert.equal(D.savePrefs(ana.id, { tz: 'Mars/Olympus' }).code, 'badZone');
-  assert.ok(D.savePrefs(ana.id, { day: '5', hour: '16', tz: 'Europe/London' }).ok);
+  assert.equal((await D.savePrefs(ana.id, { day: 7 })).code, 'badDay');
+  assert.equal((await D.savePrefs(ana.id, { hour: '24' })).code, 'badHour');
+  assert.equal((await D.savePrefs(ana.id, { tz: 'Mars/Olympus' })).code, 'badZone');
+  assert.ok((await D.savePrefs(ana.id, { day: '5', hour: '16', tz: 'Europe/London' })).ok);
   assert.deepEqual([D.prefsOf(ana.id).day, D.prefsOf(ana.id).hour, D.prefsOf(ana.id).zone, D.prefsOf(ana.id).zoneFrom], [5, 16, 'Europe/London', 'mine']);
-  assert.ok(D.savePrefs(ana.id, { day: 1, hour: 7, tz: '' }).ok);
+  assert.ok((await D.savePrefs(ana.id, { day: 1, hour: 7, tz: '' })).ok);
   assert.equal(D.prefsOf(ana.id).zone, 'America/Chicago');
 });
 
@@ -105,8 +105,8 @@ test('schedule: the week\'s slot is the latest send time at or before now, in th
 });
 
 // ---------------------------------------------------------------- counts
-test('counts per class: due this week, % done, answers to review, not started, live games; quiet classes are left out', () => {
-  const sum = D.summaryFor(auth.getUser(ana.id), Date.now(), { names: true });
+test('counts per class: due this week, % done, answers to review, not started, live games; quiet classes are left out', async () => {
+  const sum = await D.summaryFor(auth.getUser(ana.id), Date.now(), { names: true });
   assert.deepEqual(sum.classes.map(c => c.name).sort(), ['Quiet Art Club', 'Room 5 Science']);
   assert.ok(!sum.classes.some(c => c.name === 'Ben Secret Class'), "another teacher's class is never in it");
   const c = sum.active.find(x => x.id === room.id);
@@ -114,14 +114,14 @@ test('counts per class: due this week, % done, answers to review, not started, l
   assert.equal(c.pct, Math.round(100 * 3 / 6), '3 of 6 steps done');
   assert.deepEqual(c.notStartedNames, ['Xena Okafor'], 'the site page has names');
   assert.deepEqual(sum.quiet.map(x => x.name), ['Quiet Art Club']);
-  const bare = D.summaryFor(auth.getUser(ana.id)).active[0];
+  const bare = (await D.summaryFor(auth.getUser(ana.id))).active[0];
   assert.equal(bare.notStartedNames, undefined, 'the email summary has no names at all');
 });
 
 // ---------------------------------------------------------------- the email
-test('the email: counts and links only, never a student\'s name or answer; every language renders, he/ar right to left', () => {
+test('the email: counts and links only, never a student\'s name or answer; every language renders, he/ar right to left', async () => {
   const u = auth.getUser(ana.id);
-  const sum = D.summaryFor(u, Date.now());
+  const sum = await D.summaryFor(u, Date.now());
   for (const lang of CODES) {
     const m = renderDigest({ ...u, lang }, sum, anaSlot(), { base: 'https://oomba.example' });
     for (const part of [m.html, m.text, m.subject]) {
@@ -343,10 +343,10 @@ test('/admin/emails: the weekly summary row, its switch, preview and test; admin
 
 // ---------------------------------------------------------------- review fixes
 test('schedule: empty and null day or hour are refused (400) and the saved value stays', async () => {
-  assert.ok(D.savePrefs(ana.id, { day: 2, hour: 9 }).ok);
+  assert.ok((await D.savePrefs(ana.id, { day: 2, hour: 9 })).ok);
   for (const v of ['', null, ' ', true, '1.0', [], '-1', '07x']) {
-    assert.equal(D.savePrefs(ana.id, { day: v }).code, 'badDay', JSON.stringify(v));
-    assert.equal(D.savePrefs(ana.id, { hour: v }).code, 'badHour', JSON.stringify(v));
+    assert.equal((await D.savePrefs(ana.id, { day: v })).code, 'badDay', JSON.stringify(v));
+    assert.equal((await D.savePrefs(ana.id, { hour: v })).code, 'badHour', JSON.stringify(v));
   }
   assert.deepEqual([D.prefsOf(ana.id).day, D.prefsOf(ana.id).hour], [2, 9]);
   for (const body of [{ hour: '' }, { day: null }, { hour: null }, { day: '' }]) {
@@ -354,7 +354,7 @@ test('schedule: empty and null day or hour are refused (400) and the saved value
     assert.equal(r.status, 400, JSON.stringify(body));
   }
   assert.deepEqual([D.prefsOf(ana.id).day, D.prefsOf(ana.id).hour], [2, 9]);
-  assert.ok(D.savePrefs(ana.id, { day: '1', hour: 7 }).ok);
+  assert.ok((await D.savePrefs(ana.id, { day: '1', hour: 7 })).ok);
 });
 
 test('sending: moving the day after this week\'s summary went out sends no second one that week', async () => {
@@ -362,14 +362,14 @@ test('sending: moving the day after this week\'s summary went out sends no secon
   const mon = anaSlot();
   await D.runDue(mon.at + 60e3);
   assert.equal(sent.filter(s => s.body.to[0] === 'ana@school.example').length, 1);
-  D.savePrefs(ana.id, { day: 3 });   // Wednesday, two days later
+  await D.savePrefs(ana.id, { day: 3 });   // Wednesday, two days later
   const wed = D.slotFor(D.prefsOf(ana.id), mon.at + 2 * DAY + 8 * H);
   assert.notEqual(wed.week, mon.week);
   await D.runDue(wed.at + 60e3);
   assert.equal(sent.filter(s => s.body.to[0] === 'ana@school.example').length, 1, 'no second summary this week');
   await D.runDue(wed.next + 60e3);
   assert.equal(sent.filter(s => s.body.to[0] === 'ana@school.example').length, 2, 'the next one goes on the new day');
-  D.savePrefs(ana.id, { day: 1 });
+  await D.savePrefs(ana.id, { day: 1 });
 });
 
 test('sending: a retry sends the email rendered on the first try, byte for byte, even if the counts changed', async () => {
@@ -398,7 +398,7 @@ test('sending: a row still waiting more than 12 hours after its slot is closed a
   const r = await D.runDue(a.at + D.LATE_MS + 60e3);
   assert.deepEqual([rows(ana.id)[0].status, rows(ana.id)[0].reason, rows(ana.id)[0].message], ['failed', 'late', null]);
   assert.equal(r.failed, 1);
-  assert.equal(D.sendCounts(0).status.pending || 0, 0);
+  assert.equal((await D.sendCounts(0)).status.pending || 0, 0);
   D.setSwitch(boss, true);
   assert.equal(sent.length, 0);
 });
@@ -411,7 +411,7 @@ test('language: with no language on the account, the preview and the real email 
   const pv = await fetch(`${base}/teach/summary/email?format=text`, { headers: { cookie: cookieFor(ana.id), 'accept-language': 'de-DE,de;q=0.9' } });
   const subject = (await pv.text()).split('\n')[0].replace(/^Subject: /, '');
   assert.equal(D.mailLocale(auth.getUser(ana.id)), 'de');
-  const deSubject = renderDigest({ ...auth.getUser(ana.id) }, D.summaryFor(auth.getUser(ana.id)), anaSlot(), { locale: 'de' }).subject;
+  const deSubject = renderDigest({ ...auth.getUser(ana.id) }, await D.summaryFor(auth.getUser(ana.id)), anaSlot(), { locale: 'de' }).subject;
   assert.equal(subject, deSubject);
   q.run('DELETE FROM digest_sends'); sent.length = 0;
   await D.runDue(anaSlot().at + 60e3);
@@ -424,13 +424,13 @@ test('language: with no language on the account, the preview and the real email 
   q.run("UPDATE email_prefs SET digest_lang='' WHERE user_id=?", ana.id);
 });
 
-test('a class counts as active only from its current students\' work (not a teacher preview or a student who left)', () => {
+test('a class counts as active only from its current students\' work (not a teacher preview or a student who left)', async () => {
   const art = L.createLesson(ana, school.id, { title: 'Colour wheel' }).lesson;
   const st = L.addStep(ana, art.id, { kind: 'text', title: 'Look', body: 'Colours.' }).step;
   const acl = L.assign(ana, quiet.id, art.id, {}).classLesson;
   const t0 = Date.now();
   for (const who of [ana.id, bob.id]) q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?,'done',?,?)", acl.id, st.id, who, t0, t0);
-  const c = D.classSummary({ id: quiet.id, name: quiet.name }, t0 + 60e3, 'America/Chicago');
+  const c = await D.classSummary({ id: quiet.id, name: quiet.name }, t0 + 60e3, 'America/Chicago');
   assert.equal(c.recent, 0); assert.equal(c.active, false);
   q.run('DELETE FROM step_progress WHERE class_lesson_id=?', acl.id);
   L.unassign(ana, acl.id);

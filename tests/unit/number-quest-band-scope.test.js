@@ -18,7 +18,7 @@ const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
 const C = await import('../../server/services/courses.js');
 const NQ = await import('../../server/services/number-quest-progress.js');
-seed({ quiet: true });
+await seed({ quiet: true });
 
 const course = C.getCourse('number-quest');
 let n = 0;

@@ -23,17 +23,17 @@ const may = (req, res, next) => (req.user && CO.companionFor(req.user) ? next() 
 const STATUS = { notFound: 404, chatBusy: 409, cap: 429, noBuilds: 429, needPick: 400, buildOff: 403 };
 const fail = (req, res, r) => res.status(STATUS[r.code] || 400).json({ error: req.t(`js.companion-build.err.${['chatBusy', 'cap', 'noBuilds', 'needPick', 'buildOff', 'notFound'].includes(r.code) ? r.code : 'other'}`), code: r.code });
 
-router.post('/api/companion/build/act', may, rateLimit('companion-act', 300, 3600e3), (req, res) => {
+router.post('/api/companion/build/act', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => {
   const b = body(req);
   const v = typeof b.value === 'string' ? b.value.slice(0, 2000) : '';
-  const r = CB.act(req.user, String(b.turnId || ''), String(b.act || ''), v, req.locale || 'en');
+  const r = await CB.act(req.user, String(b.turnId || ''), String(b.act || ''), v, req.locale || 'en');
   return r.ok ? res.json({ ok: true, chat: CO.dress(req.user, r.chat, req.t) }) : fail(req, res, r);
 });
-router.post('/api/companion/build/studio', may, rateLimit('companion-act', 300, 3600e3), (req, res) => {
+router.post('/api/companion/build/studio', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => {
   const b = body(req);
   if (!CB.pageGame(req.user, String(b.gameId || ''))) return fail(req, res, { code: 'notFound' });
   CO.ensureChat(req.user);
-  const r = CB.studioSend(req.user, String(b.gameId || ''), typeof b.text === 'string' ? b.text.slice(0, 2000) : '', req.locale || 'en');
+  const r = await CB.studioSend(req.user, String(b.gameId || ''), typeof b.text === 'string' ? b.text.slice(0, 2000) : '', req.locale || 'en');
   return r.ok ? res.json({ ok: true, chat: CO.dress(req.user, r.chat, req.t) }) : fail(req, res, r);
 });
 // The "Your game is ready" notice for a build that ended while this page was open (public/js/companion-build.js asks

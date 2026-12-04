@@ -137,7 +137,7 @@ test('the routine: Read, then the quiz (first try, the page for a wrong answer),
   for (let i = 1; i < bookA.questions.length; i++) last = await desk(ava, h.id, { action: 'answer', i, c: rightOf(bookA, i) });
   assert.equal(last.json.done, true); assert.deepEqual(last.json.score, { right: bookA.questions.length - 1, total: bookA.questions.length });
   // not done yet in the class: the notes are the last step
-  assert.notEqual(P.lessonProgress(h.id).students.find(p => p.id === ava.id).done, 1);
+  assert.notEqual((await P.lessonProgress(h.id)).students.find(p => p.id === ava.id).done, 1);
   b = HO.boardView(cls).desks[ava.id].find(x => x.id === h.id);
   assert.equal(b.rd.step, 'notes'); assert.equal(b.done, false); assert.equal(b.rd.right, bookA.questions.length - 1);
   // the notes: all three, each short
@@ -170,7 +170,7 @@ test('grading: Completion is done after the notes; Score is the quiz\'s first tr
   assert.equal(ov.students.find(s => s.id === ben.id).cells[col].state, 'notDone');
   assert.deepEqual(ov.students.map(s => s.name), ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Zoe Quinn'], 'alphabetical, never ranked');
   assert.equal(GC.gradeBasis(comp.id), 'completion');
-  assert.equal(GC.gradeOf(P.lessonProgress(comp.id).students.find(p => p.id === ava.id), 'completion'), 100);
+  assert.equal(GC.gradeOf((await P.lessonProgress(comp.id)).students.find(p => p.id === ava.id), 'completion'), 100);
   // the free choice, graded by Score: Zoe picks a book, reads, gets 2 of 3 first time, writes her notes
   const any = byTitle('Read a book');
   assert.equal((await desk(zoe, any.id)).json.step, 'choose');
@@ -198,7 +198,7 @@ test('grading: Completion is done after the notes; Score is the quiz\'s first tr
   const ov2 = await OV.overview(cls), c2 = ov2.columns.findIndex(x => x.id === any.id);
   assert.deepEqual([ov2.students.find(s => s.id === zoe.id).cells[c2].state, ov2.students.find(s => s.id === zoe.id).cells[c2].pct], ['score', pct]);
   assert.equal(GC.gradeBasis(any.id), 'score');
-  assert.equal(GC.gradeOf(P.lessonProgress(any.id).students.find(p => p.id === zoe.id), 'score'), pct);
+  assert.equal(GC.gradeOf((await P.lessonProgress(any.id)).students.find(p => p.id === zoe.id), 'score'), pct);
   // Today: each student it went to, with their step and score (the board's cards carry them)
   const z = HO.boardView(cls).desks[zoe.id].find(x => x.id === any.id);
   assert.deepEqual([z.rd.step, z.rd.right, z.rd.total, z.rd.book.id], ['done', n - 1, n, bookB.id]);
@@ -233,15 +233,15 @@ test('the quiz for a book without questions: the AI\'s, checked and cached; the 
   }
   // the AI is off: the retell questions, nothing cached
   const off = await RQ.ensureQuiz(bare, { client: null });
-  assert.equal(off.source, 'retell'); assert.equal(RQ.cachedItems(bare.id), null);
+  assert.equal(off.source, 'retell'); assert.equal(await RQ.cachedItems(bare.id), null);
   // the AI answers badly: the retell questions, nothing cached
   const asked = [];
   const fake = out => ({ messages: { create: async req => { asked.push(req); return { model: 'm', usage: {}, content: [{ type: 'text', text: JSON.stringify(out) }] }; } } });
   assert.equal((await RQ.ensureQuiz(bare, { client: fake({ questions: good.slice(0, 2) }) })).source, 'retell');
-  assert.equal(RQ.cachedItems(bare.id), null);
+  assert.equal(await RQ.cachedItems(bare.id), null);
   // a good answer: cached per book; only the book was sent (its title and words), never a student or a class
   const r = await RQ.ensureQuiz(bare, { client: fake({ questions: good }) });
-  assert.equal(r.source, 'ai'); assert.equal(r.items.length, 4); assert.deepEqual(RQ.cachedItems(bare.id), r.items);
+  assert.equal(r.source, 'ai'); assert.equal(r.items.length, 4); assert.deepEqual(await RQ.cachedItems(bare.id), r.items);
   const sent = JSON.stringify(asked[asked.length - 1]);
   assert.match(sent, /The Little Red Boat/);
   for (const name of ['Ava', 'Zoe', 'Ben', 'Cleo', 'Rivera', 'Room 2R', 'Reading Oak']) assert.doesNotMatch(sent, new RegExp(name));

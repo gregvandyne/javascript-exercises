@@ -32,7 +32,7 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 let skip = !pw || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.PHONE_MENUS_SHOTS || '';
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const boss = auth.createUser({ username: 'PmBoss', password: 'secret123', role: 'admin' });
 const school = S.createSchool(boss, { name: 'Menu Oak' }).school;
 const head = S.createSchoolAccount(boss, school.id, { rosterName: 'Head', role: 'admin' }).user;

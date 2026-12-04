@@ -23,7 +23,7 @@ let chromium = null; try { ({ chromium } = await import('playwright-core')); } c
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.FOLDERS_SHOTS || '';
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const boss = auth.createUser({ username: 'ShelfBoss', password: 'secret123', role: 'admin' });
 const school = S.createSchool(boss, { name: 'Testy University' }).school;
 const head = S.createSchoolAccount(boss, school.id, { rosterName: 'Head', role: 'admin' }).user;

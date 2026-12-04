@@ -101,8 +101,8 @@ test('game steps: plays, time (2 minutes = done), best score kept, a finished ga
   assert.equal(P.gameScore(mia, cl.id, read.id, 5).code, 'notFound', 'scores only on game steps');
 });
 
-test('gradebook and lesson progress: counts, late, answers to review; removing keeps work, assigning again brings it back', () => {
-  const gb = P.classProgress(cls.id);
+test('gradebook and lesson progress: counts, late, answers to review; removing keeps work, assigning again brings it back', async () => {
+  const gb = await P.classProgress(cls.id);
   assert.equal(gb.lessons.length, 1);
   const miaRow = gb.students.find(p => p.id === mia.id), leoRow = gb.students.find(p => p.id === leo.id);
   assert.deepEqual([miaRow.cells[0].done, miaRow.cells[0].total], [3, 4], 'read, game, answer');
@@ -111,7 +111,7 @@ test('gradebook and lesson progress: counts, late, answers to review; removing k
   assert.equal(leoRow.cells[0].done, 1);
   assert.equal(gb.toRead, 1);
   assert.deepEqual(P.toReadByClass([cls.id, other.id]), { [cls.id]: 1 });
-  const lp = P.lessonProgress(cl.id);
+  const lp = await P.lessonProgress(cl.id);
   assert.deepEqual(lp.steps.map(s => s.kind), ['text', 'game', 'question', 'build']);
   assert.equal(lp.students.find(p => p.id === mia.id).cells[1].score, 50);
   // a lesson is in a class only once
@@ -124,17 +124,17 @@ test('gradebook and lesson progress: counts, late, answers to review; removing k
   L.unassign(ana, tmp.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM step_progress WHERE class_lesson_id=?', tmp.id).n, 1, 'work kept');
   assert.equal(L.getClassLesson(tmp.id), null, 'removed from the class');
-  assert.ok(!P.classProgress(cls.id).lessons.some(l => l.id === tmp.id));
+  assert.ok(!(await P.classProgress(cls.id)).lessons.some(l => l.id === tmp.id));
   assert.equal(P.markDone(mia, tmp.id, extraStep.id).code, 'notFound', 'no more work on a removed lesson');
   const back = L.assign(ana, cls.id, extra.id);
   assert.equal(back.restored, true); assert.equal(back.classLesson.id, tmp.id);
   assert.equal(P.get(tmp.id, extraStep.id, mia.id).status, 'done', 'the work is back');
   // lessons that haven't opened are locked: never late, and not in the overall figure
-  assert.ok(!P.classProgress(cls.id).lessons.some(l => l.lesson_id === future.id), 'the not-open lesson was removed earlier');
+  assert.ok(!(await P.classProgress(cls.id)).lessons.some(l => l.lesson_id === future.id), 'the not-open lesson was removed earlier');
   const soon = L.assign(ana, cls.id, future.id, { opensAt: '2999-01-01', dueAt: '2000-01-01' });
   assert.equal(soon.restored, true);
   const later = soon.classLesson;
-  const gb3 = P.classProgress(cls.id); const fi = gb3.lessons.findIndex(l => l.id === later.id);
+  const gb3 = await P.classProgress(cls.id); const fi = gb3.lessons.findIndex(l => l.id === later.id);
   const mia3 = gb3.students.find(p => p.id === mia.id);
   assert.equal(mia3.cells[fi].locked, true); assert.equal(mia3.cells[fi].late, false);
   assert.equal(P.overall(mia3.cells), P.overall(mia3.cells.filter((x, i) => i !== fi)), 'locked lessons are left out');
@@ -175,7 +175,7 @@ test('pages and APIs: student lesson page, answers, gradebook, lesson progress, 
   const lines = r.text.replace(/^﻿/, '').trim().split(/\r\n/);
   assert.equal(lines.length, 3, 'header + 2 students');
   assert.ok(lines.some(x => x.startsWith('Mia Pupil,') && x.includes('3/4')));
-  const miaOverall = P.classProgress(cls.id).students.find(p => p.id === mia.id).overall;
+  const miaOverall = (await P.classProgress(cls.id)).students.find(p => p.id === mia.id).overall;
   // "Work done" (it was called Overall): the page's figure, in its own column; the newer columns follow it.
   const wd = lines[0].split(',').indexOf('Work done');
   assert.ok(wd > lines[0].split(',').indexOf('Fractions day'), 'Work done comes after the lessons, where Overall was');
@@ -234,7 +234,7 @@ test('removed lessons leave the gradebook, the CSV and the student\'s lessons; l
   assert.equal(soon.id, gcl.id, 'assigning again brings the old one back');
   r = await teacher(`/class/${cls.id}/progress`);
   assert.match(r.text, /Gone soon/); assert.match(r.text, /class="gb-locked"/);
-  const gb = P.classProgress(cls.id), col = gb.lessons.findIndex(l => l.id === soon.id);
+  const gb = await P.classProgress(cls.id), col = gb.lessons.findIndex(l => l.id === soon.id);
   const row = gb.students.find(p => p.id === mia.id);
   assert.equal(row.cells[col].locked, true); assert.equal(row.cells[col].done, 1, 'their earlier work is still counted in the cell');
   r = await teacher(`/class/${cls.id}/progress.csv`);
@@ -255,15 +255,15 @@ test('removed lessons leave the gradebook, the CSV and the student\'s lessons; l
   const before = waiting();
   assert.ok(P.answer(mia, qcl.id, qs.id, 'Because.').ok);
   assert.equal(waiting(), before + 1);
-  assert.equal(P.classProgress(cls.id).toRead, waiting(), 'the gradebook, the tab badge and My classes agree');
+  assert.equal((await P.classProgress(cls.id)).toRead, waiting(), 'the gradebook, the tab badge and My classes agree');
   assert.deepEqual(P.toReadByLesson(cls.id).find(r => r.cl === qcl.id), { cl: qcl.id, title: 'Quick question', n: 1 });
   assert.equal(P.firstNewAnswers(cls.id)[`${mia.id}:${qcl.id}`], qs.id);
   assert.ok(L.updateStep(ana, qs.id, { kind: 'text', body: 'Read why.' }).ok);
   assert.equal(waiting(), before);
-  assert.equal(P.classProgress(cls.id).toRead, before);
+  assert.equal((await P.classProgress(cls.id)).toRead, before);
   assert.ok(!P.toReadByLesson(cls.id).some(r => r.cl === qcl.id));
   assert.equal(P.firstNewAnswers(cls.id)[`${mia.id}:${qcl.id}`], undefined);
-  assert.equal(P.lessonProgress(qcl.id).students.find(p => p.id === mia.id).toRead, 0);
+  assert.equal((await P.lessonProgress(qcl.id)).students.find(p => p.id === mia.id).toRead, 0);
   L.unassign(ana, qcl.id);
 });
 
@@ -299,7 +299,7 @@ test('review fixes: merged accounts keep their work, removed lessons stay out of
   const waiting = () => P.toReadByClass([cls.id])[cls.id] || 0, before = waiting();
   assert.ok(P.answer(mia, rcl.id, rq.id, 'Lots.').ok); assert.equal(waiting(), before + 1);
   assert.ok(L.unassign(ana, rcl.id).ok);
-  assert.equal(waiting(), before); assert.equal(P.classProgress(cls.id).toRead, before);
+  assert.equal(waiting(), before); assert.equal((await P.classProgress(cls.id)).toRead, before);
   assert.ok(!P.toReadByLesson(cls.id).some(x => x.cl === rcl.id));
   assert.equal(L.lessonsIn(ana.id, oak.id, null).find(l => l.id === rm.id).assigned, 0);
   assert.ok(!L.assignedClasses(rm.id).some(x => x.class_id === cls.id));
@@ -317,7 +317,7 @@ test('review fixes: merged accounts keep their work, removed lessons stay out of
   const base = waiting();
   assert.ok(P.answer(kim, xcl.id, xq.id, 'Halves.').ok); assert.equal(waiting(), base + 1);
   assert.ok(S.moveStudent(ana, cls.id, other.id, kim.id).ok);
-  assert.equal(waiting(), base); assert.equal(P.classProgress(cls.id).toRead, base);
+  assert.equal(waiting(), base); assert.equal((await P.classProgress(cls.id)).toRead, base);
   assert.ok(!P.toReadByLesson(cls.id).some(x => x.cl === xcl.id));
 
   // A co-teacher can bring back a colleague's lesson that was removed from the class (and only there).
@@ -399,17 +399,17 @@ test('school time zone: lessons open and fall due at the school\'s midnight (DST
     assert.equal(b.end, L.dayBounds(d + DAY, tz).start, 'days meet');
   }
   // the gradebook's locked / late follow the zone
-  const cellAt = t => P.classProgress(kc.id, t).students.find(p => p.id === kid.id).cells[0];
-  assert.deepEqual([cellAt(start - 1).locked, cellAt(start - 1).late], [true, false], 'not open yet in Auckland');
-  assert.deepEqual([cellAt(end - 1).locked, cellAt(end - 1).late], [false, false], 'due today there');
-  assert.deepEqual([cellAt(end).locked, cellAt(end).late], [false, true], 'late from the next Auckland midnight');
-  assert.equal(P.classProgress(kc.id, end).lessons[0].due, 'late');
+  const cellAt = async t => (await P.classProgress(kc.id, t)).students.find(p => p.id === kid.id).cells[0];
+  assert.deepEqual([(await cellAt(start - 1)).locked, (await cellAt(start - 1)).late], [true, false], 'not open yet in Auckland');
+  assert.deepEqual([(await cellAt(end - 1)).locked, (await cellAt(end - 1)).late], [false, false], 'due today there');
+  assert.deepEqual([(await cellAt(end)).locked, (await cellAt(end)).late], [false, true], 'late from the next Auckland midnight');
+  assert.equal((await P.classProgress(kc.id, end)).lessons[0].due, 'late');
   // Oak (no zone) at the same instants keeps the old rule
   const oakSoon = L.assign(ana, cls.id, future.id, { opensAt: '2026-01-10', dueAt: '2026-01-10' }).classLesson;
-  const oakAt = t => { const gb = P.classProgress(cls.id, t); return gb.students.find(p => p.id === mia.id).cells[gb.lessons.findIndex(l => l.id === oakSoon.id)]; };
-  assert.equal(oakAt(start).locked, true, 'UTC Jan 10 has not started');
-  assert.equal(oakAt(end).late, false, 'still the due day in UTC');
-  assert.equal(oakAt(Date.UTC(2026, 0, 11, 12)).late, true, '36 hours after the due day starts');
+  const oakAt = async t => { const gb = await P.classProgress(cls.id, t); return gb.students.find(p => p.id === mia.id).cells[gb.lessons.findIndex(l => l.id === oakSoon.id)]; };
+  assert.equal((await oakAt(start)).locked, true, 'UTC Jan 10 has not started');
+  assert.equal((await oakAt(end)).late, false, 'still the due day in UTC');
+  assert.equal((await oakAt(Date.UTC(2026, 0, 11, 12))).late, true, '36 hours after the due day starts');
   L.unassign(ana, oakSoon.id);
   // the pages print stored days as that date (not shifted by the server's zone)
   const r = await as(kt)(`/teach/lessons/${kl.id}`);

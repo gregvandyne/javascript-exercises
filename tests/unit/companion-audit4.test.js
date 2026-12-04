@@ -30,7 +30,7 @@ const games = await import('../../server/services/games.js');
 const GSETS = await import('../../server/services/game-sets.js');
 const CO = await import('../../server/services/companion.js');
 const { scrub, namesFrom, studentNames } = await import('../../server/builder/lesson.js');
-H.boot();
+await H.boot();
 test.after(() => LS._reset());
 
 const read = p => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
@@ -204,7 +204,7 @@ test('3. a class live game ended with nobody in it is in the Live activities his
   assert.doesNotMatch(page, /No live activities with this class yet/);
   assert.match(page, /Ended, no one joined/);
   assert.ok(!page.includes(`/live/results/${s.id}`), 'no results page to open');
-  assert.equal(SC.classLive(x.A.id).runs.some(y => y.id === s.id), false, 'not a gradebook column');
+  assert.equal((await SC.classLive(x.A.id)).runs.some(y => y.id === s.id), false, 'not a gradebook column');
   assert.equal(R.hostRuns(x.teacher.id).some(y => y.id === s.id), false, 'not in the host\'s results list');
 });
 

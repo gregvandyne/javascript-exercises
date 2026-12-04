@@ -83,11 +83,11 @@ export function toolSchema() {
 }
 const whyFor = code => ({ alreadyAssigned: 'The class already has it assigned.', badDate: 'That day is not a date.', notFound: 'That is not there any more, or the teacher may not change it.', className: 'That name cannot be used.', goalName: 'That reward cannot be used: a few plain words, never a student or personal details.', goalTarget: 'The points must be a whole number from 1 to 999.' }[code] || 'It could not be done.');
 /** What a doAction call would do, checked (permissions in plan(), then a dry run). -> { plan, ai } | { ask } | { error } */
-export function planAction(u, ctx, id, params) {
+export async function planAction(u, ctx, id, params) {
   const a = Object.hasOwn(registry, String(id || '')) ? registry[id] : null;
   if (!a) return no('There is no such action.');
   if (!u || u.is_guest || !S.isSchoolStaff(u)) return no('Only school staff can do this.');
-  const r = a.plan(u, ctx, params && typeof params === 'object' ? params : {});
+  const r = await a.plan(u, ctx, params && typeof params === 'object' ? params : {});
   if (r.error || r.ask) return r;
   const plan = { id: uid(10), action: a.id, risk: a.risk, data: r.data, state: 'open', lang: ctx.lang || 'en' };
   if (a.dry === false) { const why = a.check ? a.check(u, plan.data) : ''; if (why) return no(why); }

@@ -16,7 +16,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'l10n-'));
 fs.writeFileSync(path.join(dir, 'g.html'), '<title>Hop</title><p>Hop!</p><script>BRB.ready&&BRB.ready()</script>');
 fs.writeFileSync(path.join(dir, 'g.json'), JSON.stringify({ slug: 'hop-test', title: 'Hop', icon: '🐸', cover: 'mint', category: 'arcade', tags: 'frog,jump', description: 'Jump the frog.', featured: true,
   l10n: { fr: { description: 'Fais sauter la grenouille.', tags: 'grenouille,saut' }, ja: { description: 'カエルをジャンプさせよう。' } } }));
-const g = importGame(path.join(dir, 'g.html'), path.join(dir, 'g.json'), owner.id);
+const g = await importGame(path.join(dir, 'g.html'), path.join(dir, 'g.json'), owner.id);
 
 test('a localized description replaces the English one for that language only', () => {
   const raw = games.getGame(g.id);

@@ -27,13 +27,13 @@ router.post('/api/companion/tools/start', may, rateLimit('companion-tools-start'
   const r = CT.startFromPage(req.user, { kind, tool: str(b.tool, 40), words: str(b.words, 1000), purpose: str(b.purpose, 12), grade: str(b.grade, 4), lang: req.locale || 'en', t: req.t });
   return r.ok ? res.json({ ok: true, chat: CO.dress(req.user, r.chat, req.t) }) : fail(req, res, r);
 });
-router.post('/api/companion/tools/act', may, rateLimit('companion-act', 300, 3600e3), (req, res) => {
+router.post('/api/companion/tools/act', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => {
   const b = body(req);
-  const r = CT.act(req.user, str(b.turnId, 40), str(b.act, 20), str(b.value, 1000), req.locale || 'en');
+  const r = await CT.act(req.user, str(b.turnId, 40), str(b.act, 20), str(b.value, 1000), req.locale || 'en');
   return r.ok ? res.json({ ok: true, chat: CO.dress(req.user, r.chat, req.t) }) : fail(req, res, r);
 });
-router.get('/api/companion/tools/job/:id', may, rateLimit('companion-tools-view', 240, 60e3), (req, res) => {
-  const r = CT.jobView(req.user, req.params.id);
+router.get('/api/companion/tools/job/:id', may, rateLimit('companion-tools-view', 240, 60e3), async (req, res) => {
+  const r = await CT.jobView(req.user, req.params.id);
   return r.ok ? res.json(r) : fail(req, res, r);
 });
 router.get('/api/companion/tools/item/:kind/:id', may, rateLimit('companion-tools-view', 240, 60e3), (req, res) => {

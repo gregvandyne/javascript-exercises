@@ -7,7 +7,7 @@ const H = await import('./_companion-actions-harness.js');
 const L = await import('../../server/services/lessons.js');
 const GF = await import('../../server/services/game-folders.js');
 const G = await import('../../server/services/games.js');
-H.boot();
+await H.boot();
 const wordHunt = x => { const a = GF.assignGame(x.teacher, x.A.id, G.getGameBySlug('word-hunt').id, {}); assert.ok(a.ok, JSON.stringify(a)); return a.classLesson.id; };
 const day = ms => (ms === null ? null : new Date(ms).toISOString().slice(0, 10));
 

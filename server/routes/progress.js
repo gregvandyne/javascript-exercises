@@ -191,7 +191,7 @@ export const lateKind = x => (x.late ? 'late' : x.lateDone ? 'doneLate' : '');
 router.get('/class/:id/progress', requireUser, async (req, res) => {
   const c = checkPage(req, res); if (!c) return;
   const t = req.t, f = req.fmt;
-  const gb = P.classProgress(c.id);
+  const gb = await P.classProgress(c.id);
   const firstNew = P.firstNewAnswers(c.id);
   const col = new Map(gb.lessons.map((l, i) => [l.id, i]));
   const toReview = P.toReadByLesson(c.id).filter(r => col.has(r.cl)).sort((a, b) => col.get(a.cl) - col.get(b.cl));
@@ -316,7 +316,7 @@ router.get('/class/:id/progress', requireUser, async (req, res) => {
   // LIVE_SAVE_SUPPORT, how many students have saved support (counts only here) with Clear.
   const runs = liveOn() ? liveRuns(c.id, 8) : [];
   // Each student's result in those games (services/scores.js classLive: the class's own signed-in students, never a guest).
-  const live = runs.length && gb.students.length ? SC.classLive(c.id, 8) : { runs: [], by: new Map() };
+  const live = runs.length && gb.students.length ? await SC.classLive(c.id, 8) : { runs: [], by: new Map() };
   const liveTable = live.runs.length ? html`<h3 id="gb-live-h">${t('gradebook.live.title')}</h3><p class="small muted">${t('gradebook.live.hint')}</p>
     <div class="gbwrap" tabindex="0" role="region" aria-labelledby="gb-live-h"><table class="tbl gradebook gb-livetbl" id="gb-live">
     <thead><tr><th scope="col" class="gb-name">${t('school.people.name')}</th>${live.runs.map(r => html`<th scope="col"><a href="/live/results/${r.id}" dir="auto">${r.title || t('live.results.title')}</a><span class="gb-dates"><span class="nw">${f.day(r.ended_at, SHORT)}</span>${r.linked ? html`<span class="chip-s" title="${t('gradebook.live.linked')}">${ico('📚', { size: 18 })}<span class="sr-only"> ${t('gradebook.live.linked')}</span></span>` : ''}</span></th>`)}</tr></thead>
@@ -365,10 +365,10 @@ router.post('/api/class/:id/typing-goal', requireUser, rateLimit('typing-goal', 
  *  a lesson assigned to some students leaves out: their other columns for it stay empty), then Work done (the same
  *  figure as the page: lessons that haven't opened are left out). The name columns are the roster name and the student's
  *  Oomba Academy name (the one shown in games). */
-router.get('/class/:id/progress.csv', requireUser, (req, res) => {
+router.get('/class/:id/progress.csv', requireUser, async (req, res) => {
   const c = checkPage(req, res); if (!c) return;
   const t = req.t;
-  const gb = P.classProgress(c.id);
+  const gb = await P.classProgress(c.id);
   const cell = v => { const s = String(v == null ? '' : v); return /[",\n;]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s; };
   // Rubric points (services/rubrics.js): for each lesson with a rubric, "points/most" and the percentage; then the total.
   const rb = gb.lessons.map(l => !!l.hasRubric || gb.students.some(p => p.cells[gb.lessons.indexOf(l)].maxPoints > 0));
@@ -382,7 +382,7 @@ router.get('/class/:id/progress.csv', requireUser, (req, res) => {
   const scored = gb.lessons.map((l, i) => gb.students.some(p => p.cells[i].score)), dated = gb.lessons.map(l => !!l.due_at);
   // how many of a lesson's game scores came after the teacher showed an answer: only for lessons where that happened
   const helped = gb.lessons.map((l, i) => gb.students.some(p => p.cells[i].helped > 0));
-  const live = liveOn() ? SC.classLive(c.id, 8) : { runs: [], by: new Map() };
+  const live = liveOn() ? await SC.classLive(c.id, 8) : { runs: [], by: new Map() };
   const tail = [t('gradebook.score'), t('gradebook.csv.points'), t('gradebook.csv.lateCount'),
     ...gb.lessons.flatMap((l, i) => [...(scored[i] ? [t('gradebook.csv.scoreCol', { title: l.title })] : []), ...(dated[i] ? [t('gradebook.csv.lateCol', { title: l.title })] : [])]),
     ...live.runs.map(r => t('gradebook.csv.live', { title: r.title || t('live.results.title'), date: req.fmt.day(r.ended_at, SHORT) })),
@@ -403,7 +403,7 @@ router.get('/class/:id/progress.csv', requireUser, (req, res) => {
 /** One lesson, under the class tabs: every student × every step, then the written answers with feedback forms. */
 router.get('/class/:cid/progress/:clid', requireUser, async (req, res) => {
   const c = checkPage(req, res); if (!c) return;
-  const lp = P.lessonProgress(req.params.clid);
+  const lp = await P.lessonProgress(req.params.clid);
   if (!lp || lp.cl.class_id !== c.id) return no(req, res);
   const t = req.t, f = req.fmt;
   const l = L.getLesson(lp.cl.lesson_id);

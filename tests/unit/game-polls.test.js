@@ -14,7 +14,7 @@ const { createApp } = await import('../../server/app.js');
 let server, base, wyr, other;
 function cookieFor(id) { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; }
 before(async () => {
-  seed({ quiet: true });
+  await seed({ quiet: true });
   wyr = games.getGameBySlug('would-you-rather'); other = games.getGameBySlug('castle-clash');
   server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`;
 });

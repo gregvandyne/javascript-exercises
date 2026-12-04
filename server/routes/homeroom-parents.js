@@ -49,11 +49,11 @@ function handoutCard(req, x) {
   </li>`;
 }
 
-router.get('/family/class/:token', rateLimit('homeroom-parents', 600, 3600e3), (req, res) => {
+router.get('/family/class/:token', rateLimit('homeroom-parents', 600, 3600e3), async (req, res) => {
   if (!F.familiesOn(req)) return notFound(req, res);
   if (!req.user || req.user.is_guest) return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
   if (!isGrownup(req.user)) return notFound(req, res);
-  const r = PV.viewFor(req.user, req.params.token, typeof req.query.class === 'string' ? req.query.class : '');
+  const r = await PV.viewFor(req.user, req.params.token, typeof req.query.class === 'string' ? req.query.class : '');
   if (!r.ok) return notFound(req, res);
   res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
   const t = req.t, f = req.fmt, name = r.child.name, c = r.cls, self = `/family/class/${encodeURIComponent(req.params.token)}`;

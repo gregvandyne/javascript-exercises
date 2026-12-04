@@ -439,7 +439,7 @@ export function start({ games = [], locales = [], by = null, concurrency = 2 } =
   const worker = async () => {
     while (queue.length && !state.stopped) {
       const x = queue.shift();
-      if (usage.blocked(x.text.length)) { state.stopped = 'budget'; break; }
+      if (await usage.blocked(x.text.length)) { state.stopped = 'budget'; break; }
       try {
         const r = await tts.synthesize({ text: x.text, locale: x.locale, role: x.role, ctx: 'warm', pin: true });
         if (r.cached) state.cached++; else { state.chars += x.text.length; state.usd += usage.usdFor(x.text.length); }

@@ -21,7 +21,7 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.LIBRARY_SHOTS || '';
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const s = librarySeed({ book: null });
 const [ava] = s.kids;
 const PICKS = ['sw-0026', 'sw-0001', 'sw-0069'];

@@ -212,10 +212,10 @@ test('save, hand in once, marked with the dp tolerance; the gradebook and the Sc
   const page = await as(kid)(`/class/${A.id}/lessons/${cl.id}`);
   assert.match(page.text, /You got 2 of 3 right \(67%\)/); assert.match(page.text, /readonly/);
   // Gradebook: the lesson's quiz-like score; the Score: 2 of 3 points.
-  const gb = P.classProgress(A.id), col = gb.lessons.findIndex(x => x.id === cl.id);
+  const gb = await P.classProgress(A.id), col = gb.lessons.findIndex(x => x.id === cl.id);
   const me = gb.students.find(p => p.id === kid.id);
   assert.equal(me.cells[col].quiz, 67); assert.equal(gb.lessons[col].hasQuiz, true);
-  const its = SC.classItems(A.id).get(`${kid.id}:${cl.id}`);
+  const its = (await SC.classItems(A.id)).get(`${kid.id}:${cl.id}`);
   assert.deepEqual(its.map(x => [x.kind, x.stepKind, x.earned, x.possible]), [['quiz', 'figures', 2, 3]]);
   const lp = await as(boss)(`/class/${A.id}/progress/${cl.id}`);
   assert.equal(lp.status, 200);

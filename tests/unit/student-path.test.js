@@ -35,7 +35,9 @@ const parent = createUser({ username: 'StuSrvParent', password: 'secret123-paren
 q.run("UPDATE users SET account_type='grownup' WHERE id=?", parent.id);
 const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
 const SLUGS = ['arithmetic-lab', 'algebra-builder', 'time-master'];
-const G = Object.fromEntries(SLUGS.map(s => [s, importGame(path.join(ROOT, `seed-games/${s}.html`), path.join(ROOT, `seed-games/${s}.json`), official.id)]));
+const G = Object.fromEntries(await Promise.all(
+  SLUGS.map(async s => [s, await importGame(path.join(ROOT, `seed-games/${s}.html`), path.join(ROOT, `seed-games/${s}.json`), official.id)])
+));
 const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, base;

@@ -209,7 +209,7 @@ test('a Manipulatives tool: its live room, cards on the targeted desks, the boar
   HV.pulse(ben, cls, { where: 'tool', on: item.id, idle: 1 });
   assert.equal(HV.liveView(cls).desks[ben.id].tool, undefined);
   // the parents' view never lists the tool
-  assert.ok(!PV.classView(ava, cls).handouts.some(x => x.tool || x.id === item.id));
+  assert.ok(!(await PV.classView(ava, cls)).handouts.some(x => x.tool || x.id === item.id));
   // a student never sees another desk's board; the projector never carries one
   assert.ok(!(await as(ben)(`/api/desk/${cls.id}/state`)).text.includes('"pieces"'));
   assert.equal((await boardPoll(ava, `w=${ava.id}`)).status, 404);
@@ -266,7 +266,7 @@ test('an account deleted: its name goes from the tool handouts, and a handout on
   const solo = kidIn(cls, 'Gus Lee');
   const a = HT.handOutTool(rivera, cls, { tool: 'rekenreks', to: { kind: 'desk', id: solo.id } }); assert.ok(a.ok, a.code);
   const b = HT.handOutTool(rivera, cls, { tool: 'rekenreks', to: { kind: 'desk', id: cleo.id } }); assert.ok(b.ok, b.code);
-  const res = AD.deleteAccount(solo.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
+  const res = await AD.deleteAccount(solo.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.ok(res.ok, res.code);
   const left = HT.storedOf(cls.id);
   assert.ok(!JSON.stringify(left).includes(solo.id), 'no trace of the deleted account');

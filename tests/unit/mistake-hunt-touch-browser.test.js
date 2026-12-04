@@ -142,7 +142,7 @@ test('the tap-only helpers: choices from the word alone, shuffled by group; K-2 
 test('K-2 tap-only on a phone: a capital, a comma gap, your / you\'re and an end mark, no typing; the hand-in scores 4 of 4', { skip, timeout: 120_000 }, async () => {
   const r = await call(`/api/games/${MH.id}/sets`, { method: 'POST', body: { items: [{ t: 'At the park', x: X, g: 1, m: M, o: { h: true, s: true, n: 'total' } }], title: 'At the park' }, user: teacher });
   assert.equal(r.status, 200, r.text);
-  const a = PS.assignSet(teacher, r.json.id, cls.id, {});
+  const a = await PS.assignSet(teacher, r.json.id, cls.id, {});
   assert.ok(a.ok);
   const s = await open(mia, `/play/mistake-hunt?lesson=${a.classLesson.id}&step=${a.step.id}`, PHONE);
   const f = await frameOf(s.page);

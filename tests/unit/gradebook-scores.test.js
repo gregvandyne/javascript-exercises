@@ -81,7 +81,7 @@ const cl3 = L.assign(ana, cls.id, later.id, { opensAt: '2999-01-01' }).classLess
 
 const answerQuiz = (u, clId, stepId, picks) => { picks.forEach((c, i) => assert.ok(P.quizAnswer(u, clId, stepId, i, c).ok)); };
 const doneAt = (clId, stepId, userId, t) => q.run('UPDATE step_progress SET done_at=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', t, clId, stepId, userId);
-const row = (id, classId = cls.id) => P.classProgress(classId).students.find(p => p.id === id);
+const row = async (id, classId = cls.id) => (await P.classProgress(classId)).students.find(p => p.id === id);
 /** A saved class live game: scores for [user, correct, answered, marks]. */
 function liveRun({ title, classId = cls.id, clId = null, stepId = null, mode = 'battle', ended = Date.now() - DAY, scores }) {
   const id = uid(12);
@@ -98,12 +98,12 @@ test('a. a child who answers every question wrong is 100% done and 0% right; not
   assert.ok(P.answer(leo, cl.id, ask.id, 'because').ok);
   assert.ok(P.markDone(leo, cl.id, play.id).ok);
   assert.ok(P.markDone(leo, cl2.id, read.id).ok);
-  const r = row(leo.id);
+  const r = await row(leo.id);
   assert.equal(r.overall, 100, 'Work done: every open step is done');
   assert.deepEqual(r.score, { earned: 0, possible: 5, pct: 0 }, 'Score: 0 of 5 quiz points');
   // Kim has done nothing; Mia read lesson 2 only: nothing scored for either.
   assert.ok(P.markDone(mia, cl2.id, read.id).ok);
-  assert.equal(row(kim.id).score, null); assert.equal(row(mia.id).score, null);
+  assert.equal((await row(kim.id)).score, null); assert.equal((await row(mia.id)).score, null);
   assert.equal(SC.total([]), null);
   const page = await req(ana, `/class/${cls.id}/progress`);
   assert.equal(page.status, 200);
@@ -122,26 +122,26 @@ test('a. a child who answers every question wrong is 100% done and 0% right; not
 });
 
 // ---------------------------------------------------------------- b. the formula
-test('b. Score = points earned / points possible over quizzes, rubrics and live game steps, weighted by points possible', () => {
+test('b. Score = points earned / points possible over quizzes, rubrics and live game steps, weighted by points possible', async () => {
   // Mia: quiz 4 of 5; rubric 12 of 16 (levels 3,3,3,3 of 4); the game step hosted live twice (6/10, then 9/10: the best counts).
   answerQuiz(mia, cl.id, quiz.id, [0, 0, 0, 0, 1]);
   assert.ok(P.answer(mia, cl.id, ask.id, 'six sevens are forty-two').ok);
   assert.ok(R.saveScore(ana, cl.id, ask.id, mia.id, { picks: [2, 2, 2, 2] }).ok);
-  assert.deepEqual(row(mia.id).score, { earned: 16, possible: 21, pct: 76 }, '(4 + 12) / (5 + 16): the rubric weighs more than the quiz');
+  assert.deepEqual((await row(mia.id)).score, { earned: 16, possible: 21, pct: 76 }, '(4 + 12) / (5 + 16): the rubric weighs more than the quiz');
   liveRun({ title: 'Class game', clId: cl.id, stepId: play.id, ended: Date.now() - 3 * DAY, scores: [[mia, 6, 10, '1111110000'], [leo, 2, 10, '11000-----']] });
   liveRun({ title: 'Class game', clId: cl.id, stepId: play.id, ended: Date.now() - 2 * DAY, scores: [[mia, 9, 10, '1111111110']] });
-  const m = row(mia.id);
+  const m = await row(mia.id);
   assert.deepEqual(m.score, { earned: 25, possible: 31, pct: 81 }, '(4 + 12 + 9) / (5 + 16 + 10)');
   assert.deepEqual(m.cells[0].items.map(i => [i.kind, i.stepId, i.earned, i.possible]), [['quiz', quiz.id, 4, 5], ['rubric', ask.id, 12, 16], ['live', play.id, 9, 10]], 'every item, in step order');
-  assert.deepEqual(row(leo.id).score, { earned: 2, possible: 15, pct: 13 }, 'a question skipped in a live game is not right: 2 of 10, plus 0 of 5');
+  assert.deepEqual((await row(leo.id)).score, { earned: 2, possible: 15, pct: 13 }, 'a question skipped in a live game is not right: 2 of 10, plus 0 of 5');
   // Not counted: a quiz still open, a plain game score (no maximum), feedback without a level, a lesson not open yet.
   assert.ok(P.quizAnswer(kim, cl.id, quiz.id, 0, 0).ok);
   assert.ok(P.gameScore(kim, cl.id, play.id, 4200, 'points').ok);
   assert.ok(P.answer(kim, cl.id, ask.id, 'hm').ok);
   assert.ok(R.saveScore(ana, cl.id, ask.id, kim.id, { picks: [null, null, null, null], feedback: 'Say more.' }).ok);
-  assert.equal(row(kim.id).score, null, 'nothing with a maximum yet');
+  assert.equal((await row(kim.id)).score, null, 'nothing with a maximum yet');
   q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, score, label, marks, started_at, done_at, updated_at) VALUES (?,?,?,'done',100,'quiz','11',1,1,1)", cl3.id, laterQuiz.id, kim.id);
-  const k = row(kim.id);
+  const k = await row(kim.id);
   assert.equal(k.cells[2].locked, true); assert.deepEqual(k.cells[2].score, { earned: 2, possible: 2, pct: 100 });
   assert.equal(k.score, null, 'a lesson that has not opened is left out of the Score, as it is out of Work done');
   q.run('DELETE FROM step_progress WHERE class_lesson_id=?', cl3.id);
@@ -152,18 +152,18 @@ test('b. Score = points earned / points possible over quizzes, rubrics and live 
   assert.equal(SC.pointsText(7.5, 10), '7.5/10');
 });
 
-test('b2. a step\'s own 0-3 rubric lines count 3 points a marked line; a removed lesson and a swapped rubric leave the Score', () => {
+test('b2. a step\'s own 0-3 rubric lines count 3 points a marked line; a removed lesson and a swapped rubric leave the Score', async () => {
   const l = L.createLesson(ben, elm.id, { title: 'Capstone' }).lesson;
   const b = L.addStep(ben, l.id, { kind: 'question', body: 'Plan it', rubric: [{ line: 'Plan' }, { line: 'Test' }, { line: 'Share' }] }).step;
   assert.equal(L.rubricOf(L.getStep(b.id)).length, 3, 'the step carries three rubric lines');
   const c = L.assign(ben, bens.id, l.id).classLesson;
   assert.ok(P.answer(zed, c.id, b.id, 'my plan').ok);
   assert.ok(P.review(ben, c.id, b.id, zed.id, 'ok', { marks: [3, 2, null] }).ok);
-  assert.deepEqual(row(zed.id, bens.id).score, { earned: 5, possible: 6, pct: 83 }, '3 + 2 of 2 marked lines x 3');
-  assert.deepEqual(row(zed.id, bens.id).cells[0].items.map(i => i.kind), ['marks']);
+  assert.deepEqual((await row(zed.id, bens.id)).score, { earned: 5, possible: 6, pct: 83 }, '3 + 2 of 2 marked lines x 3');
+  assert.deepEqual((await row(zed.id, bens.id)).cells[0].items.map(i => i.kind), ['marks']);
   assert.ok(L.unassign(ben, c.id).ok);
-  assert.equal(P.classProgress(bens.id).lessons.length, 0);
-  assert.equal(SC.classItems(bens.id).size, 0, 'work on a removed lesson is kept but not scored');
+  assert.equal((await P.classProgress(bens.id)).lessons.length, 0);
+  assert.equal((await SC.classItems(bens.id)).size, 0, 'work on a removed lesson is kept but not scored');
 });
 
 // ---------------------------------------------------------------- c. late
@@ -178,11 +178,11 @@ test('c. late: work still missing after the due day, and work finished after it 
   // Leo's last step was first done a minute after it: done late.
   for (const s of [quiz, ask]) doneAt(cl.id, s.id, leo.id, end - 5 * DAY);
   doneAt(cl.id, play.id, leo.id, end + 60e3);
-  const m = row(mia.id).cells[0], l = row(leo.id).cells[0], k = row(kim.id).cells[0];
+  const m = (await row(mia.id)).cells[0], l = (await row(leo.id)).cells[0], k = (await row(kim.id)).cells[0];
   assert.deepEqual([m.late, m.lateDone, m.lateSteps], [false, false, 0]);
   assert.deepEqual([l.late, l.lateDone, l.lateSteps], [false, true, 1]);
   assert.deepEqual([k.late, k.lateDone], [true, false], 'Kim has not finished: late');
-  assert.deepEqual([row(mia.id).lateCount, row(leo.id).lateCount, row(kim.id).lateCount], [0, 1, 1]);
+  assert.deepEqual([(await row(mia.id)).lateCount, (await row(leo.id)).lateCount, (await row(kim.id)).lateCount], [0, 1, 1]);
   const page = await req(ana, `/class/${cls.id}/progress`);
   assert.equal((page.text.match(/<span class="chip-s bad gb-latedone">⏰ Done late<\/span>/g) || []).length, 1, 'one "Done late" cell: Leo');
   assert.match(page.text, /<td class="gb-late">/, 'Kim\'s cell is late as before');
@@ -201,13 +201,13 @@ test('d. live game results: a column per saved class game with right/asked per s
   const vote = liveRun({ title: 'Would you rather', mode: 'wyr', ended: Date.now() - DAY - 60e3, scores: [[mia, 0, 4, '----'], [kim, 0, 4, '----']] });
   // A row that should never exist (an account outside the class) is not shown even if it did.
   q.run('INSERT INTO live_run_scores(run_id, user_id, score, rank, correct, answered, team, bonus, marks) VALUES (?,?,?,?,?,?,0,0,?)', solo, kid.id, 800, 1, 8, 8, '11111111');
-  const lv = SC.classLive(cls.id, 8);
+  const lv = await SC.classLive(cls.id, 8);
   assert.equal(lv.runs.length, 4); assert.deepEqual(lv.runs.map(r => [r.title, r.linked]), [['Friday warm-up', false], ['Would you rather', false], ['Class game', true], ['Class game', true]]);
   assert.deepEqual(lv.by.get(`${solo}:${mia.id}`), { right: 7, total: 8 });
   assert.deepEqual(lv.by.get(`${solo}:${leo.id}`), { right: 3, total: 8 }, 'a skipped question counts as asked');
   assert.equal(lv.by.get(`${vote}:${mia.id}`), null, 'a vote has no right answer: played');
   assert.equal(lv.by.has(`${solo}:${kim.id}`), false, 'Kim was not there');
-  const before = row(mia.id).score;
+  const before = (await row(mia.id)).score;
   assert.deepEqual(before, { earned: 25, possible: 31, pct: 81 }, 'a live game that is not a lesson step stays out of the Score');
   const page = await req(ana, `/class/${cls.id}/progress`);
   const table = /<table class="tbl gradebook gb-livetbl" id="gb-live">[\s\S]*?<\/table>/.exec(page.text)[0];
@@ -328,7 +328,7 @@ test('g. the student\'s page, the gradebook, its CSV and the live names are for 
 test('h. the CSV keeps its old columns in place and adds Score, late and live games at the end', async () => {
   const csv = await csvOf(ana, cls.id);
   const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const runs = SC.classLive(cls.id, 8).runs;
+  const runs = (await SC.classLive(cls.id, 8)).runs;
   assert.deepEqual(csv[0], ['Name', 'Oomba Academy name',
     'Times tables', 'Times tables (quiz %)', 'Times tables (rubric points)', 'Times tables (rubric %)', 'Read about arrays', 'Next term', 'Next term (quiz %)',
     'Work done', 'Quiz %', 'Rubric points', 'Rubric %',
@@ -396,14 +396,14 @@ test('j. the gradebook for 3 classes of 28 stays under 300 ms of server time (se
     big.push(room);
   }
   // the data is what the claim is about
-  const gb = P.classProgress(big[0].id);
+  const gb = await P.classProgress(big[0].id);
   assert.equal(gb.students.length, 28); assert.equal(gb.lessons.length, 12);
   assert.ok(gb.students.every(p => p.score && p.score.possible >= 12 * (5 + 12)), 'every student has quiz, rubric and live scores');
   // Server time: the service that builds the gradebook, and the whole page over HTTP (render included), per class and
   // for the three together. The best of 5 runs each (a busy CI box can be slow once; the page must be able to be fast).
   await req(t, `/class/${big[0].id}/progress`);   // warm the statement cache
   const best = async fn => { let m = Infinity; for (let i = 0; i < 5; i++) { const t0 = performance.now(); await fn(); m = Math.min(m, performance.now() - t0); } return m; };
-  const service = await best(() => { for (const c of big) P.classProgress(c.id); });
+  const service = await best(async () => { for (const c of big) await P.classProgress(c.id); });
   const pages = await best(async () => { for (const c of big) { const r = await req(t, `/class/${c.id}/progress`); assert.equal(r.status, 200); assert.ok(r.text.includes('gb-livetbl')); } });
   const one = await best(() => req(t, `/class/${big[1].id}/progress`));
   const csv = await best(() => req(t, `/class/${big[2].id}/progress.csv`));

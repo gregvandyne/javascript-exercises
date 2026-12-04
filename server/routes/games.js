@@ -15,7 +15,7 @@ import * as presence from '../services/presence.js';
 import { frameDocument, sendFrame, sendFrameText, frameOrigins, requestOrigin, SANDBOX } from '../services/frame.js';
 import { signToken, readToken, requireUser, getUser, createGuest, startSession, isGrownup } from '../auth.js';
 import { rateLimit, allow, count as countLimit, ipOf, GUESTS_PER_IP_HOUR } from '../services/ratelimit.js';
-import { q, uid, now, audit } from '../db.js';
+import { uid, now, audit, qa } from '../db.js';
 import { alert as adminAlert } from '../services/admin-alerts.js';
 import { config } from '../config.js';
 import { tEn, tFor, normalizeCode, localeInfo, keepLang } from '../i18n/index.js';
@@ -217,7 +217,7 @@ function livePanel(req, g, entry) {
 async function adminVoices(u, g) {
   if (!u || u.role !== 'admin') return '';
   if (ttsListed(g)) return html`<section class="panel small" id="admin-voices" lang="en" dir="ltr"><h2>${ico('🔊', { size: 28 })} AI voices for this game</h2><p>On: an official game listed for AI voices. Languages: <a href="/admin/voices">AI voices</a>.</p>${ttsGames.silentWhy() ? html`<p id="admin-voices-note"><b>Nothing plays yet.</b> ${ttsGames.silentWhy()}</p>` : ''}</section>`;
-  const x = ttsGames.info(g);
+  const x = await ttsGames.info(g);
   return html`<section class="panel small" id="admin-voices" lang="en" dir="ltr" data-game="${g.id}"><h2>${ico('🔊', { size: 28 })} AI voices for this game</h2>
     <p class="muted">Admin only. Reads this game's own words (from its published version) with AI voices in the languages switched on at <a href="/admin/voices">AI voices</a>; never what a player types. ${x.on && !x.live ? 'It starts once the game is published and not hidden.' : ''}</p>
     <p id="admin-voices-default"><b>By default:</b> ${(await ttsBuilt(g)) ? 'on. Only the exact lines fixed in the published version (it passed the safety check) are read, in one friendly voice.' : 'off for this game now. A Builder game gets AI voices once it is published, not hidden, and its published version passed the safety check (and TTS_BUILT_GAMES is not 0).'} The switch below goes further for this one game: lines with changing numbers, the game's own names and a few of its sentences read as one.</p>
@@ -539,7 +539,7 @@ router.get('/frame/:token', async (req, res) => {
     ...(!preview && docTextGame(g) && liveCanHost(u) && fenceLets(u, 'POST', `/api/games/${g.id}/text-from-doc`) ? { docText: true } : {}),
     // Mistake Hunt's AI tools (BRB.proofAi; services/proof-ai.js): teachers only (school staff and the platform admin),
     // with how many free requests are left today (null: the Teacher plan, no daily cap) and whether plans are on.
-    ...(!preview && docTextGame(g) && proofAi.aiInfo(u) && fenceLets(u, 'POST', `/api/games/${g.id}/proof/draft`) ? { proofAi: proofAi.aiInfo(u) } : {}),
+    ...(!preview && docTextGame(g) && (await proofAi.aiInfo(u)) && fenceLets(u, 'POST', `/api/games/${g.id}/proof/draft`) ? { proofAi: await proofAi.aiInfo(u) } : {}),
     // A graded Mistake Hunt step (BRB.proofStep; services/proof-steps.js viewFor): the words students see and their
     // saved fixes, never the key or the why lines before they are allowed. Only for the student the token was made for.
     ...(!preview && tok.pf && u && docTextGame(g) ? (() => { const r = progress.proofFor(u, String(tok.pf[0]), String(tok.pf[1])); return r.ok ? { proofStep: r.view } : {}; })() : {}),
@@ -1022,23 +1022,23 @@ const proofChatReply = (req, res, r) => {
   const status = r.code === 'notAllowed' || r.code === 'teacherPlan' ? 403 : r.code === 'chatBusy' ? 409 : r.code === 'notFound' ? 404 : 400;
   res.status(status).json({ error: req.t('errors.api.badRequest'), code: r.code });
 };
-router.get('/api/games/:id/proof/chat', requireUser, (req, res) => {
+router.get('/api/games/:id/proof/chat', requireUser, async (req, res) => {
   const g = apiGame(req, res); if (!g) return;
   if (!docTextGame(g)) return res.status(404).json({ error: req.t('game.api.notFound') });
-  proofChatReply(req, res, proofChat.current(req.user, { setId: typeof req.query.setId === 'string' ? req.query.setId.slice(0, 40) : null }));
+  proofChatReply(req, res, await proofChat.current(req.user, { setId: typeof req.query.setId === 'string' ? req.query.setId.slice(0, 40) : null }));
 });
-router.post('/api/games/:id/proof/chat', requireUser, rateLimit('proof-ai', 30, 3600e3), (req, res) => {
+router.post('/api/games/:id/proof/chat', requireUser, rateLimit('proof-ai', 30, 3600e3), async (req, res) => {
   const g = apiGame(req, res); if (!g) return;
   if (!docTextGame(g)) return res.status(404).json({ error: req.t('game.api.notFound') });
   const b = req.body || {};
   if (typeof b.text !== 'string' || b.text.length > 4000) return res.status(400).json({ error: req.t('errors.api.badRequest'), code: 'brief' });
-  proofChatReply(req, res, proofChat.send(req.user, { setId: typeof b.setId === 'string' ? b.setId : null, text: b.text, set: b.set, retry: b.retry, lang: req.locale }));
+  proofChatReply(req, res, await proofChat.send(req.user, { setId: typeof b.setId === 'string' ? b.setId : null, text: b.text, set: b.set, retry: b.retry, lang: req.locale }));
 });
-router.post('/api/games/:id/proof/chat/applied', requireUser, (req, res) => {
+router.post('/api/games/:id/proof/chat/applied', requireUser, async (req, res) => {
   const g = apiGame(req, res); if (!g) return;
   if (!docTextGame(g)) return res.status(404).json({ error: req.t('game.api.notFound') });
   const b = req.body || {};
-  proofChatReply(req, res, proofChat.applied(req.user, { setId: typeof b.setId === 'string' ? b.setId : null, turnId: b.turnId }));
+  proofChatReply(req, res, await proofChat.applied(req.user, { setId: typeof b.setId === 'string' ? b.setId : null, turnId: b.turnId }));
 });
 // Print (services/game-print.js): a game's own data -> { html }, the printable page the play page prints for the frame, in
 // the viewer's language. Crossword: its puzzle (its words and clues, the word bank option and the layout as numbers;
@@ -1144,21 +1144,21 @@ router.post('/api/games/:id/score', requireUser, rateLimit('score', 30, 60e3), (
 // an older page or game that still asks gets no scores. A player's own best comes with the score it submits.
 router.get('/api/games/:id/leaderboard', (req, res) => { const g = apiGame(req, res); if (!g) return; res.status(410).json({ rows: [] }); });
 // Reports: any signed-in player (guests included) can report with a simple reason. N open reports auto-hide the game.
-router.post('/api/games/:id/report', requireUser, rateLimit('report', 10, 3600e3), (req, res) => {
+router.post('/api/games/:id/report', requireUser, rateLimit('report', 10, 3600e3), async (req, res) => {
   const t = req.t;
   const g = games.getGame(req.params.id);
   if (!g || !games.canView(req.user, g)) return res.status(404).json({ error: t('game.api.notFound') });
   const reason = String((req.body || {}).reason || '');
   if (!REASON_KEYS.includes(reason)) return res.status(400).json({ error: t('game.api.pickReason') });
   const details = String((req.body || {}).details || '').slice(0, 300);
-  if (q.get("SELECT 1 FROM reports WHERE game_id=? AND user_id=? AND status='open'", g.id, req.user.id)) return res.json({ ok: true, already: true, message: t('game.report.already') });
-  q.run('INSERT INTO reports(id, game_id, user_id, reason, details, created_at) VALUES (?,?,?,?,?,?)', uid(), g.id, req.user.id, reason, details, now());
+  if (await qa.get("SELECT 1 FROM reports WHERE game_id=? AND user_id=? AND status='open'", g.id, req.user.id)) return res.json({ ok: true, already: true, message: t('game.report.already') });
+  await qa.run('INSERT INTO reports(id, game_id, user_id, reason, details, created_at) VALUES (?,?,?,?,?,?)', uid(), g.id, req.user.id, reason, details, now());
   adminAlert('report', { ref: g.id, summary: `A game was reported (${reason})`, url: '/admin?tab=reports' });   // the reason word, never the details
   // Only trustworthy distinct reporters count toward auto-hiding (not guests, not the owner): a few throwaway guest
   // reports must not silently take a game down. Guest reports are still stored for admin review.
-  const open = q.get("SELECT COUNT(DISTINCT r.user_id) n FROM reports r JOIN users u ON u.id=r.user_id WHERE r.game_id=? AND r.status='open' AND u.is_guest=0 AND r.user_id!=?", g.id, g.owner_id).n;
+  const open = (await qa.get("SELECT COUNT(DISTINCT r.user_id) n FROM reports r JOIN users u ON u.id=r.user_id WHERE r.game_id=? AND r.status='open' AND u.is_guest=0 AND r.user_id!=?", g.id, g.owner_id)).n;
   if (open >= config.reportsToHide && !g.hidden_reason && g.owner_id !== req.user.id) {
-    q.run("UPDATE games SET hidden_reason='reports', updated_at=? WHERE id=?", now(), g.id);
+    await qa.run("UPDATE games SET hidden_reason='reports', updated_at=? WHERE id=?", now(), g.id);
     audit(null, 'game.auto_hidden', g.id, { reports: open });
     adminAlert('report', { ref: g.id, summary: 'A game was hidden after several reports', url: '/admin?tab=reports' });
   }

@@ -21,7 +21,7 @@ const { sitemapEntries } = await import('../../server/routes/seo.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const { deicon } = await import('../support/deicon.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
@@ -86,8 +86,8 @@ test('Learn (by topic and filtered) and search list no hidden game and keep the 
   for (const s of FOCUS.HIDDEN_GAMES) assert.ok(!G.search(null, { text: s.replace(/-/g, ' '), limit: 60 }).some(g => g.slug === s), `search ${s}`);
 });
 
-test('the sitemap and Oomba’s game search leave hidden games and courses out', () => {
-  const paths = sitemapEntries().map(e => e.path);
+test('the sitemap and Oomba’s game search leave hidden games and courses out', async () => {
+  const paths = (await sitemapEntries()).map(e => e.path);
   for (const s of FOCUS.HIDDEN_GAMES) assert.ok(!paths.includes(`/g/${s}`), s);
   assert.ok(paths.includes('/g/crossword') && paths.includes('/g/brain-board'));
   assert.ok(!paths.some(p => p.startsWith('/courses/') || /^\/teachers\/(cs-quest|number-quest|cyber-defenders)$/.test(p)));
@@ -198,7 +198,7 @@ test('with ARCADE and COURSES on, everything is back', async () => {
     assert.equal((await get('/g/sum-racer')).status, 200);
     assert.equal((await get('/courses/cs-quest')).status, 200);
     assert.equal((await get('/teachers/cs-quest')).status, 200);
-    const paths = sitemapEntries().map(e => e.path);
+    const paths = (await sitemapEntries()).map(e => e.path);
     assert.ok(paths.includes('/g/sum-racer') && paths.includes('/courses/cs-quest') && paths.includes('/learn/music-games'));
     assert.ok(gameLinks((await get('/learn')).text).has('sum-racer'));
     assert.ok(searchGames({ topic: 'addition' }).some(x => x.id === 'sum-racer'));

@@ -160,7 +160,7 @@ for (const [width, height] of [[390, 844], [1280, 800]]) {
   test(`the Studio at ${width} wide: "Played all the way through" under the safety line; a refused Publish says why and asks the Builder to fix it`, { skip }, async () => {
     const kid = user(), g = games.createGame(kid.id, { title: 'Star Hop' });
     const good = version(g, GAME + `<!-- ${width} -->`);
-    pt.record(good.id, { ok: true, code: 'pass', kind: 'kit', text: 'it reached the end' });
+    await pt.record(good.id, { ok: true, code: 'pass', kind: 'kit', text: 'it reached the end' });
     let { ctx, page } = await studio(kid, g.id, { width, height });
     const line = page.locator('#st-safety .st-played');
     await line.waitFor();
@@ -202,7 +202,7 @@ test('the Studio in Hebrew and Arabic: the line and the refusal read right to le
     const kid = user(), g = games.createGame(kid.id, { title: 'Star Hop' });
     q.run('UPDATE users SET lang=? WHERE id=?', lang, kid.id);
     const good = version(g, GAME + `<!-- ${lang} -->`);
-    pt.record(good.id, { ok: true, code: 'pass', kind: 'kit', text: 'it reached the end' });
+    await pt.record(good.id, { ok: true, code: 'pass', kind: 'kit', text: 'it reached the end' });
     let { ctx, page } = await studio(kid, g.id, { width: 390, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
     const line = (await page.locator('#st-safety .st-played').textContent()).trim();

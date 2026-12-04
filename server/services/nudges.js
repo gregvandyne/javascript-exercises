@@ -64,7 +64,11 @@ export const hasClass = userId => !!q.get(`SELECT 1 FROM class_members m JOIN cl
 // Events run the job soon, so the welcome goes "at once" rather than at the next 15-minute turn. Tests turn it off.
 export const _opts = { kick: true };
 function kick() { if (!_opts.kick) return; const j = job('trial-nudges'); if (j) setTimeout(() => { runJob(j); }, 50).unref(); }
-const safe = (name, fn) => (...a) => { try { return fn(...a); } catch (e) { log('error', 'trial email event failed', { event: name, error: e?.message }); return { ok: false, reason: 'error' }; } };
+const safe = (name, fn) => (...a) => {
+  const failed = e => { log('error', 'trial email event failed', { event: name, error: e?.message }); return { ok: false, reason: 'error' }; };
+  // async when fn is (docs/plans/zero-downtime-deploys.md 2d): a rejection is caught the same way
+  try { const r = fn(...a); return r && typeof r.then === 'function' ? r.catch(failed) : r; } catch (e) { return failed(e); }
+};
 
 /** A trial started. trialEnd / trialStart: ms (Stripe's seconds are fine too). Only the first trial of an account gets
  *  the sequence. -> { ok, reason? } */

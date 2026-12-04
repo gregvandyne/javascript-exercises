@@ -17,7 +17,7 @@ import { assignedSql } from './lessons.js';
  *  toRead, answers, notes, live: [{ run, result }], standards: [{ fw, meets, developing, practiced }],
  *  removed: [{ id, title, removed_at, done, total, last, takenBack }] (work on lessons no longer in the class) } */
 export async function studentReport(classId, userId, t = now()) {
-  const gb = P.classProgress(classId, t);
+  const gb = await P.classProgress(classId, t);
   const p = gb.students.find(x => x.id === userId);
   if (!p) return null;
   const answers = await qa.all(`SELECT p.class_lesson_id cl, p.step_id sid, p.answer, p.feedback, p.reviewed_at, p.updated_at, p.status, s.kind, s.title, s.body, l.title lesson
@@ -39,13 +39,13 @@ export async function studentReport(classId, userId, t = now()) {
     JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id
     WHERE c.class_id=? AND p.user_id=? AND ${assignedSql('c.id', 'p.user_id')} GROUP BY c.id ORDER BY c.removed_at DESC LIMIT 50`, classId, userId))
     .map(r => ({ ...r, done: Math.min(r.done || 0, r.total), takenBack: !!r.takenBack }));
-  const lv = SC.classLive(classId, 12);
+  const lv = await SC.classLive(classId, 12);
   const live = lv.runs.filter(r => lv.by.has(`${r.id}:${userId}`)).map(r => ({ run: r, result: lv.by.get(`${r.id}:${userId}`) }));
   // Standards: how many this student meets, is developing or has practiced, per framework with any evidence.
   const standards = [];
   const count = (fw, levels) => { const n = { fw, meets: 0, developing: 0, practiced: 0 }; for (const l of levels) if (l in n) n[l]++; if (n.meets + n.developing + n.practiced) standards.push(n); };
   count('csta', STD.classStandards(classId).rows.map(r => { const x = r.by.get(userId); return !x ? 'none' : x.meets ? 'meets' : x.checked || x.applied ? 'developing' : x.practiced ? 'practiced' : 'none'; }));
-  for (const fw of FW.IDS.filter(FW.isCcss)) count(fw, CC.classView(classId, fw).rows.map(r => (r.by.get(userId) || { level: 'none' }).level));
+  for (const fw of FW.IDS.filter(FW.isCcss)) count(fw, (await CC.classView(classId, fw)).rows.map(r => (r.by.get(userId) || { level: 'none' }).level));
   return {
     student: p, lessons: gb.lessons.map((cl, i) => ({ cl, cell: p.cells[i] })),
     workDone: P.hasOpenWork(p) ? p.overall : null, score: p.score, lateCount: p.lateCount,

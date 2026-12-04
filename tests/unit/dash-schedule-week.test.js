@@ -172,9 +172,9 @@ test('connecting a calendar: the class teacher only, the address never leaves th
     for (const who of [w.T, w.a1]) assert.ok(!(await as(who)(p)).text.includes('private-0123456789abcdef'), `${p} leaks the address`);
   }
   // Another class's widget pointing at this calendar reads nothing.
-  const other = D.liveState(w.B, w.T2, 'teacher');
+  const other = await D.liveState(w.B, w.T2, 'teacher');
   assert.deepEqual(other.agenda, {});
-  assert.deepEqual(DC.feedDay(w.B, feed, '2026-11-18', 'UTC', D.cleanUrl), { resting: true });
+  assert.deepEqual(await DC.feedDay(w.B, feed, '2026-11-18', 'UTC', D.cleanUrl), { resting: true });
   // Disconnect: another teacher can't; the class teacher can, and then the widget falls back to its typed schedule.
   assert.equal((await as(w.T2)(`/api/dash/${w.A.id}/feeds/${feed.id}/delete`, POST())).status, 404);
   assert.equal((await as(w.T)(`/api/dash/${w.A.id}/feeds/${feed.id}/delete`, POST())).status, 200);
@@ -182,7 +182,7 @@ test('connecting a calendar: the class teacher only, the address never leaves th
   assert.deepEqual((await as(w.T)(`/api/dash/${w.A.id}/live`)).json.agenda.sc, { resting: true });
   // A teacher's account going takes their calendars with it.
   const again = (await conn(w.T, SECRET)).json.feed;
-  D.forgetUser(w.T.id);
+  await D.forgetUser(w.T.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_feeds WHERE id=?', again.id).n, 0);
 });
 

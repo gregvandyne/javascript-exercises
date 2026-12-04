@@ -125,16 +125,16 @@ test('assigned Time Master is a lesson column with its completion and score out 
   const cl = L.classLessons(cls.id).find(x => x.title === 'O\'clock, week 1');
   const step = L.steps(cl.lesson_id)[0];
   const send = (who, body) => call(`/api/progress/${cl.id}/${step.id}/game`, { method: 'POST', body, user: who });
-  const row = who => P.classProgress(cls.id).students.find(p => p.id === who.id);
-  const cell = who => row(who).cells[P.classProgress(cls.id).lessons.findIndex(x => x.id === cl.id)];
+  const row = async who => (await P.classProgress(cls.id)).students.find(p => p.id === who.id);
+  const cell = async who => (await row(who)).cells[(await P.classProgress(cls.id)).lessons.findIndex(x => x.id === cl.id)];
   // as the game sends it (BRB.setProgress after each settled problem, then gameOver at the end card)
   for (let d = 1; d <= 4; d++) await send(mia, { event: 'progress', done: d, total: 4, score: Math.min(d, 3) });
   await send(mia, { event: 'end', score: 3, won: true });
   await send(leo, { event: 'progress', done: 2, total: 4, score: 2 });
-  assert.deepEqual([cell(mia).done, cell(mia).total], [1, 1], 'Mia: the step done');
-  assert.deepEqual(cell(mia).items.map(it => [it.kind, it.earned, it.possible]), [['game', 3, 4]], 'scored out of the set: 3 of 4');
-  assert.deepEqual([cell(leo).done, cell(leo).items.length], [0, 0], 'Leo part way: started, not done, not scored yet');
-  const before = { work: row(mia).overall, score: row(mia).score };
+  assert.deepEqual([(await cell(mia)).done, (await cell(mia)).total], [1, 1], 'Mia: the step done');
+  assert.deepEqual((await cell(mia)).items.map(it => [it.kind, it.earned, it.possible]), [['game', 3, 4]], 'scored out of the set: 3 of 4');
+  assert.deepEqual([(await cell(leo)).done, (await cell(leo)).items.length], [0, 0], 'Leo part way: started, not done, not scored yet');
+  const before = { work: (await row(mia)).overall, score: (await row(mia)).score };
   assert.ok(before.score && before.score.possible >= 4 && before.score.earned >= 3);
   const page = await call(`/class/${cls.id}/progress`, { user: teacher });
   assert.equal(page.status, 200);
@@ -144,7 +144,7 @@ test('assigned Time Master is a lesson column with its completion and score out 
   assert.match(lp.text, /2 of 4/, 'Leo: started, 2 of 4');
   // Mia then plays Time Master on her own and sets a best: Also played, never Work done or the Score
   await play(g, mia); await score(g, mia, 10, '10/10');
-  assert.deepEqual({ work: row(mia).overall, score: row(mia).score }, before, 'free play changes neither');
+  assert.deepEqual({ work: (await row(mia)).overall, score: (await row(mia)).score }, before, 'free play changes neither');
   assert.equal((await alsoPlayed(cls.id)).get(mia.id).find(x => x.slug === 'time-master').label, '10/10');
 });
 

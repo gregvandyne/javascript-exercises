@@ -67,7 +67,7 @@ async function board(ctx, c = cls) {
 }
 async function open(viewport, touch) { const ctx = await context(viewport, touch); return { ctx, ...(await board(ctx)) }; }
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `hrtools-${name}.png`) }); };
-const until = async (fn, what) => { for (let i = 0; i < 50; i++) { if (fn()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail(`timed out: ${what}`); };
+const until = async (fn, what) => { for (let i = 0; i < 50; i++) { if (await fn()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail(`timed out: ${what}`); };
 async function drag(page, from, to, { steps = 8, shift = false } = {}) {
   await page.mouse.move(from.x, from.y); if (shift) await page.keyboard.down('Shift');
   await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps }); await page.mouse.up();

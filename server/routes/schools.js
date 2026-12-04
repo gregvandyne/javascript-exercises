@@ -166,8 +166,8 @@ const schoolDomainList = s => { const d = S.settingsOf(s).googleDomains; return 
 
 // ---- Delete a school (services/school-delete.js): a confirm page that lists what goes, then the typed name.
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-router.get('/admin/schools/:id/delete', requireAdmin, (req, res) => {
-  const p = SD.schoolDeletePlan(req.params.id);
+router.get('/admin/schools/:id/delete', requireAdmin, async (req, res) => {
+  const p = await SD.schoolDeletePlan(req.params.id);
   if (!p) return notFound(req, res, 'That school is gone.');
   const { school: s, counts: c } = p;
   const goes = [
@@ -206,11 +206,11 @@ router.get('/admin/schools/:id/delete', requireAdmin, (req, res) => {
   </section>`;
   page(req, res, { title: 'Delete school', active: 'schools', body, bodyClass: ADMIN_BODY, head: html`${CSS}${ADMIN_CSS}`, back: '/admin/schools', backLabel: 'Schools' });
 });
-router.post('/api/admin/schools/:id/delete', requireAdmin, rateLimit('admin-delete', 30, 600e3), (req, res) => {
+router.post('/api/admin/schools/:id/delete', requireAdmin, rateLimit('admin-delete', 30, 600e3), async (req, res) => {
   const s = S.getSchool(req.params.id);
   if (!s) return res.status(404).json({ error: 'That school is gone.' });
   if (String(b(req).confirm || '').trim() !== s.name.trim()) return fieldErr(res, 'confirm', 'Type the school\'s name exactly as shown.');
-  const r = SD.deleteSchool(req.user, s.id);
+  const r = await SD.deleteSchool(req.user, s.id);
   if (!r.ok && r.code === 'billing') return res.status(409).json({ error: `This school has a paid Stripe subscription that will still charge (${r.subscriptions.join(', ')}). Cancel it first.` });
   if (!r.ok) return res.status(404).json({ error: 'That school is gone.' });
   res.json({ ok: true, redirect: '/admin/schools?deleted=1', toast: 'School deleted.' });
@@ -1091,13 +1091,13 @@ async function teacherClass(req, res, c) {
   // Teams for live games live on the Students tab (owner, 18 Nov 2026), next to the roster they are made from.
   const teams = tab === 'students' ? classTeamsSection(req, c) : { html: '', scripts: [] };
   const gamesCtx = tab === 'lessons' ? gamesShelfCtx(req, c, people) : null;
-  if (gamesCtx && (shelfRedirect(req, res, gamesCtx) || shelfReply(req, res, gamesCtx))) return;
+  if (gamesCtx && (shelfRedirect(req, res, gamesCtx) || (await shelfReply(req, res, gamesCtx)))) return;
   // Just made on My classes (?made=1, POST /api/classes): a welcome line saying what to do next, the Hub when it is open
   // for this class. Only while the class still has no students.
   const made = req.query.made === '1' && !people.some(p => p.role === 'student')
     ? html`<p class="notice good" role="status" id="class-made">${ico('🎉', { size: 18 })} ${t(hubOpenFor(req.user, c) ? 'school.class.madeHub' : 'school.class.made', { name: c.name })}</p>` : '';
   const body = html`${classHeader(req, c, tab)}${made}${loopCard}
-  ${tab === 'students' ? html`${studentsTab}${teams.html}` : tab === 'settings' ? settingsTab : shelf(req, gamesCtx, { id: 'lessons' })}`;
+  ${tab === 'students' ? html`${studentsTab}${teams.html}` : tab === 'settings' ? settingsTab : await shelf(req, gamesCtx, { id: 'lessons' })}`;
   page(req, res, { title: c.name, active: 'classes', body, head: loopHere ? html`${CSS}${LOOP_CSS}` : CSS, scripts: ['/js/schools.js', ...teams.scripts, ...(gamesCtx ? ['/js/shelf.js'] : [])], ...classBack(req, c) });
 }
 function studentClass(req, res, c) {

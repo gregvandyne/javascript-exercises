@@ -58,13 +58,13 @@ export function seedAdmin(say = () => {}) {
   if (admin.friend_code || q.get('SELECT 1 FROM friends WHERE user_id=? OR friend_id=? LIMIT 1', admin.id, admin.id)) schools.endFriendships(admin.id);
   return getUserByName(config.adminUsername);
 }
-export function seed({ quiet = false } = {}) {
+export async function seed({ quiet = false } = {}) {
   const say = (...a) => { if (!quiet) console.log(...a); };
   const admin = seedAdmin(say);
   const official = seedOfficial(say);
   const dir = path.join(ROOT, 'seed-games');
   for (const f of SEED_GAMES) {
-    const g = importGame(path.join(dir, `${f}.html`), path.join(dir, `${f}.json`), official.id);
+    const g = await importGame(path.join(dir, `${f}.html`), path.join(dir, `${f}.json`), official.id);
     say(`  ✓ ${g.title}  /g/${g.slug}`);
   }
   // Quest Race and Question Battle were hidden for a while (hidden_reason 'retired'); the import republishes them but
@@ -260,7 +260,7 @@ export function seedDemoLessons(teacher, school, cls) {
   if (fractions) lessons.assign(teacher, cls.id, fractions.id, { unitId: u1 && u1.id, dueAt: iso(Date.now() + 7 * day) });
   if (words) lessons.assign(teacher, cls.id, words.id, { unitId: u2 && u2.id, dueAt: iso(Date.now() + 14 * day) });
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) { seed(); console.log('Seed done.'); }
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) { await seed(); console.log('Seed done.'); }
 
 /** Written questions in the sample lessons (added once; demos made before questions existed get them too). */
 export function seedDemoQuestions(teacher, school) {

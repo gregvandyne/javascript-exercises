@@ -87,8 +87,8 @@ test('catalogue loader: units, paths, the lesson files present, missing keys, ba
   assert.equal(T.bankItems('csq-u9-1b', ['x']), null);
 });
 
-test('materialise: a lesson lands in CS Quest / Unit folders with its fields, template_key and version; steps in order sum to 45', () => {
-  const r = T.materialise(ana, oak.id, 'csq-1b-1.2');
+test('materialise: a lesson lands in CS Quest / Unit folders with its fields, template_key and version; steps in order sum to 45', async () => {
+  const r = await T.materialise(ana, oak.id, 'csq-1b-1.2');
   assert.ok(r.ok, JSON.stringify(r)); assert.equal(r.created, true);
   const l = r.lesson;
   assert.equal(l.title, '1.2 · Again and again (Loops)'); assert.equal(l.subject, 'Computer science'); assert.equal(l.grade, 'Grades 3-5');
@@ -113,14 +113,14 @@ test('materialise: a lesson lands in CS Quest / Unit folders with its fields, te
     for (const [i, it] of items.entries()) { const bank = T.bankItems('csq-u1-1b', [tpl.exit.items[i]])[0]; assert.equal(it.cat, bank.cat, 'cat kept'); assert.equal(it.secs, bank.secs, 'secs kept'); assert.equal(it.q, bank.q); assert.ok(tpl.csta.primary.includes(it.cat)); }
   }
   // a second teacher gets their own folders and copy; an outsider and the wrong school are refused
-  const r2 = T.materialise(ben, oak.id, 'csq-1b-1.2'); assert.ok(r2.ok); assert.notEqual(r2.lesson.id, l.id); assert.notEqual(r2.lesson.folder_id, l.folder_id);
-  assert.equal(T.materialise(outsider, oak.id, 'csq-1b-1.2').code, 'notFound');
-  assert.equal(T.materialise(ana, 'no-such-school', 'csq-1b-1.2').code, 'notFound');
-  assert.equal(T.materialise(ana, oak.id, 'csq-1b-9.9').code, 'notFound');
+  const r2 = await T.materialise(ben, oak.id, 'csq-1b-1.2'); assert.ok(r2.ok); assert.notEqual(r2.lesson.id, l.id); assert.notEqual(r2.lesson.folder_id, l.folder_id);
+  assert.equal((await T.materialise(outsider, oak.id, 'csq-1b-1.2')).code, 'notFound');
+  assert.equal((await T.materialise(ana, 'no-such-school', 'csq-1b-1.2')).code, 'notFound');
+  assert.equal((await T.materialise(ana, oak.id, 'csq-1b-9.9')).code, 'notFound');
 });
 
-test('derived sets: warm-up (5 items, 15 s), exit ticket (3 items, cat kept) and one unit review per unit and band, subject cs-quest, in My sets', { skip: noBanks }, () => {
-  const r = T.materialise(ana, oak.id, 'csq-1b-1.3');
+test('derived sets: warm-up (5 items, 15 s), exit ticket (3 items, cat kept) and one unit review per unit and band, subject cs-quest, in My sets', { skip: noBanks }, async () => {
+  const r = await T.materialise(ana, oak.id, 'csq-1b-1.3');
   assert.ok(r.ok, JSON.stringify(r));
   const tpl = T.getTemplate('csq-1b-1.3');
   for (const k of ['warmup', 'exit', 'review']) { assert.ok(r.sets[k], k); assert.equal(r.sets[k].subject, 'cs-quest'); assert.equal(r.sets[k].owner_id, ana.id); assert.equal(r.sets[k].title, T.setTitles(tpl)[k]); }
@@ -134,15 +134,15 @@ test('derived sets: warm-up (5 items, 15 s), exit ticket (3 items, cat kept) and
   assert.equal(q.get("SELECT COUNT(*) n FROM live_sets WHERE owner_id=? AND title=? AND archived_at IS NULL", ana.id, 'CSQ Unit 1 review (3-5)').n, 1);
   // a set a teacher archived comes back fresh; one they still have is reused (no clutter)
   SETS.archiveSet(ana, r.sets.exit.id);
-  const again = T.materialise(ana, oak.id, 'csq-1b-1.3', { again: true });
+  const again = await T.materialise(ana, oak.id, 'csq-1b-1.3', { again: true });
   assert.notEqual(again.sets.exit.id, r.sets.exit.id); assert.equal(again.sets.warmup.id, r.sets.warmup.id); assert.equal(again.sets.review.id, r.sets.review.id);
   assert.equal(q.get("SELECT COUNT(*) n FROM live_sets WHERE owner_id=? AND subject='cs-quest' AND archived_at IS NULL", ana.id).n, 3 + 2, '1.2: warm-up, exit, review; 1.3: warm-up, exit');
 });
 
-test('every lesson file present materialises: kinds, 45 minutes, canonical options, standards, rubrics, templates, quest codes in bodies', () => {
+test('every lesson file present materialises: kinds, 45 minutes, canonical options, standards, rubrics, templates, quest codes in bodies', async () => {
   const sam = S.createSchoolAccount(boss, oak.id, { rosterName: 'Sam Teacher', role: 'teacher' }).user;
   for (const tpl of present) {
-    const r = T.materialise(sam, oak.id, tpl.key);
+    const r = await T.materialise(sam, oak.id, tpl.key);
     assert.ok(r.ok, `${tpl.key}: ${JSON.stringify(r)}`);
     assert.equal(r.notes.filter(n => n.code !== 'bankMissing').length, 0, `${tpl.key}: no notes with every game published: ${JSON.stringify(r.notes)}`);
     const steps = L.steps(r.lesson.id);
@@ -172,10 +172,10 @@ test('every lesson file present materialises: kinds, 45 minutes, canonical optio
   }
 });
 
-test('7.2 build day: Builder etiquette replaces the warm-up; the build step carries template quiz, the Program line with no ids, the message placeholder first (the Studio prefill)', () => {
+test('7.2 build day: Builder etiquette replaces the warm-up; the build step carries template quiz, the Program line with no ids, the message placeholder first (the Studio prefill)', async () => {
   for (const [key, id] of [['csq-1b-7.2', '1B-AP-15'], ['csq-2-7.2', '2-AP-17']]) {
     const tpl = T.getTemplate(key); if (!tpl) continue;
-    const r = T.materialise(ana, oak.id, key); assert.ok(r.ok, JSON.stringify(r));
+    const r = await T.materialise(ana, oak.id, key); assert.ok(r.ok, JSON.stringify(r));
     const steps = L.steps(r.lesson.id);
     assert.ok(!steps.some(s => s.title === 'Warm-up (live)'), `${key}: no warm-up`);
     assert.equal(steps[1].kind, 'text'); assert.equal(steps[1].title, 'Builder etiquette');
@@ -188,32 +188,32 @@ test('7.2 build day: Builder etiquette replaces the warm-up; the build step carr
   }
 });
 
-test('idempotent: the same key answers the existing copy at this version; again makes a fresh copy; status and libraryStatus report Update available on an older copy', () => {
+test('idempotent: the same key answers the existing copy at this version; again makes a fresh copy; status and libraryStatus report Update available on an older copy', async () => {
   const key = 'csq-2-1.1';
-  const first = T.materialise(ana, oak.id, key); assert.ok(first.ok); assert.equal(first.created, true);
-  const same = T.materialise(ana, oak.id, key); assert.ok(same.ok); assert.equal(same.created, false); assert.equal(same.lesson.id, first.lesson.id); assert.equal(same.steps.length, first.steps.length);
-  assert.equal(T.copiesOf(ana, oak.id, key).length, 1);
-  const again = T.materialise(ana, oak.id, key, { again: true }); assert.equal(again.created, true); assert.notEqual(again.lesson.id, first.lesson.id);
-  assert.equal(T.copiesOf(ana, oak.id, key).length, 2);
-  let st = T.status(ana, oak.id, key);
+  const first = await T.materialise(ana, oak.id, key); assert.ok(first.ok); assert.equal(first.created, true);
+  const same = await T.materialise(ana, oak.id, key); assert.ok(same.ok); assert.equal(same.created, false); assert.equal(same.lesson.id, first.lesson.id); assert.equal(same.steps.length, first.steps.length);
+  assert.equal((await T.copiesOf(ana, oak.id, key)).length, 1);
+  const again = await T.materialise(ana, oak.id, key, { again: true }); assert.equal(again.created, true); assert.notEqual(again.lesson.id, first.lesson.id);
+  assert.equal((await T.copiesOf(ana, oak.id, key)).length, 2);
+  let st = await T.status(ana, oak.id, key);
   assert.deepEqual([st.inLibrary, st.updateAvailable, st.current.id, st.copies.length, st.version], [true, false, again.lesson.id, 2, 1]);
-  assert.equal(T.status(ana, oak.id, 'csq-9-1.1'), null);
-  assert.equal(T.status(ben, oak.id, key).inLibrary, false, 'per teacher');
+  assert.equal(await T.status(ana, oak.id, 'csq-9-1.1'), null);
+  assert.equal((await T.status(ben, oak.id, key)).inLibrary, false, 'per teacher');
   // an older copy (the catalogue moved on): Update available, and materialise makes the new version instead of answering it
   q.run('UPDATE lessons SET template_version=0 WHERE owner_id=? AND template_key=?', ana.id, key);
-  st = T.status(ana, oak.id, key); assert.equal(st.updateAvailable, true);
-  const lib = T.libraryStatus(ana, oak.id);
+  st = await T.status(ana, oak.id, key); assert.equal(st.updateAvailable, true);
+  const lib = await T.libraryStatus(ana, oak.id);
   assert.equal(lib.size, present.length, 'one status per lesson file present');
   assert.equal(lib.get(key).updateAvailable, true); assert.equal(lib.get(key).copies.length, 2); assert.equal(lib.get('csq-1b-1.2').inLibrary, true);
-  const upd = T.materialise(ana, oak.id, key); assert.equal(upd.created, true); assert.equal(upd.lesson.template_version, 1);
-  assert.equal(T.status(ana, oak.id, key).updateAvailable, false, 'the newest copy is current');
-  assert.equal(T.copiesOf(ana, oak.id, key).length, 3);
+  const upd = await T.materialise(ana, oak.id, key); assert.equal(upd.created, true); assert.equal(upd.lesson.template_version, 1);
+  assert.equal((await T.status(ana, oak.id, key)).updateAvailable, false, 'the newest copy is current');
+  assert.equal((await T.copiesOf(ana, oak.id, key)).length, 3);
 });
 
-test('QUIZ_STEPS off: the exit ticket is a text step "Exit ticket (paper or live)" (noted); on again: a quiz step', { skip: noBanks }, () => {
+test('QUIZ_STEPS off: the exit ticket is a text step "Exit ticket (paper or live)" (noted); on again: a quiz step', { skip: noBanks }, async () => {
   config.quizSteps = false;
   try {
-    const r = T.materialise(ana, oak.id, 'csq-1b-1.4');
+    const r = await T.materialise(ana, oak.id, 'csq-1b-1.4');
     assert.ok(r.ok, JSON.stringify(r));
     const exit = L.steps(r.lesson.id).at(-2);
     assert.equal(exit.kind, 'text'); assert.equal(exit.title, T.PAPER_EXIT_TITLE); assert.equal(exit.minutes, 3); assert.match(exit.body, /half-sheet or hosts the questions live/);
@@ -221,15 +221,15 @@ test('QUIZ_STEPS off: the exit ticket is a text step "Exit ticket (paper or live
     assert.ok(r.sets.exit, 'the exit set exists anyway (Host exit ticket live)');
     assert.equal(minutes(L.steps(r.lesson.id)), 45);
   } finally { config.quizSteps = true; }
-  const r = T.materialise(ana, oak.id, 'csq-1b-1.4', { again: true });
+  const r = await T.materialise(ana, oak.id, 'csq-1b-1.4', { again: true });
   assert.equal(L.steps(r.lesson.id).at(-2).kind, 'quiz'); assert.deepEqual(r.notes, []);
 });
 
-test('a game that is not published becomes a text step "game not available yet" (never silently skipped); hosted-live warm-ups too', () => {
+test('a game that is not published becomes a text step "game not available yet" (never silently skipped); hosted-live warm-ups too', async () => {
   q.run("UPDATE games SET status='draft' WHERE slug IN ('data-detective', 'quest-race')");
   try {
     assert.equal(T.publishedGame('data-detective'), null); assert.ok(T.publishedGame('robo-route'));
-    const r = T.materialise(ana, oak.id, 'csq-1b-3.1');
+    const r = await T.materialise(ana, oak.id, 'csq-1b-3.1');
     assert.ok(r.ok, JSON.stringify(r));
     const steps = L.steps(r.lesson.id);
     assert.equal(steps.length, T.getTemplate('csq-1b-3.1').steps.length, 'no step is skipped');
@@ -241,35 +241,35 @@ test('a game that is not published becomes a text step "game not available yet" 
   } finally { q.run("UPDATE games SET status='published' WHERE slug IN ('data-detective', 'quest-race')"); }
 });
 
-test('a copy made while its game was unpublished: once the game is out, Switch on the activity turns those text steps into game steps in place', () => {
+test('a copy made while its game was unpublished: once the game is out, Switch on the activity turns those text steps into game steps in place', async () => {
   q.run("UPDATE games SET status='draft' WHERE slug IN ('packet-post', 'quest-race')");
   let lesson;
   try {
-    lesson = T.materialise(ana, oak.id, 'csq-1b-4.1').lesson;
+    lesson = (await T.materialise(ana, oak.id, 'csq-1b-4.1')).lesson;
     assert.equal(T.pendingGames(lesson).length, 0, 'nothing to switch on while the games are unpublished');
   } finally { q.run("UPDATE games SET status='published' WHERE slug IN ('packet-post', 'quest-race')"); }
-  assert.equal(T.status(ana, oak.id, 'csq-1b-4.1').gamesReady, 2, 'the plan page sees both steps');
+  assert.equal((await T.status(ana, oak.id, 'csq-1b-4.1')).gamesReady, 2, 'the plan page sees both steps');
   const before = L.steps(lesson.id).map(s => s.id);
-  const r = T.switchOnGames(ana, lesson.id);
+  const r = await T.switchOnGames(ana, lesson.id);
   assert.ok(r.ok); assert.equal(r.switched, 2);
   const after = L.steps(lesson.id);
   assert.deepEqual(after.map(s => s.id), before, 'same step ids: students keep their work');
   assert.deepEqual(after.filter(s => s.kind === 'game').map(s => s.title), ['Warm-up (live)', T.getTemplate('csq-1b-4.1').steps[2].title]);
   assert.ok(after.every(s => !/not available yet/.test(s.body)));
   assert.equal(T.pendingGames(lesson).length, 0);
-  assert.equal(T.switchOnGames(ben, lesson.id).code, 'notFound', 'only who can edit the lesson');
+  assert.equal((await T.switchOnGames(ben, lesson.id)).code, 'notFound', 'only who can edit the lesson');
 });
 
-test('reset to the CS Quest version (P21): a fresh copy takes the old copy\'s classes, unit and dates; the old copy is unassigned and keeps its work', () => {
+test('reset to the CS Quest version (P21): a fresh copy takes the old copy\'s classes, unit and dates; the old copy is unassigned and keeps its work', async () => {
   const key = 'csq-1b-2.1';
-  const old = T.materialise(ana, oak.id, key).lesson;
+  const old = (await T.materialise(ana, oak.id, key)).lesson;
   const unit = L.createUnit(ana, cls.id, 'Bug Hunters').unit;
   const cl = L.assign(ana, cls.id, old.id, { unitId: unit.id, opensAt: '2026-03-02', dueAt: '2026-03-06' }).classLesson;
   const text = L.steps(old.id)[0];
   assert.ok(P.markDone(mia, cl.id, text.id).ok, 'a student worked in it');
   const other = S.createClass(ben, oak.id, { name: 'Ben 5D' }).class;
   assert.ok(L.assign(boss, other.id, old.id, {}).ok, "the school admin put Ana's copy in Ben's class, which Ana does not manage");
-  const r = T.resetLesson(ana, old.id);
+  const r = await T.resetLesson(ana, old.id);
   assert.ok(r.ok, JSON.stringify(r));
   assert.notEqual(r.lesson.id, old.id); assert.equal(r.lesson.template_key, key); assert.equal(r.lesson.folder_id, old.folder_id, 'same folder');
   assert.equal(r.moved.length, 1); assert.equal(r.moved[0].classId, cls.id); assert.deepEqual(r.kept, [other.id]);
@@ -279,22 +279,22 @@ test('reset to the CS Quest version (P21): a fresh copy takes the old copy\'s cl
   assert.ok(q.get('SELECT removed_at FROM class_lessons WHERE id=?', cl.id).removed_at, 'unassigned, not deleted');
   assert.ok(P.get(cl.id, text.id, mia.id), 'the student work stays with the removed row');
   assert.ok(L.getLesson(old.id), 'the old copy stays in the library');
-  assert.equal(T.resetLesson(ben, old.id).code, 'notFound', 'not their lesson');
+  assert.equal((await T.resetLesson(ben, old.id)).code, 'notFound', 'not their lesson');
   const plain = L.createLesson(ana, oak.id, { title: 'Not from the catalogue' }).lesson;
-  assert.equal(T.resetLesson(ana, plain.id).code, 'notFound', 'no template_key: nothing to reset to');
+  assert.equal((await T.resetLesson(ana, plain.id)).code, 'notFound', 'no template_key: nothing to reset to');
 });
 
-test('materialiseUnit / materialisePath: every key in order, missing files reported, refusals skipped', () => {
+test('materialiseUnit / materialisePath: every key in order, missing files reported, refusals skipped', async () => {
   const kim = S.createSchoolAccount(boss, oak.id, { rosterName: 'Kim Teacher', role: 'teacher' }).user;
-  const u1 = T.materialiseUnit(kim, oak.id, 1, '2');
+  const u1 = await T.materialiseUnit(kim, oak.id, 1, '2');
   assert.ok(u1.ok); assert.deepEqual(u1.lessons.map(x => x.key), ['csq-2-1.1', 'csq-2-1.2', 'csq-2-1.3', 'csq-2-1.4', 'csq-2-1.5']); assert.ok(u1.lessons.every(x => x.created)); assert.deepEqual(u1.skipped, []); assert.deepEqual(u1.missing, []);
   assert.deepEqual(L.lessonsIn(kim.id, oak.id, u1.lessons[0].lesson.folder_id).map(l => l.title), u1.lessons.map(x => x.lesson.title), 'in the unit folder, in order');
-  const twice = T.materialiseUnit(kim, oak.id, 1, '2'); assert.ok(twice.lessons.every(x => !x.created), 'idempotent');
-  assert.equal(T.materialiseUnit(kim, oak.id, 8, '2').code, 'notFound'); assert.equal(T.materialiseUnit(kim, oak.id, 1, 'x').code, 'notFound');
-  const core = T.materialisePath(kim, oak.id, 'core10-no-builder', '1b');
+  const twice = await T.materialiseUnit(kim, oak.id, 1, '2'); assert.ok(twice.lessons.every(x => !x.created), 'idempotent');
+  assert.equal((await T.materialiseUnit(kim, oak.id, 8, '2')).code, 'notFound'); assert.equal((await T.materialiseUnit(kim, oak.id, 1, 'x')).code, 'notFound');
+  const core = await T.materialisePath(kim, oak.id, 'core10-no-builder', '1b');
   assert.ok(core.ok); assert.equal(core.lessons.length + core.missing.length, 10); assert.ok(core.lessons.some(x => x.key === 'csq-1b-6.1'));
-  assert.equal(T.materialisePath(kim, oak.id, 'nope', '1b').code, 'notFound');
-  const many = T.materialiseMany(kim, oak.id, ['csq-1b-1.1', 'csq-1b-9.9']);
+  assert.equal((await T.materialisePath(kim, oak.id, 'nope', '1b')).code, 'notFound');
+  const many = await T.materialiseMany(kim, oak.id, ['csq-1b-1.1', 'csq-1b-9.9']);
   assert.equal(many.lessons.length, 1); assert.deepEqual(many.skipped, [{ key: 'csq-1b-9.9', code: 'notFound' }]);
 });
 

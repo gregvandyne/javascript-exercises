@@ -26,7 +26,7 @@ const HA = await import('../../server/services/homeroom-aides.js');
 const SB = await import('../../server/services/homeroom-sub.js');
 const { q } = await import('../../server/db.js');
 TOOLS.plansOn();
-seed({ quiet: true });
+await seed({ quiet: true });
 
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* */ } }
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];

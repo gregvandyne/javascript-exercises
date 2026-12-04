@@ -39,8 +39,10 @@ export function todoAcross(u, classes) {
 }
 /** The student's own gradebook row in each class (services/progress.js classProgress: the teacher's numbers, never a
  *  classmate's), with the work they finished: { c, row, lessons }. */
-function myRows(u, classes) {
-  return classes.map(c => { const g = P.classProgress(c.id); const row = g.students.find(p => p.id === u.id); return row ? { c, row, lessons: g.lessons } : null; }).filter(Boolean);
+async function myRows(u, classes) {
+  return (await Promise.all(
+    classes.map(async c => { const g = await P.classProgress(c.id); const row = g.students.find(p => p.id === u.id); return row ? { c, row, lessons: g.lessons } : null; })
+  )).filter(Boolean);
 }
 /** Finished assigned work, newest first: { c, cl, cell }. */
 export function historyOf(rows) {
@@ -53,7 +55,7 @@ export function progressOf({ row }) {
   return { done: open.filter(x => x.done >= x.total).length, total: open.length, pct: row.overall, score: row.score ? row.score.pct : null };
 }
 
-router.get('/home', requireUser, (req, res) => {
+router.get('/home', requireUser, async (req, res) => {
   const t = req.t, f = req.fmt, u = req.user;
   if (!kidShell(shellFor(u))) return res.redirect(302, landingFor(u) || '/');
   res.set('Cache-Control', 'private, no-store');
@@ -120,7 +122,7 @@ router.get('/home', requireUser, (req, res) => {
   }
 
   // ---- My progress and History (the gradebook's own rules: services/progress.js classProgress, overall, scoreOverall)
-  const rows = classes.length ? myRows(u, classes) : [];
+  const rows = classes.length ? await myRows(u, classes) : [];
   const withWork = rows.filter(r => progressOf(r).total > 0);
   const progressPanel = withWork.length ? html`<section class="panel kh-sec kh-progress" id="my-progress" aria-labelledby="kh-prog-h"><h2 id="kh-prog-h">${ico('📈', { size: 26 })} ${t('kidHome.progress.title')}</h2>
     <ul class="kh-prog">${withWork.map(r => { const x = progressOf(r); return html`<li><b dir="auto">${r.c.name}</b>

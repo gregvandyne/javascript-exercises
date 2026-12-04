@@ -1096,7 +1096,7 @@ export const eyesOf = (classId, t = now()) => { const st = classState(classId); 
 /** What a dashboard checks every few seconds: Eyes up, today's pushes, when the pinned widgets last changed, and (stage
  *  2) the server's clock, the teacher's timers, the help queue, quick checks and the weather. A student gets only what
  *  is theirs: their own place in the help queue and their own answers, never anyone else's. */
-export function liveState(c, u, role) {
+export async function liveState(c, u, role) {
   const st = classState(c.id), t = now();
   const teacher = role === 'teacher';
   const pins = known(migrateWidgets(json(st.pins, [])));
@@ -1111,18 +1111,18 @@ export function liveState(c, u, role) {
     help: teacher ? { queue: helpQueue(c) } : { mine: helpMine(c, u.id) },
     checks: checksFor(c, u, role),
     weather,
-    agenda: agendaFor(c, shown, t),
+    agenda: await agendaFor(c, shown, t),
     ...(teacher ? { size: studentsOf(c).length } : {}),
     ...stage5Live(c, u, role, shown),
   };
 }
 
 /** Today's periods from each shown schedule's connected calendar, by widget id (services/dash-calendar.js). */
-function agendaFor(c, shown, t) {
+async function agendaFor(c, shown, t) {
   const out = {}, list = shown.filter(w => w.type === 'schedule' && w.s && w.s.cal);
   if (!list.length) return out;
   const tz = S.zoneOf(S.getSchool(c.school_id)) || FALLBACK_TZ, day = dayOf(c, t);
-  for (const w of list) out[w.id] = feedDay(c, w.s.cal, day, tz, cleanUrl, t);
+  for (const w of list) out[w.id] = await feedDay(c, w.s.cal, day, tz, cleanUrl, t);
   return out;
 }
 
@@ -1952,12 +1952,12 @@ export function moodNames(c) {
 export function siteWidget(u, c, wid) { const w = teacherWidget(u, c, wid, ['site']); return w && w.s && w.s.url && cleanUrl(w.s.url) ? { id: w.id, url: cleanUrl(w.s.url) } : null; }
 
 /** Account deletion (services/account-delete.js): this person's screens and pictures go. */
-export function forgetUser(userId) {
+export async function forgetUser(userId) {
   for (const p of q.all('SELECT id FROM dash_pictures WHERE owner_id=?', userId)) dropPicture(p.id);
   q.run('DELETE FROM dash_students WHERE user_id=?', userId);
   q.run('DELETE FROM dash_push_hidden WHERE user_id=?', userId);
   q.run('DELETE FROM dash_builds WHERE user_id=?', userId);   // "Build it": their right / not yet per target
-  forgetFeedsOf(userId);                                     // calendars they connected (their private addresses)
+  await forgetFeedsOf(userId);                                     // calendars they connected (their private addresses)
   // Stage 2: their place in help queues, their check answers, and any picker list they are on.
   q.run('DELETE FROM dash_help WHERE user_id=?', userId);
   q.run('DELETE FROM dash_answers WHERE user_id=?', userId);

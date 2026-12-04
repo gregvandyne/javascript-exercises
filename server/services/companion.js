@@ -1191,7 +1191,7 @@ function actionAct(u, row, turn, a, value) {
  *  setup card for that activity at once, without another answer, as doAction hostLive would plan it (the same checks);
  *  the Hub's setup layer never opens for it. value: "<activity id>|<the page's class id or ''>|<language>"; the
  *  activity must be one of that turn's own cards. A refusal is one plain line in the teacher's language. */
-function hostLiveCard(u, row, turn, value) {
+async function hostLiveCard(u, row, turn, value) {
   const [gameId = '', classId = '', lang0 = ''] = String(value || '').split('|');
   const lang = CODES.includes(lang0) ? lang0 : 'en';
   const card = (turn.note.cards || []).find(c => c.kind === 'game' && (c.gameId === gameId || c.liveGameId === gameId || String(c.host || '').endsWith(`game=${gameId}`)));
@@ -1199,7 +1199,7 @@ function hostLiveCard(u, row, turn, value) {
   if (!allow(`act-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
   const page = classId && S.getClass(classId) ? { type: 'class', classId } : { type: 'other' };
   const ctx = { user: u, page, lang, names: studentNames(u), seen: new Map(), out: {}, meta: {}, who: chatWho(u, row), text: '', links: new Set(), history: parse(row.turns, []) };
-  const r = AC.planAction(u, ctx, 'hostLive', { gameId });
+  const r = await AC.planAction(u, ctx, 'hostLive', { gameId });
   audit(u.id, 'companion.live.card', classId, { ok: !!r.plan });
   if (!r.plan) return C.addTurn(u, SURFACE, KEY, { text: tFor(lang)('js.companion.act.live.setup.cannot'), apply: () => ({}) });
   return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { action: r.plan } }) });
@@ -1347,7 +1347,7 @@ function mergePlans(p1, p2) {
     repaired: p1.repaired + p2.repaired, dropped: p1.dropped + p2.dropped, report: [...p1.report.filter(x => !stale(x)), ...p2.report.map(x => ({ ...x, at: x.at < 0 ? -1 : x.at + shift }))] };
 }
 /** Runs one tool call. ctx: { user, page, lang, names, files, seen, cards, out } -> { result (object for the model), step } */
-export function runTool(name, input, ctx) {
+export async function runTool(name, input, ctx) {
   const i = input && typeof input === 'object' ? input : {};
   const u = ctx.user, t = tFor(ctx.lang);
   switch (name) {
@@ -1376,7 +1376,7 @@ export function runTool(name, input, ctx) {
       ctx.lastList = list.map(g => `game:${g.id}`);
       // Grammar Lab units and topics on the same words, for a teacher it lets in ("practice for commas"): the class's
       // grade band first, then the one the teacher asked for.
-      const gl = CM.mayGrammar(u) && String(i.topic || '').trim() ? glFound(u, String(i.topic), ctx, i.grade) : [];
+      const gl = CM.mayGrammar(u) && String(i.topic || '').trim() ? await glFound(u, String(i.topic), ctx, i.grade) : [];
       // The teacher's own saved activities and this class's assignments of these games, by topic, game and grade (the
       // recheck on staging 1a767ee: "no saved telling-time sets of yours" while "Recheck clocks set" was on 4R's page).
       const slugs = [...new Set([...list.map(g => g.id), ...setGamesFor(`${i.topic || ''} ${i.subject || ''}`)])];
@@ -1504,7 +1504,7 @@ export function runTool(name, input, ctx) {
     // nothing changes until the teacher taps Do it. One action per answer.
     case 'doAction': {
       if (ctx.out.action || ctx.out.ask) return { result: { error: 'One action per answer: ask the teacher to send the next one in a new message. Nothing was changed.' }, step: { k: 'actionNo' } };
-      const r = AC.planAction(u, ctx, i.action, i.params);
+      const r = await AC.planAction(u, ctx, i.action, i.params);
       if (r.error) return { result: { error: r.error }, step: { k: 'actionNo' } };
       if (r.ask) { ctx.out.ask = r.ask; return { result: { askedWhich: true, note: r.ask.edit ? `More than one fits: ${r.ask.options.map(o => `"${titleText(u, o.label, ctx.names)}"`).join(', ')}. The teacher picks which one on the card, then sees what will change. Ask in one short sentence; nothing is done yet.` : 'The teacher picks the class on the card. Ask in one short sentence; nothing is done yet.' }, step: { k: 'which' } }; }
       ctx.out.action = r.plan;
@@ -1579,7 +1579,7 @@ export function runTool(name, input, ctx) {
       if (!SB.canMake(u)) return { result: { error: 'Books are made by teachers only. Say kindly that the book maker is for teachers.' }, step: { k: 'bookNo' } };
       if (ctx.out.book || ctx.out.bookChange) return { result: { error: 'One book at a time: the card is already in the chat.' }, step: { k: 'bookNo' } };
       const open = openDraft(u);
-      ctx.out.book = { ...BK.fromInput(u, ctx, i, open ? open.d : null), page: pageKey(ctx.page) };
+      ctx.out.book = { ...(await BK.fromInput(u, ctx, i, open ? open.d : null)), page: pageKey(ctx.page) };
       if (open) ctx.out.bookPrev = open.turn.id;
       return { result: { waitingForTeacher: true, asking: ctx.out.book.state, note: 'The teacher answers on the card in the chat, then checks exactly what will be sent and taps Make my book. Nothing is made before that. Say so in one short sentence; do not ask the card\'s questions yourself and do not repeat its options.' }, step: { k: 'book' } };
     }
@@ -1695,8 +1695,8 @@ export function runTool(name, input, ctx) {
       return { result: { landed: [{ text: r.text }], note: 'Checked: this is the wording as it will be saved, with your answer. Students with Simpler wording see this on their desk and over the activity. Say so in one sentence.' }, step: { k: 'simpler' } };
     }
     // ---------------------------------------------------------------- made in the chat (companion-make.js)
-    case 'findLesson': return findLessonTool(i, ctx);
-    case 'classProgress': return reportTool(i, ctx);
+    case 'findLesson': return await findLessonTool(i, ctx);
+    case 'classProgress': return await reportTool(i, ctx);
     case 'figuresKinds': {
       if (!F.canMake(u)) return { result: { error: 'Figures is not available for this account.' }, step: { k: 'sheetNo' } };
       const want = F.topicKinds(`${i.topic || ''}`), g = gradeNum(i.grade);
@@ -1741,7 +1741,7 @@ export function runTool(name, input, ctx) {
     case 'makeLesson': return lessonTool(i, ctx);
     case 'makeFluencyPassage': return fluencyTool(i, ctx);
     case 'makeDiagram': return diagramTool(i, ctx);
-    case 'changeGame': return CB.changeTool(i, ctx);
+    case 'changeGame': return await CB.changeTool(i, ctx);
     case 'changeItem': return CT.changeTool(i, ctx);
     default: return { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
   }
@@ -1796,7 +1796,7 @@ function sayAll(ctx, v) {
 }
 /** findLesson: the teacher's folders, the class's assigned lessons, the catalog (turned-off games named as such, with
  *  the closest open lesson of the same topic), Grammar Lab for a teacher it lets in. */
-function findLessonTool(i, ctx) {
+async function findLessonTool(i, ctx) {
   const u = ctx.user, t = tFor(ctx.lang);
   // The name of one of the teacher's own things: only a student's whole name comes out of it (titleText), never a part
   // of one ("Smoke test addition" came back as "[student] test addition" while a student's username is smoke_teacher:
@@ -1804,7 +1804,7 @@ function findLessonTool(i, ctx) {
   const name0 = clip(titleText(u, String(i.name || ''), ctx.names), 120).replace(/\s+/g, ' ').trim();
   if (name0.length < 3) return { result: { error: 'Give the lesson\'s name.' }, step: { k: 'findNo' } };
   const cls = CM.classOf(u, ctx.page, String(i.classRef || ''));
-  const f = CM.findByName(u, name0, { classId: cls.c ? cls.c.id : ctx.page.classId || null, names: ctx.names });
+  const f = await CM.findByName(u, name0, { classId: cls.c ? cls.c.id : ctx.page.classId || null, names: ctx.names });
   const want = fold(name0);
   const catalog = searchGames({ topic: name0 }).filter(g => fold(g.title) === want || fold(g.title).includes(want) || want.includes(fold(g.title)));
   for (const g of catalog) ctx.seen.set(`game:${g.id}`, { kind: 'game', ...g });
@@ -1916,16 +1916,16 @@ export function classAssignedFor(u, ctx, slugs, cid = ctx.page && ctx.page.class
 }
 /** Grammar Lab units and topics for these words (companion-make.js findByName's own search, the class's band first, or
  *  the grade asked for), each kept for assign. */
-function glFound(u, words, ctx, grade = null) {
+async function glFound(u, words, ctx, grade = null) {
   const g = GL.gradeNumber(grade), band = g === null ? null : GL.bandOfGrade(g);
-  let list = CM.findByName(u, clip(titleText(u, words, ctx.names), 120), { classId: ctx.page.classId || null, names: ctx.names }).grammarLab;
+  let list = (await CM.findByName(u, clip(titleText(u, words, ctx.names), 120), { classId: ctx.page.classId || null, names: ctx.names })).grammarLab;
   if (band) list = [...list.filter(x => x.band === band), ...list.filter(x => x.band !== band)];
   list = list.slice(0, 4);
   for (const x of list) ctx.seen.set(`gl:${glId(x)}`, x);
   return list;
 }
 /** classProgress: counts only, students as placeholders the page names (note.who), never supports. */
-function reportTool(i, ctx) {
+async function reportTool(i, ctx) {
   const u = ctx.user, t = tFor(ctx.lang);
   const r = CM.classOf(u, ctx.page, String(i.classRef || ''));
   if (r.none) return { result: { error: 'The teacher has no class of their own yet.' }, step: { k: 'reportNo' } };
@@ -1937,7 +1937,7 @@ function reportTool(i, ctx) {
   const c = r.c;
   // One student's Home for this class ("What does [student 1] see on their Home?", "what's on [student 1]'s To do?").
   if (i.student) return studentHomeTool(i, ctx, c);
-  const rep = CM.classReport(u, c, { lang: ctx.lang, names: ctx.names });
+  const rep = await CM.classReport(u, c, { lang: ctx.lang, names: ctx.names });
   if (!rep.students) {
     const help = H.howTo(u, 'add-students', { page: { type: 'class', classId: c.id }, lang: ctx.lang });
     useHelp(ctx, help);
@@ -2266,7 +2266,7 @@ function messagesFor(history, text, meta, image, quote = null, names = [], page 
 
 const UNSAFE_FOUND = new Set(['sexual', 'selfharm', 'hate', 'drugs', 'gambling', 'profanity', 'rules', 'personal']);
 /** Sources from a response: the cited ones first (numbered as cited), then the rest of what was found. */
-function collectWeb(content, web) {
+async function collectWeb(content, web) {
   for (const b of content || []) {
     if (b.type === 'server_tool_use' && b.name === 'web_search') { web.searches++; web.queries.set(b.id, String((b.input && b.input.query) || '')); }
     if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) {
@@ -2274,7 +2274,7 @@ function collectWeb(content, web) {
       const found = b.content.filter(r => r && r.type === 'web_search_result');
       const domains = found.map(r => SR.domainOf(r.url)).filter(Boolean);
       const bad = SR.screenQuery(q0, web.names) || (domains.some(SR.isBlocked) ? 'other' : null) || found.map(r => prefilter(String(r.title || ''))).find(c => c && UNSAFE_FOUND.has(c)) || null;
-      SR.logSearch({ turnId: web.turnId, query: q0, domains, results: found.length, flagged: !!bad, reason: bad, names: web.names });
+      await SR.logSearch({ turnId: web.turnId, query: q0, domains, results: found.length, flagged: !!bad, reason: bad, names: web.names });
       if (bad) { web.flagged = true; continue; }
       for (const r of found) if (!web.found.has(r.url) && SR.domainOf(r.url)) web.found.set(r.url, { url: r.url, title: clip(r.title || SR.domainOf(r.url), 140), site: SR.domainOf(r.url) });
     }
@@ -2562,7 +2562,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   const t0 = Date.now();
   // Where the time goes (the owner's audit: 5 to 60 seconds): model calls and their time, tool time, prompt sizes.
   const perf = { calls: 0, modelMs: 0, toolMs: 0, sys: 0, tools: 0 };
-  const sys = system(user, lang, page, settings) + CB.systemExtra(user, page) + CT.systemExtra(user);
+  const sys = system(user, lang, page, settings) + (await CB.systemExtra(user, page)) + CT.systemExtra(user);
   perf.sys = sys.length; perf.tools = JSON.stringify(tools()).length;
   let res = null, cutOff = false, cutShort = false;
   try {
@@ -2577,7 +2577,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
       }
       perf.modelMs += Date.now() - tc;
       if (res && res.usage) aiBudget.recordUsage(res.model || model, res.usage);
-      collectWeb(res.content, web);
+      await collectWeb(res.content, web);
       if (res.stop_reason === 'pause_turn' && !last) { msgs.push({ role: 'assistant', content: res.content }); continue; }
       // Cut off (a very long change, like many questions at once): its half-written tool call is never run. Asked once
       // more for a smaller step, so the teacher gets part of it and a reply, not "couldn't answer" (25 Nov 2026).
@@ -2607,7 +2607,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
       for (let k = 0; k < uses.length;) {
         let e = k;
         while (e < uses.length && READ_ONLY_TOOLS.includes(uses[e].name)) e++;
-        if (e > k) { outs.push(...await Promise.all(uses.slice(k, e).map(runOne))); k = e; continue; }
+        if (e > k) { outs.push(...(await Promise.all(uses.slice(k, e).map(runOne)))); k = e; continue; }
         outs.push(await runOne(uses[k])); k++;
       }
       uses.forEach((tu, k) => {
@@ -3002,7 +3002,7 @@ export function deletePast(u, id) {
 
 /** A tap on a card. act: 'apply' | 'decline' (a dashboard proposal), 'handoff' (the teacher opens a hand-off), 'pick'
  *  (a point's choice card: value is the class, the student or the reason). */
-export function act(u, turnId, a, value = '', lang = '') {
+export async function act(u, turnId, a, value = '', lang = '') {
   if (!companionFor(u)) return { ok: false, code: 'notFound' };
   const row = chatRow(u); if (!row) return { ok: false, code: 'notFound' };
   const turns = parse(row.turns, []);
@@ -3024,15 +3024,15 @@ export function act(u, turnId, a, value = '', lang = '') {
     return C.current(u, SURFACE, KEY);
   }
   if (/^plan[A-Z]/.test(a)) return planAct(u, row, turn, a, value);
-  if (/^follow[A-Z]/.test(a)) return followAct(u, row, turn, a, value);
+  if (/^follow[A-Z]/.test(a)) return await followAct(u, row, turn, a, value);
   if (a === 'go' || a === 'notNow') return navAct(u, row, turn, a);
-  if (a === 'askPick') return askPick(u, row, turn, value);
+  if (a === 'askPick') return await askPick(u, row, turn, value);
   if (a === 'create' || a === 'createNo') return createAct(u, row, turn, a);
   if (a === 'assign' || a === 'assignNo') return assignAct(u, row, turn, a, value);
   if (a === 'cardAssign') return cardAssign(u, row, turn, value, lang);
   if (a === 'makeDo' || a === 'makeNo') return makeAct(u, row, turn, a);
   if (a === 'actionDo' || a === 'actionNo') return actionAct(u, row, turn, a, value);
-  if (a === 'hostLiveCard') return hostLiveCard(u, row, turn, value);
+  if (a === 'hostLiveCard') return await hostLiveCard(u, row, turn, value);
   if (a === 'bookDelete' || a === 'bookKeep') return deleteAct(u, row, turn, a);
   if (/^book[A-Z]/.test(a)) return bookAct(u, row, turn, a, value);
   // The page could not put the board on (or it read back unchanged): the turn says so under Oomba's words, whatever the
@@ -3113,10 +3113,10 @@ function planAct(u, row, turn, a, value) {
 /** A tap on a follow-up card (services/homeroom-follow.js), after the teacher confirmed it on the page: followDo (value:
  *  the suggestion: a part added to the next school day's plan) or followNote (value: the note's words, on the teacher's
  *  area). Nothing on the card happens without this tap. -> the conversation, plan (the pill's view), toast */
-function followAct(u, row, turn, a, value) {
+async function followAct(u, row, turn, a, value) {
   const card = turn.note.follow;
   if (!card) return { ok: false, code: 'notFound' };
-  const r = a === 'followNote' ? FU.doSuggestion(u, card, 'note', value) : a === 'followDo' && value !== 'note' ? FU.doSuggestion(u, card, value) : { ok: false, code: 'notFound' };
+  const r = a === 'followNote' ? await FU.doSuggestion(u, card, 'note', value) : a === 'followDo' && value !== 'note' ? await FU.doSuggestion(u, card, value) : { ok: false, code: 'notFound' };
   if (!r.ok) return r;
   return { ...markNote(u, row, turn.id, { ...turn.note, follow: r.card }), plan: HP.teacherView(r.c), classId: r.c.id, toast: r.toast };
 }
@@ -3185,7 +3185,7 @@ function navAct(u, row, turn, a) {
 }
 /** A tap on a choice card: the option is marked; one that carries a target makes the navigation card at once (a turn
  *  of its own); any other comes back as text for the page to send as the teacher's answer. */
-function askPick(u, row, turn, value) {
+async function askPick(u, row, turn, value) {
   const k = turn.note.ask, i = parseInt(value, 10);
   if (!k || k.state !== 'open' || !Number.isInteger(i) || !k.options[i]) return { ok: false, code: 'notFound' };
   const o = k.options[i];
@@ -3218,7 +3218,7 @@ function askPick(u, row, turn, value) {
   if (o.edit && k.edit && AC.ACTIONS[k.edit.action]) {
     const lang = k.lang || 'en', mark = { id: turn.id, fields: { note: { ...turn.note, ask: { ...k, state: 'answered', chosen: i } } } };
     const ctx = { user: u, page: k.page || { type: 'other' }, lang, names: studentNames(u), seen: new Map(), out: {}, meta: {}, who: chatWho(u, row), text: '', links: new Set(), history: parse(row.turns, []) };
-    const r = AC.planAction(u, ctx, k.edit.action, { ...(k.edit.params || {}), [k.edit.key]: String(o.edit) });
+    const r = await AC.planAction(u, ctx, k.edit.action, { ...(k.edit.params || {}), [k.edit.key]: String(o.edit) });
     if (!r.plan) return C.addTurn(u, SURFACE, KEY, { mark, text: tFor(lang)('js.companion.act.edits.cannot'), apply: () => ({}) });
     audit(u.id, 'companion.edit.pick', '', { action: k.edit.action });
     return C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { action: r.plan } }) });
@@ -3409,22 +3409,22 @@ async function bookAct(u, row, turn, a, value) {
 }
 /** Make a book (the library's button, /library/make): the first card of a new book in this chat, without the AI. A book
  *  already being set up here is carried on instead. -> the conversation | fail */
-export function newBook(u, { lang = 'en', page = { type: 'library' } } = {}) {
+export async function newBook(u, { lang = 'en', page = { type: 'library' } } = {}) {
   if (!companionFor(u) || !SB.canMake(u)) return { ok: false, code: 'notFound' };
   ensureChat(u);
   if (openDraft(u)) return C.current(u, SURFACE, KEY);
-  const d = { ...BK.fromInput(u, { lang, meta: {} }, {}, null), page: pageKey(pageOf(u, page)) };
+  const d = { ...(await BK.fromInput(u, { lang, meta: {} }, {}, null)), page: pageKey(pageOf(u, page)) };
   return C.addTurn(u, SURFACE, KEY, { text: tFor(lang)('storybook.chat.hello'), apply: () => { setOpen(u, d.id); audit(u.id, 'companion.book.new', d.id, {}); return { note: { book: d } }; } });
 }
 /** A book from the Story Builder (routes/stories.js POST /api/stories/book; docs/story-builder.md "Picture books"): a new
  *  card in this chat with what the Story Builder already knew (companion-book.js fromStory, through fromInput like a
  *  teacher's first message), so it asks only the rest. A book already being set up here gives way to it (its card is
  *  marked moved). -> the conversation | fail */
-export function storyBook(u, { lang = 'en', input = {}, page = { type: 'other' } } = {}) {
+export async function storyBook(u, { lang = 'en', input = {}, page = { type: 'other' } } = {}) {
   if (!companionFor(u) || !SB.canMake(u) || !SB.pictureBooksFor(u)) return { ok: false, code: 'notFound' };
   ensureChat(u);
   const open = openDraft(u);
-  const d = { ...BK.fromInput(u, { lang, meta: {} }, input, null), page: pageKey(pageOf(u, page)) };
+  const d = { ...(await BK.fromInput(u, { lang, meta: {} }, input, null)), page: pageKey(pageOf(u, page)) };
   return C.addTurn(u, SURFACE, KEY, {
     ...(open ? { mark: { id: open.turn.id, fields: { note: { ...open.turn.note, book: { ...open.d, state: 'moved' } } } } } : {}),
     text: tFor(lang)('storybook.chat.fromStory'),

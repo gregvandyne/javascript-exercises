@@ -42,7 +42,7 @@ for (const [slug, title] of [['robo-route', 'Robo Route'], ['quest-race', 'Quest
 }
 
 // The exemplar lesson, materialised and assigned. Its exit ticket's items are set to known cats (the banks may be absent).
-const mat = T.materialise(ana, oak.id, 'csq-1b-1.2');
+const mat = await T.materialise(ana, oak.id, 'csq-1b-1.2');
 assert.ok(mat.ok, JSON.stringify(mat));
 const lesson = mat.lesson;
 const item = (cat, n) => ({ q: `Question ${n}?`, choices: ['A', 'B', 'C', 'D'], answer: 0, cat });

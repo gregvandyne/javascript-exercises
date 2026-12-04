@@ -118,7 +118,7 @@ test('the server refuses kids and students on the hand-off and on the book maker
     assert.equal((await r('/api/library/make/check', { body: { setup: { source: 'ai', kind: 'cyoa', about: IDEA } } })).status, 404);
     assert.equal((await r('/api/library/make/start', { body: { setup: { source: 'ai', kind: 'cyoa', about: IDEA } } })).status, 404);
     assert.equal((await r('/api/companion/book/new', { body: {} })).status, 404);
-    assert.ok(!CO.storyBook(u, { input: BK.fromStory({ kind: 'cyoa', idea: IDEA }, s => s) }).ok);
+    assert.ok(!(await CO.storyBook(u, { input: BK.fromStory({ kind: 'cyoa', idea: IDEA }, s => s) })).ok);
   }
   // a grown-up without parent in the flag: the fence answers first
   config.storyPictureBooks = ['teacher'];
@@ -164,12 +164,12 @@ test('the hand-off: the book maker\'s card in the Oomba chat comes pre-filled an
   assert.equal(SB.myBooks(tch).length, 0, 'nothing made before Make my book');
 });
 
-test('the hand-off: a picture book for everyone asks the grade; the video length picks the book length when none is sent', () => {
+test('the hand-off: a picture book for everyone asks the grade; the video length picks the book length when none is sent', async () => {
   const t = s => s === 'stories.book.feel' ? 'feel' : s;
   const i = BK.fromStory({ kind: 'linear', idea: IDEA, ageBand: 'all', seconds: 45, style: 'bedtime', tone: 'cozy' }, t);
   assert.deepEqual({ ...i, about: undefined }, { source: 'ai', kind: 'linear', length: 'short', pictures: 'ai', about: undefined });
   const tch = teacher();
-  const d = BK.fromInput(tch, { lang: 'en', meta: {} }, i, null);
+  const d = await BK.fromInput(tch, { lang: 'en', meta: {} }, i, null);
   assert.equal(d.state, 'grade');
   assert.deepEqual(d.given.sort(), ['kind', 'length', 'pictures', 'source']);
   assert.equal(d.ctxDone, true, 'the idea answers Your words');

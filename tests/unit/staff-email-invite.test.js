@@ -238,8 +238,8 @@ test('deleting the school removes its invites; deleting an account removes the i
   assert.ok(SE.createInvite(adm, s.id, { email: 'a@short.example', rosterName: 'A', role: 'teacher' }).ok);
   assert.ok(SE.createInvite(adm, s.id, { email: 'b@short.example', rosterName: 'B', role: 'admin' }).ok);
   assert.ok(SD.BY_SCHOOL.includes('staff_email_invites'));
-  assert.equal(SD.schoolDeletePlan(s.id).counts.invites, 2);
-  assert.ok(SD.deleteSchool(boss, s.id).ok);
+  assert.equal((await SD.schoolDeletePlan(s.id)).counts.invites, 2);
+  assert.ok((await SD.deleteSchool(boss, s.id)).ok);
   assert.equal(q.get('SELECT COUNT(*) n FROM staff_email_invites WHERE school_id=?', s.id).n, 0);
   // An account's invites, sent and received.
   const t2 = auth.createUser({ username: 'SenderTeach', password: 'a-long-password-1' }); S.addMember(boss, oak.id, t2.id, 'teacher', { rosterName: 'Sam Sender' });
@@ -247,7 +247,7 @@ test('deleting the school removes its invites; deleting an account removes the i
   assert.ok(SE.createInvite(t2, oak.id, { email: 'c@short.example', rosterName: 'C' }).ok);
   assert.ok(SE.createInvite(head, oak.id, { email: 'sam@sender.example', rosterName: 'Sam' }).code === 'emailStaff');
   q.run(`INSERT INTO staff_email_invites(id, school_id, email, role, token_hash, invited_by, created_at, sent_at, expires_at) VALUES ('toSam',?,?,?,?,?,?,?,?)`, elm.id, 'sam@sender.example', 'teacher', 'hsam', boss.id, Date.now(), Date.now(), Date.now() + 864e5);
-  assert.ok(AD.deleteAccount(t2.id, boss, { by: 'admin', leaveSchools: true }).ok);
+  assert.ok((await AD.deleteAccount(t2.id, boss, { by: 'admin', leaveSchools: true })).ok);
   assert.equal(q.get('SELECT COUNT(*) n FROM staff_email_invites WHERE invited_by=? OR email=?', t2.id, 'sam@sender.example').n, 0);
 });
 

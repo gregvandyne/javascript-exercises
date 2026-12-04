@@ -31,7 +31,7 @@ const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms
 const cls = S.createClass(boss, school.id, { name: '3c typing', teacherId: teacher.id }).class;
 const kid = S.createSchoolAccount(teacher, school.id, { rosterName: 'Kit Pupil' }).user; S.addToClass(teacher, cls.id, kid.id);
 const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-const ZOO = importGame(path.join(ROOT, 'seed-games/typing-zoo.html'), path.join(ROOT, 'seed-games/typing-zoo.json'), official.id);
+const ZOO = await importGame(path.join(ROOT, 'seed-games/typing-zoo.html'), path.join(ROOT, 'seed-games/typing-zoo.json'), official.id);
 const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;

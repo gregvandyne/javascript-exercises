@@ -116,7 +116,7 @@ function editTitle(t, name) {
   return html`<h1 class="dash-class dash-edittitle" id="dash-editing"><span>${pre}</span><span class="dash-namebox"><input class="dash-namein" id="dash-edit-name" maxlength="40" value="${name}" aria-label="${t('dash.top.layoutName')}" aria-describedby="dash-edit-name-err" autocomplete="off" spellcheck="false" enterkeyhint="done"><span class="dash-namepen" aria-hidden="true">${ico('✏️', { size: 18 })}</span></span><span>${post}</span></h1>
       <span class="err dash-nameerr" id="dash-edit-name-err" role="alert"></span>`;
 }
-function dashPage(req, res, c, role) {
+async function dashPage(req, res, c, role) {
   const t = req.t, u = req.user;
   const s = S.getSchool(c.school_id);
   const reg = D.registryFor(t, role);
@@ -124,7 +124,7 @@ function dashPage(req, res, c, role) {
   if (role === 'teacher') {
     const layouts = D.ensureLayouts(u, c, t);
     const cur = D.currentLayout(u, c, layouts);
-    data = { role, classId: c.id, className: c.name, tz: S.zoneOf(s) || D.FALLBACK_TZ, tzSet: !!S.zoneOf(s), registry: reg, practice: D.practiceFor(c), layouts: layouts.map(l => ({ id: l.id, name: l.name, widgets: l.widgets, bg: l.bg })), templates: D.templatesFor(t), current: cur.id, active: D.classState(c.id).layout_id, live: D.liveState(c, u, role), eyesMs: D.EYES_MS, maxStickers: D.MAX_STICKERS };
+    data = { role, classId: c.id, className: c.name, tz: S.zoneOf(s) || D.FALLBACK_TZ, tzSet: !!S.zoneOf(s), registry: reg, practice: D.practiceFor(c), layouts: layouts.map(l => ({ id: l.id, name: l.name, widgets: l.widgets, bg: l.bg })), templates: D.templatesFor(t), current: cur.id, active: D.classState(c.id).layout_id, live: await D.liveState(c, u, role), eyesMs: D.EYES_MS, maxStickers: D.MAX_STICKERS };
     // (each label in a span the shared bar can hide on a narrow screen; the button keeps its name)
     const buttons = html`<button class="btn btn-sm" type="button" id="dash-stickers-btn" aria-expanded="false" aria-controls="dash-stkpanel" aria-label="${t('dash.w.stickers.open')}">${ico('🌟', { size: 18 })} <span class="dash-btnt">${t('dash.w.stickers.open')}</span></button>
       <button class="btn btn-sm" type="button" id="dash-projector" aria-pressed="false" aria-label="${t('dash.top.projector')}">${ico('📽️', { size: 18 })} <span class="dash-btnt">${t('dash.top.projector')}</span></button>
@@ -164,7 +164,7 @@ function dashPage(req, res, c, role) {
     </footer>`;
   } else {
     const st = D.studentState(c.id, u.id);
-    data = { role, classId: c.id, tz: S.zoneOf(s) || D.FALLBACK_TZ, tzSet: !!S.zoneOf(s), registry: reg, practice: D.practiceFor(c), me: st, pins: D.pinsOf(c.id), live: D.liveState(c, u, role) };
+    data = { role, classId: c.id, tz: S.zoneOf(s) || D.FALLBACK_TZ, tzSet: !!S.zoneOf(s), registry: reg, practice: D.practiceFor(c), me: st, pins: D.pinsOf(c.id), live: await D.liveState(c, u, role) };
     top = html`<header class="dash-top" id="dash-top">
       <a class="dash-logo" href="/class/${c.id}" aria-label="${t('dash.top.backMyClass')}">${wordmark()}</a>
       <span class="dash-sep" aria-hidden="true"></span>
@@ -210,13 +210,13 @@ function dashPage(req, res, c, role) {
   page(req, res, { title: role === 'teacher' ? t('dash.title', { name: c.name }) : t('dash.myTitle', { name: c.name }), active: 'classes', body: bodyHtml, head: CSS, bare: true, bodyClass: `dash-page dash-page-${role}`, scripts: ['/js/dash.js'], companion: role === 'teacher' ? 'dash' : false });
 }
 
-router.get('/class/:id/dashboard', requireUser, (req, res) => {
+router.get('/class/:id/dashboard', requireUser, async (req, res) => {
   const x = load(req, res); if (!x) return;
   res.set('Cache-Control', 'no-store');
   // Stage 5: the teacher's screen may play a video from the privacy-enhanced hosts, frame its own site-window wrapper,
   // and use the camera (document camera) and microphone (noise meter) after a tap. Students' screens: unchanged.
   if (x.role === 'teacher') res.set({ 'Content-Security-Policy': dashCsp(String(res.get('Content-Security-Policy') || '')), 'Permissions-Policy': DASH_TEACHER_POLICY });
-  dashPage(req, res, x.c, x.role);
+  await dashPage(req, res, x.c, x.role);
 });
 
 /** A student's way in: their class's screen (one class), or the list of their classes. Staff go to their classes. */
@@ -248,10 +248,10 @@ router.get('/dash/pictures/:pid', async (req, res) => {
 });
 
 // ---------------------------------------------------------------- what screens check
-router.get('/api/dash/:id/live', requireUser, rateLimit('dash-live', 120, 60e3), (req, res) => {
+router.get('/api/dash/:id/live', requireUser, rateLimit('dash-live', 120, 60e3), async (req, res) => {
   const x = load(req, res); if (!x) return;
   res.set('Cache-Control', 'no-store');
-  res.json(D.liveState(x.c, req.user, x.role));
+  res.json(await D.liveState(x.c, req.user, x.role));
 });
 router.get('/api/dash/:id/pins', requireUser, rateLimit('dash-live', 120, 60e3), (req, res) => {
   const x = load(req, res); if (!x) return;
@@ -454,9 +454,9 @@ router.post('/api/dash/:id/feeds', requireUser, rateLimit('dash-feeds', 30, 3600
   const x = load(req, res, { teacher: true }); if (!x) return;
   send(req, res, await DC.connectFeed(req.user, x.c, body(req).url, D.cleanUrl));
 });
-router.post('/api/dash/:id/feeds/:fid/delete', requireUser, rateLimit('dash-feeds', 30, 3600e3), (req, res) => {
+router.post('/api/dash/:id/feeds/:fid/delete', requireUser, rateLimit('dash-feeds', 30, 3600e3), async (req, res) => {
   const x = load(req, res, { teacher: true }); if (!x) return;
-  send(req, res, DC.dropFeed(req.user, x.c, req.params.fid));
+  send(req, res, await DC.dropFeed(req.user, x.c, req.params.fid));
 });
 
 router.get('/api/dash/:id/qr', requireUser, rateLimit('dash-qr', 240, 3600e3), (req, res) => {

@@ -9,8 +9,8 @@ const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const { seed, replaceMemberGames } = await import('../../scripts/seed.js');
 
-test("Dinosaur's Would You Rather is hidden once; other games stay", () => {
-  const { official } = seed({ quiet: true });
+test("Dinosaur's Would You Rather is hidden once; other games stay", async () => {
+  const { official } = await seed({ quiet: true });
   const dino = auth.createUser({ username: 'Dinosaur7', password: 'secret123' });
   const other = auth.createUser({ username: 'OtherKid', password: 'secret123' });
   const mk = (owner, title) => { const g = games.createGame(owner.id, { title }); const v = games.addVersion(g.id, '<!doctype html><title>x</title><p>game</p>'); q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id); return g; };

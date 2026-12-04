@@ -253,7 +253,7 @@ whole unit suite green on SQLite and production unchanged:
 | 2a | Files: every remaining disk-only path (`*Sync`, `localPath`) moved to the blobstore's async API: dash pictures and PDFs, Hub files and an image's type, Builder uploads read for a turn, the AI voice cache check and clean-up, stories built in a temporary folder and put, served and deleted through it. Tests run each path on the disk and on R2 over a fake S3 (tests/unit/blob-paths.test.js) | Built |
 | 2b | The async API beside the old one: `server/db/sqlite.js` adapter, `await q.get/all/run`, `await tx(async () => ...)` with AsyncLocalStorage (any `q` inside a transaction uses its connection), and `scripts/check-awaits.js` (an unawaited `q`/`tx` promise fails CI). Nothing moved yet. Built as `qa`/`txa` (`server/db/async.js`), renamed `q`/`tx` when 2d removes the sync ones; tests/unit/db-async.test.js, tests/unit/check-awaits.test.js | Built |
 | 2c | The codemod (jscodeshift) and the first batches: leaf services (no callers in other services) and their tests, module by module, the suite green after each batch; each batch's read-modify-write sites listed for 2e. Built: `scripts/db-async-codemod.js` (tests/unit/db-async-codemod.test.js) and 13 services in two batches (below) | Built |
-| 2d | The remaining services, routes, scripts and the boot path (`migrate()` at import, `recover()`s, jobs), then the 25 raw driver calls and the 15 `.pluck/.iterate/.raw`; the sync `q` is removed | |
+| 2d | The remaining services, routes, scripts and the boot path (`migrate()` at import, `recover()`s, jobs), then the 25 raw driver calls and the 15 `.pluck/.iterate/.raw`; the sync `q` is removed | In progress: batches 3 and 4 built (below) |
 | 2e | The race audit: every one of the 231 `tx` blocks and each listed read-modify-write gets an atomic update, an upsert or a `tx` that reads inside it; race tests (100 parallel calls: AI spend, Builder turns, chat usage, login lockout, seat claims) | |
 
 ### PR 2c: what moved (4 Dec 2026)
@@ -286,6 +286,26 @@ following its own helpers; one across modules added by hand):
 - `services/proof-insights.js` `ask`: the cached read, then the insert (two asks can both call the AI);
 - `services/flash-progress.js` `record`: the old marks (through `progress.get`), then the update (two saves at once
   can lose a miss).
+
+### PR 2d: what moved (4 Dec 2026)
+- **The codemod learned the repo's patterns** (scripts/db-async-codemod.js): a filter/forEach/some/every/find/
+  findIndex/flatMap/reduce callback that becomes async is rewritten to the sequential helper of `server/db/each.js`
+  (one item at a time, in order); `VC.dryRun(cb)` becomes `await VC.dryRunAsync(async cb)` (a `txa` that rolls back);
+  `db.transaction(fn)()` becomes `await txa(async fn)`; it follows method registries (companion actions, the chat
+  engine's surfaces and `apply()`, My library's kinds, the teachers' tool table) and hook registries (`onClassLeave`,
+  `onAccountMerge`, `onSignIn`, ...), whose dispatch loops are awaited; it accepts async Express middleware and
+  `jobs.register` callbacks, moves a default parameter that needs an await into the body, turns `assert.throws` into
+  an awaited `assert.rejects`, and takes `--seed file:fn` and `--drop-stopped`. A `// db-async: awaited` marker on a
+  method or callback says its callers were fixed by hand.
+- **Batch 3** (42 files): routes (admin, auth, cs-quest, dash, digest, family, games, homeroom, lessons, number-quest,
+  standards, studio, tts and more), the Builder's agent and runner, i18n, theme and 24 services (companion-build,
+  digest, homeroom-present, homeroom-reading, lesson-templates, manip-drafts, proof-ai, proof-chat, stats, tts and
+  more). By hand: server/index.js and shutdown.js await the Builder handoff and recovery.
+- **Batch 4** (20 files): admin route and analytics, account and school delete, checkout, moderation, plan asks,
+  publish, scores, the Builder's search log and five scripts.
+- Landed on main with main's newer code reconciled: every call of a function these batches made async in code main
+  gained since (the Hub Teacher Area, windows, slides, Fraction Lab, sign-up checks, brands) was checked; the conflicts
+  were the teacher brand panel, the Hub's slides flag, the chat's diagrams and the brand logos on delete.
 
 Before `BLOB_BACKEND=r2` is switched on (independent of 2b to 2e): the Cloudflare DPA signed and recorded (section 9),
 then on staging `scripts/files-to-r2.js --copy`, the switch, and a smoke of pictures, Hub files, uploads, AI voices and

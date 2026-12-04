@@ -164,21 +164,21 @@ function routineOf(u, c, clId) {
   return ok({ cl: pc.cl, step: pc.step, rd, row, book, card });
 }
 /** The quiz's items for this student: the kind they started on (a student keeps theirs), else what the book has now. */
-const itemsFor = (row, book) => (row && row.quiz_src ? RQ.itemsOf(book, row.quiz_src) : null);
+const itemsFor = async (row, book) => (row && row.quiz_src ? await RQ.itemsOf(book, row.quiz_src) : null);
 /**
  * What the reading layer shows: { id, title, instructions, any, book, step, page, pages, aloud, quiz: { n, marks,
  * solved } | null, notes: page id | null, grade }. Only this student's own.
  */
-export function view(u, c, clId) {
+export async function view(u, c, clId) {
   const x = routineOf(u, c, clId); if (!x.ok) return x;
-  const { row, book, card } = x, step = stepOf(row, book), items = itemsFor(row, book);
+  const { row, book, card } = x, step = stepOf(row, book), items = await itemsFor(row, book);
   const h = HO.handoutOf(c, x.cl.id);
   return ok({ id: x.cl.id, title: card.title, instructions: card.instructions || '', any: !x.rd.storyId, book: bookCard(book), step,
     page: row && book ? Math.min(row.page, book.pages.length) : 0, pages: book ? book.pages.length : 0, aloud: !!(row && row.aloud),
     quiz: items ? { n: items.length, marks: row.marks || '', solved: row.solved || '' } : null, notes: (row && row.page_id) || null, grade: h ? h.grade : 'completion' });
 }
 /** A free choice: the student picks their book (or another one, before they have started its quiz). */
-export function choose(u, c, clId, bookId) {
+export async function choose(u, c, clId, bookId) {
   const x = routineOf(u, c, clId); if (!x.ok) return x;
   if (x.rd.storyId) return fail('bookSet');
   const b = LIB.getBook(String(bookId || '')); if (!b) return fail('pickBook');
@@ -186,10 +186,10 @@ export function choose(u, c, clId, bookId) {
   setRow(x.cl, u.id, { book_id: b.id, page: 0, pages: b.pages.length, read_at: null, aloud: 0 });
   P.storyStep(u, x.cl.id, x.step.id, { bookId: b.id });
   audit(u.id, 'homeroom.readingBook', c.id, { classLesson: x.cl.id, book: b.id });
-  return view(u, c, clId);
+  return await view(u, c, clId);
 }
 /** The reader turned to page n (1-based) and/or used Read to me: the furthest page is kept; the last page finishes Read. */
-export function progress(u, c, clId, { page, aloud = false } = {}) {
+export async function progress(u, c, clId, { page, aloud = false } = {}) {
   const x = routineOf(u, c, clId); if (!x.ok) return x;
   if (!x.book) return fail('pickBook');
   const n = Math.max(0, Math.min(x.book.pages.length, Math.floor(Number(page) || 0)));
@@ -199,7 +199,7 @@ export function progress(u, c, clId, { page, aloud = false } = {}) {
   if (!old.read_at && furthest >= x.book.pages.length) fields.read_at = now();
   setRow(x.cl, u.id, fields);
   P.storyStep(u, x.cl.id, x.step.id, { bookId: x.book.id, aloud: !!fields.aloud });
-  return view(u, c, clId);
+  return await view(u, c, clId);
 }
 /** The quiz's questions (never the answers): the book's own, the AI's cached one, or written now (once per book). Only
  *  after the book was read. -> { ok, items: [{ q, choices, page }], marks, solved, source } */
@@ -207,7 +207,7 @@ export async function quiz(u, c, clId, opts = {}) {
   const x = routineOf(u, c, clId); if (!x.ok) return x;
   if (!x.book) return fail('pickBook');
   if (!x.row || !x.row.read_at) return fail('readFirst');
-  let items = itemsFor(x.row, x.book), src = x.row.quiz_src;
+  let items = await itemsFor(x.row, x.book), src = x.row.quiz_src;
   if (!items || !items.length) {
     const made = await RQ.ensureQuiz(x.book, opts);
     items = made.items; src = made.source;
@@ -219,10 +219,10 @@ export async function quiz(u, c, clId, opts = {}) {
 }
 /** An answer to question i, choice k: right or wrong (and the page to look at). The first try is the mark; done when
  *  every question is answered right. -> { ok, right, page, solved: [bool], done, right?, total? } */
-export function answer(u, c, clId, i, k) {
+export async function answer(u, c, clId, i, k) {
   const x = routineOf(u, c, clId); if (!x.ok) return x;
   if (!x.book || !x.row || !x.row.read_at) return fail('readFirst');
-  const items = itemsFor(x.row, x.book); if (!items) return fail('noQuiz');
+  const items = await itemsFor(x.row, x.book); if (!items) return fail('noQuiz');
   if (!Number.isInteger(i) || i < 0 || i >= items.length || !Number.isInteger(k) || k < 0 || k >= items[i].choices.length) return fail('badRequest');
   const right = k === items[i].answer;
   const pad = s => String(s || '').padEnd(items.length, '-').slice(0, items.length);
@@ -244,11 +244,11 @@ export function notesHtml(notes, labels) {
  * line). That finishes the routine: the class's row is done with the quiz's marks. labels: the prompts in the student's
  * language. -> { ok, page, tab, ...view }
  */
-export function saveNotes(u, c, clId, notes = {}, labels = {}) {
+export async function saveNotes(u, c, clId, notes = {}, labels = {}) {
   const x = routineOf(u, c, clId); if (!x.ok) return x;
   if (!x.book || !x.row || !x.row.quiz_at) return fail('quizFirst');
   if (x.row.notes_at) return fail('notesSaved');
-  if (notes && notes.k2 && typeof notes.k2 === 'object') return saveK2Notes(u, c, x, notes.k2, labels);
+  if (notes && notes.k2 && typeof notes.k2 === 'object') return await saveK2Notes(u, c, x, notes.k2, labels);
   const clean = {};
   for (const k of NOTES) {
     const v = notes && typeof notes[k] === 'string' ? notes[k].replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim() : '';
@@ -268,13 +268,13 @@ export function saveNotes(u, c, clId, notes = {}, labels = {}) {
   const r = rowOf(x.cl.id, u.id);
   P.storyStep(u, x.cl.id, x.step.id, { bookId: x.book.id, done: true, marks: r.marks, aloud: !!r.aloud });
   audit(u.id, 'homeroom.readingNotes', c.id, { classLesson: x.cl.id });
-  const v = view(u, c, clId);
+  const v = await view(u, c, clId);
   return ok({ ...v, page: pg.page, tab: pg.tab });
 }
 
 /** K-2 notes: { drawing: strokes (at least one), feel: love | like | ok, word: '' or a word or two }, on the same page of
  *  the notebook (the drawing as the page's drawing, the rest as words), only for a student whose desk is in K-2 mode. */
-function saveK2Notes(u, c, x, k2, labels) {
+async function saveK2Notes(u, c, x, k2, labels) {
   if (!AT.k2For(c, u.id)) return fail('noteEmpty', { note: 'happened' });
   const d = H.cleanStrokes(k2.drawing, NB.DRAWING);
   if (!d.ok) return fail(d.code === 'padFull' ? 'noteLong' : 'noteEmpty', { note: 'happened' });
@@ -297,7 +297,7 @@ function saveK2Notes(u, c, x, k2, labels) {
   const r = rowOf(x.cl.id, u.id);
   P.storyStep(u, x.cl.id, x.step.id, { bookId: x.book.id, done: true, marks: r.marks, aloud: !!r.aloud });
   audit(u.id, 'homeroom.readingNotes', c.id, { classLesson: x.cl.id, k2: true });
-  return ok({ ...view(u, c, x.cl.id), page: pg.page, tab: pg.tab });
+  return ok({ ...(await view(u, c, x.cl.id)), page: pg.page, tab: pg.tab });
 }
 
 // ---------------------------------------------------------------- the teacher: the handout's results page

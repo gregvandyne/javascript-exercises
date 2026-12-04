@@ -24,7 +24,7 @@ import { Router } from 'express';
 import { html, raw } from '../views/html.js';
 import { page, signedOut } from '../views/layout.js';
 import * as auth from '../auth.js';
-import { audit, q } from '../db.js';
+import { audit } from '../db.js';
 import { config } from '../config.js';
 import { tHtml } from '../i18n/index.js';
 import * as F from '../services/family.js';
@@ -107,7 +107,7 @@ router.get('/trial', async (req, res) => {
   }
   const plan = TP.teacherPlan(u.id);
   if (plan.entitled) return res.redirect(302, '/me/settings?plan=on#teacher-plan');
-  if (C.unsettledPlanOf('teacher', u.id)) return res.redirect(302, '/me/settings#teacher-plan');
+  if (await C.unsettledPlanOf('teacher', u.id)) return res.redirect(302, '/me/settings#teacher-plan');
   const used = TP.trialUsed({ userId: u.id });
   // A school of theirs has a Teacher plan seat nobody holds: their admin can give them one, so no personal trial.
   const ask = TP.freeSeatSchool(u.id);
@@ -119,7 +119,7 @@ router.get('/trial', async (req, res) => {
   const off = !C.mayBill(u) || !price ? raw(' disabled') : '';
   const form = used || ask
     ? html`${ask ? trialLineHtml(t, { state: 'askAdmin', school: ask }) : ''}<section class="panel" aria-labelledby="tu-h">${used ? html`<h2 id="tu-h">${el(t, 'span', 'plans.trial.used.h')}</h2>${el(t, 'p', 'plans.trial.used.p', v)}` : html`<h2 id="tu-h">${t('plans.trial.subscribe')}</h2>`}
-        <form data-api="/api/trial/start" novalidate><input type="hidden" name="trial" value="0">${email}${passwordField(req, 'tr-pw')}${err}
+        <form data-api="/api/trial/start" novalidate><input type="hidden" name="trial" value="0">${email}${await passwordField(req, 'tr-pw')}${err}
         <button class="btn btn-primary btn-big" type="submit"${off}>${t('plans.trial.subscribe')}</button></form></section>`
     : html`<section class="panel" aria-labelledby="ts-h"><h2 id="ts-h">${el(t, 'span', 'plans.trial.start.h', v)}</h2>
         <form data-api="/api/trial/start" novalidate><input type="hidden" name="trial" value="1">${email}${err}
@@ -190,7 +190,7 @@ router.post('/api/trial/start', rateLimit('trial-start', 20, 600e3), async (req,
   if (!C.mayBill(req.user)) return res.status(403).json({ error: req.t('plans.trial.notOpen') });
   // A paid start (no trial) is a card payment: the password typed again, like every other plan.
   const b = req.body || {};
-  if (!b.school && b.trial === '0') return stepUp(req, res, next);
+  if (!b.school && b.trial === '0') return await stepUp(req, res, next);
   next();
 }, async (req, res) => {
   const t = req.t, b = req.body || {}, u = req.user;
@@ -232,7 +232,7 @@ router.get('/trial/thanks', async (req, res) => {
   if (state === 'not_yours') {
     // A school's seat trial started from /trial?seats=N.
     for (const s of adminSchools(u)) {
-      if (await C.checkoutReturnFor('school', s.id, id) === 'active') return res.redirect(302, `/school/${encodeURIComponent(s.slug)}?tab=billing&checkout=${encodeURIComponent(id)}`);
+      if ((await C.checkoutReturnFor('school', s.id, id)) === 'active') return res.redirect(302, `/school/${encodeURIComponent(s.slug)}?tab=billing&checkout=${encodeURIComponent(id)}`);
     }
   }
   const body = html`<div class="trial"><section class="panel" aria-labelledby="th-h"><h1 id="th-h">🍎 ${el(t, 'span', 'plans.trial.title')}</h1>
@@ -290,7 +290,7 @@ for (const [verb, fn] of [['give', (by, sid, uid, b) => TP.giveSeat(by, sid, uid
  *  shared messages, the trial notice with "Add a card", Manage billing (the Stripe customer portal); a seat from a
  *  school says so, with "Manage school billing" for the school's admins; a welcome after Checkout; for a teacher
  *  without one, a line and the plans. Only while paid-plan pages are on for this request. No prices. */
-export function teacherPlanCard(req) {
+export async function teacherPlanCard(req) {
   const t = req.t, f = req.fmt, u = req.user;
   if (!on(req) || !TP.isTeacher(u)) return '';
   const plan = TP.teacherPlan(u.id);
@@ -318,15 +318,15 @@ export function teacherPlanCard(req) {
     const covered = seatPaidNotice(t, u.id, plan);
     if (covered) parts.push(covered);
     if (plan.via === 'own' && B.customerOf('teacher', u.id) && C.mayBill(u)) {
-      parts.push(html`<form data-api="/api/trial/card" class="planform">${passwordField(req, 'tp-pw')}${err}
+      parts.push(html`<form data-api="/api/trial/card" class="planform">${await passwordField(req, 'tp-pw')}${err}
         <button class="btn ${notice || plan.trialing || covered ? 'btn-primary' : ''}" type="submit">${t(plan.trialing ? 'plans.trial.card.addCard' : 'plans.trial.card.manage')}</button></form>`);
     }
   } else {
-    const unsettled = C.unsettledPlanOf('teacher', u.id);
+    const unsettled = await C.unsettledPlanOf('teacher', u.id);
     if (unsettled && unsettled.payment_pending) parts.push(el(t, 'p', 'plans.trial.card.pending'));
     else if (unsettled) {
       parts.push(el(t, 'p', 'plans.trial.card.fix', {}, ' class="notice warn"'));
-      if (C.mayBill(u)) parts.push(html`<form data-api="/api/trial/card" class="planform">${passwordField(req, 'tp-pw')}${err}<button class="btn btn-primary" type="submit">${t('plans.trial.card.manage')}</button></form>`);
+      if (C.mayBill(u)) parts.push(html`<form data-api="/api/trial/card" class="planform">${await passwordField(req, 'tp-pw')}${err}<button class="btn btn-primary" type="submit">${t('plans.trial.card.manage')}</button></form>`);
     } else if (TP.freeSeatSchool(u.id)) {
       parts.push(trialLineHtml(t, { state: 'askAdmin' }));
     } else {
@@ -341,4 +341,6 @@ export function teacherPlanCard(req) {
 
 // The Me page's account section (routes/auth.js): this card, and "Ask my admin" at a school a teacher works at but
 // doesn't run.
-setMePlanPanels(req => html`${teacherPlanCard(req)}${SC.schoolsOf(req.user.id).filter(x => x.role !== 'student').map(x => askPanel(req, x))}`, PA.openAsks);
+setMePlanPanels(async req => html`${await teacherPlanCard(req)}${await Promise.all(
+  SC.schoolsOf(req.user.id).filter(x => x.role !== 'student').map(async x => await askPanel(req, x))
+)}`, PA.openAsks); // db-async: awaited (routes/auth.js)

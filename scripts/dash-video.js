@@ -343,8 +343,11 @@ async function main() {
     }
     function widget(type) { return F.locator(`.dash-w[data-id^="${type}"]`).first(); }
     async function openCheck() {
-      const { q } = await import('../server/db.js');
-      return (q.get("SELECT id FROM dash_checks WHERE class_id=? ORDER BY created_at DESC LIMIT 1", C.id) || {}).id || null;
+      const {
+        q,
+        qa
+      } = await import('../server/db.js');
+      return ((await qa.get("SELECT id FROM dash_checks WHERE class_id=? ORDER BY created_at DESC LIMIT 1", C.id)) || {}).id || null;
     }
     await ctx.close();
     // The lesson's quick check is over before the phone scene (else it sits on top of the student's screen).

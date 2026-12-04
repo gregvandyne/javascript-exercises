@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const H = await import('./_companion-actions-harness.js');
 const S = await import('../../server/services/schools.js');
-H.boot();
+await H.boot();
 
 test('addStudents: a card with a box for names; nothing made before Do it; names never to the AI or the chat; login cards', async () => {
   const x = H.world();

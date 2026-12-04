@@ -17,7 +17,7 @@ const { STEPS, howFiles } = await import('../../server/views/how.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const en = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/i18n/locales/en.json'), 'utf8'));
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());

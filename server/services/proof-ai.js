@@ -19,7 +19,7 @@
 //     no daily cap. docs/decisions.md "Mistake Hunt: free AI cap, hints, assign choice".
 import crypto from 'node:crypto';
 import { config } from '../config.js';
-import { audit, q, now, today } from '../db.js';
+import { audit, now, today, qa } from '../db.js';
 import { isGrownup } from '../auth.js';
 import * as S from './schools.js';
 import * as aiBudget from './ai-budget.js';
@@ -31,6 +31,8 @@ import { proofCore, proofT } from './proof-core.js';
 import { isTester, plansOn } from './teacher-tools.js';
 import { teacherPlan } from './teacher-plan.js';
 import { log } from './log.js';
+
+import { everyAsync } from '../db/each.js';
 
 /** Test hooks: create replaces the AI client's messages.create (no network in tests). */
 export const hooks = { create: null };
@@ -52,43 +54,43 @@ export function aiAccess(u) {
 /** The free cap's bookkeeping: a free teacher's count lives in proof_ai_days, one row a UTC calendar day (the count
  *  starts again at midnight UTC), so a restart never forgets it. Drafted passages' hashes are kept FREE.draftDays. */
 export const FREE = { keepDays: 8, draftDays: 7 };
-const usedToday = u => (q.get('SELECT n FROM proof_ai_days WHERE user_id=? AND day=?', u.id, today()) || {}).n || 0;
+const usedToday = async u => ((await qa.get('SELECT n FROM proof_ai_days WHERE user_id=? AND day=?', u.id, today())) || {}).n || 0;
 let pruned = 0;
 /** Drop old day rows and drafted-passage hashes, at most once a minute (cheap: both by an index). */
-function prune() {
+async function prune() {
   const t = now(); if (t - pruned < 60e3) return; pruned = t;
-  q.run('DELETE FROM proof_ai_days WHERE day<?', today(t - FREE.keepDays * 864e5));
-  q.run('DELETE FROM proof_ai_drafts WHERE created_at<?', t - FREE.draftDays * 864e5);
+  await qa.run('DELETE FROM proof_ai_days WHERE day<?', today(t - FREE.keepDays * 864e5));
+  await qa.run('DELETE FROM proof_ai_drafts WHERE created_at<?', t - FREE.draftDays * 864e5);
 }
 export const _resetPrune = () => { pruned = 0; };
 /** How many free AI requests are left today (Infinity for 'plan'). The page's "left" number comes from here too. */
-export function left(u, access = aiAccess(u)) {
+export async function left(u, access = aiAccess(u)) {
   if (access === 'plan') return Infinity;
   if (access !== 'free') return 0;
-  return Math.max(0, config.proofAiFreePerDay - usedToday(u));
+  return Math.max(0, config.proofAiFreePerDay - (await usedToday(u)));
 }
 /**
  * Take one of today's free requests: true when one was left (and it is now spent), false at the cap. One conditional
  * upsert, synchronous (better-sqlite3) and called before the first await, so two requests at once can never both take
  * the last one, and nothing in memory is involved. 'plan': always true, nothing counted.
  */
-export function take(u, access) {
+export async function take(u, access) {
   if (access === 'plan') return true;
   if (access !== 'free') return false;
-  prune();
+  await prune();
   const max = config.proofAiFreePerDay; if (max <= 0) return false;
-  return q.run(`INSERT INTO proof_ai_days(user_id, day, n) VALUES (?,?,1)
-    ON CONFLICT(user_id, day) DO UPDATE SET n=n+1 WHERE n<?`, u.id, today(), max).changes === 1;
+  return (await qa.run(`INSERT INTO proof_ai_days(user_id, day, n) VALUES (?,?,1)
+    ON CONFLICT(user_id, day) DO UPDATE SET n=n+1 WHERE n<?`, u.id, today(), max)).changes === 1;
 }
 /** A passage's fingerprint (the text itself is never stored). */
 export const passageHash = x => crypto.createHash('sha256').update(String(x)).digest('base64url').slice(0, 32);
 /** Remember the passages Oomba drafted for this teacher (for every teacher, so a lapsed plan keeps a week's grace). */
-function rememberDrafts(u, texts) {
+async function rememberDrafts(u, texts) {
   const t = now();
-  for (const x of texts) q.run('INSERT INTO proof_ai_drafts(user_id, hash, created_at) VALUES (?,?,?) ON CONFLICT(user_id, hash) DO UPDATE SET created_at=excluded.created_at', u.id, passageHash(x), t);
+  for (const x of texts) await qa.run('INSERT INTO proof_ai_drafts(user_id, hash, created_at) VALUES (?,?,?) ON CONFLICT(user_id, hash) DO UPDATE SET created_at=excluded.created_at', u.id, passageHash(x), t);
 }
 /** Did Oomba draft this exact passage for this teacher in the last FREE.draftDays days? */
-export const drafted = (u, x) => !!q.get('SELECT 1 FROM proof_ai_drafts WHERE user_id=? AND hash=? AND created_at>=?', u.id, passageHash(x), now() - FREE.draftDays * 864e5);
+export const drafted = async (u, x) => !!(await qa.get('SELECT 1 FROM proof_ai_drafts WHERE user_id=? AND hash=? AND created_at>=?', u.id, passageHash(x), now() - FREE.draftDays * 864e5));
 /** Mistake Hunt, Phase 3: Oomba's chat on a set and the class insights are Teacher plan tools (teacher-tools.js
  *  toolAccess's people: plan holders, testers, the platform admin): 'yes'; a teacher without the plan while paid plans
  *  are on: 'plan' (a calm "part of the Teacher plan" note with the trial); anyone else: null. */
@@ -99,9 +101,9 @@ export function planTools(u) {
   return null;
 }
 /** What the page needs to know: { access, left, plans, chat } (left: null when there is no cap; chat: planTools). */
-export function aiInfo(u) {
+export async function aiInfo(u) {
   const a = aiAccess(u); if (!a) return null;
-  return { access: a, left: a === 'plan' ? null : left(u, a), plans: plansOn(), chat: planTools(u) };
+  return { access: a, left: a === 'plan' ? null : await left(u, a), plans: plansOn(), chat: planTools(u) };
 }
 
 // ---------------------------------------------------------------- names of the teacher's students
@@ -180,17 +182,17 @@ export async function draftPassages(u, { topic, grade = 4, length = 'short', n =
   const access = aiAccess(u); if (!access) return fail('notAllowed');
   const tp = String(topic || '').replace(/\s+/g, ' ').trim().slice(0, AI_LIMITS.topic);
   const bad = briefProblem(u, tp); if (bad) return fail(bad);
-  if (!left(u, access)) return fail('cap');
+  if (!(await left(u, access))) return fail('cap');
   const P = proofCore();
   const g = Math.max(0, Math.min(8, Math.round(+grade) || 0)), len = LENGTHS[length] ? length : 'short';
   const howMany = Math.max(1, Math.min(AI_LIMITS.passages, Math.round(+n) || 1));
   const kinds = (Array.isArray(types) ? types : []).filter(k => typeof k === 'string' && P.BY[k]).filter((k, i, a) => a.indexOf(k) === i);
   const plant = kinds.length ? kinds : P.preset(g);
   const many = Math.max(1, Math.min(P.LIMITS.perPassage, Math.round(+count) || 6));
-  if (!anthropic('free') && !hooks.create) return ok({ passages: [], ai: false, reason: 'resting', left: left(u, access) });
-  if (!take(u, access)) return fail('cap');
+  if (!anthropic('free') && !hooks.create) return ok({ passages: [], ai: false, reason: 'resting', left: await left(u, access) });
+  if (!(await take(u, access))) return fail('cap');
   const r = await ask(u, passagesPrompt({ topic: tp, grade: g, length: len, n: howMany }), { maxTokens: 900 * howMany + 300, what: 'passages' });
-  if (r.reason) return ok({ passages: [], ai: false, reason: r.reason, left: left(u, access) });
+  if (r.reason) return ok({ passages: [], ai: false, reason: r.reason, left: await left(u, access) });
   const list = Array.isArray(r.raw.passages) ? r.raw.passages.slice(0, howMany) : [];
   const out = []; let dropped = 0, s = Math.max(1, Math.floor(+seed) || 1);
   for (const p of list) {
@@ -202,10 +204,10 @@ export async function draftPassages(u, { topic, grade = 4, length = 'short', n =
     if (!m.length || P.problem(x, m)) { dropped++; continue; }
     out.push({ t: ct.ok ? ct.value : '', x, m });
   }
-  rememberDrafts(u, out.map(p => p.x));
+  await rememberDrafts(u, out.map(p => p.x));
   audit(u.id, 'proof.ai.passages', 'mistake-hunt', { asked: howMany, got: out.length, dropped });
-  if (!out.length) return ok({ passages: [], ai: false, reason: 'filtered', left: left(u, access) });
-  return ok({ passages: out, ai: true, dropped, left: left(u, access) });
+  if (!out.length) return ok({ passages: [], ai: false, reason: 'filtered', left: await left(u, access) });
+  return ok({ passages: out, ai: true, dropped, left: await left(u, access) });
 }
 /** An AI passage as a set keeps it, or '' when it can't be kept: the game's tidying (normText), the length limits, and
  *  the site's text filter must leave it exactly as it is (a passage is never changed, since mistakes point into it). */
@@ -240,11 +242,11 @@ export async function scanPassage(u, { text } = {}) {
   const x = String(text || '').replace(/\r\n?/g, '\n').slice(0, AI_LIMITS.scanText);
   if (x.trim().length < 20) return fail('short');
   const bad = briefProblem(u, x); if (bad) return fail(bad);
-  if (!left(u, access)) return fail('cap');
-  if (!anthropic('free') && !hooks.create) return ok({ flags: [], ai: false, reason: 'resting', left: left(u, access) });
-  if (!take(u, access)) return fail('cap');
+  if (!(await left(u, access))) return fail('cap');
+  if (!anthropic('free') && !hooks.create) return ok({ flags: [], ai: false, reason: 'resting', left: await left(u, access) });
+  if (!(await take(u, access))) return fail('cap');
   const r = await ask(u, scanPrompt(x), { maxTokens: 1500, what: 'scan' });
-  if (r.reason) return ok({ flags: [], ai: false, reason: r.reason, left: left(u, access) });
+  if (r.reason) return ok({ flags: [], ai: false, reason: r.reason, left: await left(u, access) });
   const out = [];
   for (const f of (Array.isArray(r.raw.flags) ? r.raw.flags : []).slice(0, AI_LIMITS.flags)) {
     const was = String((f && f.text) || '').trim(), fix = String((f && f.fix) || '').replace(/\s+/g, ' ').trim();
@@ -257,7 +259,7 @@ export async function scanPassage(u, { text } = {}) {
     out.push({ at, len: was.length, was, fix, why: cw.ok ? cw.value : '' });
   }
   audit(u.id, 'proof.ai.scan', 'mistake-hunt', { flags: out.length });
-  return ok({ flags: out.sort((a, b) => a.at - b.at), ai: true, left: left(u, access) });
+  return ok({ flags: out.sort((a, b) => a.at - b.at), ai: true, left: await left(u, access) });
 }
 
 // ---------------------------------------------------------------- why lines
@@ -291,13 +293,13 @@ export async function whyLines(u, { grade = 4, items = [] } = {}) {
     asks.push({ sentence: sent.filter(s => s !== null).join(' '), wrong: it.w, right, kind: proofT('en')(`ty.${it.k}`) });
   }
   if (asks.some(a => namesIn(u, a.sentence))) return fail('names');
-  const costs = access === 'free' && !items.every(it => drafted(u, it.x));
-  if (costs && !left(u, access)) return fail('cap');
-  if (!anthropic('free') && !hooks.create) return ok({ lines: [], ai: false, reason: 'resting', left: left(u, access) });
-  if (costs && !take(u, access)) return fail('cap');
+  const costs = access === 'free' && !(await everyAsync(items, async it => await drafted(u, it.x)));
+  if (costs && !(await left(u, access))) return fail('cap');
+  if (!anthropic('free') && !hooks.create) return ok({ lines: [], ai: false, reason: 'resting', left: await left(u, access) });
+  if (costs && !(await take(u, access))) return fail('cap');
   const g = Math.max(0, Math.min(8, Math.round(+grade) || 0));
   const r = await ask(u, whyPrompt(g, asks), { maxTokens: 60 * asks.length + 200, what: 'why' });
-  if (r.reason) return ok({ lines: [], ai: false, reason: r.reason, left: left(u, access) });
+  if (r.reason) return ok({ lines: [], ai: false, reason: r.reason, left: await left(u, access) });
   const got = Array.isArray(r.raw.lines) ? r.raw.lines : [];
   const lines = asks.map((_, i) => {
     const s = String(got[i] || '').replace(/\s+/g, ' ').trim();
@@ -306,5 +308,5 @@ export async function whyLines(u, { grade = 4, items = [] } = {}) {
     return c.ok && c.value === s ? s : '';
   });
   audit(u.id, 'proof.ai.why', 'mistake-hunt', { n: lines.length, kept: lines.filter(Boolean).length, counted: costs });
-  return ok({ lines, ai: true, left: left(u, access) });
+  return ok({ lines, ai: true, left: await left(u, access) });
 }

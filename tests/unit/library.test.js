@@ -367,9 +367,9 @@ test('reading, answering and the class: progress, first-try marks, done, the Sco
   assert.equal((await call(`/class/${s.cls.id}/progress/${cl.id}`, { user: ava })).status, 404, 'students never see the class results');
   assert.equal((await call(`/class/${s.cls.id}/progress/${cl.id}`, { user: s.outsider })).status, 404);
   // The gradebook: one step done, and the Score counts the first-try marks (2 of 3 and 3 of 3).
-  const items = SC.classItems(s.cls.id);
+  const items = await SC.classItems(s.cls.id);
   assert.deepEqual(items.get(`${ava.id}:${cl.id}`).map(it => [it.kind, it.earned, it.possible]), [['quiz', 2, 3]]);
-  const gb = P.classProgress(s.cls.id);
+  const gb = await P.classProgress(s.cls.id);
   const cell = p => gb.students.find(x => x.id === p.id).cells[gb.lessons.findIndex(l => l.id === cl.id)];
   assert.deepEqual([cell(ava).done, cell(ava).total, cell(ava).score.pct], [1, 1, 67]);
   assert.equal(cell(mia).done, 0);
@@ -402,7 +402,7 @@ test('account delete removes the reader\'s own progress', async () => {
   LIB.progress(s.outsider, 'sw-0003', { page: 2 });
   assert.ok(LIB.readOf(s.outsider.id, 'sw-0003'));
   const del = await import('../../server/services/account-delete.js');
-  const r = del.deleteAccount(s.outsider.id, s.boss, { by: 'admin', parentMade: false });
+  const r = await del.deleteAccount(s.outsider.id, s.boss, { by: 'admin', parentMade: false });
   assert.ok(r.ok, JSON.stringify(r));
   assert.equal(q.get('SELECT COUNT(*) n FROM story_reads WHERE user_id=?', s.outsider.id).n, 0);
 });

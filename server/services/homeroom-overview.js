@@ -92,7 +92,7 @@ function cellOf(col, x, clId) {
  */
 export async function overview(c, { t = now(), locale = 'en' } = {}) {
   const since = t - WEEKS * 7 * DAY, cols = await columnsOf(c, since), excused = new Set(AT.missedPairs(c.id, t));
-  const gb = P.classProgress(c.id, t), at = new Map(gb.lessons.map((l, i) => [l.id, i]));
+  const gb = await P.classProgress(c.id, t), at = new Map(gb.lessons.map((l, i) => [l.id, i]));
   const title = new Map(gb.lessons.map(l => [l.id, l.title]));
   // Students by their roster name (else their display name: the gradebook's name), in the teacher's language's order.
   const names = new Map(H.studentsOf(c.id).map(s => [s.id, s.name]));

@@ -21869,3 +21869,18 @@ first 13 services moved to the async database API with it, in two batches, each 
 - The count reads "3 assigned" once (no second number).
 - Tests: tests/unit/hub-teacher-area-browser.test.js (the cards inside the band, Assigned zooms to them, still there
   after a reload).
+
+## Zero-downtime deploys: 2d batches 3 and 4 (4 Dec 2026)
+PR 2d of docs/plans/zero-downtime-deploys.md, its first part: the codemod (scripts/db-async-codemod.js) taught the
+repo's own patterns, and about 60 more routes, services and scripts moved to the async database API with it.
+- **Array callbacks keep their order.** A `filter`/`forEach`/`some`/`find`/`reduce` callback that starts awaiting the
+  database is rewritten to a helper of `server/db/each.js` that runs one item at a time, in order (an async callback in
+  `filter` would keep every item, a Promise being truthy). `map` stays `await Promise.all(list.map(async ...))`.
+- **Registries are followed, not guessed.** Tables of functions their own file calls by name (the companion actions,
+  the chat engine's surfaces, My library's kinds) and hook lists (`onClassLeave`, `onSignIn`, ...) are known to the
+  codemod, so a callback that becomes async gets its dispatcher awaited instead of stopping the run.
+- **Main's newer code checked by hand and by a scan**: every function these batches made async was looked for in what
+  main gained since they were written, and in every place where a promise would be used as a value (a condition, `!`,
+  an operand, a property, a template); none was left unawaited.
+- Behaviour is unchanged: the same SQL on the same connection. No Builder or Oomba chat guidance change (only how the
+  database is called); guidance-sync re-recorded, every group's note still holds.

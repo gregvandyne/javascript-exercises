@@ -37,7 +37,7 @@ const school = S.createSchool(boss, { name: 'Audit Five School' }).school;
 const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
 const kid = S.createSchoolAccount(boss, school.id, { rosterName: 'Kim Pupil' }).user;
 const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-const LAB = importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
+const LAB = await importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
 const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
@@ -155,7 +155,7 @@ test('the play page: "Back to Arithmetic Lab" mid-set asks first (the audit\'s p
   await dlg.getByRole('button', { name: 'Keep going' }).click();
   await page.waitForTimeout(400);
   assert.equal(page.url(), BASE + url, 'Keep going: still in the set');
-  assert.ok(await f.getByRole('button', { name: 'Check', exact: true }).count() || await f.locator('[data-box]').count(), 'the problem is still there');
+  assert.ok((await f.getByRole('button', { name: 'Check', exact: true }).count()) || (await f.locator('[data-box]').count()), 'the problem is still there');
   await page.getByRole('link', { name: 'Back to Arithmetic Lab' }).click();
   await dlg.waitFor();
   await dlg.getByRole('button', { name: 'Leave the set' }).click();

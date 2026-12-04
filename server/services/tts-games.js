@@ -14,7 +14,7 @@
 //   list items (word lists, answer letters) or code strings, never glued inside a word, never with emoji added. Anything
 //   else is 422 filtered and the device's voice reads it. The usual backstops (rude words, personal info, the player's
 //   own name or username, TTS_MAX_CHARS) still run in routes/tts.js.
-import { q, setting, audit } from '../db.js';
+import { setting, audit, qa } from '../db.js';
 import * as games from './games.js';
 import { isStaff } from './schools.js';
 import { isOfficial } from './classlive-access.js';
@@ -38,24 +38,24 @@ export const isOn = id => !!id && Object.prototype.hasOwnProperty.call(switched(
 
 /** Who made the game: may it have AI voices at all? Official games, and games whose maker is a teacher, school staff or
  *  the platform admin. -> null (ok) or a sentence for the admin. */
-export function whyNot(g) {
+export async function whyNot(g) {
   if (!g) return 'No such game.';
   // Official games read their own known lines (tts-lines GAMES). Every official game is registered (Greg's rule,
   // 2026-11-05), so the not-listed answer below reports a bug, not a design choice.
   if (isOfficial(g)) return TTS_GAMES.has(g.slug) ? 'This official game already has AI voices: its known lines are read (tts-lines).' : 'This official game is missing from the AI voices list (tts-lines GAMES). That is a bug: every official game must be registered.';
-  const owner = q.get('SELECT * FROM users WHERE id=?', g.owner_id);
+  const owner = await qa.get('SELECT * FROM users WHERE id=?', g.owner_id);
   if (!owner || owner.is_guest || owner.banned) return 'This game\'s maker has no account in good standing, so it keeps the device\'s voice.';
   return null;
 }
 /** A student's game (its maker is not a teacher, school staff or the admin): its switch covers one published version. */
-export function isStudentGame(g) {
-  const owner = g && q.get('SELECT * FROM users WHERE id=?', g.owner_id);
+export async function isStudentGame(g) {
+  const owner = g && (await qa.get('SELECT * FROM users WHERE id=?', g.owner_id));
   return !!owner && !(owner.role === 'admin' || isStaff(owner));
 }
 /** For a student's game switched on: did the student publish a new version since the admin switched it on? */
-export function stale(g) {
+export async function stale(g) {
   const s = g && switched()[g.id];
-  return !!s && isStudentGame(g) && s.version !== g.published_version_id;
+  return !!s && (await isStudentGame(g)) && s.version !== g.published_version_id;
 }
 
 /** Find a game from what the admin pasted: a slug, a game id, or a link to /g/<slug> or /play/<slug> (any language
@@ -71,39 +71,44 @@ export function findGame(input) {
 }
 
 /** Switch a game on or off. -> { ok, game } or { ok: false, status, error }. */
-export function set(actor, g, on) {
+export async function set(actor, g, on) {
   if (!actor || actor.role !== 'admin') return { ok: false, status: 404, error: 'Not found.' };
   if (!g) return { ok: false, status: 404, error: 'No game with that name or link.' };
   const map = { ...switched() };
   if (on) {
-    const why = whyNot(g);
+    const why = await whyNot(g);
     if (why) return { ok: false, status: 400, error: why };
-    const student = isStudentGame(g);
+    const student = await isStudentGame(g);
     if (student && !g.published_version_id) return { ok: false, status: 400, error: 'This is a student\'s game: publish it first. The switch covers the published version you can play now, so its words are ones you have seen.' };
     map[g.id] = { by: actor.id, at: Date.now(), ...(student ? { version: g.published_version_id } : {}) };
   } else delete map[g.id];
   setting(KEY, JSON.stringify(map));
   audit(actor.id, on ? 'admin.tts.game.on' : 'admin.tts.game.off', g.id, { slug: g.slug, ...(on && map[g.id].version ? { version: map[g.id].version, student: true } : {}) });
-  return { ok: true, game: info(g) };
+  return { ok: true, game: await info(g) };
 }
 
 /** What the admin pages show about a game's switch. */
-export function info(g) {
-  const on = isOn(g.id), why = whyNot(g);
+export async function info(g) {
+  const on = isOn(g.id), why = await whyNot(g);
   const live = g.status === 'published' && !!g.published_version_id && !g.hidden_reason;
-  return { id: g.id, slug: g.slug, title: g.title, on, ok: !why, why, live, student: !why && isStudentGame(g), stale: on && stale(g), owner: (q.get('SELECT username FROM users WHERE id=?', g.owner_id) || {}).username || '' };
+  return { id: g.id, slug: g.slug, title: g.title, on, ok: !why, why, live, student: !why && (await isStudentGame(g)), stale: on && (await stale(g)), owner: ((await qa.get('SELECT username FROM users WHERE id=?', g.owner_id)) || {}).username || '' };
 }
 /** Why a game switched on plays nothing yet, for the admin pages: null, or a sentence. */
 export const silentWhy = () => (!ttsEnabled() ? 'AI voices are off for the whole site (TTS_ENABLED and a key), so nothing plays yet.'
   : !onLocales().length ? 'No language is switched on at AI voices, so nothing plays yet.' : null);
 /** The games switched on, newest first (games deleted since are left out). */
-export function list() {
-  return Object.entries(switched()).map(([id, s]) => ({ g: games.getGame(id), at: s.at || 0 })).filter(x => x.g).sort((a, b) => b.at - a.at).map(x => ({ ...info(x.g), at: x.at }));
+export async function list() {
+  return await Promise.all(
+    Object.entries(switched()).map(([id, s]) => ({ g: games.getGame(id), at: s.at || 0 })).filter(x => x.g).sort((a, b) => b.at - a.at).map(async x => ({
+      ...(await info(x.g)),
+      at: x.at
+    }))
+  );
 }
 
 /** May this game use AI voices because the admin switched it on: switched on, still made by an allowed maker,
  *  published, not hidden or suspended. Never a draft or a preview (those are not the published version). */
-export const allowed = g => !!g && isOn(g.id) && g.status === 'published' && !!g.published_version_id && !g.hidden_reason && !whyNot(g) && !stale(g);
+export const allowed = async g => !!g && isOn(g.id) && g.status === 'published' && !!g.published_version_id && !g.hidden_reason && !(await whyNot(g)) && !(await stale(g));
 
 // ---------------------------------------------------------------- the game's own words
 const NUM = '';    // a number in the text (a run of up to MAX_DIGITS digits, maybe grouped: 1,234 · 1 234)

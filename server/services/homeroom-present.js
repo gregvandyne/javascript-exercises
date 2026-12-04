@@ -7,7 +7,7 @@
 // the teacher hid left out and its data-* attributes removed (as services/figures-steps.js figureSvg), the question,
 // a choice question's options, and the answer only once the teacher shows it. Handing it out is Figures' own Assign to
 // class (POST /api/figures/worksheets/:id/assign). Nothing here is about a student.
-import { q, now, audit } from '../db.js';
+import { now, audit, qa } from '../db.js';
 import * as H from './homeroom.js';
 import * as F from './figures.js';
 import { DEFAULT_GROUPS } from '../../public/js/homeroom-seats.js';
@@ -19,21 +19,21 @@ const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 
 /** What the class shows now: a worksheet { ws, item, ans, by, at }, a teacher's own file { file, page, by, at }
  *  (services/hub-files.js: docs/decisions.md "Hub: open your own files (1 Dec 2026)"), or null. */
-export function presentOf(classId) {
-  const r = q.get('SELECT present FROM homeroom_rooms WHERE class_id=?', classId);
+export async function presentOf(classId) {
+  const r = await qa.get('SELECT present FROM homeroom_rooms WHERE class_id=?', classId);
   const p = r && r.present ? json(r.present, null) : null;
   return p && typeof p === 'object' && (ID_RE.test(String(p.ws || '')) || ID_RE.test(String(p.file || ''))) ? p : null;
 }
 /** A teacher's own Hub file, if it is still theirs: its dash_pictures row. */
-const fileRow = (id, by) => q.get("SELECT id, owner_id, title, kind, kept FROM dash_pictures WHERE id=? AND owner_id=? AND use='hub'", String(id || ''), String(by || '')) || null;
-function write(classId, p) {
+const fileRow = async (id, by) => (await qa.get("SELECT id, owner_id, title, kind, kept FROM dash_pictures WHERE id=? AND owner_id=? AND use='hub'", String(id || ''), String(by || ''))) || null;
+async function write(classId, p) {
   const t = now();
-  q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
-  q.run('UPDATE homeroom_rooms SET present=? WHERE class_id=?', p ? JSON.stringify(p) : '', classId);
+  await qa.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
+  await qa.run('UPDATE homeroom_rooms SET present=? WHERE class_id=?', p ? JSON.stringify(p) : '', classId);
 }
 /** The worksheet a teacher shows, if it is still theirs: the row and its questions. */
-function sheetOf(p) {
-  const w = q.get('SELECT * FROM question_sets WHERE id=? AND owner_id=?', p.ws, p.by);
+async function sheetOf(p) {
+  const w = await qa.get('SELECT * FROM question_sets WHERE id=? AND owner_id=?', p.ws, p.by);
   if (!w) return null;
   const items = F.itemsOf(w.id);
   return items.length ? { w, items } : null;
@@ -43,19 +43,19 @@ function sheetOf(p) {
  * Show a worksheet on the class screen, move to a question, show or hide its answer, or stop.
  * body: { worksheetId, item, showAnswer } | { stop: true }. -> { ok, present: viewOf(...) | null } | { ok: false, code }
  */
-export function setPresent(u, c, body = {}, { lang = 'en' } = {}) {
+export async function setPresent(u, c, body = {}, { lang = 'en' } = {}) {
   if (!H.canUseClass(u, c)) return fail('notFound');
-  if (body.stop === true) { write(c.id, null); return ok({ present: null }); }
-  const cur = presentOf(c.id);
+  if (body.stop === true) { await write(c.id, null); return ok({ present: null }); }
+  const cur = await presentOf(c.id);
   // A teacher's own file (a PDF's page, a picture, a Word file): { fileId, page }. Only its owner shows it.
   if (body.fileId !== undefined || (cur && cur.file && body.worksheetId === undefined && Number.isInteger(body.page))) {
     const id = body.fileId !== undefined ? String(body.fileId || '') : cur.file;
-    if (!ID_RE.test(id) || !fileRow(id, u.id)) return fail('notFound');
+    if (!ID_RE.test(id) || !(await fileRow(id, u.id))) return fail('notFound');
     const same = cur && cur.file === id;
     const page = Number.isInteger(body.page) ? Math.min(9999, Math.max(1, body.page)) : same ? Math.max(1, cur.page | 0) : 1;
-    write(c.id, { file: id, page, by: u.id, at: now() });
+    await write(c.id, { file: id, page, by: u.id, at: now() });
     if (!same) audit(u.id, 'homeroom.present_file', c.id, { file: id });
-    return ok({ present: viewOf(c.id, null, { lang }) });
+    return ok({ present: await viewOf(c.id, null, { lang }) });
   }
   if (!F.canMake(u)) return fail('notFound');
   const ws = body.worksheetId !== undefined ? String(body.worksheetId || '') : cur ? cur.ws : '';
@@ -67,27 +67,27 @@ export function setPresent(u, c, body = {}, { lang = 'en' } = {}) {
   // a new question starts with its answer hidden
   const ans = typeof body.showAnswer === 'boolean' ? body.showAnswer : same && item === cur.item ? !!cur.ans : false;
   const p = { ws, item, ans, by: u.id, at: now() };
-  write(c.id, p);
+  await write(c.id, p);
   if (!same) audit(u.id, 'homeroom.present', c.id, { worksheet: ws });
-  return ok({ present: viewOf(c.id, null, { lang }) });
+  return ok({ present: await viewOf(c.id, null, { lang }) });
 }
 
 /**
  * What the projector and the Hub draw: { ws, title, i, n, question, svg, choices?, answer? (with its unit), v } or null.
  * have: the version the page has (v): then only { ws, v } comes back, nothing to draw again.
  */
-export function viewOf(classId, have = null, { lang = 'en' } = {}) {
-  const p = presentOf(classId); if (!p) return null;
+export async function viewOf(classId, have = null, { lang = 'en' } = {}) {
+  const p = await presentOf(classId); if (!p) return null;
   // a teacher's own file: what it is and the page shown (the file itself: GET /hub/files/<id>?class=<class>)
   if (p.file) {
     const v = `f:${p.file}:${p.page | 0}:${p.at}`;
     if (have !== null && String(have) === v) return { file: p.file, v };
-    const f = fileRow(p.file, p.by); if (!f) return null;
+    const f = await fileRow(p.file, p.by); if (!f) return null;
     return { file: f.id, title: f.title || '', kind: f.kind, kept: !!f.kept, page: Math.max(1, p.page | 0), v };
   }
   const v = `${p.ws}:${p.item}:${p.ans ? 1 : 0}:${p.at}`;
   if (have !== null && String(have) === v) return { ws: p.ws, v };
-  const s = sheetOf(p); if (!s) return null;
+  const s = await sheetOf(p); if (!s) return null;
   const i = Math.min(s.items.length - 1, Math.max(0, p.item | 0)), it = s.items[i];
   let svg = '';
   try { svg = F.kitFor(s.w.of_version).svg(it.kind, it.data, { lang, hide: p.ans ? false : it.hide, title: String(it.question || '').slice(0, 120) || it.kind, width: 360 }); } catch { svg = ''; }

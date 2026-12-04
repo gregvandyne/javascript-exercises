@@ -34,7 +34,7 @@ const NQ = await import('../../server/services/number-quest-progress.js');
 const tags = await import('../../server/standards/official-tags.js');
 const { parseParams } = await import('../../server/services/play-params.js');
 const { generateItem, TEMPLATES } = await import('../../seed-lessons/number-quest/placement/generator.js');
-seed({ quiet: true });
+await seed({ quiet: true });
 
 const course = C.getCourse('number-quest');
 let n = 0;

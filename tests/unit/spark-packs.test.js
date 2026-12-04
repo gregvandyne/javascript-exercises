@@ -67,10 +67,10 @@ function grownup({ tester = true } = {}) {
 }
 const link = (fam, child) => q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, Date.now(), Date.now() + (++n));
 /** A grown-up with a linked child, signed in, password typed again. */
-function family({ tester = true } = {}) {
+async function family({ tester = true } = {}) {
   const g = grownup({ tester }); const child = kid(); const fam = F.familyOfOwner(g.id);
   link(fam, child);
-  const who = signIn(g); C.markReauth(who.sid);
+  const who = signIn(g); await C.markReauth(who.sid);
   return { g, child, fam, who };
 }
 async function pay(url, query = '') {
@@ -80,7 +80,7 @@ async function pay(url, query = '') {
 }
 /** A family whose Family plan is on (paid through the fake Checkout and its webhooks). */
 async function payingFamily(opts = {}) {
-  const f = family(opts);
+  const f = await family(opts);
   const r = await call(f.who, '/api/billing/family/checkout', { method: 'POST', body: { interval: 'month', plan: opts.plan || 'family' } });
   assert.equal(r.status, 200, r.text);
   await pay(r.json.redirect);
@@ -134,7 +134,7 @@ test('the limit card offer per account: free kid (with and without a grown-up), 
   assert.deepEqual({ kind: u0.kind, who: u0.who, grownup: u0.grownup, address: u0.address }, { kind: 'plan', who: 'kid', grownup: false, address: 'oomba.test/parents' });
   assert.match(u0.qr, /^<svg[\s\S]*<\/svg>$/);
   // A kid with a linked grown-up and no plan: ask them for more building.
-  const free = family();
+  const free = await family();
   assert.deepEqual(upsellFor(free.child, req), { kind: 'plan', who: 'kid', grownup: true, asked: false });
   // The grown-up of a family without a plan: /plans. With a plan: the Spark Pack picker.
   assert.deepEqual(upsellFor(free.g, req), { kind: 'plan', who: 'grownup', href: '/plans' });
@@ -192,7 +192,7 @@ test('the Studio state carries the offer and the Spark Pack counter; the page it
 
 // ---------------------------------------------------------------- asks
 test('"Ask my grown-up": only a child with a linked grown-up and no message left; one open ask; the grown-up sees it with a badge; dismiss', async () => {
-  const f = family();
+  const f = await family();
   const kidWho = signIn(f.child);
   const ask = () => call(kidWho, '/api/studio/ask-grownup', { method: 'POST', body: {} });
   assert.equal((await ask()).status, 404, 'messages left: nothing to ask');
@@ -213,7 +213,7 @@ test('"Ask my grown-up": only a child with a linked grown-up and no message left
   assert.equal((await call(f.who, `/api/family/asks/${askId}/dismiss`, { method: 'POST', body: {} })).status, 200);
   assert.doesNotMatch((await call(f.who, '/family')).text, /id="asks"/);
   // Another family's grown-up can't dismiss it; a kid without a grown-up, a guest and a grown-up can't ask.
-  const other = family(); useUp(other.child);
+  const other = await family(); useUp(other.child);
   assert.equal((await call(signIn(other.child), '/api/studio/ask-grownup', { method: 'POST', body: {} })).status, 200);
   const otherAsk = q.get('SELECT id FROM builder_asks WHERE child_id=? AND closed_at IS NULL', other.child.id).id;
   assert.equal((await call(f.who, `/api/family/asks/${otherAsk}/dismiss`, { method: 'POST', body: {} })).status, 404);
@@ -225,7 +225,7 @@ test('"Ask my grown-up": only a child with a linked grown-up and no message left
   await pay(r.json.redirect);
   assert.equal(sparks.asksFor(other.fam.id).length, 0);
   // A week later an ask is no longer open; the daily job deletes old closed ones.
-  const f3 = family(); useUp(f3.child); sparks.ask(f3.child, f3.fam.id, 'plan');
+  const f3 = await family(); useUp(f3.child); sparks.ask(f3.child, f3.fam.id, 'plan');
   assert.equal(sparks.openAsk(f3.child.id, Date.now() + 8 * DAY), null);
   sparks.daily(Date.now() + 200 * DAY);
   assert.equal(q.get('SELECT COUNT(*) n FROM builder_asks WHERE child_id IN (?,?)', f.child.id, other.child.id).n, 0);
@@ -233,7 +233,7 @@ test('"Ask my grown-up": only a child with a linked grown-up and no message left
 
 // ---------------------------------------------------------------- free account: plan checkout lifts the limit at once
 test('free kid at the limit → the grown-up buys a plan → webhook → the limit lifts at once (the next message builds)', async () => {
-  const f = family();
+  const f = await family();
   const gid = game(f.child), kidWho = signIn(f.child);
   for (let i = 0; i < 2; i++) assert.equal((await chat(kidWho, gid, `change ${i}`)).status, 202);
   const limited = await chat(kidWho, gid, 'one more');
@@ -299,7 +299,7 @@ test('Spark Pack checkout: mode=payment, the server\'s price and messages, our m
 });
 
 test('who may buy a Spark Pack: a plan first; a size we sell; password again; billing testers in test mode; never a kid or a guest', async () => {
-  const f = family();
+  const f = await family();
   assert.equal((await buySpark(f.who, { pack: 'p25' })).status, 409, 'no plan');
   assert.match((await buySpark(f.who, { pack: 'p25' })).json.error, /choose a Basic or Family plan first/);
   const p = await payingFamily();
@@ -524,7 +524,7 @@ test('a school with a plan: its members never use their family\'s packs (no fami
 
 // ---------------------------------------------------------------- admin
 test('/admin/billing: grant Spark Pack messages to a family (by the grown-up\'s or a linked child\'s username), revoke what is left; audited', async () => {
-  const f = family();
+  const f = await family();
   const admin = auth.createUser({ username: `Adm${uid(4)}`, password: 'admin-password-1', role: 'admin' });
   const aw = signIn(admin);
   const r = await call(aw, '/api/admin/billing/sparks/grant', { method: 'POST', body: { username: f.child.username, messages: '15', note: 'sorry for the outage' } });

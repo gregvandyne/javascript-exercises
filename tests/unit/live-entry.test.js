@@ -15,7 +15,7 @@ const { _reset: resetLimits } = await import('../../server/services/ratelimit.js
 
 const S = await import('../../server/services/schools.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const kid = auth.createUser({ username: 'LiveEntryKid', password: 'a-long-password-1', displayName: 'Kid' });
 const boss = auth.createUser({ username: 'LiveEntryBoss', password: 'secret123', role: 'admin' });
 const school = S.createSchool(boss, { name: 'Entry Oak' }).school;

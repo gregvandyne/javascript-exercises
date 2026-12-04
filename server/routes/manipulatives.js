@@ -220,8 +220,8 @@ router.post('/api/manipulatives/set/:clid/:sid/live', rateLimit('manip-set-live'
 // Drafting a board with AI is in the Oomba chat now (services/companion-tools.js): a page still open from before gets a
 // plain answer that says so; a draft that was already running stays readable until it ends (GET below).
 router.post('/api/manipulatives/draft', hostOnly, (req, res) => res.status(410).json({ error: req.t('manip.errors.moved'), code: 'moved' }));
-router.get('/api/manipulatives/draft', hostOnly, (req, res) => res.json({ ok: true, job: D.current(req.user), eta: D.eta() }));
-router.post('/api/manipulatives/draft/:id/seen', hostOnly, (req, res) => send(req, res, D.seen(req.user, req.params.id)));
+router.get('/api/manipulatives/draft', hostOnly, async (req, res) => res.json({ ok: true, job: await D.current(req.user), eta: await D.eta() }));
+router.post('/api/manipulatives/draft/:id/seen', hostOnly, async (req, res) => send(req, res, await D.seen(req.user, req.params.id)));
 
 
 /** A student's class page: "Your teacher started a math board" while a session for this class is running. */

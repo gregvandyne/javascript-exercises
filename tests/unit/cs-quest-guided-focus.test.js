@@ -33,7 +33,7 @@ function writeDeck(mutate) {
 }
 writeDeck(() => {});
 C.useDeckDir(tmp);
-seed({ quiet: true });
+await seed({ quiet: true });
 const course = C.getCourse('cs-quest');
 const slide1 = () => C.getStep(course, '1b-1.1').slides[0];
 const focusProblems = () => C.deckProblems('1b').filter(p => p.includes('focus was dropped'));

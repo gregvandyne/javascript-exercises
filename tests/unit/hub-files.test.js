@@ -167,7 +167,7 @@ test('deleting the account takes the teacher\'s files with it', async () => {
   const a = await (await upload(t, C, PDF, 'a.pdf')).json();
   await post(t, `/api/homeroom/${C.id}/files/${a.file.id}`, { keep: true });
   assert.ok(fs.existsSync(onDisk(D.hubKey(a.file.id))));
-  const del = deleteAccount(t.id, null, { by: 'admin', parentMade: false, leaveSchools: true });
+  const del = await deleteAccount(t.id, null, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.equal(del.ok, true, JSON.stringify(del));
   assert.equal(q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=?", t.id).n, 0);
   assert.equal(fs.existsSync(onDisk(D.hubKey(a.file.id))), false);

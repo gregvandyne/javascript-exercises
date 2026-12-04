@@ -379,7 +379,7 @@ export function toolbox(ctx) {
       pt = await playthrough.play(cur.html, { orientation: g.orientation, lang: ctx.locale || 'en', dir: localeInfo(ctx.locale || 'en').dir, title: g.title });
       if (perf) { perf.plays++; perf.playMs += Date.now() - t1; }
       if (stopped()) return { ran: false };
-      playthrough.record(cur.id, pt);
+      await playthrough.record(cur.id, pt);
     }
     const rep = autotest.buildReport(raw, { html: cur.html, version: cur.number, playthrough: pt, skill: skillCtx() });
     steps.info({ probs: rep.problems.length }, row);

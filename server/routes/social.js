@@ -13,7 +13,7 @@ import { libraryHref } from '../services/teacher-tools.js';
 import * as chat from '../services/chat.js';
 import * as games from '../services/games.js';
 import * as presence from '../services/presence.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { tEn, tHtml } from '../i18n/index.js';
 import { ico } from '../views/icon.js';
 
@@ -138,19 +138,19 @@ const BADGES = [
   ['player', '🎮'],
   ['friendly', '👫'],
 ];
-export function profileBadges(user, visibleGames, t = tEn) {
+export async function profileBadges(user, visibleGames, t = tEn) {
   const has = {
     builder: visibleGames.length > 0,
     hit: visibleGames.some(g => g.plays >= 100),
     top: visibleGames.some(g => g.rating_count >= 5 && g.rating_sum / g.rating_count >= 4.5),
-    player: q.get('SELECT COUNT(DISTINCT game_id) n FROM plays WHERE user_id=?', user.id).n >= 10,
+    player: (await qa.get('SELECT COUNT(DISTINCT game_id) n FROM plays WHERE user_id=?', user.id)).n >= 10,
     friendly: friends.count(user.id) >= 3,
   };
   return BADGES.filter(([k]) => has[k]).map(([key, emoji]) => ({ key, emoji, label: t(`profile.badges.${key}.label`), why: t(`profile.badges.${key}.why`) }));
 }
 export const favouriteGames = (viewer, userId, limit = 12) => games.favorites(viewer, userId, limit);
 
-router.get('/u/:username', (req, res) => {
+router.get('/u/:username', async (req, res) => {
   const t = req.t, f = req.fmt;
   const p = getUserByName(req.params.username);
   // The official account's old names (MagicCups, …) point to its profile now. Only those: a deleted child's reserved
@@ -165,7 +165,7 @@ router.get('/u/:username', (req, res) => {
   }
   const built = games.listVisible(viewer, { ownerId: p.id, limit: 60, order: 'popular' });
   const favs = favouriteGames(viewer, p.id);
-  const badges = profileBadges(p, built, t);
+  const badges = await profileBadges(p, built, t);
   // (no plays and no favorites count: the owner, 27 Nov 2026)
   const stats = { games: built.length };
   const isMe = viewer && viewer.id === p.id;

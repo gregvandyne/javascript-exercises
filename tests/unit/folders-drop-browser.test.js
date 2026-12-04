@@ -21,7 +21,7 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 let chromium = null; try { ({ chromium } = await import('playwright-core')); } catch { /* not installed */ }
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const boss = auth.createUser({ username: 'DropBoss', password: 'secret123', role: 'admin' });
 const school = S.createSchool(boss, { name: 'Drop School' }).school;
 const head = S.createSchoolAccount(boss, school.id, { rosterName: 'Head', role: 'admin' }).user;

@@ -49,7 +49,7 @@ test('link reports: a report on a made account is marked "made account", with th
 test('a banned grown-up\'s made children: unchanged by the ban; "Pause all accounts this grown-up made" bans each for review', async () => {
   const g = grownup(); const { child: a } = await make(g); const { child: b } = await make(g);
   const other = kid(); await linkByCode(g, other);
-  assert.equal(mod.banUser(admin, g.id, 'test').ok, true);
+  assert.equal((await mod.banUser(admin, g.id, 'test')).ok, true);
   assert.equal(auth.getUser(a.id).banned, 0, 'a ban leaves the made accounts as they are');
   assert.equal(F.linkOf(a.id), null, 'the ban ended the links');
   const page = await lookup(g.username);

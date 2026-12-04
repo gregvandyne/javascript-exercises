@@ -59,7 +59,7 @@ test('migration 0121: the old official row takes the new slug (same id, sets kep
   entry[2](db.db);   // again: nothing to do
   assert.equal(games.getGame(old.id).slug, 'arithmetic-lab');
 
-  const g = importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
+  const g = await importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
   assert.equal(g.id, old.id, 'the seed updates the same row');
   assert.equal(g.title, 'Arithmetic Lab');
   assert.equal(q.get("SELECT COUNT(*) n FROM games WHERE source='seed' AND (slug IN ('box-by-box', 'arithmetic-lab') OR title IN ('Arithmetic Lab', 'The Big Divide'))").n, 1, 'no second game');

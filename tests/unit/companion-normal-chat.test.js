@@ -19,7 +19,7 @@ const SR = await import('../../server/builder/search.js');
 const SC = await import('../../server/builder/screen.js');
 const { answerNames } = await import('../../server/builder/lesson.js');
 const { getUser } = await import('../../server/auth.js');
-H.boot();
+await H.boot();
 
 const LINCOLN = 'Abraham Lincoln was the 16th President of the United States (1861 to 1865). He led the country through the Civil War, issued the Emancipation Proclamation in 1863 and worked to end slavery with the 13th Amendment. He was assassinated in April 1865 at Ford\'s Theatre. The Story Library and the activities below can help your class learn more.';
 const HELD = /couldn't show/;

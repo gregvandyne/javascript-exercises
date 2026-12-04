@@ -392,9 +392,9 @@ test('Flashcards: the teacher builds a lesson on a phone, hands it to a desk, th
   await game.waitForFunction(() => window.__brbTest.fcState().screen === 'testdone');
   assert.equal(await game.textContent('#fc-score'), '100%');
   const clId = HO.deskView(cls, hana).find(x => x.title === 'Pond words').id;
-  const cell = () => { const g = P2.classProgress(cls.id), col = g.lessons.findIndex(x => x.id === clId); return g.students.find(p => p.id === hana.id).cells[col]; };
-  for (let i = 0; i < 50 && !(cell().score && cell().score.pct === 100); i++) await St.page.waitForTimeout(200);
-  assert.equal(cell().done, 1); assert.deepEqual([cell().score.earned, cell().score.possible, cell().score.pct], [5, 5, 100]);
+  const cell = async () => { const g = await P2.classProgress(cls.id), col = g.lessons.findIndex(x => x.id === clId); return g.students.find(p => p.id === hana.id).cells[col]; };
+  for (let i = 0; i < 50 && !((await cell()).score && (await cell()).score.pct === 100); i++) await St.page.waitForTimeout(200);
+  assert.equal((await cell()).done, 1); assert.deepEqual([(await cell()).score.earned, (await cell()).score.possible, (await cell()).score.pct], [5, 5, 100]);
   if (process.env.FLASH_SHOTS) await St.page.screenshot({ path: `${process.env.FLASH_SHOTS}/flashcards-student-test-done-390.png` });
   await St.page.locator('.hr-playback').tap();
   await St.page.waitForSelector('.hr-player', { state: 'detached' });

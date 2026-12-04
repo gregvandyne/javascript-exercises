@@ -21,7 +21,7 @@
 // A student meets a code with >= 80% right over >= 3 answered questions (not from a single course check alone), or a
 // best rubric score >= 2/3 of its maximum.
 // The class row reads "Meets" when >= 80% of the class's students meet it (the CSTA tab's rule).
-import { q, now, audit } from '../db.js';
+import { now, audit, qa } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as PS from './proof-steps.js';
@@ -44,37 +44,37 @@ const parse = (s, d) => { try { const x = JSON.parse(s || ''); return x == null 
 
 // ---------------------------------------------------------------- teacher tags
 /** A lesson's tags: [{ step_id ('' = the lesson), framework, code }] in file order per framework. */
-export function lessonTags(lessonId, framework = null) {
-  const rows = q.all(`SELECT step_id, framework, code, created_at FROM lesson_standards WHERE lesson_id=?${framework ? ' AND framework=?' : ''}`, ...(framework ? [lessonId, framework] : [lessonId]));
+export async function lessonTags(lessonId, framework = null) {
+  const rows = await qa.all(`SELECT step_id, framework, code, created_at FROM lesson_standards WHERE lesson_id=?${framework ? ' AND framework=?' : ''}`, ...(framework ? [lessonId, framework] : [lessonId]));
   const order = r => { const fw = FW.CCSS[r.framework]; const s = fw && fw.byId(r.code); return s ? fw.all().indexOf(s) : 1e9; };
   return rows.sort((a, b) => a.framework.localeCompare(b.framework) || order(a) - order(b) || a.created_at - b.created_at);
 }
 /** Tags of many lessons at once: Map lessonId -> rows. */
-function tagsOfLessons(ids, framework) {
+async function tagsOfLessons(ids, framework) {
   const m = new Map(ids.map(id => [id, []]));
   if (!ids.length) return m;
-  for (const r of q.all(`SELECT lesson_id, step_id, code FROM lesson_standards WHERE framework=? AND lesson_id IN (${ids.map(() => '?').join(',')})`, framework, ...ids)) m.get(r.lesson_id).push(r);
+  for (const r of await qa.all(`SELECT lesson_id, step_id, code FROM lesson_standards WHERE framework=? AND lesson_id IN (${ids.map(() => '?').join(',')})`, framework, ...ids)) m.get(r.lesson_id).push(r);
   return m;
 }
 /** Tag a lesson (stepId '' / null) or one of its steps with a Common Core code. Only someone who can edit the lesson. */
-export function addTag(u, lessonId, { framework, code, stepId = '' } = {}) {
+export async function addTag(u, lessonId, { framework, code, stepId = '' } = {}) {
   const l = L.getLesson(lessonId);
   if (!L.canEditLesson(u, l)) return fail('notFound');
   if (!FW.isCcss(framework)) return fail('badFramework');
   const c = FW.ccssCode(code, framework); if (!c) return fail('badCode');
   const sid = stepId ? String(stepId) : '';
   if (sid) { const s = L.getStep(sid); if (!s || s.lesson_id !== l.id) return fail('badStep'); }
-  if (q.get('SELECT 1 FROM lesson_standards WHERE lesson_id=? AND step_id=? AND framework=? AND code=?', l.id, sid, framework, c.code)) return ok({ code: c.code, added: false });
-  if (q.get('SELECT COUNT(*) n FROM lesson_standards WHERE lesson_id=?', l.id).n >= MAX_TAGS) return fail('tooMany');
-  q.run('INSERT INTO lesson_standards(lesson_id, step_id, framework, code, added_by, created_at) VALUES (?,?,?,?,?,?)', l.id, sid, framework, c.code, u.id, now());
+  if (await qa.get('SELECT 1 FROM lesson_standards WHERE lesson_id=? AND step_id=? AND framework=? AND code=?', l.id, sid, framework, c.code)) return ok({ code: c.code, added: false });
+  if ((await qa.get('SELECT COUNT(*) n FROM lesson_standards WHERE lesson_id=?', l.id)).n >= MAX_TAGS) return fail('tooMany');
+  await qa.run('INSERT INTO lesson_standards(lesson_id, step_id, framework, code, added_by, created_at) VALUES (?,?,?,?,?,?)', l.id, sid, framework, c.code, u.id, now());
   audit(u.id, 'lesson.standard_add', l.id, { framework, code: c.code, step: sid || undefined });
   return ok({ code: c.code, added: true });
 }
-export function removeTag(u, lessonId, { framework, code, stepId = '' } = {}) {
+export async function removeTag(u, lessonId, { framework, code, stepId = '' } = {}) {
   const l = L.getLesson(lessonId);
   if (!L.canEditLesson(u, l)) return fail('notFound');
   const c = FW.isCcss(framework) ? FW.ccssCode(code, framework) : null; if (!c) return fail('badCode');
-  const r = q.run('DELETE FROM lesson_standards WHERE lesson_id=? AND step_id=? AND framework=? AND code=?', l.id, stepId ? String(stepId) : '', framework, c.code);
+  const r = await qa.run('DELETE FROM lesson_standards WHERE lesson_id=? AND step_id=? AND framework=? AND code=?', l.id, stepId ? String(stepId) : '', framework, c.code);
   if (r.changes) audit(u.id, 'lesson.standard_remove', l.id, { framework, code: c.code, step: stepId || undefined });
   return ok({ removed: r.changes > 0 });
 }
@@ -100,7 +100,7 @@ const blank = () => ({ practiced: false, right: 0, answered: 0, rubric: [], last
  *   last | null, status, by: Map userId -> { practiced, right, answered, pct | null, rubric: { best, n } | null, level } }.
  * Rows: every code with a source or evidence; grade: also every top-level code of that grade.
  */
-export function classView(classId, framework, { grade = '' } = {}) {
+export async function classView(classId, framework, { grade = '' } = {}) {
   const fw = FW.CCSS[framework];
   if (!fw) throw new Error(`not a CCSS framework: ${framework}`);
   const lessons = L.classLessons(classId);
@@ -108,9 +108,9 @@ export function classView(classId, framework, { grade = '' } = {}) {
   const sid = new Set(students.map(p => p.id));
   const seen = new Set();
   const lessonIds = [...new Set(lessons.map(cl => cl.lesson_id))];
-  const steps = lessonIds.length ? q.all(`SELECT s.id, s.lesson_id, s.kind, s.items, s.options, g.slug game_slug, g.source game_source FROM lesson_steps s LEFT JOIN games g ON g.id=s.game_id
+  const steps = lessonIds.length ? await qa.all(`SELECT s.id, s.lesson_id, s.kind, s.items, s.options, g.slug game_slug, g.source game_source FROM lesson_steps s LEFT JOIN games g ON g.id=s.game_id
     WHERE s.lesson_id IN (${lessonIds.map(() => '?').join(',')})`, ...lessonIds) : [];
-  const tags = tagsOfLessons(lessonIds, framework);
+  const tags = await tagsOfLessons(lessonIds, framework);
   const valid = c => (fw.isId(c) ? fw.byId(c).id : null);
   // A lesson's grade ("3", "Grade 3", "K"): a levelled game (Tug of Math, Sum Racer, Fraction Factory, Word Trail) is
   // credited only with that grade's codes, or the track its step is locked to (official-tags.js stepGameCodes).
@@ -147,7 +147,7 @@ export function classView(classId, framework, { grade = '' } = {}) {
   const cell = (code, u) => { if (!ev.has(code)) ev.set(code, new Map()); const m = ev.get(code); if (!m.has(u)) m.set(u, blank()); return m.get(u); };
   const mark = (code, u, right, answered, at) => { const c = cell(code, u); c.right += right; c.answered += answered; c.last = Math.max(c.last, at || 0); };
   // Lesson work.
-  const prog = classId ? q.all(`SELECT p.step_id, p.user_id, p.status, p.marks, p.done_at, p.updated_at FROM step_progress p
+  const prog = classId ? await qa.all(`SELECT p.step_id, p.user_id, p.status, p.marks, p.done_at, p.updated_at FROM step_progress p
     JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id
     WHERE c.class_id=? AND ${L.assignedSql('c.id', 'p.user_id')}`, classId) : [];
   for (const r of prog) {
@@ -162,7 +162,7 @@ export function classView(classId, framework, { grade = '' } = {}) {
     }
   }
   // Live runs in the class.
-  const runs = classId ? q.all(`SELECT r.id, r.mode, r.settings, r.items, r.step_id, r.ended_at, sc.user_id, sc.correct, sc.answered, sc.marks FROM live_runs r
+  const runs = classId ? await qa.all(`SELECT r.id, r.mode, r.settings, r.items, r.step_id, r.ended_at, sc.user_id, sc.correct, sc.answered, sc.marks FROM live_runs r
     JOIN live_run_scores sc ON sc.run_id=r.id WHERE r.class_id=?`, classId) : [];
   const runCodes = new Map();
   for (const r of runs) {
@@ -194,7 +194,7 @@ export function classView(classId, framework, { grade = '' } = {}) {
   for (const [slug, info] of Object.entries(OT.COURSES)) {
     if (info.framework !== framework || !students.length) continue;
     const map = info.steps();
-    const rows = q.all(`SELECT user_id, step, read_at, checked_at, check_score, completed_at, played_at FROM course_progress WHERE course=? AND user_id IN (${students.map(() => '?').join(',')})`, slug, ...students.map(p => p.id));
+    const rows = await qa.all(`SELECT user_id, step, read_at, checked_at, check_score, completed_at, played_at FROM course_progress WHERE course=? AND user_id IN (${students.map(() => '?').join(',')})`, slug, ...students.map(p => p.id));
     for (const r of rows) {
       const codes = map.get(r.step); if (!codes) continue;
       const from = since.get(r.user_id) || 0, after = t => !!t && t >= from;

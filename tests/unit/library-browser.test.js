@@ -20,7 +20,7 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.LIBRARY_SHOTS || '';
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const s = librarySeed({ book: null });
 const [ava, leo] = s.kids;
 
@@ -54,7 +54,7 @@ test('the library: grade chips and search narrow the books', { skip }, async () 
   const grades = await page.$$eval('.lb-card', els => els.map(e => e.dataset.grade));
   assert.ok(grades.length > 5 && grades.every(l => l === '2'), grades.join());
   assert.equal(await page.getAttribute('.lb-levels a.on', 'href'), '/read?grade=2');
-  assert.ok(await page.locator('.lb-card .lb-g2').count() === grades.length, 'each card shows its grade');
+  assert.ok((await page.locator('.lb-card .lb-g2').count()) === grades.length, 'each card shows its grade');
   await page.click('.lb-levels a:has-text("All grades")');
   await page.fill('#lb-q', 'giraffe'); await Promise.all([page.waitForURL(/q=giraffe/), page.press('#lb-q', 'Enter')]);
   assert.deepEqual(await page.$$eval('.lb-title', els => els.map(e => e.textContent.trim()).sort()), LIB.search({ q: 'giraffe' }).map(b => b.title).sort());

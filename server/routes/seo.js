@@ -9,7 +9,7 @@ import { Router } from 'express';
 import fs from 'node:fs';
 import { liveOn } from '../services/classlive-sessions.js';
 import { config } from '../config.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { visibleWhere, NOT_COURSE } from '../services/games.js';
 import { OFFICIAL } from '../auth.js';
 import { esc } from '../views/html.js';
@@ -47,7 +47,7 @@ router.get('/robots.txt', (req, res) => {
 const day = ms => new Date(ms).toISOString().slice(0, 10);
 /** Official launch games that anyone may open now, most played first. version_at: when the published page's HTML was
  *  made (a new version only when it changed); content_at: when its words last changed (scripts/import-game.js). */
-export const launchGames = () => q.all(`SELECT g.slug, g.l10n, g.updated_at, g.published_at, g.content_at,
+export const launchGames = async () => await qa.all(`SELECT g.slug, g.l10n, g.updated_at, g.published_at, g.content_at,
   (SELECT v.created_at FROM game_versions v WHERE v.id=g.published_version_id) version_at FROM games g JOIN users u ON u.id=g.owner_id
   WHERE ${visibleWhere(null).sql}${NOT_COURSE()} AND g.source='seed' AND u.username=? ORDER BY g.featured DESC, g.plays DESC, g.slug`, ...visibleWhere(null).params, OFFICIAL);
 /** An activity page's real last change, as a time: its published HTML or its words, whichever is later; else when it
@@ -58,8 +58,8 @@ export const gameChangedAt = g => Math.max(g.version_at || 0, g.content_at || 0)
 export const gameLastmod = g => { const at = gameChangedAt(g); return at ? day(at) : CONTENT_UPDATED; };
 
 /** Every indexable page: { path, langs, lastmod, images }. */
-export function sitemapEntries() {
-  const list = launchGames();
+export async function sitemapEntries() {
+  const list = await launchGames();
   // The courses only while COURSES is on, and the subject pages that still have a game (services/game-focus.js).
   const courses = !coursesHidden();
   const newest = list.reduce((m, g) => Math.max(m, gameChangedAt(g)), 0);
@@ -101,9 +101,9 @@ export function sitemapEntries() {
   return out;
 }
 
-export function sitemapXml(req) {
+export async function sitemapXml(req) {
   const urls = [];
-  for (const e of sitemapEntries()) {
+  for (const e of await sitemapEntries()) {
     const langs = localizable(e.path) ? pageLangs(e.langs) : ['en'];
     const alts = langs.length > 1 ? [...langs.map(c => [c, localeUrl(e.path, c)]), ['x-default', e.path]] : [];
     for (const c of langs) {
@@ -116,8 +116,8 @@ export function sitemapXml(req) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join('\n')}\n</urlset>\n`;
 }
 
-router.get('/sitemap.xml', (req, res) => {
+router.get('/sitemap.xml', async (req, res) => {
   // The old addresses send search engines to the sitemap on PUBLIC_URL once it reaches this server.
   if (onOldHost(req) && domainState.ready) return res.redirect(301, `${config.publicUrl}/sitemap.xml`);
-  res.set({ 'Cache-Control': 'public, max-age=3600', 'X-Robots-Tag': 'noindex' }).type('application/xml; charset=utf-8').send(sitemapXml(req));
+  res.set({ 'Cache-Control': 'public, max-age=3600', 'X-Robots-Tag': 'noindex' }).type('application/xml; charset=utf-8').send(await sitemapXml(req));
 });

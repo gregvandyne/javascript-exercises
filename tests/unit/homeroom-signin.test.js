@@ -307,7 +307,7 @@ test('leaving the class, deleting the account, merging and deleting the school t
   const dev = (await call('/api/hr/signin', { body: { code, k: await keyFor(code, 'Ava S'), password: PW[ava.id] } })).cookie;
   S.removeFromClass(boss, cls.id, left.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_signins WHERE user_id=?', left.id).n, 0, 'left the class');
-  assert.equal(deleteAccount(gone.id, boss, { by: 'admin', leaveSchools: true }).ok, true);
+  assert.equal((await deleteAccount(gone.id, boss, { by: 'admin', leaveSchools: true })).ok, true);
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_signins WHERE user_id=?', gone.id).n, 0, 'account deleted');
   const SD = await import('../../server/services/school-delete.js');
   assert.ok(SD.BY_CLASS.includes('homeroom_signins'), 'goes with the class and the school');

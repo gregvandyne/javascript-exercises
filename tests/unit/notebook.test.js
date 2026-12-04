@@ -249,7 +249,7 @@ test('deleting: the account takes every tab and page; the school takes the class
   const b = await book(gone);
   await as(gone)(`/api/notebook/pages/${pageIn(b).id}`, { body: { body: '<p>mine</p>' } });
   assert.ok(q.get('SELECT COUNT(*) n FROM notebook_pages WHERE user_id=?', gone.id).n >= 2);
-  assert.equal(deleteAccount(gone.id, boss, { by: 'admin', leaveSchools: true }).ok, true);
+  assert.equal((await deleteAccount(gone.id, boss, { by: 'admin', leaveSchools: true })).ok, true);
   assert.equal(q.get('SELECT COUNT(*) n FROM notebook_pages WHERE user_id=?', gone.id).n, 0);
   assert.equal(q.get('SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=?', gone.id).n, 0);
   // a school account merged into the student's own account: the notebook moves with them
@@ -270,7 +270,7 @@ test('deleting: the account takes every tab and page; the school takes the class
   const kb = await book(kid);
   assert.ok(kb.tabs.some(t => t.classId === c2.id));
   assert.ok(SD.BY_CLASS.includes('notebook_tabs') && SD.BY_CLASS.includes('notebook_pages'));
-  assert.equal(SD.deleteSchool(boss, elm.id).ok, true);
+  assert.equal((await SD.deleteSchool(boss, elm.id)).ok, true);
   assert.equal(q.get('SELECT COUNT(*) n FROM notebook_tabs WHERE class_id=?', c2.id).n, 0);
   assert.equal(q.get('SELECT COUNT(*) n FROM notebook_pages WHERE class_id=?', c2.id).n, 0);
   assert.equal(q.get("SELECT COUNT(*) n FROM notebook_tabs WHERE user_id=? AND kind='own'", kid.id).n, 1, 'their own tab stays');

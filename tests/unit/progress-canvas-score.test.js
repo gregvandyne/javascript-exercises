@@ -44,20 +44,20 @@ const send = (who, body) => as(who)(`/api/progress/${cl.id}/${step.id}/game`, { 
 const row = who => P.get(cl.id, step.id, who.id);
 
 const SC = await import('../../server/services/scores.js');
-const items = who => SC.classItems(cls.id).get(`${who.id}:${cl.id}`) || [];
+const items = async who => (await SC.classItems(cls.id)).get(`${who.id}:${cl.id}`) || [];
 
 test('a set finished by setProgress keeps the score out of its total; the Score counts it, 1 point a problem', async () => {
   await send(mia, { event: 'progress', done: 1, total: 5, score: 1 });
   assert.deepEqual([row(mia).status, row(mia).outof], ['started', 5]);
-  assert.deepEqual(items(mia), [], 'part way: not scored yet');
+  assert.deepEqual(await items(mia), [], 'part way: not scored yet');
   await send(mia, { event: 'progress', done: 5, total: 5, score: 4 });
   assert.deepEqual([row(mia).status, row(mia).score, row(mia).outof], ['done', 4, 5]);
-  assert.deepEqual(items(mia).map(it => [it.kind, it.earned, it.possible]), [['game', 4, 5]]);
+  assert.deepEqual((await items(mia)).map(it => [it.kind, it.earned, it.possible]), [['game', 4, 5]]);
   // the end card's gameOver after it (the same score, no total): the total stays
   await send(mia, { event: 'end', score: 4, won: false });
   assert.deepEqual([row(mia).score, row(mia).outof], [4, 5]);
   // the gradebook: Score 80% 4/5, the step cell 4/5
-  const gb = P.classProgress(cls.id).students.find(p => p.id === mia.id);
+  const gb = (await P.classProgress(cls.id)).students.find(p => p.id === mia.id);
   assert.deepEqual(gb.score, { earned: 4, possible: 5, pct: 80 });
   const page = (await as(ana)(`/class/${cls.id}/progress/${cl.id}`)).text;
   assert.match(page, /<span class="st-score" dir="ltr">4\/5<\/span>/);
@@ -68,7 +68,7 @@ test('a better bare score (no total) drops the total: a number with no maximum i
   assert.equal(row(leo).outof, 3);
   await send(leo, { event: 'score', score: 40 });
   assert.deepEqual([row(leo).score, row(leo).outof], [40, null]);
-  assert.deepEqual(items(leo), []);
+  assert.deepEqual(await items(leo), []);
   // a later set with a total that is not better keeps the bare best as it is
   await send(leo, { event: 'progress', done: 3, total: 3, score: 3 });
   assert.deepEqual([row(leo).score, row(leo).outof], [40, null]);
@@ -77,10 +77,10 @@ test('a better bare score (no total) drops the total: a number with no maximum i
 test('a bare score alone (an older game, BRB.gameOver only) is done but not scored; a later finished set with its total is', async () => {
   await send(pal, { event: 'end', score: 3, won: true });
   assert.deepEqual([row(pal).status, row(pal).score, row(pal).outof], ['done', 3, null]);
-  assert.deepEqual(items(pal), []);
+  assert.deepEqual(await items(pal), []);
   await send(pal, { event: 'progress', done: 3, total: 3, score: 3 });
   assert.deepEqual([row(pal).score, row(pal).outof], [3, 3], 'the same score, now with what it is out of');
-  assert.deepEqual(items(pal).map(it => [it.kind, it.earned, it.possible]), [['game', 3, 3]]);
+  assert.deepEqual((await items(pal)).map(it => [it.kind, it.earned, it.possible]), [['game', 3, 3]]);
 });
 
 // Audit 6, item 3: "Farm Sums: Carry the Ten" kept its 3-digit problems (719 + 183) after a re-save. Moving to the newest
@@ -161,6 +161,6 @@ test('audit 6 follow-up: the backfill reads the versions a student could have pl
   assert.equal(P.get(barn.acl.id, barn.st.id, mia.id).outof, 8, 'Barnyard: 8/8 counts');
   assert.deepEqual([P.get(two.acl.id, two.st.id, mia.id).outof, P.get(two.acl.id, two.st.id, leo.id).outof], [8, null], 'never a guess between sizes');
   assert.equal(P.get(mixed.acl.id, mixed.st.id, mia.id).outof, null);
-  assert.deepEqual(SC.classItems(cls.id).get(`${mia.id}:${barn.acl.id}`).map(it => [it.kind, it.earned, it.possible]), [['game', 8, 8]]);
+  assert.deepEqual((await SC.classItems(cls.id)).get(`${mia.id}:${barn.acl.id}`).map(it => [it.kind, it.earned, it.possible]), [['game', 8, 8]]);
   assert.equal(P.backfillOutof(), 0, 'once');
 });

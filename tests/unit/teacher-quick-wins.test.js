@@ -95,7 +95,7 @@ test('b. a quiz score shows in the lesson table, the gradebook cell and the CSV 
   for (const [i, c] of [[0, 1], [1, 1]]) assert.ok(P.quizAnswer(leo, cl.id, quiz.id, i, c).ok);                              // not finished
   assert.deepEqual(P.quizResult(P.forStudent(cl.id, mia.id)[quiz.id]), { right: 4, total: 5, pct: 80 });
   assert.equal(P.quizResult(P.forStudent(cl.id, leo.id)[quiz.id]), null, 'a quiz still open has no score yet');
-  const gb = P.classProgress(cls.id);
+  const gb = await P.classProgress(cls.id);
   const cell = id => gb.students.find(p => p.id === id).cells[0];
   assert.deepEqual([cell(mia.id).quiz, cell(mia.id).quizzes], [80, 1]);
   assert.equal(cell(leo.id).quiz, null); assert.equal(cell(kim.id).quiz, null);
@@ -129,20 +129,20 @@ test('g. "Last active" is the student\'s own last action: a teacher\'s review, m
   const row = q.get('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, ask.id, kim.id);
   assert.equal(row.updated_at, long, 'the review left the student\'s time alone');
   assert.ok(row.reviewed_at > long && row.feedback === 'Nice thinking', 'the teacher\'s time is reviewed_at');
-  assert.equal(P.lessonProgress(cl.id).students.find(p => p.id === kim.id).last, long);
-  assert.equal(P.classProgress(cls.id).students.find(p => p.id === kim.id).cells[0].last, long);
+  assert.equal((await P.lessonProgress(cl.id)).students.find(p => p.id === kim.id).last, long);
+  assert.equal((await P.classProgress(cls.id)).students.find(p => p.id === kim.id).cells[0].last, long);
   const page = await req(ana, `/class/${cls.id}/progress/${cl.id}`);
   assert.match(new RegExp(`<tr id="s-${kim.id}"[\\s\\S]*?</tr>`).exec(page.text)[0], /<td class="small muted">3 days ago<\/td>/);
   // The student's next action moves it again.
   assert.ok(P.answer(kim, cl.id, ask.id, 'Because 7 groups of 6 make 42.').ok);
-  assert.ok(P.lessonProgress(cl.id).students.find(p => p.id === kim.id).last > long);
+  assert.ok((await P.lessonProgress(cl.id)).students.find(p => p.id === kim.id).last > long);
   // A row a teacher makes for a student who did nothing (marks for a teammate) is "never active".
   const l2 = L.createLesson(ana, elm.id, { title: 'Team build' }).lesson;
   const build = L.addStep(ana, l2.id, { kind: 'build', body: 'A quiz game', rubric: [{ line: 'Plan', ids: ['1B-AP-13'] }] }).step;
   const cl2 = L.assign(ana, cls.id, l2.id).classLesson;
   assert.ok(P.buildGame(mia, cl2.id, build.id, sumRacer.id).ok);
   assert.ok(P.review(ana, cl2.id, build.id, mia.id, 'Good', { marks: [2], alsoMark: [leo.id] }).ok);
-  assert.equal(P.lessonProgress(cl2.id).students.find(p => p.id === leo.id).last, null);
+  assert.equal((await P.lessonProgress(cl2.id)).students.find(p => p.id === leo.id).last, null);
   assert.match(new RegExp(`<tr id="s-${leo.id}"[\\s\\S]*?</tr>`).exec((await req(ana, `/class/${cls.id}/progress/${cl2.id}`)).text)[0], /<td class="small muted">–<\/td>/);
   L.unassign ? L.unassign(ana, cl2.id) : null;
 });
@@ -171,9 +171,9 @@ test('c. rubric scores are evidence on the Standards tab (the rubric source is r
   const levels = [{ label: 'Not yet', points: 0 }, { label: 'Getting there', points: 1 }, { label: 'Secure', points: 2 }, { label: 'Beyond', points: 3 }];
   const rub = R.createRubric(ana, elm.id, { title: 'Explaining', levels, criteria: [{ name: 'Strategy' }, { name: 'Words' }] }).rubric;
   assert.ok(L.updateStep(ana, ask.id, { rubricId: rub.id }).ok);
-  assert.ok(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7', stepId: ask.id }).ok);
-  assert.ok(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.A.1' }).ok);              // the whole lesson
-  const before = CC.classView(cls.id, 'ccss-math').rows.find(r => r.id === '3.OA.C.7');
+  assert.ok((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7', stepId: ask.id })).ok);
+  assert.ok((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.A.1' })).ok);              // the whole lesson
+  const before = (await CC.classView(cls.id, 'ccss-math')).rows.find(r => r.id === '3.OA.C.7');
   assert.equal(before.rubricN, 0);
   assert.ok(P.answer(mia, cl.id, ask.id, 'I split 7 into 5 and 2.').ok); assert.ok(P.answer(leo, cl.id, ask.id, 'I guessed.').ok);
   assert.ok(R.saveScore(ana, cl.id, ask.id, mia.id, { picks: [3, 2] }).ok);    // 5 of 6: meets (>= 2/3)
@@ -182,7 +182,7 @@ test('c. rubric scores are evidence on the Standards tab (the rubric source is r
   const ev = rubricEvidence({ classId: cls.id, framework: 'ccss-math', studentIds: sid });
   assert.deepEqual(ev.map(x => [x.userId, x.code, x.score, x.max]).sort(), [[leo.id, '3.OA.C.7', 1, 3], [mia.id, '3.OA.C.7', 5, 6]].sort(), 'a step\'s score goes to the step\'s own codes');
   assert.deepEqual(rubricEvidence({ classId: cls.id, framework: 'ccss-ela', studentIds: sid }), []);
-  const v = CC.classView(cls.id, 'ccss-math'), r = v.rows.find(x => x.id === '3.OA.C.7');
+  const v = await CC.classView(cls.id, 'ccss-math'), r = v.rows.find(x => x.id === '3.OA.C.7');
   assert.deepEqual(r.by.get(mia.id).rubric, { best: 5 / 6, n: 1 }); assert.equal(r.by.get(mia.id).level, 'meets');
   assert.deepEqual(r.by.get(leo.id).rubric, { best: 1 / 3, n: 1 }); assert.equal(r.by.get(leo.id).level, 'developing');
   assert.equal(r.by.get(kim.id).rubric, null);
@@ -198,21 +198,21 @@ test('c. rubric scores are evidence on the Standards tab (the rubric source is r
   // A score that no longer counts (the step switched to another rubric) is no evidence, as in the gradebook.
   const other = R.createRubric(ana, elm.id, { title: 'Other', levels, criteria: [{ name: 'One' }] }).rubric;
   assert.ok(L.updateStep(ana, ask.id, { rubricId: other.id }).ok);
-  assert.equal(CC.classView(cls.id, 'ccss-math').rows.find(x => x.id === '3.OA.C.7').rubricN, 0);
+  assert.equal((await CC.classView(cls.id, 'ccss-math')).rows.find(x => x.id === '3.OA.C.7').rubricN, 0);
   assert.ok(L.updateStep(ana, ask.id, { rubricId: rub.id }).ok);
   // A whole-lesson score goes to the lesson's codes; a step without codes of its own falls back to them.
   assert.ok(L.updateLesson(ana, lesson.id, { rubricId: rub.id }).ok);
   assert.ok(R.saveScore(ana, cl.id, '', kim.id, { picks: [2, 2] }).ok);
   const ev2 = rubricEvidence({ classId: cls.id, framework: 'ccss-math', studentIds: sid });
   assert.deepEqual(ev2.filter(x => x.userId === kim.id).map(x => [x.code, x.score, x.max]), [['3.OA.A.1', 4, 6]]);
-  assert.equal(CC.classView(cls.id, 'ccss-math').rows.find(x => x.id === '3.OA.A.1').by.get(kim.id).level, 'meets');
+  assert.equal((await CC.classView(cls.id, 'ccss-math')).rows.find(x => x.id === '3.OA.A.1').by.get(kim.id).level, 'meets');
   // Another class's teacher still gets nothing.
   assert.equal((await req(ben, `/class/${cls.id}/standards?fw=ccss-math`)).status, 404);
 });
 
 // ---------------------------------------------------------------- m. the tab's framework
 test('m. the Standards tab opens on the framework the class has work in; every chip names its framework', async () => {
-  assert.equal(frameworkFor(cls.id), 'ccss-math', 'this class has only Common Core Math work');
+  assert.equal(await frameworkFor(cls.id), 'ccss-math', 'this class has only Common Core Math work');
   const bare = await req(ana, `/class/${cls.id}/standards`);
   assert.equal(bare.status, 302); assert.equal(bare.location, `/class/${cls.id}/standards?fw=ccss-math`);
   // Asked for by name, computer science still opens (and stays the page for a class with nothing yet).
@@ -221,14 +221,14 @@ test('m. the Standards tab opens on the framework the class has work in; every c
   for (const fw of ['csta', 'ccss-math', 'ccss-ela']) assert.ok(csta.text.includes(`href="/class/${cls.id}/standards?fw=${fw}"`), fw);
   assert.match(csta.text, new RegExp(`<a class="chip on" href="/class/${cls.id}/standards\\?fw=csta" aria-current="page">`));
   const empty = S.createClass(ana, elm.id, { name: 'Ana Empty' }).class;
-  assert.equal(frameworkFor(empty.id), 'csta');
+  assert.equal(await frameworkFor(empty.id), 'csta');
   assert.equal((await req(ana, `/class/${empty.id}/standards`)).status, 200);
   // A class with computer-science work stays on computer science.
   const csClass = S.createClass(ana, elm.id, { name: 'Ana CS' }).class;
   const csLesson = L.createLesson(ana, elm.id, { title: 'Loops' }).lesson;
   L.addStep(ana, csLesson.id, { kind: 'question', body: 'What repeats?', standards: '1B-AP-10' });
   L.assign(ana, csClass.id, csLesson.id);
-  assert.equal(frameworkFor(csClass.id), 'csta');
+  assert.equal(await frameworkFor(csClass.id), 'csta');
   // Someone who may not see the class gets the 404, not a redirect.
   assert.equal((await req(ben, `/class/${cls.id}/standards`)).status, 404);
   assert.equal((await req(mia, `/class/${cls.id}/standards`)).status, 404);

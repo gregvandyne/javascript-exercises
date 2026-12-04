@@ -36,8 +36,8 @@ const teacher = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms
 const cls = S.createClass(boss, school.id, { name: '4b math', teacherId: teacher.id }).class;
 const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
 // the real game, imported as the seed does (and imported again, as an update does: its About text stays whole)
-importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
-const LAB = importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
+await importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
+const LAB = await importGame(path.join(ROOT, 'seed-games/arithmetic-lab.html'), path.join(ROOT, 'seed-games/arithmetic-lab.json'), official.id);
 const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-games/arithmetic-lab.json'), 'utf8'));
 const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 

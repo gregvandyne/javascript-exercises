@@ -8,10 +8,10 @@ const { q } = await import('../../server/db.js');
 const { seed } = await import('../../scripts/seed.js');
 const games = await import('../../server/services/games.js');
 
-test('the seed brings back quiz modes that were retired', () => {
-  seed({ quiet: true });
+test('the seed brings back quiz modes that were retired', async () => {
+  await seed({ quiet: true });
   q.run("UPDATE games SET visibility='private', featured=0, hidden_reason='retired' WHERE slug IN ('quest-race', 'question-battle')");
-  seed({ quiet: true });
+  await seed({ quiet: true });
   for (const slug of ['quest-race', 'question-battle']) {
     const g = games.getGameBySlug(slug);
     assert.equal(g.hidden_reason, ''); assert.equal(g.visibility, 'public'); assert.equal(games.canView(null, g), true, slug);

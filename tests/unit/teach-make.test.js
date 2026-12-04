@@ -18,7 +18,7 @@ const L = await import('../../server/services/lessons.js');
 const AI = await import('../../server/services/set-ai.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const boss = auth.createUser({ username: 'MakeBoss', password: 'secret123', role: 'admin' });
 const school = S.createSchool(boss, { name: 'Make Oak' }).school;
 const teacher = S.createSchoolAccount(boss, school.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user;

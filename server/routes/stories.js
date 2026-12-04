@@ -349,7 +349,7 @@ router.post('/api/stories', requireBuilder, rateLimit('stories', 12, 3600e3), as
 // picked (the page keeps them in sessionStorage). Nothing goes to an AI here: the book maker's check shows exactly what
 // will be sent, after its scrubber and screening, and makes nothing until the teacher says so. Kids and students: 404,
 // whatever STORY_PICTURE_BOOKS says (storybook.js canMake never lets them in).
-router.post('/api/stories/book', requireBuilder, rateLimit('stories-book', 30, 3600e3), (req, res) => {
+router.post('/api/stories/book', requireBuilder, rateLimit('stories-book', 30, 3600e3), async (req, res) => {
   const t = req.t, u = req.user, b = req.body || {};
   if (!SB.pictureBooksFor(u)) return res.status(404).json({ code: 'notFound', error: t('errors.api.notFound') });
   const kind = { book: 'linear', cyoa: 'cyoa' }[b.make];
@@ -359,7 +359,7 @@ router.post('/api/stories/book', requireBuilder, rateLimit('stories-book', 30, 3
   const input = BK.fromStory({ kind, ...f, length: b.length, style: c.style, tone: c.tone, ...x }, t);
   log('info', 'story to book', { kind, age: f.ageBand, length: input.length, chat: !!CO.companionFor(u) });
   if (CO.companionFor(u)) {
-    const r = CO.storyBook(u, { lang: req.locale || 'en', input });
+    const r = await CO.storyBook(u, { lang: req.locale || 'en', input });
     if (!r.ok) return res.status(r.code === 'chatBusy' ? 409 : 404).json({ code: r.code, error: t(r.code === 'chatBusy' ? 'js.companion.err.chatBusy' : 'errors.api.notFound') });
     return res.json({ href: '/read?make=1' });
   }

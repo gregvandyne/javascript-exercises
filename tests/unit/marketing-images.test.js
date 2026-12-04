@@ -16,7 +16,7 @@ const { seed } = await import('../../scripts/seed.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 const { darkMedia } = await import('../../server/views/shot.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());

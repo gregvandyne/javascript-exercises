@@ -509,7 +509,7 @@ router.get('/class/:id/hub', async (req, res) => {
     body: html`${jsonData('page-data', { classId: c.id, className: c.name, role: aide ? 'aide' : 'teacher', room, libraryGrade: HR.libraryGrade(c.grade), live: H.liveOf(c.id), handouts: HO.boardView(c, req.locale), instructionsMax: HO.INSTRUCTIONS_MAX,
       gc: aide ? false : gcCanPost(req, c), stickers: Object.keys(HO.STICKERS).map(k => ({ k, src: HO.stickerSrc(k), label: t(`homeroom.stickers.${k}`) })), commentMax: HO.COMMENT_MAX,
       // Hub: a Figures worksheet on the class screen (services/homeroom-present.js), shown again after a reload
-      present: aide ? null : HPR.viewOf(c.id, null, { lang: req.locale }), boardFiles: aide ? [] : HF.boardOf(u, c), slides: !aide && HF.slidesOpen(), figures: !aide && FG.canMake(u),
+      present: aide ? null : await HPR.viewOf(c.id, null, { lang: req.locale }), boardFiles: aide ? [] : HF.boardOf(u, c), slides: !aide && HF.slidesOpen(), figures: !aide && FG.canMake(u),
       lessons: aide ? [] : HL.listMine(u, req.locale), staged: aide ? [] : await HS.stagedFor(u, c, req.locale, t), stagedMax: HS.STAGED_MAX, lessonGames: aide ? [] : HL.lessonGames(u, req.locale), lessonsMax: HL.LESSONS_MAX, titleMax: HL.TITLE_MAX, ai: !aide && hasModel() && liveCanHost(u),
       // the ⋯ menu's Host a live game (the Classroom view no longer has one; docs/decisions.md "A calmer Classroom view on phones")
       hostLive: !aide && !c.archived_at && liveOn() && liveCanHost(u) ? `/live?class=${c.id}` : '',
@@ -822,8 +822,8 @@ const stagedOut = async req => ({
 });
 router.get('/api/homeroom/:id/staged', rateLimit('homeroom-state', 3000, 3600e3), async (req, res) => res.json(await stagedOut(req)));
 // Hub: a Figures worksheet on the class screen (services/homeroom-present.js): { worksheetId, item, showAnswer } | { stop }.
-router.post('/api/homeroom/:id/present', rateLimit('homeroom-present', 1200, 3600e3), (req, res) => {
-  const x = body(req), r = HPR.setPresent(req.user, req.homeroomClass, { stop: x.stop === true, ...(x.worksheetId !== undefined ? { worksheetId: String(x.worksheetId) } : {}), ...(x.fileId !== undefined ? { fileId: String(x.fileId) } : {}), ...(Number.isInteger(x.page) ? { page: x.page } : {}), ...(Number.isInteger(x.item) ? { item: x.item } : {}), ...(typeof x.showAnswer === 'boolean' ? { showAnswer: x.showAnswer } : {}) }, { lang: req.locale });
+router.post('/api/homeroom/:id/present', rateLimit('homeroom-present', 1200, 3600e3), async (req, res) => {
+  const x = body(req), r = await HPR.setPresent(req.user, req.homeroomClass, { stop: x.stop === true, ...(x.worksheetId !== undefined ? { worksheetId: String(x.worksheetId) } : {}), ...(x.fileId !== undefined ? { fileId: String(x.fileId) } : {}), ...(Number.isInteger(x.page) ? { page: x.page } : {}), ...(Number.isInteger(x.item) ? { item: x.item } : {}), ...(typeof x.showAnswer === 'boolean' ? { showAnswer: x.showAnswer } : {}) }, { lang: req.locale });
   if (!r.ok) return fail(req, res, r.code);
   res.json(r);
 });
@@ -856,7 +856,7 @@ router.post('/api/homeroom/:id/files/:fid', rateLimit('hub-file-edit', 600, 3600
 router.get('/api/homeroom/:id/files/:fid', rateLimit('homeroom-state', 3000, 3600e3), async (req, res) => {
   res.set({ 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'", 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer' });
   const p = HF.fileOf(req.params.fid);
-  if (!p || !HF.canSee(req.user, p, req.homeroomClass, req.hrRole) || !(await blob.exists(DASH.hubKey(p.id)))) return res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });
+  if (!p || !(await HF.canSee(req.user, p, req.homeroomClass, req.hrRole)) || !(await blob.exists(DASH.hubKey(p.id)))) return res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });
   res.type(await HF.mimeOf(p)).set('Content-Disposition', 'inline');
   if (!(await blob.send(res, DASH.hubKey(p.id)))) res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });   // services/blobstore.js
 });
@@ -944,12 +944,12 @@ router.post('/api/desk/:id/livegame', rateLimit('homeroom-livegame-join', 300, 3
 // ---------------------------------------------------------------- the projector view
 // The teacher's area as big as the screen, the class's name and the Live dot: never a name, a desk, a hand or progress.
 // No site bar or chat (bare), so nothing of the teacher's own screen shows either.
-router.get('/class/:id/hub/projector', (req, res) => {
+router.get('/class/:id/hub/projector', async (req, res) => {
   const t = req.t, c = req.homeroomClass, u = req.user;
   page(req, res, {
     title: t('homeroom.projector.title', { class: c.name }), bare: true, bodyClass: 'hr-projpage', scripts: ['/js/homeroom-projector.js'], i18n: ['js.homeroom-area', 'js.homeroom-plan', 'js.homeroom-figscreen', 'js.homeroom-shareview'],
     head: raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}"><link rel="stylesheet" href="/css/homeroom.css?v=${VERSION}">`),
-    body: html`${jsonData('page-data', { classId: c.id, className: c.name, state: { ...H.boardState(c.id), signin: signinView(req, c.id), plan: HP.publicView(c), livegame: LG.projectorView(c, req.hrRole === 'sub' ? null : u), room: HT.classRoomView(c), present: HPR.viewOf(c.id, null, { lang: req.locale }), ...(SH.shareOn() ? { share: SH.projView(c, null, { lang: req.locale }) } : {}) } })}
+    body: html`${jsonData('page-data', { classId: c.id, className: c.name, state: { ...H.boardState(c.id), signin: signinView(req, c.id), plan: HP.publicView(c), livegame: LG.projectorView(c, req.hrRole === 'sub' ? null : u), room: HT.classRoomView(c), present: await HPR.viewOf(c.id, null, { lang: req.locale }), ...(SH.shareOn() ? { share: SH.projView(c, null, { lang: req.locale }) } : {}) } })}
     <div class="hr-proj" id="hr-proj">
       <header class="hr-projtop"><h1 class="hr-projname" dir="auto">${c.name}</h1><span class="hr-livedot" id="hr-live"${H.liveOf(c.id) ? '' : raw(' hidden')}>${t('homeroom.live')}</span><div class="hr-projplan" id="hr-projplan" hidden></div></header>
       <div class="hr-projmain"><div class="hr-projarea" id="hr-projarea"></div>
@@ -962,12 +962,12 @@ router.get('/class/:id/hub/projector', (req, res) => {
 });
 // The projector's poll: the live state, the area when it changed, and the class sign-in (its QR code only when the code
 // changed since sc, the code the page last saw).
-router.get('/api/homeroom/:id/state', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => {
+router.get('/api/homeroom/:id/state', rateLimit('homeroom-state', 3000, 3600e3), async (req, res) => {
   const id = req.homeroomClass.id, si = SI.signinOf(id);
   // (the class's tool room and a Figures worksheet on the class screen: drawn again only when they changed, rv and pv)
   const has = k => (req.query[k] === undefined ? null : String(req.query[k]));
   res.json({ ...H.boardState(id, req.query.v), signin: signinView(req, id, { qr: !si.open || String(req.query.sc || '') !== si.code }), plan: HP.publicView(req.homeroomClass), livegame: LG.projectorView(req.homeroomClass, req.hrRole === 'sub' ? null : req.user),
-    room: HT.classRoomView(req.homeroomClass, has('rv')), present: HPR.viewOf(id, has('pv'), { lang: req.locale }),
+    room: HT.classRoomView(req.homeroomClass, has('rv')), present: await HPR.viewOf(id, has('pv'), { lang: req.locale }),
     // (a student showing their screen to the class: services/homeroom-share.js; the picture again only when it changed)
     ...(SH.shareOn() ? { share: SH.projView(req.homeroomClass, has('sv'), { lang: req.locale }) } : {}) });
 });
@@ -1024,15 +1024,15 @@ const noteLabels = req => ({ ...Object.fromEntries(HR.NOTES.map(k => [k, req.t(`
 const rdFail = (req, res, r) => res.status(STATUS[r.code] || 400).json({ error: req.t(`homeroom.reading.errors.${r.code}`), code: r.code, ...(r.note ? { note: r.note } : {}) });
 // parentsRead (step 4d): a linked grown-up sees the notes page, so the notes' privacy line says so
 const rdSend = (req, res, r) => (r.ok ? res.json(PV.grownupSees(req.user) ? { ...r, parentsRead: true } : r) : rdFail(req, res, r));
-router.get('/api/desk/:id/reading/:clid', rateLimit('homeroom-reading', 3000, 3600e3), (req, res) => rdSend(req, res, HR.view(req.user, req.homeroomClass, req.params.clid)));
+router.get('/api/desk/:id/reading/:clid', rateLimit('homeroom-reading', 3000, 3600e3), async (req, res) => rdSend(req, res, await HR.view(req.user, req.homeroomClass, req.params.clid)));
 router.get('/api/desk/:id/reading/:clid/quiz', rateLimit('homeroom-reading-quiz', 300, 3600e3), async (req, res) => rdSend(req, res, await HR.quiz(req.user, req.homeroomClass, req.params.clid)));
-router.post('/api/desk/:id/reading/:clid', rateLimit('homeroom-reading', 3000, 3600e3), (req, res) => {
+router.post('/api/desk/:id/reading/:clid', rateLimit('homeroom-reading', 3000, 3600e3), async (req, res) => {
   const x = body(req), a = String(x.action || ''), c = req.homeroomClass, u = req.user, id = req.params.clid;
   const whole = v => (typeof v === 'number' || (typeof v === 'string' && /^\d{1,4}$/.test(v)) ? +v : NaN);
-  const r = a === 'choose' ? HR.choose(u, c, id, String(x.bookId || ''))
-    : a === 'progress' ? HR.progress(u, c, id, { page: whole(x.page), aloud: x.aloud === true })
-      : a === 'answer' ? HR.answer(u, c, id, whole(x.i), whole(x.c))
-        : a === 'notes' ? HR.saveNotes(u, c, id, x.notes && typeof x.notes === 'object' ? x.notes : {}, noteLabels(req))
+  const r = a === 'choose' ? await HR.choose(u, c, id, String(x.bookId || ''))
+    : a === 'progress' ? await HR.progress(u, c, id, { page: whole(x.page), aloud: x.aloud === true })
+      : a === 'answer' ? await HR.answer(u, c, id, whole(x.i), whole(x.c))
+        : a === 'notes' ? await HR.saveNotes(u, c, id, x.notes && typeof x.notes === 'object' ? x.notes : {}, noteLabels(req))
           : { ok: false, code: 'badRequest' };
   rdSend(req, res, r);
 });

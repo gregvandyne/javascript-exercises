@@ -45,7 +45,7 @@ const kids = ['Bouncy Owl', 'Jolly Dolphin', 'Lucky Gecko', 'Sunny Robin', 'Ada 
 const { importGame } = await import('../../scripts/import-game.js');
 const { seedOfficial } = await import('../../scripts/seed.js');
 const official = seedOfficial();
-for (const slug of ['fraction-factory', 'mistake-hunt', 'time-master', 'atlas-quest']) if (!G.getGameBySlug(slug)) importGame(`seed-games/${slug}.html`, `seed-games/${slug}.json`, official.id);
+for (const slug of ['fraction-factory', 'mistake-hunt', 'time-master', 'atlas-quest']) if (!G.getGameBySlug(slug)) await importGame(`seed-games/${slug}.html`, `seed-games/${slug}.json`, official.id);
 const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 /** The stand-in AI: answers by the teacher's last words. */

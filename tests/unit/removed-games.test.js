@@ -19,7 +19,7 @@ const { HUBS, AGES } = await import('../../server/learn.js');
 const { sitemapEntries } = await import('../../server/routes/seo.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
@@ -63,7 +63,7 @@ test('no list shows them: Learn, the class\'s Find Oomba activities, the subject
   const oomba = await get(`/class/${cls.id}?view=oomba`, teacher);
   assert.equal(oomba.status, 200);
   assert.doesNotMatch(oomba.text, /href="\/(?:g|play)\/(?:tug-of-math|question-battle)/);
-  const paths = sitemapEntries().map(e => e.path).join(' ');
+  const paths = (await sitemapEntries()).map(e => e.path).join(' ');
   assert.doesNotMatch(paths, /tug-of-math|question-battle/);
   for (const slug of FOCUS.REMOVED_GAMES) {
     assert.notEqual((await get(`/g/${slug}`, teacher)).status, 200, `/g/${slug} for a teacher`);

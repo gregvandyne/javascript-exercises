@@ -16,6 +16,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromiumPath } from './chromium.js';
 
+import { forEachAsync } from '../server/db/each.js';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'img', 'teach-loop');
 const PASS = crypto.randomBytes(9).toString('hex');
@@ -38,12 +40,15 @@ async function seedMode() {
   const cls = S.classesOf(teacher.id, 'teacher')[0];
   const must = (r, what) => { if (!r || r.ok === false) throw new Error(`seed: ${what} failed: ${JSON.stringify(r)}`); return r; };
   // A CS Quest lesson (the first of unit 1, grades 3-5), assigned, with work from four of the five students.
-  const made = must(T.materialise(teacher, cls.school_id, 'csq-1b-1.1'), 'CS Quest lesson');
+  const made = must(await T.materialise(teacher, cls.school_id, 'csq-1b-1.1'), 'CS Quest lesson');
   const cl = must(L.assign(teacher, cls.id, made.lesson.id, {}), 'assign').classLesson;
   const kids = S.roster(cls.id).filter(p => p.role === 'student' && p.username !== 'DemoStudent');
   // The seed's classmates have realistic made-up names; the shots use the fun demo nicknames instead.
-  const { q } = await import('../server/db.js');
-  kids.forEach((k, i) => q.run('UPDATE school_members SET roster_name=? WHERE user_id=? AND school_id=?', NICKS[i % NICKS.length], k.id, cls.school_id));
+  const { qa } = await import('../server/db.js');
+  await forEachAsync(
+    kids,
+    async (k, i) => await qa.run('UPDATE school_members SET roster_name=? WHERE user_id=? AND school_id=?', NICKS[i % NICKS.length], k.id, cls.school_id)
+  );
   const steps = L.steps(made.lesson.id);
   kids.forEach((k, ki) => steps.slice(0, [steps.length, steps.length - 1, 3, 1][ki % 4]).forEach(s => {
     if (s.kind === 'game') { P.gameStarted(k, cl.id, s.id); P.gameScore(k, cl.id, s.id, 40 + ki * 3); P.markDone(k, cl.id, s.id); }

@@ -307,7 +307,7 @@ export async function run(ctx) {
             round.titles.push(...items.map(r => cleanNote(r && r.title, 200)).filter(Boolean)); round.domains.push(...domains);
             const bad = domains.some(search.isBlocked);
             const err = !Array.isArray(cb.content) && cb.content && cb.content.error_code;
-            round.logIds.push(search.logSearch({ turnId: ctx.turn || null, gameId: ctx.game ? ctx.game.id : null, query,
+            round.logIds.push(await search.logSearch({ turnId: ctx.turn || null, gameId: ctx.game ? ctx.game.id : null, query,
               domains, results: items.length, flagged: bad, reason: bad ? 'blocked_site' : err ? String(err) : null, names }));
           }
         } else if (ev.type === 'content_block_delta') {
@@ -325,7 +325,7 @@ export async function run(ctx) {
             const cat = search.screenQuery(query, names);
             if (cat) {
               round.blocked = cat;
-              search.logSearch({ turnId: ctx.turn || null, gameId: ctx.game ? ctx.game.id : null, query, flagged: true, reason: cat, names });
+              await search.logSearch({ turnId: ctx.turn || null, gameId: ctx.game ? ctx.game.id : null, query, flagged: true, reason: cat, names });
               stream.abort();
             }
           }
@@ -371,7 +371,7 @@ export async function run(ctx) {
       if (round.searched) {
         const quotes = msg.content.filter(x => x.type === 'text').flatMap(x => (x.citations || []).map(c => cleanNote(c && c.cited_text, 150))).filter(Boolean);
         unsafe = await search.screenFound({ queries: [...round.queries.values()], titles: round.titles, domains: round.domains, quotes });
-        if (unsafe) { search.flag(round.logIds, unsafe); if (!notes.includes(search.NOTES.unsafe)) notes.push(search.NOTES.unsafe); }
+        if (unsafe) { await search.flag(round.logIds, unsafe); if (!notes.includes(search.NOTES.unsafe)) notes.push(search.NOTES.unsafe); }
       }
       if (held === null) say(lf.flush());
       else {

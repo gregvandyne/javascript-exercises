@@ -420,11 +420,11 @@ test('i18n: every kind has a name and a line in English and in every translated 
   assert.equal(load('en-GB').figures.subjects.math, 'Maths', 'British English says Maths');
 });
 
-test('deleting an account takes its worksheets, presets and switch', () => {
+test('deleting an account takes its worksheets, presets and switch', async () => {
   const u = createUser({ username: 'FigGone', password: 'secret123', role: 'admin' });
   const id = F.createWorksheet(u, { title: 'Bye', items: [{ kind: 'rectangle', data: { AB: 2, BC: 1 } }] }).id;
   F.savePreset(u, { kind: 'rectangle', name: 'tiny', data: { AB: 2, BC: 1 } }); F.setAiPref(u, false);
-  deleteAccount(u.id, u, { by: 'self', parentMade: false });
+  await deleteAccount(u.id, u, { by: 'self', parentMade: false });
   assert.equal(q.get('SELECT COUNT(*) n FROM question_sets WHERE id=?', id).n, 0);
   assert.equal(q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', id).n, 0);
   assert.equal(q.get('SELECT COUNT(*) n FROM figure_presets WHERE owner_id=?', u.id).n, 0);

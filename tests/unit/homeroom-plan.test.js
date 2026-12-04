@@ -371,12 +371,12 @@ test('who: only the class\'s teachers; the projector and desks get part names an
   try { assert.equal(CO.pageOf(rivera, page(A)).type, 'class'); } finally { config.homeroomUsers = [rivera, other].map(u => u.username.toLowerCase()); }
 });
 
-test('the account goes: its saved plans go too', () => {
+test('the account goes: its saved plans go too', async () => {
   const t = staff('Ms Gone'); TOOLS.givePlan(t.id);
   config.homeroomUsers = [...config.homeroomUsers, t.username.toLowerCase()];
   const c = S.createClass(boss, oak.id, { name: 'Room 3', teacherId: t.id }).class;
   assert.ok(HP.savePlan(t, c, HP.cleanPlan(t, c, { parts: [{ kind: 'slides', minutes: 5 }] }).plan, 'Mine').ok);
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_day_plans WHERE owner_id=?', t.id).n, 1);
-  assert.ok(deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true }).ok);
+  assert.ok((await deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true })).ok);
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_day_plans WHERE owner_id=?', t.id).n, 0);
 });

@@ -36,7 +36,7 @@ const bad = (req, res, code) => res.status(code === 'notFound' ? 404 : 400).json
 /** The class, when the viewer may manage it (its teachers, the school's admins). */
 const managed = req => { const c = S.getClass(String(req.params.id || '')); return c && S.canManageClass(req.user, c) ? c : null; };
 const titlesOf = slugs => new Map([...new Set(slugs)].map(s => [s, (games.getGameBySlug(s) || {}).title || s]));
-const viewOf = (req, c, fw) => CC.classView(c.id, fw, { grade: String(req.query.grade || '') });
+const viewOf = async (req, c, fw) => await CC.classView(c.id, fw, { grade: String(req.query.grade || '') });
 const gameSlugs = view => view.rows.flatMap(r => r.sources.games);
 
 // ---------------------------------------------------------------- the class tab
@@ -45,39 +45,39 @@ const gameSlugs = view => view.rows.flatMap(r => r.sources.games);
  * science. Work the students did (a row practised, checked or met) counts before lessons that are only assigned; a tie,
  * or a class with nothing yet, keeps the order CSTA, Common Core Math, Common Core ELA. -> 'csta' | 'ccss-math' | 'ccss-ela'
  */
-export function frameworkFor(classId) {
+export async function frameworkFor(classId) {
   const score = (rows, idle) => { const on = rows.filter(r => !idle.includes(r.status)).length; return on * 1000 + rows.filter(r => r.status !== 'notYet').length - on; };
   let best = 'csta', top = score(STD.classStandards(classId).rows, ['notYet', 'assigned']);
-  for (const fw of FW.IDS.filter(FW.isCcss)) { const n = score(CC.classView(classId, fw).rows, ['notYet', 'covered']); if (n > top) { best = fw; top = n; } }
+  for (const fw of FW.IDS.filter(FW.isCcss)) { const n = score((await CC.classView(classId, fw)).rows, ['notYet', 'covered']); if (n > top) { best = fw; top = n; } }
   return best;
 }
-router.get('/class/:id/standards', requireUser, (req, res, next) => {
+router.get('/class/:id/standards', requireUser, async (req, res, next) => {
   if (req.query.fw === undefined && !Object.keys(req.query).length) {
-    const c = managed(req); const best = c ? frameworkFor(c.id) : 'csta';
+    const c = managed(req); const best = c ? await frameworkFor(c.id) : 'csta';
     if (best !== 'csta') return res.redirect(302, `/class/${c.id}/standards?fw=${best}`);
     return next();
   }
   const fw = fwOf(req.query.fw); if (!fw || req.query.report === '1') return next();
   const c = managed(req); if (!c) return no(req, res);
-  const t = req.t, view = viewOf(req, c, fw);
+  const t = req.t, view = await viewOf(req, c, fw);
   const student = req.query.student ? view.students.find(p => p.id === String(req.query.student)) || null : null;
   const body = html`${classHeader(req, c, 'standards')}${V.frameworkPicker(req, c, fw)}<p class="muted csq-std-lead">${t('standards.class.lead')}</p>
     ${V.classBody(req, { c, view, student, gameTitles: titlesOf(gameSlugs(view)) })}`;
   page(req, res, { title: `${t('cs.standards.title')} · ${V.fwName(t, fw)} · ${c.name}`, active: 'classes', body, head: CSS, scripts: ['/js/schools.js', '/js/standards.js'], ...classBack(req, c) });
 });
-router.get('/class/:id/standards.csv', requireUser, (req, res, next) => {
+router.get('/class/:id/standards.csv', requireUser, async (req, res, next) => {
   const fw = fwOf(req.query.fw); if (!fw) return next();
   const c = managed(req); if (!c) return no(req, res);
-  const view = viewOf(req, c, fw);
+  const view = await viewOf(req, c, fw);
   const file = `${c.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'class'}-${fw}.csv`;
   res.set('Content-Type', 'text/csv; charset=utf-8').set('Cache-Control', 'no-store')
     .set('Content-Disposition', `attachment; filename="standards.csv"; filename*=UTF-8''${encodeURIComponent(file)}`).send(V.classCsv(req.t, view, titlesOf(gameSlugs(view))));
 });
-router.get('/api/classes/:id/standards', requireUser, (req, res) => {
+router.get('/api/classes/:id/standards', requireUser, async (req, res) => {
   const fw = fwOf(req.query.fw); const c = managed(req);
   if (!c) return no(req, res);
   if (!fw) return bad(req, res, 'badFramework');
-  const v = viewOf(req, c, fw);
+  const v = await viewOf(req, c, fw);
   res.set('Cache-Control', 'no-store').json({ framework: v.framework, grade: v.grade, notice: FW.NOTICE, summary: v.summary,
     students: v.students.map(p => ({ id: p.id, name: p.name, noData: p.noData })),
     rows: v.rows.map(r => ({ code: r.id, grade: r.grade, domain: r.domain, statement: r.statement, sources: r.sources, practiced: r.practiced, pct: r.pct, answered: r.answered,
@@ -86,7 +86,7 @@ router.get('/api/classes/:id/standards', requireUser, (req, res) => {
 });
 
 // ---------------------------------------------------------------- the lesson's tags
-router.get('/teach/lessons/:id/standards', requireUser, (req, res) => {
+router.get('/teach/lessons/:id/standards', requireUser, async (req, res) => {
   const t = req.t, u = req.user;
   const l = L.getLesson(String(req.params.id));
   const edit = L.canEditLesson(u, l);
@@ -101,18 +101,18 @@ router.get('/teach/lessons/:id/standards', requireUser, (req, res) => {
   const results = fw.search({ q: filters.q, grade, domain, limit: 60 });
   const body = html`<div class="pagehead"><div><span class="small muted" dir="auto">${l.title}</span><h1>${ico('🎯', { size: 36 })} ${t('standards.lesson.title')}</h1>
     <p class="muted">${t('standards.lesson.lead')}</p></div><div class="row"><a class="btn" href="/teach/lessons/${l.id}">← ${t('standards.lesson.back')}</a></div></div>
-    ${V.lessonBody(req, { l, steps, tags: CC.lessonTags(l.id), framework, filters, results, edit })}`;
+    ${V.lessonBody(req, { l, steps, tags: await CC.lessonTags(l.id), framework, filters, results, edit })}`;
   page(req, res, { title: `${t('standards.lesson.title')} · ${l.title}`, active: 'classes', mid: true, body, head: CSS, scripts: ['/js/schools.js', '/js/standards.js'], back: `/teach/lessons/${l.id}`, backLabel: l.title });
 });
 const LIMIT = rateLimit('lesson-standards', 600, 3600e3);
-router.post('/api/lessons/:id/standards', requireUser, LIMIT, (req, res) => {
+router.post('/api/lessons/:id/standards', requireUser, LIMIT, async (req, res) => {
   const { framework, code, stepId } = b(req);
-  const r = CC.addTag(req.user, String(req.params.id), { framework: String(framework || ''), code: String(code || ''), stepId: stepId ? String(stepId) : '' });
+  const r = await CC.addTag(req.user, String(req.params.id), { framework: String(framework || ''), code: String(code || ''), stepId: stepId ? String(stepId) : '' });
   return r.ok ? res.json({ ok: true, code: r.code, added: r.added }) : bad(req, res, r.code);
 });
-router.post('/api/lessons/:id/standards/remove', requireUser, LIMIT, (req, res) => {
+router.post('/api/lessons/:id/standards/remove', requireUser, LIMIT, async (req, res) => {
   const { framework, code, stepId } = b(req);
-  const r = CC.removeTag(req.user, String(req.params.id), { framework: String(framework || ''), code: String(code || ''), stepId: stepId ? String(stepId) : '' });
+  const r = await CC.removeTag(req.user, String(req.params.id), { framework: String(framework || ''), code: String(code || ''), stepId: stepId ? String(stepId) : '' });
   return r.ok ? res.json({ ok: true, removed: r.removed }) : bad(req, res, r.code);
 });
 router.get('/api/standards/search', requireUser, (req, res) => {

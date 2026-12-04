@@ -31,7 +31,7 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.KIDSHOTS || '';
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const boss = createUser({ username: 'KsbBoss', password: 'secret123', role: 'admin' });
 const oak = S.createSchool(boss, { name: 'Maple Grove School' }).school;
 // The school's own time zone, so every page dates things the same way (with none set the class screen uses the device's).

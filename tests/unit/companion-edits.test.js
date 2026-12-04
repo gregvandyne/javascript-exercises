@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 
 process.env.BRB_MOCK_DELAY_MS = '0';
 const H = await import('./_companion-actions-harness.js');
-H.boot();
+await H.boot();
 const { q } = await import('../../server/db.js');
 const { createUser, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -242,7 +242,7 @@ test('lesson plans: several fit (a pick card); an invalid change refused; anothe
   assert.equal(L.getLesson(theirs.id).grade, '');
   // The school's admin may edit every lesson plan of the school (lessons.js canEditLesson): it is found for them.
   const admin = getUser(x.admin.id);
-  const p = AC.planAction(admin, { user: admin, page: { type: 'school' }, lang: 'en', names: studentNames(admin), meta: {}, who: {}, history: [], links: new Set() }, 'editLessonPlan', { lesson: 'bears reading day', grade: '2' });
+  const p = await AC.planAction(admin, { user: admin, page: { type: 'school' }, lang: 'en', names: studentNames(admin), meta: {}, who: {}, history: [], links: new Set() }, 'editLessonPlan', { lesson: 'bears reading day', grade: '2' });
   assert.ok(p.plan, JSON.stringify(p));
   assert.equal(p.plan.data.lessonId, theirs.id);
 });

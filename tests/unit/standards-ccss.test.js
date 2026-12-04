@@ -126,37 +126,37 @@ const quiz = L.addQuizStep(ana, lesson.id, { title: 'Exit ticket', items: [
 const otherLesson = L.createLesson(ben, elm.id, { title: 'Ben reads' }).lesson;
 const benStep = L.addStep(ben, otherLesson.id, { kind: 'text', title: 'Read', body: 'Read the story.' }).step;
 
-test('tagging: the owner and school admins only; checked codes and steps; a limit', () => {
-  assert.deepEqual(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.oa.b.5' }), { ok: true, code: '3.OA.B.5', added: true });
-  assert.equal(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.B.5' }).added, false, 'idempotent');
-  assert.ok(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.D.9', stepId: write.id }).ok);
-  assert.ok(CC.addTag(head, lesson.id, { framework: 'ccss-ela', code: 'W.3.2', stepId: write.id }).ok, 'a school admin may');
-  assert.equal(CC.addTag(ben, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' }).code, 'notFound', 'another teacher may not');
-  assert.equal(CC.addTag(mia, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' }).code, 'notFound');
-  assert.equal(CC.addTag(far, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' }).code, 'notFound');
-  assert.equal(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.Z.9' }).code, 'badCode');
-  assert.equal(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: 'RL.3.1' }).code, 'badCode', 'an ELA code is not a Math code');
-  assert.equal(CC.addTag(ana, lesson.id, { framework: 'csta', code: '1B-AP-10' }).code, 'badFramework', 'CSTA tags stay on lesson_steps.standards');
-  assert.equal(CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7', stepId: benStep.id }).code, 'badStep');
-  assert.deepEqual(CC.lessonTags(lesson.id).map(x => `${x.step_id}:${x.code}`).sort(), [':3.OA.B.5', `${write.id}:3.OA.D.9`, `${write.id}:W.3.2`].sort());
+test('tagging: the owner and school admins only; checked codes and steps; a limit', async () => {
+  assert.deepEqual(await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.oa.b.5' }), { ok: true, code: '3.OA.B.5', added: true });
+  assert.equal((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.B.5' })).added, false, 'idempotent');
+  assert.ok((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.D.9', stepId: write.id })).ok);
+  assert.ok((await CC.addTag(head, lesson.id, { framework: 'ccss-ela', code: 'W.3.2', stepId: write.id })).ok, 'a school admin may');
+  assert.equal((await CC.addTag(ben, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' })).code, 'notFound', 'another teacher may not');
+  assert.equal((await CC.addTag(mia, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' })).code, 'notFound');
+  assert.equal((await CC.addTag(far, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7' })).code, 'notFound');
+  assert.equal((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.Z.9' })).code, 'badCode');
+  assert.equal((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: 'RL.3.1' })).code, 'badCode', 'an ELA code is not a Math code');
+  assert.equal((await CC.addTag(ana, lesson.id, { framework: 'csta', code: '1B-AP-10' })).code, 'badFramework', 'CSTA tags stay on lesson_steps.standards');
+  assert.equal((await CC.addTag(ana, lesson.id, { framework: 'ccss-math', code: '3.OA.C.7', stepId: benStep.id })).code, 'badStep');
+  assert.deepEqual((await CC.lessonTags(lesson.id)).map(x => `${x.step_id}:${x.code}`).sort(), [':3.OA.B.5', `${write.id}:3.OA.D.9`, `${write.id}:W.3.2`].sort());
   const many = L.createLesson(ana, elm.id, { title: 'Lots' }).lesson;
   const codes = MATH.all({ top: true }).slice(0, CC.MAX_TAGS).map(s => s.id);
-  for (const c of codes) assert.ok(CC.addTag(ana, many.id, { framework: 'ccss-math', code: c }).ok);
-  assert.equal(CC.addTag(ana, many.id, { framework: 'ccss-math', code: MATH.all({ top: true })[CC.MAX_TAGS].id }).code, 'tooMany');
-  assert.ok(CC.removeTag(ana, many.id, { framework: 'ccss-math', code: codes[0] }).removed);
-  assert.equal(CC.removeTag(ben, many.id, { framework: 'ccss-math', code: codes[1] }).code, 'notFound');
+  for (const c of codes) assert.ok((await CC.addTag(ana, many.id, { framework: 'ccss-math', code: c })).ok);
+  assert.equal((await CC.addTag(ana, many.id, { framework: 'ccss-math', code: MATH.all({ top: true })[CC.MAX_TAGS].id })).code, 'tooMany');
+  assert.ok((await CC.removeTag(ana, many.id, { framework: 'ccss-math', code: codes[0] })).removed);
+  assert.equal((await CC.removeTag(ben, many.id, { framework: 'ccss-math', code: codes[1] })).code, 'notFound');
   assert.ok(L.deleteLesson(ana, many.id).ok);
   assert.equal(q.get('SELECT COUNT(*) n FROM lesson_standards WHERE lesson_id=?', many.id).n, 0, 'deleted with the lesson');
 });
 
-test('a copy keeps the tags on its own steps; deleting a step deletes its tags', () => {
+test('a copy keeps the tags on its own steps; deleting a step deletes its tags', async () => {
   const copy = L.copyLesson(ana, lesson.id).lesson;
-  const tags = CC.lessonTags(copy.id);
+  const tags = await CC.lessonTags(copy.id);
   const copiedWrite = L.steps(copy.id).find(s => s.kind === 'question');
   assert.deepEqual(tags.map(x => x.code).sort(), ['3.OA.B.5', '3.OA.D.9', 'W.3.2']);
   assert.ok(tags.filter(x => x.step_id).every(x => x.step_id === copiedWrite.id), 'on the copy\'s step, not the original\'s');
   assert.ok(L.deleteStep(ana, copiedWrite.id).ok);
-  assert.deepEqual(CC.lessonTags(copy.id).map(x => x.code), ['3.OA.B.5']);
+  assert.deepEqual((await CC.lessonTags(copy.id)).map(x => x.code), ['3.OA.B.5']);
   assert.ok(L.deleteLesson(ana, copy.id).ok);
 });
 
@@ -164,8 +164,8 @@ test('a copy keeps the tags on its own steps; deleting a step deletes its tags',
 const cl = L.assign(ana, cls.id, lesson.id).classLesson;
 const row = (v, id) => v.rows.find(r => r.id === id);
 
-test('before any work: coverage from the lesson, its tags and its game; every student has no data', () => {
-  const v = CC.classView(cls.id, 'ccss-math');
+test('before any work: coverage from the lesson, its tags and its game; every student has no data', async () => {
+  const v = await CC.classView(cls.id, 'ccss-math');
   const r7 = row(v, '3.OA.C.7');
   assert.equal(r7.status, 'covered');
   assert.deepEqual(r7.sources.lessons, [cl.id]);
@@ -178,13 +178,13 @@ test('before any work: coverage from the lesson, its tags and its game; every st
   const g3 = v.summary.find(s => s.grade === '3');
   assert.equal(g3.total, 25); assert.ok(g3.covered >= 4);
   // ELA: only the step tag W.3.2
-  const e = CC.classView(cls.id, 'ccss-ela');
+  const e = await CC.classView(cls.id, 'ccss-ela');
   assert.deepEqual(e.rows.map(r => r.id), ['W.3.2']);
   // a grade view lists every top-level code of the grade
-  assert.equal(CC.classView(cls.id, 'ccss-math', { grade: '3' }).rows.filter(r => r.grade === '3' && !r.parent).length, 25);
+  assert.equal((await CC.classView(cls.id, 'ccss-math', { grade: '3' })).rows.filter(r => r.grade === '3' && !r.parent).length, 25);
 });
 
-test('mastery from lesson work: practice, quiz items by their cat (or the step/lesson tags), meets at 80% over 3', () => {
+test('mastery from lesson work: practice, quiz items by their cat (or the step/lesson tags), meets at 80% over 3', async () => {
   // Mia finishes the game (Practiced for every Sum Racer code and the lesson tag) and gets the three 3.OA.C.7 items right.
   assert.ok(P.gameScore(mia, cl.id, play.id, 12, '12 laps').ok);
   for (const i of [0, 1, 2]) assert.ok(P.quizAnswer(mia, cl.id, quiz.id, i, 0).ok);
@@ -194,7 +194,7 @@ test('mastery from lesson work: practice, quiz items by their cat (or the step/l
   // Kim writes the answer (the step's own tags 3.OA.D.9 and the lesson tag) and gets one item right.
   assert.ok(P.answer(kim, cl.id, write.id, 'Because 6 x 7 is 7 sixes.').ok);
   assert.ok(P.quizAnswer(kim, cl.id, quiz.id, 0, 0).ok);
-  const v = CC.classView(cls.id, 'ccss-math');
+  const v = await CC.classView(cls.id, 'ccss-math');
   const r = row(v, '3.OA.C.7');
   assert.equal(r.by.get(mia.id).level, 'meets');
   assert.equal(r.by.get(mia.id).practiced, true, 'the game step practises it');
@@ -215,7 +215,7 @@ test('mastery from lesson work: practice, quiz items by their cat (or the step/l
   assert.ok(!v.rows.some(r2 => r2.id === '1B-AP-10'));
 });
 
-test('live runs: Tug of Math Live at its grade, and items with codes; Number Quest checks; other classes never count', () => {
+test('live runs: Tug of Math Live at its grade, and items with codes; Number Quest checks; other classes never count', async () => {
   const run = (mode, settings, items, scores, classId = cls.id) => {
     const id = `run${uid(8)}`;
     q.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, started_at, ended_at, items, settings) VALUES (?,?,?, 'class', ?, ?, ?, ?, ?)", id, ana.id, classId, mode, Date.now() - 5000, Date.now(), JSON.stringify(items), JSON.stringify(settings));
@@ -227,7 +227,7 @@ test('live runs: Tug of Math Live at its grade, and items with codes; Number Que
   run('tug', { tug: 'tug:6:90' }, [], [[nora, 0, 10]], elsewhere.id);
   // Number Quest: Kim completed 3.3 (practice) with 2 of 3 on its check.
   q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?)', kim.id, 'number-quest', 'explorer-3.3', 'explorer', 1, 2, 2, 3, 4);
-  const v = CC.classView(cls.id, 'ccss-math');
+  const v = await CC.classView(cls.id, 'ccss-math');
   const pct = row(v, '6.RP.A.3c');
   assert.equal(pct.sources.live, 1, 'the other class\'s run is not this class\'s');
   // 9 of 10 over grade 6's three codes: shared out (4/3/3 answered, 3/3/3 right), never 10 answers for each.
@@ -240,11 +240,11 @@ test('live runs: Tug of Math Live at its grade, and items with codes; Number Que
   assert.deepEqual([c7.by.get(kim.id).right, c7.by.get(kim.id).answered], [3, 4], 'the quiz item + the check (2 of 3)');
   assert.equal(c7.by.get(kim.id).practiced, true);
   assert.equal(v.students.find(p => p.id === nora.id).noData, false);
-  const e = CC.classView(cls.id, 'ccss-ela');
+  const e = await CC.classView(cls.id, 'ccss-ela');
   assert.deepEqual([row(e, 'RL.4.1').by.get(nora.id).right, row(e, 'RL.4.1').by.get(nora.id).answered], [0, 1]);
 });
 
-test('rubric sources: an interface the rubrics work can feed (no tables of its own here)', () => {
+test('rubric sources: an interface the rubrics work can feed (no tables of its own here)', async () => {
   const off = CC.registerRubricSource(({ classId, framework, studentIds }) => {
     assert.equal(classId, cls.id); assert.ok(studentIds.has(leo.id));
     return framework === 'ccss-math' ? [
@@ -256,12 +256,12 @@ test('rubric sources: an interface the rubrics work can feed (no tables of its o
   });
   const throwing = CC.registerRubricSource(() => { throw new Error('broken source'); });
   try {
-    const r = row(CC.classView(cls.id, 'ccss-math'), '3.OA.C.7');
+    const r = row(await CC.classView(cls.id, 'ccss-math'), '3.OA.C.7');
     assert.deepEqual(r.by.get(leo.id).rubric, { best: 2 / 3, n: 1 });
     assert.equal(r.by.get(leo.id).level, 'meets');
     assert.equal(r.rubricN, 1); assert.equal(r.rubricMean, 0.67);
   } finally { off(); throwing(); }
-  assert.equal(row(CC.classView(cls.id, 'ccss-math'), '3.OA.C.7').by.get(leo.id).rubric, null, 'unregistered');
+  assert.equal(row(await CC.classView(cls.id, 'ccss-math'), '3.OA.C.7').by.get(leo.id).rubric, null, 'unregistered');
 });
 
 // ---------------------------------------------------------------- pages and who may see them
@@ -355,7 +355,7 @@ test('the lesson editor shows the tags and links to the picker; students never s
   assert.ok(!kidPage.text.includes('3.OA.') && !kidPage.text.includes('W.3.2'), 'the student lesson page has no codes');
 });
 
-test('a Tug of Math step practises its lesson\'s grade only (never all eight grades at once)', () => {
+test('a Tug of Math step practises its lesson\'s grade only (never all eight grades at once)', async () => {
   const tug = seed('tug-of-math', 'Tug of Math');
   const graded = L.createLesson(ana, elm.id, { title: 'Tug', grade: 'Grade 6' }).lesson;
   L.addStep(ana, graded.id, { kind: 'game', title: 'Tug', gameId: tug.id });
@@ -363,7 +363,7 @@ test('a Tug of Math step practises its lesson\'s grade only (never all eight gra
   L.addStep(ana, plain.id, { kind: 'game', title: 'Tug', gameId: tug.id });
   const c2 = S.createClass(ana, elm.id, { name: 'Ana 6T' }).class;
   L.assign(ana, c2.id, graded.id); L.assign(ana, c2.id, plain.id);
-  const v = CC.classView(c2.id, 'ccss-math');
+  const v = await CC.classView(c2.id, 'ccss-math');
   assert.deepEqual(v.rows.map(r => r.id).sort(), [...OT.TUG_GRADES[6]].sort());
   assert.deepEqual(OT.stepGameCodes('tug-of-math', 'ccss-math', ''), []);
   assert.deepEqual(OT.stepGameCodes('tug-of-math', 'ccss-ela', '6'), []);
@@ -380,7 +380,7 @@ test('levelled games: a step practises only its lesson\'s grade or its locked tr
   const locked = mk('Race, track 9', '', sumRacer.id, 'level=9&lock=1');
   const fr = mk('Fractions', '3', ff.id);
   for (const x of [g4, plain, locked, fr]) assert.ok(P.gameScore(sam, x.cl.id, x.st.id, 5, '5').ok);
-  const v = CC.classView(c4.id, 'ccss-math');
+  const v = await CC.classView(c4.id, 'ccss-math');
   const at = id => row(v, id) && row(v, id).by.get(sam.id);
   // A grade 4 lesson with a Sum Racer step never marks grade 1 codes as practised.
   assert.equal(at('4.NBT.B.4').practiced, true);
@@ -408,7 +408,7 @@ test('levelled games: a step practises only its lesson\'s grade or its locked tr
   assert.ok(edPlain.text.includes('Give the lesson plan a grade'), 'and a hint to give it one');
 });
 
-test('Number Quest: own-account students count from when they joined; one check alone never meets', () => {
+test('Number Quest: own-account students count from when they joined; one check alone never meets', async () => {
   const c5 = S.createClass(ana, elm.id, { name: 'Ana NQ' }).class;
   const own = S.createSchoolAccount(ana, elm.id, { rosterName: 'Olu Pupil' }).user; S.addToClass(ana, c5.id, own.id);
   const sch = S.createSchoolAccount(ana, elm.id, { rosterName: 'Sol Pupil' }).user; S.addToClass(ana, c5.id, sch.id);
@@ -419,7 +419,7 @@ test('Number Quest: own-account students count from when they joined; one check 
   nq(own, 'explorer-2.1', 500, 3);   // home work before joining: not this class's
   nq(own, 'explorer-3.3', 2000, 3);  // after joining: counts
   nq(sch, 'explorer-2.1', 5, 3);     // a school account: counts whenever
-  const v = CC.classView(c5.id, 'ccss-math');
+  const v = await CC.classView(c5.id, 'ccss-math');
   const at = (id, u) => row(v, id) && row(v, id).by.get(u.id);
   assert.equal(at('3.NBT.A.2', own).answered, 0, 'home work before joining is left out');
   assert.equal(at('3.NBT.A.2', own).practiced, false);
@@ -427,7 +427,7 @@ test('Number Quest: own-account students count from when they joined; one check 
   assert.equal(at('3.OA.C.7', own).level, 'developing', 'one 3/3 check alone is not enough to meet');
   assert.equal(at('3.NBT.A.2', sch).level, 'developing');
   nq(sch, 'explorer-2.2', 6, 3);     // a second check on 3.NBT.A.2
-  const v2 = CC.classView(c5.id, 'ccss-math');
+  const v2 = await CC.classView(c5.id, 'ccss-math');
   assert.equal(row(v2, '3.NBT.A.2').by.get(sch.id).level, 'meets', 'two checks do');
 });
 

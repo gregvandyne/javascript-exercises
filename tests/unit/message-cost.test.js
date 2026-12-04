@@ -79,7 +79,7 @@ test('recordUsage keeps spend per money pool next to the site total', () => {
   assert.equal(q.get("SELECT calls FROM ai_spend_pool WHERE day=? AND pool='free'", d).calls, 2);
 });
 
-test('messageCosts: average, median and 90th percentile per quality; older builds estimated; budget maths', () => {
+test('messageCosts: average, median and 90th percentile per quality; older builds estimated; budget maths', async () => {
   q.run('DELETE FROM builder_turns'); q.run('DELETE FROM builder_usage'); q.run('DELETE FROM ai_spend_pool'); q.run('DELETE FROM ai_usage');
   // Normal: 0.05, 0.10, 0.15, 0.20 (one refunded: still a paid message) over the last 4 days.
   build({ ago: 3, usd: 0.05 }); build({ ago: 2, usd: 0.10 }); build({ ago: 1, usd: 0.15, refunded: true }); build({ ago: 0, usd: 0.20 });
@@ -98,7 +98,7 @@ test('messageCosts: average, median and 90th percentile per quality; older build
   // Free AI spend over the window: $3 (builds $1.30 + estimate, the rest is screening, reviews...).
   q.run("INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?, 'free', 3, 10)", day(1));
 
-  const c = stats.messageCosts(30);
+  const c = await stats.messageCosts(30);
   assert.equal(c.normal.n, 5); assert.equal(c.pro.n, 2); assert.equal(c.all.n, 7);
   assert.equal(c.normal.estimated, 1); assert.equal(c.pro.estimated, 0);
   const est = 0.5 + outPrice;
@@ -118,12 +118,12 @@ test('messageCosts: average, median and 90th percentile per quality; older build
   assert.equal(c.perDayCap, Math.floor(config.aiDailyBudgetUsd / c.all.avg));
 });
 
-test('messageCosts: other AI use that started before the first Builder message is paced over its own days', () => {
+test('messageCosts: other AI use that started before the first Builder message is paced over its own days', async () => {
   q.run('DELETE FROM builder_turns'); q.run('DELETE FROM builder_usage'); q.run('DELETE FROM ai_spend_pool'); q.run('DELETE FROM ai_usage');
   // $1 a day of screening, reviews and photo checks for 30 days; one $0.10 Builder message yesterday.
   for (let i = 0; i < 30; i++) q.run("INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?, 'free', ?, 1)", day(i), i === 1 ? 1.1 : 1);
   build({ ago: 1, usd: 0.10 });
-  const c = stats.messageCosts(30);
+  const c = await stats.messageCosts(30);
   assert.equal(c.activeDays, 2); near(c.perDay, 1 / 2);
   assert.equal(c.spendDays, 30);
   near(c.otherUsd, 30); near(c.projectedMonth, 30.1);
@@ -143,9 +143,9 @@ test('a crash mid-build keeps the cost of every model call already paid', async 
   assert.equal(row.status, 'failed'); near(row.usd, 0.2); assert.equal(row.usd_known, 1);
 });
 
-test('messageCosts with no messages yet: nothing divides by zero', () => {
+test('messageCosts with no messages yet: nothing divides by zero', async () => {
   q.run('DELETE FROM builder_turns'); q.run('DELETE FROM builder_usage'); q.run('DELETE FROM ai_spend_pool');
-  const c = stats.messageCosts(30);
+  const c = await stats.messageCosts(30);
   assert.equal(c.all.n, 0); assert.equal(c.all.avg, 0); assert.equal(c.expectedPerMonth, null); assert.equal(c.perDay, 0);
 });
 

@@ -86,7 +86,7 @@ async function chatGame(u) {
   const g = games.createGame(u.id, { title: 'Fraction Pizza', icon: '🍕' });
   games.addVersion(g.id, page('Pizza V1', '#FFF6D8'), { notes: 'First version', createdBy: u.id, safetyStatus: 'pass' });
   CO.ensureChat(u);
-  const r = CB.studioSend(u, g.id, 'Make the slices bigger.', 'en');
+  const r = await CB.studioSend(u, g.id, 'Make the slices bigger.', 'en');
   assert.ok(r.ok, JSON.stringify(r));
   await J.idle(); await runner.idle(g.id); await J.idle();
   turns.markSeen(g.id);   // seen: the next page has no notice of its own

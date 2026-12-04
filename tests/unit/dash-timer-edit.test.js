@@ -148,7 +148,7 @@ async function setup() {
   return env;
 }
 test.after(async () => { if (env) await env.done(); });
-const until = async (f, ms = 5000) => { const end = Date.now() + ms; while (Date.now() < end) { if (f()) return true; await new Promise(r => setTimeout(r, 100)); } return f(); };
+const until = async (f, ms = 5000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await f()) return true; await new Promise(r => setTimeout(r, 100)); } return f(); };
 const press = (page, kind, loc) => (kind === 'ipad' ? loc.tap() : loc.click());
 const digitsOf = (page, id) => page.locator(`[data-id="${id}"] .dw-digits`).first().textContent();
 /** The digits once they show this (a time set on the server shows when its answer comes). */

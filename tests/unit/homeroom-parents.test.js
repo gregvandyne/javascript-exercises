@@ -100,7 +100,7 @@ assert.ok(rd.ok, JSON.stringify(rd));
   const t = now();
   q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, rd.classLesson.id, cls.id, mia.id, book.id, book.pages.length, book.pages.length, t, 'library', '101', '111', t, t, t);
-  const r = HR.saveNotes(mia, cls, rd.classLesson.id, { happened: 'The fox ran home.', word: 'burrow', think: 'It was funny.' }, { happened: 'Something that happened', word: 'A new word', think: 'What I think' });
+  const r = await HR.saveNotes(mia, cls, rd.classLesson.id, { happened: 'The fox ran home.', word: 'burrow', think: 'It was funny.' }, { happened: 'Something that happened', word: 'A new word', think: 'What I think' });
   assert.ok(r.ok, JSON.stringify(r));
 }
 assert.ok(AT.mark(rivera, cls, mia.id, 'absent').ok);

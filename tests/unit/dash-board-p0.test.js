@@ -184,7 +184,7 @@ test('PDF: PDF files only, at most 10 MB; the newest 12 per teacher per class ar
   assert.equal(kept.length, D.PDFS_KEPT);
   assert.ok(!fs.existsSync(onDisk(D.pdfKey(ids[0]))) && !fs.existsSync(onDisk(D.pdfKey(ids[1]))));
   assert.ok(fs.existsSync(onDisk(D.pdfKey(ids.at(-1)))));
-  D.forgetUser(w.T.id);
+  await D.forgetUser(w.T.id);
   assert.ok(ids.every(id => !fs.existsSync(onDisk(D.pdfKey(id)))));
   assert.equal(q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=?", w.T.id).n, 0);
 });
@@ -289,7 +289,7 @@ test('PDF: deleting the school deletes its PDF files', async () => {
   const w = world();
   const { id } = await D.savePdf(w.T, w.A, samplePdf());
   assert.ok(fs.existsSync(onDisk(D.pdfKey(id))));
-  assert.equal(SD.deleteSchool(boss, w.oak.id).ok, true);
+  assert.equal((await SD.deleteSchool(boss, w.oak.id)).ok, true);
   assert.ok(!fs.existsSync(onDisk(D.pdfKey(id))));
   assert.equal(D.getPicture(id), null);
 });

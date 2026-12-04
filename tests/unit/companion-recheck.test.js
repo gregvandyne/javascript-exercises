@@ -18,7 +18,7 @@ const games = await import('../../server/services/games.js');
 const GSETS = await import('../../server/services/game-sets.js');
 const C = await import('../../server/services/oomba-chat.js');
 const { GAMES_META } = await import('../../server/services/companion-games.js');
-H.boot();
+await H.boot();
 
 const tm = () => games.getGameBySlug('time-master');
 const TM_K2 = { b: 'k2', p: ['k1', 'k2'], n: 4, s: 12 };

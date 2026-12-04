@@ -189,7 +189,7 @@ test('a teacher\'s account deleted takes their items off every teacher\'s desk; 
   const r = await HS.stage(t, second, { pick: hop.id });
   assert.ok(r.ok && !r.already);
   assert.equal((await HS.storedOf(second.id)).length, 3);
-  const res = AD.deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
+  const res = await AD.deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.ok(res.ok, JSON.stringify(res));
   const after = await HS.storedOf(second.id);
   assert.ok(after.every(x => x.by !== t.id));

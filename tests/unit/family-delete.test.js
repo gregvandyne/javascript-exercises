@@ -185,7 +185,7 @@ test('refused while the child is in a school or class (school records belong to 
   const page = await call(c, `/family/children/${token}/data`);
   assert.match(page.text, /is in a class/); assert.doesNotMatch(page.text, /\/delete"/);
   q.run("UPDATE school_members SET status='left' WHERE user_id=?", child.id);
-  assert.equal(deleteAccount(child.id, g).ok, true);
+  assert.equal((await deleteAccount(child.id, g)).ok, true);
 });
 
 test('after a delete: the admin still sees who made it, and the yearly limit still counts it (make, delete, make again frees nothing)', async () => {

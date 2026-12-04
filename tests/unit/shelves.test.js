@@ -21,7 +21,7 @@ const C = await import('../../server/services/courses.js');
 const { deicon } = await import('../support/deicon.js');  // icons read back as the emoji they stand for
 const { topicOf } = await import('../../server/routes/discover.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
@@ -106,7 +106,7 @@ test('the migration backfills an older database, and a re-import writes the shel
   }
   q.run("UPDATE games SET shelf='' WHERE slug='word-trail'");
   const { importGame } = await import('../../scripts/import-game.js');
-  importGame('seed-games/word-trail.html', 'seed-games/word-trail.json', G.getGameBySlug('word-trail').owner_id);
+  await importGame('seed-games/word-trail.html', 'seed-games/word-trail.json', G.getGameBySlug('word-trail').owner_id);
   assert.equal(G.getGameBySlug('word-trail').shelf, 'learn');
 });
 

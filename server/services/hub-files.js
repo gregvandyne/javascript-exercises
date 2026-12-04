@@ -121,7 +121,7 @@ export async function saveFile(u, c, bytes, name = '') {
   await blob.put(D.hubKey(id), bytes, { type: s.mime });
   q.run("INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use, title, kind, kept) VALUES (?,?,?,?,?,'hub',?,?,0)", id, u.id, c.id, bytes.length, now(), title, s.kind);
   // the files not kept: the newest UNKEPT_MAX (never the one on the class screen now)
-  const shown = (presentOf(c.id) || {}).file || '';
+  const shown = ((await presentOf(c.id)) || {}).file || '';
   const old = q.all("SELECT id FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=0 ORDER BY created_at DESC, rowid DESC", u.id).slice(UNKEPT_MAX);
   for (const p of old) if (p.id !== shown) D.dropPicture(p.id);
   audit(u.id, 'hub.file', c.id, { file: id, kind: s.kind, bytes: bytes.length, ...(from ? { from } : {}) });
@@ -136,11 +136,11 @@ export const viewOf = p => (p ? { id: p.id, title: p.title || '', kind: p.kind, 
  * file in My library opens in any of their classes). While its owner shows it on c's class screen: the class's own
  * teachers, aides and a substitute in the Hub or on its projector. Never a student's device (the gate lets none in).
  */
-export function canSee(viewer, pic, c = null, role = '') {
+export async function canSee(viewer, pic, c = null, role = '') {
   if (!pic || pic.use !== 'hub') return false;
   if (viewer && !viewer.is_guest && viewer.id === pic.owner_id) return true;
   if (!c || !['teacher', 'aide', 'sub'].includes(role)) return false;
-  const p = presentOf(c.id);
+  const p = await presentOf(c.id);
   return !!p && p.file === pic.id && p.by === pic.owner_id;
 }
 

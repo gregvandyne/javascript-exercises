@@ -30,14 +30,14 @@ import * as B from '../services/billing.js';
 import * as PA from '../services/plan-asks.js';
 import * as TP from '../services/teacher-plan.js';
 import { stepUp, passwordField, stripeTrouble } from './family.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { ico } from '../views/icon.js';
 
 /** The two-letter country of a school's "Set up my school" request ("United Kingdom" -> 'GB'), for the invoice form;
  *  '' when there is no request or the name isn't one we recognise. */
 let REGIONS = null;
-export function requestCountry(schoolId) {
-  const r = q.get("SELECT country FROM school_requests WHERE school_id=? ORDER BY created_at DESC LIMIT 1", schoolId);
+export async function requestCountry(schoolId) {
+  const r = await qa.get("SELECT country FROM school_requests WHERE school_id=? ORDER BY created_at DESC LIMIT 1", schoolId);
   const name = r && String(r.country || '').trim().toLowerCase().replace(/[.]/g, '');
   if (!name) return '';
   if (/^[a-z]{2}$/.test(name)) return name.toUpperCase();
@@ -115,22 +115,22 @@ router.post('/api/billing/school/:id/invoice-request/cancel', schoolGate, rateLi
 });
 router.get('/api/billing/school/:id/status', schoolGate, rateLimit('billing-status', 60, 60e3), async (req, res) => {
   const id = typeof req.query.checkout === 'string' ? req.query.checkout : '';
-  const state = id ? await C.checkoutReturnFor('school', req.school.id, id) : SB.schoolBilling(req.school).plan.entitled ? 'active' : 'none';
+  const state = id ? await C.checkoutReturnFor('school', req.school.id, id) : (await SB.schoolBilling(req.school)).plan.entitled ? 'active' : 'none';
   res.set('Cache-Control', 'no-store').json({ state });
 });
 
 // ---------------------------------------------------------------- "Ask my admin"
 /** Families (paid-plan pages) on for this request, and a signed-in, unbanned account that isn't a grown-up's. */
 const askGate = (req, res, next) => (F.familiesOn(req) && req.user && !req.user.is_guest && !req.user.banned && !isGrownup(req.user) ? next() : nope(req, res));
-router.post('/api/schools/:id/ask-plan', askGate, rateLimit('school-ask', 10, 3600e3), (req, res) => {
-  const r = PA.ask(req.user, req.params.id);
+router.post('/api/schools/:id/ask-plan', askGate, rateLimit('school-ask', 10, 3600e3), async (req, res) => {
+  const r = await PA.ask(req.user, req.params.id);
   if (!r.ok) return r.code === 'notFound' ? nope(req, res) : res.status(409).json({ error: req.t(`school.asks.errors.${r.code}`) });
   res.json({ ok: true, toast: req.t('school.asks.sent') });
 });
-router.post('/api/schools/:id/ask-plan/:aid/close', askGate, rateLimit('school-ask-close', 60, 3600e3), (req, res) => {
+router.post('/api/schools/:id/ask-plan/:aid/close', askGate, rateLimit('school-ask-close', 60, 3600e3), async (req, res) => {
   const s = SC.getSchool(req.params.id);
   if (!s || !billingTabOn(req, s)) return nope(req, res);
-  const r = PA.dismiss(req.user, s.id, req.params.aid);
+  const r = await PA.dismiss(req.user, s.id, req.params.aid);
   if (!r.ok) return nope(req, res);
   res.json({ ok: true, toast: req.t('school.asks.dismissed') });
 });
@@ -148,13 +148,13 @@ function asksList(req, s, asks) {
 }
 /** "Ask my admin" on a teacher's Me page (the account section, beside the Teacher plan), for a school where they are staff but not admin: while families are on,
  *  the school isn't archived and has an admin. No prices or plan details. */
-export function askPanel(req, s) {
+export async function askPanel(req, s) {
   const t = req.t, f = req.fmt, u = req.user;
   if (!F.familiesOn(req) || !PA.teacherHere(u, s.id)) return '';
   const school = SC.getSchool(s.id);
-  if (!school || school.archived_at || !PA.hasAdmin(s.id)) return '';
-  PA.closeIfPlanOn(s.id);
-  const mine = PA.myOpenAsk(u, s.id);
+  if (!school || school.archived_at || !(await PA.hasAdmin(s.id))) return '';
+  await PA.closeIfPlanOn(s.id);
+  const mine = await PA.myOpenAsk(u, s.id);
   let inner;
   if (PA.planOn(s.id)) inner = html`<p style="margin:0">${t('school.asks.hasPlan')}</p>`;
   else if (mine) inner = html`<p style="margin:0">${ico('✅', { size: 18 })} ${t('school.asks.askedOn', { date: f.date(mine.created_at) })}</p>`;
@@ -169,7 +169,7 @@ const plural = (t, key, n) => t(key, { count: n });
 /** The Billing tab of /school/:slug (school admins). Async: it reads the seat price from Stripe (cached). A school on
  *  the grandfathered per-student plan sees that plan (legacySchoolTab); every other school, teacher seats. */
 export async function schoolBillingTab(req, s) {
-  const v = SB.schoolBilling(s);
+  const v = await SB.schoolBilling(s);
   return v.legacy ? legacySchoolTab(req, s, v) : teacherSeatsTab(req, s, v);
 }
 
@@ -220,7 +220,7 @@ async function teacherSeatsTab(req, s, v) {
     else if (v.unsettled) parts.push(html`<p class="notice warn">${t('school.billing.errors.fixPayment')}</p>`);
   }
   if (price) parts.push(E('p', 'school.billing.tp.price', { price: f.money(price.unitAmount), daily }, ' class="small muted"'));
-  const asks = PA.openAsks(s.id);
+  const asks = await PA.openAsks(s.id);
   const head = html`${asks.length ? html`<section class="panel" id="plan-asks">${asksList(req, s, asks)}</section>` : ''}<section class="panel" aria-labelledby="bill-h" id="plan"><h2 id="bill-h">${t('school.billing.heading')}</h2>${parts}
     ${!may ? html`<p class="small muted">${t('school.billing.notOpen')}</p>` : ''}</section>`;
 
@@ -245,7 +245,7 @@ async function teacherSeatsTab(req, s, v) {
         ${sub.next_quantity ? html`<p><b>${t('school.billing.renewal.next', { seats: t('school.billing.tp.teachersN', { count: sub.next_quantity }) })}</b></p>` : ''}
         <form data-api="${api}/seats" data-reload class="planform" novalidate><input type="hidden" name="when" value="renewal">
           ${seatsField('seats-next', sub.next_quantity || Math.max(1, v.teachers), t('school.billing.tp.seatsHint', { teachers: teachersNow }))}
-          ${passwordField(req, 'pw-next')}${err}
+          ${await passwordField(req, 'pw-next')}${err}
           <button class="btn" type="submit">${t('school.billing.tp.renewalButton')}</button></form></section>`);
     }
     if (plan.entitled && plan.via === 'subscription') {
@@ -254,7 +254,7 @@ async function teacherSeatsTab(req, s, v) {
         ${sub.next_quantity && !v.renewing ? html`<p class="small"><b>${t('school.billing.renewal.next', { seats: t('school.billing.tp.teachersN', { count: sub.next_quantity }) })}</b></p>` : ''}
         <form data-api="${api}/seats" data-reload class="planform" novalidate>
           ${seatsField('seats-change', Math.max(sub.quantity, v.teachers), t('school.billing.tp.seatsHint', { teachers: teachersNow }))}
-          ${passwordField(req, 'pw-seats')}${err}
+          ${await passwordField(req, 'pw-seats')}${err}
           <button class="btn btn-primary" type="submit">${t('school.billing.tp.change.button')}</button></form></section>`);
     } else if (!v.unsettled && price) {
       actions.push(html`<div class="cols2 billing-free" id="free-vs-plan"><div class="panel"><h3>${ico('✅', { size: 18 })} ${t('school.billing.freeH')}</h3><p class="small">${t('school.billing.free', { free: config.builderDailyTurns })}</p></div>
@@ -265,14 +265,14 @@ async function teacherSeatsTab(req, s, v) {
           ${v.trialUsed ? '' : html`<div class="field"><label class="checkline"><input type="checkbox" name="trial" value="1" checked> ${E('span', 'school.billing.tp.trial', { days: config.teacherTrialDays })}</label></div>`}
           <ul class="small planterms"><li>${t('school.billing.pay.renew')}</li><li>${t('school.billing.pay.cancel')}</li><li>${t('school.billing.pay.tax')}</li></ul>
           <p class="small">${tHtml(t, 'school.billing.legal')}</p>
-          ${passwordField(req, 'pw-pay')}${err}
+          ${await passwordField(req, 'pw-pay')}${err}
           <button class="btn btn-primary" type="submit">${t('school.billing.tp.pay.button')}</button>
           <p class="small muted" style="margin-bottom:0">${t('school.billing.pay.stripe')}</p></form></section>`);
     }
     if (v.customer) {
       actions.push(html`<section class="panel" aria-labelledby="manage-h" id="manage"><h3 id="manage-h">${t('school.billing.manage.heading')}</h3>
         <p class="small muted">${t('school.billing.manage.text')}</p>
-        <form data-api="${api}/portal" class="planform">${passwordField(req, 'pw-portal')}${err}
+        <form data-api="${api}/portal" class="planform">${await passwordField(req, 'pw-portal')}${err}
           <button class="btn" type="submit">${t('school.billing.manage.button')}</button></form></section>`);
     }
     if (v.request) {
@@ -282,7 +282,7 @@ async function teacherSeatsTab(req, s, v) {
         <p>${tHtml(t, 'school.billing.invoice.requested', { date: f.date(v.request.created_at), seats: n, email: who })}</p>
         <form data-api="${api}/invoice-request/cancel" data-reload data-confirm="${t('school.billing.invoice.cancelConfirm')}"><button class="btn" type="submit">${t('school.billing.invoice.cancel')}</button></form></section>`);
     } else if (!(plan.entitled && plan.via === 'subscription') && !v.unsettled && price) {
-      actions.push(invoiceForm(req, s, api, seatsField('inv-seats', Math.max(1, v.teachers), t('school.billing.tp.seatsHint', { teachers: teachersNow }))));
+      actions.push(await invoiceForm(req, s, api, seatsField('inv-seats', Math.max(1, v.teachers), t('school.billing.tp.seatsHint', { teachers: teachersNow }))));
     }
   }
   const out = html`${head}${seatList}${actions}${contact}`;
@@ -290,9 +290,9 @@ async function teacherSeatsTab(req, s, v) {
 }
 
 /** The invoice / purchase-order request form (seats: the seats field to put in it). */
-function invoiceForm(req, s, api, seats) {
+async function invoiceForm(req, s, api, seats) {
   const t = req.t;
-  const country = requestCountry(s.id) || 'US', us = country === 'US';
+  const country = (await requestCountry(s.id)) || 'US', us = country === 'US';
   const fld = (name, label, { type = 'text', req: required = true, max = 100, auto = '', ltr = false, wide = false, value = '' } = {}) => html`<div class="field${wide ? ' wide' : ''}"><label for="inv-${name}">${label}${required ? '' : html` <span class="muted">${t('school.optional')}</span>`}</label>
     <input class="input" id="inv-${name}" name="${name}" type="${type}" maxlength="${max}" ${required ? 'required' : ''} ${auto ? html`autocomplete="${auto}"` : ''} ${ltr ? html`dir="ltr"` : ''} value="${value}"><span class="err" id="inv-${name}-err" aria-live="polite"></span></div>`;
   return html`<section class="panel" aria-labelledby="inv-h" id="invoice"><details><summary><h3 id="inv-h" style="display:inline">${t('school.billing.invoice.heading')}</h3></summary>
@@ -377,7 +377,7 @@ async function legacySchoolTab(req, s, v) {
   if (price) parts.push(html`<p class="small muted">${t('school.billing.price', { price: f.money(price.unitAmount), min: config.schoolMinSeats, perSeat: config.schoolTurnsPerSeat })}${LESSONS_PER_SEAT() ? ` ${t('school.billing.priceLessons', { count: LESSONS_PER_SEAT() })}` : ''}</p>`);
 
   // Teachers who asked for a School plan ("Ask my admin"), first.
-  const asks = PA.openAsks(s.id);
+  const asks = await PA.openAsks(s.id);
   const head = html`${asks.length ? html`<section class="panel" id="plan-asks">${asksList(req, s, asks)}</section>` : ''}<section class="panel" aria-labelledby="bill-h" id="plan"><h2 id="bill-h">${t('school.billing.heading')}</h2>${parts}
     ${!may ? html`<p class="small muted">${t('school.billing.notOpen')}</p>` : ''}</section>`;
 
@@ -391,7 +391,7 @@ async function legacySchoolTab(req, s, v) {
         ${sub.next_quantity ? html`<p><b>${t('school.billing.renewal.next', { seats: plural(t, 'school.billing.studentsN', sub.next_quantity) })}</b></p>` : ''}
         <form data-api="${api}/seats" data-reload class="planform" novalidate><input type="hidden" name="when" value="renewal">
           ${seatsField('seats-next', sub.next_quantity || Math.max(config.schoolMinSeats, v.students), t('school.billing.renewal.hint', { min: config.schoolMinSeats }))}
-          ${passwordField(req, 'pw-next')}${err}
+          ${await passwordField(req, 'pw-next')}${err}
           <button class="btn" type="submit">${t('school.billing.renewal.button')}</button></form></section>`);
     }
     if (plan.entitled && plan.via === 'subscription') {
@@ -400,7 +400,7 @@ async function legacySchoolTab(req, s, v) {
         ${sub.next_quantity && !v.renewing ? html`<p class="small"><b>${t('school.billing.renewal.next', { seats: plural(t, 'school.billing.studentsN', sub.next_quantity) })}</b></p>` : ''}
         <form data-api="${api}/seats" data-reload class="planform" novalidate>
           ${seatsField('seats-change', Math.max(sub.quantity, v.students), t('school.billing.seatsHint', { min: config.schoolMinSeats, students: studentsNow }))}
-          ${passwordField(req, 'pw-seats')}${err}
+          ${await passwordField(req, 'pw-seats')}${err}
           <button class="btn btn-primary" type="submit">${t('school.billing.change.button')}</button></form></section>`);
     } else if (!v.unsettled && price) {
       actions.push(freeVsPaid);
@@ -409,14 +409,14 @@ async function legacySchoolTab(req, s, v) {
           ${seatsField('seats-pay', Math.max(config.schoolMinSeats, v.students), t('school.billing.seatsHint', { min: config.schoolMinSeats, students: studentsNow }))}
           <ul class="small planterms"><li>${t('school.billing.pay.renew')}</li><li>${t('school.billing.pay.cancel')}</li><li>${t('school.billing.pay.tax')}</li></ul>
           <p class="small">${tHtml(t, 'school.billing.legal')}</p>
-          ${passwordField(req, 'pw-pay')}${err}
+          ${await passwordField(req, 'pw-pay')}${err}
           <button class="btn btn-primary" type="submit">${t('school.billing.pay.button')}</button>
           <p class="small muted" style="margin-bottom:0">${t('school.billing.pay.stripe')}</p></form></section>`);
     }
     if (v.customer) {
       actions.push(html`<section class="panel" aria-labelledby="manage-h" id="manage"><h3 id="manage-h">${t('school.billing.manage.heading')}</h3>
         <p class="small muted">${t('school.billing.manage.text')}</p>
-        <form data-api="${api}/portal" class="planform">${passwordField(req, 'pw-portal')}${err}
+        <form data-api="${api}/portal" class="planform">${await passwordField(req, 'pw-portal')}${err}
           <button class="btn" type="submit">${t('school.billing.manage.button')}</button></form></section>`);
     }
     // Invoice / PO: for a school without a plan (a card school changes its students above).
@@ -427,7 +427,7 @@ async function legacySchoolTab(req, s, v) {
         <form data-api="${api}/invoice-request/cancel" data-reload data-confirm="${t('school.billing.invoice.cancelConfirm')}"><button class="btn" type="submit">${t('school.billing.invoice.cancel')}</button></form></section>`);
     } else if (!(plan.entitled && plan.via === 'subscription') && !v.unsettled && price) {
       // The country from the school's set-up request (a UK school: GB, "Postcode", "County / region"), else US.
-      const country = requestCountry(s.id) || 'US', us = country === 'US';
+      const country = (await requestCountry(s.id)) || 'US', us = country === 'US';
       const fld = (name, label, { type = 'text', req: required = true, max = 100, auto = '', ltr = false, wide = false, value = '' } = {}) => html`<div class="field${wide ? ' wide' : ''}"><label for="inv-${name}">${label}${required ? '' : html` <span class="muted">${t('school.optional')}</span>`}</label>
         <input class="input" id="inv-${name}" name="${name}" type="${type}" maxlength="${max}" ${required ? 'required' : ''} ${auto ? html`autocomplete="${auto}"` : ''} ${ltr ? html`dir="ltr"` : ''} value="${value}"><span class="err" id="inv-${name}-err" aria-live="polite"></span></div>`;
       actions.push(html`<section class="panel" aria-labelledby="inv-h" id="invoice"><details><summary><h3 id="inv-h" style="display:inline">${t('school.billing.invoice.heading')}</h3></summary>

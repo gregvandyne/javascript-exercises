@@ -24,7 +24,7 @@ const { q } = await import('../../server/db.js');
 const { micGame, MIC_GAMES, MIC_POLICY } = await import('../../server/services/mic-games.js');
 const { SANDBOX, frameCsp } = await import('../../server/services/frame.js');
 const { scanVersion } = await import('../../server/services/scanner.js');
-seed({ quiet: true });
+await seed({ quiet: true });
 
 const server = createApp().listen(0); server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));

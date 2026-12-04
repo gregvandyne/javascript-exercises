@@ -10,7 +10,7 @@ import { createGuest, startSession, isGrownup } from '../auth.js';
 import { rateLimit, allow, ipOf, GUESTS_PER_IP_HOUR } from '../services/ratelimit.js';
 import { isStaff } from '../services/schools.js';
 import * as F from '../services/family.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import * as P from '../services/number-quest-placement.js';
 import * as NQ from '../services/number-quest-progress.js';
 import * as NQT from '../services/number-quest-tiers.js';
@@ -36,15 +36,15 @@ function ensureUser(req, res) {
   const guest = createGuest(); req.sessionId = startSession(res, guest.id, req.headers['user-agent']); req.user = guest;
   return guest;
 }
-const userOf = id => q.get('SELECT id, username, display_name FROM users WHERE id=?', String(id || '')) || null;
+const userOf = async id => (await qa.get('SELECT id, username, display_name FROM users WHERE id=?', String(id || ''))) || null;
 
 /** May this actor read and manage this student's placement? A platform admin; school staff who share a
  *  school with the student; or a grown-up whose family has the child linked. */
-export function canManagePlacement(actor, studentId) {
+export async function canManagePlacement(actor, studentId) {
   if (!actor || !studentId) return false;
   if (actor.role === 'admin') return true;
-  if (isStaff(actor) && q.get(`SELECT 1 FROM school_members a JOIN school_members b ON a.school_id=b.school_id
-      WHERE a.user_id=? AND b.user_id=? AND a.status='active' AND b.status='active' AND a.role!='student'`, actor.id, studentId)) return true;
+  if (isStaff(actor) && (await qa.get(`SELECT 1 FROM school_members a JOIN school_members b ON a.school_id=b.school_id
+      WHERE a.user_id=? AND b.user_id=? AND a.status='active' AND b.status='active' AND a.role!='student'`, actor.id, studentId))) return true;
   if (isGrownup(actor)) {
     const fam = F.familyOfOwner(actor.id);
     if (fam && F.childrenOf(fam.id).some(c => c.child_id === studentId && c.status === 'linked')) return true;
@@ -52,11 +52,11 @@ export function canManagePlacement(actor, studentId) {
   return false;
 }
 /** The student a note/override request is about: ?child= (or body child) for a manager, else the caller. */
-function targetOf(req) {
+async function targetOf(req) {
   const want = String((req.query && req.query.child) || (req.body && req.body.child) || '');
   if (!want || want === (req.user && req.user.id)) return { student: req.user, self: true };
-  const student = userOf(want);
-  return student && canManagePlacement(req.user, student.id) ? { student, self: false } : { student: null, self: false };
+  const student = await userOf(want);
+  return student && (await canManagePlacement(req.user, student.id)) ? { student, self: false } : { student: null, self: false };
 }
 
 // ------------------------------------------------------------------------------------------------- the game
@@ -140,9 +140,9 @@ router.post('/api/number-quest/testout/answer', ...api, (req, res) => {
 });
 
 // ------------------------------------------------------------------------------------------------- the note + overrides
-router.get('/number-quest/starting-point', (req, res) => {
+router.get('/number-quest/starting-point', async (req, res) => {
   if (!req.user || req.user.is_guest) return notFound(req, res);
-  const { student, self } = targetOf(req);
+  const { student, self } = await targetOf(req);
   if (!student || self) return notFound(req, res); // the note is a grown-up view, never the child's
   const placement = P.getPlacement(student);
   const note = placement && placement.rungs && Object.keys(placement.rungs).length ? rebuildNote(placement) : null;
@@ -286,9 +286,9 @@ router.get('/teachers/number-quest', (req, res) => {
   });
 });
 
-router.post('/api/number-quest/placement/override', ...api, (req, res) => {
+router.post('/api/number-quest/placement/override', ...api, async (req, res) => {
   if (!req.user || req.user.is_guest) return res.status(401).json({ error: req.t('errors.api.signInFirst') });
-  const { student, self } = targetOf(req);
+  const { student, self } = await targetOf(req);
   if (!student || self) return res.status(403).json({ error: req.t('errors.api.notFound') });
   const b = req.body || {};
   let p = P.getPlacement(student);

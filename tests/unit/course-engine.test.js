@@ -33,7 +33,7 @@ function writeDeck(mutate) {
 }
 writeDeck(() => {});
 C.useDeckDir(tmp);
-seed({ quiet: true });
+await seed({ quiet: true });
 const csq = C.getCourse('cs-quest'), cd = C.getCourse('cyber-defenders');
 let server, base, n = 0;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });

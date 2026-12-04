@@ -98,7 +98,7 @@ export const listedGame = g => !!g && lines.TTS_GAMES.has(g.slug) && isOfficial(
 /** A game made in the Builder whose fixed lines may be read (services/tts-built.js): published, not hidden, its
  *  published version passed by the safety scanner. Never an official game, a draft or a preview. */
 export const builtGame = async g => !listedGame(g) && (await BG.allowed(g));
-export const gameAllowed = async g => listedGame(g) || TG.allowed(g) || (await builtGame(g));
+export const gameAllowed = async g => listedGame(g) || (await TG.allowed(g)) || (await builtGame(g));
 /**
  * The play page's tts data for a game, or null (TTS off, no locale on, a game that may not use AI voices, nobody signed
  * in, a guest included). -> { tok, langs } where tok is bound to the user and the game for 2 hours.
@@ -156,7 +156,7 @@ async function resolve(req, b) {
       return { text: line.text, locale, role: line.role, rate: V.rateBucket(b.rate) };
     }
     // A game the admin switched on: words from its published version's own source only.
-    if (TG.allowed(g)) {
+    if (await TG.allowed(g)) {
       const text = TG.allowedText(g, b.text) || lines.kitLine(locale, b.text);
       if (!text) return { error: [422, 'filtered'] };
       return { text, locale, role: V.ROLES.includes(b.role) ? b.role : 'narrator', rate: V.rateBucket(b.rate) };
@@ -312,14 +312,14 @@ const usd = n => '$' + (+n || 0).toFixed(2);
 const mb = b => (b / 1048576).toFixed(1) + ' MB';
 const ttsLocaleList = () => LOCALES.map(l => l.code);
 router.get('/admin/voices', async (req, res) => {
-  const on = tts.ttsEnabled(), s = V.load(), st = tts.cacheStats(), use = usage.todayUse(), b = aiBudget.status();
+  const on = tts.ttsEnabled(), s = V.load(), st = await tts.cacheStats(), use = await usage.todayUse(), b = aiBudget.status();
   const allowed = new Set(config.ttsLocales);
   const onNow = config.ttsLocales.filter(l => s.locales[l].on);
   // The game to warm: picked on the page (?warm=slug), Hero of Sunvale by default.
   const warmGame = lines.GAMES[req.query.warm] ? String(req.query.warm) : 'hero-of-sunvale', warmTitle = lines.GAMES[warmGame].title;
   let est = null; try { est = await lines.estimate([warmGame], onNow.length ? onNow : config.ttsLocales); delete est.list; } catch { est = null; }
   const locales = LOCALES.filter(l => ttsLocaleList().includes(l.code));
-  const games_ = TG.list(), silent = TG.silentWhy();
+  const games_ = await TG.list(), silent = TG.silentWhy();
   const body = html`
   <div class="pagehead"><h1>${ico('🔊', { size: 36 })} AI voices</h1></div>
   ${on ? '' : html`<section class="panel" role="status"><b>AI voices are off.</b> They need TTS_ENABLED=1 and a key (TTS_API_KEY, or STT_API_KEY when both providers are openai). Until then nothing here can play, and every page uses the device's own voice.</section>`}
@@ -404,15 +404,15 @@ router.post('/api/admin/tts/warm', (req, res) => {
 });
 router.post('/api/admin/tts/warm/stop', (req, res) => res.json(lines.stop()));
 // A game's own switch (services/tts-games.js). GET ?game=<slug, id or link> -> { game }; POST { game, on } -> { ok, game }.
-router.get('/api/admin/tts/games', (req, res) => {
+router.get('/api/admin/tts/games', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  if (req.query.game == null) return res.json({ games: TG.list() });
+  if (req.query.game == null) return res.json({ games: await TG.list() });
   const g = TG.findGame(req.query.game);
-  return g ? res.json({ game: TG.info(g) }) : res.status(404).json({ error: 'No game with that name or link.' });
+  return g ? res.json({ game: await TG.info(g) }) : res.status(404).json({ error: 'No game with that name or link.' });
 });
-router.post('/api/admin/tts/games', (req, res) => {
+router.post('/api/admin/tts/games', async (req, res) => {
   const b = req.body || {};
   if (typeof b.on !== 'boolean') return res.status(400).json({ error: 'Say on or off.' });
-  const r = TG.set(req.user, TG.findGame(b.game), b.on);
+  const r = await TG.set(req.user, TG.findGame(b.game), b.on);
   return r.ok ? res.json(r) : res.status(r.status).json({ error: r.error });
 });

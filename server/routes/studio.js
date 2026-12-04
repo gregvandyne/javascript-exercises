@@ -39,12 +39,12 @@ import * as live from '../builder/live.js';
 import * as turns from '../builder/turns.js';
 import { allowanceFor, counter, familyOf, trustedMaker } from '../builder/usage.js';
 import { isSchoolStaff, classesOf as classesOfUser } from '../services/schools.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 /** Pro quality only because the server gives it to everyone (BUILDER_FULL_FOR_ALL), not as a teacher. */
 const isTrustedOnlyAsAll = u => !!config.builderFullForAll && !classesOfUser(u.id, 'teacher').length;
 /** The lesson build step this game is a student's work for (their own): its title and the way back to it, or null. */
-function lessonStepOf(u, gameId) {
-  const r = q.get(`SELECT p.class_lesson_id cl, p.step_id sid, s.title, c.class_id cid FROM step_progress p JOIN lesson_steps s ON s.id=p.step_id
+async function lessonStepOf(u, gameId) {
+  const r = await qa.get(`SELECT p.class_lesson_id cl, p.step_id sid, s.title, c.class_id cid FROM step_progress p JOIN lesson_steps s ON s.id=p.step_id
     JOIN class_lessons c ON c.id=p.class_lesson_id WHERE p.user_id=? AND p.game_id=? AND c.removed_at IS NULL ORDER BY p.updated_at DESC LIMIT 1`, u.id, gameId);
   return r ? { title: r.title || '', href: `/class/${r.cid}/lessons/${r.cl}#step-${r.sid}` } : null;
 }
@@ -296,7 +296,7 @@ export function buildShelfCtx(req, base = '/build') {
     top: base === '/build' ? html`<p class="build-hero build-hero-compact"><b>${t('build.hero.heading')}</b> <span>${t('build.hero.text')}</span></p>` : '' };
 }
 
-router.get('/build', requireBuilder, (req, res) => {
+router.get('/build', requireBuilder, async (req, res) => {
   const t = req.t;
   // School staff have no Build page: Teaching tools holds it (routes/tools-home.js; docs/decisions.md "Teaching tools
   // holds Build and My library"). Its address, bookmarks and links already sent keep working: /build opens Make, and
@@ -313,9 +313,9 @@ router.get('/build', requireBuilder, (req, res) => {
   }
   const opts = { title: t('nav.build'), active: 'build', head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}">`), scripts: ['/js/build.js'] };
   const ctx = buildShelfCtx(req);
-  if (shelfRedirect(req, res, ctx) || shelfReply(req, res, ctx)) return;
+  if (shelfRedirect(req, res, ctx) || (await shelfReply(req, res, ctx))) return;
   // School staff build lessons (build.titleForTeachers, docs/decisions.md "Teachers say lessons"); kids build games.
-  const body = html`<div class="pagehead"><h1>${ico('🛠️', { size: 36 })} ${t('build.title')}</h1></div>${shelf(req, ctx)}`;
+  const body = html`<div class="pagehead"><h1>${ico('🛠️', { size: 36 })} ${t('build.title')}</h1></div>${await shelf(req, ctx)}`;
   page(req, res, { ...opts, body, scripts: ['/js/build.js', '/js/shelf.js'] });
 });
 
@@ -323,7 +323,7 @@ router.get('/build', requireBuilder, (req, res) => {
  *  tools) for students and kids, "← My games" (Build) for everyone else. */
 const studioBack = req => (S.isSchoolStaff(req.user) ? { back: '/tools?view=library', backLabel: req.t('myLibrary.title') }
   : studyFor(req.user) ? { back: '/study/mine', backLabel: req.t('study.tabs.mine') } : { back: '/build', backLabel: req.t('home.rails.mine') });
-router.get('/studio/:id', requireBuilder, (req, res) => {
+router.get('/studio/:id', requireBuilder, async (req, res) => {
   const t = req.t;
   const g = loadEditable(req, res, { api: false }); if (!g) return;
   if (req.user.id === g.owner_id) turns.markSeen(g.id);   // the owner sees how the last build ended: no more "Ready" news
@@ -335,7 +335,7 @@ router.get('/studio/:id', requireBuilder, (req, res) => {
   // Pro quality for everyone (a student included): "for teachers" only when they are one.
   const proKey = isSchoolStaff(req.user) || !isTrustedOnlyAsAll(req.user) ? 'studio.chat.proIncluded' : 'studio.chat.proIncludedAll';
   // Opened from a lesson's build step: a strip back to that lesson (where Hand in is).
-  const step = lessonStepOf(req.user, g.id);
+  const step = await lessonStepOf(req.user, g.id);
   // The microphone is allowed on this page only (the game frame never gets it): for speech to text, and for the preview's
   // loudness (a game that uses BRB.loudness: this page listens after a tap and passes the preview one number at a time).
   if (state.mic || state.loud) res.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=(), interest-cohort=()');
@@ -480,7 +480,7 @@ router.post('/api/studio/:id/chat', requireBuilder, rateLimit('builder', 20, 60e
   if (b.detach) {
     const first = !g.current_version_id && !isBusy(g.id) && !b.continueOf;
     const r = await submit(opts);
-    if (first && r.status === 202 && r.job && !r.retried) chatFollows(req, g, r.job);
+    if (first && r.status === 202 && r.job && !r.retried) await chatFollows(req, g, r.job);
     return res.status(r.status).json(r.body);
   }
   live.sseHeaders(res);
@@ -500,12 +500,12 @@ router.post('/api/studio/:id/chat', requireBuilder, rateLimit('builder', 20, 60e
  *  in the Oomba chat; one version for a first build (3 Dec 2026)"). Without the chat (kids, a teacher without the
  *  Teacher plan, building in the chat off) nothing changes: Studio shows the build as it always did. Never fails the
  *  build: if the chat cannot take it (Oomba is answering, too many cards), Studio's own progress still shows. */
-function chatFollows(req, g, job) {
+async function chatFollows(req, g, job) {
   try {
     if (!CB.docksIn(req.user, g)) return;
     const r = CO.reset(req.user); if (!r.ok) return;
     CO.ensureChat(req.user);
-    CB.followBuild(req.user, g.id, job, req.locale || 'en');
+    await CB.followBuild(req.user, g.id, job, req.locale || 'en');
   } catch (e) { log('error', 'studio build not followed in the chat', { game: g.id, error: e.message }); }
 }
 

@@ -34,7 +34,7 @@ function writeDeck(mutate) {
 }
 writeDeck(() => {});
 C.useDeckDir(tmp);
-seed({ quiet: true });
+await seed({ quiet: true });
 const course = C.getCourse('cs-quest');
 const beatSlide = () => C.getStep(course, '1b-1.5').slides.find(s => s.story);
 const storyProblems = () => C.deckProblems('1b').filter(p => p.includes('story was dropped'));

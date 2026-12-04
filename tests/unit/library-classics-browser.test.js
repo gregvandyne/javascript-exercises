@@ -21,7 +21,7 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.LIBRARY_SHOTS || '';
 
-seed({ quiet: true });
+await seed({ quiet: true });
 const s = librarySeed({ book: null });
 const LAPTOP = { viewport: { width: 1280, height: 720 }, deviceScaleFactor: SHOTS ? 2 : 1 };
 

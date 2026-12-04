@@ -97,10 +97,10 @@ router.get(STUDY, requireBuilder, (req, res) => {
   page(req, res, { title: t('nav.study'), active: 'study', head: CSS, body });
 });
 
-router.get(MINE, requireBuilder, (req, res) => {
+router.get(MINE, requireBuilder, async (req, res) => {
   const t = req.t;
   if (!studyFor(req.user)) return elsewhere(req, res);
   const ctx = { ...buildShelfCtx(req, MINE), top: '' };
-  if (shelfRedirect(req, res, ctx) || shelfReply(req, res, ctx)) return;
-  page(req, res, { title: t('study.tabs.mine'), active: 'study', head: CSS, body: html`${head(req, 'mine')}${shelf(req, ctx)}`, scripts: ['/js/build.js', '/js/shelf.js'] });
+  if (shelfRedirect(req, res, ctx) || (await shelfReply(req, res, ctx))) return;
+  page(req, res, { title: t('study.tabs.mine'), active: 'study', head: CSS, body: html`${head(req, 'mine')}${await shelf(req, ctx)}`, scripts: ['/js/build.js', '/js/shelf.js'] });
 });

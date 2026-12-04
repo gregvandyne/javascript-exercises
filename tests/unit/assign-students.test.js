@@ -97,9 +97,9 @@ test('whole class by default: every student sees it, works on it and counts', as
     assert.equal(P.toDoFor(x.c.id, k.id).length, 1);
   }
   assert.equal((await post(`/api/progress/${cl.id}/${steps[0].id}/done`, x.cal, {})).status, 200);
-  const gb = P.classProgress(x.c.id);
+  const gb = await P.classProgress(x.c.id);
   assert.ok(gb.students.every(p => !p.cells[0].na));
-  assert.equal(P.lessonSummaries(x.c.id)[cl.id].students, 3);
+  assert.equal((await P.lessonSummaries(x.c.id))[cl.id].students, 3);
   // The lesson page's Assign form offers Whole class, picked, and Some students with the class's roster names.
   const page = (await get(`/teach/lessons/${x.lesson('Not yet assigned').l.id}`, x.teacher)).text;
   assert.match(page, /<input type="radio" name="who" value="all" id="as-w-all" checked>/);
@@ -146,7 +146,7 @@ test('some students: only they see it, can work on it and count; the others get 
   assert.equal(csvRow(csv, 'Cal Gamma').split(',')[col], 'Not assigned');
   assert.equal(csvRow(csv, 'Ann Alpha').split(',')[col], '1/2');
   // Lessons tab: "2 students" and done of 2.
-  const sums = P.lessonSummaries(x.c.id)[cl.id];
+  const sums = (await P.lessonSummaries(x.c.id))[cl.id];
   assert.equal(sums.students, 2); assert.equal(sums.some, true);
   const tab = (await get(`/class/${x.c.id}?view=assigned`, x.teacher)).text;
   assert.match(tab, /2 students/);
@@ -163,7 +163,7 @@ test('changing the students later: work by a student taken off stops counting; W
   // Cal did all the work (late, and a quiz scored 1 of 2) while it was for everyone.
   assert.ok(P.markDone(x.cal, cl.id, steps[0].id).ok);
   q.run(`INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, marks, started_at, done_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`, cl.id, steps[1].id, x.cal.id, 'done', '10', Date.now(), Date.now(), Date.now());
-  let cal = P.classProgress(x.c.id).students.find(p => p.id === x.cal.id);
+  let cal = (await P.classProgress(x.c.id)).students.find(p => p.id === x.cal.id);
   assert.equal(cal.overall, 100); assert.equal(cal.score.pct, 50); assert.equal(cal.lateCount, 1);
   // The ⋯ menu's form: Some students, Ann only.
   const menu = (await get(`/class/${x.c.id}?view=assigned`, x.teacher)).text;
@@ -171,14 +171,14 @@ test('changing the students later: work by a student taken off stops counting; W
   const r = await post(`/api/class-lessons/${cl.id}`, x.teacher, { opensAt: '', dueAt: '2020-01-01', who: 'some', students: x.ann.id });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.deepEqual(L.studentsOfLesson(cl.id), [x.ann.id], 'one ticked box arrives as a string');
-  cal = P.classProgress(x.c.id).students.find(p => p.id === x.cal.id);
+  cal = (await P.classProgress(x.c.id)).students.find(p => p.id === x.cal.id);
   assert.equal(cal.cells[0].na, true);
   assert.equal(P.hasOpenWork(cal), false);
   assert.equal(cal.score, null, 'Score: nothing'); assert.equal(cal.lateCount, 0, 'late: nothing'); assert.equal(cal.overall, 0);
   const rep = await studentReport(x.c.id, x.cal.id);
   assert.equal(rep.workDone, null); assert.equal(rep.score, null); assert.equal(rep.lateCount, 0);
   assert.match((await get(`/class/${x.c.id}/student/${x.cal.id}`, x.teacher)).text, /<span class="sr-only">Not assigned<\/span>/);
-  const ann = P.classProgress(x.c.id).students.find(p => p.id === x.ann.id);
+  const ann = (await P.classProgress(x.c.id)).students.find(p => p.id === x.ann.id);
   assert.equal(ann.cells[0].na, undefined); assert.equal(ann.overall, 0, 'Ann has it and has not started: 0 %');
   assert.equal(ann.lateCount, 1, 'and she is late');
   // The ⋯ menu shows the list ticked now.
@@ -191,7 +191,7 @@ test('changing the students later: work by a student taken off stops counting; W
   // Whole class again: Cal's work counts again, and he sees it.
   assert.equal((await post(`/api/class-lessons/${cl.id}`, x.teacher, { who: 'all' })).status, 200);
   assert.deepEqual(L.studentsOfLesson(cl.id), []);
-  cal = P.classProgress(x.c.id).students.find(p => p.id === x.cal.id);
+  cal = (await P.classProgress(x.c.id)).students.find(p => p.id === x.cal.id);
   assert.equal(cal.overall, 100); assert.equal(cal.score.pct, 50);
   assert.equal((await get(`/class/${x.c.id}/lessons/${cl.id}`, x.cal)).status, 200);
   // Removed and assigned again: for whoever the new assign says.
@@ -321,5 +321,5 @@ test('the class dashboard offers only whole-class lessons; the digest leaves a s
   const { classSummary } = await import('../../server/services/digest.js');
   // Only the some-students lesson open: Bea and Cal have nothing of their own to start.
   assert.ok(L.unassign(x.teacher, L.classLessons(x.c.id).find(z => z.lesson_id === w.l.id).id).ok);
-  assert.equal(classSummary(S.getClass(x.c.id)).notStarted, 1, 'only Ann has not started');
+  assert.equal((await classSummary(S.getClass(x.c.id))).notStarted, 1, 'only Ann has not started');
 });
