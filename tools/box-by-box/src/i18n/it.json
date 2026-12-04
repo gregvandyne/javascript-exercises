@@ -413,6 +413,7 @@
 "q.pressCheck":"Premi Verifica, o Invio.",
 "q.skip.addCarried":"{a} × {b} = {p}. Ora aggiungi il riporto {c}: quanto fa {p} + {c}?",
 "q.notQuite":"Non proprio.",
+"q.notYet": "Non ancora.",
 "q.skip.notIt":"{x} non va bene. Conta con ▲ per trovarlo.",
 "q.skip.notItMul":"{x} non è {a} × {b}. Conta di {a} in {a} con ▲ per trovarlo.",
 "q.skip.first":"Prima conta con ▲.",

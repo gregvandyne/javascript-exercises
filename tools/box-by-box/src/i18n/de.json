@@ -413,6 +413,7 @@
 "q.pressCheck":"Tipp auf Prüfen oder drück Enter.",
 "q.skip.addCarried":"{a} × {b} = {p}. Jetzt rechne den Übertrag {c} dazu: Was ist {p} + {c}?",
 "q.notQuite":"Nicht ganz.",
+"q.notYet": "Noch nicht.",
 "q.skip.notIt":"{x} stimmt nicht. Zähl mit ▲, um es zu finden.",
 "q.skip.notItMul":"{x} ist nicht {a} × {b}. Zähl mit ▲ in {a}er-Schritten, um es zu finden.",
 "q.skip.first":"Zähl zuerst mit ▲.",

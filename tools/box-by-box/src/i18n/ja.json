@@ -386,6 +386,7 @@
 "q.pressCheck":"「チェック」か Enter をおそう。",
 "q.skip.addCarried":"{a} × {b} = {p}。こんどはくり上がりの {c} をたそう。{p} + {c} は？",
 "q.notQuite":"おしい。",
+"q.notYet": "まだだよ。",
 "q.skip.notIt":"{x} じゃないよ。▲で数えて見つけよう。",
 "q.skip.notItMul":"{x} は {a} × {b} じゃないよ。▲で {a} ずつ数えて見つけよう。",
 "q.skip.first":"まず▲で数えよう。",

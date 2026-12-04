@@ -413,6 +413,7 @@
 "q.pressCheck":"Tik op Controleer, of druk op Enter.",
 "q.skip.addCarried":"{a} × {b} = {p}. Tel er nu de {c} bij die je onthield: wat is {p} + {c}?",
 "q.notQuite":"Nog niet helemaal.",
+"q.notYet": "Nog niet.",
 "q.skip.notIt":"{x} klopt niet. Tel met ▲ om het te vinden.",
 "q.skip.notItMul":"{x} is niet {a} × {b}. Tel met ▲ met sprongen van {a} om het te vinden.",
 "q.skip.first":"Tel eerst met ▲.",
