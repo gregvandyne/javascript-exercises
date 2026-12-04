@@ -21852,3 +21852,24 @@ first 13 services moved to the async database API with it, in two batches, each 
   activity cards do. Its words in every language (toolsHome.cards.fractionLab). A HIDDEN_GAMES env list that names it
   would still hide it and its card.
 - Tests: tests/unit/tools-home.test.js (the card, its words in every language).
+
+## Zero-downtime deploys: every call async (4 Dec 2026)
+PR 2d of docs/plans/zero-downtime-deploys.md: every service, route, script, test and the boot path use the async
+database API, the sync `q`/`tx` are removed, and the async ones took their names (`q`, `tx`, `inTx`; verify-change's
+`dryRun`). What moved and what was found is in the plan ("PR 2d: what moved").
+- **One API, the same on both drivers.** Nothing can reach the connection synchronously any more except `migrate()` at
+  import (SQLite-only, replaced by `scripts/migrate.js` for Postgres) and SQLite's own statistics (`data-size.js`), so
+  the PR 3 swap is an adapter, not another sweep. `syncWrite` (the guard against a sync write joining someone else's
+  async transaction) went with the sync API: there is nothing left for it to guard.
+- **Three checks beyond the codemod, because a missed `await` is silent.** A promise is truthy: `if (canManage(u))`
+  lets everyone through. Calls of async functions that aren't awaited (across modules), the TypeScript checker's
+  floating and misused promises, and a walk for a promise used as a value; each find fixed by hand. Two of them were
+  permission gates (the chat's Teacher plan, the brand and deck routes' teacher check).
+- **Order kept where sync code had it for free.** A socket's messages are handled one at a time (a message can wait on
+  the database now, and the next must not overtake it); the Builder's events reach a viewer in order and a checkpoint
+  waits for what was already sent (`caughtUp`). On SQLite `tx` still takes its lock in call order.
+- **The codemod is removed** with the sync API (it rewrites calls that no longer exist); the scripts that checked its
+  work were one-off and are not in the repository. `scripts/check-awaits.js` stays and checks `q`/`tx`.
+- **Read-modify-write is still listed, not fixed**: docs/plans/db-async-rmw.md (477 functions in 90 files, plus
+  `ensureLayouts`, the Builder chat's order and the `Promise.all` maps that write). That is 2e, before Postgres.
+- Behaviour is unchanged on SQLite: the same SQL on the same connection.

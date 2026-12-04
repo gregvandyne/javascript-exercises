@@ -1,6 +1,6 @@
 # Zero-downtime deploys: move off the persistent disk
 
-Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`), PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") PR 2a (every file through the blobstore's async API, so `BLOB_BACKEND=r2` works end to end for files; docs/decisions.md "Zero-downtime deploys: every file through the blobstore") PR 2b (the async database API `qa`/`txa` beside the sync `q`/`tx`, and `scripts/check-awaits.js`; docs/decisions.md "Zero-downtime deploys: the async database API") and PR 2c (the codemod and the first 13 services; docs/decisions.md "Zero-downtime deploys: the codemod") are built; production stays on the disk. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
+Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`), PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") PR 2a (every file through the blobstore's async API, so `BLOB_BACKEND=r2` works end to end for files; docs/decisions.md "Zero-downtime deploys: every file through the blobstore") PR 2b (the async database API `qa`/`txa` beside the sync `q`/`tx`, and `scripts/check-awaits.js`; docs/decisions.md "Zero-downtime deploys: the async database API") PR 2c (the codemod and the first 13 services; docs/decisions.md "Zero-downtime deploys: the codemod") and PR 2d (every call async, the sync API removed and `qa`/`txa` renamed `q`/`tx`; docs/decisions.md "Zero-downtime deploys: every call async") are built; production stays on the disk. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
 lighter "Oomba is updating" retry screen is covered only in section 10. Nothing here is built until the owner says go.
 
 
@@ -276,7 +276,7 @@ whole unit suite green on SQLite and production unchanged:
 | 2a | Files: every remaining disk-only path (`*Sync`, `localPath`) moved to the blobstore's async API: dash pictures and PDFs, Hub files and an image's type, Builder uploads read for a turn, the AI voice cache check and clean-up, stories built in a temporary folder and put, served and deleted through it. Tests run each path on the disk and on R2 over a fake S3 (tests/unit/blob-paths.test.js) | Built |
 | 2b | The async API beside the old one: `server/db/sqlite.js` adapter, `await q.get/all/run`, `await tx(async () => ...)` with AsyncLocalStorage (any `q` inside a transaction uses its connection), and `scripts/check-awaits.js` (an unawaited `q`/`tx` promise fails CI). Nothing moved yet. Built as `qa`/`txa` (`server/db/async.js`), renamed `q`/`tx` when 2d removes the sync ones; tests/unit/db-async.test.js, tests/unit/check-awaits.test.js | Built |
 | 2c | The codemod (jscodeshift) and the first batches: leaf services (no callers in other services) and their tests, module by module, the suite green after each batch; each batch's read-modify-write sites listed for 2e. Built: `scripts/db-async-codemod.js` (tests/unit/db-async-codemod.test.js) and 13 services in two batches (below) | Built |
-| 2d | The remaining services, routes, scripts and the boot path (`migrate()` at import, `recover()`s, jobs), then the 25 raw driver calls and the 15 `.pluck/.iterate/.raw`; the sync `q` is removed | |
+| 2d | The remaining services, routes, scripts and the boot path (`migrate()` at import, `recover()`s, jobs), then the 25 raw driver calls and the 15 `.pluck/.iterate/.raw`; the sync `q` is removed. Built: every call on the async API, `qa`/`txa` renamed `q`/`tx` (below); the read-modify-write list for 2e in docs/plans/db-async-rmw.md | Built |
 | 2e | The race audit: every one of the 231 `tx` blocks and each listed read-modify-write gets an atomic update, an upsert or a `tx` that reads inside it; race tests (100 parallel calls: AI spend, Builder turns, chat usage, login lockout, seat claims) | |
 
 ### PR 2c: what moved (4 Dec 2026)
@@ -309,6 +309,43 @@ following its own helpers; one across modules added by hand):
 - `services/proof-insights.js` `ask`: the cached read, then the insert (two asks can both call the AI);
 - `services/flash-progress.js` `record`: the old marks (through `progress.get`), then the update (two saves at once
   can lose a miss).
+
+### PR 2d: what moved (4 Dec 2026)
+Every service, route, script, test and the boot path now use the async API; the sync `q`/`tx` are gone, and `qa`/`txa`
+took their names (`q`, `tx`; `inAsyncTx` is `inTx`, `dryRunAsync` is `dryRun`). Four batches with the codemod (about
+3,800 functions made async across 811 files in the last one), then the tests' own sync calls, then the rename (a
+scope-aware rename of the database API's names only, never a local of the same name). The codemod
+(`scripts/db-async-codemod.js`) and its test were removed with the sync API: they rewrite calls that no longer exist.
+
+- **What the codemod couldn't see, found by three extra checks** (all run over server/, scripts/ and tests/ before the
+  rename): a cross-module scan for calls of async functions that aren't awaited (it follows re-exported namespaces in
+  test helpers, destructuring from a namespace, `export { x }`, aliases, local wrappers, the left side of `||` and async
+  functions handed to array methods); the TypeScript checker over the JavaScript (`no-floating-promises`,
+  `no-misused-promises` with conditionals); and a type walk for a promise used as a truth value, compared, put in a
+  template or read as an object. Each find was fixed by hand. The serious ones were gates that a promise always passes:
+  the Oomba chat's Teacher-plan gate in `routes/companion*.js` (`req.user && CO.companionFor(req.user)`), and, in
+  main's new code merged in, the brand and deck routes' teacher check (`routes/decks.js`) and `canSetSchoolBrand`. All
+  caught before they shipped, and now awaited.
+- **Ordering that was free when everything was synchronous.** The live game sockets (`classlive-socket.js`,
+  `manip-socket.js`) now handle one message at a time, in order: `hello` waits on the sign-in lookup, and a player's next
+  message was being read as a second hello (the socket closed; found by `homeroom-livegame-browser`).
+- **Behaviour kept on purpose.** `scripts/check-awaits.js` passes. Calls a test leaves pending on purpose (a request
+  held behind a screening, `admin-alerts`' `runDue`) are not awaited.
+- **The boot path.** `recover()`, the chat's and jobs' recovery and the cross-school aide check are awaited before the
+  server listens. The shutdown waits for an async stop (live sessions saved) within the grace. `migrate()` stays on the
+  driver at import, before anything else runs: it is SQLite-only and is replaced by `scripts/migrate.js` for Postgres
+  (PR 4). The raw handle `db` is left for it, `data-size.js` (SQLite's own statistics) and two SQLite-only scripts.
+- **The Builder's event order.** An event that needs a lookup to tailor it (version, done, turn) now reaches a viewer
+  through a per-viewer queue, in order. A checkpoint (`between`, `ctx.pending`) and the end of a build (`ended`) first
+  wait until the events already sent have reached every viewer and every follow-up past its screening is stored
+  (`caughtUp`): what was one synchronous step before. A follow-up still being screened is not waited for: if the build
+  ends first it becomes the next build, as before.
+- **`map` → `await Promise.all`.** Kept (340 places): on SQLite the calls still run one at a time in call order. Those
+  whose callback writes are on the 2e list: on Postgres they run in parallel.
+
+**Read-modify-write for 2e.** The codemod listed 477 functions in 90 server files that read, then write, outside one
+transaction: `docs/plans/db-async-rmw.md`, with the three kinds of site it adds (`ensureLayouts`, the Builder chat's
+order, and the `Promise.all` maps that write).
 
 Before `BLOB_BACKEND=r2` is switched on (independent of 2b to 2e): the Cloudflare DPA signed and recorded (section 9),
 then on staging `scripts/files-to-r2.js --copy`, the switch, and a smoke of pictures, Hub files, uploads, AI voices and
