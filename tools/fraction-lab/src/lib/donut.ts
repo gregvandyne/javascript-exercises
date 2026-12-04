@@ -1,17 +1,13 @@
-// Geometry for a donut (or any other item) drawn in a 400×400 box centred on (200, 200).
+// Geometry for a round lab sample (the file keeps the game's first item's name) drawn in a 400×400 box centred on (200, 200).
 // Group 0 starts at twelve o'clock and groups go clockwise.
 
 import type { Item } from './items.ts'
-import { CHEESE_MIN_RADIUS } from './pizzaArt.ts'
 import { MAX_WHOLE } from './problem.ts'
 
 export const CENTER = 200
 export const OUTER_RADIUS = 186
-export const HOLE_RADIUS = 56
 /** How far each group sits out from the centre once chopped. */
 export const CHOP_GAP = 12
-/** A pepperoni's radius. */
-export const PEPPERONI_RADIUS = 11.5
 
 /** The parts of an item's geometry that differ from one item to another. */
 export type ItemShape = {
@@ -56,36 +52,18 @@ function solid(toppingRadius: number, toppingOuter: number, faceRadius: number):
 }
 
 export const SHAPES: Record<Item, ItemShape> = {
-  donut: {
-    hole: HOLE_RADIUS,
-    toppingInner: 92,
-    toppingOuter: 138,
-    toppingRadius: 13,
-    badgeAt: 115,
-    candidates: 80,
-    layouts: 1,
-  },
-  // Pepperoni sit anywhere on the cheese, clear of the crust and of every cut,
-  // so even a thin twelfth keeps its pepperoni whole.
-  pizza: {
-    hole: 0,
-    toppingInner: 0,
-    toppingOuter: 136,
-    toppingRadius: PEPPERONI_RADIUS,
-    faceRadius: CHEESE_MIN_RADIUS,
-    cutClearance: PEPPERONI_RADIUS + 2.5,
-    badgeAt: 115,
-    candidates: 100,
-    layouts: 8,
-  },
-  // Chocolate chips anywhere on the dough, inside the bumpy baked edge.
-  cookie: solid(9.5, 150, 170),
-  // Candles on the flat top, inside the piped frosting border.
-  cake: solid(11.5, 136, 150),
-  // Seeds in the red flesh, clear of the pale band and the rind.
-  watermelon: solid(9, 138, 152),
-  // Holes in the cheese's face, inside the waxed rind.
-  cheese: solid(10.5, 150, 168),
+  // Germs anywhere on the agar, inside the dish's glass rim and clear of every cut.
+  petri: solid(12, 146, 160),
+  // Cells in the bright field, inside the eyepiece's dark ring.
+  scope: solid(12, 146, 160),
+  // Colonies grow on the red agar, inside the glass rim.
+  colony: solid(11.5, 142, 160),
+  // Crystals in the glass dish.
+  crystal: solid(12, 148, 164),
+  // Bubbles in the liquid, inside the beaker's lip.
+  beaker: solid(11, 146, 164),
+  // Sprouts in the soil, inside the tray's clay rim.
+  seeds: solid(12.5, 142, 162),
 }
 
 export type Point = { x: number; y: number }
@@ -134,7 +112,7 @@ export function chopOffset(index: number, groups: number, burst = false): Point 
 export function focusOn(
   index: number,
   groups: number,
-  item: Item = 'donut',
+  item: Item = 'petri',
 ): { centre: Point; scale: number } {
   if (groups === 1) return { centre: { x: CENTER, y: CENTER }, scale: 1 }
   const offset = chopOffset(index, groups)
@@ -172,7 +150,7 @@ export function focusOn(
 const ZOOM_CLEAR = 165
 
 /** The visual centre of a group's top (frosting, cheese, dough…), for badges. */
-export function groupCentre(index: number, groups: number, item: Item = 'donut'): Point {
+export function groupCentre(index: number, groups: number, item: Item = 'petri'): Point {
   return polar(SHAPES[item].badgeAt, angleOf(index + 0.5, groups))
 }
 
@@ -180,7 +158,7 @@ export function groupCentre(index: number, groups: number, item: Item = 'donut')
  * Spread-out sprinkle positions inside one group, in the order they get filled.
  * Uses best-candidate sampling with a fixed seed so a problem always looks the same.
  */
-export function sprinkleSlots(index: number, groups: number, count: number, item: Item = 'donut'): Point[] {
+export function sprinkleSlots(index: number, groups: number, count: number, item: Item = 'petri'): Point[] {
   const { layouts, candidates, toppingRadius } = SHAPES[item]
   if (layouts === 1) return layout(index, groups, count, item, 0, candidates)
   // Big round toppings in a thin slice can end up crowded by chance, so try a few

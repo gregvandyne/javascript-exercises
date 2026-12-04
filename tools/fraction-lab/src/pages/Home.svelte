@@ -190,7 +190,7 @@
             {#if a.kind === 'multiplying'}
               <AreaSquare rows={3} shadedRows={[0, 1]} columns={4} shadedColumns={[0, 1, 2]} overlaid shades={shades(a.colours)} />
             {:else}
-              <Donut item={a.item === 'mixed' ? 'donut' : a.item} groups={1} chopped sprinkles={sample} />
+              <Donut item={a.item === 'mixed' ? 'petri' : a.item} groups={1} chopped sprinkles={sample} />
             {/if}
           </span>
           <span class="text">

@@ -23,7 +23,7 @@
   } from '../lib/activity'
   import { go, goBack } from '../lib/nav.svelte'
   import { canDraft, type Drafted } from '../lib/oomba'
-  import { ITEM_WORDS, ITEMS } from '../lib/items'
+  import { ITEM_WORDS, ITEMS, itemOf } from '../lib/items'
   import { kind } from '../lib/kinds'
   import { DENOMINATOR_LIMITS, fitRange, MAX_PROBLEMS, WHOLE_LIMITS, type Range } from '../lib/plan'
   import { answerOf, isValidProblem, problemIssues, type Problem, type ProblemField } from '../lib/problem'
@@ -103,7 +103,8 @@
           denominator: Number(denominator),
           whole: Number(whole),
         }))
-        if (made.food && (made.food === 'mixed' || (ITEMS as string[]).includes(made.food))) fa.item = made.food as ItemChoice
+        const food = made.food === 'mixed' ? 'mixed' : itemOf(made.food)
+        if (food) fa.item = food
       } else if (pa) {
         pa.problems = made.problems.map(([a, b]) => ({ a: String(a), b: String(b) }))
       }
@@ -421,7 +422,7 @@
                 />
                 {#if choice === 'mixed'}
                   <span class="thumb mixed" aria-hidden="true">
-                    {#each ['pizza', 'cookie', 'donut'] as const as it (it)}
+                    {#each ['scope', 'colony', 'petri'] as const as it (it)}
                       <span class="mini"><Donut item={it} groups={1} chopped sprinkles={sample} /></span>
                     {/each}
                   </span>

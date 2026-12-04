@@ -34,7 +34,7 @@ export type Hint = {
 }
 
 /** Hints get more direct with each wrong try (attempt 1, 2, 3+), but never set the value. */
-export function hintFor(problem: Problem, step: Step, attempt: number, item: Item = 'donut'): Hint | null {
+export function hintFor(problem: Problem, step: Step, attempt: number, item: Item = 'petri'): Hint | null {
   if (attempt < 1) return null
   const { numerator: n, denominator: d, whole: w } = problem
   const pieces = fractionName(d, 2)

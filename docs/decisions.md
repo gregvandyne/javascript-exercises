@@ -21738,3 +21738,17 @@ own engine.
 - Not yet: Mermaid diagrams (2b), posters (2c), diagrams inside chat-drafted decks (step 5), adding a diagram to the
   Hub's board straight from the card.
 - Tests: tests/unit/make-diagram.test.js, tests/unit/make-diagram-browser.test.js.
+## Fraction Lab: lab samples instead of food (4 Dec 2026)
+
+- The owner asked for something more in keeping with the lab than food. After seeing mockups they chose to replace
+  all six items and keep the germ faces. Fraction of a whole is now worked on a Petri dish (germs), a microscope view
+  (cells), a colony plate (colonies), a crystal dish (crystals), a beaker (bubbles) or a seed tray (sprouts). Colonies,
+  bubbles and sprouts grow in place; the others are thrown on, as before.
+- Old links, saved activities and shared sets still name foods. Each food opens as the sample that took its place
+  (donut → Petri dish, pizza → microscope view, cookie → colony plate, cake → crystal dish, watermelon → beaker,
+  cheese → seed tray): items.ts itemOf in the game, game-sets.js cleanFractionItems on the server. Nothing stored was
+  rewritten.
+- The AI draft still answers with a `food` field (so older code reading it keeps working); its choices are the six
+  sample ids, with petri the default.
+- Toppings are a little smaller than the food ones (radius 11 to 12.5) so 12 groups of the most toppings still leave a
+  clear gap; tools/fraction-lab/tests/logic.test.ts checks every item at 2 to 12 groups.
