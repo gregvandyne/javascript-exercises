@@ -129,7 +129,8 @@ test('1. a Builder class game as a lesson step: the score reaches the step cell 
     await tp.goto(`${BASE}/class/${cls.id}/progress`);
     assert.match(await tp.locator('tr', { hasText: `Jamie Lee${i + 1}` }).first().locator('.gb-scorecell').innerText(), /100%/);
     await tp.goto(`${BASE}/class/${cls.id}/student/${kid.id}`);
-    assert.match(await tp.locator('#score').innerText(), new RegExp(`Game\\s*${total}/${total}`));
+    // the row's type says Activity since games became activities (#791, docs/decisions.md "Teachers say activities")
+    assert.match(await tp.locator('#score').innerText(), new RegExp(`Activity\\s*${total}/${total}`));
     await t.close();
   }
 });
