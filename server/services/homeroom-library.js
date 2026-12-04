@@ -12,7 +12,9 @@
 //     no hand-out of a saved board (it hands out a tool's live room, under Teaching tools), so the card opens the board
 //     (openHref, /manipulatives#board/<id>); tool is the board's tool, for its name in the search;
 //   - worksheet: their Figures worksheets and tests: the card opens it (the Hub hands Figures out only on My desk);
-//   - quiz: their live quiz sets: hosted live with the class (routes/homeroom.js), or opened when it isn't ready.
+//   - quiz: their live quiz sets: hosted live with the class (routes/homeroom.js), or opened when it isn't ready;
+//   - deck: their slides (docs/decisions.md "Teacher decks (4 Dec 2026)"): the card opens the slideshow, in a Hub window
+//     when the Hub has them (public/js/homeroom.js data-hrdeck), else its page.
 // Left out: books the teacher made (Reading hands out Story Library books), rubrics, and what colleagues share read
 // only (a colleague's lesson plan is copied first, then assigned).
 // Titles are the teacher's own words; nothing here is sent to an AI. Students never get a catalog (the Hub's own gate).
@@ -24,8 +26,8 @@ import * as HF from './hub-files.js';
 
 /** The library kinds the Hub lists, and their pick ids (a board, a worksheet and a quiz set are not picked: they open
  *  or host live, so their id is only a key). */
-export const HUB_KINDS = ['game', 'activity', 'board', 'worksheet', 'plan', 'quiz'];
-export const OPEN_KINDS = ['board', 'worksheet', 'quiz'];
+export const HUB_KINDS = ['game', 'activity', 'board', 'worksheet', 'plan', 'quiz', 'deck'];
+export const OPEN_KINDS = ['board', 'worksheet', 'quiz', 'deck'];
 export const pickOf = it => (it.kind === 'activity' ? `A:${it.id}` : it.kind === 'plan' ? `P:${it.id}` : OPEN_KINDS.includes(it.kind) ? `${it.kind}:${it.id}` : it.id);
 const MAX = 200;
 
@@ -52,7 +54,7 @@ export async function hubLibrary(u, c, { t, locale = 'en' } = {}) {
       if (kind === 'plan' && it.schoolId !== c.school_id) continue;
       const slug = kind === 'activity' && it.cover ? it.cover.slug : '';
       const info = slug ? SHELF_INFO[slug] : null;
-      out.push({ id: pickOf(it), kind, icon: it.icon, title: it.title, kindLine: it.subtitle, sub: `${it.subtitle} ${kind}${it.tool ? ` ${it.tool.replace(/-/g, ' ')}` : ''}`,
+      out.push({ id: pickOf(it), kind, icon: it.icon, title: it.title, kindLine: it.subtitle, sub: `${it.subtitle} ${kind}${kind === 'deck' ? ' slides slideshow powerpoint' : ''}${it.tool ? ` ${it.tool.replace(/-/g, ' ')}` : ''}`,
         ...(info ? { subject: info.subject, grades: { from: info.from, to: info.to } } : {}), updatedAt: it.updatedAt,
         ...(OPEN_KINDS.includes(kind) ? { ref: it.id, openHref: it.openHref, ...(it.tool ? { tool: it.tool } : {}) } : {}) });
     }

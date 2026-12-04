@@ -110,6 +110,7 @@ test('Make: the title, lead, three tabs (Make current), the Builder card, one ca
   assert.deepEqual(cards, [
     ['figures', 'Figures', '/figures/worksheets/new', 'Make a worksheet'],
     ['manip', 'Manipulatives', '/manipulatives', 'Open a board'],
+    ['slides', 'Slides', '/decks/new', 'Make slides'],
     ['crossword', 'Crossword', '/play/crossword', 'Make a crossword'],
     ['mistakeHunt', 'Mistake Hunt', '/play/mistake-hunt', 'Make a passage'],
     ['typing', 'Typing Zoo', '/play/typing-zoo', 'Make a typing lesson'],
@@ -120,7 +121,9 @@ test('Make: the title, lead, three tabs (Make current), the Builder card, one ca
   // Live activity questions: My question sets, and Turn your notes into a lesson (docs/decisions.md "Live games start in the Hub")
   assert.match(r.text, /data-tool="liveQuestions">[\s\S]*?<a class="tls-more small" href="\/teach\/make">Turn your notes into an activity<\/a><\/article>/);
   // Each card's way in opens for a teacher.
-  for (const [, , href] of cards) assert.equal((await get(teacher, href)).status, 200, href);
+  // (Make slides opens a blank deck's editor: routes/teacher-decks.js)
+  for (const [, , href] of cards) { const g = await get(teacher, href); if (href === '/decks/new') { assert.equal(g.status, 303); assert.match(g.location, /^\/decks\/\w+\/edit$/); } else assert.equal(g.status, 200, href); }
+  await q.run('DELETE FROM teacher_decks WHERE owner_id=?', teacher.id);   // (the blank deck Make slides made: My library's preview stays empty below)
 });
 
 test('Make: My library\'s preview (search, type chips, the newest few with Open and Assign, See all)', async () => {

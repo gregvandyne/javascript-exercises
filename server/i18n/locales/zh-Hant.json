@@ -7520,6 +7520,17 @@
       "page": "第 {page} 頁，共 {pages} 頁",
       "cover": "封面",
       "readLabel": "{name}正在讀《{title}》"
+    },
+    "deck-editor": {
+      "goTo": "第 {n} 張：{layout}",
+      "hasProblem": "需要修正",
+      "upTo": "最多 {max} 個，每個最多 {each} 個字元。",
+      "editing": "編輯中…",
+      "saving": "儲存中…",
+      "saved": "已儲存",
+      "notSaved": "沒有儲存。請檢查網路連線。",
+      "badJson": "格式還不正確。請檢查逗號和引號。",
+      "deleteAsk": "要刪除第 {n} 張投影片嗎？"
     }
   },
   "favorites": {
@@ -18488,7 +18499,8 @@
       "plans": "教案",
       "books": "書",
       "quizzes": "題組",
-      "rubrics": "評分規準"
+      "rubrics": "評分規準",
+      "decks": "投影片"
     },
     "changed": "{when}修改",
     "more": "顯示更多",
@@ -18508,7 +18520,8 @@
       "book": "書",
       "bookCyoa": "書 · 選擇你的路",
       "quiz": "題組 · {count, plural, other {# 題}}",
-      "rubric": "評分規準 · {count, plural, other {# 項準則}}"
+      "rubric": "評分規準 · {count, plural, other {# 項準則}}",
+      "deck": "投影片 · {count, plural, other {# 張}}"
     },
     "size": {
       "problems": "{count, plural, other {# 題}}",
@@ -18569,7 +18582,10 @@
       "rubricsText": "你用來評量作品的評分規準會出現在這裡。",
       "rubricsGo": "做一個評分規準",
       "search": "沒有符合「{q}」的東西",
-      "searchText": "試試其他字詞，或顯示全部。"
+      "searchText": "試試其他字詞，或顯示全部。",
+      "decks": "還沒有投影片",
+      "decksText": "你做的投影片會出現在這裡。可以播放，或下載成 PowerPoint。",
+      "decksGo": "做投影片"
     },
     "drop": {
       "added": "已加入 {folder}",
@@ -18627,6 +18643,11 @@
       "fractionLab": {
         "desc": "看得見的分數：把實驗樣本平分成組，用透明片算分數乘法。",
         "go": "建立分數活動"
+      },
+      "slides": {
+        "name": "投影片",
+        "desc": "上課用的投影片，附圖示。可以播放，或下載成 PowerPoint。",
+        "go": "做投影片"
       }
     },
     "recent": {
@@ -18806,6 +18827,119 @@
       "levelAtLeast": "估計等級（{scale}）：至少 {level}（還沒試過更高的）。",
       "levelRange": "估計等級（{scale}）：介於 {from} 和 {to} 之間。",
       "levelBelow": "估計等級（{scale}）：低於 {level}（還沒試過更低的）。"
+    }
+  },
+  "decks": {
+    "untitled": "未命名投影片",
+    "deckTitle": "標題",
+    "deckTitlePh": "幫這份投影片取個名字",
+    "present": "播放",
+    "downloadPptx": "下載成 PowerPoint",
+    "slides": "投影片",
+    "addSlide": "新增投影片",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "duplicateSlide": "再製投影片",
+    "deleteSlide": "刪除投影片",
+    "slideOf": "第 {n} 張，共 {count} 張",
+    "prev": "返回",
+    "next": "下一個",
+    "fullScreen": "全螢幕",
+    "edit": "編輯",
+    "copyWord": "副本",
+    "deleteAsk": "要刪除「{title}」嗎？刪除後無法復原。",
+    "layout": {
+      "title": "標題",
+      "idea": "核心概念",
+      "two": "兩欄",
+      "diagram": "圖示",
+      "example": "例題詳解",
+      "turn": "換你們試試",
+      "words": "關鍵字",
+      "summary": "重點整理",
+      "check": "今日小回顧"
+    },
+    "layoutWhat": {
+      "title": "標題和下面一行字",
+      "idea": "一句話，放大顯示",
+      "two": "兩個並排的清單，例如之前和之後",
+      "diagram": "用數字畫出的圖：分數條、數線、圖表",
+      "example": "一道題、解題步驟和答案",
+      "turn": "讓全班試著做的題目",
+      "words": "詞語和它們的意思",
+      "summary": "要記住的重點",
+      "check": "下課前的幾個問題"
+    },
+    "field": {
+      "title": "標題",
+      "subtitle": "副標題",
+      "text": "核心概念",
+      "leftHead": "左邊標題",
+      "rightHead": "右邊標題",
+      "left": "左邊清單",
+      "right": "右邊清單",
+      "caption": "說明文字",
+      "problem": "題目",
+      "answer": "答案",
+      "steps": "步驟",
+      "prompt": "說明",
+      "items": "問題",
+      "points": "重點",
+      "words": "關鍵字",
+      "word": "詞語",
+      "means": "意思",
+      "notes": "講者備忘稿",
+      "layout": "版面",
+      "diagram": "圖示",
+      "diagramKind": "圖示種類",
+      "diagramData": "圖示的數字"
+    },
+    "hint": {
+      "title": "加上標題",
+      "subtitle": "在標題下面加一行字",
+      "text": "寫下這張投影片的核心概念",
+      "left": "加上左邊清單",
+      "right": "加上右邊清單",
+      "diagram": "選一種圖示",
+      "caption": "加上說明文字",
+      "problem": "寫下題目",
+      "steps": "加上步驟",
+      "items": "加上問題",
+      "words": "加上詞語和意思",
+      "points": "加上重點",
+      "oneALine": "一行一個。",
+      "diagramData": "在這裡改數字和文字，投影片會重新畫出圖示。",
+      "notes": "只有你看得到，在 PowerPoint 裡顯示在投影片下方。"
+    },
+    "diagram": {
+      "numberline": "數線",
+      "bars": "線段圖",
+      "fraction": "分數條",
+      "places": "位值",
+      "array": "點陣圖",
+      "shapes": "圖形",
+      "chart": "圖表",
+      "table": "表格",
+      "tally": "畫記表",
+      "plane": "坐標平面",
+      "boxplot": "盒鬚圖",
+      "angles": "角",
+      "righttriangle": "直角三角形",
+      "flow": "流程圖"
+    },
+    "errors": {
+      "at": "第 {slide} 張，{field}：{msg}",
+      "noTitle": "請幫這份投影片加上標題。",
+      "titleLong": "標題太長了：最多 {n} 個字元。",
+      "noSlides": "請至少新增一張投影片。",
+      "tooMany": "最多 {n} 張投影片：請分成兩份。",
+      "layout": "請選一種版面。",
+      "missing": "這裡是空的。請填寫，或選另一種版面。",
+      "tooLong": "對投影片來說太長了：最多 {n} 個字元。",
+      "fewItems": "請至少加一個。",
+      "manyItems": "這張投影片最多放 {n} 個。請把一些移到下一張。",
+      "notesLong": "講者備忘稿最多 {n} 個字元。",
+      "diagram": "無法畫出圖示。請檢查它的數字。"
     }
   }
 }

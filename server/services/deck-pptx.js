@@ -6,7 +6,8 @@
 //     there is no picture);
 //   - example: the same, with its steps as a numbered list, or its rows as a table;
 //   - words: a two-column table, word and meaning;
-//   - mission: the words, then the game's picture.
+//   - mission: the words, then the game's picture;
+//   - a teacher deck's slides (kind 'deck-<layout>': services/deck-format.js), each in its own layout (teacherSlide).
 // Every layout reads one theme (services/deck-theme.js: a preset, or a teacher's or school's brand): its colours,
 // fonts, decoration and logo. Every text box is real text the teacher can edit. Pictures come from `picture(slide)`
 // (the caller rasterises the slide's screenshot crop or drawn diagram to PNG; null leaves the slide without one),
@@ -16,6 +17,7 @@
 // scripts/deck-pptx.js writes the same file in Node.
 import PptxGenJS from 'pptxgenjs';
 import { themeFor } from './deck-theme.js';
+import { densityOf } from './deck-layouts.js';
 
 const W = 13.333, H = 7.5, M = 0.6;
 /** The logo's box on a content slide (top right) and on the title slide (bottom right), in inches. */
@@ -86,6 +88,68 @@ function frame(pptx, th, title) {
   return slide;
 }
 
+/** Numbered or bulleted lines as one text box's runs. */
+const runsOf = (a, numbered) => a.map(x => ({ text: x, options: { bullet: numbered ? { type: 'number' } : true, breakLine: true, paraSpaceAfter: 8 } }));
+/** A size for a slide's words: a step smaller as it fills up (services/deck-format.js densityOf, as on the page). */
+const sized = (s, base) => base - [0, 4, 6][densityOf(s)];
+
+/**
+ * A teacher deck's slide (services/deck-format.js; kind 'deck-<layout>', from deck-format.js stepOf), each layout in the
+ * same places as the page's (views/teacher-decks.js, public/css/teacher-decks.css). pic: a diagram slide's PNG or null.
+ */
+function teacherSlide(pptx, th, s, pic, { body, table }) {
+  const top = 1.6, bottom = H - 0.55, hAll = bottom - top, w = W - 2 * M;
+  const layout = s.kind.slice(5);
+  if (layout === 'title') {
+    const slide = pptx.addSlide({ masterName: 'DECK' });
+    decorate(pptx, slide, th, true); addLogo(slide, th, true);
+    slide.addText(s.title || '', { x: 1.1, y: 2.0, w: W - 2.2, h: 2.2, fontFace: th.fonts.heading, fontSize: 54, bold: true, color: th.text.title, valign: 'bottom', margin: 0, fit: 'shrink' });
+    if (s.subtitle) slide.addText(s.subtitle, { x: 1.1, y: 4.4, w: W - 2.2 - (th.logo ? LOGO_TITLE.w + 0.3 : 0), h: 0.9, fontFace: th.fonts.body, fontSize: 26, color: th.text.muted, margin: 0, valign: 'top' });
+    slide.addNotes(notesOf(s));
+    return;
+  }
+  const slide = frame(pptx, th, s.title);
+  if (layout === 'idea') {
+    slide.addText(s.text || '', { x: M, y: top, w: w * 0.85, h: hAll, fontFace: th.fonts.heading, fontSize: (s.text || '').length <= 120 ? 40 : 32, bold: true, color: th.text.title, valign: 'middle', margin: 0 });
+  } else if (layout === 'two') {
+    const cw = (w - 0.4) / 2;
+    [[s.leftHead, s.left], [s.rightHead, s.right]].forEach(([head, list], i) => {
+      const x = M + i * (cw + 0.4);
+      slide.addShape(pptx.ShapeType.roundRect, { x, y: top, w: cw, h: hAll, fill: { color: th.panel }, line: { color: th.line, width: 1 }, rectRadius: 0.12 });
+      const runs = [...(head ? [{ text: head, options: { bold: true, fontSize: 24, fontFace: th.fonts.heading, breakLine: true, paraSpaceAfter: 10 } }] : []), ...runsOf(list || [], false)];
+      slide.addText(runs, { x: x + 0.25, y: top + 0.2, w: cw - 0.5, h: hAll - 0.4, fontFace: th.fonts.body, color: th.text.cell, fontSize: sized(s, 22), valign: 'top', margin: 0 });
+    });
+  } else if (layout === 'diagram') {
+    const capH = s.caption ? 0.6 : 0;
+    if (pic) slide.addImage({ data: pic.data, ...fitIn({ x: M, y: top, w, h: hAll - capH - 0.1 }, pic.w, pic.h), altText: s.alt || s.title || '' });
+    if (s.caption) slide.addText(s.caption, { x: M, y: bottom - capH, w, h: capH, ...body, color: th.text.muted, fontSize: 20, align: 'center', margin: 0 });
+  } else if (layout === 'example') {
+    const ansH = s.answer ? 0.7 : 0;
+    const runs = [{ text: s.problem || '', options: { bold: true, color: th.text.kicker, fontSize: 28, breakLine: true, paraSpaceAfter: 14 } }, ...runsOf(s.steps || [], true)];
+    slide.addText(runs, { x: M, y: top, w, h: hAll - ansH - 0.15, ...body, fontSize: sized(s, 24), valign: 'top', margin: 0 });
+    if (s.answer) slide.addText(s.answer, { x: M, y: bottom - ansH, w: Math.min(w, 0.25 * s.answer.length + 1), h: ansH, fontFace: th.fonts.body, fontSize: 24, bold: true, color: th.text.header, fill: { color: th.soft }, margin: 0.12, valign: 'middle' });
+  } else if (layout === 'turn') {
+    const pH = s.prompt ? 0.7 : 0;
+    if (s.prompt) slide.addText(s.prompt, { x: M, y: top, w, h: pH, ...body, color: th.text.muted, fontSize: 24, margin: 0, valign: 'top' });
+    const list = s.items || [], half = Math.ceil(list.length / 2), cw = (w - 0.5) / 2;
+    [list.slice(0, half), list.slice(half)].forEach((part, i) => {
+      if (!part.length) return;
+      slide.addText(part.map((x, j) => ({ text: `${i * half + j + 1}.  ${x}`, options: { breakLine: true, paraSpaceAfter: 14 } })),
+        { x: M + i * (cw + 0.5), y: top + pH + 0.1, w: cw, h: hAll - pH - 0.1, ...body, fontSize: sized(s, 28), valign: 'top', margin: 0 });
+    });
+  } else if (layout === 'words') {
+    const rows = (s.words || []).map(x => [
+      { text: x.word, options: { bold: true, color: th.text.word, fontSize: 26 } },
+      { text: x.means || '', options: { fontSize: 22 } },
+    ]);
+    if (rows.length) slide.addTable(rows, { x: M, y: top, w, colW: [3.4, w - 3.4], ...table, valign: 'middle', rowH: 0.85, margin: 0.12 });
+  } else if (layout === 'summary' || layout === 'check') {
+    const list = (layout === 'summary' ? s.points : s.items) || [];
+    slide.addText(runsOf(list, layout === 'check'), { x: M, y: top, w, h: hAll, ...body, fontSize: sized(s, 28), valign: 'top', margin: 0 });
+  }
+  slide.addNotes(notesOf(s));
+}
+
 /**
  * -> Promise<Buffer | Blob>: the .pptx for one step. step: { title, topic, slides, talk } (services/courses.js);
  * course: { title } or null; picture(slide) -> Promise<{ data: 'image/png;base64,...', w, h } | null>; theme: a theme
@@ -115,6 +179,11 @@ export async function deckPptx(step, { course = null, picture = async () => null
 
   const table = { fontFace: th.fonts.body, color: th.text.cell, border: { type: 'solid', pt: 1, color: th.line }, fill: { color: th.panel } };
   for (const s of step.slides || []) {
+    if (typeof s.kind === 'string' && s.kind.startsWith('deck-')) {
+      const pic = s.kind === 'deck-diagram' ? await picture(s).catch(() => null) : null;
+      teacherSlide(pptx, th, s, pic, { body, table });
+      continue;
+    }
     const slide = frame(pptx, th, s.title);
     const pic = await picture(s).catch(() => null);
     const top = 1.6, bottom = H - 0.55, hAll = bottom - top;

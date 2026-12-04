@@ -7521,6 +7521,17 @@
       "page": "Página {page} de {pages}",
       "cover": "A capa",
       "readLabel": "{name} está lendo {title}"
+    },
+    "deck-editor": {
+      "goTo": "Slide {n}: {layout}",
+      "hasProblem": "precisa de correção",
+      "upTo": "Até {max}, cada um com até {each} caracteres.",
+      "editing": "Editando…",
+      "saving": "Salvando…",
+      "saved": "Salvo",
+      "notSaved": "Não foi salvo. Confira sua conexão.",
+      "badJson": "Ainda não está válido. Confira as vírgulas e as aspas.",
+      "deleteAsk": "Apagar o slide {n}?"
     }
   },
   "favorites": {
@@ -18490,7 +18501,8 @@
       "plans": "Planos de aula",
       "books": "Livros",
       "quizzes": "Quizzes",
-      "rubrics": "Rubricas"
+      "rubrics": "Rubricas",
+      "decks": "Slides"
     },
     "changed": "Alterado {when}",
     "more": "Mostrar mais",
@@ -18510,7 +18522,8 @@
       "book": "Livro",
       "bookCyoa": "Livro · Escolha seu caminho",
       "quiz": "Quiz · {count, plural, one {# pergunta} other {# perguntas}}",
-      "rubric": "Rubrica · {count, plural, one {# critério} other {# critérios}}"
+      "rubric": "Rubrica · {count, plural, one {# critério} other {# critérios}}",
+      "deck": "Slides · {count, plural, one {# slide} other {# slides}}"
     },
     "size": {
       "problems": "{count, plural, one {# problema} other {# problemas}}",
@@ -18571,7 +18584,10 @@
       "rubricsText": "As rubricas que você faz para avaliar trabalhos aparecem aqui.",
       "rubricsGo": "Fazer uma rubrica",
       "search": "Nada corresponde a “{q}”",
-      "searchText": "Tente outras palavras ou mostre Tudo."
+      "searchText": "Tente outras palavras ou mostre Tudo.",
+      "decks": "Ainda não há slides",
+      "decksText": "Os slides que você faz aparecem aqui. Apresente ou baixe como PowerPoint.",
+      "decksGo": "Fazer slides"
     },
     "drop": {
       "added": "Adicionado a {folder}",
@@ -18629,6 +18645,11 @@
       "fractionLab": {
         "desc": "Frações que dá para ver: amostras de laboratório em grupos iguais e lâminas para multiplicar frações.",
         "go": "Criar uma atividade de frações"
+      },
+      "slides": {
+        "name": "Slides",
+        "desc": "Slides para uma aula, com diagramas. Apresente ou baixe como PowerPoint.",
+        "go": "Fazer slides"
       }
     },
     "recent": {
@@ -18808,6 +18829,119 @@
       "levelAtLeast": "Nível estimado ({scale}): pelo menos {level} (ainda não testado acima).",
       "levelRange": "Nível estimado ({scale}): entre {from} e {to}.",
       "levelBelow": "Nível estimado ({scale}): abaixo de {level} (ainda não testado abaixo)."
+    }
+  },
+  "decks": {
+    "untitled": "Slides sem título",
+    "deckTitle": "Título",
+    "deckTitlePh": "Dê um nome a estes slides",
+    "present": "Apresentar",
+    "downloadPptx": "Baixar como PowerPoint",
+    "slides": "Slides",
+    "addSlide": "Adicionar um slide",
+    "moveUp": "Subir",
+    "moveDown": "Descer",
+    "duplicateSlide": "Duplicar slide",
+    "deleteSlide": "Apagar slide",
+    "slideOf": "Slide {n} de {count}",
+    "prev": "Voltar",
+    "next": "Próximo",
+    "fullScreen": "Tela cheia",
+    "edit": "Editar",
+    "copyWord": "cópia",
+    "deleteAsk": "Apagar \"{title}\"? Não dá para desfazer.",
+    "layout": {
+      "title": "Título",
+      "idea": "Ideia central",
+      "two": "Duas colunas",
+      "diagram": "Diagrama",
+      "example": "Exemplo resolvido",
+      "turn": "Sua vez",
+      "words": "Palavras-chave",
+      "summary": "Resumo",
+      "check": "Bilhete de saída"
+    },
+    "layoutWhat": {
+      "title": "O título e uma linha embaixo",
+      "idea": "Uma frase, em letra grande",
+      "two": "Duas listas lado a lado, como antes e depois",
+      "diagram": "Um desenho feito a partir de números: barras de frações, uma reta numérica, um gráfico",
+      "example": "Um problema, os passos e a resposta",
+      "turn": "Problemas para a turma tentar",
+      "words": "Palavras e o que significam",
+      "summary": "Os pontos principais para lembrar",
+      "check": "Algumas perguntas antes de a turma sair"
+    },
+    "field": {
+      "title": "Título",
+      "subtitle": "Subtítulo",
+      "text": "A ideia central",
+      "leftHead": "Título da esquerda",
+      "rightHead": "Título da direita",
+      "left": "Lista da esquerda",
+      "right": "Lista da direita",
+      "caption": "Legenda",
+      "problem": "Problema",
+      "answer": "Resposta",
+      "steps": "Passos",
+      "prompt": "Instruções",
+      "items": "Perguntas",
+      "points": "Pontos",
+      "words": "Palavras-chave",
+      "word": "Palavra",
+      "means": "Significado",
+      "notes": "Anotações do apresentador",
+      "layout": "Layout",
+      "diagram": "Diagrama",
+      "diagramKind": "Tipo de diagrama",
+      "diagramData": "Os números do diagrama"
+    },
+    "hint": {
+      "title": "Adicione um título",
+      "subtitle": "Adicione uma linha embaixo do título",
+      "text": "Escreva a ideia deste slide",
+      "left": "Adicione a lista da esquerda",
+      "right": "Adicione a lista da direita",
+      "diagram": "Escolha um tipo de diagrama",
+      "caption": "Adicione uma legenda",
+      "problem": "Escreva o problema",
+      "steps": "Adicione os passos",
+      "items": "Adicione as perguntas",
+      "words": "Adicione palavras e o que significam",
+      "points": "Adicione os pontos",
+      "oneALine": "Um por linha.",
+      "diagramData": "Mude aqui os números e as palavras; o slide desenha o diagrama de novo.",
+      "notes": "Só você vê, embaixo do slide no PowerPoint."
+    },
+    "diagram": {
+      "numberline": "Reta numérica",
+      "bars": "Modelo de barras",
+      "fraction": "Barras de frações",
+      "places": "Valor posicional",
+      "array": "Disposição",
+      "shapes": "Formas",
+      "chart": "Gráfico",
+      "table": "Tabela",
+      "tally": "Tabela de contagem",
+      "plane": "Plano cartesiano",
+      "boxplot": "Diagrama de caixa",
+      "angles": "Ângulos",
+      "righttriangle": "Triângulo retângulo",
+      "flow": "Fluxograma"
+    },
+    "errors": {
+      "at": "Slide {slide}, {field}: {msg}",
+      "noTitle": "Dê um título a estes slides.",
+      "titleLong": "O título está longo demais: no máximo {n} caracteres.",
+      "noSlides": "Adicione pelo menos um slide.",
+      "tooMany": "No máximo {n} slides: divida em dois conjuntos.",
+      "layout": "Escolha um layout.",
+      "missing": "Está vazio. Preencha ou escolha outro layout.",
+      "tooLong": "Longo demais para o slide: no máximo {n} caracteres.",
+      "fewItems": "Adicione pelo menos um.",
+      "manyItems": "Cabem no máximo {n} neste slide. Passe alguns para o próximo slide.",
+      "notesLong": "As anotações do apresentador têm no máximo {n} caracteres.",
+      "diagram": "Não foi possível desenhar o diagrama. Confira os números."
     }
   }
 }

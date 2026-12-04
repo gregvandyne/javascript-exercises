@@ -28,6 +28,7 @@ import { config } from '../config.js';
 import { buildShelfCtx } from './studio.js';
 import { shelf, shelfRedirect, shelfReply } from './game-shelf.js';
 import { toSchoolStep } from './figures.js';
+import * as TD from '../services/teacher-decks.js';
 import { fluencyFor } from '../services/reading-fluency.js';
 
 export const router = Router();
@@ -52,6 +53,7 @@ const SVG = {
   fractionLab: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4M12 12H3"/>',
   liveQuestions: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2"/><path d="M12 17h.01"/>',
   readingFluency: '<path d="M3 5h6a3 3 0 013 3v12a2 2 0 00-2-2H3z"/><path d="M21 5h-6a3 3 0 00-3 3v12a2 2 0 012-2h7z"/>',
+  slides: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const svg = (k, size = 26) => raw(`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k === 'plus' ? 3 : 2.2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${SVG[k]}</svg>`);
@@ -66,6 +68,7 @@ const svg = (k, size = 26) => raw(`<svg width="${size}" height="${size}" viewBox
  *   Live game questions  /live/sets (My question sets) and /teach/make (Turn your notes into a lesson): live games
  *                  start in a class's Hub, so their questions are made here (docs/decisions.md "Live games start in the
  *                  Hub"). Only while Oomba Live is on.
+ *   Slides         /decks/new (a blank deck's editor: routes/teacher-decks.js; docs/decisions.md "Teacher decks (4 Dec 2026)")
  *   Reading fluency  /teach/reading-fluency (routes/reading-fluency.js): only while READING_FLUENCY is on, for the staff
  *                  the tool lets in (services/reading-fluency.js fluencyFor).
  * A tool is left out where its switch is off (FIGURES=0, MANIPULATIVES=0) or the game is hidden (services/game-focus.js).
@@ -76,6 +79,7 @@ async function toolCards(req) {
   const list = [
     (await freeToolAccess(u, config.figures)) && { key: 'figures', name: t('figures.tools.figures'), href: '/figures/worksheets/new', tile: 'mint' },
     (await M.canHost(u)) && { key: 'manip', name: t('figures.tools.manipulatives'), href: '/manipulatives', tile: 'spark' },
+    (await TD.canMake(u)) && { key: 'slides', name: t('toolsHome.cards.slides.name'), href: '/decks/new', tile: 'sparksoft' },
     ...(await Promise.all(
       [['crossword', 'crossword', 'soft'], ['mistakeHunt', 'mistake-hunt', 'bad'], ['typing', 'typing-zoo', 'sparksoft'], ['flashcards', 'flashcards', 'soft'], ['fractionLab', 'fraction-lab', 'mint']]
         .map(async ([key, slug, tile]) => { const name = await game(slug); return name && { key, name, href: `/play/${slug}`, tile }; })

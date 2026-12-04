@@ -112,6 +112,7 @@ export async function deleteAccount(
     // their game folders (services/game-folders.js): the folders and what they hold; the games themselves are handled above
     await q.run('DELETE FROM game_folder_items WHERE folder_id IN (SELECT id FROM game_folders WHERE owner_id=?)', u.id);
     await q.run('DELETE FROM game_folders WHERE owner_id=?', u.id);
+    await q.run('DELETE FROM teacher_decks WHERE owner_id=?', u.id);   // their slide decks
     await q.run('DELETE FROM stories WHERE owner_id=?', u.id);   // Story Builder videos (their files go after the commit)
     await q.run('DELETE FROM story_edits WHERE owner_id=?', u.id);   // their story changes (for the daily limits)
     await q.run('UPDATE plays SET user_id=NULL WHERE user_id=?', u.id);
