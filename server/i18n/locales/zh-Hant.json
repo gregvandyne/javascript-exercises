@@ -2610,7 +2610,9 @@
         "readyLead": "可以先試試看。發下之前學生看不到。",
         "classLead": "從班級頁面指派。",
         "noWindow": "這個還不能在視窗中開啟。它在學生的桌上。",
-        "nothing": "這裡沒有可做的事。"
+        "nothing": "這裡沒有可做的事。",
+        "viewBadge": "教師檢視",
+        "tryBadge": "試用：不會儲存任何內容"
       }
     },
     "stories": {
@@ -7229,7 +7231,8 @@
       "gone": "這個檔案已被移除。",
       "notYours": "只有加入這個檔案的老師可以開啟。",
       "moveHint": "拖曳橫列來移動，拖曳角落來調整大小。",
-      "openBig": "放大開啟"
+      "openBig": "放大開啟",
+      "popOut": "在視窗中開啟"
     },
     "reading-fluency": {
       "noClasses": "你還沒有可以進行朗讀的班級。",

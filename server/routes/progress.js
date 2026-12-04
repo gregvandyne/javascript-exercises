@@ -58,6 +58,7 @@ import * as FP from '../services/flash-progress.js';
 import { flashResultsHtml } from '../views/flash-step.js';
 import { alsoPlayed } from '../services/also-played.js';
 import { alsoPlayedPanel } from '../views/also-played.js';
+import { hrFrame } from '../services/hr-embed.js';
 /** The class teams editor's script (Oomba Live part 3; the page shows the saved state without it). */
 const CLASS_TEAMS_JS = fs.existsSync(fileURLToPath(new URL('../../public/js/live-class-teams.js', import.meta.url)));
 const liveHostOk = u => liveOn() && liveCanHost(u);
@@ -640,6 +641,8 @@ router.get('/class/:cid/lessons/:clid', requireUser, (req, res) => {
     return res.redirect(302, `/library/${bk.id}/read${student ? `?cl=${encodeURIComponent(cl.id)}&step=${encodeURIComponent(s.id)}` : ''}`);
   }
   const teacher = S.canManageClass(u, c);
+  // (the class's teachers may open it in a Hub window, ?in=hr: a Teacher Area card; services/hr-embed.js)
+  if (teacher) hrFrame(req, res);
   const student = !teacher && S.classMember(c.id, u.id)?.role === 'student';
   // Not open to them yet (Homeroom: an In order handout waiting on their desk; services/lessons.js lessonWait).
   const wait = student ? L.lessonWait(u, cl, t) : null;

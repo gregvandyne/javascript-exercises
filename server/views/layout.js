@@ -294,10 +294,13 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
   const t = tReq(req);
   const locale = req.locale || DEFAULT_LOCALE; const info = localeInfo(locale);
   const u = req.user;
-  // A live page Homeroom frames (?in=hr: routes/homeroom-liveembed.js): the same page without the site's chrome (its
-  // menu, footer, banners, a Back link and the Oomba chat), as a bare page has none.
+  // A page Homeroom frames (?in=hr: a live page, routes/homeroom-liveembed.js; a lesson or a Figures page in a Hub window,
+  // services/hr-embed.js): the same page without the site's chrome (its menu, footer, banners, a Back link and the Oomba
+  // chat), as a bare page has none.
   const inHr = !!req.hrEmbed && !bare, chromeless = bare || inHr;
   if (inHr) { back = null; bodyClass = `${bodyClass} lv-inhr`.trim(); }
+  // (in a Hub window, its links to other pages open in a new tab: public/js/hr-window-page.js)
+  if (inHr && req.hrWin && !scripts.includes('/js/hr-window-page.js')) scripts = [...scripts, '/js/hr-window-page.js'];
   // The menus for this person's role (shellFor). Signed out means signed out or a guest: a parent who plays one game
   // becomes a guest (routes/games.js) and must keep every grown-up door.
   const shell = shellFor(u, req);

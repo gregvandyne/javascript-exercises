@@ -11,7 +11,9 @@
 //   - staged: My desk's items (services/homeroom-staged.js), which become Ready cards;
 //   - now: the time (ms), for Past due.
 // Each card: { key, kind: 'handout' | 'tool' | 'class' | 'ready', id, ids, title, icon, who: { kind: 'all' | 'group' |
-// 'students', groupId?, ids? } | null, due, dueMin, students, progress, needs, working, state, play?, lesson?, at }.
+// 'students', groupId?, ids? } | null, due, dueMin, students, progress, needs, working, state, play?, view?, manip?,
+// lesson?, at }. What a card opens in a Hub window (public/js/homeroom.js mountArea): play, a game's preview; view, the
+// lesson as the class's teachers see it (services/homeroom-handouts.js previewOf); manip, a Manipulatives tool's slug.
 // state: 'ready' | 'live' | 'needs' | 'late' | 'done' | 'progress' | 'assigned'.
 // Order (fixed, no filters): Live, then Needs help, then by due date (soonest first, none last), then newest; Ready last.
 
@@ -35,7 +37,7 @@ function stateOf(c, now) {
 /** -> [cards] in the Teacher Area's order. */
 export function areaCards(ho, room = {}, { needs = [], live = {}, staged = [], now = Date.now() } = {}) {
   const L = assignedList(ho, room), handouts = (ho && ho.handouts) || [];
-  const byId = new Map(handouts.map(h => [h.id, h]));
+  const byId = new Map(handouts.map(h => [h.id, h])), toolOf = new Map(((ho && ho.tools) || []).map(x => [x.id, x.tool]));
   const helpOn = new Map();   // handout id -> Set of students
   for (const s of needs || []) {
     for (const r of s.reasons || []) {
@@ -53,7 +55,7 @@ export function areaCards(ho, room = {}, { needs = [], live = {}, staged = [], n
     const h = byId.get(it.id) || {};
     const c = { key: `${kind}:${it.id}`, kind, id: it.id, ids: it.ids, title: it.title, icon: it.icon, who, due: it.due, dueMin: it.dueMin,
       dueBy: h.dueBy ?? null, students: it.students, progress: it.progress, needs: needsOf(it.ids), working: workingOf(it.ids), at: h.at || 0,
-      ...(h.play ? { play: h.play } : {}), ...(it.lesson ? { lesson: true } : {}) };
+      ...(h.play ? { play: h.play } : h.view ? { view: h.view } : {}), ...(it.tool && toolOf.get(it.id) ? { manip: toolOf.get(it.id) } : {}), ...(it.lesson ? { lesson: true } : {}) };
     c.state = stateOf(c, now);
     cards.push(c);
   };

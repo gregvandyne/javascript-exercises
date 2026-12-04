@@ -235,6 +235,8 @@ function teamHtml(tm) {
 // ---------------------------------------------------------------- the teacher's own desk (staged items)
 const STAGED_SHOWN = 3;
 const stagedById = id => H.staged.find(x => x.id === id) || null;
+/** A My desk item that is a Figures page (a worksheet, or Figures itself): it opens in a Hub window (routes/figures.js ?in=hr). */
+const opensFigures = x => !!x && !!x.href && (x.kind === 'sheet' || x.ref === 'figures') && /^\/figures(\/|$)/.test(x.href);
 /** My desk: a card per staged game, lesson or tool (tap: Play / Preview, Hand out, Take off my desk; drag: hand out). */
 function tdeskInner() {
   const list = H.staged, many = list.length > STAGED_SHOWN + 1, shown = many ? list.slice(0, STAGED_SHOWN) : list;
@@ -1649,9 +1651,18 @@ const PL = gamePlayer({
     // (try: in a window, a preview that never saves, with As a student)
     if (/^door:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrdoor="${id.slice(5)}"]`); return c ? { href: `/play/${id.slice(5)}`, title: c.querySelector('.hr-itemt')?.textContent || '', icon: c.dataset.icon || '🎮', badge: th('my.previewNote'), try: true } : null; }
     // a Teacher Area card of a game handed out: its preview (homeroom-handouts.js previewOf), never the students' link
-    if (/^area:[A-Za-z0-9_-]{1,80}$/.test(id)) { const h = (H.ho.handouts || []).find(x => x.id === id.slice(5)); return h && h.play ? { href: h.play, title: h.title, icon: h.icon || '🎮', badge: th('my.previewNote'), try: true } : null; }
-    // (a card from My desk is a preview: nothing is assigned or saved, and the bar says so)
-    const x = stagedById(id); return x && x.href && (!x.tool || x.manip) ? { href: x.href, title: x.title, icon: x.icon, ...(x.tool ? {} : { badge: th('my.previewNote'), try: true }) } : null;
+    // (or anything else handed out but a book: the lesson as the class's teachers see it, view; a Manipulatives tool: its
+    // page to try, nothing saved; docs/decisions.md "Hub: lessons, worksheets and Manipulatives in windows (4 Dec 2026)")
+    if (/^area:[A-Za-z0-9_-]{1,80}$/.test(id)) {
+      const k = id.slice(5), h = (H.ho.handouts || []).find(x => x.id === k);
+      if (h && h.play) return { href: h.play, title: h.title, icon: h.icon || '🎮', badge: th('my.previewNote'), try: true };
+      if (h && h.view) return { href: h.view, title: h.title, icon: h.icon || '📘', badge: th('area.viewBadge') };
+      const tl = (H.ho.tools || []).find(x => x.id === k);
+      return tl && tl.tool ? { href: `/manipulatives#${encodeURIComponent(tl.tool)}`, title: tl.title, icon: tl.icon || '🧮', badge: th('area.tryBadge') } : null;
+    }
+    // (a card from My desk is a preview: nothing is assigned or saved, and the bar says so; with the windows, a worksheet
+    // or Figures opens in one too)
+    const x = stagedById(id); return x && x.href && (!x.tool || x.manip || (AREA_ON && opensFigures(x))) ? { href: x.href, title: x.title, icon: x.icon, ...(x.tool ? {} : { badge: th('my.previewNote'), try: true }) } : null;
   },
   away: () => H.away,
   // the door's Host live: this class's live layer (public/js/homeroom-livegame.js), the class already chosen
@@ -1697,7 +1708,7 @@ function mountArea() {
   const stage = $('hr-stage');
   TA = teacherArea({ H, ro: AIDE, stage, groupName,
     needs: () => LV.needs(), live: () => LV.desks(),
-    canOpen: c => (c.kind === 'ready' ? (x => !!(x && x.href && (!x.tool || x.manip)))(stagedById(c.id)) : !!c.play),
+    canOpen: c => (c.kind === 'ready' ? (x => !!(x && x.href && (!x.tool || x.manip || opensFigures(x))))(stagedById(c.id)) : !!(c.play || c.view || c.manip)),
     open: c => PL.open(c.kind === 'ready' ? c.id : `area:${c.id}`),
     handOut: c => { const x = stagedById(c.id); if (!x) return; if (H.seatsOpen) openSeats(false); setPick(pickOfStaged(x)); },
     takeOff: c => stagedApi({ action: 'remove', id: c.id }),
@@ -1768,7 +1779,7 @@ function start() {
     // files on the board (public/js/homeroom-boardfiles.js): placed where dropped or in view, moved, resized, zoomed and
     // paged there; Open big is the file viewer (homeroom-files.js)
     if (D.hubWindows) winReady = import('/js/hub-windows.js').then(m => (WIN = m.hubWindows({ stage: $('hr-stage'), dock: () => $('hr-dock'), onDock: () => renderDock() }))).catch(() => null);   // (failed: Open big stays the viewer, games the layer)
-    BF = boardFiles({ board, view: () => H.view, toWorld, size, free: freeBox, classId: D.classId, items: D.boardFiles || [], present: D.present && D.present.file ? D.present : null,
+    BF = boardFiles({ board, view: () => H.view, toWorld, size, free: freeBox, classId: D.classId, windows: !!D.hubWindows, items: D.boardFiles || [], present: D.present && D.present.file ? D.present : null,
       focus: r => { const s = size(), z = Math.min(Z_MAX, Math.max(0.05, Math.min(s.w / (r.w + 80), s.h / (r.h + 80)))); H.view = { x: s.w / 2 - (r.x + r.w / 2) * z, y: s.h / 2 - (r.y + r.h / 2) * z, z }; applyView(); },
       // (HUB_WINDOWS: in a Hub window instead, public/js/homeroom-files.js fileWindow)
       openBig: (f, page) => (WIN ? fileWindow(WIN, { classId: D.classId, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })) }, f, page) : HFI && HFI.open(f, page)) });

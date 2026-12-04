@@ -208,7 +208,7 @@ test('the Hub windows guidance: only with HUB_WINDOWS on for that teacher; off, 
     const hw = text('hub-windows');
     assert.match(hw, new RegExp(`/class/${cls.id}/hub`));
     for (const re of [/title bar/, /\*\*Minimize\*\*[\s\S]*\*\*Windows\*\*/, /\*\*Full screen\*\*[\s\S]*chat are hidden/, /\*\*Preview: nothing is saved\*\*/, /\*\*See it as a student\*\*/, /Up to 6 windows/, /\*\*Move\*\*/]) assert.match(hw, re);
-    assert.match(text('hub-files'), /\*\*Open big\*\* opens it in a window/);
+    assert.match(text('hub-files'), /\*\*Pop out to a window\*\* opens it in a window/);
     assert.doesNotMatch(text('hub-files'), /over the whole board/);
     assert.match(text('host-live'), /in a window beside the open chat/);
     assert.doesNotMatch(text('host-live'), /the chat minimizes/);

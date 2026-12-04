@@ -181,3 +181,44 @@ test('a phone at 390: one row that scrolls, no sideways page scroll', { timeout:
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// A worksheet and a Manipulatives tool handed out open in windows too (docs/decisions.md "Hub: lessons, worksheets and
+// Manipulatives in windows (4 Dec 2026)"): the lesson as the class's teachers see it, framed without the site's chrome;
+// the tool's own page to try; the lesson's links to other pages open in a new tab.
+test('a worksheet card opens the lesson in a window; a tool card opens the tool to try', { timeout: 180000 }, async t => {
+  if (skip) return t.skip(skip);
+  const Fig = await import('../../server/services/figures.js');
+  const HT = await import('../../server/services/homeroom-tools.js');
+  Object.assign(config, { manipulatives: true, manipulativesUsers: [teacher.username.toLowerCase()] });
+  const lc = S.createClass(boss, oak.id, { name: 'Area Lessons', teacherId: teacher.id }).class;
+  S.addToClass(boss, lc.id, kids[0].id);
+  const ws = Fig.createWorksheet(teacher, { title: 'Angle sheet', grade: '4' });
+  assert.ok(Fig.addItem(teacher, ws.id, Fig.starterItem('rectangle')).ok);
+  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 1 });
+  const [name, value] = cookieOf(teacher.id).split('='); await ctxA.addCookies([{ name, value, url: BASE }]);
+  const a = await ctxA.request.post(`${BASE}/api/figures/worksheets/${ws.id}/assign`, { data: { classId: lc.id } });
+  assert.equal(a.status(), 200, await a.text());
+  assert.ok(HT.handOutTool(teacher, lc, { tool: 'base-ten-blocks', to: { kind: 'all' } }).ok);
+
+  const { page, errors } = await open(lc, undefined, { ctx: ctxA });
+  await card(page, 'Angle sheet').locator('.ha-open').click();
+  const win = page.locator('.hw-win', { hasText: 'Angle sheet' });
+  await win.waitFor();
+  assert.match(await win.locator('iframe').getAttribute('src'), new RegExp(`/class/${lc.id}/lessons/[^?]+\\?in=hr$`));
+  assert.match(await win.locator('.hw-badge').innerText(), /Teacher's view/);
+  const fr = win.locator('iframe').contentFrame();
+  await fr.locator('body.lv-inhr').waitFor();
+  assert.equal(await fr.locator('footer.foot').count(), 0, 'no site chrome in the window');
+  // its links to other pages open in a new tab; the window stays on the lesson
+  const [pop] = await Promise.all([ctxA.waitForEvent('page'), fr.locator('main a[href]:not([href^="#"])').first().click()]);
+  assert.doesNotMatch(pop.url(), /in=hr/);
+  await pop.close();
+  assert.equal(await fr.locator('body.lv-inhr').count(), 1);
+  await shot(page, 'area-lesson-window-1280');
+
+  await card(page, 'Base Ten Blocks').locator('.ha-open').click();
+  await page.waitForFunction(() => [...document.querySelectorAll('.hw-win iframe')].some(f => /\/manipulatives\?in=hr#base-ten-blocks$/.test(f.getAttribute('src'))));
+  assert.match(await page.locator('.hw-win', { hasText: 'Base Ten Blocks' }).locator('.hw-badge').innerText(), /Try it/);
+  assert.deepEqual(errors, []);
+  await ctxA.close();
+});

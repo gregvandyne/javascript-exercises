@@ -21804,3 +21804,30 @@ first 13 services moved to the async database API with it, in two batches, each 
   The list is in the plan.
 - **Express 5** passes a rejected async handler to the error handler, so routes that became async need no wrapper.
 - Behaviour is unchanged: the same SQL on the same connection; `scripts/check-awaits.js` passes.
+
+## Hub: lessons, worksheets and Manipulatives in windows (4 Dec 2026)
+
+- Plan PR 4 of docs/plans/hub-teacher-area.md (its first part; section 2.4). With Hub windows on, every Teacher Area
+  card but a book's now opens in a window when tapped, as a game's card already did (it supersedes "Cards with no window
+  yet ... open their ⋯ menu instead" in "Hub: the Teacher Area (4 Dec 2026)"):
+  - a lesson plan of several steps, a Figures worksheet, a Manipulatives practice set, grammar work or a lesson assigned
+    in Overview: the lesson as the class's teachers see it (`/class/:cid/lessons/:clid`, its progress and steps), with
+    the badge "Teacher's view". boardView gives these handouts `view` (homeroom-handouts.js previewOf), never `play`;
+  - a Manipulatives tool handed out: its own page to try (`/manipulatives#<tool>`), badge "Try it: nothing is saved";
+  - a Ready worksheet or Figures (My desk's items): the Figures page itself.
+  - A book's card still opens its ⋯ menu ("doesn't open in a window"): the reader is the book's own page.
+- services/hr-embed.js `hrFrame(req, res)`: a page asked for with `?in=hr` from a frame (Sec-Fetch-Dest: iframe), and
+  only once the route has let the user in, is served without the site's chrome (req.hrEmbed, views/layout.js) and may be
+  framed by this site only (frame-ancestors 'self'), as the play page's and the Manipulatives page's `?in=hr`. Used by
+  the class lesson page (the class's teachers only: a student's request is never framed) and every Figures page (after
+  its gate). Every other request is exactly as before.
+- In such a window a link to another page opens a new tab (public/js/hr-window-page.js, added by the layout when
+  req.hrWin): the Hub stays where it is, and the window never tries to show a page that refuses to be framed. Links
+  within the page and its buttons work as usual.
+- A board file's Open big is labelled "Pop out to a window" while the windows are on (it already opened one).
+- Tests: tests/unit/hub-window-embeds.test.js (view on the handout and the card, framing only for the class's teachers,
+  Figures, a tool's slug); tests/unit/hub-teacher-area-browser.test.js (a worksheet's card opens the lesson in a window
+  without the site's chrome, its links open a new tab; a tool's card opens the tool).
+- Still to come in plan PR 4: the owner's decisions 7 and 8 (one behaviour for Manipulatives and Figures, retiring the
+  board takeovers "Start with my class" and Figures' "Show on my screen"; only the Hub or the Dashboard on the class
+  screen). They reverse earlier decisions and remove working features, so they come as their own pull request.
