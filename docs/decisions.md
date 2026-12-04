@@ -21831,3 +21831,13 @@ first 13 services moved to the async database API with it, in two batches, each 
 - Still to come in plan PR 4: the owner's decisions 7 and 8 (one behaviour for Manipulatives and Figures, retiring the
   board takeovers "Start with my class" and Figures' "Show on my screen"; only the Hub or the Dashboard on the class
   screen). They reverse earlier decisions and remove working features, so they come as their own pull request.
+
+## Hub: activities in windows on Safari; no toast for a resized Teacher Area (4 Dec 2026)
+
+- On Safari an activity opened in a Hub window stayed black: the play page loaded, but its sandboxed game frame was never
+  requested (production logs: no /frame request after /play?in=hr). The "Oomba is updating" worker (public/sw-updating.js)
+  took every GET navigation, a frame's included; Safari does not load a sandboxed frame nested in a frame through it. The
+  worker now answers only whole-page loads (destination 'document'); loads inside any frame go to the network as if
+  there were no worker. The updating screen was only ever meant for whole pages. tests/unit/updating.test.js covers it.
+- Resizing the yellow area on the teacher's board no longer shows a "Teacher's area resized" toast (the owner: not
+  needed); it is saved as before.
