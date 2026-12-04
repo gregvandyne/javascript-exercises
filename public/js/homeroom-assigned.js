@@ -104,5 +104,5 @@ export function assignedDrawer(ctx) {
     const gone = setTimeout(() => el.remove(), 7000);
     b.addEventListener('click', () => { clearTimeout(gone); el.remove(); ctx.open(); });
   }
-  return { render, toastHanded, whoOf };
+  return { render, toastHanded, whoOf, takeBack, removeClass };
 }

@@ -21752,3 +21752,35 @@ own engine.
   sample ids, with petri the default.
 - Toppings are a little smaller than the food ones (radius 11 to 12.5) so 12 groups of the most toppings still leave a
   clear gap; tools/fraction-lab/tests/logic.test.ts checks every item at 2 to 12 groups.
+## Hub: the Teacher Area (4 Dec 2026)
+
+- Plan PR 3 of docs/plans/hub-teacher-area.md (the owner's decisions in its section 0). With Hub windows on
+  (`HUB_WINDOWS`, on for every teacher), a teacher-only panel across the top of the Hub's stage, in screen space (it
+  never zooms with the board, and is never on the class screen or projector): "Teacher Area". public/js/hub-area.js
+  draws it; public/js/hub-area-list.js (pure, tests/unit/hub-tracker.test.js) makes its cards.
+- A card for everything students have from the class now (the Assigned list's rows: Hub handouts, a lesson's versions as
+  one, Manipulatives tools handed out, lessons assigned in Overview): who has it (Whole class, a group in its color, a
+  student's name or "3 students"), its kind, due date, a progress bar with words, how many need help (students with a
+  stuck, tries or reading reason on it in Needs a look; a hand up or overdue work is about the student, not the card),
+  how many are working on it now (live desks on it, not away), All done and After due. Fixed order, no filters: working
+  now, needs help, then by due date, then newest; then the Ready cards. A search box only in See all past 12 cards.
+- My desk's items are the Ready cards (dashed, last; students never see them). The desk is not drawn on the teacher's
+  board, its place kept (`TEACHER_DESK`, `tdeskOf`), so no seat moves; students see no change. Picking an activity
+  offers "Teacher Area" where it offered My desk; the chat's Keep it for later says it waits there.
+- A tap on a game's card opens it in a Hub window as a preview that never saves: boardView now gives each game handout
+  `play` (the game at the same activity, without lesson and step; homeroom-handouts.js previewOf), never the students'
+  link. A Ready game, lesson or Manipulatives tool opens the same way. Cards with no window yet (a lesson plan of several
+  steps, reading, a Manipulatives practice set, a tool) open their ⋯ menu instead; plan PR 4 gives them windows.
+- ⋯: Open in a window; Hand out and Take off the Teacher Area (Ready); Take back (asks first, the same call and words
+  as the Assigned drawer's); Remove from class (assigned in Overview). An aide sees the cards read only, without Ready
+  cards.
+- The yellow band on the teacher's board says "Front board (the class sees this)", so "Teacher Area" means one thing;
+  students' and the projector's wording is unchanged.
+- The rail's Assigned (and ?drawer=assigned, ?area=all) opens See all: every card over the stage; Esc closes it. The
+  Assigned drawer is not opened while the Teacher Area is on (its count on the rail stays). ▾ folds the area to its title
+  bar, remembered on that device.
+- Windows open under the Teacher Area, never over its cards (hub-windows-layout.js workArea areaBottom); See all covers
+  them.
+- Guidance: companion-help.js `win` steps in hub-assigned, hub-handout, hub-tool-start and hub-windows; companion.js
+  HUB_WINDOWS_LINE; CLAUDE.md. Still to come (plan PRs 4 to 6): windows for lesson plans, worksheets and Manipulatives;
+  due date from a card; the tour's My desk step; retiring the drawer's code.

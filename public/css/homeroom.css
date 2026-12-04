@@ -2134,3 +2134,63 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hr-svwtext p{margin:0;overflow:hidden;line-height:1.35;font-weight:700}
 .hr-svwpage{display:flex;align-items:center;gap:.3em;color:var(--muted);font-size:.8em;font-weight:800}
 .hr-svw-tool .hr-svwboard{position:absolute;left:0;top:0;transform-origin:0 0}
+
+/* ---------------------------------------------------------------- the Teacher Area (public/js/hub-area.js) */
+/* A panel across the top of the stage, in screen space (never zooms with the board); the stage's floating pills sit
+   under it. One row of cards (scrolls sideways), folded to its title bar, or See all over the whole stage. */
+.ha{flex:none;position:relative;z-index:63;display:flex;flex-direction:column;gap:8px;padding:8px 12px 10px;background:var(--card);border-bottom:1px solid var(--line);border-inline-start:4px solid var(--spark);cursor:default;min-width:0}
+.hr-stage.ha-on>.hr-plan{top:calc(var(--ha-h,0px) + 8px)}
+.hr-stage.ha-on>.hr-lgpill{top:calc(var(--ha-h,0px) + 56px)}
+.ha-head{display:flex;align-items:center;gap:8px;min-width:0}
+.ha-tog{flex:none;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--text);font-size:16px;cursor:pointer}
+.ha-tog:hover{background:var(--hover)}
+.ha-h{margin:0;font-size:16px;font-weight:800;white-space:nowrap}
+.ha-n{flex:none;min-width:24px;padding:1px 8px;border-radius:999px;background:var(--spark);color:#141414;font-weight:800;font-size:13px;text-align:center}
+.ha-sp{flex:1 1 auto}
+.ha-search{flex:0 1 260px;min-width:0;height:34px}
+.ha-allb{flex:none}
+.ha-cards{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 2px 6px;margin:0;scroll-snap-type:x proximity}
+.ha-fold .ha-cards,.ha-fold .ha-empty{display:none}
+.ha-card{position:relative;flex:none;width:236px;scroll-snap-align:start;display:flex;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:var(--shadow)}
+.ha-open{flex:1 1 auto;min-width:0;display:flex;gap:10px;align-items:flex-start;padding:10px 6px 10px 10px;border:0;background:transparent;color:var(--text);font:inherit;text-align:start;cursor:pointer;border-start-start-radius:12px;border-end-start-radius:12px}
+.ha-open:hover{background:var(--hover)}
+.ha-ico{flex:none;line-height:0;padding-top:2px}
+.ha-main{min-width:0;display:flex;flex-direction:column;gap:4px}
+.ha-t{font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.ha-line{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12px;color:var(--muted)}
+.ha-who{display:inline-flex;align-items:center;gap:4px;color:var(--text-2);font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ha-ready{font-weight:700}
+.ha-bar{display:flex;height:6px;border-radius:999px;overflow:hidden;background:var(--card-2)}
+.ha-seg.ha-done{background:var(--ok)}
+.ha-seg.ha-started{background:var(--spark)}
+.ha-seg.ha-not{background:var(--line)}
+.ha-prog{font-size:12px;color:var(--muted)}
+.ha-flags{display:flex;flex-wrap:wrap;gap:4px}
+.ha-flags:empty{display:none}
+.ha-flag{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;background:var(--card-2);color:var(--text)}
+.ha-needs{background:var(--spark-soft);box-shadow:inset 0 0 0 1px var(--spark-press)}
+.ha-livedot{width:8px;height:8px;border-radius:50%;background:var(--danger);animation:ha-pulse 1.6s ease-in-out infinite}
+@keyframes ha-pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.ha-livedot{animation:none}}
+.ha-alldone{background:var(--accent-soft);color:var(--accent-ink)}
+.ha-late{background:var(--card-2);color:var(--warn-ink)}
+.ha-more{flex:none;width:34px;border:0;border-inline-start:1px solid var(--line);background:transparent;color:var(--text);font-size:18px;font-weight:800;cursor:pointer;border-start-end-radius:12px;border-end-end-radius:12px}
+.ha-more:hover{background:var(--hover)}
+.ha-card.st-ready{border-style:dashed;background:var(--card-2);box-shadow:none}
+.ha-card.st-ready .ha-t{color:var(--text-2)}
+.ha-card.st-needs{border-color:var(--spark-press)}
+.ha-card.st-live{border-color:var(--danger)}
+.ha-empty{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:14px;color:var(--muted)}
+.ha-none{margin:0}
+/* See all: over the whole stage, the cards in a grid */
+.ha.ha-all{position:absolute;inset:0;z-index:70;overflow-y:auto;overscroll-behavior:contain}
+.ha.ha-all .ha-cards{flex-wrap:wrap;overflow:visible;scroll-snap-type:none}
+.ha.ha-all .ha-card{width:min(260px,100%)}
+.ha-menuacts{display:flex;flex-direction:column;gap:8px}
+@media (max-width:599px){
+  .ha{padding:6px 8px 8px}
+  .ha-card{width:200px}
+  .ha-line .ha-meta{display:none}
+  .ha.ha-all .ha-card{width:100%}
+}
+@media print{.ha{display:none}}

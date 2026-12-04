@@ -45,8 +45,11 @@ Oomba really does, so the two move in sync.
     tool's page alone, after the student taps Start. The passage shows on the student's screen while they read (paper is optional). Class teachers and school admins only, never aides or subs. The chat can write a passage (makeFluencyPassage): saved to that teacher's own passages only, its level measured from the text (an estimate), never a student's name in it.
   - Hub windows (docs/decisions.md "Hub windows: guidance, and on for every teacher (3 Dec 2026)"): with `HUB_WINDOWS`
     on (services/hub-windows.js hubWindowsFor; companion-help.js `when: 'hubwin'` and `win` steps, companion.js
-    HUB_WINDOWS_LINE), a board file's Open big, My desk activities, the quiet games and the live activity open in
-    movable windows on the Hub's board (move, resize, side by side, minimize to the dock, full screen). A teacher's play
+    HUB_WINDOWS_LINE), a board file's Open big, Teacher Area cards, the quiet games and the live activity open in
+    movable windows on the Hub's board (move, resize, side by side, minimize to the dock, full screen). The Teacher Area
+    (docs/decisions.md "Hub: the Teacher Area (4 Dec 2026)"; public/js/hub-area.js) is a teacher-only panel across the
+    top of the Hub, never on the class screen: a card for everything students have from the class, Ready cards for
+    what was My desk; it replaces My desk and the Assigned drawer, and windows open under it. A teacher's play
     in a window is a preview that never saves; See it as a student shows the student's path. Full screen on a window
     hides the chat: the one exception to the live layer never covering the open chat. Guidance never sends a teacher to
     another page to open these, and says activity, never game.
