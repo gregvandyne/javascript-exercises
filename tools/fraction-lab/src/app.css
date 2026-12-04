@@ -1,0 +1,240 @@
+/* Fraction Lab in Oomba's classroom look (style 2, the Crossword look; server/builder/templates/classroom-style.css):
+   its font faces and tokens copied as they are there, then this game's own names mapped onto them. A dotted mint board,
+   cream widget cards with a group colour on the top edge and an icon chip, the dark Now bar, pill buttons (the main
+   one green), Bricolage Grotesque (the site's own copy), light and dark (data-theme from BRB.theme, main.ts, else the
+   device). */
+@font-face{font-family:"Bricolage Grotesque";src:url(/vendor/oomba-classroom/1.0.0/fonts/bricolage-latin.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Bricolage Grotesque";src:url(/vendor/oomba-classroom/1.0.0/fonts/bricolage-latin-ext.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{--paper:#E1F1E1;--dots:#66C792;--card:#FFFDF2;--card2:#F9F6EB;--hover:#EFEBDC;--ink:#141414;--line:#E2DDCB;--muted:#5B584F;
+  --green:#1F9D63;--on-green:#fff;--hot:#16804F;--on-hot:#fff;--accent:#66C792;--mint-t:#E1F1E1;--accent-ink:#0F5A37;--current:#141414;--on-current:#FFFDF2;
+  --sky:#5AA9D6;--sky-t:#DCEDF7;--sky-s:#A8D2EC;--coral:#C8432F;--on-coral:#fff;--coral-t:#FBE0DA;--grape:#6E56C9;--grape-t:#ECE7FA;
+  --spark:#FFD23F;--spark-t:#FFF1BF;--on-spark:#141414;--focus:#2563EB;
+  --g-time:#5AA9D6;--g-class:#66C792;--g-tools:#FFD23F;--g-show:#F28C6B;--g-check:#9B8CE0;--g-join:#4FB6A8;
+  --a0:#66C792;--a1:#FFD23F;--a2:#7FB3E6;--a3:#F2957C;--a4:#B9A0E3;--a5:#F7B267;--on-team:#141414;
+  --shadow:0 1px 0 rgba(20,20,20,.04),0 4px 16px rgba(20,20,20,.06);--shadow-hi:0 2px 0 rgba(20,20,20,.05),0 12px 28px rgba(20,20,20,.14);
+  --scrim:rgba(20,20,20,.45);--r:20px;--r-sm:12px;
+  --font:"Bricolage Grotesque",ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.3,1.4,.5,1);
+  /* style 1 names, kept so older code reads right */
+  --page:var(--paper);--leaf:#1F9D63;--mint:var(--accent);--soft:var(--muted);--tint:var(--hover);--mint-soft:var(--mint-t);--spark-soft:var(--spark-t);
+  --coral-soft:var(--coral-t);--sky-soft:var(--sky-t);--lilac:var(--grape);--lilac-soft:var(--grape-t);--lift:var(--shadow);--lift-hi:var(--shadow-hi);
+  color-scheme:light}
+:root[data-theme="dark"]{--paper:#141414;--dots:#2E5A41;--card:#1E1E1B;--card2:#262622;--hover:#2C2C27;--ink:#FFFDF2;--line:#36352F;--muted:#B8B3A1;
+  --green:#66C792;--on-green:#10261A;--leaf:#66C792;--mint-t:#1F3A2B;--accent-ink:#8FDDB0;--current:#66C792;--on-current:#141414;--hot:#66C792;--on-hot:#10261A;
+  --sky-t:#1B3342;--sky-s:#2C5A75;--coral:#FF8A7D;--on-coral:#2A0F0B;--coral-t:#4A2420;--grape:#B9A2FF;--grape-t:#342A52;--spark-t:#3D3417;--focus:#8AB4FF;
+  --shadow:0 1px 0 rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.32);--shadow-hi:0 2px 0 rgba(0,0,0,.3),0 12px 28px rgba(0,0,0,.45);--scrim:rgba(0,0,0,.6);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#141414;--dots:#2E5A41;--card:#1E1E1B;--card2:#262622;--hover:#2C2C27;--ink:#FFFDF2;--line:#36352F;--muted:#B8B3A1;
+  --green:#66C792;--on-green:#10261A;--leaf:#66C792;--mint-t:#1F3A2B;--accent-ink:#8FDDB0;--current:#66C792;--on-current:#141414;--hot:#66C792;--on-hot:#10261A;
+  --sky-t:#1B3342;--sky-s:#2C5A75;--coral:#FF8A7D;--on-coral:#2A0F0B;--coral-t:#4A2420;--grape:#B9A2FF;--grape-t:#342A52;--spark-t:#3D3417;--focus:#8AB4FF;
+  --shadow:0 1px 0 rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.32);--shadow-hi:0 2px 0 rgba(0,0,0,.3),0 12px 28px rgba(0,0,0,.45);--scrim:rgba(0,0,0,.6);color-scheme:dark}}
+
+:root {
+  /* this game's names, on the classroom tokens */
+  --font-text: var(--font);
+  --ink-soft: var(--muted);
+  --bg: var(--paper);
+  --go: var(--hot);
+  --on-go: var(--on-hot);
+  --accent: var(--hot);
+  --danger: var(--coral);
+  --field: var(--card2);
+  font-family: var(--font);
+  font-optical-sizing: auto;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  /* the dotted mint board */
+  background-color: var(--paper);
+  background-image: radial-gradient(var(--dots) 1.5px, transparent 1.6px);
+  background-size: 22px 22px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--font);
+  color: var(--ink);
+}
+
+button,
+[role='button'],
+summary,
+label[for],
+select,
+input[type='checkbox'],
+input[type='radio'] {
+  cursor: pointer;
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+input[type='text'],
+input[type='number'],
+input:not([type]),
+select,
+textarea {
+  background: var(--field);
+  border-color: var(--line);
+}
+
+/* --- Widgets: a cream card with its group colour on a 4 px top edge and in its icon chip --- */
+
+.widget {
+  --g: var(--g-class);
+}
+/* tripled, so it wins over a screen's own card rule (a Svelte class and its scope class) */
+.widget.widget.widget {
+  border-radius: var(--r);
+  background: var(--card);
+  box-shadow: var(--shadow), inset 0 4px 0 var(--g);
+  color: var(--ink);
+}
+.g-class { --g: var(--g-class); }
+.g-time { --g: var(--g-time); }
+.g-tools { --g: var(--g-tools); }
+.g-show { --g: var(--g-show); }
+.g-check { --g: var(--g-check); }
+.g-join { --g: var(--g-join); }
+.wicon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--g, var(--accent));
+  color: var(--on-team);
+  font: 800 19px/1 var(--font);
+}
+.wicon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* the dark Now bar: what is on now (the problem) */
+.nowbar {
+  border-radius: var(--r);
+  background: var(--current);
+  color: var(--on-current);
+  box-shadow: var(--shadow);
+}
+
+/* --- Buttons: pills. The one main action green, quiet ones a light outline, plain ones an ink outline --- */
+
+.btn-primary,
+.btn-ghost,
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  font: 800 17px/1.1 var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: transform 0.15s var(--ease), background-color 0.2s, border-color 0.2s;
+}
+
+.btn-primary {
+  border: 2px solid var(--hot);
+  background: var(--hot);
+  color: var(--on-hot);
+}
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--hot) 86%, var(--ink));
+  border-color: color-mix(in srgb, var(--hot) 86%, var(--ink));
+}
+
+.btn-ghost {
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+}
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--card2);
+}
+
+.btn-danger {
+  border: 2px solid var(--coral);
+  background: var(--coral-t);
+  color: var(--coral);
+}
+
+.btn-primary:active:not(:disabled),
+.btn-ghost:active:not(:disabled),
+.btn-danger:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-primary:disabled,
+.btn-ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary svg,
+.btn-ghost svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* the AI's tools: a calm grape panel with a small "✨ AI" chip (as Crossword's and Word Hunt's) */
+.ai-panel {
+  border: 2px solid color-mix(in srgb, var(--grape) 45%, transparent);
+  border-radius: var(--r);
+  background: var(--grape-t);
+}
+.ai-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--grape);
+  color: #fff;
+  font: 800 13px/1.2 var(--font);
+}
+:root[data-theme='dark'] .ai-chip { color: #1b1530; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .ai-chip { color: #1b1530; } }
+.btn-ai {
+  border-color: var(--grape);
+  background: var(--grape);
+  color: #fff;
+}
+:root[data-theme='dark'] .btn-ai { color: #1b1530; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .btn-ai { color: #1b1530; } }
+.btn-ai:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--grape) 86%, var(--ink));
+  border-color: color-mix(in srgb, var(--grape) 86%, var(--ink));
+}

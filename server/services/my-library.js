@@ -98,7 +98,7 @@ const json = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 // ---------------------------------------------------------------- each kind: its rows and its item
 // rows(u, { ids, own, cur, limit }) reads the rows (own: the user's own; ids: these, whoever owns them, for a collection);
 // item(u, r, ctx) shapes one. Every read is one query on an owner (or primary key) index: no query per row.
-const SIZE_UNIT = { 'arithmetic-lab': 'problems', 'time-master': 'problems', 'algebra-builder': 'questions', 'atlas-quest': 'questions', crossword: 'words', 'word-hunt': 'words', flashcards: 'cards', 'typing-zoo': 'characters', 'mistake-hunt': 'mistakes' };
+const SIZE_UNIT = { 'arithmetic-lab': 'problems', 'time-master': 'problems', 'fraction-lab': 'problems', 'algebra-builder': 'questions', 'atlas-quest': 'questions', crossword: 'words', 'word-hunt': 'words', flashcards: 'cards', 'typing-zoo': 'characters', 'mistake-hunt': 'mistakes' };
 const toolName = slug => (TOOLS.find(x => x.slug === slug) || {}).name || slug;
 const ownerName = 'COALESCE(NULLIF(m.roster_name,\'\'), us.display_name, us.username) owner_name';
 /** Rows shared with this person's schools, not their own (lesson plans, quiz sets, rubrics: the rules those pages have). */

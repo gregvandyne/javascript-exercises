@@ -22,6 +22,8 @@ export const HIDDEN_GAMES = Object.freeze([
   'packet-post', 'inside-the-machine', 'trick-inbox', 'escape-the-post-office', 'connect-four', 'footy-tycoon',
   'gulp-city', 'munch-maze', 'ring-rumble', 'brick-drop', 'happy-putt', 'swish-flick', 'jungle-cup', 'hero-of-sunvale',
   'beat-lanes', 'loop-lab', 'would-you-rather',
+  // Fraction Lab waits for the owner's playthrough (docs/decisions.md "Fraction Lab"): the admin opens it by its address.
+  'fraction-lab',
 ]);
 
 /** The official games taken off the site for good (owner, 25 Nov 2026; docs/decisions.md "Tug of Math and Question
