@@ -7,7 +7,7 @@
 // Only real events move the hint: the first saved version (tail) and a follow-up read (msg). Thresholds only ever move
 // later, so "taking a bit longer than usual" always agrees with what was shown. Numbers only (whole minutes and ms):
 // the page words them in the reader's language. Never a model name. The cache is per process (one instance, runner.js).
-import { now as nowMs, qa } from '../db.js';
+import { now as nowMs, q } from '../db.js';
 import { log } from '../services/log.js';
 import { isThreeGame } from '../services/vendor.js';
 import { asksFor3d } from './prompt.js';
@@ -67,8 +67,8 @@ async function rows(key, now) {
   const c = cache.get(key);
   if (c && Date.now() - c.at < ETA.CACHE_MS) return c;
   const since = now - ETA.WINDOW_DAYS * 86400e3;
-  const builds = await qa.all('SELECT duration_ms, first_version_ms FROM builder_turns WHERE est_key=? AND sample=1 AND ended_at>=? ORDER BY ended_at DESC LIMIT ?', key, since, ETA.SAMPLE);
-  const questions = (await qa.all('SELECT duration_ms FROM builder_turns WHERE est_key=? AND sample=2 AND ended_at>=? ORDER BY ended_at DESC LIMIT ?', key, since, ETA.SAMPLE)).map(r => r.duration_ms);
+  const builds = await q.all('SELECT duration_ms, first_version_ms FROM builder_turns WHERE est_key=? AND sample=1 AND ended_at>=? ORDER BY ended_at DESC LIMIT ?', key, since, ETA.SAMPLE);
+  const questions = (await q.all('SELECT duration_ms FROM builder_turns WHERE est_key=? AND sample=2 AND ended_at>=? ORDER BY ended_at DESC LIMIT ?', key, since, ETA.SAMPLE)).map(r => r.duration_ms);
   const out = { at: Date.now(), builds, questions };
   cache.set(key, out);
   return out;
@@ -163,7 +163,7 @@ export async function finish(
   try {
     const kind = versions > 0 ? (base != null ? 'change' : 'new') : 'question';
     const sample = est ? sampleOf({ kind, end, followups, attempt, chain, durationMs, capMs }) : 0;
-    await qa.run('UPDATE builder_turns SET est_key=?, eta_hi_ms=?, eta_over_ms=?, kind=?, first_version_ms=?, followups=?, sample=? WHERE id=?',
+    await q.run('UPDATE builder_turns SET est_key=?, eta_hi_ms=?, eta_over_ms=?, kind=?, first_version_ms=?, followups=?, sample=? WHERE id=?',
       est ? est.key : '', est ? est.hiMs : 0, est ? est.overAt : 0, kind, Math.max(0, Math.round(firstVersionMs) || 0), followups, sample, id);
     if (est) cache.delete(est.key);
     return { kind, sample };

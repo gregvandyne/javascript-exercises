@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -43,8 +43,8 @@ await S.addMember(boss, zeta.id, other.id, 'teacher');
 await S.addMember(boss, zeta.id, headZ.id, 'admin');
 await S.addMember(boss, zeta.id, student.id, 'student');
 // Join dates: Zeta first, then Alpha (the first school is by join date, not by name).
-await qa.run('UPDATE school_members SET joined_at=? WHERE user_id=? AND school_id=?', 1000, teacher.id, zeta.id);
-await qa.run('UPDATE school_members SET joined_at=? WHERE user_id=? AND school_id=?', 2000, teacher.id, alpha.id);
+await q.run('UPDATE school_members SET joined_at=? WHERE user_id=? AND school_id=?', 1000, teacher.id, zeta.id);
+await q.run('UPDATE school_members SET joined_at=? WHERE user_id=? AND school_id=?', 2000, teacher.id, alpha.id);
 const alphaClass = (await S.createClass(boss, alpha.id, { name: 'Alpha 4', teacherId: teacher.id })).class;
 const strangerSchool = (await S.createSchool(boss, { name: 'Stranger School' })).school;
 const strangerClass = (await S.createClass(boss, strangerSchool.id, { name: 'Not theirs', teacherId: 'none' })).class;
@@ -52,7 +52,7 @@ const strangerClass = (await S.createClass(boss, strangerSchool.id, { name: 'Not
 const fresh = u => auth.getUser(u.id);
 const setSchoolBrand = (s, brand) => S.updateSchool(boss, s.id, { settings: { brand } });
 const reset = async () => {
-  await qa.run('DELETE FROM teacher_brands');
+  await q.run('DELETE FROM teacher_brands');
   for (const s of [zeta, alpha, strangerSchool]) await setSchoolBrand(s, null);
 };
 test.beforeEach(reset);

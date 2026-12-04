@@ -6,7 +6,7 @@
 // them only the game's own spoken lines (an allowlist from the repository file), with the line's own role. Since the
 // owner's decision of 2026-11-13 a Builder game gets a token too, for the exact fixed lines of its published,
 // scanner-passed version only (tts-built.test.js has that rule's own tests).
-import { reset, call, config, q, auth, LS, games, publish, official, teacher, cls, mia, leo, kid, boss, open, qa } from './_live.js';
+import { reset, call, config, auth, LS, games, publish, official, teacher, cls, mia, leo, kid, boss, open, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,7 +36,7 @@ async function on(locales = ['en']) {
 }
 function off() { config.ttsEnabled = false; config.ttsProvider = 'openai'; config.ttsBuiltGames = true; }
 const usage = await import('../../server/services/tts-usage.js');
-test.beforeEach(async () => { reset(); usage._resetQuota(); await qa.run('DELETE FROM tts_cache'); await qa.run('DELETE FROM tts_usage'); await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool'); });
+test.beforeEach(async () => { reset(); usage._resetQuota(); await q.run('DELETE FROM tts_cache'); await q.run('DELETE FROM tts_usage'); await q.run('DELETE FROM ai_spend'); await q.run('DELETE FROM ai_spend_pool'); });
 test.afterEach(() => off());
 
 const gameTok = async (user, g = seedGame) => (await R.playData(user, g))?.tok;
@@ -104,9 +104,9 @@ test('game: an official game\'s token works for its own player only; a Builder g
   assert.deepEqual((await say(mia, { ctx: 'game', tok: d.tok, text: `Great job, ${mia.display_name}!`, lang: 'en' })).json, { code: 'filtered' }, 'never the player\'s name');
   assert.equal((await say(mia, { ctx: 'nope' })).status, 400);
   // The game hidden since: refused.
-  await qa.run("UPDATE games SET hidden_reason='test' WHERE id=?", seedGame.id);
+  await q.run("UPDATE games SET hidden_reason='test' WHERE id=?", seedGame.id);
   assert.equal((await say(mia, { ctx: 'game', tok: d.tok, text: CHEER, lang: 'en' })).json.code, 'off');
-  await qa.run("UPDATE games SET hidden_reason='' WHERE id=?", seedGame.id);
+  await q.run("UPDATE games SET hidden_reason='' WHERE id=?", seedGame.id);
 });
 
 test('the all-games rule: a word game and a kit course game get tokens; only their own lines are read', async () => {
@@ -132,7 +132,7 @@ test('the how-to card\'s speaker (kit 1.1.6): check: true answers without making
   await on(['en', 'es']);
   const td = await R.playData(mia, trickGame), card = lines.gameLines('trick-inbox', 'es').find(x => x.key === 'how.clues').text;
   assert.match(card, /pista/, 'the Spanish card');
-  const chars = async () => (await usage.todayUse()).chars, rows = async () => (await qa.get('SELECT COUNT(*) n FROM tts_cache')).n;
+  const chars = async () => (await usage.todayUse()).chars, rows = async () => (await q.get('SELECT COUNT(*) n FROM tts_cache')).n;
   // a check: every check of a real read, then { ok: true }, with no audio made and nothing counted
   for (const text of [card, 'Cómo se juega']) {
     const r = await say(mia, { ctx: 'game', tok: td.tok, text, lang: 'es', role: 'narrator', check: true });
@@ -204,9 +204,9 @@ test('GET /tts/<hash>.mp3: audio/mpeg, immutable, same-origin only; unknown hash
   // Same line again: from the cache, the same URL.
   const again = await say(mia, { ctx: 'game', tok: await gameTok(mia), text: INTRO, lang: 'en' });
   assert.equal(again.json.u, r.json.u);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM tts_cache')).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM tts_cache')).n, 1);
   // Nothing in the cache row or the usage table identifies who asked or what was said.
-  const row = await qa.get('SELECT * FROM tts_cache');
+  const row = await q.get('SELECT * FROM tts_cache');
   assert.ok(!JSON.stringify(row).includes(INTRO.slice(0, 12)) && !JSON.stringify(row).includes(mia.id));
 });
 
@@ -222,7 +222,7 @@ test('limits: the 21st new line in a minute is refused (cached lines still come)
   assert.equal((await say(mia, { ctx: 'game', tok, text: short[0].text, lang: 'en' })).json.code, 'fast', '120 requests a minute');
   // The site's daily characters.
   reset(); config.ttsDailyChars = 1000;
-  await qa.run("INSERT INTO tts_usage(day, chars) VALUES (date('now'), 1000) ON CONFLICT(day) DO UPDATE SET chars=1000");
+  await q.run("INSERT INTO tts_usage(day, chars) VALUES (date('now'), 1000) ON CONFLICT(day) DO UPDATE SET chars=1000");
   assert.deepEqual((await say(leo, { ctx: 'game', tok: await gameTok(leo), text: short[25].text, lang: 'en' })).json, { code: 'site' });
 });
 
@@ -243,7 +243,7 @@ test('budget: TTS keeps to its own share (a daily cap from the AI budget, the fr
     assert.equal((await say(leo, { ctx: 'game', tok: await gameTok(leo), text: longish[i].text, lang: 'en' })).status, 200, 'another account has its own');
   } finally { config.ttsUserDailyChars = keep; }
   // The free AI pool at 80% of its daily budget: no new audio (the Builder and picture checks keep the rest).
-  await qa.run("INSERT INTO ai_spend(day, usd, calls) VALUES (date('now'), ?, 1) ON CONFLICT(day) DO UPDATE SET usd=excluded.usd", config.aiDailyBudgetUsd * 0.81);
+  await q.run("INSERT INTO ai_spend(day, usd, calls) VALUES (date('now'), ?, 1) ON CONFLICT(day) DO UPDATE SET usd=excluded.usd", config.aiDailyBudgetUsd * 0.81);
   assert.deepEqual((await say(kid, { ctx: 'game', tok: await gameTok(kid), text: INTRO, lang: 'en' })).json, { code: 'site' });
 });
 
@@ -283,7 +283,7 @@ test('lesson: a quiz step\'s question by number, only for a student who may see 
     const st = (await SETS.createSet(teacher, { title: 'Sums', items: [{ q: 'What is 2 + 2?', choices: ['3', '4'], answer: 1, secs: 20 }], lang: 'en' })).set;
     const hw = await call(`/api/live/sets/${st.id}/homework`, { method: 'POST', body: { classId: cls.id }, user: teacher });
     assert.equal(hw.status, 200, hw.text);
-    const step = await qa.get("SELECT * FROM lesson_steps WHERE lesson_id=? AND kind='quiz'", hw.json.lessonId);
+    const step = await q.get("SELECT * FROM lesson_steps WHERE lesson_id=? AND kind='quiz'", hw.json.lessonId);
     const body = i => ({ ctx: 'lesson', clId: hw.json.classLessonId, stepId: step.id, i });
     assert.equal((await say(mia, body(0))).status, 200);
     assert.equal((await say(mia, body(1))).status, 404);
@@ -306,7 +306,7 @@ test('admin: /admin/voices and its APIs are admin-only; samples play in any lang
   // A sample in a locale that is still off (the admin listens first).
   const s = await call('/api/admin/tts/sample', { method: 'POST', body: { locale: 'ja', voice: 'nova' }, user: boss });
   assert.equal(s.status, 200, s.text); assert.match(s.json.u, /^\/tts\//);
-  assert.equal((await qa.get('SELECT pinned FROM tts_cache')).pinned, 1, 'samples are kept');
+  assert.equal((await q.get('SELECT pinned FROM tts_cache')).pinned, 1, 'samples are kept');
   assert.equal((await call('/api/admin/tts/sample', { method: 'POST', body: { locale: 'ja', voice: 'darth' }, user: boss })).status, 400);
   // Settings.
   const bad = await call('/api/admin/tts/settings', { method: 'POST', body: { locales: { en: { narrator: 'darth' } } }, user: boss });
@@ -329,17 +329,17 @@ test('admin: /admin/voices and its APIs are admin-only; samples play in any lang
   await lines._wait();
   const again = (await call('/api/admin/tts/warm', { user: boss })).json;
   assert.equal(again.cached, again.done, 'all from the cache');
-  assert.ok((await qa.get('SELECT COUNT(*) n FROM tts_cache WHERE pinned=0')).n === 0, 'warm-up lines are pinned');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.tts.warm'"));
+  assert.ok((await q.get('SELECT COUNT(*) n FROM tts_cache WHERE pinned=0')).n === 0, 'warm-up lines are pinned');
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.tts.warm'"));
   // The admin page shows the estimate (nothing left to make for en).
   assert.match((await call('/admin/voices', { user: boss })).text, /0 still to make/);
   // Files exist for every row.
-  for (const r of await qa.all('SELECT hash FROM tts_cache')) assert.ok(fs.existsSync(onDisk(tts.keyOf(r.hash))));
+  for (const r of await q.all('SELECT hash FROM tts_cache')) assert.ok(fs.existsSync(onDisk(tts.keyOf(r.hash))));
 });
 
 test('warm-up: one run at a time; it stops at the daily characters', async () => {
   await on(['de']);
-  await qa.run('DELETE FROM tts_cache');
+  await q.run('DELETE FROM tts_cache');
   config.ttsDailyChars = 1000;
   const r = await lines.start({ games: ['hero-of-sunvale'], locales: ['de'], by: boss.id });
   assert.ok(r.ok);

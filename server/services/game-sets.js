@@ -6,7 +6,7 @@
 // problems in a fixed alphabet and a few fixed settings: no free text, no names, nothing about who plays. Sets go with
 // their owner's account.
 import crypto from 'node:crypto';
-import { q, now, qa } from '../db.js';
+import { now, q } from '../db.js';
 import { cleanText } from './textfilter.js';
 import { canvasVersion, canvasKit, figureProblems } from './canvaskit.js';
 import { proofCore } from './proof-core.js';
@@ -553,7 +553,7 @@ export function proofCodes(items) {
 }
 // A lesson step that opens a passage set practises its mistakes' codes (the class Standards tab, standards-ccss.js).
 useSetCodes('mistake-hunt', 'ccss-ela', async id => {
-  const r = await qa.get("SELECT items FROM game_sets WHERE id=?", id);
+  const r = await q.get("SELECT items FROM game_sets WHERE id=?", id);
   try { return r ? proofCodes(JSON.parse(r.items)) : []; } catch { return []; }
 });
 
@@ -690,7 +690,7 @@ export function codeToId(typed) {
 /** A set of this game: { id, items, ownerId } or null. */
 export async function get(gameId, id) {
   if (!SET_ID.test(String(id || ''))) return null;
-  const r = await qa.get('SELECT id, owner_id, items, title FROM game_sets WHERE id=? AND game_id=?', id, gameId);
+  const r = await q.get('SELECT id, owner_id, items, title FROM game_sets WHERE id=? AND game_id=?', id, gameId);
   if (!r) return null;
   try { return { id: r.id, ownerId: r.owner_id, items: JSON.parse(r.items), title: r.title || '' }; } catch { return null; }
 }
@@ -723,18 +723,18 @@ export async function save(gameId, ownerId, rawItems, id = null, slug = 'algebra
   if (id) {
     const was = await get(gameId, id);
     if (!was || was.ownerId !== ownerId) return { error: 'notYours' };
-    if (title === null) await qa.run('UPDATE game_sets SET items=?, updated_at=? WHERE id=?', JSON.stringify(items), t, id);
-    else await qa.run('UPDATE game_sets SET items=?, title=?, updated_at=? WHERE id=?', JSON.stringify(items), title, t, id);
+    if (title === null) await q.run('UPDATE game_sets SET items=?, updated_at=? WHERE id=?', JSON.stringify(items), t, id);
+    else await q.run('UPDATE game_sets SET items=?, title=?, updated_at=? WHERE id=?', JSON.stringify(items), title, t, id);
     if (slug === 'flashcards') await dropFlashPics(ownerId, flashRefs(was.items));
     return { id };
   }
   return await insert(gameId, ownerId, items, title || '', t, opts.max);
 }
 async function insert(gameId, ownerId, items, title, t = now(), max = MAX_PER_OWNER) {
-  if ((await qa.get('SELECT COUNT(*) n FROM game_sets WHERE game_id=? AND owner_id=?', gameId, ownerId)).n >= Math.min(max || MAX_PER_OWNER, MAX_PER_OWNER)) return { error: 'full' };
+  if ((await q.get('SELECT COUNT(*) n FROM game_sets WHERE game_id=? AND owner_id=?', gameId, ownerId)).n >= Math.min(max || MAX_PER_OWNER, MAX_PER_OWNER)) return { error: 'full' };
   let nid = newId();
-  while (await qa.get('SELECT 1 FROM game_sets WHERE id=?', nid)) nid = newId();
-  await qa.run('INSERT INTO game_sets(id, game_id, owner_id, items, title, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', nid, gameId, ownerId, JSON.stringify(items), title, t, t);
+  while (await q.get('SELECT 1 FROM game_sets WHERE id=?', nid)) nid = newId();
+  await q.run('INSERT INTO game_sets(id, game_id, owner_id, items, title, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', nid, gameId, ownerId, JSON.stringify(items), title, t, t);
   return { id: nid };
 }
 
@@ -743,7 +743,7 @@ async function insert(gameId, ownerId, items, title, t = now(), max = MAX_PER_OW
 async function ownFlashPics(ownerId, items) {
   const refs = [...flashRefs(items)];
   if (!refs.length) return items;
-  const mine = new Set((await qa.all(`SELECT id FROM flash_pics WHERE owner_id=? AND id IN (${refs.map(() => '?').join(',')})`, ownerId, ...refs)).map(r => r.id));
+  const mine = new Set((await q.all(`SELECT id FROM flash_pics WHERE owner_id=? AND id IN (${refs.map(() => '?').join(',')})`, ownerId, ...refs)).map(r => r.id));
   const keep = v => (typeof v === 'string' && FLASH_IMG.test(v) && !mine.has(v.slice(4)) ? '' : v);
   return [{ ...items[0], c: items[0].c.map(x => { const front = keep(x[2]), back = x.length === 4 ? keep(x[3]) : ''; return back ? [x[0], x[1], front, back] : [x[0], x[1], front]; }) }];
 }
@@ -751,9 +751,9 @@ async function ownFlashPics(ownerId, items) {
 export async function dropFlashPics(ownerId, ids) {
   if (!ids || !ids.size) return 0;
   const used = new Set();
-  for (const r of await qa.all(`SELECT items FROM game_sets WHERE owner_id=? AND items LIKE '%"img:%'`, ownerId)) { let it; try { it = JSON.parse(r.items); } catch { continue; } for (const x of flashRefs(it)) used.add(x); }
+  for (const r of await q.all(`SELECT items FROM game_sets WHERE owner_id=? AND items LIKE '%"img:%'`, ownerId)) { let it; try { it = JSON.parse(r.items); } catch { continue; } for (const x of flashRefs(it)) used.add(x); }
   let n = 0;
-  for (const id of ids) if (!used.has(id)) n += (await qa.run('DELETE FROM flash_pics WHERE id=? AND owner_id=?', id, ownerId)).changes;
+  for (const id of ids) if (!used.has(id)) n += (await q.run('DELETE FROM flash_pics WHERE id=? AND owner_id=?', id, ownerId)).changes;
   return n;
 }
 
@@ -783,12 +783,12 @@ function view(r, slug) {
 }
 /** The owner's sets in this game, newest first: [{ id, code, title, label, n, updated, items }]. */
 export async function listMine(gameId, ownerId, slug = 'algebra-builder') {
-  return (await qa.all('SELECT id, items, title, updated_at FROM game_sets WHERE game_id=? AND owner_id=? ORDER BY updated_at DESC, created_at DESC, id LIMIT ?', gameId, ownerId, MAX_PER_OWNER))
+  return (await q.all('SELECT id, items, title, updated_at FROM game_sets WHERE game_id=? AND owner_id=? ORDER BY updated_at DESC, created_at DESC, id LIMIT ?', gameId, ownerId, MAX_PER_OWNER))
     .map(r => view(r, slug)).filter(Boolean);
 }
 /** One of the owner's sets as the list shows it, or null. */
 export async function oneMine(gameId, ownerId, id, slug = 'algebra-builder') {
-  const r = await qa.get('SELECT id, items, title, updated_at FROM game_sets WHERE id=? AND game_id=? AND owner_id=?', String(id || ''), gameId, ownerId);
+  const r = await q.get('SELECT id, items, title, updated_at FROM game_sets WHERE id=? AND game_id=? AND owner_id=?', String(id || ''), gameId, ownerId);
   return r ? view(r, slug) : null;
 }
 /** The owner's own set, or null (someone else's: null, as a set that isn't there). */
@@ -800,14 +800,14 @@ async function own(gameId, ownerId, id) {
 export async function remove(gameId, ownerId, id) {
   const s = await own(gameId, ownerId, id);
   if (!s) return false;
-  await qa.run('DELETE FROM game_sets WHERE id=? AND owner_id=?', id, ownerId);
-  await qa.run("DELETE FROM game_folder_items WHERE kind='activity' AND game_id=?", id);   // out of every collection (game-folders.js)
+  await q.run('DELETE FROM game_sets WHERE id=? AND owner_id=?', id, ownerId);
+  await q.run("DELETE FROM game_folder_items WHERE kind='activity' AND game_id=?", id);   // out of every collection (game-folders.js)
   // A flashcard set's pictures go with it (unless another of the owner's sets uses them too).
   await dropFlashPics(ownerId, flashRefs(s.items));
   // Oomba's chat on a Mistake Hunt set goes with the set (services/proof-chat.js).
-  await qa.run('DELETE FROM proof_chats WHERE owner_id=? AND set_key=?', ownerId, id);
+  await q.run('DELETE FROM proof_chats WHERE owner_id=? AND set_key=?', ownerId, id);
   // A flashcard set shared with a class stops being shared at once (services/flash-share.js).
-  await qa.run('DELETE FROM flash_shares WHERE set_id=?', id);
+  await q.run('DELETE FROM flash_shares WHERE set_id=?', id);
   return true;
 }
 /** Rename the owner's set ('' takes the name away). Crossword's and Word Hunt's name is its puzzle's title, so that changes too.
@@ -820,12 +820,12 @@ export async function rename(gameId, ownerId, id, rawTitle, slug = 'algebra-buil
   if (slug === 'crossword' || slug === 'word-hunt') {
     const items = (slug === 'crossword' ? cleanCrossItems : cleanHuntItems)([{ ...s.items[0], t: c.value }]);
     if (!items) return { error: 'title' };
-    await qa.run('UPDATE game_sets SET items=?, title=?, updated_at=? WHERE id=?', JSON.stringify(items), c.value, now(), id);
+    await q.run('UPDATE game_sets SET items=?, title=?, updated_at=? WHERE id=?', JSON.stringify(items), c.value, now(), id);
   } else if (slug === 'atlas-quest' || slug === 'flashcards') {   // Atlas Quest's (and Flashcards') name is its quiz's title too
     const items = (slug === 'flashcards' ? cleanFlashItems : cleanAtlasItems)([{ ...s.items[0], t: c.value }]);
     if (!items) return { error: 'title' };
-    await qa.run('UPDATE game_sets SET items=?, title=?, updated_at=? WHERE id=?', JSON.stringify(items), c.value, now(), id);
-  } else await qa.run('UPDATE game_sets SET title=?, updated_at=? WHERE id=?', c.value, now(), id);
+    await q.run('UPDATE game_sets SET items=?, title=?, updated_at=? WHERE id=?', JSON.stringify(items), c.value, now(), id);
+  } else await q.run('UPDATE game_sets SET title=?, updated_at=? WHERE id=?', c.value, now(), id);
   return { ok: true, title: c.value };
 }
 /** A copy of the owner's set under a new code, named title (the caller's "Copy of ..."; cut to TITLE_MAX).
@@ -844,7 +844,7 @@ export async function duplicate(gameId, ownerId, id, title, slug = 'algebra-buil
 }
 
 /** An account's sets go with it. */
-export async function forgetUser(userId) { await qa.run('DELETE FROM game_sets WHERE owner_id=?', userId); await qa.run('DELETE FROM flash_pics WHERE owner_id=?', userId); await qa.run('DELETE FROM flash_shares WHERE owner_id=?', userId); await qa.run('DELETE FROM proof_chats WHERE owner_id=?', userId); await qa.run('DELETE FROM proof_ai_drafts WHERE user_id=?', userId); }
+export async function forgetUser(userId) { await q.run('DELETE FROM game_sets WHERE owner_id=?', userId); await q.run('DELETE FROM flash_pics WHERE owner_id=?', userId); await q.run('DELETE FROM flash_shares WHERE owner_id=?', userId); await q.run('DELETE FROM proof_chats WHERE owner_id=?', userId); await q.run('DELETE FROM proof_ai_drafts WHERE user_id=?', userId); }
 
 const ACT_NAME = { solve: 'Solve', multiply: 'Multiply', factor: 'Factor' };
 const FROM = { p: '+', q: '=', e: '^', o: '(', c: ')' };

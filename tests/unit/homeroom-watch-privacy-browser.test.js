@@ -10,7 +10,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -37,7 +37,7 @@ const [ana, bo] = await Promise.all(
 /** A session cookie; device: opened by the class's sign-in. */
 async function cookieOf(id, device = null) {
   let c = ''; const sid = await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id);
-  if (device) await qa.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
+  if (device) await q.run('UPDATE sessions SET class_device=? WHERE id=?', device, sid);
   return c;
 }
 

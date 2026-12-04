@@ -8,7 +8,7 @@ import { findAsync, someAsync } from '../../server/db/each.js';
 const { config } = await import('../../server/config.js');
 config.arcade = true;config.courses = true;   // the arcade games and courses this file tests (both hidden on the site by default)
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -40,7 +40,7 @@ const outsider = await createUser({ username: 'LessonOutsider', password: 'secre
 async function liveGame(owner, visibility, title = 'G') {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id, g.id);
   return await games.getGame(g.id);
 }
 const publicGame = await liveGame(boss, 'public', 'Planet Quiz');
@@ -110,7 +110,7 @@ test('assigning to a class: units, order, dates; students see open lessons only;
   // the teacher's own unpublished game is not playable until shared with the school
   const step = (await L.steps(l1.id))[0];
   assert.equal(await L.playableBy(step, oak.id), false);
-  await qa.run("UPDATE games SET status='published', visibility='school', published_version_id=current_version_id WHERE id=?", ownGame.id);
+  await q.run("UPDATE games SET status='published', visibility='school', published_version_id=current_version_id WHERE id=?", ownGame.id);
   assert.ok(await L.playableBy((await L.steps(l1.id))[0], oak.id)); assert.equal(await L.playableBy((await L.steps(l1.id))[0], elm.id), false);
   // deleting a unit keeps its lessons; deleting a lesson removes its assignments
   await L.deleteUnit(ana, unit.id); assert.equal((await L.classPlan(cls.id))[0].lessons.length, 2);

@@ -6,7 +6,7 @@
 // list to, the link that opens a worksheet for students, and printing one by its code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reset, call, publish, kid, teacher, teacher2, mia, mum, boss, q, qa } from './_live.js';
+import { reset, call, publish, kid, teacher, teacher2, mia, mum, boss, q } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import { canvasTag } from '../../server/services/canvaskit.js';
 import { cleanCanvasPrintDoc } from '../../server/services/canvas-print.js';
@@ -25,7 +25,7 @@ const ITEMS = [{ tool: 'digits.add', a: 12, b: 34 }, { tool: 'digits.add', a: 56
 const SORT = { tool: 'tiles.sort', items: [{ t: 'cat', bin: 0 }, { t: 'oak', bin: 1 }, { t: 'dog', bin: 0 }], bins: ['Animals', 'Plants'] };
 const CHOICE = { tool: 'figure.choice', q: 'Which is bigger?', choices: ['A cat', 'A dog'], answer: 1, work: ['A dog is bigger.', 'A dog'] };
 const base = g => `/api/games/${g.id}/sets`;
-const clear = async () => await qa.run('DELETE FROM game_sets');
+const clear = async () => await q.run('DELETE FROM game_sets');
 const save = async (g, items = ITEMS, user = teacher, extra = {}) => call(base(g), { method: 'POST', body: { items, ...extra }, user });
 const frameInit = async (g, user = null, query = '') => {
   const p = await call(`/play/${g.slug}${query}`, { user });
@@ -69,7 +69,7 @@ test('saving: school staff only; a student, a child, a guest and a family grown-
   assert.equal((await save(ARCADE, ITEMS)).status, 404, 'an arcade game keeps none');
   const bad = await save(ACT, [{ tool: 'nope' }]); assert.equal(bad.status, 400); assert.equal(bad.json.code, 'bad');
   assert.equal((await save(ACT, ITEMS, boss)).status, 200, 'the platform admin may');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id IN (?,?)', mia.id, kid.id)).n, 0, 'no student or child data in any set');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id IN (?,?)', mia.id, kid.id)).n, 0, 'no student or child data in any set');
 });
 
 test('the list, rename, duplicate and delete: the owner only; anyone else\'s worksheet is a 404', async () => {

@@ -84,7 +84,7 @@ const NOTE = 'Said "shook" for "shocked" and "scared" for "scanned", and skipped
 async function seed(R) {
   const { config } = await import(R + 'server/config.js');
   Object.assign(config, { anthropicKey: '', readingFluency: true });
-  const { q, uid, qa } = await import(R + 'server/db.js');
+  const { uid, q } = await import(R + 'server/db.js');
   const { createUser, getUser } = await import(R + 'server/auth.js');
   const S = await import(R + 'server/services/schools.js');
   const C = await import(R + 'public/js/reading-fluency-core.js');
@@ -92,14 +92,14 @@ async function seed(R) {
   const boss = await createUser({ username: 'FluencyPromoBoss', password: 'fluency-promo-secret-1', role: 'admin' });
   const school = (await S.createSchool(boss, { name: 'Juniper Hill Demo School' })).school;
   const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Okafor', role: 'teacher' })).user.id);
-  await qa.run("UPDATE users SET display_name='Ms. Okafor', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
+  await q.run("UPDATE users SET display_name='Ms. Okafor', avatar='🦉', color='#1F9D63' WHERE id=?", T.id);
   const cls = (await S.createClass(boss, school.id, { name: 'Room 7 · Grade 3', grade: '3', teacherId: T.id })).class;
   await S.createClass(boss, school.id, { name: 'Room 9 · Grade 4', grade: '4', teacherId: T.id });
   const kids = {};
   for (const n of [READER, ...CLASSMATES]) {
     const u = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: n, grade: '3' })).user.id);
     await S.addToClass(boss, cls.id, u.id);
-    await qa.run('UPDATE users SET display_name=? WHERE id=?', n, u.id);
+    await q.run('UPDATE users SET display_name=? WHERE id=?', n, u.id);
     kids[n] = u;
   }
   const kid = kids[READER];
@@ -110,7 +110,7 @@ async function seed(R) {
     const n = C.countWords(st.text), errors = Math.round(n * (1 - acc)), correct = n - errors;
     const marks = Array.from({ length: errors }, (_, i) => ({ w: Math.floor(((i + 0.5) * n) / errors), k: 'e', t: types[i % types.length] }));
     const at = Date.parse(`${day}T14:20:00Z`);
-    await qa.run(`INSERT INTO reading_fluency(id, class_id, student_id, teacher_id, passage_id, starter_id, passage_title, word_count, attempted, seconds, marks, marked_by, ai, ai_note, passage_levels, class_grade, read_at, updated_at)
+    await q.run(`INSERT INTO reading_fluency(id, class_id, student_id, teacher_id, passage_id, starter_id, passage_title, word_count, attempted, seconds, marks, marked_by, ai, ai_note, passage_levels, class_grade, read_at, updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, uid(14), cls.id, kid.id, T.id, null, st.id, st.title, n, n, Math.round((correct / wcpm) * 6000) / 100,
     JSON.stringify(marks), 'ai', 'ok', '', JSON.stringify(st.levels), '3', at, at);
   }

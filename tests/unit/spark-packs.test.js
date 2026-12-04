@@ -17,7 +17,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { uid, today, qa, txa } = await import('../../server/db.js');
+const { uid, today, q, tx } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const B = await import('../../server/services/billing.js');
@@ -62,10 +62,10 @@ const kid = async () => await auth.createUser({ username: `Spk${++n}${uid(4)}`, 
 async function grownup({ tester = true } = {}) {
   const u = await auth.createUser({ username: `Par${++n}${uid(4)}`, password: PW, accountType: 'grownup' });
   await F.ensureFamily(u);
-  if (tester) await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
+  if (tester) await q.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
   return await auth.getUser(u.id);
 }
-const link = async (fam, child) => await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, Date.now(), Date.now() + (++n));
+const link = async (fam, child) => await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, Date.now(), Date.now() + (++n));
 /** A grown-up with a linked child, signed in, password typed again. */
 async function family({ tester = true } = {}) {
   const g = await grownup({ tester }); const child = await kid(); const fam = await F.familyOfOwner(g.id);
@@ -99,7 +99,7 @@ async function boughtSpark(f, pack = 'p25', query = '') {
 }
 /** One Builder message charged like agent.js does (charge and row in one transaction, the row id known first). */
 async function build(user, { pro = false, refund = false, day = today() } = {}) {
-  return await txa(async () => {
+  return await tx(async () => {
     const id = uid(16);
     const c = await usage.takeTurn(user, day, { pro, turnId: id });
     if (!c) return false;
@@ -110,13 +110,13 @@ async function build(user, { pro = false, refund = false, day = today() } = {}) 
 }
 const useUp = async user => { let i = 0; while ((await build(user)) && i < 500) i++; return i; };
 const req = { get: () => 'oomba.test', protocol: 'https', cookies: {}, headers: {} };
-const packRows = async fid => await qa.all('SELECT * FROM spark_packs WHERE family_id=? ORDER BY created_at', fid);
-const ledger = async (pid, reason) => await qa.all('SELECT * FROM spark_ledger WHERE pack_id=?' + (reason ? ' AND reason=?' : ''), pid, ...(reason ? [reason] : []));
+const packRows = async fid => await q.all('SELECT * FROM spark_packs WHERE family_id=? ORDER BY created_at', fid);
+const ledger = async (pid, reason) => await q.all('SELECT * FROM spark_ledger WHERE pack_id=?' + (reason ? ' AND reason=?' : ''), pid, ...(reason ? [reason] : []));
 async function game(u) {
   const id = uid(), vid = uid(), t = Date.now();
-  await qa.run("INSERT INTO games(id, slug, owner_id, title, status, visibility, created_at, updated_at) VALUES (?,?,?,?,'draft','private',?,?)", id, `spk-${id.toLowerCase()}`, u.id, 'Spark test', t, t);
-  await qa.run('INSERT INTO game_versions(id, game_id, number, html, created_at) VALUES (?,?,?,?,?)', vid, id, 1, '<!doctype html><p>hi</p>', t);
-  await qa.run('UPDATE games SET current_version_id=? WHERE id=?', vid, id);
+  await q.run("INSERT INTO games(id, slug, owner_id, title, status, visibility, created_at, updated_at) VALUES (?,?,?,?,'draft','private',?,?)", id, `spk-${id.toLowerCase()}`, u.id, 'Spark test', t, t);
+  await q.run('INSERT INTO game_versions(id, game_id, number, html, created_at) VALUES (?,?,?,?,?)', vid, id, 1, '<!doctype html><p>hi</p>', t);
+  await q.run('UPDATE games SET current_version_id=? WHERE id=?', vid, id);
   return id;
 }
 /** Sends one message through the Studio API and waits for its build to end. -> the POST's status */
@@ -153,9 +153,9 @@ test('the limit card offer per account: free kid (with and without a grown-up), 
   assert.deepEqual(await upsellFor(await auth.getUser(teacher.id), req), { kind: 'plan', who: 'staff', href: '/trial' });
   assert.deepEqual(await upsellFor(await auth.getUser(student.id), req), { kind: 'class' });
   // A family child who is also a student (school without a plan): class wins, no family offer in class.
-  await qa.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',?)", school.id, paid.child.id, Date.now());
+  await q.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',?)", school.id, paid.child.id, Date.now());
   assert.deepEqual(await upsellFor(paid.child, req), { kind: 'class' });
-  await qa.run('DELETE FROM school_members WHERE user_id=?', paid.child.id);
+  await q.run('DELETE FROM school_members WHERE user_id=?', paid.child.id);
   // A guest, billing off, family pages off: nothing.
   assert.equal(await upsellFor(await auth.createGuest(), req), null);
   config.billingPublic = false; assert.equal(await upsellFor(free.child, { ...req, headers: {}, cookies: {} }), null); config.billingPublic = true;
@@ -201,21 +201,21 @@ test('"Ask my grown-up": only a child with a linked grown-up and no message left
   assert.equal(r1.status, 200, r1.text); assert.equal(r1.json.already, false);
   assert.equal((await ask()).json.already, true, 'one open ask per child');
   assert.equal((await upsellFor(f.child, req)).asked, true);
-  assert.equal((await qa.all('SELECT * FROM builder_asks WHERE child_id=?', f.child.id)).length, 1);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM audit_log WHERE action='builder.ask' AND target=?", `family:${f.fam.id}`)).n, 1);
+  assert.equal((await q.all('SELECT * FROM builder_asks WHERE child_id=?', f.child.id)).length, 1);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM audit_log WHERE action='builder.ask' AND target=?", `family:${f.fam.id}`)).n, 1);
   // The grown-up: a Family badge until they open /family, where the ask is (name, a way to the plans, Dismiss).
   assert.equal((await navBadges(f.g)).asks, 1);
   const page = await call(f.who, '/family');
   assert.match(page.text, /id="asks"/); assert.match(page.text, new RegExp(f.child.display_name));
   assert.match(page.text, /used today's Builder messages and asked for more building/);
   assert.equal((await navBadges(f.g)).asks, 0, 'seen');
-  const askId = (await qa.get('SELECT id FROM builder_asks WHERE child_id=?', f.child.id)).id;
+  const askId = (await q.get('SELECT id FROM builder_asks WHERE child_id=?', f.child.id)).id;
   assert.equal((await call(f.who, `/api/family/asks/${askId}/dismiss`, { method: 'POST', body: {} })).status, 200);
   assert.doesNotMatch((await call(f.who, '/family')).text, /id="asks"/);
   // Another family's grown-up can't dismiss it; a kid without a grown-up, a guest and a grown-up can't ask.
   const other = await family(); await useUp(other.child);
   assert.equal((await call(await signIn(other.child), '/api/studio/ask-grownup', { method: 'POST', body: {} })).status, 200);
-  const otherAsk = (await qa.get('SELECT id FROM builder_asks WHERE child_id=? AND closed_at IS NULL', other.child.id)).id;
+  const otherAsk = (await q.get('SELECT id FROM builder_asks WHERE child_id=? AND closed_at IS NULL', other.child.id)).id;
   assert.equal((await call(f.who, `/api/family/asks/${otherAsk}/dismiss`, { method: 'POST', body: {} })).status, 404);
   const lone = await kid(); await useUp(lone);
   assert.equal((await call(await signIn(lone), '/api/studio/ask-grownup', { method: 'POST', body: {} })).status, 404, 'no grown-up to ask');
@@ -228,7 +228,7 @@ test('"Ask my grown-up": only a child with a linked grown-up and no message left
   const f3 = await family(); await useUp(f3.child); await sparks.ask(f3.child, f3.fam.id, 'plan');
   assert.equal(await sparks.openAsk(f3.child.id, Date.now() + 8 * DAY), null);
   await sparks.daily(Date.now() + 200 * DAY);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM builder_asks WHERE child_id IN (?,?)', f.child.id, other.child.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM builder_asks WHERE child_id IN (?,?)', f.child.id, other.child.id)).n, 0);
 });
 
 // ---------------------------------------------------------------- free account: plan checkout lifts the limit at once
@@ -246,7 +246,7 @@ test('free kid at the limit → the grown-up buys a plan → webhook → the lim
   const st = (await call(kidWho, `/api/studio/${gid}`)).json;
   assert.equal(st.turnsLeft, 3); assert.equal(st.extraLeft, 3); assert.equal(st.upsell.kind, 'spark', 'the plan is on: a Spark Pack is the next thing to ask for');
   assert.equal((await chat(kidWho, gid, 'add a rainbow')).status, 202);
-  assert.equal((await qa.get('SELECT charged_to FROM builder_turns WHERE game_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1', gid)).charged_to, `family:${f.fam.id}`);
+  assert.equal((await q.get('SELECT charged_to FROM builder_turns WHERE game_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1', gid)).charged_to, `family:${f.fam.id}`);
 });
 
 // ---------------------------------------------------------------- paid account: Spark Pack checkout
@@ -284,7 +284,7 @@ test('Spark Pack checkout: mode=payment, the server\'s price and messages, our m
   const st = (await call(kidWho, `/api/studio/${gid}`)).json;
   assert.equal(st.turnsLeft, 60); assert.equal(st.sparkLeft, 60);
   assert.equal((await chat(kidWho, gid, 'add a castle')).status, 202);
-  const last = await qa.get('SELECT * FROM builder_turns WHERE game_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1', gid);
+  const last = await q.get('SELECT * FROM builder_turns WHERE game_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1', gid);
   assert.equal(last.charged_to, `spark:${p.fam.id}`); assert.equal(last.status, 'done');
   assert.equal(await sparks.balance(p.fam.id), 59);
   assert.equal((await ledger(paidRow.id, 'use'))[0].turn_id, last.id, 'the use names its build');
@@ -311,7 +311,7 @@ test('who may buy a Spark Pack: a plan first; a size we sell; password again; bi
   assert.equal((await buySpark(stale, { pack: 'p25', password: PW })).status, 200);
   // Test mode: a grown-up who is not a billing tester can't.
   const nt = await payingFamily();
-  await qa.run('UPDATE users SET billing_tester=0 WHERE id=?', nt.g.id);
+  await q.run('UPDATE users SET billing_tester=0 WHERE id=?', nt.g.id);
   assert.equal((await buySpark(nt.who, { pack: 'p25' })).status, 403);
   // A kid, a guest and the signed-out: 404 (the route isn't there for them).
   for (const who of [await signIn(p.child), await signIn(await auth.createGuest()), null]) assert.equal((await buySpark(who, { pack: 'p25' })).status, 404);
@@ -332,7 +332,7 @@ test('a webhook delivered twice, or completed and async-succeeded both, credits 
   await fake.emit('checkout.session.async_payment_succeeded', sid);
   const row = await sparks.packBySession(sid);
   assert.equal(row.remaining, 25); assert.equal((await ledger(row.id, 'purchase')).length, 1);
-  assert.equal((await qa.get('SELECT result FROM billing_events WHERE event_id=?', ev.id)).result, 'ok');
+  assert.equal((await q.get('SELECT result FROM billing_events WHERE event_id=?', ev.id)).result, 'ok');
   // A bad signature changes nothing.
   assert.equal((await fake.deliver(fake.event('checkout.session.completed', sid), { secret: 'whsec_wrong' })).status, 400);
 });
@@ -362,7 +362,7 @@ test('the webhook first or the return page first (or no webhook at all): the pac
   // A session whose row was lost (the server stopped between Stripe and the database): rebuilt from its metadata.
   const r3 = await buySpark(p.who, { pack: 'p60' });
   const sid3 = sessionOf(r3.json.redirect);
-  await qa.run('DELETE FROM spark_packs WHERE stripe_session_id=?', sid3);
+  await q.run('DELETE FROM spark_packs WHERE stripe_session_id=?', sid3);
   await pay(r3.json.redirect);
   assert.equal((await sparks.packBySession(sid3)).remaining, 60);
 });
@@ -420,7 +420,7 @@ test('refunds after partial use take back their share of what is left (never bel
   await (await fetch(`${fake.url}/_test/dispute-session`, { method: 'POST', body: JSON.stringify({ session: sid3 }) })).json();
   assert.equal((await sparks.packBySession(sid3)).status, 'disputed'); assert.equal(await sparks.balance(p.fam.id), 0);
   // A build given back after its pack was refunded: nothing returns to a dead pack.
-  assert.ok((await qa.get("SELECT COUNT(*) n FROM audit_log WHERE action='billing.spark.dispute'")).n >= 1);
+  assert.ok((await q.get("SELECT COUNT(*) n FROM audit_log WHERE action='billing.spark.dispute'")).n >= 1);
 });
 
 // ---------------------------------------------------------------- use: order, siblings, Pro, refunds, races, days
@@ -452,13 +452,13 @@ test('Pro weight: a Pro message uses the plan\'s weight from a pack, and never m
   const sid = await boughtSpark(p, 'p25');
   const c = await build(p.child, { pro: true });
   assert.equal(c.source, `spark:${p.fam.id}`); assert.equal(c.weight, 2); assert.equal(await sparks.balance(p.fam.id), 23);
-  await qa.run('UPDATE spark_packs SET remaining=1 WHERE stripe_session_id=?', sid);
+  await q.run('UPDATE spark_packs SET remaining=1 WHERE stripe_session_id=?', sid);
   const last = await build(p.child, { pro: true });
   assert.ok(last, 'a Pro message may use the last credit');
   assert.equal(await sparks.balance(p.fam.id), 0);
-  assert.equal((await qa.get('SELECT remaining FROM spark_packs WHERE stripe_session_id=?', sid)).remaining, 0, 'never below 0');
+  assert.equal((await q.get('SELECT remaining FROM spark_packs WHERE stripe_session_id=?', sid)).remaining, 0, 'never below 0');
   assert.equal(await build(p.child, { pro: true }), false);
-  await assert.rejects(async () => await qa.run('UPDATE spark_packs SET remaining=-1 WHERE stripe_session_id=?', sid), /CHECK/, 'the table refuses a negative balance');
+  await assert.rejects(async () => await q.run('UPDATE spark_packs SET remaining=-1 WHERE stripe_session_id=?', sid), /CHECK/, 'the table refuses a negative balance');
 });
 
 test('two siblings racing for the last credit through the Studio: one builds, the other is told the limit; never a negative balance', async () => {
@@ -466,13 +466,13 @@ test('two siblings racing for the last credit through the Studio: one builds, th
   const sib = await kid(); await link(p.fam, sib);
   await useUp(p.child); await useUp(sib);
   const sid = await boughtSpark(p, 'p25');
-  await qa.run('UPDATE spark_packs SET remaining=1 WHERE stripe_session_id=?', sid);
+  await q.run('UPDATE spark_packs SET remaining=1 WHERE stripe_session_id=?', sid);
   const g1 = await game(p.child), g2 = await game(sib);
   const [a, b] = await Promise.all([chat(await signIn(p.child), g1, 'race one'), chat(await signIn(sib), g2, 'race two')]);
-  const charged = await qa.all("SELECT * FROM builder_turns WHERE game_id IN (?,?) AND charged_to LIKE 'spark:%'", g1, g2);
+  const charged = await q.all("SELECT * FROM builder_turns WHERE game_id IN (?,?) AND charged_to LIKE 'spark:%'", g1, g2);
   assert.equal(charged.length, 1, `one build charged (statuses ${a.status} ${b.status})`);
   assert.equal(await sparks.balance(p.fam.id), 0);
-  assert.equal((await qa.get('SELECT remaining FROM spark_packs WHERE stripe_session_id=?', sid)).remaining, 0);
+  assert.equal((await q.get('SELECT remaining FROM spark_packs WHERE stripe_session_id=?', sid)).remaining, 0);
 });
 
 test('a new UTC day: the free daily messages come back, packs do not reset; packs run out at their end date', async () => {
@@ -489,7 +489,7 @@ test('a new UTC day: the free daily messages come back, packs do not reset; pack
   assert.equal((await usage.allowanceFor(p.child, tomorrow)).sparkToday, 3);
   config.sparkDailyMax = 60;
   // The pack's time runs out: unusable at once, and the daily job ends it (the rest is written off).
-  await qa.run('UPDATE spark_packs SET expires_at=? WHERE stripe_session_id=?', Date.now() - 1, sid);
+  await q.run('UPDATE spark_packs SET expires_at=? WHERE stripe_session_id=?', Date.now() - 1, sid);
   assert.equal(await sparks.balance(p.fam.id), 0); assert.equal((await usage.allowanceFor(p.child)).sparkLeft, null);
   await sparks.daily();
   const row = await sparks.packBySession(sid);
@@ -507,7 +507,7 @@ test('the plan ends while packs remain: the packs stay usable; once they run out
   assert.equal((await build(p.child)).source, `spark:${p.fam.id}`);
   // A new pack needs the plan again.
   assert.equal((await buySpark(p.who, { pack: 'p25' })).status, 409);
-  await qa.run('UPDATE spark_packs SET remaining=0 WHERE family_id=?', p.fam.id);
+  await q.run('UPDATE spark_packs SET remaining=0 WHERE family_id=?', p.fam.id);
   assert.equal((await upsellFor(p.child, req)).kind, 'plan');
 });
 
@@ -516,8 +516,8 @@ test('a school with a plan: its members never use their family\'s packs (no fami
   await boughtSpark(p, 'p25');
   const boss = await auth.createUser({ username: `Boss${uid(4)}`, password: 'boss-password-1', role: 'admin' });
   const school = (await SC.createSchool(boss, { name: `Spk Paid ${uid(4)}` })).school;
-  await qa.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',?)", school.id, p.child.id, Date.now());
-  await qa.run("INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at, granted_by) VALUES (?,?,?,?,?,?,?)", uid(), 'school', school.id, 'school', Date.now() + 30 * DAY, Date.now(), boss.id);
+  await q.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',?)", school.id, p.child.id, Date.now());
+  await q.run("INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at, granted_by) VALUES (?,?,?,?,?,?,?)", uid(), 'school', school.id, 'school', Date.now() + 30 * DAY, Date.now(), boss.id);
   assert.equal((await usage.allowanceFor(p.child)).sparkFamilyId, null);
   assert.deepEqual(await upsellFor(p.child, req), { kind: 'class' });
 });
@@ -530,7 +530,7 @@ test('/admin/billing: grant Spark Pack messages to a family (by the grown-up\'s 
   const r = await call(aw, '/api/admin/billing/sparks/grant', { method: 'POST', body: { username: f.child.username, messages: '15', note: 'sorry for the outage' } });
   assert.equal(r.status, 200, r.text);
   assert.equal(await sparks.balance(f.fam.id), 15, 'a family without a plan can be given packs');
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM audit_log WHERE action='admin.spark.grant' AND target=?", `family:${f.fam.id}`)).n, 1);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM audit_log WHERE action='admin.spark.grant' AND target=?", `family:${f.fam.id}`)).n, 1);
   for (const body of [{ username: f.g.username, messages: 0 }, { username: f.g.username, messages: 5000 }, { username: f.g.username, messages: 'x' }]) assert.equal((await call(aw, '/api/admin/billing/sparks/grant', { method: 'POST', body })).status, 400);
   assert.equal((await call(aw, '/api/admin/billing/sparks/grant', { method: 'POST', body: { username: (await kid()).username, messages: 5 } })).status, 404, 'a kid with no family');
   const pack = (await packRows(f.fam.id))[0];

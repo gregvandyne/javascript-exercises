@@ -19,7 +19,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -60,7 +60,7 @@ const PAGE_GAME = `<title>Sum Racer</title><style>body{margin:0;font:700 28px sy
 async function made(title, slug, icon, htmlText) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, htmlText, { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
   return await games.getGame(g.id);
 }
 const sumRacer = await made('Sum Racer', 'sum-racer-share', '🏎️', PAGE_GAME);

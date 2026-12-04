@@ -10,7 +10,7 @@
 // The full gradebook, CSV, standards, rubrics and Google Classroom page stay below and one tap away, unchanged.
 import { html, jsonData } from '../views/html.js';
 import { ico } from '../views/icon.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import * as H from '../services/homeroom.js';
 import * as OV from '../services/homeroom-overview.js';
 import * as GC from '../services/gclassroom.js';
@@ -25,7 +25,7 @@ async function gcLine(req, c) {
   if (!GC.enabled() || !(await GC.mayConnect(req.user))) return '';
   const t = req.t, f = req.fmt, lk = await GC.linkOf(c.id), href = `/class/${c.id}/google-classroom`;
   if (!lk) return html`<p class="hv-gc off" id="hv-gc"><b>${ico('🎓', { size: 18 })} ${t('gclassroom.title')}</b> <span>${t('homeroom.overview.gcNotLinked')}</span> <a href="${href}">${t('homeroom.overview.gcLink')}</a></p>`;
-  const sent = ((await qa.get("SELECT MAX(grades_at) at FROM gc_posts WHERE class_id=? AND course_id=? AND kind='assignment'", c.id, lk.course_id)) || {}).at || null;
+  const sent = ((await q.get("SELECT MAX(grades_at) at FROM gc_posts WHERE class_id=? AND course_id=? AND kind='assignment'", c.id, lk.course_id)) || {}).at || null;
   const bits = [t('homeroom.overview.gcLinked', { course: lk.course_name || '' }),
     lk.roster_at ? t('homeroom.overview.gcRoster', { when: f.ago(lk.roster_at) }) : t('homeroom.overview.gcRosterNever'),
     sent ? t('homeroom.overview.gcGrades', { when: f.ago(sent) }) : t('homeroom.overview.gcGradesNever')];

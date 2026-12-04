@@ -10,7 +10,7 @@ import fs from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DB_PATH, qa } from '../db.js';
+import { DB_PATH, q } from '../db.js';
 import { config } from '../config.js';
 import { log } from './log.js';
 
@@ -56,7 +56,7 @@ function fileChecks(dir) {
 /** -> { ok, db, disk, draining } where db/disk are 'ok' | 'error' | 'timeout'. */
 export async function check({ limitMs = LIMIT_MS, cacheMs = CACHE_MS } = {}) {
   let db = 'ok', disk = 'ok', error = '';
-  try { await qa.get('SELECT count(*) AS n FROM sqlite_master'); } catch (e) { db = 'error'; error = e.message; }
+  try { await q.get('SELECT count(*) AS n FROM sqlite_master'); } catch (e) { db = 'error'; error = e.message; }
   const dir = config.dataDir;
   const r = cached && cached.dir === dir && Date.now() - cached.at < cacheMs ? cached : await within(fileChecks(dir), limitMs);
   if (r === 'timeout') { disk = 'timeout'; error ||= `no answer from ${dir} within ${limitMs} ms`; }

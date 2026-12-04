@@ -7,7 +7,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const LIB = await import('../../server/services/library.js');
@@ -39,8 +39,8 @@ const kid = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Kid' })).us
 async function made(owner, { title = 'G', seed = false } = {}) {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
-  if (seed) await qa.run("UPDATE games SET source='seed' WHERE id=?", g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  if (seed) await q.run("UPDATE games SET source='seed' WHERE id=?", g.id);
   return await games.getGame(g.id);
 }
 const o1 = await made(boss, { title: 'Sum Sprint', seed: true }), o2 = await made(boss, { title: 'Map Hop', seed: true }), o3 = await made(boss, { title: 'Word Owl', seed: true });

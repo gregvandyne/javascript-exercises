@@ -24,9 +24,8 @@ const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
 const auth = await import('../../server/auth.js');
 const {
-  q,
   now,
-  qa
+  q
 } = await import('../../server/db.js');
 const runner = await import('../../server/builder/runner.js');
 const plan = await import('../../server/builder/plan.js');
@@ -58,7 +57,7 @@ function client() {
 async function signup(name) { const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text); return { c, user: await auth.getUserByName(name) }; }
 const teacher = await signup('FigureTeacher'), kid = await signup('FigureKid');
 const school = (await S.createSchool(teacher.user, { name: 'Figure School' })).school;
-await qa.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, teacher.user.id, 'teacher', now());
+await q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, teacher.user.id, 'teacher', now());
 const pageData = h => JSON.parse(/<script type="application\/json" id="page-data">([\s\S]*?)<\/script>/.exec(h)[1]);
 
 // ---------------------------------------------------------------- the FIGURE RULES
@@ -249,7 +248,7 @@ test('the mock Builder: a figure topic with a worksheet purpose builds a figure 
   assert.equal((mine.json.html.match(/<li class="ocp-q"/g) || []).length, 4); assert.ok((mine.json.html.match(/<svg/g) || []).length >= 4, 'each figure, drawn in print');
   assert.doesNotMatch(mine.json.html, /FigureTeacher|<script/i, 'no names, no scripts');
   assert.equal((await teacher.c(`/api/games/${game.id}/print`, { method: 'POST', body: { doc: { ...doc, extra: '<b>' }, v: v.id } })).status, 400, 'numbers only');
-  await qa.run("UPDATE games SET published_version_id=?, visibility='public', status='published' WHERE id=?", v.id, game.id);
+  await q.run("UPDATE games SET published_version_id=?, visibility='public', status='published' WHERE id=?", v.id, game.id);
   const theirs = await kid.c(`/api/games/${game.id}/print`, { method: 'POST', body: { doc } });
   assert.equal(theirs.status, 403); assert.equal(theirs.json.code, 'key');
   const sheet = await kid.c(`/api/games/${game.id}/print`, { method: 'POST', body: { doc: { ...doc, key: false } } });

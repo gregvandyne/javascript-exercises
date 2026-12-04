@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { format } from '../../public/js/i18n-format.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { raw, esc, Raw } from '../views/html.js';
 import { config } from '../config.js';
 import { isOwnOrigin } from '../site.js';
@@ -288,7 +288,7 @@ export function setLangCookie(res, code) {
 /** Save a signed-in user's choice (guests too: their row carries over when they make an account). */
 export async function saveUserLang(user, code) {
   if (!user || !normalizeCode(code) || user.lang === code) return;
-  await qa.run('UPDATE users SET lang=? WHERE id=?', code, user.id);
+  await q.run('UPDATE users SET lang=? WHERE id=?', code, user.id);
   user.lang = code;
 }
 /** A request's path, always starting with exactly one '/': URL parsing turns '/.//evil.com' into '//evil.com', which a

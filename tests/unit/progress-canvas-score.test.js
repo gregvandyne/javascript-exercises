@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -35,7 +35,7 @@ const mia = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Mia Pupil' 
 const leo = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Leo Pupil' })).user; await S.addToClass(ana, cls.id, leo.id);
 const g = await games.createGame(boss.id, { title: 'Sets of five' });
 const v = await games.addVersion(g.id, '<title>x</title><p>x</p>', { createdBy: boss.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
 const lesson = (await L.createLesson(ana, oak.id, { title: 'Five problems' })).lesson;
 const step = (await L.addStep(ana, lesson.id, { kind: 'game', gameId: g.id, body: 'Play it' })).step;
 const cl = (await L.assign(ana, cls.id, lesson.id, {})).classLesson;
@@ -113,7 +113,7 @@ test('sets finished before the fix: a classroom activity\'s done step gets its s
     problems: [{ tool: 'digits.add', a: 64, b: 58 }, { tool: 'digits.add', a: 93, b: 19 }, { tool: 'digits.add', a: 27, b: 15 }], gen: null, steps: {}, hints: {} };
   const ag = await games.createGame(boss.id, { title: 'Barnyard' });
   const av = await games.addVersion(ag.id, `<title>B</title>\n${canvasTag('1.6.0')}\n<div id="oc-app"></div>\n<script type="application/json" id="oc-activity">\n${JSON.stringify(data)}\n</script>\n<script>Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent));</script>`, { createdBy: boss.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", av.id, ag.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", av.id, ag.id);
   const les = (await L.createLesson(ana, oak.id, { title: 'Barnyard' })).lesson;
   const st = (await L.addStep(ana, les.id, { kind: 'game', gameId: ag.id, body: 'Play' })).step;
   const acl = (await L.assign(ana, cls.id, les.id, {})).classLesson;
@@ -137,15 +137,15 @@ test('audit 6 follow-up: the backfill reads the versions a student could have pl
   const gameWith = async (title, list) => {
     const gg = await games.createGame(boss.id, { title });
     const vs = [];
-    for (const [html, at] of list) { const vv = await games.addVersion(gg.id, html, { createdBy: boss.id, safetyStatus: 'pass' }); await qa.run('UPDATE game_versions SET created_at=? WHERE id=?', at, vv.id); vs.push(vv); }
-    await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", vs.at(-1).id, gg.id);
+    for (const [html, at] of list) { const vv = await games.addVersion(gg.id, html, { createdBy: boss.id, safetyStatus: 'pass' }); await q.run('UPDATE game_versions SET created_at=? WHERE id=?', at, vv.id); vs.push(vv); }
+    await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", vs.at(-1).id, gg.id);
     const les = (await L.createLesson(ana, oak.id, { title })).lesson;
     const st = (await L.addStep(ana, les.id, { kind: 'game', gameId: gg.id, body: 'Play' })).step;
     return { st, acl: (await L.assign(ana, cls.id, les.id, {})).classLesson };
   };
   const play = async (x, who, score, at) => {
     await as(who)(`/api/progress/${x.acl.id}/${x.st.id}/game`, { method: 'POST', body: { event: 'end', score, won: true } });
-    await qa.run('UPDATE step_progress SET done_at=?, updated_at=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', at, at, x.acl.id, x.st.id, who.id);
+    await q.run('UPDATE step_progress SET done_at=?, updated_at=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', at, at, x.acl.id, x.st.id, who.id);
   };
   // Played 8/8 on the set of 8; re-saved later as a set of 6 (the published version now): the first run read only the
   // published version (8 does not fit in 6) and left it unscored. The version played is the one before.

@@ -29,7 +29,7 @@
 // Class contexts (an active student of any school, or anyone building from a school's pool) see only "{left} left
 // today", never a total, and their limit message names the class: children in a class are never compared by plan.
 // builder_turns.charged_to records who paid each message; a refund gives it back to the same source (turns.refund).
-import { today, qa } from '../db.js';
+import { today, q } from '../db.js';
 import { config } from '../config.js';
 import * as aiBudget from '../services/ai-budget.js';
 import { ownerPlan, planLimits } from '../services/billing.js';
@@ -67,7 +67,7 @@ const monthRange = day => [day.slice(0, 8) + '01', day.slice(0, 8) + '31'];
  *  Family plan, only the first linked child for Basic. -> [child id] */
 export async function coveredChildren(familyId, plan) {
   const max = planLimits(plan).maxChildren;
-  return (await qa.all("SELECT child_id FROM family_children WHERE family_id=? AND status='linked' AND unlinked_at IS NULL ORDER BY linked_at, requested_at, child_id", familyId))
+  return (await q.all("SELECT child_id FROM family_children WHERE family_id=? AND status='linked' AND unlinked_at IS NULL ORDER BY linked_at, requested_at, child_id", familyId))
     .slice(0, max).map(r => r.child_id);
 }
 /** The family whose plan pays a builder's extra messages: the grown-up owner's own family while its plan is entitled, or a
@@ -79,9 +79,9 @@ export async function familyOf(userId, side = null) {
   if (!userId) return null;
   if ((side || (await classSide(userId))).entitled) return null;
   // A grown-up builder: their own family's plan covers them while it is entitled (Basic too), outside maxChildren.
-  const own = await qa.get('SELECT id FROM families WHERE owner_id=?', userId);
+  const own = await q.get('SELECT id FROM families WHERE owner_id=?', userId);
   if (own) return (await ownerPlan('family', own.id)).entitled ? own.id : null;
-  const r = await qa.get("SELECT family_id FROM family_children WHERE child_id=? AND status='linked' AND unlinked_at IS NULL", userId);
+  const r = await q.get("SELECT family_id FROM family_children WHERE child_id=? AND status='linked' AND unlinked_at IS NULL", userId);
   if (!r) return null;
   const p = await ownerPlan('family', r.family_id);
   return p.entitled && (await coveredChildren(r.family_id, p.plan)).includes(userId) ? r.family_id : null;
@@ -91,7 +91,7 @@ export async function familyOf(userId, side = null) {
  *  (the grown-up's page never shows today, so it can't tell when a child is building). */
 export async function familyMonth(familyId, day = today(), { beforeDay = false } = {}) {
   const [from, to] = monthRange(day);
-  const r = await qa.get(`SELECT COALESCE(SUM(CASE WHEN refunded=0 THEN weight ELSE 0 END), 0) used, COALESCE(SUM(usd), 0) usd FROM builder_turns
+  const r = await q.get(`SELECT COALESCE(SUM(CASE WHEN refunded=0 THEN weight ELSE 0 END), 0) used, COALESCE(SUM(usd), 0) usd FROM builder_turns
     WHERE charged_to=? AND charged_day BETWEEN ? AND ? AND charged_day < ?`, `family:${familyId}`, from, to, beforeDay ? day : '9999');
   return { used: r.used, usd: r.usd };
 }
@@ -102,7 +102,7 @@ export async function classSide(userId, day = today()) {
   return { ...side, teacher: ts.teacher, entitled: side.entitled || ts.entitled };
 }
 /** Extra messages of one family a child used on one UTC day. */
-const childExtrasOn = async (userId, familyId, day) => (await qa.get('SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE user_id=? AND charged_to=? AND charged_day=? AND refunded=0',
+const childExtrasOn = async (userId, familyId, day) => (await q.get('SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE user_id=? AND charged_to=? AND charged_day=? AND refunded=0',
   userId, `family:${familyId}`, day)).n;
 
 /**
@@ -184,7 +184,7 @@ export async function counter(user) {
 }
 
 export async function turnsUsed(user, day = today()) {
-  const r = await qa.get('SELECT turns FROM builder_usage WHERE user_id=? AND day=?', idOf(user), day);
+  const r = await q.get('SELECT turns FROM builder_usage WHERE user_id=? AND day=?', idOf(user), day);
   return r ? r.turns : 0;
 }
 export const turnsLeft = async (user, day = today()) => (await allowanceFor(user, day)).left;
@@ -200,10 +200,10 @@ export async function takeTurn(user, day = today(), { pro = false, turnId = null
   // so giving it back returns these very credits).
   if (a.source.startsWith('spark:') && !(await sparks.take(a.sparkFamilyId, idOf(user), weight, { turnId, day }))) return false;
   if (await unlimited(user)) return { source: a.source, pool: a.pool, weight };   // not counted
-  await qa.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=turns+excluded.turns', idOf(user), day, weight);
+  await q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=turns+excluded.turns', idOf(user), day, weight);
   return { source: a.source, pool: a.pool, weight };
 }
 /** Give back a message's turns (a build that ended badly for a server-side reason without saving anything). Never below 0. */
 export async function refundTurn(userId, day, weight = 1) {
-  if (day) await qa.run('UPDATE builder_usage SET turns=MAX(0, turns-?) WHERE user_id=? AND day=?', Math.max(1, weight | 0), userId, day);
+  if (day) await q.run('UPDATE builder_usage SET turns=MAX(0, turns-?) WHERE user_id=? AND day=?', Math.max(1, weight | 0), userId, day);
 }

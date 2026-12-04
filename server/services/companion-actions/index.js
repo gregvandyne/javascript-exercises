@@ -92,7 +92,7 @@ export async function planAction(u, ctx, id, params) {
   const plan = { id: uid(10), action: a.id, risk: a.risk, data: r.data, state: 'open', lang: ctx.lang || 'en' };
   if (a.dry === false) { const why = a.check ? await a.check(u, plan.data) : ''; if (why) return no(why); }
   else {
-    const tried = await VC.dryRunAsync(async () => await a.run(u, plan.data, a.sample === undefined ? '' : a.sample, { dry: true }));
+    const tried = await VC.dryRun(async () => await a.run(u, plan.data, a.sample === undefined ? '' : a.sample, { dry: true }));
     if (!tried || !tried.ok) return no(whyFor(tried && tried.code));
   }
   return { plan, ai: r.ai };
@@ -129,7 +129,7 @@ export async function tryAction(u, p, value) {
     const bad = a.tap ? await a.tap(u, p.data, value) : '';
     return bad ? { fail: bad === 'liveSetup' ? 'liveSetup' : 'other' } : { ok: true };
   }
-  const r = await VC.dryRunAsync(async () => await a.run(u, p.data, value, { dry: true }));
+  const r = await VC.dryRun(async () => await a.run(u, p.data, value, { dry: true }));
   if (r && r.ok) return { ok: true };
   return { fail: WHY.includes(r && r.code) ? r.code : 'other', count: (r && r.count) || 0 };
 }
@@ -147,7 +147,7 @@ export const isTarget = p => !!(p && registry[p.action] && registry[p.action].ta
 /** An assign action's tap checked in a dry run as it would run. -> { ok } | { ok: false, code } (the service's own code) */
 export async function tryRun(u, p) {
   const a = registry[p.action]; if (!a) return { ok: false, code: 'other' };
-  const r = await VC.dryRunAsync(async () => await a.run(u, p.data, '', { dry: true }));
+  const r = await VC.dryRun(async () => await a.run(u, p.data, '', { dry: true }));
   return r && r.ok ? { ok: true } : { ok: false, code: (r && r.code) || 'other' };
 }
 /** Does this card's action reach outside the site (send())? */

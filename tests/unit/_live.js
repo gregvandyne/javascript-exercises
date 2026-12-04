@@ -14,7 +14,7 @@ process.env.BRB_DATA_DIR = DATA;
 export const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 export const db = await import('../../server/db.js');
-export const { q, qa } = db;
+export const { q } = db;
 export const auth = await import('../../server/auth.js');
 export const S = await import('../../server/services/schools.js');
 export const L = await import('../../server/services/lessons.js');
@@ -64,7 +64,7 @@ export async function publish(
 ) {
   const g = await games.createGame(owner.id, { title, source, slug });
   const v = await games.addVersion(g.id, html, { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility=?, published_version_id=?, current_version_id=? WHERE id=?", visibility, v.id, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility=?, published_version_id=?, current_version_id=? WHERE id=?", visibility, v.id, v.id, g.id);
   return await games.getGame(g.id);
 }
 export const questRace = await publish(official, liveHtml("live.on('question', q => live.quiz.answer(0));", { quiz: true }), { source: 'seed', slug: 'quest-race', title: 'Quest Race' });

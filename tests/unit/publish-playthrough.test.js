@@ -22,7 +22,7 @@ const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const { publish, setVisibility } = await import('../../server/services/publish.js');
 const pt = await import('../../server/services/playthrough.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { tFor } = await import('../../server/i18n/index.js');
 
 // A fake browser: a game whose code says BROKEN gets stuck on level 2, anything else reaches its end.
@@ -41,8 +41,8 @@ const user = async (o = {}) => await auth.createUser({ username: `Pt${o.role ===
 const version = async (g, html, o = {}) => await games.addVersion(g.id, html, { createdBy: g.owner_id, safetyStatus: 'pass', ...o });
 
 test('migration 0102 adds the playthrough result to every version', async () => {
-  assert.ok(await qa.get("SELECT 1 FROM migrations WHERE name='0102_version_playthrough'"));
-  const cols = (await qa.all('PRAGMA table_info(game_versions)')).map(c => c.name);
+  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0102_version_playthrough'"));
+  const cols = (await q.all('PRAGMA table_info(game_versions)')).map(c => c.name);
   assert.ok(cols.includes('playthrough_status') && cols.includes('playthrough_report'));
 });
 
@@ -106,7 +106,7 @@ test('only an admin may publish anyway (audited); a teacher or a kid asking to i
   const r = await publish(admin, ga.id, 'private', { override: true });
   assert.equal(r.ok, true); assert.equal(r.state, 'live');
   assert.equal(runs, before, 'not played again');
-  const a = await qa.get("SELECT * FROM audit_log WHERE action='game.playthrough_override' AND target=?", ga.id);
+  const a = await q.get("SELECT * FROM audit_log WHERE action='game.playthrough_override' AND target=?", ga.id);
   assert.ok(a, 'the override is audited');
   assert.equal((await games.getVersion(v.id)).playthrough_status, 'fail', 'the result stays what it was');
 });
@@ -200,7 +200,7 @@ for (const [width, height] of [[390, 844], [1280, 800]]) {
 test('the Studio in Hebrew and Arabic: the line and the refusal read right to left', { skip }, async () => {
   for (const lang of ['he', 'ar']) {
     const kid = await user(), g = await games.createGame(kid.id, { title: 'Star Hop' });
-    await qa.run('UPDATE users SET lang=? WHERE id=?', lang, kid.id);
+    await q.run('UPDATE users SET lang=? WHERE id=?', lang, kid.id);
     const good = await version(g, GAME + `<!-- ${lang} -->`);
     await pt.record(good.id, { ok: true, code: 'pass', kind: 'kit', text: 'it reached the end' });
     let { ctx, page } = await studio(kid, g.id, { width: 390, height: 844 });

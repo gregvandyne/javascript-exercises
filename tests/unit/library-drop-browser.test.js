@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const F = await import('../../server/services/game-folders.js');
 const { libraryWorld, cookieOf } = await import('../support/my-library-seed.js');
 const TOOLS = await import('./_tools-plan.js');
@@ -50,9 +50,9 @@ await TOOLS.givePlan(w.ana.id);   // Oomba's chat (and so its bubble) is the Tea
 const math = (await F.createFolder(w.ana, 'Math')).folder;
 const reading = (await F.createFolder(w.ana, 'Reading')).folder;
 const benShared = (await F.createFolder(w.ben, 'Ben shares')).folder; await F.shareFolder(w.ben, benShared.id, w.school.id);
-const keys = async f => (await qa.all('SELECT kind, game_id id FROM game_folder_items WHERE folder_id=? ORDER BY position', f.id)).map(r => `${r.kind}:${r.id}`);
+const keys = async f => (await q.all('SELECT kind, game_id id FROM game_folder_items WHERE folder_id=? ORDER BY position', f.id)).map(r => `${r.kind}:${r.id}`);
 const ACT = `activity:${w.made.activity}`;
-const empty = async f => await qa.run('DELETE FROM game_folder_items WHERE folder_id=?', f.id);
+const empty = async f => await q.run('DELETE FROM game_folder_items WHERE folder_id=?', f.id);
 
 const IPHONE = { viewport: { width: 390, height: 664 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
   userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1' };
@@ -183,7 +183,7 @@ test('desktop 1280: a shared collection never takes a drop; a pen drags too; Bui
   assert.equal(await dragOnto(page, mouse, sideRow('worksheet'), shared, { hold: false }), false, 'a shared collection does not light up');
   assert.equal(await page.locator('.ml-row.is-lifted').count(), 0);
   assert.deepEqual(adds, [], 'nothing posted');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', benShared.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', benShared.id)).n, 0);
   // A pen (PointerEvent pointerType 'pen'): it holds still first, then drags onto Reading.
   await page.evaluate(() => window.scrollTo(0, 0));
   assert.equal(await dragOnto(page, pen, sideRow('worksheet'), sideCol(reading)), true);

@@ -37,7 +37,7 @@
 // marked Absent or At home, or with no live class, is never watched and cannot be asked ('never'). Whenever the board
 // shows a desk that may be watched (deskView), its own poll says so and the desk shows "Your teacher can see your
 // screen".
-import { now, qa } from '../db.js';
+import { now, q } from '../db.js';
 import * as H from './homeroom.js';
 import * as AT from './homeroom-attendance.js';
 import * as S from './schools.js';
@@ -73,7 +73,7 @@ const desks = new Map();
 const consents = new Map();
 /** Was this session opened by the class's own quick sign-in today, and is it still on? */
 async function roomSession(c, sessionId, at) {
-  const r = sessionId ? await qa.get('SELECT class_device, created_at, expires_at FROM sessions WHERE id=?', sessionId) : null;
+  const r = sessionId ? await q.get('SELECT class_device, created_at, expires_at FROM sessions WHERE id=?', sessionId) : null;
   if (!r || r.class_device !== c.id || r.expires_at <= at) return false;
   const zone = await AT.zoneFor(c);
   return AT.localDay(zone, r.created_at) === AT.localDay(zone, at);
@@ -94,7 +94,7 @@ export async function noteDesk(c, sid, sessionId, at = now()) {
  *  One query for the whole class. -> Set of student ids */
 export async function classSignIns(c, at = now()) {
   const zone = await AT.zoneFor(c), day = AT.localDay(zone, at), out = new Set();
-  for (const r of await qa.all('SELECT user_id, created_at FROM sessions WHERE class_device=? AND expires_at>?', c.id, at)) if (AT.localDay(zone, r.created_at) === day) out.add(r.user_id);
+  for (const r of await q.all('SELECT user_id, created_at FROM sessions WHERE class_device=? AND expires_at>?', c.id, at)) if (AT.localDay(zone, r.created_at) === day) out.add(r.user_id);
   return out;
 }
 /** In the room by the class sign-in: every desk session of this student seen lately came from it; or, with no desk

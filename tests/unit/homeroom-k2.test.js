@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -64,7 +64,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon='🐝' WHERE id=?", v.id, slug, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon='🐝' WHERE id=?", v.id, slug, g.id);
   return await games.getGame(g.id);
 }
 const bees = await made('Counting Bees', 'counting-bees-k2'), shapes = await made('Shape Hunt', 'shape-hunt-k2'), rhymes = await made('Rhyme Time', 'rhyme-time-k2');
@@ -137,15 +137,15 @@ test('attendance: the teacher marks Absent and At home for today; an aide sees b
   assert.deepEqual(await AT.marksToday(k1.id), { [dev.id]: 'absent', [cleo.id]: 'home' });
   // one mark a day: a new one replaces it, '' is here again
   assert.ok((await AT.mark(rivera, k1, cleo.id, 'absent', { tz })).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_attendance WHERE class_id=? AND user_id=?', k1.id, cleo.id)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_attendance WHERE class_id=? AND user_id=?', k1.id, cleo.id)).n, 1);
   assert.ok((await AT.mark(rivera, k1, cleo.id, 'home', { tz })).ok);
   // an aide's board shows them (the handouts view), the aide's own Homeroom page loads
   const hv = await as(aide)(`${C(k1.id)}/handouts`);
   assert.equal(hv.status, 200); assert.deepEqual(hv.json.att, { [dev.id]: 'absent', [cleo.id]: 'home' });
   // yesterday's mark is not today's
-  await qa.run('UPDATE homeroom_attendance SET day=day-86400000 WHERE class_id=? AND user_id=?', k1.id, cleo.id);
+  await q.run('UPDATE homeroom_attendance SET day=day-86400000 WHERE class_id=? AND user_id=?', k1.id, cleo.id);
   assert.deepEqual(await AT.marksToday(k1.id), { [dev.id]: 'absent' });
-  await qa.run('UPDATE homeroom_attendance SET day=day+86400000 WHERE class_id=? AND user_id=?', k1.id, cleo.id);
+  await q.run('UPDATE homeroom_attendance SET day=day+86400000 WHERE class_id=? AND user_id=?', k1.id, cleo.id);
 });
 
 test('an absent desk: no live status or cursor, out of Needs a look, Today and Finish class counts (shown on its own)', async () => {
@@ -223,9 +223,9 @@ test('missed while absent: on the desk as missed, never late by itself in Progre
   assert.equal(cell(dev).late, false); assert.equal(cell(dev).excused, true); assert.equal(cell(dev).done, 0);
   assert.equal(cell(ava).late, true, 'a present student\'s missing work is late as always');
   // the handout of an earlier day is not missed: his absence was today
-  await qa.run('UPDATE homeroom_handouts SET created_at=created_at-3*86400000 WHERE class_lesson_id=?', r.classLesson.id);
+  await q.run('UPDATE homeroom_handouts SET created_at=created_at-3*86400000 WHERE class_lesson_id=?', r.classLesson.id);
   assert.ok(!(await as(dev)(`/api/desk/${k1.id}/state`)).json.cards.find(x => x.id === r.classLesson.id).missed);
-  await qa.run('UPDATE homeroom_handouts SET created_at=created_at+3*86400000 WHERE class_lesson_id=?', r.classLesson.id);
+  await q.run('UPDATE homeroom_handouts SET created_at=created_at+3*86400000 WHERE class_lesson_id=?', r.classLesson.id);
 });
 
 test('a sub takes attendance (logged in While you were out); a sub answers a question from home', async () => {
@@ -245,11 +245,11 @@ test('a sub takes attendance (logged in While you were out); a sub answers a que
   assert.ok((await call('/api/sub/asks', { cookie: ck, body: { id: ask.id } })).json.ok);
   // the teacher's attendance address is not the sub's
   assert.equal((await call(`${C(k1.id)}/attendance`, { cookie: ck, body: { studentId: ben.id, status: '' } })).status, 403);
-  const rows = (await qa.all('SELECT action, student FROM homeroom_sub_log WHERE link_id=? ORDER BY at', made2.link.id)).map(r => `${r.action}:${r.student || ''}`);
+  const rows = (await q.all('SELECT action, student FROM homeroom_sub_log WHERE link_id=? ORDER BY at', made2.link.id)).map(r => `${r.action}:${r.student || ''}`);
   assert.ok(rows.includes(`attend:absent:${ben.id}`) && rows.includes(`attend:home:${ben.id}`) && rows.includes('hand:ask:'), rows.join(','));
   const note = (await SB.notesFor(k1)).find(n => n.id === made2.link.id);
   assert.equal(note.counts['attend:absent'], 1); assert.equal(note.counts['attend:home'], 1);
-  assert.equal((await qa.get('SELECT by_kind FROM homeroom_attendance WHERE class_id=? AND user_id=?', k1.id, ben.id)).by_kind, 'sub');
+  assert.equal((await q.get('SELECT by_kind FROM homeroom_attendance WHERE class_id=? AND user_id=?', k1.id, ben.id)).by_kind, 'sub');
 });
 
 test('K-2 reading notes: a drawing, how they liked it and a word, on the book\'s notebook page; only in K-2 mode', async () => {
@@ -257,7 +257,7 @@ test('K-2 reading notes: a drawing, how they liked it and a word, on the book\'s
   const give = await HR.handOutReading(rivera, k1, { bookId: book.id, to: { kind: 'desk', id: ava.id }, order: 'any' });
   assert.ok(give.ok, JSON.stringify(give));
   const cl = give.classLesson.id, t = now();
-  await qa.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
+  await q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, cl, k1.id, ava.id, book.id, book.pages.length, book.pages.length, t, 'library', '111', '111', t, t, t);
   const labels = { happened: 'Something that happened', word: 'A new word', think: 'What I think', k2drew: 'What happened (my drawing)', 'feel.love': 'I loved it.', 'feel.like': 'I liked it.', 'feel.ok': 'It was OK.' };
   const draw = [{ c: '#FF6B4A', pts: [{ x: 0.2, y: 0.2 }, { x: 0.4, y: 0.5 }] }];
@@ -266,13 +266,13 @@ test('K-2 reading notes: a drawing, how they liked it and a word, on the book\'s
   // through the desk's address, with the student's language
   const r = await as(ava)(`/api/desk/${k1.id}/reading/${cl}`, { body: { action: 'notes', notes: { k2: { drawing: draw, feel: 'love', word: ' bunny <b> ' } } } });
   assert.equal(r.status, 200, r.text); assert.equal(r.json.step, 'done');
-  const pg = await qa.get('SELECT title, body, drawing FROM notebook_pages WHERE id=?', r.json.page);
+  const pg = await q.get('SELECT title, body, drawing FROM notebook_pages WHERE id=?', r.json.page);
   assert.equal(pg.title, book.title);
   assert.match(pg.body, /What happened \(my drawing\)/); assert.match(pg.body, /I loved it\./); assert.match(pg.body, /bunny &lt;b&gt;/);
   assert.equal(JSON.parse(pg.drawing).length, 1);
   // not in K-2 mode: the K-2 form is refused (the 3 notes are what's asked)
   const g2 = await HR.handOutReading(rivera, g4, { bookId: book.id, to: { kind: 'desk', id: fay.id }, order: 'any' });
-  await qa.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
+  await q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, g2.classLesson.id, g4.id, fay.id, book.id, book.pages.length, book.pages.length, t, 'library', '111', '111', t, t, t);
   assert.equal((await HR.saveNotes(fay, g4, g2.classLesson.id, { k2: { drawing: draw, feel: 'love' } }, labels)).code, 'noteEmpty');
 });
@@ -280,7 +280,7 @@ test('K-2 reading notes: a drawing, how they liked it and a word, on the book\'s
 test('deleting: attendance, K-2 settings and questions go with the student leaving, the account, the class and the school', async () => {
   for (const t of ['homeroom_k2', 'homeroom_attendance', 'homeroom_asks']) assert.ok(SD.BY_CLASS.includes(t), t);
   await AT.setStudentK2(rivera, g4, gus.id, 'off'); await AT.mark(rivera, g4, gus.id, 'home'); await AT.ask(gus, g4, { kind: 'question' });
-  const n = async (t, u) => (await qa.get(`SELECT COUNT(*) n FROM ${t} WHERE user_id=?`, u.id)).n;
+  const n = async (t, u) => (await q.get(`SELECT COUNT(*) n FROM ${t} WHERE user_id=?`, u.id)).n;
   assert.deepEqual(await Promise.all(
     ['homeroom_k2', 'homeroom_attendance', 'homeroom_asks'].map(async t => await n(t, gus))
   ), [1, 1, 1]);
@@ -294,7 +294,7 @@ test('deleting: attendance, K-2 settings and questions go with the student leavi
   await S.removeFromClass(boss, k1.id, cleo.id);
   assert.equal(await n('homeroom_attendance', cleo), 0); assert.equal(await n('homeroom_asks', cleo), 0);
   // the school (and its classes)
-  const cnt = async t => (await qa.get(`SELECT COUNT(*) n FROM ${t} WHERE class_id IN (?,?)`, k1.id, g4.id)).n;
+  const cnt = async t => (await q.get(`SELECT COUNT(*) n FROM ${t} WHERE class_id IN (?,?)`, k1.id, g4.id)).n;
   assert.ok((await cnt('homeroom_attendance')) > 0 && (await cnt('homeroom_asks')) > 0);
   assert.equal((await SD.deleteSchool(boss, oak.id)).ok, true);
   assert.deepEqual(await Promise.all(['homeroom_k2', 'homeroom_attendance', 'homeroom_asks'].map(cnt)), [0, 0, 0]);

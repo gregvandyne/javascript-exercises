@@ -15,8 +15,7 @@ const { createUser, startSession, getUser } = await import('../../server/auth.js
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
 const {
-  q,
-  qa
+  q
 } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
@@ -272,7 +271,7 @@ test('the live room on a phone: answer box, text box and grid line changes are s
   await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
   const A = (await S.createClass(boss, oak.id, { name: 'Text 5B' })).class;
   const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Bo Pear' })).user.id); await S.addToClass(boss, A.id, kid.id);
-  const saved = async s => JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id)).state);
+  const saved = async s => JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id)).state);
   // An answer box and a text in Bo's square.
   const s = (await M.createSession(boss, { classId: A.id, tool: 'clock', title: 'Elapsed time' })).session;
   assert.ok((await M.join(kid, { code: s.code })).ok);

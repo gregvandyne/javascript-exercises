@@ -4,8 +4,7 @@ process.env.PUBLIC_GAMES = '1';   // public games (off on the site by default: t
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 const {
-  q,
-  qa
+  q
 } = await import('../../server/db.js');
 const { createUser, createGuest, startSession } = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
@@ -19,15 +18,15 @@ let n = 0;
 const mk = async (p = 'User', role) => await createUser({ username: `${p}${++n}`, password: 'secret123', role });
 const admin = await mk('Boss', 'admin');
 async function cookieFor(userId) { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, userId); return c; }
-const audits = async action => await qa.all('SELECT * FROM audit_log WHERE action=?', action);
+const audits = async action => await q.all('SELECT * FROM audit_log WHERE action=?', action);
 /** A game waiting in the queue. live=true: v1 is already public and v2 is the pending update. */
 async function queued(owner, { live = false } = {}) {
   const g = await games.createGame(owner.id, { title: `Queue ${++n}` });
   const v1 = await games.addVersion(g.id, '<div>v1</div>', { createdBy: owner.id, safetyStatus: 'pass' });
-  if (!live) { await qa.run("UPDATE games SET status='in_review', pending_version_id=? WHERE id=?", v1.id, g.id); return { g: await games.getGame(g.id), v1 }; }
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v1.id, g.id);
+  if (!live) { await q.run("UPDATE games SET status='in_review', pending_version_id=? WHERE id=?", v1.id, g.id); return { g: await games.getGame(g.id), v1 }; }
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v1.id, g.id);
   const v2 = await games.addVersion(g.id, '<div>v2</div>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET pending_version_id=? WHERE id=?", v2.id, g.id);
+  await q.run("UPDATE games SET pending_version_id=? WHERE id=?", v2.id, g.id);
   return { g: await games.getGame(g.id), v1, v2 };
 }
 
@@ -69,12 +68,12 @@ test('reject keeps a live game on its old version, with the note for the builder
 test('reports: suspend and unsuspend are audited', async () => {
   const owner = await mk('Maker');
   const { g } = await queued(owner); await mod.approve(admin, g.id);
-  await qa.run("INSERT INTO reports(id, game_id, user_id, reason, created_at) VALUES ('r1', ?, ?, 'scary', 1)", g.id, owner.id);
+  await q.run("INSERT INTO reports(id, game_id, user_id, reason, created_at) VALUES ('r1', ?, ?, 'scary', 1)", g.id, owner.id);
   const list = await mod.reportedGames(); const row = list.find(x => x.id === g.id);
   assert.equal(row.open_reports, 1); assert.deepEqual(row.reasons, [{ reason: 'scary', n: 1 }]);
   assert.equal((await mod.suspendGame(admin, g.id)).status, 'suspended');
   assert.equal(await games.canView(await mk('V'), await games.getGame(g.id)), false);
-  assert.equal((await qa.get("SELECT status FROM reports WHERE id='r1'")).status, 'actioned');
+  assert.equal((await q.get("SELECT status FROM reports WHERE id='r1'")).status, 'actioned');
   assert.equal((await mod.unsuspendGame(admin, g.id)).status, 'published');
   for (const a of ['admin.suspend_game', 'admin.unsuspend_game']) assert.equal((await audits(a)).length, 1, a);
 });
@@ -82,26 +81,26 @@ test('reports: suspend and unsuspend are audited', async () => {
 test('chat reports: context, hide, dismiss, ban sender (ends sessions)', async () => {
   const a = await mk('Kid'), b = await mk('Kid');
   await friends.addByCode(a, b.friend_code); await friends.accept(b, a.id);
-  for (let i = 0; i < 7; i++) { await chat.send(i % 2 ? b : a, i % 2 ? a : b, { body: `line ${i}` }); await qa.run('UPDATE chat_messages SET created_at=created_at-? WHERE from_id IN (?,?)', 30000, a.id, b.id); }
-  const target = await qa.get("SELECT * FROM chat_messages WHERE body='line 4'");
+  for (let i = 0; i < 7; i++) { await chat.send(i % 2 ? b : a, i % 2 ? a : b, { body: `line ${i}` }); await q.run('UPDATE chat_messages SET created_at=created_at-? WHERE from_id IN (?,?)', 30000, a.id, b.id); }
+  const target = await q.get("SELECT * FROM chat_messages WHERE body='line 4'");
   await chat.report(b, target.id, 'mean');
   const [rep] = await mod.chatReports();
   assert.equal(rep.message.id, target.id); assert.equal(rep.sender.id, a.id); assert.equal(rep.reporter.id, b.id);
   assert.deepEqual(rep.context.map(m => m.body), ['line 0', 'line 1', 'line 2', 'line 3', 'line 4', 'line 5', 'line 6']);
   assert.equal(await mod.hideMessage(admin, rep.report.id), true);
-  assert.equal((await qa.get('SELECT status FROM chat_messages WHERE id=?', target.id)).status, 'hidden');
+  assert.equal((await q.get('SELECT status FROM chat_messages WHERE id=?', target.id)).status, 'hidden');
   assert.equal((await chat.thread(a, b)).some(m => m.id === target.id), false, 'hidden for everyone');
   assert.equal((await mod.chatReports()).length, 0);
-  const other = await qa.get("SELECT * FROM chat_messages WHERE body='line 2'");
+  const other = await q.get("SELECT * FROM chat_messages WHERE body='line 2'");
   await chat.report(b, other.id, 'spam'); const [r2] = await mod.chatReports();
   assert.equal(await mod.dismissChatReport(admin, r2.report.id), true);
-  assert.equal((await qa.get('SELECT status FROM chat_reports WHERE id=?', r2.report.id)).status, 'dismissed');
-  const third = await qa.get("SELECT * FROM chat_messages WHERE body='line 6'");
+  assert.equal((await q.get('SELECT status FROM chat_reports WHERE id=?', r2.report.id)).status, 'dismissed');
+  const third = await q.get("SELECT * FROM chat_messages WHERE body='line 6'");
   await chat.report(b, third.id, 'scary'); const [r3] = await mod.chatReports();
   await cookieFor(a.id);
   assert.equal((await mod.banSender(admin, r3.report.id)).ok, true);
-  assert.equal((await qa.get('SELECT banned FROM users WHERE id=?', a.id)).banned, 1);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM sessions WHERE user_id=?', a.id)).n, 0);
+  assert.equal((await q.get('SELECT banned FROM users WHERE id=?', a.id)).banned, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM sessions WHERE user_id=?', a.id)).n, 0);
   assert.equal((await mod.banUser(admin, admin.id)).ok, false, 'admins cannot be banned');
   assert.equal((await mod.unbanUser(admin, a.id)).ok, true);
   for (const act of ['admin.hide_message', 'admin.dismiss_chat_report', 'admin.ban', 'admin.unban']) assert.ok((await audits(act)).length >= 1, act);
@@ -151,15 +150,15 @@ test('audit log names schools and classes, shows user ids in details as @usernam
   assert.ok(log.every(r => typeof r.detailsLabel === 'string' && typeof r.targetLabel === 'string'), 'same shape for every row');
   assert.ok(!log.some(r => r.detailsLabel.includes(kid.id) || r.targetLabel.includes(school.id) || r.targetLabel.includes(cls.id)), 'no raw ids where a name is known');
   // non-object details stay raw, long values are clipped, unknown targets stay as they are
-  await qa.run("INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES ('aud-raw', ?, 'test.raw', 'no-such-id-xyz', 'plain text', ?)", admin.id, Date.now() + 5);
-  await qa.run("INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES ('aud-long', ?, 'test.long', '', ?, ?)", admin.id, JSON.stringify({ note: 'x'.repeat(500), n: 3, nested: { a: 1 } }), Date.now() + 6);
+  await q.run("INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES ('aud-raw', ?, 'test.raw', 'no-such-id-xyz', 'plain text', ?)", admin.id, Date.now() + 5);
+  await q.run("INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES ('aud-long', ?, 'test.long', '', ?, ?)", admin.id, JSON.stringify({ note: 'x'.repeat(500), n: 3, nested: { a: 1 } }), Date.now() + 6);
   const fresh = await mod.auditLog(5);
   const rawRow = fresh.find(r => r.id === 'aud-raw'), longRow = fresh.find(r => r.id === 'aud-long');
   assert.equal(rawRow.targetLabel, 'no-such-id-xyz'); assert.equal(rawRow.detailsLabel, 'plain text');
   assert.ok(longRow.detailsLabel.length <= 240 && longRow.detailsLabel.includes('…') && longRow.detailsLabel.includes('n: 3') && longRow.detailsLabel.includes('nested: {"a":1}'), longRow.detailsLabel);
   // batching: the page costs a handful of queries, not one per row
-  let n = 0; const orig = qa.all; qa.all = (...a) => { n++; return orig(...a); };
-  try { await mod.auditLog(200); } finally { qa.all = orig; }
+  let n = 0; const orig = q.all; q.all = (...a) => { n++; return orig(...a); };
+  try { await mod.auditLog(200); } finally { q.all = orig; }
   assert.ok(n <= 5, `${n} queries for a 200-row page`);
 });
 

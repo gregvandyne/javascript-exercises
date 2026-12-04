@@ -3,7 +3,7 @@
 // picker), the account's language, then Accept-Language. Regional tags arrive as one of the 13 site codes, the same
 // code the kit's normLang keeps, so O.lang and the kit's i18n agree. (The owner saw English how-to cards; this pins the
 // whole path, so a wrong language is never the platform's.)
-import { reset, call, publish, official, kid, cookieFor, q, qa } from './_live.js';
+import { reset, call, publish, official, kid, cookieFor, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { normLang } = await import('../../kit/src/i18n.js');
@@ -55,9 +55,9 @@ test('the frame gets the language the play page is in, whichever way the player 
     const chosen = await call(`/ja/g/${g.slug}`, { headers: { cookie: 'lang=fr' } });
     assert.match(chosen.text, new RegExp(`href="/play/${g.slug}" id="playbtn"`));
     // a signed-in player's account language, over the phone's
-    await qa.run("UPDATE users SET lang='de' WHERE id=?", kid.id);
+    await q.run("UPDATE users SET lang='de' WHERE id=?", kid.id);
     assert.equal((await frameLang({ user: kid, accept: 'es-MX' })).lang, 'de');
-    await qa.run("UPDATE users SET lang='' WHERE id=?", kid.id);
+    await q.run("UPDATE users SET lang='' WHERE id=?", kid.id);
   } finally { if (prev === undefined) delete process.env.BRB_ALL_LOCALES; else process.env.BRB_ALL_LOCALES = prev; }
 });
 

@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { call, publish, official, kid, teacher, teacher2, mia, mum, boss, q, RL, auth, qa } from './_live.js';
+import { call, publish, official, kid, teacher, teacher2, mia, mum, boss, RL, auth, q } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import { cleanAtlasPrintDoc, atlasPrintHtml } from '../../server/services/atlas-print.js';
 import * as AD from '../../server/services/atlas-doc.js';
@@ -48,7 +48,7 @@ test('cleanAtlasItems: a geography quiz of known countries, the teacher\'s words
 });
 
 test('routes: a teacher saves a quiz; only the owner lists, renames, copies and deletes it; a student opens it by code', async () => {
-  await qa.run('DELETE FROM game_sets'); RL.resetLimits && RL.resetLimits();
+  await q.run('DELETE FROM game_sets'); RL.resetLimits && RL.resetLimits();
   const r = await call(base, { method: 'POST', body: { items: [ITEM] }, user: teacher });
   assert.equal(r.status, 200, r.text);
   const id = r.json.id;
@@ -259,7 +259,7 @@ test('the lesson route: grown-ups who may host only, the same counter as Crosswo
     // Crossword still takes only PDF and Word
     const cw = await publish(official, '<!doctype html><title>c</title><p>c</p>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
     assert.equal((await call(`/api/games/${cw.id}/words-from-doc`, { method: 'POST', body: { kind: 'txt', data }, user: teacher })).json.code, 'docType');
-    for (const l of await qa.all("SELECT details FROM audit_log WHERE action='game.doc_quiz'")) assert.doesNotMatch(l.details, /Nile|Mediterranean/);
+    for (const l of await q.all("SELECT details FROM audit_log WHERE action='game.doc_quiz'")) assert.doesNotMatch(l.details, /Nile|Mediterranean/);
   } finally { AD.hooks.client = undefined; }
 });
 

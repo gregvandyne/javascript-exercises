@@ -11,7 +11,7 @@ const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
 const { config } = await import('../../server/config.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const SETS = await import('../../server/services/classlive-sets.js');
 const L = await import('../../server/services/lessons.js');
@@ -146,13 +146,13 @@ test('the draft API reports how many of the questions asked for came through the
 });
 
 test('the draft API: the questions come back, nothing is stored, and the log holds only a count', async () => {
-  const sets = (await qa.get('SELECT COUNT(*) AS n FROM live_sets')).n;
+  const sets = (await q.get('SELECT COUNT(*) AS n FROM live_sets')).n;
   const r = await post('/api/teach/make/draft', { text: LESSON, level: 'Grade 4', count: 10 }, teacher);
   assert.equal(r.status, 200);
   const d = await r.json();
   assert.equal(d.items.length, 3); assert.ok(d.items[0].why);
-  assert.equal((await qa.get('SELECT COUNT(*) AS n FROM live_sets')).n, sets, 'a draft is not a saved set');
-  const log = await qa.get("SELECT * FROM audit_log WHERE action='live.make.draft' ORDER BY rowid DESC LIMIT 1");
+  assert.equal((await q.get('SELECT COUNT(*) AS n FROM live_sets')).n, sets, 'a draft is not a saved set');
+  const log = await q.get("SELECT * FROM audit_log WHERE action='live.make.draft' ORDER BY rowid DESC LIMIT 1");
   assert.ok(log); assert.doesNotMatch(JSON.stringify(log), /denominator|Fractions/, 'the lesson and the questions are not logged');
   const short = await post('/api/teach/make/draft', { text: 'too short' }, teacher);
   assert.equal(short.status, 400); assert.equal((await short.json()).code, 'make.lessonShort');

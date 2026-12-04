@@ -15,7 +15,7 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -221,7 +221,7 @@ test('the live room: a student box-selects in their own square, moves them toget
   assert.ok((await M.join(kid, { code: s.code })).ok);
   const C = (id, x, y, extra = {}) => ({ id, kind: 'pos', x, y, w: 48, h: 48, rot: 0, filled: true, label: '+1', value: 1, color: '#FFD23F', ...extra });
   assert.ok((await M.saveArea(boss, s.id, kid.id, { v: 2, objects: [], pieces: [C('c1', 60, 80), C('c2', 130, 80), C('c3', 200, 80), C('c4', 60, 260), { ...C('tl', 130, 260), locked: true }] })).ok);
-  const saved = async () => JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id)).state);
+  const saved = async () => JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id)).state);
   const { ctx, page, errors } = await open(kid, `#live/${s.id}`);
   const rp = id => `.rm-area.mine .mp-piece[data-pid="${id}"]`;
   await page.waitForSelector(rp('c1')); await page.waitForTimeout(500);

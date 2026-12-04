@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fails when a promise of the async database API isn't awaited (docs/plans/zero-downtime-deploys.md section 7, PR 2b;
-// docs/decisions.md "Zero-downtime deploys: the async database API"). An unawaited `qa.get/all/run(...)` or
-// `txa(...)` can fail unseen, or run after the transaction it was meant for has ended.
+// docs/decisions.md "Zero-downtime deploys: the async database API"). An unawaited `q.get/all/run(...)` or
+// `tx(...)` can fail unseen, or run after the transaction it was meant for has ended.
 //
 //   node scripts/check-awaits.js [path ...]     default: server, scripts, tests (not tests/fixtures); exit 1 on a find
 //
@@ -9,8 +9,8 @@
 // of Promise.all/allSettled/race/any (or a test's assert.rejects/doesNotReject) that itself is (through parentheses,
 // ?:, ||, && and ??). Anything else is reported:
 // a call as a statement, assigned, passed to another function, in an if, in a template, in an object. The names checked
-// are the ones a file imports from server/db.js or server/db/*.js (`import { qa, txa as t }`, or
-// `const { qa } = await import(...)`), so an unrelated local `qa` is never a find. A line ending in
+// are the ones a file imports from server/db.js or server/db/*.js (`import { q, tx as t }`, or
+// `const { q } = await import(...)`), so an unrelated local `q` is never a find. A line ending in
 // `// check-awaits: ignore` is skipped (say why next to it).
 //
 // No parser dependency: a small tokenizer (strings, templates, comments, regular expressions) and a walk back from each
@@ -101,8 +101,8 @@ export function apiNames(src) {
   const add = (list, sep) => {
     for (const part of list.split(',')) {
       const [name, alias] = part.split(sep).map(s => s.trim());
-      if (name === 'qa') q.add(alias || name);
-      if (name === 'txa') tx.add(alias || name);
+      if (name === 'q') q.add(alias || name);
+      if (name === 'tx') tx.add(alias || name);
     }
   };
   for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g)) if (fromDb(m[2])) add(m[1], /\s+as\s+/);
@@ -226,7 +226,7 @@ export function checkPaths(paths = ['server', 'scripts', 'tests'].map(d => path.
   const finds = [];
   for (const p of paths) for (const f of files(p)) {
     const src = fs.readFileSync(f, 'utf8');
-    if (!/\b(qa|txa)\b/.test(src)) continue;
+    if (!/\b(q|tx)\b/.test(src)) continue;
     for (const x of checkSource(src)) finds.push({ file: path.relative(ROOT, f), ...x });
   }
   return finds;

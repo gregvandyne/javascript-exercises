@@ -5,7 +5,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/game-folders.js');
@@ -36,8 +36,8 @@ const homeKid = await createUser({ username: 'ShelfHomeKid', password: 'secret12
 async function made(owner, { title = 'G', seed = false } = {}) {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
-  if (seed) await qa.run("UPDATE games SET source='seed' WHERE id=?", g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  if (seed) await q.run("UPDATE games SET source='seed' WHERE id=?", g.id);
   return await games.getGame(g.id);
 }
 const o1 = await made(boss, { title: 'Sum Sprint', seed: true }), o2 = await made(boss, { title: 'Map Hop', seed: true }), o3 = await made(boss, { title: 'Word Owl', seed: true });
@@ -187,8 +187,8 @@ test("students and kids: never a teacher's folders or Assign; on Build their own
 
 test('Find Oomba activities opens on the right of the class page: the side item, one strip of filters, and the games', async () => {
   // Two official Learn games (owned by Oomba Academy, on the learn shelf, with a subject and grades in learn.js).
-  const off = (await qa.get("SELECT * FROM users WHERE username='OombaAcademy'")) || (await createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' }));
-  const official = async (slug, title) => { const g = await made(off, { title, seed: true }); await qa.run("UPDATE games SET slug=?, shelf='learn', status='published', visibility='public' WHERE id=?", slug, g.id); return await games.getGame(g.id); };
+  const off = (await q.get("SELECT * FROM users WHERE username='OombaAcademy'")) || (await createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' }));
+  const official = async (slug, title) => { const g = await made(off, { title, seed: true }); await q.run("UPDATE games SET slug=?, shelf='learn', status='published', visibility='public' WHERE id=?", slug, g.id); return await games.getGame(g.id); };
   const sum = await official('sum-racer', 'Sum Racer'), trail = await official('word-trail', 'Word Trail');
   const page = (await as(ana)(`/class/${cls.id}?view=oomba`)).text;
   assert.match(page, new RegExp(`<a class="shelf-item is-on" href="/class/${cls.id}\\?view=oomba" data-shelf-key="oomba" aria-current="true">`), 'the side item, picked');

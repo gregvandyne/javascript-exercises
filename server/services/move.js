@@ -4,7 +4,7 @@
 // applied to a video-length activity). Guests play free and store nothing: their finish is a
 // session-only acknowledgement on the page (Greg's guest rule). Signed-in, non-guest users get one
 // row per episode (move_completions, migration 0052); a repeat finish is the same row, never two.
-import { now, qa } from '../db.js';
+import { now, q } from '../db.js';
 import { episodeById } from './move-data.js';
 
 export * from './move-data.js';
@@ -17,10 +17,10 @@ export async function complete(u, episodeId) {
   const e = episodeById(String(episodeId || ''));
   if (!e) return { ok: false, code: 'notFound' };
   if (!canStore(u)) return { ok: true, stored: false, already: false };
-  const had = await qa.get('SELECT user_id FROM move_completions WHERE user_id=? AND episode=?', u.id, e.id);
-  await qa.run('INSERT OR IGNORE INTO move_completions (user_id, episode, completed_at) VALUES (?, ?, ?)', u.id, e.id, now());
+  const had = await q.get('SELECT user_id FROM move_completions WHERE user_id=? AND episode=?', u.id, e.id);
+  await q.run('INSERT OR IGNORE INTO move_completions (user_id, episode, completed_at) VALUES (?, ?, ?)', u.id, e.id, now());
   return { ok: true, stored: true, already: !!had };
 }
 
 /** This user's finished episodes: { <episodeId>: completed_at }. */
-export const completionsFor = async u => (canStore(u) ? Object.fromEntries((await qa.all('SELECT episode, completed_at FROM move_completions WHERE user_id=?', u.id)).map(r => [r.episode, r.completed_at])) : {});
+export const completionsFor = async u => (canStore(u) ? Object.fromEntries((await q.all('SELECT episode, completed_at FROM move_completions WHERE user_id=?', u.id)).map(r => [r.episode, r.completed_at])) : {});

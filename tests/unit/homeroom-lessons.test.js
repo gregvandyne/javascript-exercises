@@ -16,7 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -62,7 +62,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=? WHERE id=?", v.id, slug, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=? WHERE id=?", v.id, slug, g.id);
   return await games.getGame(g.id);
 }
 const LAB = await made('Arithmetic Lab', 'arithmetic-lab'), AB = await made('Algebra Builder', 'algebra-builder'), CW = await made('Crossword', 'crossword'), FC = await made('Flashcards', 'flashcards');
@@ -240,7 +240,7 @@ test('scores flow: Arithmetic Lab right of N, Crossword won, played without fini
   const end = await as(kids[1])(`/api/progress/${cw.id}/${cstep.id}/game`, { body: { event: 'end', score: null, won: true } });
   assert.equal(end.status, 200, end.text);
   // (Completion-graded: no Score item; make a score-graded copy to check the rule)
-  await qa.run("UPDATE homeroom_handouts SET grade='score' WHERE class_lesson_id=?", cw.id);
+  await q.run("UPDATE homeroom_handouts SET grade='score' WHERE class_lesson_id=?", cw.id);
   g = await gb();
   const ben = g.students.find(p => p.id === kids[1].id), ccol = g.lessons.findIndex(l => l.id === cw.id);
   assert.equal(ben.cells[ccol].score.pct, 100);
@@ -291,15 +291,15 @@ test('Remove from every desk takes all the versions handed out together; the acc
   const r = await as(rivera)(`${api()}/handouts/${lab.id}/remove`, { body: {} });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.handouts.filter(h => h.batch === lab.batch).length, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id WHERE h.batch=? AND cl.removed_at IS NULL', lab.batch)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id WHERE h.batch=? AND cl.removed_at IS NULL', lab.batch)).n, 0);
   // The account goes: its lessons and their sets.
   const t = await staff('Ms Gone'); await TOOLS.givePlan(t.id); config.homeroomUsers.push(t.username.toLowerCase());
   assert.ok((await HL.saveLesson(t, { slug: 'algebra-builder', title: 'Mine', base: M.defaults('algebra-builder', 2) })).ok);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_lessons WHERE owner_id=?', t.id)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_lessons WHERE owner_id=?', t.id)).n, 1);
   const res = await AD.deleteAccount(t.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.ok(res.ok, JSON.stringify(res));
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_lessons WHERE owner_id=?', t.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id=?', t.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_lessons WHERE owner_id=?', t.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id=?', t.id)).n, 0);
 });
 
 const CARDS = [['habitat', 'Where an animal lives'], ['predator', 'An animal that hunts'], ['prey', 'An animal that is hunted'], ['forest', 'Lots of trees together'], ['pond', 'A small body of still water']];

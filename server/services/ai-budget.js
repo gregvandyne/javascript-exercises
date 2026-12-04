@@ -9,7 +9,7 @@
 // Two money pools (docs/decisions.md "Paid plans" §3.3): 'free' (everything above, and free Builder messages) and 'paid'
 // (family extra messages, with its own computed monthly ceiling), so the free pool resting never stops someone who
 // paid. A site-wide hard ceiling (AI_HARD_MONTHLY_USD) stops both.
-import { today, qa } from '../db.js';
+import { today, q } from '../db.js';
 import { config } from '../config.js';
 
 // US dollars per million tokens (Anthropic API list prices). Cache writes (5-minute TTL) bill at 1.25x input.
@@ -63,12 +63,12 @@ export const POOLS = ['free', 'paid'];
  *  that pays ('free' for everything today; paid plans add 'paid'). Returns the cost. */
 export async function recordUsage(model, usage, day = today(), pool = 'free') {
   const usd = costOf(model, usage);
-  await qa.run('INSERT INTO ai_spend(day, usd, calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1', day, usd);
-  await qa.run('INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?,?,?,1) ON CONFLICT(day, pool) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1',
+  await q.run('INSERT INTO ai_spend(day, usd, calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1', day, usd);
+  await q.run('INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?,?,?,1) ON CONFLICT(day, pool) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1',
     day, POOLS.includes(pool) ? pool : 'free', usd);
   // Token counts per model, for the admin stats page.
   const u = usage || {}, m = String(model || 'unknown').replace(/-\d{8}$/, '').slice(0, 60);
-  await qa.run(`INSERT INTO ai_usage(day, model, calls, input, output, cache_read, cache_write, usd) VALUES (?,?,1,?,?,?,?,?)
+  await q.run(`INSERT INTO ai_usage(day, model, calls, input, output, cache_read, cache_write, usd) VALUES (?,?,1,?,?,?,?,?)
     ON CONFLICT(day, model) DO UPDATE SET calls=calls+1, input=input+excluded.input, output=output+excluded.output,
     cache_read=cache_read+excluded.cache_read, cache_write=cache_write+excluded.cache_write, usd=usd+excluded.usd`,
   day, m, u.input_tokens || 0, u.output_tokens || 0, u.cache_read_input_tokens || 0, u.cache_creation_input_tokens || 0, usd);
@@ -78,23 +78,23 @@ export async function recordUsage(model, usage, day = today(), pool = 'free') {
 /** Record spend that has no token usage (speech to text): label names it on the admin stats page (e.g. 'stt:openai'). */
 export async function recordSpend(label, usd, pool = 'free', day = today()) {
   const v = Number.isFinite(+usd) && +usd > 0 ? +usd : 0;
-  await qa.run('INSERT INTO ai_spend(day, usd, calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1', day, v);
-  await qa.run('INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?,?,?,1) ON CONFLICT(day, pool) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1',
+  await q.run('INSERT INTO ai_spend(day, usd, calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1', day, v);
+  await q.run('INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?,?,?,1) ON CONFLICT(day, pool) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1',
     day, POOLS.includes(pool) ? pool : 'free', v);
-  await qa.run(`INSERT INTO ai_usage(day, model, calls, input, output, cache_read, cache_write, usd) VALUES (?,?,1,0,0,0,0,?)
+  await q.run(`INSERT INTO ai_usage(day, model, calls, input, output, cache_read, cache_write, usd) VALUES (?,?,1,0,0,0,0,?)
     ON CONFLICT(day, model) DO UPDATE SET calls=calls+1, usd=usd+excluded.usd`, day, String(label || 'other').slice(0, 60), v);
   return v;
 }
 
 export async function spent(day = today()) {
-  const d = (await qa.get('SELECT usd, calls FROM ai_spend WHERE day=?', day)) || { usd: 0, calls: 0 };
-  const m = await qa.get('SELECT COALESCE(SUM(usd),0) usd, COALESCE(SUM(calls),0) calls FROM ai_spend WHERE substr(day,1,7)=?', day.slice(0, 7));
+  const d = (await q.get('SELECT usd, calls FROM ai_spend WHERE day=?', day)) || { usd: 0, calls: 0 };
+  const m = await q.get('SELECT COALESCE(SUM(usd),0) usd, COALESCE(SUM(calls),0) calls FROM ai_spend WHERE substr(day,1,7)=?', day.slice(0, 7));
   return { today: d.usd, todayCalls: d.calls, month: m.usd, monthCalls: m.calls };
 }
 /** What the paid pool spent today and this month. */
 export async function paidSpent(day = today()) {
-  const d = (await qa.get("SELECT usd, calls FROM ai_spend_pool WHERE day=? AND pool='paid'", day)) || { usd: 0, calls: 0 };
-  const m = await qa.get("SELECT COALESCE(SUM(usd),0) usd, COALESCE(SUM(calls),0) calls FROM ai_spend_pool WHERE pool='paid' AND substr(day,1,7)=?", day.slice(0, 7));
+  const d = (await q.get("SELECT usd, calls FROM ai_spend_pool WHERE day=? AND pool='paid'", day)) || { usd: 0, calls: 0 };
+  const m = await q.get("SELECT COALESCE(SUM(usd),0) usd, COALESCE(SUM(calls),0) calls FROM ai_spend_pool WHERE pool='paid' AND substr(day,1,7)=?", day.slice(0, 7));
   return { today: d.usd, todayCalls: d.calls, month: m.usd, monthCalls: m.calls };
 }
 /** The free pool's spend: the site total minus what the paid pool spent (so it equals the total while nobody pays). */

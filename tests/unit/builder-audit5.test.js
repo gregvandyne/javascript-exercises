@@ -22,7 +22,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -81,7 +81,7 @@ const chatOf = async cookie => (await (await get('/api/companion/chat', cookie))
 const lastBot = async cookie => (await chatOf(cookie)).turns.filter(t => t.role === 'oomba').at(-1);
 const tap = (x, turnId, a, value = '') => post('/api/companion/build/act', { turnId, act: a, value }, x.tc);
 const settle = async gameId => { await J.idle(); if (gameId) await runner.idle(gameId); await J.idle(); };
-const gamesOf = async u => await qa.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
+const gamesOf = async u => await q.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
 const PASS = async () => ({ end: true, kind: 'canvas', ms: 1200, score: 6, endHow: 'played' });
 
 // The Builder stand-in: what the real model does with the plan it is given. On the canvas (CANVAS RULES and a canvas

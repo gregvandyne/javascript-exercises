@@ -15,7 +15,7 @@ process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { today, qa } = await import('../../server/db.js');
+const { today, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const funnel = await import('../../server/services/funnel.js');
@@ -36,7 +36,7 @@ async function call(u, path, { ua = CHROME, lang, method = 'GET', headers = {} }
   const r = await fetch(base + path, { method, headers: h, redirect: 'manual' });
   return { status: r.status, text: await r.text(), location: r.headers.get('location'), headers: r.headers };
 }
-const picks = async step => ((await qa.get('SELECT SUM(n) n FROM funnel_counts WHERE day=? AND step=?', today(), step)) || {}).n || 0;
+const picks = async step => ((await q.get('SELECT SUM(n) n FROM funnel_counts WHERE day=? AND step=?', today(), step)) || {}).n || 0;
 const chooser = s => (/<div class="doors whofor ob-doors"[\s\S]*?<\/div>\s*<p class="center small ob-foot">/.exec(s) || [''])[0];
 const hrefs = s => [...s.matchAll(/href="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
 const form = s => /data-api="\/api\/auth\/signup"/.test(s);

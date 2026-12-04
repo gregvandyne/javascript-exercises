@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, createGuest, startSession } = await import('../../server/auth.js');
 const friends = await import('../../server/services/friends.js');
 const photos = await import('../../server/services/photos.js');
@@ -40,9 +40,9 @@ test('only a small JPEG is accepted; metadata is removed; guests cannot; the saf
   await err(photos.savePhoto(kid, jpeg(64, 64, photos.MAX_BYTES), { screen: ok }), 'tooBig');
   await err(photos.savePhoto(kid, jpeg(), { screen: async () => 'unsafe' }), 'unsafe');
   await err(photos.savePhoto(kid, jpeg(), { screen: async () => 'personal_info' }), 'personal_info');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='user.photo_refused' AND target=?", kid.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='user.photo_refused' AND target=?", kid.id));
   await err(photos.savePhoto(kid, jpeg()), 'resting'); // no API key: no check, no photo
-  assert.equal((await qa.get('SELECT photo_at FROM users WHERE id=?', kid.id)).photo_at, 0);
+  assert.equal((await q.get('SELECT photo_at FROM users WHERE id=?', kid.id)).photo_at, 0);
   const at = await photos.savePhoto(kid, jpeg(), { screen: ok });
   assert.ok(at > 0);
   const saved = fs.readFileSync(onDisk(photos.keyFor(kid.id)));
@@ -56,15 +56,15 @@ test('the photo goes to the player, friends and admins; strangers and visitors g
   for (const who of [stranger, null]) { const r = await get(who); assert.match(r.headers.get('content-type'), /svg/); assert.match(await r.text(), /🦊/); }
   assert.equal((await fetch(base + '/avatars/nobody')).status, 404);
   // banned players never show a photo
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', kid.id);
+  await q.run('UPDATE users SET banned=1 WHERE id=?', kid.id);
   assert.match((await get(pal)).headers.get('content-type'), /svg/);
-  await qa.run('UPDATE users SET banned=0 WHERE id=?', kid.id);
+  await q.run('UPDATE users SET banned=0 WHERE id=?', kid.id);
 });
 
 test('avatars render the photo URL wherever a row carries it; the Me page offers upload and remove', async () => {
-  const row = await qa.get('SELECT id, avatar, color, photo_at FROM users WHERE id=?', kid.id);
+  const row = await q.get('SELECT id, avatar, color, photo_at FROM users WHERE id=?', kid.id);
   assert.match(String(avatar(row, 40)), new RegExp(`<img src="/avatars/${kid.id}\\?v=`));
-  assert.doesNotMatch(String(avatar(await qa.get('SELECT id, avatar, color, photo_at FROM users WHERE id=?', pal.id), 40)), /<img/);
+  assert.doesNotMatch(String(avatar(await q.get('SELECT id, avatar, color, photo_at FROM users WHERE id=?', pal.id), 40)), /<img/);
   assert.match(String(avatar({ owner_id: kid.id, owner_avatar: '🦊', owner_photo_at: row.photo_at }, 32)), /\/avatars\//);
   const me = await (await fetch(base + '/me/character', { headers: { cookie: await cookieFor(kid.id) } })).text();   // a kid's Edit my character
   assert.match(me, /data-photo-pick/); assert.match(me, /data-photo-remove/); assert.match(me, /id="look-edit"/); assert.match(me, /Only you, your friends/);
@@ -82,9 +82,9 @@ test('upload API: no safety check means no photo; guests refused; remove works; 
   assert.equal(r.status, 404, 'not for non-admins');
   r = await fetch(base + `/api/admin/users/${kid.id}/photo/remove`, { method: 'POST', headers: { cookie: await cookieFor(admin.id) } });
   assert.equal(r.status, 200);
-  assert.equal((await qa.get('SELECT photo_at FROM users WHERE id=?', kid.id)).photo_at, 0); assert.equal(fs.existsSync(onDisk(photos.keyFor(kid.id))), false);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.photo_removed' AND target=?", kid.id));
+  assert.equal((await q.get('SELECT photo_at FROM users WHERE id=?', kid.id)).photo_at, 0); assert.equal(fs.existsSync(onDisk(photos.keyFor(kid.id))), false);
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.photo_removed' AND target=?", kid.id));
   await photos.savePhoto(pal, jpeg(), { screen: ok });
   r = await fetch(base + '/api/me/photo', { method: 'DELETE', headers: { cookie: await cookieFor(pal.id) } });
-  assert.equal(r.status, 200); assert.equal((await qa.get('SELECT photo_at FROM users WHERE id=?', pal.id)).photo_at, 0);
+  assert.equal(r.status, 200); assert.equal((await q.get('SELECT photo_at FROM users WHERE id=?', pal.id)).photo_at, 0);
 });

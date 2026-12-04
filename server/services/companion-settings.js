@@ -4,7 +4,7 @@
 // conversations are kept and how much Oomba may do, always within BOUNDS (a value outside them is refused, never
 // clamped silently). Teachers in no school (the platform admin, testers) get DEFAULTS. A teacher in several schools gets
 // the strictest of them: off anywhere is off, and each number is the smallest.
-import { audit, now, qa } from '../db.js';
+import { audit, now, q } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import { toolAccess } from './teacher-tools.js';
@@ -36,7 +36,7 @@ export function read(school) {
 }
 
 /** The schools whose rules apply to this person: every school where they are active staff. */
-const staffSchools = async u => (u ? await qa.all("SELECT s.* FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role!='student' AND s.archived_at IS NULL", u.id) : []);
+const staffSchools = async u => (u ? await q.all("SELECT s.* FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role!='student' AND s.archived_at IS NULL", u.id) : []);
 /** The settings for this teacher: their school's, the strictest of several, DEFAULTS with none. */
 export async function settingsFor(u) {
   const list = (await staffSchools(u)).map(read);
@@ -75,7 +75,7 @@ export async function save(by, schoolId, input = {}) {
   if (next.send > next.keep) return { ok: false, code: 'sendKeep', field: 'send', min: BOUNDS.send[0], max: next.keep };
   const all = parse(s.settings);
   all.companion = next;
-  await qa.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(all), s.id);
+  await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(all), s.id);
   await audit(by.id, 'companion.settings', s.id, next);
   return { ok: true, settings: next };
 }
@@ -88,7 +88,7 @@ export async function save(by, schoolId, input = {}) {
 // students' names taken out before the AI gets it, whatever this says (a privacy rule, never a setting).
 export const PREFS_DEFAULTS = Object.freeze({ hideNames: true });
 export async function prefsOf(u) {
-  const r = u && !u.is_guest ? await qa.get('SELECT prefs FROM oomba_prefs WHERE user_id=?', u.id) : null;
+  const r = u && !u.is_guest ? await q.get('SELECT prefs FROM oomba_prefs WHERE user_id=?', u.id) : null;
   const p = parse(r && r.prefs);
   return { hideNames: typeof p.hideNames === 'boolean' ? p.hideNames : PREFS_DEFAULTS.hideNames };
 }
@@ -98,7 +98,7 @@ export async function setPrefs(u, input = {}) {
   const next = await prefsOf(u);
   const v = input.hideNames;
   if (v !== undefined) next.hideNames = !(v === false || v === 0 || v === '0' || v === 'false' || v === 'off');
-  await qa.run('INSERT INTO oomba_prefs(user_id, prefs, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET prefs=excluded.prefs, updated_at=excluded.updated_at', u.id, JSON.stringify(next), now());
+  await q.run('INSERT INTO oomba_prefs(user_id, prefs, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET prefs=excluded.prefs, updated_at=excluded.updated_at', u.id, JSON.stringify(next), now());
   await audit(u.id, 'companion.prefs', u.id, next);
   return { ok: true, prefs: next };
 }

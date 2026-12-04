@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -21,11 +21,11 @@ const { tokenize } = await import('../../server/services/grammar-lab-text.js');
 const { tFor } = await import('../../server/i18n/index.js');
 const games = await import('../../server/services/games.js');
 // The official Mistake Hunt game (the rooms open in it), as the seed makes it.
-if (!(await qa.get("SELECT 1 FROM games WHERE slug='mistake-hunt'"))) {
+if (!(await q.get("SELECT 1 FROM games WHERE slug='mistake-hunt'"))) {
   const official = (await auth.getUserByName('OombaAcademy')) || (await auth.createUser({ username: 'OombaAcademy', password: 'secret123' }));
   const g = await games.createGame(official.id, { title: 'Mistake Hunt', source: 'seed', slug: 'mistake-hunt' });
   const v = await games.addVersion(g.id, '<!doctype html><title>t</title><p>mh</p>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
 }
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -47,7 +47,7 @@ const post = async (p, u, body) => {
 };
 let n = 0;
 const newKid = async (name = 'k2kid') => await auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
+const master = async (u, id) => await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
 const itemOf = (topic, id) => GL.topic(topic).items.find(it => it.id === id);
 const API = id => `/api/courses/grammar-lab/topic/${id}`;
 /** Play a topic to mastery through the API with right answers (a wrong one first when asked). -> the last answer. */
@@ -302,7 +302,7 @@ test('locks within a unit; rings from live states; the next topic is worked out 
   assert.equal(await GL.nextTopic(kid, cap), null);
   for (const p of GL.pathwaysOf('k-2')) assert.deepEqual(await GL.unitProgress(kid, p), { done: p.topics.length, total: p.topics.length, started: 0 }, p.id);
   // The platform admin may open a locked topic (and still has to earn it).
-  const boss = await newKid('k2boss'); await qa.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
+  const boss = await newKid('k2boss'); await q.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
   assert.equal((await GL.unitStates({ ...boss, role: 'admin' }, cap))[1].open, true);
   assert.equal((await GL.masteredSet(boss)).size, 0);
 });

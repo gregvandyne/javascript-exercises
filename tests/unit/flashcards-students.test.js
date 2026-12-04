@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { call, publish, official, teacher, mia, leo, kid, auth, q, RL, config, qa } from './_live.js';
+import { call, publish, official, teacher, mia, leo, kid, auth, RL, config, q } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import * as SB from '../../server/services/storybook.js';
 
@@ -30,7 +30,7 @@ test.beforeEach(() => { RL._reset(); });
 
 for (const [who, u] of [['a student', mia], ['a child', kid]]) {
   test(`${who} makes, saves, reloads, studies, prints and deletes their own set; nobody else can open it`, async () => withKey('test-key', async () => {
-    await qa.run('DELETE FROM game_sets WHERE owner_id=?', u.id);
+    await q.run('DELETE FROM game_sets WHERE owner_id=?', u.id);
     const fi = await init(u);
     assert.equal(fi.make, true, 'Make'); assert.equal(fi.makePrivate, true, 'their own sets only');
     assert.equal(fi.clues, undefined, 'no AI, even with a model'); assert.equal(fi.flashPics, undefined, 'no pictures'); assert.equal(fi.canAssign, undefined); assert.equal(fi.mySets, undefined);
@@ -76,7 +76,7 @@ test('no AI and no pictures for students and children: every AI and picture rout
 }));
 
 test('their words through the site\'s text filter on save; the limits: sets each, cards a set, characters a card; pictures refused', async () => {
-  await qa.run('DELETE FROM game_sets WHERE owner_id=?', mia.id);
+  await q.run('DELETE FROM game_sets WHERE owner_id=?', mia.id);
   const save = (items, u = mia) => call(`${base}/sets`, { method: 'POST', user: u, body: { items } });
   const card = (w, d) => [{ t: '', c: [[w, d, ''], ['friend', 'someone you like', '']] }];
   for (const [w, d] of [['shit', 'a bad word'], ['because', 'call me on 555-123-4567'], ['link', 'go to www.example.com'], ['email', 'write to mia@example.com']]) {
@@ -89,13 +89,13 @@ test('their words through the site\'s text filter on save; the limits: sets each
   const r = await save([{ t: '', c: [['cat', 'a pet', 'img:Abc123def456ghi7'], ['dog', 'a pet', '🐶']] }]);
   assert.equal(r.status, 200); assert.equal((await G.get(GAME.id, r.json.id)).items[0].c[0][2], '');
   // sets each: FLASH.ownSets for a student or a child (a teacher keeps MAX_PER_OWNER)
-  await qa.run('DELETE FROM game_sets WHERE owner_id=?', mia.id);
+  await q.run('DELETE FROM game_sets WHERE owner_id=?', mia.id);
   for (let i = 0; i < G.FLASH.ownSets; i++) assert.ok((await G.save(GAME.id, mia.id, ITEMS, null, 'flashcards', { max: G.FLASH.ownSets })).id);
   const full = await save(ITEMS); assert.equal(full.status, 400); assert.equal(full.json.code, 'full');
-  const one = (await qa.get('SELECT id FROM game_sets WHERE owner_id=? LIMIT 1', mia.id)).id;
+  const one = (await q.get('SELECT id FROM game_sets WHERE owner_id=? LIMIT 1', mia.id)).id;
   assert.equal((await call(`${base}/sets/${one}/duplicate`, { method: 'POST', user: mia, body: {} })).json.code, 'full', 'nor by copying');
   assert.equal((await save(ITEMS, teacher)).status, 200, 'a teacher is not held to it');
-  await qa.run('DELETE FROM game_sets WHERE owner_id=?', mia.id);
+  await q.run('DELETE FROM game_sets WHERE owner_id=?', mia.id);
 });
 
 test('a guest saves nothing and gets no Make; a teacher\'s set stays read-only for a student, who may copy it into their own', async () => {

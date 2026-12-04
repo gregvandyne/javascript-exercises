@@ -20,7 +20,7 @@ const { config } = await import('../../server/config.js');
 config.arcade = true; config.courses = true;   // the arcade games and courses this file tests (both hidden on the site by default)
 config.builderFullForAll = false; config.anthropicKey = ''; config.liveClassroom = true;
 const { createApp } = await import('../../server/app.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
@@ -187,7 +187,7 @@ function client() {
 async function signup(name, { teacher = false } = {}) {
   const c = client(); const r = await c('/api/auth/signup', { method: 'POST', body: { username: name, password: 'secret12' } }); assert.equal(r.status, 200, r.text);
   const user = await auth.getUserByName(name);
-  if (teacher) { const school = (await S.createSchool(user, { name: `School ${name}` })).school; await qa.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, user.id, 'teacher', now()); }
+  if (teacher) { const school = (await S.createSchool(user, { name: `School ${name}` })).school; await q.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, user.id, 'teacher', now()); }
   return { c, user: await auth.getUserByName(name) };
 }
 const teach = await signup('PlayTeacher', { teacher: true });
@@ -219,8 +219,8 @@ test('/build/new: the step for a teacher and a kid, and /api/build/plan carries 
 async function gameWith(owner, html, { published = false, state = null, title = 'Live line' } = {}) {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, html, { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run('UPDATE games SET current_version_id=? WHERE id=?', v.id, g.id);
-  if (published) await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run('UPDATE games SET current_version_id=? WHERE id=?', v.id, g.id);
+  if (published) await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
   if (state) await saveChat(g.id, owner.id, { messages: [], state });
   return await games.getGame(g.id);
 }

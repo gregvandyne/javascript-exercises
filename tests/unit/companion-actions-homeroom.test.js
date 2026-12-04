@@ -9,7 +9,7 @@ import { filterAsync } from '../../server/db/each.js';
 const H = await import('./_companion-actions-harness.js');
 const TOOLS = await import('./_tools-plan.js');
 const { config } = await import('../../server/config.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const G = await import('../../server/services/games.js');
 const HR = await import('../../server/services/homeroom.js');
@@ -251,7 +251,7 @@ test('parentsView: on or off on Do it, with the parents warning; Undo puts it ba
 
 test('another teacher\'s class or an archived one: no Hub card', async () => {
   const x = await hub();
-  await qa.run('UPDATE classrooms SET archived_at=? WHERE id=?', now(), x.B.id);
+  await q.run('UPDATE classrooms SET archived_at=? WHERE id=?', now(), x.B.id);
   await H.refused(x, 'parentsView', { classRef: 'Room 14 Foxes', on: 'off' }, /Nothing was changed/, PAGE(x));
   await H.refused(x, 'startClass', { classRef: 'Room 20 Bears' }, /not one of the teacher's classes/, PAGE(x));
 });

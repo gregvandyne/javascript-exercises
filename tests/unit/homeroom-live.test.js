@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -61,7 +61,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=? WHERE id=?", v.id, slug, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=? WHERE id=?", v.id, slug, g.id);
   return await games.getGame(g.id);
 }
 const pizza = await made('Fraction Pizza', 'fraction-pizza-live'), ladder = await made('Word Ladder', 'word-ladder-live');
@@ -282,9 +282,9 @@ test('lock, hide cursor, coming over: the class\'s teachers set them; only that 
   assert.equal(mine.locked, true); assert.equal(mine.coming, true);
   const ben0 = (await as(ben)(`/api/desk/${cls.id}/state`)).json.me;
   assert.equal(ben0.locked, false); assert.equal(ben0.coming, false);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='homeroom.desk' AND target=?", cls.id), 'locks are audited');
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='homeroom.desk' AND target=?", cls.id), 'locks are audited');
   // look at a desk: summary and the pad, the teacher only
-  await qa.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, ava.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
+  await q.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, ava.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
   await as(ava)(`/api/desk/${cls.id}/pulse`, { body: { where: 'desk', idle: 3 } });
   const lk = await as(rivera)(`/api/homeroom/${cls.id}/look/${ava.id}`);
   assert.equal(lk.status, 200);
@@ -321,16 +321,16 @@ test('End class wipes hands, passes, locks and pulses; a new live class starts c
   await HV.raiseHand(ben, cls, 'bathroom'); await HV.teacherHands(rivera, cls, { action: 'pass', studentId: ben.id });
   await HV.setFlag(rivera, cls, cleo.id, 'lock', true);
   await HV.pulse(dev, cls, { where: 'desk', idle: 1 });
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_live WHERE class_id=?', cls.id)).n, 3);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_live WHERE class_id=?', cls.id)).n, 3);
   const r = await as(rivera)(`/api/homeroom/${cls.id}/live`, { body: { action: 'end' } });
   assert.equal(r.status, 200);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_live WHERE class_id=?', cls.id)).n, 0, 'End class');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_live WHERE class_id=?', cls.id)).n, 0, 'End class');
   await live('start');
   assert.equal((await HV.liveView(cls)).desks[dev.id].st, 'away', 'pulses went too');
   assert.equal((await HV.mineOf(cls, cleo.id)).locked, false);
   // a class left live past 6 hours: a new start clears what it left
   await HV.raiseHand(ava, cls, 'help');
-  await qa.run('UPDATE homeroom_rooms SET live_at=? WHERE class_id=?', Date.now() - H.LIVE_MAX_MS - 1000, cls.id);
+  await q.run('UPDATE homeroom_rooms SET live_at=? WHERE class_id=?', Date.now() - H.LIVE_MAX_MS - 1000, cls.id);
   await live('start');
   assert.equal((await HV.mineOf(cls, ava.id)).hand, '');
   // a student leaving the class: their row goes and the line moves on
@@ -338,14 +338,14 @@ test('End class wipes hands, passes, locks and pulses; a new live class starts c
   await HV.raiseHand(dev, cls, 'bathroom'); await HV.teacherHands(rivera, cls, { action: 'pass', studentId: dev.id });
   assert.equal((await HV.mineOf(cls, dev.id)).pass, 'line');
   await S.removeFromClass(boss, cls.id, ava.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_live WHERE user_id=?', ava.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_live WHERE user_id=?', ava.id)).n, 0);
   assert.equal((await HV.mineOf(cls, dev.id)).pass, 'out', 'the next in line got the pass');
   // an account deleted
   await HV.raiseHand(ben, cls, 'question');
   assert.equal((await deleteAccount(ben.id, boss, { by: 'admin', leaveSchools: true })).ok, true);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_live WHERE user_id=?', ben.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_live WHERE user_id=?', ben.id)).n, 0);
   // the school deleted: the class's rows go (homeroom_live is in BY_CLASS)
   assert.ok(SD.BY_CLASS.includes('homeroom_live'));
-  assert.ok(await qa.get("SELECT 1 FROM migrations WHERE name='0128_homeroom_live'"));
-  assert.equal((await H.roomOf(cls.id)) && (await qa.get('SELECT pass_minutes m FROM homeroom_rooms WHERE class_id=?', cls.id)).m, 5);
+  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0128_homeroom_live'"));
+  assert.equal((await H.roomOf(cls.id)) && (await q.get('SELECT pass_minutes m FROM homeroom_rooms WHERE class_id=?', cls.id)).m, 5);
 });

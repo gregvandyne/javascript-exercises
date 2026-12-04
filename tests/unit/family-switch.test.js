@@ -2,7 +2,7 @@
 // only, the child's password (wrong tries count toward the child's own sign-in lock), the grown-up's session deleted and
 // its cookie cleared, a fresh child session with the kid rules and no step-up, brb_ended cleared, the grown-up pages
 // closed to the child's cookie, and the only way back a real grown-up sign-in that ends the child's session first.
-import { auth, F, RL, q, PW, KID_PW, call, as, cookieFor, sessionIdOf, kid, grownup, famOf, make, linkByCode, audits, qa } from './_made.js';
+import { auth, F, RL, PW, KID_PW, call, as, cookieFor, sessionIdOf, kid, grownup, famOf, make, linkByCode, audits, q } from './_made.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { LOGIN } = await import('../../server/routes/auth.js');
@@ -18,7 +18,7 @@ test('made accounts only: a code-linked child, another family\'s child, an unkno
   assert.equal((await sw(await cookieFor(g.id), otherTok, { childPassword: KID_PW, password: PW })).status, 404);
   assert.equal((await sw(await cookieFor(g.id), 'nope', { childPassword: KID_PW, password: PW })).status, 404);
   const { child, token } = await make(g);
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', child.id);
+  await q.run('UPDATE users SET banned=1 WHERE id=?', child.id);
   assert.equal((await sw(await cookieFor(g.id), token, { childPassword: KID_PW, password: PW })).status, 404);
   // The row of a code-linked child has no Switch, password or delete tools: exactly today's row with Remove.
   const page = await as(g)('/family');
@@ -57,11 +57,11 @@ test('a switch: the grown-up\'s session row is gone and its cookie replaced; a f
   const r = await sw(`${gc}; brb_ended=x`, token, { childPassword: KID_PW, password: PW });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.redirect, '/');
-  assert.equal(await qa.get('SELECT 1 FROM sessions WHERE id=?', gsid), undefined, 'deleted, not parked');
+  assert.equal(await q.get('SELECT 1 FROM sessions WHERE id=?', gsid), undefined, 'deleted, not parked');
   assert.ok(r.setCookies.some(c => /^brb_session=;/.test(c)), 'the grown-up cookie is cleared');
   assert.ok(r.setCookies.some(c => /^brb_ended=;/.test(c)), 'brb_ended is cleared');
   assert.ok(r.cookie, 'a new session cookie');
-  const s = await qa.get('SELECT * FROM sessions WHERE id=?', sessionIdOf(r.cookie));
+  const s = await q.get('SELECT * FROM sessions WHERE id=?', sessionIdOf(r.cookie));
   assert.equal(s.user_id, child.id); assert.notEqual(s.id, gsid);
   assert.equal(s.reauth_at, null);
   assert.equal(s.expires_at - s.created_at, auth.SESSION_RULES.standard.max);
@@ -96,8 +96,8 @@ test('the way back is a real grown-up sign-in: it ends the child\'s session firs
   const back = await call(r.cookie, '/api/auth/login', { method: 'POST', body: { username: g.username, password: PW } });
   assert.equal(back.status, 200, back.text);
   assert.equal(back.json.redirect, '/family');
-  assert.equal(await qa.get('SELECT 1 FROM sessions WHERE id=?', childSid), undefined, 'the child\'s session ended before the grown-up\'s started');
-  const s = await qa.get('SELECT * FROM sessions WHERE id=?', sessionIdOf(back.cookie));
+  assert.equal(await q.get('SELECT 1 FROM sessions WHERE id=?', childSid), undefined, 'the child\'s session ended before the grown-up\'s started');
+  const s = await q.get('SELECT * FROM sessions WHERE id=?', sessionIdOf(back.cookie));
   assert.equal(s.user_id, g.id); assert.equal(s.reauth_at, null, 'the step-up starts again on the grown-up\'s own fresh session');
   // The grown-up sign-in is the one sign-in page now: on its way to the family page it asks a signed-in child to sign
   // out first (no shortcut back).

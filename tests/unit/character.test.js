@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { default: Database } = await import('better-sqlite3');
 const { createUser, createGuest, startSession, getUser } = await import('../../server/auth.js');
 const C = await import('../../server/services/character.js');
@@ -76,7 +76,7 @@ test('games get the character as BRB.user.character (null for guests); deleting 
   const owner = await createUser({ username: 'CharMaker', password: 'secret123' });
   const g = await games.createGame(owner.id, { title: 'Char Game' });
   const v = await games.addVersion(g.id, '<title>x</title><p>hi</p>', { notes: 'v', createdBy: owner.id, safetyStatus: 'pass', safetyReport: { status: 'pass', issues: [] } });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
   const frameInit = async u => {
     const play = await (await fetch(`${base}/play/${g.slug}`, { headers: u ? { cookie: await cookieFor(u.id) } : {} })).text();
     const tok = (play.match(/\/frame\/([A-Za-z0-9_.-]+)/) || [])[1]; assert.ok(tok, 'a frame link');
@@ -89,7 +89,7 @@ test('games get the character as BRB.user.character (null for guests); deleting 
   assert.ok(!gi.user.character, 'guests get the default (the kit draws the mascot)');
   assert.ok((await getUser(kid.id)).character_spec);
   await deleteAccount(kid.id, null, { by: 'admin', parentMade: false });
-  assert.equal((await qa.get('SELECT character_spec FROM users WHERE id=?', kid.id)).character_spec, null, 'the tombstone clears the character');
+  assert.equal((await q.get('SELECT character_spec FROM users WHERE id=?', kid.id)).character_spec, null, 'the tombstone clears the character');
 });
 
 test('the SDK hands games a frozen copy, and the Studio\'s theme chips know the game\'s theme', () => {

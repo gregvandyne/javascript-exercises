@@ -14,7 +14,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.companionTools = false;   // Oomba's own makeBoard / makeWorksheet (COMPANION_TOOLS=0); the chat's draft flow: companion-tools tests
 config.liveClassroom = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -44,7 +44,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 {
   const g = await games.createGame(official.id, { title: 'Would You Rather Live' });
   const v = await games.addVersion(g.id, fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
+  await q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, 'would-you-rather-live', '🤔', g.id);
 }
 const own = await games.createGame(teacher.id, { title: 'My Studio Game' });
 await games.addVersion(own.id, '<!doctype html><title>x</title><p>hi</p>', { createdBy: teacher.id, safetyStatus: 'pass' });
@@ -150,7 +150,7 @@ test('"Assign it" sends with the Send button (never greyed out, no false warning
         if (after) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'I made a base-ten blocks board showing 245.' }] };
         return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_board', name: 'makeBoard', input: { tool: 'base-ten-blocks', title: 'Showing 245', steps: ['Count the hundreds, tens and ones.'], items: [{ value: 245, box: 'none' }] } }] };
       };
-      const boards = async () => (await qa.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', teacher.id)).n, had = await boards();
+      const boards = async () => (await q.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', teacher.id)).n, had = await boards();
       await page.fill('#oc-in', 'Set up a base-ten blocks board showing 245');
       await page.keyboard.press('Enter');
       // Chat audit 7b: nothing is made until the teacher taps Make it on the card.

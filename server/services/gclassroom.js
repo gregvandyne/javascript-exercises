@@ -24,7 +24,7 @@
 // Tokens: the refresh token is stored encrypted (AES-256-GCM, key GOOGLE_TOKEN_KEY, bound to the teacher's user id); no
 // key, no storing. Access tokens live in memory for under an hour. Disconnect revokes the token at Google and deletes it.
 import crypto from 'node:crypto';
-import { uid, now, audit, qa, txa } from '../db.js';
+import { uid, now, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { getUser } from '../auth.js';
 import { googleEnabled } from '../oidc.js';
@@ -77,7 +77,7 @@ export function unseal(userId, sealed) {
 }
 
 // ------------------------------------------------------------------ connections
-export const connectionOf = async userId => (userId ? await qa.get('SELECT user_id, sub, email, scopes, key_tag, status, last_error, created_at, updated_at FROM gc_connections WHERE user_id=?', userId) : null) || null;
+export const connectionOf = async userId => (userId ? await q.get('SELECT user_id, sub, email, scopes, key_tag, status, last_error, created_at, updated_at FROM gc_connections WHERE user_id=?', userId) : null) || null;
 /** 'none' | 'ok' | 'reconnect' (the token stopped working, or was sealed with another key). */
 export async function connectionState(userId) {
   const c = await connectionOf(userId); if (!c) return 'none';
@@ -103,12 +103,12 @@ export async function saveConnection(u, { sub, email, scopes, refreshToken }) {
   if (!canStore()) return fail('notSetUp');
   if (!refreshToken) return fail('noRefresh');
   const sealed = seal(u.id, refreshToken);
-  await qa.run(`INSERT INTO gc_connections(user_id, sub, email, scopes, token_enc, key_tag, status, last_error, created_at, updated_at) VALUES (?,?,?,?,?,?,'ok',NULL,?,?)
+  await q.run(`INSERT INTO gc_connections(user_id, sub, email, scopes, token_enc, key_tag, status, last_error, created_at, updated_at) VALUES (?,?,?,?,?,?,'ok',NULL,?,?)
     ON CONFLICT(user_id) DO UPDATE SET sub=excluded.sub, email=excluded.email, scopes=excluded.scopes, token_enc=excluded.token_enc, key_tag=excluded.key_tag, status='ok', last_error=NULL, updated_at=excluded.updated_at`,
   u.id, clip(sub, 255), clip(email, 254), classroomScopes(scopes).join(' '), sealed, keyTag(), now(), now());
   tokens.delete(u.id); coursesCache.delete(u.id);
   // Connected again: automatic grades paused by an error try again at the next run.
-  await qa.run('UPDATE gc_links SET auto_fails=0, auto_next_at=NULL WHERE auto_by=?', u.id);
+  await q.run('UPDATE gc_links SET auto_fails=0, auto_next_at=NULL WHERE auto_by=?', u.id);
   await syncLog(u.id, null, 'connect', 'ok', { scopes: classroomScopes(scopes).length });
   return ok();
 }
@@ -118,29 +118,29 @@ async function updateScopes(userId, granted) {
   if (!granted.length) return;
   const next = classroomScopes(granted).join(' ');
   const row = await connectionOf(userId); if (!row || row.scopes === next) return;
-  await qa.run('UPDATE gc_connections SET scopes=?, updated_at=? WHERE user_id=?', next, now(), userId);
+  await q.run('UPDATE gc_connections SET scopes=?, updated_at=? WHERE user_id=?', next, now(), userId);
   if (missingScopes(granted).length) await markBroken(userId, 'scopes');
 }
 /** A call answered "this token lacks the scope": forget that scope until the teacher allows it again. */
 async function dropScope(userId, feature) {
   const s = C.OPTIONAL_SCOPES[feature]; if (!s) return;
-  await qa.run('UPDATE gc_connections SET scopes=?, updated_at=? WHERE user_id=?', (await grantedScopes(userId)).filter(x => x !== s).join(' '), now(), userId);
+  await q.run('UPDATE gc_connections SET scopes=?, updated_at=? WHERE user_id=?', (await grantedScopes(userId)).filter(x => x !== s).join(' '), now(), userId);
 }
 /** Revoke at Google, then delete (even when Google can't be reached: the row goes, and the error is logged). */
 export async function disconnect(u) {
-  const row = await qa.get('SELECT * FROM gc_connections WHERE user_id=?', u.id);
+  const row = await q.get('SELECT * FROM gc_connections WHERE user_id=?', u.id);
   if (!row) return fail('notConnected');
   const token = unseal(u.id, row.token_enc);
   let revoked = false;
   if (token) { try { revoked = await C.revoke(token); } catch (e) { log('warn', 'google classroom revoke failed', { reason: e.reason || 'error' }); } }
-  await qa.run('DELETE FROM gc_connections WHERE user_id=?', u.id);
+  await q.run('DELETE FROM gc_connections WHERE user_id=?', u.id);
   tokens.delete(u.id); coursesCache.delete(u.id);
   // Automatic grades sent with this connection stop (the class page shows them off; turning them on again needs one).
-  await qa.run("UPDATE gc_links SET auto_grades='', auto_by=NULL WHERE auto_by=?", u.id);
+  await q.run("UPDATE gc_links SET auto_grades='', auto_by=NULL WHERE auto_by=?", u.id);
   await syncLog(u.id, null, 'disconnect', 'ok', { revoked });
   return ok({ revoked });
 }
-const markBroken = async (userId, code) => { await qa.run("UPDATE gc_connections SET status='reconnect', last_error=?, updated_at=? WHERE user_id=?", code, now(), userId); tokens.delete(userId); };
+const markBroken = async (userId, code) => { await q.run("UPDATE gc_connections SET status='reconnect', last_error=?, updated_at=? WHERE user_id=?", code, now(), userId); tokens.delete(userId); };
 
 // Access tokens in memory only: userId -> { token, exp }.
 const tokens = new Map();
@@ -149,7 +149,7 @@ export function _forget() { tokens.clear(); coursesCache.clear(); }
 async function accessToken(userId, fresh = false) {
   const hit = tokens.get(userId);
   if (!fresh && hit && hit.exp > Date.now() + 60e3) return hit.token;
-  const row = await qa.get('SELECT * FROM gc_connections WHERE user_id=?', userId);
+  const row = await q.get('SELECT * FROM gc_connections WHERE user_id=?', userId);
   if (!row) throw new C.GcError('notConnected');
   if (row.status !== 'ok' || row.key_tag !== keyTag()) throw new C.GcError('reconnect');
   const rt = unseal(userId, row.token_enc);
@@ -182,23 +182,23 @@ const asFail = (e, extra = {}) => {
 
 // ------------------------------------------------------------------ the sync log
 export async function syncLog(userId, classId, kind, status, counts = null, error = null) {
-  await qa.run('INSERT INTO gc_syncs(id, class_id, user_id, kind, status, counts, error, created_at) VALUES (?,?,?,?,?,?,?,?)', uid(), classId, userId, kind, status, counts ? JSON.stringify(counts) : null, error, now());
+  await q.run('INSERT INTO gc_syncs(id, class_id, user_id, kind, status, counts, error, created_at) VALUES (?,?,?,?,?,?,?,?)', uid(), classId, userId, kind, status, counts ? JSON.stringify(counts) : null, error, now());
   await audit(userId, `gclassroom.${kind}`, classId || userId, { status, ...(counts || {}), ...(error ? { error } : {}) });
 }
-export const recentSyncs = async (classId, n = 10) => (await qa.all('SELECT s.*, u.username FROM gc_syncs s LEFT JOIN users u ON u.id=s.user_id WHERE s.class_id=? ORDER BY s.created_at DESC LIMIT ?', classId, n))
+export const recentSyncs = async (classId, n = 10) => (await q.all('SELECT s.*, u.username FROM gc_syncs s LEFT JOIN users u ON u.id=s.user_id WHERE s.class_id=? ORDER BY s.created_at DESC LIMIT ?', classId, n))
   .map(r => ({ ...r, counts: r.counts ? JSON.parse(r.counts) : {} }));
 export const PENDING_DAYS = 30;
 /** The sync log after 180 days; roster students still waiting to sign in after 30; and rows whose class, class lesson or
  *  link has gone (a class or lesson deleted some other way than services/schools.js / lessons.js, which delete their own). */
 export async function sweepSyncs(t = now()) {
-  const n = (await qa.run('DELETE FROM gc_syncs WHERE created_at<?', t - SYNC_KEEP_DAYS * DAY)).changes;
-  await qa.run('DELETE FROM gc_pending WHERE created_at<?', t - PENDING_DAYS * DAY);
-  await qa.run('DELETE FROM gc_links WHERE class_id NOT IN (SELECT id FROM classrooms)');
-  await qa.run('DELETE FROM gc_posts WHERE class_lesson_id NOT IN (SELECT id FROM class_lessons)');
-  await qa.run("DELETE FROM gc_grades WHERE class_lesson_id NOT IN (SELECT class_lesson_id FROM gc_posts WHERE kind='assignment')");
-  await qa.run('DELETE FROM gc_pending WHERE class_id NOT IN (SELECT class_id FROM gc_links)');
-  await qa.run('DELETE FROM gc_roster WHERE class_id NOT IN (SELECT class_id FROM gc_links)');
-  await qa.run('DELETE FROM gc_syncs WHERE class_id IS NOT NULL AND class_id NOT IN (SELECT id FROM classrooms)');
+  const n = (await q.run('DELETE FROM gc_syncs WHERE created_at<?', t - SYNC_KEEP_DAYS * DAY)).changes;
+  await q.run('DELETE FROM gc_pending WHERE created_at<?', t - PENDING_DAYS * DAY);
+  await q.run('DELETE FROM gc_links WHERE class_id NOT IN (SELECT id FROM classrooms)');
+  await q.run('DELETE FROM gc_posts WHERE class_lesson_id NOT IN (SELECT id FROM class_lessons)');
+  await q.run("DELETE FROM gc_grades WHERE class_lesson_id NOT IN (SELECT class_lesson_id FROM gc_posts WHERE kind='assignment')");
+  await q.run('DELETE FROM gc_pending WHERE class_id NOT IN (SELECT class_id FROM gc_links)');
+  await q.run('DELETE FROM gc_roster WHERE class_id NOT IN (SELECT class_id FROM gc_links)');
+  await q.run('DELETE FROM gc_syncs WHERE class_id IS NOT NULL AND class_id NOT IN (SELECT id FROM classrooms)');
   return n;
 }
 register('gclassroom-sync-sweep', 12 * 3600e3, async () => await sweepSyncs());
@@ -218,10 +218,10 @@ export async function courses(u, { fresh = false } = {}) {
   } catch (e) { return asFail(e); }
 }
 /** Students from the Classroom roster still waiting to sign in for the first time. */
-export const pendingCount = async classId => (await qa.get('SELECT COUNT(*) n FROM gc_pending WHERE class_id=?', classId)).n;
+export const pendingCount = async classId => (await q.get('SELECT COUNT(*) n FROM gc_pending WHERE class_id=?', classId)).n;
 /** A course list in the cache (no call to Google needed)? */
 export const hasCourses = u => { const hit = coursesCache.get(u.id); return !!hit && hit.exp > Date.now(); };
-export const linkOf = async classId => (await qa.get('SELECT * FROM gc_links WHERE class_id=?', classId)) || null;
+export const linkOf = async classId => (await q.get('SELECT * FROM gc_links WHERE class_id=?', classId)) || null;
 export async function link(u, c, courseId) {
   const id = safeId(String(courseId || ''));
   if (!id) return fail('pickCourse');
@@ -229,15 +229,15 @@ export async function link(u, c, courseId) {
   const course = r.courses.find(x => x.id === id);
   if (!course) return fail('courseNotYours');
   let dropped = 0;
-  await txa(async () => {
+  await tx(async () => {
     // Posts, the grades they sent, waiting students and the imported roster belong to the Classroom class they came from:
     // linking another one drops them (so a lesson can be posted to the new class, and grades never go to the old one).
     // Relinking the same class keeps them. The class's settings (automatic sync, the topic's name) stay.
-    await qa.run('DELETE FROM gc_grades WHERE class_lesson_id IN (SELECT class_lesson_id FROM gc_posts WHERE class_id=? AND course_id<>?)', c.id, course.id);
-    dropped = (await qa.run('DELETE FROM gc_posts WHERE class_id=? AND course_id<>?', c.id, course.id)).changes;
-    await qa.run('DELETE FROM gc_pending WHERE class_id=? AND course_id<>?', c.id, course.id);
-    await qa.run('DELETE FROM gc_roster WHERE class_id=? AND course_id<>?', c.id, course.id);
-    await qa.run(`INSERT INTO gc_links(class_id, course_id, course_name, linked_by, linked_at) VALUES (?,?,?,?,?)
+    await q.run('DELETE FROM gc_grades WHERE class_lesson_id IN (SELECT class_lesson_id FROM gc_posts WHERE class_id=? AND course_id<>?)', c.id, course.id);
+    dropped = (await q.run('DELETE FROM gc_posts WHERE class_id=? AND course_id<>?', c.id, course.id)).changes;
+    await q.run('DELETE FROM gc_pending WHERE class_id=? AND course_id<>?', c.id, course.id);
+    await q.run('DELETE FROM gc_roster WHERE class_id=? AND course_id<>?', c.id, course.id);
+    await q.run(`INSERT INTO gc_links(class_id, course_id, course_name, linked_by, linked_at) VALUES (?,?,?,?,?)
     ON CONFLICT(class_id) DO UPDATE SET course_id=excluded.course_id, course_name=excluded.course_name, linked_by=excluded.linked_by, linked_at=excluded.linked_at, roster_at=NULL, roster_counts=NULL,
       roster_next_at=NULL, auto_fails=0, auto_next_at=NULL`,
   c.id, course.id, course.name, u.id, now());
@@ -249,7 +249,7 @@ export async function unlink(u, c) {
   if (!(await linkOf(c.id))) return fail('notLinked');
   // Posts stay (relinking the same Classroom class finds them again; linking another drops them). Students still waiting
   // to sign in and the imported roster came from this link, so they go.
-  await txa(async () => { await qa.run('DELETE FROM gc_links WHERE class_id=?', c.id); await qa.run('DELETE FROM gc_pending WHERE class_id=?', c.id); await qa.run('DELETE FROM gc_roster WHERE class_id=?', c.id); });
+  await tx(async () => { await q.run('DELETE FROM gc_links WHERE class_id=?', c.id); await q.run('DELETE FROM gc_pending WHERE class_id=?', c.id); await q.run('DELETE FROM gc_roster WHERE class_id=?', c.id); });
   await syncLog(u.id, c.id, 'unlink', 'ok');
   return ok();
 }
@@ -267,9 +267,9 @@ export async function setAuto(u, c, { grades = '', roster = true } = {}) {
   const by = !g ? null : g === lk.auto_grades && lk.auto_by ? lk.auto_by : u.id;
   // Turning them on (or taking them over) needs this teacher's coursework scope; saving them unchanged doesn't.
   if (by === u.id && (g !== lk.auto_grades || lk.auto_by !== u.id) && !(await can(u.id, 'coursework'))) return fail('needsScope');
-  await qa.run('UPDATE gc_links SET auto_grades=?, auto_by=?, auto_fails=0, auto_next_at=NULL, auto_roster=? WHERE class_id=?', g, by, roster ? 1 : 0, c.id);
+  await q.run('UPDATE gc_links SET auto_grades=?, auto_by=?, auto_fails=0, auto_next_at=NULL, auto_roster=? WHERE class_id=?', g, by, roster ? 1 : 0, c.id);
   // A new mode: look at every posted lesson again (a draft grade may now go as assigned).
-  if (g !== lk.auto_grades) await qa.run('UPDATE gc_posts SET auto_at=NULL WHERE class_id=?', c.id);
+  if (g !== lk.auto_grades) await q.run('UPDATE gc_posts SET auto_at=NULL WHERE class_id=?', c.id);
   await syncLog(u.id, c.id, 'settings', 'ok', { autoGrades: g || 'off', autoRoster: roster ? 1 : 0 });
   return ok({ grades: g, roster: !!roster });
 }
@@ -281,14 +281,14 @@ export const topicNameOf = (lk, fallback) => (clip(lk && lk.topic_name, TOPIC_MA
 export async function setTopicName(u, c, name, fallback) {
   const lk = await linkOf(c.id); if (!lk) return fail('notLinked');
   const n = clip(name, TOPIC_MAX);
-  await qa.run('UPDATE gc_links SET topic_name=? WHERE class_id=?', n, c.id);
+  await q.run('UPDATE gc_links SET topic_name=? WHERE class_id=?', n, c.id);
   let renamed = false;
   if (lk.topic_id && lk.topic_course_id === lk.course_id && (await can(u.id, 'topics'))) {
     try {
       await withToken(u.id, tk => C.api(tk, 'PATCH', `/v1/courses/${encodeURIComponent(lk.course_id)}/topics/${encodeURIComponent(lk.topic_id)}`, { query: { updateMask: 'name' }, body: { name: n || clip(fallback, TOPIC_MAX) } }));
       renamed = true;
     } catch (e) {
-      if (e.code === 'notFound') await qa.run('UPDATE gc_links SET topic_id=NULL, topic_course_id=NULL WHERE class_id=?', c.id);
+      if (e.code === 'notFound') await q.run('UPDATE gc_links SET topic_id=NULL, topic_course_id=NULL WHERE class_id=?', c.id);
       else if (e.code === 'needsScope') await dropScope(u.id, 'topics');
       else if (e.code === 'reconnect' || e.code === 'auth') { const f = asFail(e); await syncLog(u.id, c.id, 'topic', 'error', null, f.code); return f; }
     }
@@ -302,7 +302,7 @@ const fatal = e => ['auth', 'reconnect', 'rateLimited'].includes(e && e.code);
 async function topicFor(u, lk, tk, fallback) {
   if (!(await can(u.id, 'topics'))) return '';
   const base = `/v1/courses/${encodeURIComponent(lk.course_id)}/topics`;
-  const keep = async id => { await qa.run('UPDATE gc_links SET topic_id=?, topic_course_id=? WHERE class_id=?', id, lk.course_id, lk.class_id); return id; };
+  const keep = async id => { await q.run('UPDATE gc_links SET topic_id=?, topic_course_id=? WHERE class_id=?', id, lk.course_id, lk.class_id); return id; };
   try {
     if (lk.topic_id && lk.topic_course_id === lk.course_id) {
       try { await C.api(tk, 'GET', `${base}/${encodeURIComponent(lk.topic_id)}`); return lk.topic_id; } catch (e) { if (e.code !== 'notFound') throw e; }
@@ -353,9 +353,9 @@ export async function importRoster(u, c, { auto = false } = {}) {
   const domains = G.schoolDomains(s);
   const counts = { added: 0, waiting: 0, already: 0, ownAccount: 0, otherSchool: 0, staff: 0, needDomains: 0, left: 0 };
   const t = now();
-  await txa(async () => {
+  await tx(async () => {
     const seen = new Set();
-    const remember = async (sub, userId) => await qa.run(`INSERT INTO gc_roster(class_id, sub, user_id, course_id, seen_at, gone_at) VALUES (?,?,?,?,?,NULL)
+    const remember = async (sub, userId) => await q.run(`INSERT INTO gc_roster(class_id, sub, user_id, course_id, seen_at, gone_at) VALUES (?,?,?,?,?,NULL)
       ON CONFLICT(class_id, sub) DO UPDATE SET user_id=excluded.user_id, course_id=excluded.course_id, seen_at=excluded.seen_at, gone_at=NULL`, c.id, sub, userId, lk.course_id, t);
     for (const st of students) {
       const sub = safeId(String(st && st.userId || '')); if (!sub || seen.has(sub)) continue; seen.add(sub);
@@ -367,13 +367,13 @@ export async function importRoster(u, c, { auto = false } = {}) {
         if (m && m.role !== 'student') { counts.staff++; continue; }
         if (user.banned) { counts.otherSchool++; continue; }
         if (!m) { if (user.managed_school && user.managed_school !== s.id) counts.otherSchool++; else counts.ownAccount++; continue; }
-        await qa.run('DELETE FROM gc_pending WHERE class_id=? AND sub=?', c.id, sub);
+        await q.run('DELETE FROM gc_pending WHERE class_id=? AND sub=?', c.id, sub);
         if (await S.classMember(c.id, user.id)) { counts.already++; await remember(sub, user.id); continue; }
         if ((await S.addToClass(u, c.id, user.id, 'student')).ok) { counts.added++; await remember(sub, user.id); }
         continue;
       }
       if (!domains.length) { counts.needDomains++; continue; }
-      await qa.run(`INSERT INTO gc_pending(class_id, sub, school_id, course_id, roster_name, grade, created_by, created_at) VALUES (?,?,?,?,?,?,?,?)
+      await q.run(`INSERT INTO gc_pending(class_id, sub, school_id, course_id, roster_name, grade, created_by, created_at) VALUES (?,?,?,?,?,?,?,?)
         ON CONFLICT(class_id, sub) DO UPDATE SET course_id=excluded.course_id, roster_name=excluded.roster_name, grade=excluded.grade, created_by=excluded.created_by, created_at=excluded.created_at`,
       c.id, sub, s.id, lk.course_id, fullName, c.grade || '', u.id, t);
       counts.waiting++;
@@ -382,16 +382,16 @@ export async function importRoster(u, c, { auto = false } = {}) {
     // (still in the class: the teacher decides).
     const keep = [...seen];
     const notIn = keep.length ? ` AND sub NOT IN (${keep.map(() => '?').join(',')})` : '';
-    await qa.run(`DELETE FROM gc_pending WHERE class_id=?${notIn}`, c.id, ...keep);
-    counts.left = (await qa.run(`UPDATE gc_roster SET gone_at=? WHERE class_id=? AND course_id=? AND gone_at IS NULL${notIn}`, t, c.id, lk.course_id, ...keep)).changes;
-    await qa.run('UPDATE gc_links SET roster_at=?, roster_counts=?, roster_next_at=NULL WHERE class_id=?', t, JSON.stringify(counts), c.id);
+    await q.run(`DELETE FROM gc_pending WHERE class_id=?${notIn}`, c.id, ...keep);
+    counts.left = (await q.run(`UPDATE gc_roster SET gone_at=? WHERE class_id=? AND course_id=? AND gone_at IS NULL${notIn}`, t, c.id, lk.course_id, ...keep)).changes;
+    await q.run('UPDATE gc_links SET roster_at=?, roster_counts=?, roster_next_at=NULL WHERE class_id=?', t, JSON.stringify(counts), c.id);
   });
   await syncLog(u.id, c.id, kind, 'ok', counts);
   return ok({ counts });
 }
 /** Students this class got from Classroom who are no longer on its Classroom roster and are still in the class:
  *  [{ user_id, gone_at, username, display_name, roster_name }] (staff only: the page shows the roster name). */
-export const leavers = async classId => await qa.all(`SELECT r.user_id, r.gone_at, u.username, u.display_name, sm.roster_name FROM gc_roster r
+export const leavers = async classId => await q.all(`SELECT r.user_id, r.gone_at, u.username, u.display_name, sm.roster_name FROM gc_roster r
   JOIN gc_links k ON k.class_id=r.class_id AND k.course_id=r.course_id
   JOIN class_members m ON m.class_id=r.class_id AND m.user_id=r.user_id AND m.status='active' AND m.role='student'
   JOIN users u ON u.id=r.user_id JOIN classrooms c ON c.id=r.class_id LEFT JOIN school_members sm ON sm.school_id=c.school_id AND sm.user_id=r.user_id
@@ -400,7 +400,7 @@ export const leavers = async classId => await qa.all(`SELECT r.user_id, r.gone_a
 export async function settleLeaver(u, c, userId, action) {
   const row = (await leavers(c.id)).find(r => r.user_id === userId); if (!row) return fail('notLeaver');
   if (action === 'remove') { const r = await S.removeFromClass(u, c.id, userId); if (!r.ok) return r; }
-  await qa.run('DELETE FROM gc_roster WHERE class_id=? AND user_id=?', c.id, userId);
+  await q.run('DELETE FROM gc_roster WHERE class_id=? AND user_id=?', c.id, userId);
   await syncLog(u.id, c.id, action === 'remove' ? 'removeLeft' : 'keepLeft', 'ok');
   return ok();
 }
@@ -413,15 +413,15 @@ export const POST_KINDS = ['assignment', 'material'];
 export const someStudents = async cl => !!cl && (await L.studentsOfLesson(cl.id)).length > 0;
 /** A class lesson's post of this kind in the Classroom class its class is linked to now (a post to another, earlier
  *  linked Classroom class doesn't count: it can't be graded from here and the lesson can be posted again). */
-export const postOf = async (clId, kind = 'assignment') => (await qa.get('SELECT p.* FROM gc_posts p JOIN gc_links k ON k.class_id=p.class_id AND k.course_id=p.course_id WHERE p.class_lesson_id=? AND p.kind=?', clId, kind)) || null;
-export const postsOfClass = async (classId, kind = 'assignment') => new Map((await qa.all('SELECT p.* FROM gc_posts p JOIN gc_links k ON k.class_id=p.class_id AND k.course_id=p.course_id WHERE p.class_id=? AND p.kind=?', classId, kind)).map(r => [r.class_lesson_id, r]));
+export const postOf = async (clId, kind = 'assignment') => (await q.get('SELECT p.* FROM gc_posts p JOIN gc_links k ON k.class_id=p.class_id AND k.course_id=p.course_id WHERE p.class_lesson_id=? AND p.kind=?', clId, kind)) || null;
+export const postsOfClass = async (classId, kind = 'assignment') => new Map((await q.all('SELECT p.* FROM gc_posts p JOIN gc_links k ON k.class_id=p.class_id AND k.course_id=p.course_id WHERE p.class_id=? AND p.kind=?', classId, kind)).map(r => [r.class_lesson_id, r]));
 /** Classroom's due date and time (UTC) for a lesson due at the end of its due day where the school is, or, for a Homeroom
  *  handout with a due time (homeroom_handouts.due_min, docs/decisions.md "Homeroom: week plans, due dates, copying
  *  plans"), at that time of the due day (in the school's zone, else the zone of the teacher who set it). Classroom
  *  refuses a due date in the past, so a past one is left off. -> { dueDate, dueTime } or null */
 export async function classroomDue(cl, t = now()) {
   if (!cl.due_at) return null;
-  const hr = (await qa.get('SELECT due_min, due_zone FROM homeroom_handouts WHERE class_lesson_id=?', cl.id)) || {};
+  const hr = (await q.get('SELECT due_min, due_zone FROM homeroom_handouts WHERE class_lesson_id=?', cl.id)) || {};
   const tz = typeof cl.tz === 'string' && S.isZone(cl.tz) ? cl.tz : S.isZone(hr.due_zone) ? hr.due_zone : null;
   const timed = Number.isInteger(hr.due_min) && hr.due_min >= 0 && hr.due_min < 1440;
   const day = Math.floor(cl.due_at / DAY) * DAY;
@@ -474,9 +474,9 @@ async function publish(u, cl, kind, { origin, description, topicName = '' }) {
   if (!cwId) { await syncLog(u.id, cl.class_id, k.log, 'error', null, 'googleDown'); return fail('googleDown'); }
   const alt = typeof cw.alternateLink === 'string' && /^https:\/\/classroom\.google\.com\//.test(cw.alternateLink) ? cw.alternateLink.slice(0, 500) : '';
   // A post to an earlier linked Classroom class (it no longer counts) is replaced, and the grades sent to it forgotten.
-  await txa(async () => {
-    if (kind === 'assignment') await qa.run('DELETE FROM gc_grades WHERE class_lesson_id=?', cl.id);
-    await qa.run(`INSERT INTO gc_posts(class_lesson_id, kind, class_id, course_id, coursework_id, link, posted_by, posted_at) VALUES (?,?,?,?,?,?,?,?)
+  await tx(async () => {
+    if (kind === 'assignment') await q.run('DELETE FROM gc_grades WHERE class_lesson_id=?', cl.id);
+    await q.run(`INSERT INTO gc_posts(class_lesson_id, kind, class_id, course_id, coursework_id, link, posted_by, posted_at) VALUES (?,?,?,?,?,?,?,?)
       ON CONFLICT(class_lesson_id, kind) DO UPDATE SET class_id=excluded.class_id, course_id=excluded.course_id, coursework_id=excluded.coursework_id, link=excluded.link,
         posted_by=excluded.posted_by, posted_at=excluded.posted_at, grades_at=NULL, grades_mode=NULL, grades_counts=NULL, auto_at=NULL, retry_at=NULL, retry_fails=0`, cl.id, kind, cl.class_id, lk.course_id, cwId, alt, u.id, now());
   });
@@ -527,17 +527,17 @@ export async function sendGrades(u, cl, mode, { onlyChanged = false, auto = fals
   const basis = await gradeBasis(cl.id);
   if (basis === 'none') return auto ? ok({ counts: { sent: 0, notStarted: 0, notMatched: 0, failed: 0, unchanged: 0 }, quiet: true }) : fail('notGraded');
   const lp = await P.lessonProgress(cl.id);
-  const last = new Map((await qa.all('SELECT * FROM gc_grades WHERE class_lesson_id=? AND coursework_id=?', cl.id, post.coursework_id)).map(r => [r.user_id, r]));
+  const last = new Map((await q.all('SELECT * FROM gc_grades WHERE class_lesson_id=? AND coursework_id=?', cl.id, post.coursework_id)).map(r => [r.user_id, r]));
   // Graded by Score (a Homeroom handout): the % right; else the completion grade, as always. has(p): a grade to send.
   const grade = p => gradeOf(p, basis), has = p => grade(p) !== null;
   const changed = p => { const g = last.get(p.id); return !g || g.grade !== grade(p) || (mode === 'assigned' && g.mode !== 'assigned'); };
   const counts = { sent: 0, notStarted: 0, notMatched: 0, failed: 0, ...(onlyChanged ? { unchanged: 0 } : {}), ...(basis === 'score' ? { notScored: 0, basis } : {}) };
-  const retry = async fails => await qa.run("UPDATE gc_posts SET retry_fails=?, retry_at=? WHERE class_lesson_id=? AND kind='assignment'", fails, fails ? at + backoff(fails) : null, cl.id);
+  const retry = async fails => await q.run("UPDATE gc_posts SET retry_fails=?, retry_at=? WHERE class_lesson_id=? AND kind='assignment'", fails, fails ? at + backoff(fails) : null, cl.id);
   if (onlyChanged && !lp.students.some(p => has(p) && changed(p))) { if (post.retry_at) await retry(0); return ok({ counts, quiet: true }); }
   if (gate && !gate()) return fail('tooManyTries');
   const byUser = new Map(lp.students.map(p => [p.id, p]));
   const base = `/v1/courses/${encodeURIComponent(post.course_id)}/courseWork/${encodeURIComponent(post.coursework_id)}/studentSubmissions`;
-  const remember = async (...a) => await qa.run(`INSERT INTO gc_grades(class_lesson_id, user_id, coursework_id, grade, mode, sent_at) VALUES (?,?,?,?,?,?)
+  const remember = async (...a) => await q.run(`INSERT INTO gc_grades(class_lesson_id, user_id, coursework_id, grade, mode, sent_at) VALUES (?,?,?,?,?,?)
     ON CONFLICT(class_lesson_id, user_id) DO UPDATE SET coursework_id=excluded.coursework_id, grade=excluded.grade, mode=excluded.mode, sent_at=excluded.sent_at`, ...a);
   const ids = new Map([...(await G.identitiesOf([...byUser.keys()])).values()].map(r => [r.sub, r.user_id]));
   // Students with a grade to send who may be on the roster (they signed in with Google): once all are found, stop.
@@ -575,7 +575,7 @@ export async function sendGrades(u, cl, mode, { onlyChanged = false, auto = fals
   await retry(counts.failed ? (post.retry_fails || 0) + 1 : 0);
   // The automatic sync logs only when something went (or didn't): a quiet run leaves no line.
   if (!auto || counts.sent || counts.failed) {
-    await qa.run("UPDATE gc_posts SET grades_at=?, grades_mode=?, grades_counts=? WHERE class_lesson_id=? AND kind='assignment'", now(), mode, JSON.stringify(counts), cl.id);
+    await q.run("UPDATE gc_posts SET grades_at=?, grades_mode=?, grades_counts=? WHERE class_lesson_id=? AND kind='assignment'", now(), mode, JSON.stringify(counts), cl.id);
     await syncLog(u.id, cl.class_id, kind, counts.failed ? 'partial' : 'ok', { ...counts, mode }, firstError);
   }
   return ok({ counts, error: firstError });
@@ -691,8 +691,8 @@ export async function announce(u, c, { template, fixed = '', note = '' }) {
 /** A student's Google account id in this class's linked course: the roster link made by the import (gc_roster, still
  *  on the Classroom roster), else the id they sign in with Google with. '' when neither is known. */
 export async function googleIdOf(classId, courseId, userId) {
-  const r = (await qa.get('SELECT sub FROM gc_roster WHERE class_id=? AND course_id=? AND user_id=? AND gone_at IS NULL', classId, courseId, userId))
-    || (await qa.get('SELECT sub FROM google_identities WHERE user_id=? ORDER BY created_at LIMIT 1', userId));
+  const r = (await q.get('SELECT sub FROM gc_roster WHERE class_id=? AND course_id=? AND user_id=? AND gone_at IS NULL', classId, courseId, userId))
+    || (await q.get('SELECT sub FROM google_identities WHERE user_id=? ORDER BY created_at LIMIT 1', userId));
   return r ? safeId(String(r.sub || '')) : '';
 }
 /**
@@ -754,24 +754,24 @@ export async function autoPaused(lk, t = now()) {
 export async function autoGrades(t = now()) {
   const out = { lessons: 0, sent: 0, paused: 0 };
   if (!enabled() || !canStore()) return out;
-  for (const lk of await qa.all("SELECT * FROM gc_links WHERE auto_grades IN ('draft','assigned') AND auto_by IS NOT NULL AND (auto_next_at IS NULL OR auto_next_at<=?)", t)) {
+  for (const lk of await q.all("SELECT * FROM gc_links WHERE auto_grades IN ('draft','assigned') AND auto_by IS NOT NULL AND (auto_next_at IS NULL OR auto_next_at<=?)", t)) {
     if (await autoPaused(lk, t)) { out.paused++; continue; }
     const u = await getUser(lk.auto_by);
     let error = null;
-    for (const p of await qa.all("SELECT * FROM gc_posts WHERE class_id=? AND course_id=? AND kind='assignment' ORDER BY posted_at", lk.class_id, lk.course_id)) {
+    for (const p of await q.all("SELECT * FROM gc_posts WHERE class_id=? AND course_id=? AND kind='assignment' ORDER BY posted_at", lk.class_id, lk.course_id)) {
       const cl = await L.getClassLesson(p.class_lesson_id); if (!cl || autoEnded(cl, p, t)) continue;
-      const moved = (await qa.get('SELECT MAX(updated_at) m FROM step_progress WHERE class_lesson_id=?', cl.id)).m;
+      const moved = (await q.get('SELECT MAX(updated_at) m FROM step_progress WHERE class_lesson_id=?', cl.id)).m;
       // Looked at again when progress moved, or when grades that didn't go through are due another try (retry_at).
       if (p.auto_at && !(moved > p.auto_at) && !(p.retry_at && p.retry_at <= t)) continue;
       const r = await sendGrades(u, cl, lk.auto_grades, { onlyChanged: true, auto: true, at: t, gate: () => allow(`gc-sync:${u.id}`, SYNCS_PER_HOUR, 3600e3) });
       if (!r.ok) { error = r.code; break; }
       if (!r.quiet) out.lessons++;
       out.sent += r.counts.sent;
-      await qa.run("UPDATE gc_posts SET auto_at=? WHERE class_lesson_id=? AND kind='assignment'", t, cl.id);
+      await q.run("UPDATE gc_posts SET auto_at=? WHERE class_lesson_id=? AND kind='assignment'", t, cl.id);
     }
     // Out of syncs for this hour: the next run carries on. Any other error backs off.
-    if (error && error !== 'tooManyTries') await qa.run('UPDATE gc_links SET auto_fails=auto_fails+1, auto_next_at=? WHERE class_id=?', t + backoff(lk.auto_fails + 1), lk.class_id);
-    else if (!error && lk.auto_fails) await qa.run('UPDATE gc_links SET auto_fails=0, auto_next_at=NULL WHERE class_id=?', lk.class_id);
+    if (error && error !== 'tooManyTries') await q.run('UPDATE gc_links SET auto_fails=auto_fails+1, auto_next_at=? WHERE class_id=?', t + backoff(lk.auto_fails + 1), lk.class_id);
+    else if (!error && lk.auto_fails) await q.run('UPDATE gc_links SET auto_fails=0, auto_next_at=NULL WHERE class_id=?', lk.class_id);
   }
   return out;
 }
@@ -783,13 +783,13 @@ export async function autoGrades(t = now()) {
 export async function autoRoster(t = now()) {
   const out = { imported: 0, failed: 0 };
   if (!enabled() || !canStore()) return out;
-  for (const lk of await qa.all('SELECT * FROM gc_links WHERE auto_roster=1 AND roster_at IS NOT NULL AND roster_at<=? AND (roster_next_at IS NULL OR roster_next_at<=?)', t - ROSTER_EVERY, t)) {
+  for (const lk of await q.all('SELECT * FROM gc_links WHERE auto_roster=1 AND roster_at IS NOT NULL AND roster_at<=? AND (roster_next_at IS NULL OR roster_next_at<=?)', t - ROSTER_EVERY, t)) {
     const u = await getUser(lk.linked_by); const c = await S.getClass(lk.class_id);
     if (!u || !c || c.archived_at || !(await mayConnect(u)) || !(await S.canManageClass(u, c)) || (await connectionState(u.id)) !== 'ok') continue;
     if (!allow(`gc-roster:${c.id}`, 20, 3600e3) || !allow(`gc-sync:${u.id}`, SYNCS_PER_HOUR, 3600e3)) continue;
     const r = await importRoster(u, c, { auto: true });
     if (r.ok) out.imported++;
-    else { out.failed++; await qa.run('UPDATE gc_links SET roster_next_at=? WHERE class_id=?', t + ROSTER_EVERY, c.id); }
+    else { out.failed++; await q.run('UPDATE gc_links SET roster_next_at=? WHERE class_id=?', t + ROSTER_EVERY, c.id); }
   }
   return out;
 }
@@ -800,8 +800,8 @@ register('gclassroom-roster-refresh', 3600e3, () => autoRoster(), { firstAfterMs
 /** Account deletion (services/account-delete.js): the stored token goes (revoked at Google best-effort first), and the
  *  automatic grades it sent stop. */
 export async function forgetUser(userId) {
-  const row = await qa.get('SELECT token_enc FROM gc_connections WHERE user_id=?', userId);
+  const row = await q.get('SELECT token_enc FROM gc_connections WHERE user_id=?', userId);
   if (row) { const t = unseal(userId, row.token_enc); if (t) C.revoke(t).catch(() => {}); }
-  await qa.run('DELETE FROM gc_connections WHERE user_id=?', userId); tokens.delete(userId); coursesCache.delete(userId);
-  await qa.run("UPDATE gc_links SET auto_grades='', auto_by=NULL WHERE auto_by=?", userId);
+  await q.run('DELETE FROM gc_connections WHERE user_id=?', userId); tokens.delete(userId); coursesCache.delete(userId);
+  await q.run("UPDATE gc_links SET auto_grades='', auto_by=NULL WHERE auto_by=?", userId);
 }

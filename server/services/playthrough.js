@@ -10,7 +10,7 @@
 //     had no time left) is played right then; a stored failure is played again (it may have been a slow moment).
 //   - A server without a browser (BRB_SNAPSHOTS off: development and the unit tests) cannot play anything: the check
 //     is skipped there, never faked. Production always has one.
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import * as snapshot from './snapshot.js';
 import { canvasVersion, activityData } from './canvaskit.js';
 import { usesKit } from '../builder/layer.js';
@@ -83,7 +83,7 @@ export async function play(html, { orientation = 'landscape', lang = 'en', dir =
 export async function record(versionId, r) {
   if (!versionId || !r || r.code === 'busy') return;
   const keep = { ok: !!r.ok, code: r.code, text: r.text, kind: r.kind, how: r.how, level: r.level, n: r.n, error: r.error, secs: r.secs, score: r.score, ms: r.ms, endless: r.endless, at: Date.now() };
-  await qa.run('UPDATE game_versions SET playthrough_status=?, playthrough_report=? WHERE id=?', r.ok ? 'pass' : 'fail', JSON.stringify(keep), versionId);
+  await q.run('UPDATE game_versions SET playthrough_status=?, playthrough_report=? WHERE id=?', r.ok ? 'pass' : 'fail', JSON.stringify(keep), versionId);
 }
 /** The stored result of a version: { status: ''|'pass'|'fail', report }. */
 export function resultOf(version) {
@@ -101,7 +101,7 @@ export async function ensure(version, game = null, opts = {}) {
   if (!version) return { ok: false, code: 'failed', text: 'no version' };
   const mine = resultOf(version);
   if (mine.status === 'pass') return { ok: true, ...(mine.report || {}), stored: true };
-  const twin = await qa.get("SELECT playthrough_report FROM game_versions WHERE game_id=? AND id<>? AND playthrough_status='pass' AND html=? LIMIT 1", version.game_id, version.id, version.html);
+  const twin = await q.get("SELECT playthrough_report FROM game_versions WHERE game_id=? AND id<>? AND playthrough_status='pass' AND html=? LIMIT 1", version.game_id, version.id, version.html);
   if (twin) { let rep = {}; try { rep = JSON.parse(twin.playthrough_report || '{}') || {}; } catch { rep = {}; } await record(version.id, { ...rep, ok: true }); return { ok: true, ...rep, stored: true }; }
   if (!available()) return { ok: true, skipped: true };
   const r = await play(version.html, { orientation: game && game.orientation, title: game && game.title, ...opts });

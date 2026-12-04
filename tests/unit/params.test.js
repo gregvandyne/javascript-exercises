@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const PP = await import('../../server/services/play-params.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, readToken } = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const { createApp } = await import('../../server/app.js');
@@ -25,7 +25,7 @@ const owner = await createUser({ username: 'ParamsOwner', password: 'secret123' 
 async function liveGame(title = 'Robo Route test') {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
   return await games.getGame(g.id);
 }
 

@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -59,8 +59,8 @@ config.homeroom = true; config.homeroomUsers = [rivera, other].map(u => u.userna
 async function made(owner, { title = 'G', slug = null, seed = true } = {}) {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source=?, shelf='learn' WHERE id=?`, v.id, seed ? 'seed' : 'user', g.id);
-  if (slug) await qa.run('UPDATE games SET slug=? WHERE id=?', slug, g.id);
+  await q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source=?, shelf='learn' WHERE id=?`, v.id, seed ? 'seed' : 'user', g.id);
+  if (slug) await q.run('UPDATE games SET slug=? WHERE id=?', slug, g.id);
   return await games.getGame(g.id);
 }
 const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
@@ -70,7 +70,7 @@ const pizza = await made(official, { title: 'Pizza Parts', slug: 'pizza-parts' }
 const mine = await made(rivera, { title: 'My Quiz Game', seed: false });
 const give = (who, body) => as(who)(`/api/homeroom/${cls.id}/handouts`, { body });
 const doneAll = async (u, clId) => { for (const s of await L.steps((await L.getClassLesson(clId)).lesson_id)) assert.ok((await P.markDone(u, clId, s.id)).ok); };
-const scoreOf = async (u, clId, points, max = 10) => await qa.run("INSERT OR REPLACE INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?)", clId, '', u.id, 'rb-t', '{}', '[]', points, max, Date.now());
+const scoreOf = async (u, clId, points, max = 10) => await q.run("INSERT OR REPLACE INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?)", clId, '', u.id, 'rb-t', '{}', '[]', points, max, Date.now());
 const DAY = 86400e3;
 
 test('the trend rule, bands and the month: plain and tested', () => {
@@ -97,10 +97,10 @@ test('the overview: columns of the last 4 weeks, versions merged, alphabetical r
   // A lesson's two versions handed out together (batch): Stretch gets version A, Building version B.
   vA = (await HO.handOut(rivera, cls, { gameId: pizza.id, to: { kind: 'group', id: stretch.id }, grade: 'score' })).classLesson;
   vB = (await HO.handOut(rivera, cls, { gameId: pizza.id, to: { kind: 'group', id: building.id }, grade: 'score' })).classLesson;
-  await qa.run("UPDATE homeroom_handouts SET hr_lesson='hl-1', batch='b-1' WHERE class_lesson_id IN (?,?)", vA.id, vB.id);
+  await q.run("UPDATE homeroom_handouts SET hr_lesson='hl-1', batch='b-1' WHERE class_lesson_id IN (?,?)", vA.id, vB.id);
   // An old handout (5 weeks ago) is left out.
   const old = (await HO.handOut(rivera, cls, { gameId: (await made(official, { title: 'Old One' })).id, to: { kind: 'all' }, grade: 'score' })).classLesson;
-  await qa.run('UPDATE homeroom_handouts SET created_at=? WHERE class_lesson_id=?', Date.now() - 35 * DAY, old.id);
+  await q.run('UPDATE homeroom_handouts SET created_at=? WHERE class_lesson_id=?', Date.now() - 35 * DAY, old.id);
 
   // results: Number Hop scores, the lesson's versions scored on each version
   await doneAll(ava, hScore.id); await scoreOf(ava, hScore.id, 9); await doneAll(zoe, hScore.id); await scoreOf(zoe, hScore.id, 4);
@@ -179,7 +179,7 @@ test('changing how a handout is graded: every version together; the class\'s tea
   // another class's handout through this class's address: not there
   const oh = (await HO.handOut(other, otherCls, { gameId: quest.id, to: { kind: 'all' } })).classLesson;
   assert.equal((await as(rivera)(`/api/homeroom/${cls.id}/handouts/${oh.id}/grade`, { body: { grade: 'none' } })).status, 404);
-  assert.ok(await qa.get('SELECT 1 FROM audit_log WHERE action=? AND target=?', 'homeroom.grade', cls.id));
+  assert.ok(await q.get('SELECT 1 FROM audit_log WHERE action=? AND target=?', 'homeroom.grade', cls.id));
   await as(rivera)(`/api/homeroom/${cls.id}/handouts/${vA.id}/grade`, { body: { grade: 'score' } });
 });
 
@@ -220,7 +220,7 @@ test('comments and stickers: on finished work, cleaned and limited, the class\'s
   r = await fb(rivera, hScore.id, { studentId: zoe.id, comment: '', sticker: '' });
   assert.equal(r.json.feedback, null); assert.equal(await HO.feedbackFor(hScore.id, zoe.id), null);
   // stored for the parents' view later; gone with the student leaving the class, and goes with the school
-  assert.ok(await qa.get('SELECT 1 FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', hScore.id, ava.id));
+  assert.ok(await q.get('SELECT 1 FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', hScore.id, ava.id));
   assert.ok(SD.BY_CLASS.includes('homeroom_feedback'));
 });
 
@@ -287,7 +287,7 @@ test('team desks: make, move, split; a handout on a team goes to every member; t
   r = await team({ action: 'split', id: t1.id });
   assert.equal(r.status, 200); assert.deepEqual(r.json.teams, []);
   assert.equal(await H.teamOf(cls.id, ava.id), null);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE class_id=? AND user_id=?', cls.id, H.teamPadKey(t1.id))).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE class_id=? AND user_id=?', cls.id, H.teamPadKey(t1.id))).n, 0);
   assert.equal((await H.roomForStudent(cls, ava)).desks.length, 4);
 
   // a student leaving the class leaves the team; a team left with one member is split
@@ -298,7 +298,7 @@ test('team desks: make, move, split; a handout on a team goes to every member; t
   assert.ok((await S.removeFromClass(boss, cls.id, leaver.id)).ok);
   const teams = (await H.roomOf(cls.id)).teams;
   assert.deepEqual(teams.map(x => x.id), [t2.id], 'the two-person team is split');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', H.teamPadKey(t3.id))).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', H.teamPadKey(t3.id))).n, 0);
   await team({ action: 'split', id: t2.id });
 });
 

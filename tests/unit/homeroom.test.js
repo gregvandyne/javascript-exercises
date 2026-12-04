@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -102,8 +102,8 @@ test('the gate: flag on + allowlist (no Teacher plan needed); the class\'s own t
   gateOn(['*']);
   try { assert.equal(await H.canUse(offList), true); assert.equal(await H.canUse(noPlan), true); assert.equal(await H.canUse(kids[0]), false); } finally { gateOn(); }
   // An archived class: no Homeroom.
-  await qa.run('UPDATE classrooms SET archived_at=1 WHERE id=?', otherCls.id);
-  try { assert.equal(await H.canUseClass(other, await S.getClass(otherCls.id)), false); } finally { await qa.run('UPDATE classrooms SET archived_at=NULL WHERE id=?', otherCls.id); }
+  await q.run('UPDATE classrooms SET archived_at=1 WHERE id=?', otherCls.id);
+  try { assert.equal(await H.canUseClass(other, await S.getClass(otherCls.id)), false); } finally { await q.run('UPDATE classrooms SET archived_at=NULL WHERE id=?', otherCls.id); }
   // The plan ends: the Hub stays. Off the list it is still closed, plan or not.
   const ending = await staff('Ms Ending'); const sub = await TOOLS.givePlan(ending.id); config.homeroomUsers.push(ending.username.toLowerCase());
   assert.equal(await H.canUse(ending), true); await TOOLS.endPlan(sub); assert.equal(await H.canUse(ending), true, 'the plan ended: the Hub stays');
@@ -162,7 +162,7 @@ test('seating: saved and loaded per class; only that class\'s teachers; bad inpu
   await as(rivera)(`/api/homeroom/${cls.id}/seats`, { body: { seats: { [fay.id]: after[fay.id] } } });
   await H.saveGroups(rivera, cls, { groups: (await H.roomOf(cls.id)).groups, members: { [fay.id]: 'g1' } });
   await S.removeFromClass(boss, cls.id, fay.id);
-  const row = await qa.get('SELECT seats, members FROM homeroom_rooms WHERE class_id=?', cls.id);
+  const row = await q.get('SELECT seats, members FROM homeroom_rooms WHERE class_id=?', cls.id);
   assert.ok(!row.seats.includes(fay.id) && !row.members.includes(fay.id));
 });
 

@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, MIGRATIONS, qa } = await import('../../server/db.js');
+const { now, MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/figures.js');
@@ -83,9 +83,9 @@ async function drafted(boss) {
 test('migration 0107: after 0106, the shared engine\'s conversations and jobs with one live turn per live key', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0107_figures_chat') > names.indexOf('0106_mistake_hunt_limits'));
-  assert.ok((await qa.all('PRAGMA table_info(oomba_turns)')).some(c => c.name === 'live_key'));
-  assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='oomba_turns_one_live'"));
-  assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='oomba_chats_ctx'"));
+  assert.ok((await q.all('PRAGMA table_info(oomba_turns)')).some(c => c.name === 'live_key'));
+  assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='oomba_turns_one_live'"));
+  assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='oomba_chats_ctx'"));
   // One chat everywhere: the worksheet's own surface is gone; the companion's is one live turn per teacher.
   assert.equal(C.surfaceOf('figures'), null);
   assert.equal(C.surfaceOf('companion').live, 'owner');

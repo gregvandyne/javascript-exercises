@@ -11,7 +11,7 @@
 //     (the teacher writes it; it goes on the teacher's area once they tap Send).
 // The card is made by rules from the plan's summary, with no AI call. Oomba never talks to students; nothing here
 // reaches students or parents unless the teacher sends the note or starts tomorrow's plan.
-import { uid, now, audit, qa } from '../db.js';
+import { uid, now, audit, q } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
@@ -100,7 +100,7 @@ export async function addToDay(u, c, iso, part, { lang = 'en', at = now() } = {}
   const { date, ...keep } = cur || {};
   const plan = { ...keep, ...r.plan, name: r.plan.name || base.name };
   const tt = now();
-  await qa.run(`INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)
+  await q.run(`INSERT INTO homeroom_week_days(class_id, day, week, plan, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)
     ON CONFLICT(class_id, day) DO UPDATE SET plan=excluded.plan, updated_at=excluded.updated_at`, c.id, iso, mondayOf(iso), JSON.stringify(plan), u.id, tt, tt);
   return ok({ plan });
 }

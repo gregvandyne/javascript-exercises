@@ -27,7 +27,7 @@
 //   with its context (forgetKey: a deleted worksheet).
 // - Privacy: the engine stores only the teacher's checked words, Oomba's replies and the surface's change summaries. What
 //   goes to the AI is the surface's choice and the surface's responsibility (never student names or work).
-import { uid, now, qa, txa } from '../db.js';
+import { uid, now, q, tx } from '../db.js';
 import { getUser } from '../auth.js';
 import { log } from './log.js';
 import { AI_CALL } from './ai-call.js';
@@ -84,14 +84,14 @@ export const allSettled = () => Promise.all([...jobsMap.values()]);
 /** The longest a turn takes (ms): the AI's one budget and a margin for the other steps. */
 export const longest = () => AI_CALL.timeoutMs + 30e3;
 
-const chatRow = async (u, sid, key) => (await qa.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key=?', u.id, sid, String(key))) || null;
-const liveOf = async chatId => (await qa.get(`SELECT * FROM oomba_turns WHERE chat_id=? AND status IN ${LIVE_SQL}`, chatId)) || null;
-const job = async id => (await qa.get('SELECT * FROM oomba_turns WHERE id=?', String(id || ''))) || null;
+const chatRow = async (u, sid, key) => (await q.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key=?', u.id, sid, String(key))) || null;
+const liveOf = async chatId => (await q.get(`SELECT * FROM oomba_turns WHERE chat_id=? AND status IN ${LIVE_SQL}`, chatId)) || null;
+const job = async id => (await q.get('SELECT * FROM oomba_turns WHERE id=?', String(id || ''))) || null;
 
 /** How long this surface's answers take: the newest timed ones (p50, p75 in ms) or the surface's first guess. */
 export async function eta(sid, t = now()) {
   const s = surfaceOf(sid);
-  const rows = (await qa.all(`SELECT ended_at - started_at ms FROM oomba_turns WHERE surface=? AND status='done' AND started_at IS NOT NULL AND ended_at>? AND attempt=1
+  const rows = (await q.all(`SELECT ended_at - started_at ms FROM oomba_turns WHERE surface=? AND status='done' AND started_at IS NOT NULL AND ended_at>? AND attempt=1
     ORDER BY ended_at DESC LIMIT ${ENGINE.ETA_SAMPLE}`, sid, t - ENGINE.ETA_WINDOW_DAYS * DAY)).map(r => r.ms).filter(x => x >= 0).sort((a, b) => a - b);
   if (rows.length < ENGINE.ETA_MIN) return { src: 'default', ...(s ? s.eta : DEFAULTS.eta), max: longest() };
   const at = p => rows[Math.min(rows.length - 1, Math.max(0, Math.ceil(p * rows.length) - 1))];
@@ -133,21 +133,21 @@ export async function current(u, sid, key, { see = true } = {}) {
   const s = surfaceOf(sid); if (!s || !u || !(await s.may(u))) return fail('notFound');
   const ctx = await s.context(u, key); if (!ctx) return fail('notFound');
   const row = await chatRow(u, sid, key);
-  if (row && see) await qa.run("UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND status IN ('done','failed') AND seen_at IS NULL", now(), row.id);
+  if (row && see) await q.run("UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND status IN ('done','failed') AND seen_at IS NULL", now(), row.id);
   return ok({ chat: await view(sid, row) });
 }
 
 /** Turns of this surface that ended while the teacher was away (not seen yet): newest first. -> [{ key, status, endedAt, error }] */
 export async function ready(u, sid, { limit = 3 } = {}) {
   if (!u) return [];
-  return await qa.all(`SELECT c.ctx_key key, t.status, t.ended_at endedAt, t.error FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id
+  return await q.all(`SELECT c.ctx_key key, t.status, t.ended_at endedAt, t.error FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id
     WHERE t.owner_id=? AND t.surface=? AND t.status IN ('done','failed') AND t.seen_at IS NULL AND t.ended_at>? ORDER BY t.ended_at DESC LIMIT ?`,
   u.id, sid, now() - ENGINE.JOBS_DAYS * DAY, limit);
 }
 /** The teacher dismissed the "finished while you were away" notice of a context. */
 export async function dismiss(u, sid, key) {
   const row = u && (await chatRow(u, sid, key)); if (!row) return fail('notFound');
-  await qa.run("UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND status IN ('done','failed') AND seen_at IS NULL", now(), row.id);
+  await q.run("UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND status IN ('done','failed') AND seen_at IS NULL", now(), row.id);
   return ok();
 }
 
@@ -178,12 +178,12 @@ export async function send(u, sid, key, body = {}) {
   await prune();
   let row = await chatRow(u, sid, key);
   if (!row) {
-    try { await qa.run('INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,?,?)', uid(14), u.id, sid, String(key), '[]', now()); } catch { /* made meanwhile */ }
+    try { await q.run('INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,?,?)', uid(14), u.id, sid, String(key), '[]', now()); } catch { /* made meanwhile */ }
     row = await chatRow(u, sid, key);
   }
   if (await liveOf(row.id)) return fail('chatBusy');
   const liveKey = s.live === 'chat' ? `chat:${row.id}` : `${sid}:${u.id}`;
-  const other = await qa.get(`SELECT c.ctx_key key FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id WHERE t.live_key=? AND t.status IN ${LIVE_SQL}`, liveKey);
+  const other = await q.get(`SELECT c.ctx_key key FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id WHERE t.live_key=? AND t.status IN ${LIVE_SQL}`, liveKey);
   if (other) return fail('otherBusy', { key: other.key });
   const quote = body.quote && typeof s.quote === 'function' ? await s.quote(u, ctx, body.quote) : null;
   const meta = typeof s.meta === 'function' ? await s.meta(u, ctx, body) : null;
@@ -193,22 +193,22 @@ export async function send(u, sid, key, body = {}) {
   const me = { id: uid(10), role: 'me', text: r.said, ...(r.said !== r.text ? { ai: r.text } : {}), at: now(), ...(quote ? { quote } : {}), ...(meta ? { meta } : {}) };
   const jobId = uid(16);
   try {
-    await txa(async () => {
-      const fresh = await qa.get('SELECT turns FROM oomba_chats WHERE id=?', row.id);
+    await tx(async () => {
+      const fresh = await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id);
       const turns = parse(fresh.turns, []).filter(x => !retry || (x.id !== retry && x.for !== retry));
       turns.push(me);
-      await qa.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(await lim(s, u), turns)), now(), row.id);
-      await qa.run("INSERT INTO oomba_turns(id, chat_id, owner_id, surface, live_key, me_id, status, created_at) VALUES (?,?,?,?,?,?,'queued',?)", jobId, row.id, u.id, sid, liveKey, me.id, now());
+      await q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(await lim(s, u), turns)), now(), row.id);
+      await q.run("INSERT INTO oomba_turns(id, chat_id, owner_id, surface, live_key, me_id, status, created_at) VALUES (?,?,?,?,?,?,'queued',?)", jobId, row.id, u.id, sid, liveKey, me.id, now());
       // A new message takes over from any earlier ending they haven't seen here.
-      await qa.run("UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND status IN ('done','failed') AND seen_at IS NULL", now(), row.id);
+      await q.run("UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND status IN ('done','failed') AND seen_at IS NULL", now(), row.id);
     });
   } catch {   // the unique index: another request of theirs got there first
     const again = await liveOf(row.id); if (again) return fail('chatBusy');
-    const o = await qa.get(`SELECT c.ctx_key key FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id WHERE t.live_key=? AND t.status IN ${LIVE_SQL}`, liveKey);
+    const o = await q.get(`SELECT c.ctx_key key FROM oomba_turns t JOIN oomba_chats c ON c.id=t.chat_id WHERE t.live_key=? AND t.status IN ${LIVE_SQL}`, liveKey);
     return o ? fail('otherBusy', { key: o.key }) : fail('error');
   }
   run(jobId);
-  return ok({ chat: await view(sid, await qa.get('SELECT * FROM oomba_chats WHERE id=?', row.id)), turnId: jobId });
+  return ok({ chat: await view(sid, await q.get('SELECT * FROM oomba_chats WHERE id=?', row.id)), turnId: jobId });
 }
 
 /** A turn the surface adds without the AI (Figures: "Add a starter set instead"): { reply, apply() } run like an
@@ -223,8 +223,8 @@ export async function addTurn(u, sid, key, { text = '', apply = null, mark = nul
   let out = fail('error');
   const ROLLBACK = new Error('rollback');
   try {
-    await txa(async () => {
-      const turns = parse((await qa.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+    await tx(async () => {
+      const turns = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
       if (mark) { const m = turns.find(x => x.id === mark.id); if (!m) { out = fail('notFound'); return; } Object.assign(m, mark.fields); }
       const a = (apply ? await apply() : {}) || {};
       if (a.code) { out = fail(a.code); throw ROLLBACK; }
@@ -232,11 +232,11 @@ export async function addTurn(u, sid, key, { text = '', apply = null, mark = nul
       // from 'app': a turn the app wrote itself (a card's answer: its words are the app's, never the AI's; services/
       // companion.js messagesFor tells the AI so). fix: the app's own correction after the words (withCorrection).
       turns.push({ id: uid(10), role: 'oomba', from: 'app', text: withCorrection(text, a.correction, s.replyMax), at: now(), ...(a.correction ? { fix: a.correction } : {}), ...(a.change ? { change: a.change } : {}), ...(a.undo ? { undo: a.undo } : {}), ...(a.note ? { note: a.note } : {}), ...(a.verify ? { verify: a.verify } : {}) });
-      await qa.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(await lim(s, u), turns)), now(), row.id);
+      await q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(await lim(s, u), turns)), now(), row.id);
       out = ok();
     });
   } catch (e) { if (e !== ROLLBACK) throw e; }
-  return out.ok ? ok({ chat: await view(sid, await qa.get('SELECT * FROM oomba_chats WHERE id=?', row.id)) }) : out;
+  return out.ok ? ok({ chat: await view(sid, await q.get('SELECT * FROM oomba_chats WHERE id=?', row.id)) }) : out;
 }
 
 /** A card turn the teacher cancelled goes from the conversation entirely (docs/decisions.md "Chat: one Assign card, Open
@@ -247,15 +247,15 @@ export async function removeTurn(u, sid, key, turnId, only = () => true) {
   const row = await chatRow(u, sid, key); if (!row) return fail('notFound');
   if (await liveOf(row.id)) return fail('chatBusy');
   let out = fail('notFound');
-  await txa(async () => {
-    const turns = parse((await qa.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+  await tx(async () => {
+    const turns = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
     const i = turns.findIndex(x => x.id === String(turnId || ''));
     if (i < 0 || !only(turns[i]) || turns[i].undo) return;
     turns.splice(i, 1);
-    await qa.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(turns), now(), row.id);
+    await q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(turns), now(), row.id);
     out = ok();
   });
-  return out.ok ? ok({ chat: await view(sid, await qa.get('SELECT * FROM oomba_chats WHERE id=?', row.id)) }) : out;
+  return out.ok ? ok({ chat: await view(sid, await q.get('SELECT * FROM oomba_chats WHERE id=?', row.id)) }) : out;
 }
 
 /** Undo the change a turn made: the surface puts back only what is still as Oomba left it. -> { ok, chat, kept, skipped } */
@@ -264,25 +264,25 @@ export async function undo(u, sid, key, turnId) {
   const ctx = await s.context(u, key); if (!ctx) return fail('notFound');
   const row = await chatRow(u, sid, key); if (!row) return fail('notFound');
   let out = fail('notFound');
-  await txa(async () => {
-    const turns = parse((await qa.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+  await tx(async () => {
+    const turns = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
     const t = turns.find(x => x.id === String(turnId || '') && x.change && x.undo && !x.change.undone);
     if (!t) return;
     const r = await s.undo(u, ctx, t.undo); if (!r || !r.ok) { out = fail((r && r.code) || 'notFound'); return; }
     // Only the teacher's own Undo (this call) marks a change undone: the card says "Change undone." for nothing else.
     t.change = { ...t.change, undone: true, by: 'teacher', kept: r.skipped || 0 };
     delete t.undo;
-    await qa.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(turns), now(), row.id);
+    await q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(turns), now(), row.id);
     out = ok({ kept: r.skipped || 0 });
   });
-  return out.ok ? ok({ ...out, chat: await view(sid, await qa.get('SELECT * FROM oomba_chats WHERE id=?', row.id)) }) : out;
+  return out.ok ? ok({ ...out, chat: await view(sid, await q.get('SELECT * FROM oomba_chats WHERE id=?', row.id)) }) : out;
 }
 
 // ---------------------------------------------------------------- one turn: the job
 async function setStep(id, attempt, step, t0) {
   const r = await job(id); if (!r || r.status !== 'running' || r.attempt !== attempt) return false;
   const steps = parse(r.steps, []).slice(0, step); steps[step] = Math.max(0, now() - t0);
-  await qa.run("UPDATE oomba_turns SET step=?, steps=? WHERE id=? AND status='running' AND attempt=?", step, JSON.stringify(steps), id, attempt);
+  await q.run("UPDATE oomba_turns SET step=?, steps=? WHERE id=? AND status='running' AND attempt=?", step, JSON.stringify(steps), id, attempt);
   return true;
 }
 /** Oomba's words with the app's own correction after them (services/verify-change.js: what was written for real
@@ -296,23 +296,23 @@ const withCorrection = (reply, fix, max) => (fix ? `${clip(reply, Math.max(0, ma
 async function finish(id, attempt, s, { reply = '', apply = null, failed = null }) {
   const end = async (why, a) => {
     const r = await job(id); if (!r || r.status !== 'running' || r.attempt !== attempt) return false;
-    const chat = await qa.get('SELECT * FROM oomba_chats WHERE id=?', r.chat_id); if (!chat) return false;
+    const chat = await q.get('SELECT * FROM oomba_chats WHERE id=?', r.chat_id); if (!chat) return false;
     const turns = parse(chat.turns, []);
     if (why) turns.push({ id: uid(10), role: 'oomba', text: '', failed: why, for: r.me_id, at: now() });
     else turns.push({ id: uid(10), role: 'oomba', ...(a.from === 'app' ? { from: 'app' } : {}), text: withCorrection(reply, a.correction, s.replyMax), at: now(), ...(a.correction ? { fix: a.correction } : {}), ...(a.change ? { change: a.change } : {}), ...(a.undo ? { undo: a.undo } : {}), ...(a.note ? { note: a.note } : {}), ...(a.verify ? { verify: a.verify } : {}) });
-    await qa.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(await lim(s, chat.owner_id), turns)), now(), chat.id);
+    await q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(await lim(s, chat.owner_id), turns)), now(), chat.id);
     const steps = parse(r.steps, []), last = s.steps.length - 1;
     if (steps[last] === undefined || steps[last] === null) steps[last] = Math.max(0, now() - (r.started_at || now()));
-    await qa.run('UPDATE oomba_turns SET status=?, error=?, step=?, steps=?, ended_at=? WHERE id=?', why ? 'failed' : 'done', why, last, JSON.stringify(steps), now(), id);
+    await q.run('UPDATE oomba_turns SET status=?, error=?, step=?, steps=?, ended_at=? WHERE id=?', why ? 'failed' : 'done', why, last, JSON.stringify(steps), now(), id);
     return true;
   };
   if (!failed) {
-    try { return await txa(
+    try { return await tx(
       async () => { const r = await job(id); if (!r || r.status !== 'running' || r.attempt !== attempt) return false; return await end(null, (apply ? await apply() : {}) || {}); }
     ); }
     catch (e) { log('error', 'oomba chat apply failed', { surface: s.id, turn: id, error: e.message }); failed = 'error'; }
   }
-  return await txa(async () => await end(failed, {}));
+  return await tx(async () => await end(failed, {}));
 }
 
 /** Runs a turn here (once per id at a time). -> its promise (never rejects). */
@@ -323,10 +323,10 @@ export function run(id) {
     if (!r0 || !['queued', 'interrupted', 'running'].includes(r0.status)) return;
     const s = surfaceOf(r0.surface);
     const attempt = r0.attempt + 1, t0 = now();
-    const begun = (await qa.run(`UPDATE oomba_turns SET status='running', attempt=?, step=0, steps='[0]', started_at=? WHERE id=? AND status IN ${LIVE_SQL}`, attempt, t0, id)).changes;
+    const begun = (await q.run(`UPDATE oomba_turns SET status='running', attempt=?, step=0, steps='[0]', started_at=? WHERE id=? AND status IN ${LIVE_SQL}`, attempt, t0, id)).changes;
     if (!begun) return;
     if (!s) { await finish(id, attempt, { ...DEFAULTS, id: r0.surface }, { failed: 'error' }); return; }
-    const chat = await qa.get('SELECT * FROM oomba_chats WHERE id=?', r0.chat_id);
+    const chat = await q.get('SELECT * FROM oomba_chats WHERE id=?', r0.chat_id);
     const owner = await getUser(r0.owner_id);
     const ctx = owner && chat && (await s.may(owner)) ? await s.context(owner, chat.ctx_key) : null;
     if (!ctx) { await finish(id, attempt, s, { failed: 'notFound' }); return; }
@@ -365,20 +365,20 @@ export function run(id) {
 /** Shutdown: turns still running here are marked interrupted, for recover() at the next boot. -> how many. */
 export async function handOff() {
   let n = 0;
-  for (const id of jobsMap.keys()) n += (await qa.run("UPDATE oomba_turns SET status='interrupted' WHERE id=? AND status='running'", id)).changes;
+  for (const id of jobsMap.keys()) n += (await q.run("UPDATE oomba_turns SET status='interrupted' WHERE id=? AND status='running'", id)).changes;
   return n;
 }
 /** Boot, before any request: a recent unfinished turn runs again (from the start: a turn is short); any other ends as
  *  failed ('restart'), and the chat offers Try again. */
 export async function recover(t = now()) {
   const out = { resumed: 0, stopped: 0 };
-  for (const r of await qa.all(`SELECT * FROM oomba_turns WHERE status IN ${LIVE_SQL} ORDER BY created_at`)) {
+  for (const r of await q.all(`SELECT * FROM oomba_turns WHERE status IN ${LIVE_SQL} ORDER BY created_at`)) {
     if (r.created_at > t - ENGINE.RESUME_WITHIN_MS && r.attempt < ENGINE.MAX_ATTEMPTS && surfaceOf(r.surface)) {
-      await qa.run("UPDATE oomba_turns SET status='interrupted' WHERE id=?", r.id); run(r.id); out.resumed++;
+      await q.run("UPDATE oomba_turns SET status='interrupted' WHERE id=?", r.id); run(r.id); out.resumed++;
     } else {
-      await qa.run("UPDATE oomba_turns SET status='running' WHERE id=?", r.id);
+      await q.run("UPDATE oomba_turns SET status='running' WHERE id=?", r.id);
       const s = surfaceOf(r.surface) || { ...DEFAULTS, id: r.surface };
-      if (!(await finish(r.id, r.attempt, s, { failed: 'restart' }))) await qa.run("UPDATE oomba_turns SET status='failed', error='restart', ended_at=? WHERE id=?", t, r.id);
+      if (!(await finish(r.id, r.attempt, s, { failed: 'restart' }))) await q.run("UPDATE oomba_turns SET status='failed', error='restart', ended_at=? WHERE id=?", t, r.id);
       out.stopped++;
     }
   }
@@ -387,12 +387,12 @@ export async function recover(t = now()) {
 }
 /** Finished jobs after JOBS_DAYS; conversations untouched for their surface's keepDays. */
 export async function prune(t = now()) {
-  await qa.run(`DELETE FROM oomba_turns WHERE status NOT IN ${LIVE_SQL} AND ended_at<?`, t - ENGINE.JOBS_DAYS * DAY);
-  for (const s of surfaces.values()) if (typeof s.prune === 'function') await s.prune(t); else await qa.run(`DELETE FROM oomba_chats WHERE surface=? AND updated_at<? AND id NOT IN (SELECT chat_id FROM oomba_turns WHERE status IN ${LIVE_SQL})`, s.id, t - s.keepDays * DAY);
+  await q.run(`DELETE FROM oomba_turns WHERE status NOT IN ${LIVE_SQL} AND ended_at<?`, t - ENGINE.JOBS_DAYS * DAY);
+  for (const s of surfaces.values()) if (typeof s.prune === 'function') await s.prune(t); else await q.run(`DELETE FROM oomba_chats WHERE surface=? AND updated_at<? AND id NOT IN (SELECT chat_id FROM oomba_turns WHERE status IN ${LIVE_SQL})`, s.id, t - s.keepDays * DAY);
 }
 /** A context is gone (a deleted worksheet): its conversations and jobs go with it. */
-export async function forgetKey(sid, key) { await qa.run('DELETE FROM oomba_chats WHERE surface=? AND ctx_key=?', sid, String(key)); }
+export async function forgetKey(sid, key) { await q.run('DELETE FROM oomba_chats WHERE surface=? AND ctx_key=?', sid, String(key)); }
 /** An account is deleted (services/account-delete.js through each surface's own forgetUser, and the foreign keys). */
-export async function forgetUser(userId) { await qa.run('DELETE FROM oomba_turns WHERE owner_id=?', userId); await qa.run('DELETE FROM oomba_chats WHERE owner_id=?', userId); }
+export async function forgetUser(userId) { await q.run('DELETE FROM oomba_turns WHERE owner_id=?', userId); await q.run('DELETE FROM oomba_chats WHERE owner_id=?', userId); }
 /** Tests: forget the in-memory jobs. */
 export function _reset() { jobsMap.clear(); }

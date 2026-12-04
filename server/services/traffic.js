@@ -5,7 +5,7 @@
 // Counted: successful GET page loads (HTML) by people. Not counted: APIs, files, game frames, admin pages, bots.
 // Parent and teacher page views also count toward their funnel's first step (services/funnel.js), with the same rules.
 import crypto from 'node:crypto';
-import { today, qa } from '../db.js';
+import { today, q } from '../db.js';
 import { config } from '../config.js';
 import { register } from './jobs.js';
 import { ipOf } from './ratelimit.js';
@@ -38,11 +38,11 @@ const visitorHash = (day, ip, ua) => crypto.createHash('sha256').update(`${salt(
 /** funnelSkip: a page load that isn't a new look at the page (the teacher form's own reply, /teachers?sent=1), so it
  *  doesn't add to the funnel's page views. */
 export async function recordView(path, ip, ua, day = today(), { funnelSkip = false } = {}) {
-  await qa.run('INSERT INTO traffic(day, area, views) VALUES (?,?,1) ON CONFLICT(day, area) DO UPDATE SET views=views+1', day, areaOf(path));
+  await q.run('INSERT INTO traffic(day, area, views) VALUES (?,?,1) ON CONFLICT(day, area) DO UPDATE SET views=views+1', day, areaOf(path));
   const step = funnelSkip ? null : funnel.viewStepOf(path);
   if (step) await funnel.bump(step, 1, day);
-  const r = await qa.run('INSERT OR IGNORE INTO visit_seen(day, h) VALUES (?,?)', day, visitorHash(day, ip, ua));
-  if (r.changes) await qa.run("INSERT INTO traffic(day, area, views) VALUES (?, '_visitors', 1) ON CONFLICT(day, area) DO UPDATE SET views=views+1", day);
+  const r = await q.run('INSERT OR IGNORE INTO visit_seen(day, h) VALUES (?,?)', day, visitorHash(day, ip, ua));
+  if (r.changes) await q.run("INSERT INTO traffic(day, area, views) VALUES (?, '_visitors', 1) ON CONFLICT(day, area) DO UPDATE SET views=views+1", day);
 }
 
 /** Express middleware: counts after the response, only for real page views. */
@@ -61,6 +61,6 @@ export function countVisits(req, res, next) {
 /** Forget visitor hashes older than yesterday. */
 export async function pruneVisitors(day = today()) {
   const cut = today(Date.parse(day + 'T00:00:00Z') - 86400e3);
-  return (await qa.run('DELETE FROM visit_seen WHERE day < ?', cut)).changes;
+  return (await q.run('DELETE FROM visit_seen WHERE day < ?', cut)).changes;
 }
 register('prune-visitors', 3600e3, async () => await pruneVisitors());

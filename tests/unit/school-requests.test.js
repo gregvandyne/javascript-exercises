@@ -14,7 +14,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const SC = await import('../../server/services/schools.js');
@@ -27,7 +27,7 @@ const { deicon } = await import('../support/deicon.js');  // icons read back as 
 let server, base;
 test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { server.close(); await fake.close(); });
-test.beforeEach(async () => { config.stripeApiKey = 'rk_test_fake'; config.schoolMinSeats = 25; resetLimits(); await qa.run('DELETE FROM school_requests'); });
+test.beforeEach(async () => { config.stripeApiKey = 'rk_test_fake'; config.schoolMinSeats = 25; resetLimits(); await q.run('DELETE FROM school_requests'); });
 
 const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function call(cookie, path, { method = 'GET', body, headers = {}, form = false } = {}) {
@@ -61,7 +61,7 @@ test('/teachers: signed out (or a guest), "Set up your school" leads into the on
   // A grown-up account, school staff and the platform admin get the request form ("within 1 school day").
   const staff = await auth.createUser({ username: `SrTeach${++n}`, password: 'rainbow-77' });
   const sch = (await SC.createSchool(await admin(), { name: `Sr School ${n}` })).school;
-  await qa.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'teacher','active',?)", sch.id, staff.id, Date.now());
+  await q.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'teacher','active',?)", sch.id, staff.id, Date.now());
   for (const u of [await grownup(), staff, await admin()]) assert.match(start((await as(u)('/teachers')).text), /class="sr-form"/, u.username);
   const g = start((await as(await grownup())('/teachers')).text);
   for (const name of ['school', 'role', 'email', 'students', 'country']) assert.match(g, new RegExp(`name="${name}"[^>]*required|<select[^>]*name="${name}" required`), name);
@@ -82,7 +82,7 @@ test('sending: stored once, thank-you page with nothing echoed back, the admin c
   const r = await send(null, good({ school: '  Quillonby   Street <b>Elementary</b> ' }));
   assert.equal(r.status, 200, r.text);
   assert.deepEqual(r.json, { ok: true });
-  const row = await qa.get('SELECT * FROM school_requests');
+  const row = await q.get('SELECT * FROM school_requests');
   assert.equal(row.school_name, 'Quillonby Street <b>Elementary</b>', 'spaces tidied, kept as typed (escaped where shown)');
   assert.equal(row.email, 'ms.zorvath@maple.k12.example.org');
   assert.equal(row.students, 320); assert.equal(row.role, 'teacher'); assert.equal(row.country, 'United States');
@@ -98,10 +98,10 @@ test('sending: stored once, thank-you page with nothing echoed back, the admin c
   // tapped Play, and signing up keeps the guest's id, so it must never sit next to an email.
   const g = await auth.createGuest();
   assert.equal((await send(g, good({ school: 'Oak Hill' }))).status, 200);
-  assert.equal((await qa.get("SELECT user_id FROM school_requests WHERE school_name='Oak Hill'")).user_id, null, 'a guest is stored as nobody');
+  assert.equal((await q.get("SELECT user_id FROM school_requests WHERE school_name='Oak Hill'")).user_id, null, 'a guest is stored as nobody');
   const p = await grownup();
   assert.equal((await send(p, good({ school: 'Birch Lane' }))).status, 200, 'a parent who teaches may send it');
-  assert.equal((await qa.get("SELECT user_id FROM school_requests WHERE school_name='Birch Lane'")).user_id, p.id);
+  assert.equal((await q.get("SELECT user_id FROM school_requests WHERE school_name='Birch Lane'")).user_id, p.id);
 });
 
 test('every field is checked, with its own message; lengths are capped', async () => {
@@ -155,7 +155,7 @@ test('rate-limited per address; the hidden robot field is thanked but not stored
   assert.doesNotMatch(busy.json.error, /hour/);
   resetLimits();
   assert.equal((await send(null, good({ school: 'Robot Academy', website: 'http://spam.example' }))).status, 200);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM school_requests WHERE school_name='Robot Academy'")).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM school_requests WHERE school_name='Robot Academy'")).n, 0);
   const cross = await send(null, good(), { headers: { 'sec-fetch-site': 'cross-site' } });
   assert.equal(cross.status, 403);
   const other = await send(null, good(), { headers: { origin: 'https://evil.example' } });
@@ -177,7 +177,7 @@ test('/admin: a "School requests" tab with a count, done / declined / reopen, an
   const boss = await admin();
   await send(null, good({ school: 'Maple <script>alert(1)</script>' }));
   await send(null, good({ school: 'Cedar High', email: 'it@cedar.example.org', role: 'it' }));
-  const [maple, cedar] = await qa.all('SELECT * FROM school_requests ORDER BY school_name DESC');
+  const [maple, cedar] = await q.all('SELECT * FROM school_requests ORDER BY school_name DESC');
   // Not for anyone else.
   for (const u of [null, await kid(), await grownup()]) {
     assert.equal((await as(u)('/admin?tab=schoolreq')).status, 404);
@@ -213,21 +213,21 @@ test('/admin: a "School requests" tab with a count, done / declined / reopen, an
   const after = (await as(boss)('/admin?tab=schoolreq')).text;
   assert.match(after, /No school requests waiting/);
   assert.match(after, /Recently closed[\s\S]*Cedar High[\s\S]*✅ <a href="\/school\//);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='school_request.done' AND target=?", cedar.id));
-  assert.doesNotMatch((await qa.all('SELECT details FROM audit_log')).map(r => r.details).join(' '), /cedar\.example/, 'no email in the audit log');
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='school_request.done' AND target=?", cedar.id));
+  assert.doesNotMatch((await q.all('SELECT details FROM audit_log')).map(r => r.details).join(' '), /cedar\.example/, 'no email in the audit log');
 });
 
 test('requests are deleted 1 year after they are closed (or made, if never closed)', async () => {
   const t0 = Date.now();
   const a = (await SR.createRequest(good())).id; const b = (await SR.createRequest(good({ school: 'Kept' }))).id;
-  await qa.run('UPDATE school_requests SET created_at=? WHERE id=?', t0 - SR.KEEP_MS - 1000, a);
+  await q.run('UPDATE school_requests SET created_at=? WHERE id=?', t0 - SR.KEEP_MS - 1000, a);
   assert.equal(await SR.retention(t0), 1);
   assert.equal(await SR.getRequest(a), null); assert.ok(await SR.getRequest(b));
 });
 
 test('a flood stops at MAX_OPEN', async () => {
   const stmt = 'INSERT INTO school_requests(id, school_name, role, email, students, country, status, created_at) VALUES (?,?,?,?,?,?,?,?)';
-  for (let i = 0; i < SR.MAX_OPEN; i++) await qa.run(stmt, `flood${i}`, 'S', 'teacher', 'a@b.org', 1, 'US', 'open', Date.now());
+  for (let i = 0; i < SR.MAX_OPEN; i++) await q.run(stmt, `flood${i}`, 'S', 'teacher', 'a@b.org', 1, 'US', 'open', Date.now());
   assert.deepEqual(await SR.createRequest(good()), { ok: false, code: 'full' });
 });
 

@@ -4,7 +4,7 @@
 // The dashboard's state is in the database, so every action here is checked in a dry run before its card is shown.
 // Students' names never go to the AI: Pick a name tells it only that a student was picked; the name is on the
 // teacher's own card (doneView), read from the student's id kept on the change.
-import { qa } from '../../db.js';
+import { q } from '../../db.js';
 import * as S from '../schools.js';
 import * as D from '../dash.js';
 import * as games from '../games.js';
@@ -71,7 +71,7 @@ function timerAction(id, action, label, extra = {}) {
 }
 
 // ---------------------------------------------------------------- quick checks (POST /api/dash/:id/checks, D.createCheck)
-const openCheck = async c => (await qa.get('SELECT id, kind, question FROM dash_checks WHERE class_id=? AND ended_at IS NULL ORDER BY created_at DESC, rowid DESC', c.id)) || null;
+const openCheck = async c => (await q.get('SELECT id, kind, question FROM dash_checks WHERE class_id=? AND ended_at IS NULL ORDER BY created_at DESC, rowid DESC', c.id)) || null;
 const checkLines = (d, t) => [...(d.question ? [d.question] : []), d.kind === 'choice' ? t('js.companion.act.dashboard.check.choice', { options: d.options.join(', ') }) : t(`js.companion.act.dashboard.check.${d.kind}`)];
 
 // ---------------------------------------------------------------- pushes (POST /api/dash/:id/pushes, D.push)
@@ -103,7 +103,7 @@ async function linkFor(c, ctx, words) {
 }
 // Words of a title (pushToScreens, endPush share the param, so one description).
 const TITLE = P('Words of the title as the teacher wrote them: the activity or link to send, or the thing sent to take off.');
-const pushOpen = async (c, id) => !!(await qa.get('SELECT 1 FROM dash_pushes WHERE id=? AND class_id=? AND ended_at IS NULL', String(id || ''), c.id));
+const pushOpen = async (c, id) => !!(await q.get('SELECT 1 FROM dash_pushes WHERE id=? AND class_id=? AND ended_at IS NULL', String(id || ''), c.id));
 
 export default [
   timerAction('startTimer', 'start', 'Start (or carry on) the timer on a class dashboard; for a countdown, optionally at a number of minutes.', { minutes: { type: 'number', description: 'For a countdown only, when the teacher said how long: 1 to 180.' } }),
@@ -190,7 +190,7 @@ export default [
       const ch = await openCheck(w.c); if (!ch) return no('That class has no quick check open.');
       return { data: { classId: w.c.id, checkId: ch.id }, ai: `End the open quick check of ${clean(ctx, w.c.name)}${ch.question ? ` ("${clean(ctx, ch.question, 120)}")` : ''}.` };
     },
-    async view(u, d, t) { const ch = await qa.get('SELECT question FROM dash_checks WHERE id=?', d.checkId); return { title: t('js.companion.act.dashboard.check.endAsk', { class: await className(d.classId) }), lines: ch && ch.question ? [ch.question] : [] }; },
+    async view(u, d, t) { const ch = await q.get('SELECT question FROM dash_checks WHERE id=?', d.checkId); return { title: t('js.companion.act.dashboard.check.endAsk', { class: await className(d.classId) }), lines: ch && ch.question ? [ch.question] : [] }; },
     async run(u, d) {
       const c = await own(u, d.classId); if (!c) return { ok: false, code: 'notFound' };
       const ch = await openCheck(c); if (!ch || ch.id !== d.checkId) return { ok: false, code: 'notFound' };

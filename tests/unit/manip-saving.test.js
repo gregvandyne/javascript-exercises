@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
@@ -60,9 +60,9 @@ test('migration 0098: after 0094, its tables and columns; boards saved before it
   const i = names.indexOf('0098_manipulatives_saving');
   assert.ok(i > names.indexOf('0094_manipulatives_show_work'));
   assert.equal(names.filter(x => x.startsWith('0098')).length, 1);
-  assert.ok((await qa.all('PRAGMA table_info(manip_boards)')).some(c => c.name === 'kind'));
-  assert.ok((await qa.all('PRAGMA table_info(manip_sessions)')).some(c => c.name === 'opened_at'));
-  assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='manip_drafts_one_live'"));
+  assert.ok((await q.all('PRAGMA table_info(manip_boards)')).some(c => c.name === 'kind'));
+  assert.ok((await q.all('PRAGMA table_info(manip_sessions)')).some(c => c.name === 'opened_at'));
+  assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='manip_drafts_one_live'"));
   const { boss } = await world();
   assert.equal((await M.ownBoard(boss, (await M.saveBoard(boss, { tool: 'clock', title: 'Old kind', state: {} })).board.id)).kind, 'template');
 });
@@ -89,8 +89,8 @@ test('a draft job: queued, running through its steps, done as a recent board ("N
     // One at a time: asking again gives back the one that runs; nothing new starts, the AI is not called twice.
     const second = await startDraft(boss, { tool: 'money', brief: 'Make 75 cents' });
     assert.equal(second.json.already, true); assert.equal(second.json.job.id, id);
-    assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', boss.id)).n, 1);
-    await assert.rejects(async () => await qa.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES ('x', ?, 'clock', '{}', 'queued', 0)", boss.id), /UNIQUE/);
+    assert.equal((await q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', boss.id)).n, 1);
+    await assert.rejects(async () => await q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES ('x', ?, 'clock', '{}', 'queued', 0)", boss.id), /UNIQUE/);
     ai.release(); await D.settled(id);
     row = await D.get(id);
     assert.equal(row.status, 'done'); assert.equal(row.step, 3); assert.equal(JSON.parse(row.steps).length, 4);
@@ -129,13 +129,13 @@ test('the AI fails: the draft ends done with the starting board and the reason; 
     assert.equal(job.status, 'done'); assert.equal(job.error, null); assert.equal(job.brief, 'Six clocks to the quarter hour'); assert.equal(job.grade, '3');
     assert.equal(job.result.ai, false); assert.equal(job.result.reason, 'busy', 'overloaded: the AI was busy');
     assert.equal(ai.calls.length, 2, 'busy: tried once more after a short pause, then the starting board');
-    assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='recent'", boss.id)).n, 1, 'the starting board is in My boards');
+    assert.equal((await q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='recent'", boss.id)).n, 1, 'the starting board is in My boards');
     // A failed draft doesn't block the next one.
-    const before = (await qa.get('SELECT COUNT(*) n FROM manip_drafts')).n, calls = ai.calls.length;
+    const before = (await q.get('SELECT COUNT(*) n FROM manip_drafts')).n, calls = ai.calls.length;
     const named = await startDraft(boss, { tool: 'clock', brief: `Clocks for ${kids[0].roster_name || 'Ada Apple'}` });
     assert.equal(named.status, 400); assert.equal(named.json.code, 'names');
     assert.equal(((await (startDraft(boss, { tool: 'clock', brief: 'shit' })))).json.code, 'words');
-    assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_drafts')).n, before, 'nothing stored'); assert.equal(ai.calls.length, calls, 'nothing sent');
+    assert.equal((await q.get('SELECT COUNT(*) n FROM manip_drafts')).n, before, 'nothing stored'); assert.equal(ai.calls.length, calls, 'nothing sent');
     // Students never draft.
     assert.equal((await as(kids[0])('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'tell time' } })).status, 404);
     assert.equal((await as(kids[0])('/api/manipulatives/draft')).status, 404);
@@ -145,7 +145,7 @@ test('the AI fails: the draft ends done with the starting board and the reason; 
   const id = (await D.start(late.boss, { tool: 'clock', brief: 'Clocks for Zed later' })).job.id;
   await D.settled(id);
   assert.equal((await D.get(id)).status, 'done', 'no AI key: the tool\'s usual board');
-  await qa.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES ('zed1', ?, 'clock', ?, 'interrupted', ?)", late.boss.id, JSON.stringify({ brief: 'Clocks for Zed Zebra' }), Date.now());
+  await q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES ('zed1', ?, 'clock', ?, 'interrupted', ?)", late.boss.id, JSON.stringify({ brief: 'Clocks for Zed Zebra' }), Date.now());
   const z = (await S.createSchoolAccount(late.boss, late.oak.id, { rosterName: 'Zed Zebra' })).user; await S.addToClass(late.boss, late.A.id, z.id);
   await D.recover(); await D.settled('zed1');
   assert.equal((await D.get('zed1')).status, 'failed'); assert.equal((await D.get('zed1')).error, 'names');
@@ -220,13 +220,13 @@ test('shutdown and boot: a running draft is handed off (interrupted), run again 
     assert.equal((await D.get(id)).status, 'done'); assert.equal((await D.get(id)).attempt, 2);
     // Too old, or tried too often: failed ('restart'), and the page offers Try again.
     const old = (await world()).boss;
-    await qa.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, attempt, created_at) VALUES ('old1', ?, 'clock', ?, 'running', 1, ?)", old.id, JSON.stringify({ brief: 'Old one' }), Date.now() - D.DRAFTS.RESUME_WITHIN_MS - 1000);
+    await q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, attempt, created_at) VALUES ('old1', ?, 'clock', ?, 'running', 1, ?)", old.id, JSON.stringify({ brief: 'Old one' }), Date.now() - D.DRAFTS.RESUME_WITHIN_MS - 1000);
     const tired = (await world()).boss;
-    await qa.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, attempt, created_at) VALUES ('tired1', ?, 'clock', ?, 'interrupted', 2, ?)", tired.id, JSON.stringify({ brief: 'Tired one' }), Date.now());
+    await q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, attempt, created_at) VALUES ('tired1', ?, 'clock', ?, 'interrupted', 2, ?)", tired.id, JSON.stringify({ brief: 'Tired one' }), Date.now());
     assert.deepEqual(await D.recover(), { resumed: 0, stopped: 2 });
     assert.equal((await D.get('old1')).status, 'failed'); assert.equal((await D.get('old1')).error, 'restart'); assert.equal((await D.get('tired1')).status, 'failed');
     // Finished rows go after KEEP_DAYS; the board stays.
-    await qa.run('UPDATE manip_drafts SET ended_at=? WHERE id=?', Date.now() - (D.DRAFTS.KEEP_DAYS + 1) * 86400e3, id);
+    await q.run('UPDATE manip_drafts SET ended_at=? WHERE id=?', Date.now() - (D.DRAFTS.KEEP_DAYS + 1) * 86400e3, id);
     const boardId = (await D.get(id)).board_id;
     await D.prune();
     assert.equal(await D.get(id), null); assert.ok(await M.ownBoard(boss, boardId));
@@ -235,10 +235,10 @@ test('shutdown and boot: a running draft is handed off (interrupted), run again 
 
 test('the estimate: first guesses ("About") until ten timed drafts, then their own times ("Usually")', async () => {
   const { boss } = await world();
-  await qa.run("DELETE FROM manip_drafts WHERE status='done'");
+  await q.run("DELETE FROM manip_drafts WHERE status='done'");
   assert.equal((await D.eta()).src, 'default');
   const t = Date.now();
-  for (let i = 0; i < 10; i++) await qa.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, attempt, created_at, started_at, ended_at) VALUES (?, ?, 'clock', '{}', 'done', 1, ?, ?, ?)", `e${i}`, boss.id, t, t - (i + 1) * 10e3, t);
+  for (let i = 0; i < 10; i++) await q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, attempt, created_at, started_at, ended_at) VALUES (?, ?, 'clock', '{}', 'done', 1, ?, ?, ?)", `e${i}`, boss.id, t, t - (i + 1) * 10e3, t);
   const e = await D.eta();
   assert.equal(e.src, 'data'); assert.equal(e.p50, 50e3); assert.equal(e.p75, 80e3);
 });
@@ -252,7 +252,7 @@ test('autosave: a host\'s board saves into one recent board; never into a templa
   const again = await as(boss)('/api/manipulatives/boards/autosave', { method: 'POST', body: { id, tool: 'clock', state: st(4) } });
   assert.equal(again.json.board.id, id);
   assert.equal(JSON.parse((await M.ownBoard(boss, id)).state).objects[0].st.h, 4);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='recent'", boss.id)).n, 1);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='recent'", boss.id)).n, 1);
   assert.equal((await as(boss)('/api/manipulatives/boards/autosave', { method: 'POST', body: { id, tool: 'money', state: {} } })).json.code, 'otherTool');
   assert.equal((await as(boss)('/api/manipulatives/boards/autosave', { method: 'POST', body: { id, tool: 'clock', state: { weird: 'porn' } } })).json.code, 'words');
   // A template is never written by autosave: its id is not a recent board.
@@ -297,15 +297,15 @@ test('templates: opening one always gives a fresh copy; share codes open templat
 test('retention: the newest 30 recent boards per teacher, each for 60 days after last use; templates stay', async () => {
   const { boss } = await world();
   const tpl = (await M.saveBoard(boss, { tool: 'money', title: 'Keep me', state: {} })).board;
-  await qa.run('UPDATE manip_boards SET created_at=0, updated_at=0, opened_at=0 WHERE id=?', tpl.id);
+  await q.run('UPDATE manip_boards SET created_at=0, updated_at=0, opened_at=0 WHERE id=?', tpl.id);
   const ids = [];
-  for (let i = 0; i < 32; i++) { ids.push((await M.autosave(boss, { tool: 'clock', state: {} })).board.id); await qa.run('UPDATE manip_boards SET created_at=?, updated_at=? WHERE id=?', Date.now() - (40 - i) * 1000, Date.now() - (40 - i) * 1000, ids[i]); }
+  for (let i = 0; i < 32; i++) { ids.push((await M.autosave(boss, { tool: 'clock', state: {} })).board.id); await q.run('UPDATE manip_boards SET created_at=?, updated_at=? WHERE id=?', Date.now() - (40 - i) * 1000, Date.now() - (40 - i) * 1000, ids[i]); }
   await M.autosave(boss, { tool: 'clock', state: {} });
   const recent = await M.listRecent(boss);
   assert.equal(recent.length, M.RECENT_MAX);
   assert.ok(!recent.some(b => b.id === ids[0] || b.id === ids[1] || b.id === ids[2]), 'the oldest go');
   const keep = recent[recent.length - 1].id;
-  await qa.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', 1, 1, Date.now() - (M.RECENT_DAYS + 1) * 86400e3, keep);
+  await q.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', 1, 1, Date.now() - (M.RECENT_DAYS + 1) * 86400e3, keep);
   await M.prune();
   assert.equal(await M.ownBoard(boss, keep), null, 'unused for 60 days: gone');
   assert.ok(await M.ownBoard(boss, tpl.id), 'a template stays until it is deleted');
@@ -315,7 +315,7 @@ test('a room after recess: leaving keeps it live; an ended room reopens with the
   const { boss, A, kids } = await world();
   const s = (await M.createSession(boss, { classId: A.id, tool: 'base-ten-blocks', title: 'Making 10' })).session;
   for (const k of kids) await M.join(k, { id: s.id });
-  const slots = Object.fromEntries((await qa.all('SELECT user_id, slot FROM manip_work WHERE session_id=?', s.id)).map(r => [r.user_id, r.slot]));
+  const slots = Object.fromEntries((await q.all('SELECT user_id, slot FROM manip_work WHERE session_id=?', s.id)).map(r => [r.user_id, r.slot]));
   const work = { v: 2, pieces: [{ id: 'p1', kind: 'unit', x: 10, y: 10, label: '1', value: 1, color: '#FFD23F', w: 30, h: 30 }] };
   assert.equal((await M.saveArea(kids[1], s.id, kids[1].id, work)).ok, true);
   assert.equal((await as(boss)(`/api/manipulatives/live/${s.id}/end`, { method: 'POST', body: {} })).status, 200);
@@ -331,11 +331,11 @@ test('a room after recess: leaving keeps it live; an ended room reopens with the
   assert.ok((await M.getSession(s.id)).opened_at >= (await M.getSession(s.id)).created_at);
   // Students rejoin (by code, as after recess) and get their own squares back, their work in them.
   for (const k of kids) assert.equal((await M.join(k, { code: s.code })).ok, true);
-  assert.deepEqual(Object.fromEntries((await qa.all('SELECT user_id, slot FROM manip_work WHERE session_id=?', s.id)).map(x => [x.user_id, x.slot])), slots);
-  assert.equal(JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kids[1].id)).state).pieces.length, 1);
+  assert.deepEqual(Object.fromEntries((await q.all('SELECT user_id, slot FROM manip_work WHERE session_id=?', s.id)).map(x => [x.user_id, x.slot])), slots);
+  assert.equal(JSON.parse((await q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kids[1].id)).state).pieces.length, 1);
   assert.equal((await M.saveArea(kids[1], s.id, kids[1].id, work)).ok, true, 'they can work again');
   // Its 12 hours start again from the reopening.
-  await qa.run('UPDATE manip_sessions SET created_at=? WHERE id=?', Date.now() - (M.SESSION_HOURS + 5) * 3600e3, s.id);
+  await q.run('UPDATE manip_sessions SET created_at=? WHERE id=?', Date.now() - (M.SESSION_HOURS + 5) * 3600e3, s.id);
   await M.prune();
   assert.equal((await M.getSession(s.id)).status, 'active');
   // Rename; delete only once ended (its work with it).
@@ -344,11 +344,11 @@ test('a room after recess: leaving keeps it live; an ended room reopens with the
   await M.end(boss, s.id);
   assert.equal((await as(boss)(`/api/manipulatives/live/${s.id}/delete`, { method: 'POST', body: {} })).status, 200);
   assert.equal(await M.getSession(s.id), null);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id)).n, 0);
   // Ended rooms go KEEP_DAYS after they end, as before: no reopening after that.
   const s2 = (await M.createSession(boss, { classId: A.id, tool: 'clock' })).session;
   await M.end(boss, s2.id);
-  await qa.run('UPDATE manip_sessions SET ended_at=? WHERE id=?', Date.now() - (M.KEEP_DAYS + 1) * 86400e3, s2.id);
+  await q.run('UPDATE manip_sessions SET ended_at=? WHERE id=?', Date.now() - (M.KEEP_DAYS + 1) * 86400e3, s2.id);
   await M.prune();
   assert.equal((await as(boss)(`/api/manipulatives/live/${s2.id}/reopen`, { method: 'POST', body: {} })).status, 404);
 });
@@ -357,10 +357,10 @@ test('account deletion takes the teacher\'s drafts with their boards', async () 
   const { boss } = await world();
   standIn();
   try { const id = (await D.start(boss, { tool: 'clock', brief: 'Clocks again' })).job.id; await D.settled(id); } finally { M.hooks.create = null; }
-  assert.ok((await qa.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', boss.id)).n > 0);
+  assert.ok((await q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', boss.id)).n > 0);
   await M.forgetUser(boss.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', boss.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', boss.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', boss.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', boss.id)).n, 0);
 });
 
 test('Draft with AI asks for plain JSON (no strict schema, which hung in production) and reads it from a fence or a sentence', async () => {

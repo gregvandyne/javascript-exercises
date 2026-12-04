@@ -87,7 +87,7 @@ async function setup() {
   if (env) return env;
   const { config } = await import('../../server/config.js');
   config.anthropicKey = '';
-  const { qa } = await import('../../server/db.js');
+  const { q } = await import('../../server/db.js');
   const { createUser, startSession, getUser } = await import('../../server/auth.js');
   const S = await import('../../server/services/schools.js');
   const D = await import('../../server/services/dash.js');
@@ -98,7 +98,7 @@ async function setup() {
   const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Teacher', role: 'teacher' })).user.id);
   const C = (await S.createClass(T, school.id, { name: 'Class 4B' })).class;
   const kid = await getUser((await S.createSchoolAccount(T, school.id, { rosterName: 'Kid' })).user.id); await S.addToClass(boss, C.id, kid.id);
-  await qa.run('UPDATE users SET display_name=? WHERE id=?', 'QuietPanda88', kid.id);
+  await q.run('UPDATE users SET display_name=? WHERE id=?', 'QuietPanda88', kid.id);
   await D.ensureLayouts(T, C, tFor('en'));
   const first = (await D.layoutsOf(C.id, T.id))[0];
   const widgets = [

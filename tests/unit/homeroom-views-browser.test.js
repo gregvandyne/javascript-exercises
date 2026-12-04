@@ -23,7 +23,7 @@ const HS = await import('../../server/services/homeroom-staged.js');
 const L = await import('../../server/services/lessons.js');
 const P = await import('../../server/services/progress.js');
 const games = await import('../../server/services/games.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
@@ -51,7 +51,7 @@ const kids = await Promise.all(
 const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 const game = await games.createGame(official.id, { title: 'Fraction Pizza' });
 const gv = await games.addVersion(game.id, '<!doctype html><title>x</title><p>Pizza game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-hv', icon='🍕' WHERE id=?", gv.id, game.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='fraction-pizza-hv', icon='🍕' WHERE id=?", gv.id, game.id);
 const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;

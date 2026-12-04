@@ -14,7 +14,7 @@
 // name only after the child said yes, and never today's activity, school-charged messages or anything about school.
 // With billing off (no STRIPE_API_KEY) none of this is shown or reachable, but grown-up accounts stay grown-ups.
 import crypto from 'node:crypto';
-import { uid, now, audit, today, qa, txa } from '../db.js';
+import { uid, now, audit, today, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { sign, accountKind, getUser, isGrownup, parseCookies, createUser, getUserByName, isRetiredName, cleanName, checkPassword, verifyPassword, setPassword, endSessions } from '../auth.js';
 import { billingOn } from './stripe.js';
@@ -76,31 +76,31 @@ export { looksLikeLinkCode };
  *  admin or a grown-up), not banned. */
 export const isChildAccount = async u => !!u && !u.is_guest && !u.banned && !isGrownup(u) && u.role !== 'admin' && (await accountKind(u)) === 'standard';
 
-export const familyById = async id => (id ? (await qa.get('SELECT * FROM families WHERE id=?', String(id))) || null : null);
-export const familyOfOwner = async userId => (userId ? (await qa.get('SELECT * FROM families WHERE owner_id=?', userId)) || null : null);
+export const familyById = async id => (id ? (await q.get('SELECT * FROM families WHERE id=?', String(id))) || null : null);
+export const familyOfOwner = async userId => (userId ? (await q.get('SELECT * FROM families WHERE owner_id=?', userId)) || null : null);
 /** The grown-up said a free family is fine: the /family checklist folds to its "All set" line (routes/family.js). */
-export const hideChecklist = async familyId => (await qa.run('UPDATE families SET checklist_hidden_at=? WHERE id=? AND checklist_hidden_at IS NULL', now(), familyId)).changes > 0;
+export const hideChecklist = async familyId => (await q.run('UPDATE families SET checklist_hidden_at=? WHERE id=? AND checklist_hidden_at IS NULL', now(), familyId)).changes > 0;
 /** The grown-up's family, made the first time it is needed (sign-up makes it). */
 export async function ensureFamily(grownup) {
   if (!isGrownup(grownup)) return null;
   const f = await familyOfOwner(grownup.id); if (f) return f;
   const id = uid(12);
-  await qa.run('INSERT OR IGNORE INTO families(id, owner_id, created_at) VALUES (?,?,?)', id, grownup.id, now());
+  await q.run('INSERT OR IGNORE INTO families(id, owner_id, created_at) VALUES (?,?,?)', id, grownup.id, now());
   const fam = await familyOfOwner(grownup.id);
   if (fam.id === id) await audit(grownup.id, 'family.create', fam.id);
   return fam;
 }
 // A family can own a plan when its grown-up's account exists and isn't banned (metadata from Stripe is checked here).
-registerOwnerKind('family', async id => !!(await qa.get('SELECT 1 FROM families f JOIN users u ON u.id=f.owner_id WHERE f.id=? AND u.banned=0', id)));
+registerOwnerKind('family', async id => !!(await q.get('SELECT 1 FROM families f JOIN users u ON u.id=f.owner_id WHERE f.id=? AND u.banned=0', id)));
 
 /** Pending requests older than PENDING_TTL are gone (also swept by the daily job). */
 async function dropExpired(childId = null, t = now()) {
-  if (childId) await qa.run("DELETE FROM family_children WHERE child_id=? AND status='pending' AND requested_at<=?", childId, t - PENDING_TTL);
-  else await qa.run("DELETE FROM family_children WHERE status='pending' AND requested_at<=?", t - PENDING_TTL);
+  if (childId) await q.run("DELETE FROM family_children WHERE child_id=? AND status='pending' AND requested_at<=?", childId, t - PENDING_TTL);
+  else await q.run("DELETE FROM family_children WHERE status='pending' AND requested_at<=?", t - PENDING_TTL);
 }
 /** The child's live row (pending and not expired, or linked), or null. */
 export async function liveRowOf(childId, t = now()) {
-  const r = await qa.get('SELECT * FROM family_children WHERE child_id=? AND unlinked_at IS NULL', childId);
+  const r = await q.get('SELECT * FROM family_children WHERE child_id=? AND unlinked_at IS NULL', childId);
   if (!r) return null;
   if (r.status === 'pending' && r.requested_at <= t - PENDING_TTL) return null;
   return r;
@@ -109,12 +109,12 @@ export const linkOf = async childId => { const r = await liveRowOf(childId); ret
 export const pendingOf = async childId => { const r = await liveRowOf(childId); return r && r.status === 'pending' ? r : null; };
 /** The child's code that still works: { expiresAt } or null (the code itself is never kept). */
 export async function openCode(childId, t = now()) {
-  const r = await qa.get('SELECT expires_at FROM family_link_codes WHERE child_id=? AND used_at IS NULL AND expires_at>? ORDER BY expires_at DESC', childId, t);
+  const r = await q.get('SELECT expires_at FROM family_link_codes WHERE child_id=? AND used_at IS NULL AND expires_at>? ORDER BY expires_at DESC', childId, t);
   return r ? { expiresAt: r.expires_at } : null;
 }
 /** Live rows (pending, not expired, and linked) of a family, oldest first. */
 export async function childrenOf(familyId, t = now()) {
-  return await qa.all(`SELECT fc.*, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.made_by_family, u.made_at FROM family_children fc JOIN users u ON u.id=fc.child_id
+  return await q.all(`SELECT fc.*, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.made_by_family, u.made_at FROM family_children fc JOIN users u ON u.id=fc.child_id
     WHERE fc.family_id=? AND fc.unlinked_at IS NULL AND (fc.status='linked' OR fc.requested_at>?) ORDER BY fc.requested_at`, familyId, t - PENDING_TTL);
 }
 /** For the nav badge on Me: 1 when a request waits for the child's answer. */
@@ -129,10 +129,10 @@ export async function createCode(child) {
   const live = await liveRowOf(child.id, t);
   if (live) return fail(live.status === 'linked' ? 'linked' : 'pending');
   const code = newCodeText();
-  await txa(async () => {
+  await tx(async () => {
     // One open code per child: a new one ends the old one (kept until the retention job deletes it).
-    await qa.run('UPDATE family_link_codes SET expires_at=? WHERE child_id=? AND used_at IS NULL AND expires_at>?', t, child.id, t);
-    await qa.run('INSERT INTO family_link_codes(code_hash, child_id, created_at, expires_at) VALUES (?,?,?,?)', hashCode(normLinkCode(code)), child.id, t, t + CODE_TTL);
+    await q.run('UPDATE family_link_codes SET expires_at=? WHERE child_id=? AND used_at IS NULL AND expires_at>?', t, child.id, t);
+    await q.run('INSERT INTO family_link_codes(code_hash, child_id, created_at, expires_at) VALUES (?,?,?,?)', hashCode(normLinkCode(code)), child.id, t, t + CODE_TTL);
   });
   await audit(child.id, 'family.code', child.id);
   return ok({ code, expiresAt: t + CODE_TTL });
@@ -144,13 +144,13 @@ export async function answer(child, what) {
   const t = now();
   const r = await pendingOf(child.id);
   if (!r) return fail('nothing');
-  await txa(async () => {
+  await tx(async () => {
     if (what === 'yes') {
-      await qa.run("UPDATE family_children SET status='linked', linked_at=? WHERE family_id=? AND child_id=? AND status='pending'", t, r.family_id, child.id);
+      await q.run("UPDATE family_children SET status='linked', linked_at=? WHERE family_id=? AND child_id=? AND status='pending'", t, r.family_id, child.id);
       await audit(child.id, 'family.link', r.family_id, { child: child.id });
       await funnel.bump('parent.child');   // a daily total only (services/funnel.js): nothing about which child
     } else {
-      await qa.run("DELETE FROM family_children WHERE family_id=? AND child_id=? AND status='pending'", r.family_id, child.id);
+      await q.run("DELETE FROM family_children WHERE family_id=? AND child_id=? AND status='pending'", r.family_id, child.id);
       if (what === 'report') await report(child.id, r.family_id, t);
       else await audit(child.id, 'family.link.decline', r.family_id, { child: child.id });
     }
@@ -159,7 +159,7 @@ export async function answer(child, what) {
 }
 async function report(childId, familyId, t, parentMade = false) {
   const id = uid(12);
-  await qa.run('INSERT INTO link_reports(id, child_id, family_id, created_at, parent_made) VALUES (?,?,?,?,?)', id, childId, familyId, t, parentMade ? 1 : 0);
+  await q.run('INSERT INTO link_reports(id, child_id, family_id, created_at, parent_made) VALUES (?,?,?,?,?)', id, childId, familyId, t, parentMade ? 1 : 0);
   await audit(childId, 'family.link.report', familyId, { child: childId, report: id, ...(parentMade ? { parentMade: true } : {}) });
   await adminAlert('report', { ref: id, summary: 'A child reported a family link', url: '/admin?tab=links' });
 }
@@ -181,10 +181,10 @@ export async function childLeaves(child, { reportIt = false, newPassword = null 
   const made = !!(await madeLinkOf(child));
   if (made && !newPassword) return fail('needPassword');
   const t = now();
-  await txa(async () => {
+  await tx(async () => {
     if (made) { await setPassword(child.id, String(newPassword)); await endSessions(child.id); }
     // made_link=0: the child cut the adult out (pauseMade then leaves this account alone).
-    await qa.run('UPDATE family_children SET unlinked_at=?, made_link=0 WHERE family_id=? AND child_id=? AND unlinked_at IS NULL', t, r.family_id, child.id);
+    await q.run('UPDATE family_children SET unlinked_at=?, made_link=0 WHERE family_id=? AND child_id=? AND unlinked_at IS NULL', t, r.family_id, child.id);
     await audit(child.id, 'family.unlink', r.family_id, { child: child.id, by: 'child' });
     if (reportIt) await report(child.id, r.family_id, t, made);
     if (made) await audit(child.id, 'user.password_change', child.id, { reason: 'family' });
@@ -201,7 +201,7 @@ export async function redeem(grownup, typed) {
   const c = normLinkCode(typed);
   if (!isCodeShape(c)) return fail('badCode');
   const t = now();
-  const row = await qa.get('SELECT * FROM family_link_codes WHERE code_hash=?', hashCode(c));
+  const row = await q.get('SELECT * FROM family_link_codes WHERE code_hash=?', hashCode(c));
   if (!row || row.used_at || row.expires_at <= t) return fail('badCode');
   const child = await getUser(row.child_id);
   if (!(await isChildAccount(child))) return fail('badCode');
@@ -212,13 +212,13 @@ export async function redeem(grownup, typed) {
   // A Basic plan covers one child: a second can't be linked while it is on (Family covers up to FAMILY_MAX_CHILDREN).
   if ((await childrenOf(fam.id, t)).length >= (await maxChildrenFor(fam.id))) return fail((await familyPlan(fam.id)).plan === 'basic' ? 'fullBasic' : 'full');
   let used = false;
-  await txa(async () => {
-    used = (await qa.run('UPDATE family_link_codes SET used_at=?, used_by=? WHERE code_hash=? AND used_at IS NULL', t, fam.id, row.code_hash)).changes === 1;
+  await tx(async () => {
+    used = (await q.run('UPDATE family_link_codes SET used_at=?, used_by=? WHERE code_hash=? AND used_at IS NULL', t, fam.id, row.code_hash)).changes === 1;
     if (!used) return;
     // An old unlinked row of the same pair is reused (one row per family and child).
     // made_link=0: a code link is never the link a parent-made account was made with, also when the family that made
     // the account links again after the child left (madeChild, madeLinkOf).
-    await qa.run(`INSERT INTO family_children(family_id, child_id, status, requested_at, made_link) VALUES (?,?,'pending',?,0)
+    await q.run(`INSERT INTO family_children(family_id, child_id, status, requested_at, made_link) VALUES (?,?,'pending',?,0)
       ON CONFLICT(family_id, child_id) DO UPDATE SET status='pending', requested_at=excluded.requested_at, linked_at=NULL, unlinked_at=NULL, made_link=0`, fam.id, child.id, t);
     await audit(grownup.id, 'family.link.request', fam.id, { child: child.id });
   });
@@ -233,14 +233,14 @@ export async function removeChild(grownup, token) {
   const fam = isGrownup(grownup) ? await familyOfOwner(grownup.id) : null;
   if (!fam) return fail('nothing');
   const want = String(token || '');
-  const r = (await qa.all('SELECT * FROM family_children WHERE family_id=? AND unlinked_at IS NULL', fam.id)).find(x => requestToken(fam.id, x.child_id) === want);
+  const r = (await q.all('SELECT * FROM family_children WHERE family_id=? AND unlinked_at IS NULL', fam.id)).find(x => requestToken(fam.id, x.child_id) === want);
   if (!r) return fail('nothing');
-  await txa(async () => {
+  await tx(async () => {
     if (r.status === 'pending') {
-      await qa.run("DELETE FROM family_children WHERE family_id=? AND child_id=? AND status='pending'", fam.id, r.child_id);
+      await q.run("DELETE FROM family_children WHERE family_id=? AND child_id=? AND status='pending'", fam.id, r.child_id);
       await audit(grownup.id, 'family.link.cancel', fam.id, { child: r.child_id });
     } else {
-      await qa.run('UPDATE family_children SET unlinked_at=? WHERE family_id=? AND child_id=? AND unlinked_at IS NULL', now(), fam.id, r.child_id);
+      await q.run('UPDATE family_children SET unlinked_at=? WHERE family_id=? AND child_id=? AND unlinked_at IS NULL', now(), fam.id, r.child_id);
       await audit(grownup.id, 'family.unlink', fam.id, { child: r.child_id, by: 'grownup' });
     }
   });
@@ -254,7 +254,7 @@ export async function removeChild(grownup, token) {
  */
 export async function childUsage(familyId, childId, t = now()) {
   const day = today(t), yesterday = today(t - DAY), monthStart = day.slice(0, 8) + '01';
-  const sum = async (from, to) => (await qa.get(`SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE user_id=? AND charged_to=? AND refunded=0
+  const sum = async (from, to) => (await q.get(`SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE user_id=? AND charged_to=? AND refunded=0
     AND charged_day>=? AND charged_day<?`, childId, `family:${familyId}`, from, to)).n;
   return { yesterday: await sum(yesterday, day), month: monthStart < day ? await sum(monthStart, day) : 0 };
 }
@@ -262,9 +262,9 @@ export async function childUsage(familyId, childId, t = now()) {
  *  the end of yesterday (never today), but every message they sent (free ones too: it is their own use, and the free
  *  messages are what most grown-ups have). familyId only checks they own that family. */
 export async function ownerUsage(familyId, ownerId, t = now()) {
-  if (!(await qa.get('SELECT 1 FROM families WHERE id=? AND owner_id=?', familyId, ownerId))) return { yesterday: 0, month: 0 };
+  if (!(await q.get('SELECT 1 FROM families WHERE id=? AND owner_id=?', familyId, ownerId))) return { yesterday: 0, month: 0 };
   const day = today(t), yesterday = today(t - DAY), monthStart = day.slice(0, 8) + '01';
-  const sum = async (from, to) => (await qa.get(`SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE user_id=? AND refunded=0
+  const sum = async (from, to) => (await q.get(`SELECT COALESCE(SUM(weight), 0) n FROM builder_turns WHERE user_id=? AND refunded=0
     AND charged_day>=? AND charged_day<?`, ownerId, from, to)).n;
   return { yesterday: await sum(yesterday, day), month: monthStart < day ? await sum(monthStart, day) : 0 };
 }
@@ -303,7 +303,7 @@ export function nameLikeGrownup(name, grownupName) {
   return false;
 }
 /** Accounts this family made in the window ending at t. */
-const madeSince = async (familyId, since) => (await qa.get('SELECT COUNT(*) n FROM users WHERE made_by_family=? AND made_at>?', familyId, since)).n;
+const madeSince = async (familyId, since) => (await q.get('SELECT COUNT(*) n FROM users WHERE made_by_family=? AND made_at>?', familyId, since)).n;
 /** Which creation limit this family is at now: 'yearCap' | 'dayCap' | 'full' | 'fullBasic', or null. */
 export async function madeLimit(fam, t = now()) {
   if ((await madeSince(fam.id, t - MADE.year)) >= MADE.perYear) return 'yearCap';
@@ -335,7 +335,7 @@ export async function createChildAccount(
 ) {
   if (!isGrownup(grownup) || grownup.banned) return fail('notGrownup');
   const fam = await ensureFamily(grownup);
-  if (await qa.get("SELECT 1 FROM link_reports WHERE family_id=? AND status='open'", fam.id)) return fail('reported');
+  if (await q.get("SELECT 1 FROM link_reports WHERE family_id=? AND status='open'", fam.id)) return fail('reported');
   if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return fail('slowDown');
   if (count(`signup:${ip}`) >= SIGNUP.perHour) return fail('tooManySignups');
   const cap = await madeLimit(fam, at); if (cap) return fail(cap);
@@ -352,13 +352,13 @@ export async function createChildAccount(
   if (!yes(guardian)) return { ok: false, code: 'needGuardian', field: 'guardian' };
   let child;
   try {
-    await txa(async () => {
+    await tx(async () => {
       const again = await madeLimit(fam, at); if (again) throw new Refused(again);
       child = await createUser({ username: n.value, password: pw });
-      await qa.run('UPDATE users SET made_by=?, made_by_family=?, made_at=? WHERE id=?', grownup.id, fam.id, at, child.id);
-      await qa.run(`INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at, made_link) VALUES (?,?,'linked',?,?,1)
+      await q.run('UPDATE users SET made_by=?, made_by_family=?, made_at=? WHERE id=?', grownup.id, fam.id, at, child.id);
+      await q.run(`INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at, made_link) VALUES (?,?,'linked',?,?,1)
         ON CONFLICT(family_id, child_id) DO UPDATE SET status='linked', requested_at=excluded.requested_at, linked_at=excluded.linked_at, unlinked_at=NULL, made_link=1`, fam.id, child.id, at, at);
-      await qa.run('INSERT INTO family_notice_acks(id, child_id, family_id, grownup_id, notice_version, method, guardian_statement, created_at) VALUES (?,?,?,?,?,?,?,?)',
+      await q.run('INSERT INTO family_notice_acks(id, child_id, family_id, grownup_id, notice_version, method, guardian_statement, created_at) VALUES (?,?,?,?,?,?,?,?)',
         uid(12), child.id, fam.id, grownup.id, String(noticeVersion), NOTICE_METHOD, 1, at);
       await audit(grownup.id, 'user.signup', child.id, { by_grownup: grownup.id, family: fam.id, parentMade: true });
       await audit(grownup.id, 'family.child.create', fam.id, { child: child.id });
@@ -399,7 +399,7 @@ export async function madeChild(grownup, token) {
   const fam = isGrownup(grownup) && !grownup.banned ? await familyOfOwner(grownup.id) : null;
   if (!fam) return null;
   const want = String(token || '');
-  const row = (await qa.all("SELECT * FROM family_children WHERE family_id=? AND status='linked' AND unlinked_at IS NULL AND made_link=1", fam.id)).find(x => requestToken(fam.id, x.child_id) === want);
+  const row = (await q.all("SELECT * FROM family_children WHERE family_id=? AND status='linked' AND unlinked_at IS NULL AND made_link=1", fam.id)).find(x => requestToken(fam.id, x.child_id) === want);
   const child = row && (await getUser(row.child_id));
   if (!child || child.made_by_family !== fam.id || child.is_guest || isGrownup(child)) return null;
   if (child.banned || child.managed_school || (await accountKind(child)) !== 'standard') return null;
@@ -408,28 +408,28 @@ export async function madeChild(grownup, token) {
 /** The grown-up sets a new password for a child they made (route: step-up, the rules checked): every sign-in of the
  *  child ends, and the child is told once on their next page (users.pw_reset_note_at, views/layout.js). */
 export async function resetChildPassword(grownup, child, password) {
-  await txa(async () => {
+  await tx(async () => {
     await setPassword(child.id, String(password), { signOutEverywhere: true });
-    await qa.run('UPDATE users SET pw_reset_note_at=? WHERE id=?', now(), child.id);
+    await q.run('UPDATE users SET pw_reset_note_at=? WHERE id=?', now(), child.id);
     await audit(grownup.id, 'family.child.password_reset', child.id, { child: child.id });
   });
 }
 /** OK on the first-sign-in card in a sign-in a grown-up's Switch started: hidden for that sign-in only (sessions.via). */
-export const madeCardOkThisSession = async sessionId => (await qa.run("UPDATE sessions SET made_card_ok=1 WHERE id=? AND via='switch'", String(sessionId || ''))).changes > 0;
+export const madeCardOkThisSession = async sessionId => (await q.run("UPDATE sessions SET made_card_ok=1 WHERE id=? AND via='switch'", String(sessionId || ''))).changes > 0;
 /** The child answered the first-sign-in card (only from a sign-in of their own: routes/family.js made-seen). */
-export const madeNoteSeen = async childId => (await qa.run('UPDATE users SET made_note_seen_at=? WHERE id=? AND made_note_seen_at IS NULL', now(), childId)).changes > 0;
+export const madeNoteSeen = async childId => (await q.run('UPDATE users SET made_note_seen_at=? WHERE id=? AND made_note_seen_at IS NULL', now(), childId)).changes > 0;
 /** The one-time "your grown-up gave your account a new password" note: true once (then cleared). */
-export const takePwResetNote = async childId => (await qa.run('UPDATE users SET pw_reset_note_at=NULL WHERE id=? AND pw_reset_note_at IS NOT NULL', childId)).changes > 0;
+export const takePwResetNote = async childId => (await q.run('UPDATE users SET pw_reset_note_at=NULL WHERE id=? AND pw_reset_note_at IS NOT NULL', childId)).changes > 0;
 /**
  * "What we keep" for a made child: counts only, never content, as of the end of yesterday (UTC), so nothing shows what
  * the child did today. One entry per GROWNUP_SEES category, plus when the account was made and the notice version.
  */
 export async function keptCounts(childId, t = now()) {
   const cut = Date.parse(`${today(t)}T00:00:00Z`);
-  const n = async (sql, ...p) => (await qa.get(sql, ...p)).n;
-  const games = await qa.get("SELECT COUNT(*) n, COALESCE(SUM(status='published' AND visibility='public'), 0) pub FROM games WHERE owner_id=? AND status!='deleted' AND created_at<?", childId, cut);
+  const n = async (sql, ...p) => (await q.get(sql, ...p)).n;
+  const games = await q.get("SELECT COUNT(*) n, COALESCE(SUM(status='published' AND visibility='public'), 0) pub FROM games WHERE owner_id=? AND status!='deleted' AND created_at<?", childId, cut);
   const u = (await getUser(childId)) || {};
-  const ack = await qa.get('SELECT notice_version, created_at FROM family_notice_acks WHERE child_id=?', childId);
+  const ack = await q.get('SELECT notice_version, created_at FROM family_notice_acks WHERE child_id=?', childId);
   return {
     extras: null,   // shown on /family itself (childUsage), not repeated here
     games: { n: games.n, public: games.pub },
@@ -440,7 +440,7 @@ export async function keptCounts(childId, t = now()) {
     friends: await n("SELECT COUNT(*) n FROM friends WHERE user_id=? AND status='accepted' AND created_at<?", childId, cut),
     messages: await n('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND created_at<?', childId, cut),
     photo: !!(u.photo_at && u.photo_at < cut),
-    signins: (await qa.all('SELECT ua, created_at FROM sessions WHERE user_id=? AND expires_at>? AND created_at<? ORDER BY created_at', childId, t, cut)).map(r => ({ ua: r.ua, since: r.created_at })),
+    signins: (await q.all('SELECT ua, created_at FROM sessions WHERE user_id=? AND expires_at>? AND created_at<? ORDER BY created_at', childId, t, cut)).map(r => ({ ua: r.ua, since: r.created_at })),
     madeAt: u.made_at || null,
     notice: ack ? ack.notice_version : null,
   };
@@ -453,7 +453,7 @@ const PAUSABLE = `SELECT u.id FROM users u WHERE u.made_by=? AND u.banned=0 AND 
   AND EXISTS (SELECT 1 FROM family_children fc WHERE fc.child_id=u.id AND fc.family_id=u.made_by_family AND fc.made_link=1)
   AND NOT EXISTS (SELECT 1 FROM link_reports r WHERE r.child_id=u.id AND r.family_id=u.made_by_family)
   AND NOT EXISTS (SELECT 1 FROM family_children o WHERE o.child_id=u.id AND o.family_id!=u.made_by_family AND o.unlinked_at IS NULL)`;
-export const pausableMade = async grownupId => (await qa.all(PAUSABLE, String(grownupId || ''))).map(r => r.id);
+export const pausableMade = async grownupId => (await q.all(PAUSABLE, String(grownupId || ''))).map(r => r.id);
 /** The admin's "Pause all accounts this grown-up made" (after a ban): each pausable one (pausableMade) banned with reason
  *  made-by-banned, so the admin can review them. -> how many were paused. `ban`: services/moderation.js banUser. */
 export async function pauseMade(admin, grownupId, ban) {
@@ -465,7 +465,7 @@ export async function pauseMade(admin, grownupId, ban) {
 
 // ---------------------------------------------------------------- the platform admin
 export async function openReports(limit = 100) {
-  return await qa.all(`SELECT r.*, c.username AS child_name, c.display_name AS child_display, c.avatar AS child_avatar, c.color AS child_color, c.photo_at AS child_photo_at, c.banned AS child_banned,
+  return await q.all(`SELECT r.*, c.username AS child_name, c.display_name AS child_display, c.avatar AS child_avatar, c.color AS child_color, c.photo_at AS child_photo_at, c.banned AS child_banned,
       o.id AS owner_id, o.username AS owner_name, o.created_at AS owner_created, o.banned AS owner_banned,
       (SELECT COUNT(*) FROM link_reports x WHERE x.family_id=r.family_id) AS family_reports,
       (SELECT COUNT(*) FROM users m WHERE m.made_by_family=r.family_id) AS made_count,
@@ -473,27 +473,27 @@ export async function openReports(limit = 100) {
     FROM link_reports r JOIN users c ON c.id=r.child_id LEFT JOIN families f ON f.id=r.family_id LEFT JOIN users o ON o.id=f.owner_id
     WHERE r.status='open' ORDER BY r.created_at LIMIT ?`, limit);
 }
-export const openReportCount = async () => (await qa.get("SELECT COUNT(*) n FROM link_reports WHERE status='open'")).n;
+export const openReportCount = async () => (await q.get("SELECT COUNT(*) n FROM link_reports WHERE status='open'")).n;
 export async function resolveReport(admin, id) {
-  const n = (await qa.run("UPDATE link_reports SET status='resolved', resolved_by=?, resolved_at=? WHERE id=? AND status='open'", admin.id, now(), String(id || ''))).changes;
+  const n = (await q.run("UPDATE link_reports SET status='resolved', resolved_by=?, resolved_at=? WHERE id=? AND status='open'", admin.id, now(), String(id || ''))).changes;
   if (n) await audit(admin.id, 'admin.link_report.resolve', String(id));
   return n > 0;
 }
-export const reportById = async id => (await qa.get('SELECT * FROM link_reports WHERE id=?', String(id || ''))) || null;
+export const reportById = async id => (await q.get('SELECT * FROM link_reports WHERE id=?', String(id || ''))) || null;
 /** Links shown in the admin's user lookup: the child's family (as a child) or the family's children (as a grown-up). */
 export async function adminLinks(userId) {
-  const asChild = await qa.all(`SELECT fc.*, o.username AS owner_name FROM family_children fc JOIN families f ON f.id=fc.family_id JOIN users o ON o.id=f.owner_id
+  const asChild = await q.all(`SELECT fc.*, o.username AS owner_name FROM family_children fc JOIN families f ON f.id=fc.family_id JOIN users o ON o.id=f.owner_id
     WHERE fc.child_id=? AND fc.unlinked_at IS NULL`, userId);
   const fam = await familyOfOwner(userId);
-  const kids = fam ? await qa.all(`SELECT fc.*, u.username AS child_name FROM family_children fc JOIN users u ON u.id=fc.child_id
+  const kids = fam ? await q.all(`SELECT fc.*, u.username AS child_name FROM family_children fc JOIN users u ON u.id=fc.child_id
     WHERE fc.family_id=? AND fc.unlinked_at IS NULL`, fam.id) : [];
   // Parent-made accounts: who made this one (kept after an unlink or a deletion), and the accounts this family made.
-  const madeBy = (await qa.get('SELECT u.made_by, u.made_by_family, u.made_at, o.username AS maker_name FROM users u LEFT JOIN users o ON o.id=u.made_by WHERE u.id=? AND u.made_by IS NOT NULL', userId)) || null;
+  const madeBy = (await q.get('SELECT u.made_by, u.made_by_family, u.made_at, o.username AS maker_name FROM users u LEFT JOIN users o ON o.id=u.made_by WHERE u.id=? AND u.made_by IS NOT NULL', userId)) || null;
   // status: deleted | paused | linked (the link made with the account) | relinked (left, then linked again by code) |
   // reported (the child reported this family) | left (the child left with a new password) | unlinked (ended by someone
   // else, e.g. the grown-up's ban). pausable: what "Pause all" would pause (pausableMade).
   const pausable = new Set(fam ? await pausableMade(userId) : []);
-  const made = fam ? (await qa.all(`SELECT u.id, u.username, u.banned, u.password_hash IS NULL AS gone, u.made_at, l.made_link, l.unlinked_at IS NULL AND l.status='linked' AS live,
+  const made = fam ? (await q.all(`SELECT u.id, u.username, u.banned, u.password_hash IS NULL AS gone, u.made_at, l.made_link, l.unlinked_at IS NULL AND l.status='linked' AS live,
       EXISTS (SELECT 1 FROM link_reports r WHERE r.child_id=u.id AND r.family_id=u.made_by_family) AS reported
     FROM users u LEFT JOIN family_children l ON l.family_id=u.made_by_family AND l.child_id=u.id WHERE u.made_by_family=? ORDER BY u.made_at`, fam.id))
     .map(r => ({ ...r, pausable: pausable.has(r.id), status: r.gone ? 'deleted' : r.banned ? 'paused' : r.live ? (r.made_link ? 'linked' : 'relinked') : r.reported ? 'reported' : r.made_link === 0 ? 'left' : 'unlinked' })) : [];
@@ -503,11 +503,11 @@ export async function adminLinks(userId) {
 }
 /** The platform admin breaks a link (or a pending request). */
 export async function adminUnlink(admin, familyId, childId) {
-  const r = await qa.get('SELECT * FROM family_children WHERE family_id=? AND child_id=? AND unlinked_at IS NULL', String(familyId || ''), String(childId || ''));
+  const r = await q.get('SELECT * FROM family_children WHERE family_id=? AND child_id=? AND unlinked_at IS NULL', String(familyId || ''), String(childId || ''));
   if (!r) return false;
-  await txa(async () => {
-    if (r.status === 'pending') await qa.run("DELETE FROM family_children WHERE family_id=? AND child_id=? AND status='pending'", r.family_id, r.child_id);
-    else await qa.run('UPDATE family_children SET unlinked_at=? WHERE family_id=? AND child_id=?', now(), r.family_id, r.child_id);
+  await tx(async () => {
+    if (r.status === 'pending') await q.run("DELETE FROM family_children WHERE family_id=? AND child_id=? AND status='pending'", r.family_id, r.child_id);
+    else await q.run('UPDATE family_children SET unlinked_at=? WHERE family_id=? AND child_id=?', now(), r.family_id, r.child_id);
     await audit(admin.id, 'admin.family.unlink', r.family_id, { child: r.child_id, status: r.status });
   });
   return true;
@@ -520,15 +520,15 @@ export async function adminUnlink(admin, familyId, childId) {
 export async function unlinkAll(userId, actorId = null, reason = '') {
   const t = now();
   const fam = await familyOfOwner(userId);
-  const rows = await qa.all(`SELECT * FROM family_children WHERE unlinked_at IS NULL AND (child_id=? ${fam ? 'OR family_id=?' : ''})`, ...(fam ? [userId, fam.id] : [userId]));
+  const rows = await q.all(`SELECT * FROM family_children WHERE unlinked_at IS NULL AND (child_id=? ${fam ? 'OR family_id=?' : ''})`, ...(fam ? [userId, fam.id] : [userId]));
   for (const r of rows) {
-    if (r.status === 'pending') await qa.run("DELETE FROM family_children WHERE family_id=? AND child_id=? AND status='pending'", r.family_id, r.child_id);
+    if (r.status === 'pending') await q.run("DELETE FROM family_children WHERE family_id=? AND child_id=? AND status='pending'", r.family_id, r.child_id);
     else {
-      await qa.run('UPDATE family_children SET unlinked_at=? WHERE family_id=? AND child_id=?', t, r.family_id, r.child_id);
+      await q.run('UPDATE family_children SET unlinked_at=? WHERE family_id=? AND child_id=?', t, r.family_id, r.child_id);
       await audit(actorId, 'family.unlink', r.family_id, { child: r.child_id, by: reason || 'system' });
     }
   }
-  await qa.run('UPDATE family_link_codes SET expires_at=? WHERE child_id=? AND used_at IS NULL AND expires_at>?', t, userId, t);
+  await q.run('UPDATE family_link_codes SET expires_at=? WHERE child_id=? AND used_at IS NULL AND expires_at>?', t, userId, t);
   return rows.length;
 }
 
@@ -536,12 +536,12 @@ export async function unlinkAll(userId, actorId = null, reason = '') {
 /** Deletes what the privacy text says we delete: codes 30 days after they were used or ran out, requests nobody
  *  answered within 24 hours, unlinked rows 90 days after unlinking, resolved reports after a year. */
 export async function retention(t = now()) {
-  return await txa(async () => ({
-    codes: (await qa.run('DELETE FROM family_link_codes WHERE COALESCE(used_at, expires_at) < ? OR expires_at < ?', t - KEEP.codes, t - KEEP.codes)).changes,
-    pending: (await qa.run("DELETE FROM family_children WHERE status='pending' AND unlinked_at IS NULL AND requested_at <= ?", t - PENDING_TTL)).changes,
-    unlinked: (await qa.run('DELETE FROM family_children WHERE unlinked_at IS NOT NULL AND unlinked_at < ?', t - KEEP.unlinked)).changes,
-    reports: (await qa.run("DELETE FROM link_reports WHERE status!='open' AND resolved_at < ?", t - KEEP.reports)).changes,
-    reservedNames: (await qa.run('DELETE FROM reserved_names WHERE until <= ?', t)).changes
+  return await tx(async () => ({
+    codes: (await q.run('DELETE FROM family_link_codes WHERE COALESCE(used_at, expires_at) < ? OR expires_at < ?', t - KEEP.codes, t - KEEP.codes)).changes,
+    pending: (await q.run("DELETE FROM family_children WHERE status='pending' AND unlinked_at IS NULL AND requested_at <= ?", t - PENDING_TTL)).changes,
+    unlinked: (await q.run('DELETE FROM family_children WHERE unlinked_at IS NOT NULL AND unlinked_at < ?', t - KEEP.unlinked)).changes,
+    reports: (await q.run("DELETE FROM link_reports WHERE status!='open' AND resolved_at < ?", t - KEEP.reports)).changes,
+    reservedNames: (await q.run('DELETE FROM reserved_names WHERE until <= ?', t)).changes
   }));
 }
 register('family-retention', DAY, retention, { firstAfterMs: 5 * 60e3 });

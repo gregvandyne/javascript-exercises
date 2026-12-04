@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const G = await import('../../server/services/games.js');
 const C = await import('../../server/services/courses.js');
@@ -103,7 +103,7 @@ test('the course page: band picker first, then the map with steps in order, stat
   assert.match(map, /Units 1–2/); assert.match(map, /Tech choices/); assert.match(map, /href="\/build"/);
   assert.match(map, /0 of 19 steps done/);
   assert.match(map, /name="band" value="2" id="band-switch">Switch to Pro/);
-  const guest = await qa.get("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.is_guest=1 ORDER BY s.created_at DESC LIMIT 1");
+  const guest = await q.get("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.is_guest=1 ORDER BY s.created_at DESC LIMIT 1");
   assert.equal(await C.getBand(guest, course), '1b');
   // Switching keeps the progress of both bands apart.
   await post('/courses/cs-quest/band', guest, { band: '2' }, { form: true });
@@ -170,7 +170,7 @@ test('read -> check (graded on the server) -> game module -> the next step opens
   assert.equal(play.status, 200);
   assert.match(play.text, /href="\/courses\/cs-quest\/1b-1\.1#play"/, 'back goes to the step');
   assert.match(play.text, /"cstep":\{"course":"cs-quest","step":"1b-1\.1"\}/, 'the play page carries the course step, so a win can be reported for it');
-  const row = await qa.get('SELECT * FROM course_progress WHERE user_id=? AND step=?', kid.id, '1b-1.1');
+  const row = await q.get('SELECT * FROM course_progress WHERE user_id=? AND step=?', kid.id, '1b-1.1');
   assert.ok(row.played_at > 0 && row.check_score === 2);
   assert.equal(row.completed_at, null);
   const started = await C.stateOf(kid, course, '1b-1.1');
@@ -182,7 +182,7 @@ test('read -> check (graded on the server) -> game module -> the next step opens
 
   // The game reports the module finished (the play page posts the win): now the step completes and the next opens.
   assert.deepEqual((await post('/api/courses/cs-quest/1b-1.1/complete', kid, {})).json, { ok: true, complete: true });
-  assert.ok((await qa.get('SELECT completed_at FROM course_progress WHERE user_id=? AND step=?', kid.id, '1b-1.1')).completed_at > 0);
+  assert.ok((await q.get('SELECT completed_at FROM course_progress WHERE user_id=? AND step=?', kid.id, '1b-1.1')).completed_at > 0);
   assert.ok((await C.stateOf(kid, course, '1b-1.1')).complete);
   assert.equal((await C.stateOf(kid, course, '1b-1.2')).open, true);
   assert.equal((await get('/courses/cs-quest/1b-1.2', kid)).status, 200);
@@ -213,7 +213,7 @@ test('an owner/admin arrival with a step context keeps it: the win can be report
   const early = await get('/play/robo-route?course=cs-quest&cstep=1b-1.1&chapter=sequences&band=1b&lock=1', admin);
   assert.equal(early.status, 200);
   assert.doesNotMatch(early.text, /"cstep"/, 'no step context before the check is passed');
-  assert.equal(await qa.get('SELECT played_at FROM course_progress WHERE user_id=? AND step=?', admin.id, '1b-1.1'), undefined);
+  assert.equal(await q.get('SELECT played_at FROM course_progress WHERE user_id=? AND step=?', admin.id, '1b-1.1'), undefined);
   // Pass the check (admins are not grownup accounts: the step APIs record for them), then take the
   // step's own Play link: the context is honoured, the module is marked started, the win records.
   await post('/api/courses/cs-quest/1b-1.1/read', admin, {});
@@ -222,7 +222,7 @@ test('an owner/admin arrival with a step context keeps it: the win can be report
   assert.equal(play.status, 200);
   assert.match(play.text, /"cstep":\{"course":"cs-quest","step":"1b-1\.1"\}/, 'the play page carries the course step for an admin too');
   assert.match(play.text, /"backHref":"\/courses\/cs-quest\/1b-1\.1#play"/, 'and the way back (the finish bar and BRB.back use it)');
-  const row = await qa.get('SELECT * FROM course_progress WHERE user_id=? AND step=?', admin.id, '1b-1.1');
+  const row = await q.get('SELECT * FROM course_progress WHERE user_id=? AND step=?', admin.id, '1b-1.1');
   assert.ok(row.played_at > 0 && row.completed_at === null, 'entered, not yet finished');
   assert.deepEqual((await post('/api/courses/cs-quest/1b-1.1/complete', admin, {})).json, { ok: true, complete: true });
   assert.ok((await C.stateOf(admin, course, '1b-1.1')).complete);
@@ -241,7 +241,7 @@ test('the completion endpoint: only an entered, check-passed game step can be fi
   // Signed out is refused.
   assert.equal((await post('/api/courses/cs-quest/1b-1.1/complete', null, {})).status, 401);
   // Nothing was recorded.
-  assert.equal(await qa.get('SELECT completed_at FROM course_progress WHERE user_id=? AND step=?', kid.id, '1b-1.1'), undefined);
+  assert.equal(await q.get('SELECT completed_at FROM course_progress WHERE user_id=? AND step=?', kid.id, '1b-1.1'), undefined);
 });
 
 test('the check also works as a plain form (no page script)', async () => {
@@ -261,7 +261,7 @@ test('a step without a game is complete after its check; locks follow the order'
   const kid = await newKid();
   const list = C.steps(course, '2');
   // Everything before 6.1 done by hand (read, checked and — for the steps with a game — the module finished).
-  for (const s of list.slice(0, 16)) await qa.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cs-quest', s.key, '2', now(), now(), now(), now());
+  for (const s of list.slice(0, 16)) await q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cs-quest', s.key, '2', now(), now(), now(), now());
   // A step without a game never completes through the game endpoint: it finishes at its check.
   assert.equal((await post('/api/courses/cs-quest/2-6.1/complete', kid, {})).status, 400);
   let st = await C.states(kid, course, '2');
@@ -285,14 +285,14 @@ test('the /play gate: (a) course step, (b) class lesson (tests/unit/cs-quest-pla
   // (c) a teacher (school staff) with lesson parameters, as on their lesson pages
   const teacher = await newKid();
   const sid = `s${Date.now()}`;
-  await qa.run('INSERT INTO schools(id, name, slug, created_at) VALUES (?,?,?,?)', sid, 'Test School', sid, now());
-  await qa.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', sid, teacher.id, 'teacher', now());
+  await q.run('INSERT INTO schools(id, name, slug, created_at) VALUES (?,?,?,?)', sid, 'Test School', sid, now());
+  await q.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', sid, teacher.id, 'teacher', now());
   assert.equal((await get('/play/robo-route?chapter=loops&band=1b&lock=1', teacher)).status, 200);
   assert.equal((await get('/play/robo-route', teacher)).location, '/courses/cs-quest', 'not without lesson parameters');
   // ... and staff may preview any step
   assert.equal((await get('/courses/cs-quest/2-5.3', teacher)).status, 200);
   // (d) the admin
-  const admin = await qa.get("SELECT * FROM users WHERE role='admin' LIMIT 1");
+  const admin = await q.get("SELECT * FROM users WHERE role='admin' LIMIT 1");
   assert.equal((await get('/play/inside-the-machine', admin)).status, 200);
   // Other games are not affected.
   const other = (await G.listVisible(null, { limit: 1 }))[0];
@@ -316,7 +316,7 @@ test('the admin account: every step of every course open, and opening completes 
     assert.ok(st.slice(1).some(s => !s.open), `${slug}: later steps stay locked for a student`);
   }
   // The look wrote nothing: the admin has no progress rows at all.
-  assert.equal((await qa.get('SELECT COUNT(*) AS n FROM course_progress WHERE user_id=?', admin.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) AS n FROM course_progress WHERE user_id=?', admin.id)).n, 0);
   // Direct entry: the admin opens a late step's page; the student is sent back to the map.
   await C.setBand(kid, course, '2');
   assert.equal((await get('/courses/cs-quest/2-5.3', admin)).status, 200);
@@ -365,7 +365,7 @@ test('the admin completes a step only by its own flow: check, play from the step
 });
 
 test('course games stay out of the open lists', async () => {
-  const anyone = await qa.get('SELECT * FROM users WHERE is_guest=0 LIMIT 1');
+  const anyone = await q.get('SELECT * FROM users WHERE is_guest=0 LIMIT 1');
   for (const list of [await G.listVisible(null, { limit: 200 }), await G.listVisible(null, { featured: true, limit: 200 }), await G.search(null, { text: 'Robo' }), await G.search(anyone, { text: 'Packet' })])
     for (const s of ORDER) assert.ok(!list.some(g => g.slug === s), `${s} is not in an open list`);
 });
@@ -383,10 +383,10 @@ test('account deletion removes course progress and the band', async () => {
   const kid = await newKid();
   await C.setBand(kid, course, '1b');
   await C.markRead(kid, course, C.getStep(course, '1b-1.1'));
-  assert.ok(await qa.get('SELECT 1 FROM course_progress WHERE user_id=?', kid.id));
+  assert.ok(await q.get('SELECT 1 FROM course_progress WHERE user_id=?', kid.id));
   assert.equal((await deleteAccount(kid.id, null, { by: 'admin', parentMade: false })).ok, true);
-  assert.equal(await qa.get('SELECT 1 FROM course_progress WHERE user_id=?', kid.id), undefined);
-  assert.equal(await qa.get('SELECT 1 FROM course_bands WHERE user_id=?', kid.id), undefined);
+  assert.equal(await q.get('SELECT 1 FROM course_progress WHERE user_id=?', kid.id), undefined);
+  assert.equal(await q.get('SELECT 1 FROM course_bands WHERE user_id=?', kid.id), undefined);
 });
 
 test('a grown-up reads a course page Home links to, with nothing to pick; a step goes back to it (no 404)', async () => {
@@ -396,13 +396,13 @@ test('a grown-up reads a course page Home links to, with nothing to pick; a step
   assert.doesNotMatch(page.text, /action="\/courses\/cs-quest\/band"/, 'no band to pick');
   const step = await get('/courses/cs-quest/1b-1.1', mum);
   assert.equal(step.status, 302); assert.equal(step.location, '/courses/cs-quest');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM course_bands WHERE user_id=?', mum.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=?', mum.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM course_bands WHERE user_id=?', mum.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=?', mum.id)).n, 0);
   // A win the guest they signed in from left pending (login hands it over: routes/auth.js) never becomes a grown-up's
   // progress, on either course page.
   const won = C.getStep(course, '1b-1.1');
-  await qa.run('INSERT INTO course_pending_wins(user_id, course, step, kind, score, created_at) VALUES (?,?,?,?,?,?)', mum.id, 'cs-quest', won.key, 'win', null, now());
+  await q.run('INSERT INTO course_pending_wins(user_id, course, step, kind, score, created_at) VALUES (?,?,?,?,?,?)', mum.id, 'cs-quest', won.key, 'win', null, now());
   for (const slug of C.COURSES.map(c => c.slug)) assert.equal((await get(`/courses/${slug}`, mum)).status, 200, slug);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=?', mum.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM course_bands WHERE user_id=?', mum.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM course_progress WHERE user_id=?', mum.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM course_bands WHERE user_id=?', mum.id)).n, 0);
 });

@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
@@ -24,7 +24,7 @@ const { createApp } = await import('../../server/app.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { CO.hooks.create = null; CO.hooks.screenImage = null; Object.assign(SB.hooks, { screen: null, screenImage: null }); server.close(); });
-test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); SB._resetPrune(); Object.assign(config, { storybookPlanPerDay: 50, storybookFreePerDay: 50 }); SB.hooks.screen = null; });
+test.beforeEach(async () => { RL._reset(); await q.run('DELETE FROM made_book_ai_days'); SB._resetPrune(); Object.assign(config, { storybookPlanPerDay: 50, storybookFreePerDay: 50 }); SB.hooks.screen = null; });
 const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body, raw, type } = {}) => {
   const headers = { cookie: await cookieFor(who.id) };
@@ -61,7 +61,7 @@ const chatOf = async u => (await as(u)('/api/companion/chat')).json.chat;
 const card = chat => { const x = [...chat.turns].reverse().find(y => y.note && y.note.book && y.note.book.state !== 'moved'); return x ? { turn: x, b: x.note.book } : null; };
 const act = (u, turn, a, value) => as(u)('/api/companion/chat/act', { body: { turnId: turn.id, act: a, ...(value !== undefined ? { value } : {}) } });
 const pickAll = async (u, answers) => { let c = card(await chatOf(u)); for (const v of answers) { const r = await act(u, c.turn, 'bookPick', v); assert.equal(r.status, 200, r.text); c = card(r.json.chat); } return c; };
-const used = async u => ((await qa.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, new Date().toISOString().slice(0, 10))) || {}).n || 0;
+const used = async u => ((await q.get('SELECT n FROM made_book_ai_days WHERE user_id=? AND day=?', u.id, new Date().toISOString().slice(0, 10))) || {}).n || 0;
 const ASK = 'make a choose your own adventure about the water cycle for grade 3';
 
 test('the teacher\'s request skips what it answered; the cards ask the rest; the check runs the page\'s scrubber and screening before Make my book', async () => {
@@ -268,7 +268,7 @@ async function madeBook(u, title, setup = {}) {
   assert.ok(r.ok, JSON.stringify(r));
   const row = await SB.ownBook(u, r.id), w = await SB.writeBook(u, row, { text: '' });
   await SB.applyBook(u, r.id, SB.bookOf(row), w.book, {});
-  await qa.run('UPDATE made_books SET title=? WHERE id=?', title, r.id);
+  await q.run('UPDATE made_books SET title=? WHERE id=?', title, r.id);
   return r.id;
 }
 
@@ -278,7 +278,7 @@ test('changes from the book\'s page and from any other page: the same writer, Un
   const dragon = await madeBook(u, 'Dragon Adventure');
   const dragon2 = await madeBook(u, 'Dragon Adventure Two');
   const theirs = await madeBook(other, 'The Water Cycle Trip');
-  await qa.run('DELETE FROM made_book_ai_days');
+  await q.run('DELETE FROM made_book_ai_days');
   // findMyBooks: the teacher's own, never another teacher's
   const ctx = { user: u, page: { type: 'library' }, lang: 'en', names: [], files: [], seen: new Map(), out: {}, meta: {}, who: {}, text: '', links: new Set() };
   const found = (await CO.runTool('findMyBooks', { words: 'water cycle' }, ctx)).result.books;
@@ -352,7 +352,7 @@ test('pages: Make a book opens the chat for companion teachers; the book page is
 test('a book change that does not land (the page edited by hand meanwhile) is reported truthfully', async () => {
   const u = await teacher();
   const id = await madeBook(u, 'The Water Cycle Trip');
-  await qa.run('DELETE FROM made_book_ai_days');
+  await q.run('DELETE FROM made_book_ai_days');
   standIn(w => (/page 2/.test(w) ? ['changeBook', { request: w }] : null), 'Done.');
   SB.hooks.create = async () => {
     // The teacher edits page 2 by hand while the writer works.

@@ -21,7 +21,7 @@
 // Word files with the self-hosted docx-preview in a sandboxed frame (no scripts run). The owner keeps a file in My library
 // (kept); the files not kept are the newest UNKEPT_MAX, older ones go.
 import * as blob from './blobstore.js';
-import { now, uid, audit, qa } from '../db.js';
+import { now, uid, audit, q } from '../db.js';
 import * as D from './dash.js';
 import * as H from './homeroom.js';
 import { presentOf } from './homeroom-present.js';
@@ -119,10 +119,10 @@ export async function saveFile(u, c, bytes, name = '') {
   if (s.code) return fail(s.code);
   const id = uid(16), title = cleanTitle(name) || s.kind.toUpperCase();
   await blob.put(D.hubKey(id), bytes, { type: s.mime });
-  await qa.run("INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use, title, kind, kept) VALUES (?,?,?,?,?,'hub',?,?,0)", id, u.id, c.id, bytes.length, now(), title, s.kind);
+  await q.run("INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use, title, kind, kept) VALUES (?,?,?,?,?,'hub',?,?,0)", id, u.id, c.id, bytes.length, now(), title, s.kind);
   // the files not kept: the newest UNKEPT_MAX (never the one on the class screen now)
   const shown = ((await presentOf(c.id)) || {}).file || '';
-  const old = (await qa.all("SELECT id FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=0 ORDER BY created_at DESC, rowid DESC", u.id)).slice(UNKEPT_MAX);
+  const old = (await q.all("SELECT id FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=0 ORDER BY created_at DESC, rowid DESC", u.id)).slice(UNKEPT_MAX);
   for (const p of old) if (p.id !== shown) await D.dropPicture(p.id);
   await audit(u.id, 'hub.file', c.id, { file: id, kind: s.kind, bytes: bytes.length, ...(from ? { from } : {}) });
   return ok({ file: viewOf(await fileOf(id)) });
@@ -147,14 +147,14 @@ export async function canSee(viewer, pic, c = null, role = '') {
 /** My library's files: the teacher's kept ones, newest first. */
 export async function listMine(u) {
   if (!u) return [];
-  return (await qa.all("SELECT * FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=1 ORDER BY created_at DESC, rowid DESC LIMIT ?", u.id, KEPT_MAX)).map(viewOf);
+  return (await q.all("SELECT * FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=1 ORDER BY created_at DESC, rowid DESC LIMIT ?", u.id, KEPT_MAX)).map(viewOf);
 }
 /** Add to My library (or take out of it): the owner only. -> { ok, file } */
 export async function keep(u, id, on = true) {
   const p = await fileOf(id);
   if (!u || !p || p.owner_id !== u.id) return fail('notFound');
-  if (on && !p.kept && (await qa.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=1", u.id)).n >= KEPT_MAX) return fail('tooMany');
-  await qa.run('UPDATE dash_pictures SET kept=? WHERE id=?', on ? 1 : 0, p.id);
+  if (on && !p.kept && (await q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=1", u.id)).n >= KEPT_MAX) return fail('tooMany');
+  await q.run('UPDATE dash_pictures SET kept=? WHERE id=?', on ? 1 : 0, p.id);
   await audit(u.id, on ? 'hub.file_kept' : 'hub.file_unkept', p.class_id, { file: p.id });
   return ok({ file: viewOf(await fileOf(p.id)) });
 }
@@ -164,13 +164,13 @@ export async function remove(u, id) {
   if (!u || !p || p.owner_id !== u.id) return fail('notFound');
   await D.dropPicture(p.id);
   // (off every board it was placed on)
-  for (const r of await qa.all("SELECT class_id, board_files FROM homeroom_rooms WHERE board_files LIKE ?", `%${p.id}%`)) {
+  for (const r of await q.all("SELECT class_id, board_files FROM homeroom_rooms WHERE board_files LIKE ?", `%${p.id}%`)) {
     const list = json(r.board_files, []); const left = list.filter(o => o.fid !== p.id);
-    if (left.length !== list.length) await qa.run('UPDATE homeroom_rooms SET board_files=? WHERE class_id=?', JSON.stringify(left), r.class_id);
+    if (left.length !== list.length) await q.run('UPDATE homeroom_rooms SET board_files=? WHERE class_id=?', JSON.stringify(left), r.class_id);
   }
   // (off every class screen that shows it: homeroom-present.js, kind 'file')
-  for (const r of await qa.all("SELECT class_id, present FROM homeroom_rooms WHERE present LIKE ?", `%${p.id}%`)) {
-    try { if (JSON.parse(r.present).file === p.id) await qa.run("UPDATE homeroom_rooms SET present='' WHERE class_id=?", r.class_id); } catch { /* not JSON: left as it is */ }
+  for (const r of await q.all("SELECT class_id, present FROM homeroom_rooms WHERE present LIKE ?", `%${p.id}%`)) {
+    try { if (JSON.parse(r.present).file === p.id) await q.run("UPDATE homeroom_rooms SET present='' WHERE class_id=?", r.class_id); } catch { /* not JSON: left as it is */ }
   }
   await audit(u.id, 'hub.file_removed', p.class_id, { file: p.id });
   return ok();
@@ -185,11 +185,11 @@ export async function remove(u, id) {
 export const BOARD_MAX = 12, BOARD_W = 6000, BOARD_H = 4000, MIN_W = 160, MIN_H = 120, MAX_SIDE = 3000;
 const OBJ_ID = /^bf-[A-Za-z0-9]{4,16}$/;
 const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n))) : d; };
-const boardRow = async c => await qa.get('SELECT board_files FROM homeroom_rooms WHERE class_id=?', c.id);
+const boardRow = async c => await q.get('SELECT board_files FROM homeroom_rooms WHERE class_id=?', c.id);
 async function writeBoard(c, list) {
   const t = now();
-  await qa.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', c.id, '[]', t, t);
-  await qa.run('UPDATE homeroom_rooms SET board_files=? WHERE class_id=?', JSON.stringify(list), c.id);
+  await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', c.id, '[]', t, t);
+  await q.run('UPDATE homeroom_rooms SET board_files=? WHERE class_id=?', JSON.stringify(list), c.id);
 }
 const cleanObj = o => ({ id: o.id, fid: o.fid, x: num(o.x, -1000, BOARD_W, 0), y: num(o.y, -1000, BOARD_H, 0), w: num(o.w, MIN_W, MAX_SIDE, 480), h: num(o.h, MIN_H, MAX_SIDE, 360), page: num(o.page, 1, 9999, 1) });
 /** A class's board files as its teachers' Hub draws them: each object with its file's title and kind, or gone: true

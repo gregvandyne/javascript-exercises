@@ -17,12 +17,12 @@ const { libraryHref } = await import('../../server/services/teacher-tools.js');
 const RL = await import('../../server/services/ratelimit.js');
 const { deicon } = await import('../support/deicon.js');
 const { tFor, CODES } = await import('../../server/i18n/index.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 /** A game of this person's with a saved version (Build lists a game once something was built in it). */
 async function made(owner, title, at = null) {
   const g = await games.createGame(owner.id, { title });
   await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  if (at) await qa.run('UPDATE games SET updated_at=? WHERE id=?', at, g.id);
+  if (at) await q.run('UPDATE games SET updated_at=? WHERE id=?', at, g.id);
   return await games.getGame(g.id);
 }
 
@@ -54,7 +54,7 @@ for (const [slug, title] of [['crossword', 'Crossword'], ['mistake-hunt', 'Mista
   if (await games.getGameBySlug(slug)) continue;
   const g = await games.createGame(boss.id, { title, source: 'seed', slug });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
 }
 
 test('the teacher\'s bars: Classroom · Teaching tools, no Build and no Live (live games start in the Hub); the phone keeps "Tools"; Teaching tools opens /tools', async () => {

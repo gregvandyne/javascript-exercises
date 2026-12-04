@@ -15,7 +15,7 @@ config.anthropicKey = '';
 const stt = await import('../../server/services/stt.js');
 const { createApp } = await import('../../server/app.js');
 const ratelimit = await import('../../server/services/ratelimit.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 const server = createApp().listen(0); server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));
@@ -64,7 +64,7 @@ const g = (await owner('/api/studio/new', { method: 'POST', body: {} })).json;
 const URL_ = `/api/studio/${g.id}/transcribe`;
 const post = (c, body, type = 'audio/webm;codecs=opus', extra = {}) => c(URL_, { method: 'POST', body, headers: { 'content-type': type, 'x-clip-ms': '3000', ...extra } });
 const AUDIO = name => fs.readFileSync(new URL(`../support/audio/${name}`, import.meta.url));
-const resetUsage = async () => { await qa.run('DELETE FROM stt_usage'); ratelimit._reset(); };
+const resetUsage = async () => { await q.run('DELETE FROM stt_usage'); ratelimit._reset(); };
 
 test('clip length from the container: WebM without a duration (as Chrome records it), fragmented MP4 (Safari), Ogg', () => {
   const near = (a, b) => assert.ok(a != null && Math.abs(a - b) < 0.3, `${a} vs ${b}`);
@@ -205,7 +205,7 @@ test('guards: signed out 401, someone else\'s game 404, not audio 415, too big 4
   const lie = await post(owner, AUDIO('long.webm'), 'audio/webm', { 'x-clip-ms': '3000' });
   assert.equal(lie.status, 413); assert.equal(lie.json.code, 'too_long'); assert.match(lie.json.error, /up to 1:00/);
   assert.equal(calls.length, 0, 'nothing reached the provider');
-  assert.equal((await qa.get('SELECT COUNT(*) AS n FROM stt_usage')).n, 0, 'refused clips use none of the daily caps');
+  assert.equal((await q.get('SELECT COUNT(*) AS n FROM stt_usage')).n, 0, 'refused clips use none of the daily caps');
   off();
 });
 
@@ -248,9 +248,9 @@ test('nothing is stored: no clip or words in the database, the data folder or th
   const marker = Buffer.from('MARKER-AUDIO-BYTES');
   const clip = Buffer.concat([WEBM(3000), marker]);
   assert.equal((await post(owner, clip)).status, 200);
-  const tables = (await qa.all("SELECT name FROM sqlite_master WHERE type='table'")).map(r => r.name);
+  const tables = (await q.all("SELECT name FROM sqlite_master WHERE type='table'")).map(r => r.name);
   for (const tname of tables) {
-    const rows = await qa.all(`SELECT * FROM "${tname}"`);
+    const rows = await q.all(`SELECT * FROM "${tname}"`);
     const dump = JSON.stringify(rows, (k, v) => (Buffer.isBuffer(v) ? v.toString('latin1') : v));
     assert.doesNotMatch(dump, /purple penguin|MARKER-AUDIO/, tname);
   }
@@ -262,13 +262,13 @@ test('nothing is stored: no clip or words in the database, the data folder or th
 test('Builder off for this account: no mic in the Studio state and the clip is refused before it is read', async () => {
   on('openai'); await resetUsage();
   const calls = fakeFetch();
-  await qa.run("UPDATE users SET builder_enabled=0 WHERE username='SttOwner'");
+  await q.run("UPDATE users SET builder_enabled=0 WHERE username='SttOwner'");
   try {
     assert.equal((await owner(`/api/studio/${g.id}`)).json.mic, null);
     const r = await post(owner, AUDIO('live.webm'));
     assert.equal(r.status, 403); assert.equal(r.json.code, 'builder_off');
     assert.equal(calls.length, 0);
-  } finally { await qa.run("UPDATE users SET builder_enabled=1 WHERE username='SttOwner'"); off(); }
+  } finally { await q.run("UPDATE users SET builder_enabled=1 WHERE username='SttOwner'"); off(); }
 });
 
 test('daily caps live in the database and count only clips that reach the service; the site-wide minutes cap and the AI spend', async () => {
@@ -277,11 +277,11 @@ test('daily caps live in the database and count only clips that reach the servic
   const aiBudget = await import('../../server/services/ai-budget.js');
   const before = (await aiBudget.spent()).today;
   assert.equal((await post(owner, AUDIO('live.webm'))).status, 200);
-  const row = await qa.get("SELECT clips, seconds FROM stt_usage s JOIN users u ON u.id=s.user_id WHERE u.username='SttOwner'");
+  const row = await q.get("SELECT clips, seconds FROM stt_usage s JOIN users u ON u.id=s.user_id WHERE u.username='SttOwner'");
   assert.equal(row.clips, 1); assert.ok(row.seconds >= 3 && row.seconds < 3.6, String(row.seconds));
   assert.ok((await aiBudget.spent()).today > before, 'the cost is in the AI spend');
   assert.equal((await post(owner, Buffer.from('<svg>'.repeat(60)), 'audio/webm')).status, 415);
-  assert.equal((await qa.get("SELECT clips FROM stt_usage s JOIN users u ON u.id=s.user_id WHERE u.username='SttOwner'")).clips, 1, 'a refused clip is not counted');
+  assert.equal((await q.get("SELECT clips FROM stt_usage s JOIN users u ON u.id=s.user_id WHERE u.username='SttOwner'")).clips, 1, 'a refused clip is not counted');
   const keep = config.sttDailyMinutes; config.sttDailyMinutes = 0.01;
   const site = await post(owner, AUDIO('live.webm'));
   assert.equal(site.status, 503); assert.equal(site.json.code, 'site');

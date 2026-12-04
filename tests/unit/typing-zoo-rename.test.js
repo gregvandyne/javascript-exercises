@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { migrate, qa } = await import('../../server/db.js');
+const { migrate, q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const G = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
@@ -56,9 +56,9 @@ test('the server answers 301 for the old addresses (GET only) and the new ones w
 test('a database from before the rename: the same game row, its save, assignment and progress all carry over', async () => {
   const game = await G.getGameBySlug('typing-zoo');
   // Back to how it was before the rename: the row under the old slug, the migration not yet run.
-  await qa.run("UPDATE games SET slug='typing-pets', title='Typing Pets' WHERE id=?", game.id);
-  await qa.run("DELETE FROM migrations WHERE name='0129_typing_zoo_slug'");
-  assert.ok(!(await qa.get("SELECT 1 FROM games WHERE slug='typing-zoo'")));
+  await q.run("UPDATE games SET slug='typing-pets', title='Typing Pets' WHERE id=?", game.id);
+  await q.run("DELETE FROM migrations WHERE name='0129_typing_zoo_slug'");
+  assert.ok(!(await q.get("SELECT 1 FROM games WHERE slug='typing-zoo'")));
   const boss = await createUser({ username: 'ZooBoss', password: 'secret123', role: 'admin' });
   const school = (await S.createSchool(boss, { name: 'Zoo Primary' })).school;
   const head = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Zoo', role: 'admin' })).user;
@@ -70,16 +70,16 @@ test('a database from before the rename: the same game row, its save, assignment
   await G.putSave(game.id, kid.id, { [TY.SAVE_KEY]: JSON.stringify({ v: 1, done: { l01: { s: 3, w: 15, a: 96, n: 1, t: Date.now() } }, pets: { fox: { s: 1, n: 1, t: 5 } }, keys: {}, secs: 300, last: Date.now() }) });
   const r = await fetch(`${base}/api/teach/assign-game`, { method: 'POST', headers: { cookie: await cookieFor(teacher.id), 'content-type': 'application/json', origin: base }, body: JSON.stringify({ gameId: game.id, classId: klass.id, opts: 'chapter=l02&lock=1' }) });
   assert.equal(r.status, 200, await r.text());
-  const step = await qa.get('SELECT s.* FROM lesson_steps s JOIN class_lessons c ON c.lesson_id=s.lesson_id WHERE s.game_id=? AND c.class_id=?', game.id, klass.id);
-  const cl = await qa.get('SELECT id FROM class_lessons WHERE lesson_id=? AND class_id=?', step.lesson_id, klass.id);
+  const step = await q.get('SELECT s.* FROM lesson_steps s JOIN class_lessons c ON c.lesson_id=s.lesson_id WHERE s.game_id=? AND c.class_id=?', game.id, klass.id);
+  const cl = await q.get('SELECT id FROM class_lessons WHERE lesson_id=? AND class_id=?', step.lesson_id, klass.id);
   assert.equal((await fetch(`${base}/api/progress/${cl.id}/${step.id}/game`, { method: 'POST', headers: { cookie: await cookieFor(kid.id), 'content-type': 'application/json', origin: base }, body: JSON.stringify({ event: 'score', score: 15, label: 'L2 96% 3* 15 wpm' }) })).status, 200);
 
   migrate();   // the deploy: 0127 runs once
   const now = await G.getGameBySlug('typing-zoo');
   assert.equal(now.id, game.id, 'the same game row, now under the new slug');
-  assert.ok(!(await qa.get("SELECT 1 FROM games WHERE slug='typing-pets'")), 'nothing left under the old slug');
+  assert.ok(!(await q.get("SELECT 1 FROM games WHERE slug='typing-pets'")), 'nothing left under the old slug');
   await seed({ quiet: true });   // the deploy seeds again: the game is found by its new slug, never made twice
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM games WHERE slug IN ('typing-pets', 'typing-zoo')")).n, 1);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM games WHERE slug IN ('typing-pets', 'typing-zoo')")).n, 1);
   assert.equal((await G.getGameBySlug('typing-zoo')).title, 'Typing Zoo', 'the seed brings the new title');
   migrate();   // and the migration never runs twice
   assert.equal((await G.getGameBySlug('typing-zoo')).id, game.id);
@@ -90,8 +90,8 @@ test('a database from before the rename: the same game row, its save, assignment
   const page = await get(`/class/${klass.id}/progress`, teacher);
   assert.equal(page.status, 200);
   assert.match(page.text, /id="typing"[\s\S]*Kit Typer[\s\S]*1\/40/);
-  assert.equal((await qa.get('SELECT game_id FROM lesson_steps WHERE id=?', step.id)).game_id, game.id);
-  assert.equal((await qa.get('SELECT status FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, step.id, kid.id)).status, 'done');
+  assert.equal((await q.get('SELECT game_id FROM lesson_steps WHERE id=?', step.id)).game_id, game.id);
+  assert.equal((await q.get('SELECT status FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, step.id, kid.id)).status, 'done');
   // The assigned lesson opens at the new address (and the old link answers 301 there).
   const play = await get('/play/typing-zoo?chapter=l02&lock=1', kid);
   assert.equal(play.status, 200);

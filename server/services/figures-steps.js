@@ -21,7 +21,7 @@
 // (some carry values) removed, never the figure's data (which holds the answer for many kinds, a ruler's reading say).
 // A student sees the answers and worked lines only when the teacher turned on "Show answers after the due date", the
 // due date is over (the school's time zone: lessons.lateFrom) and that student has handed in.
-import { now, audit, qa, txa } from '../db.js';
+import { now, audit, q, tx } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as F from './figures.js';
@@ -75,7 +75,7 @@ export async function assignWorksheet(
   if (o !== null && d !== null && d < o) return fail('dueBeforeOpen');
   if (showAnswers && d === null) return fail('needsDue');
   const w = snap.worksheet;
-  try { return await txa(async () => {
+  try { return await tx(async () => {
     const made = await L.createLesson(u, c.school_id, { title: w.title || tEn('figures.sheet.untitled'), kind: 'figures', subject: '', grade: w.grade || '' });
     if (!made.ok) throw Object.assign(new Error('lesson'), { r: made });
     const step = await L.addFiguresStep(u, made.lesson.id, { title: w.title, setId: w.id, items: snap.items, ofVersion: w.of_version, showAnswers });
@@ -111,7 +111,7 @@ export async function editStepSet(u, stepId, { lang = 'en' } = {}) {
   const r = await F.createWorksheet(u, { title: s.title || l.title, grade: l.grade, purpose: 'lesson', lessonId: l.id, items: [], lang });
   if (!r.ok) return r;
   for (const raw of items) { const c = await F.addItem(u, r.id, raw); if (!c.ok) await F.addItem(u, r.id, F.starterItem(raw.kind) || raw); }
-  await qa.run('UPDATE lesson_steps SET set_id=? WHERE id=?', r.id, s.id);
+  await q.run('UPDATE lesson_steps SET set_id=? WHERE id=?', r.id, s.id);
   return ok({ id: r.id });
 }
 /** "Save to lesson": the lesson set's questions as they are now become its Figure step (a new step the first time,
@@ -121,11 +121,11 @@ export async function saveToLesson(u, setId) {
   const w = await F.ownWorksheet(u, setId); if (!w || w.purpose !== 'lesson') return fail('notFound');
   const l = await L.getLesson(w.lesson_id); if (!(await L.canEditLesson(u, l))) return fail('notFound');
   const snap = await snapshot(u, w.id); if (!snap.ok) return snap;
-  const step = await qa.get('SELECT * FROM lesson_steps WHERE lesson_id=? AND set_id=? AND kind=?', l.id, w.id, FIGURES_KIND);
+  const step = await q.get('SELECT * FROM lesson_steps WHERE lesson_id=? AND set_id=? AND kind=?', l.id, w.id, FIGURES_KIND);
   if (step) {
     if (await L.stepWork(step.id)) return fail('started');
-    await qa.run('UPDATE lesson_steps SET items=?, of_version=?, title=? WHERE id=?', JSON.stringify(snap.items), w.of_version, step.title || w.title, step.id);
-    await qa.run('UPDATE lessons SET updated_at=? WHERE id=?', now(), l.id);
+    await q.run('UPDATE lesson_steps SET items=?, of_version=?, title=? WHERE id=?', JSON.stringify(snap.items), w.of_version, step.title || w.title, step.id);
+    await q.run('UPDATE lessons SET updated_at=? WHERE id=?', now(), l.id);
     await audit(u.id, 'figures.lessonStep.save', l.id, { step: step.id, items: snap.items.length });
     return ok({ lesson: l, step: await L.getStep(step.id) });
   }
@@ -144,14 +144,14 @@ export async function draftedStep(u, lessonId, s, { lang = 'en' } = {}) {
   if (!r.ok) return r;
   const saved = await saveToLesson(u, r.id);
   if (!saved.ok) return saved;
-  await qa.run('UPDATE lesson_steps SET body=?, minutes=? WHERE id=?', String(s.body || '').slice(0, 4000), Math.max(0, Math.min(240, Math.round(+s.minutes || 0))), saved.step.id);
+  await q.run('UPDATE lesson_steps SET body=?, minutes=? WHERE id=?', String(s.body || '').slice(0, 4000), Math.max(0, Math.min(240, Math.round(+s.minutes || 0))), saved.step.id);
   return ok({ step: await L.getStep(saved.step.id) });
 }
 /** Where a set's builder goes back to: its lesson (a lesson set whose lesson the teacher can still edit), else null. */
 export async function lessonOfSet(u, w) {
   if (!w || w.purpose !== 'lesson' || !w.lesson_id) return null;
   const l = await L.getLesson(w.lesson_id); if (!(await L.canEditLesson(u, l))) return null;
-  const step = await qa.get('SELECT id FROM lesson_steps WHERE lesson_id=? AND set_id=? AND kind=?', l.id, w.id, FIGURES_KIND);
+  const step = await q.get('SELECT id FROM lesson_steps WHERE lesson_id=? AND set_id=? AND kind=?', l.id, w.id, FIGURES_KIND);
   return { id: l.id, title: l.title, stepId: step ? step.id : null, started: step ? (await L.stepWork(step.id)) > 0 : false };
 }
 /** A Figure step's questions as print takes them (services/figures.js printHtml). */
@@ -273,7 +273,7 @@ export async function setShowAnswers(u, clId, stepId, on) {
   const cl = await managedCl(u, clId); const s = cl && (await L.getStep(stepId));
   if (!s || s.lesson_id !== cl.lesson_id || !L.HANDIN_KINDS.includes(s.kind)) return fail('notFound');
   if (on && !cl.due_at) return fail('needsDue');
-  await qa.run('UPDATE lesson_steps SET show_answers=? WHERE id=?', on ? 1 : 0, s.id);
+  await q.run('UPDATE lesson_steps SET show_answers=? WHERE id=?', on ? 1 : 0, s.id);
   await audit(u.id, s.kind === FIGURES_KIND ? 'figures.showAnswers' : 'proof.showAnswers', cl.class_id, { step: s.id, on: !!on });
   return ok({ on: !!on });
 }

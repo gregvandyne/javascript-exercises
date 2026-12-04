@@ -13,7 +13,7 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -30,11 +30,11 @@ async function seed() {
   const t0 = Date.now() - 3600e3;
   for (let i = 0; i < 8; i++) {
     const id = (await M.saveBoard(boss, { tool: TOOLS[i % 4], title: `Template ${i + 1}`, state: {} })).board.id;
-    await qa.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
+    await q.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
   }
   for (let i = 0; i < 12; i++) {
     const id = (await M.autosave(boss, { tool: TOOLS[(i + 1) % 4], title: `Recent ${i + 1}`, state: {} })).board.id;
-    await qa.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + 60e3 + i * 1000, t0 + 60e3 + i * 1000, t0 + 60e3 + i * 1000, id);
+    await q.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + 60e3 + i * 1000, t0 + 60e3 + i * 1000, t0 + 60e3 + i * 1000, id);
   }
   const oak = (await S.createSchool(boss, { name: 'All Boards Oak' })).school;
   await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
@@ -153,7 +153,7 @@ for (const [label, opts] of [['iPhone 13', PHONE()], ['1440', WIDE]]) {
     await row.locator('[data-act="duplicate"]').click();
     await page.waitForSelector('#mp-alltpl .mp-blink:text-is("Template 1 (copy)")');
     assert.equal(await page.locator('#mp-alltpl .mp-tgroup[data-tool="clock"]').getAttribute('open'), '', 'still open after the list is drawn again');
-    const copy = await qa.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='Template 1 (copy)'", boss.id);
+    const copy = await q.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='Template 1 (copy)'", boss.id);
     assert.ok(copy, 'the copy is of the row the menu was on'); await M.deleteBoard(boss, copy.id);
     // Open stays open after a reload; the rest stay closed.
     await page.reload(); await page.waitForSelector('#mp-alltpl .mp-brow', { state: 'attached' });
@@ -220,7 +220,7 @@ test('the page\'s ⋯ menu: rename, duplicate and delete in place; a title opens
   // Cancel (Escape) keeps it.
   await page.keyboard.press('Escape');
   await box.waitFor({ state: 'detached' });
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Recent 1'", boss.id)).n, 1, 'cancel keeps the board');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Recent 1'", boss.id)).n, 1, 'cancel keeps the board');
   assert.equal(await rec.locator('.mp-brow').count(), 13);
   // Delete deletes it.
   await menu(rec, 'Recent 1', 'delete');
@@ -228,9 +228,9 @@ test('the page\'s ⋯ menu: rename, duplicate and delete in place; a title opens
   await page.waitForFunction(() => ![...document.querySelectorAll('#mp-allrecent .mp-blink')].some(b => b.textContent === 'Recent 1'));
   assert.equal(await rec.locator('.mp-brow').count(), 12);
   assert.deepEqual(browserBoxes, [], 'no browser dialog');
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Recent 1'", boss.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Recent 1'", boss.id)).n, 0);
   // A recent board's title opens it on the manipulatives page.
-  const r2 = (await qa.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='Recent 2'", boss.id)).id;
+  const r2 = (await q.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='Recent 2'", boss.id)).id;
   await (await shown(rec, 'Recent 2')).locator('.mp-blink').click();
   await page.waitForURL(u => u.pathname === '/manipulatives' && u.hash === `#board/${r2}`);
   await page.waitForSelector('#mp-board');
@@ -250,7 +250,7 @@ test('the page\'s ⋯ menu: rename, duplicate and delete in place; a title opens
   assert.equal(started.class_id, klass.id); assert.equal(started.tool, 'base-ten-blocks');
   await M.end(boss, started.id);
   // Several classes: the home's room form, with the template picked.
-  const oak = (await qa.get('SELECT school_id FROM classrooms WHERE id=?', klass.id)).school_id;
+  const oak = (await q.get('SELECT school_id FROM classrooms WHERE id=?', klass.id)).school_id;
   await S.createClass(boss, oak, { name: 'Boards 3B' });
   await page.goto(`${BASE}/manipulatives/boards`); await page.waitForSelector('#mp-alltpl .mp-brow', { state: 'attached' });
   await menu(page.locator('#mp-alltpl'), 'Template 7', 'start');

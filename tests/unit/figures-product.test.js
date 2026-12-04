@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const F = await import('../../server/services/figures.js');
@@ -58,8 +58,8 @@ test('migration 0095: once, after the manipulatives, its tables exist', async ()
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.filter(n => n.startsWith('0095')).length, 1);
   assert.ok(names.indexOf('0095_figures_question_sets') > names.indexOf('0094_manipulatives_show_work'));
-  for (const tb of ['question_sets', 'question_set_items', 'figure_presets', 'figure_prefs']) assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
-  assert.ok((await qa.all('PRAGMA table_info(question_sets)')).some(c => c.name === 'purpose'), 'one question-set model: purpose');
+  for (const tb of ['question_sets', 'question_set_items', 'figure_presets', 'figure_prefs']) assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
+  assert.ok((await q.all('PRAGMA table_info(question_sets)')).some(c => c.name === 'purpose'), 'one question-set model: purpose');
 });
 
 test('who can open it (docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"): every school staff member and the platform admin, with or without the Teacher plan, paid plans on or off; guests, grown-ups, students and banned accounts the normal 404; FIGURES=0 hides it from everyone', async () => {
@@ -128,10 +128,10 @@ test('who can open it (docs/decisions.md "Manipulatives and Figures free for eve
   const banned = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Bo Banned', role: 'teacher' })).user.id);
   await TOOLS.givePlan(banned.id);
   assert.equal(await F.canMake(banned), true);
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', banned.id);
+  await q.run('UPDATE users SET banned=1 WHERE id=?', banned.id);
   assert.equal(await F.canMake(await getUser(banned.id)), false, 'a banned teacher'); assert.equal(await F.roleOf(await getUser(banned.id)), null);
   const bannedAdmin = await createUser({ username: 'FigBanned', password: 'secret123', role: 'admin' });
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', bannedAdmin.id);
+  await q.run('UPDATE users SET banned=1 WHERE id=?', bannedAdmin.id);
   assert.equal(await F.canMake(await getUser(bannedAdmin.id)), false);
   for (const u of [guest, grown, kid, await createUser({ username: 'FigKid', password: 'secret123' })]) { assert.equal(await F.canMake(u), false, u.username); assert.equal(await F.roleOf(u), null, u.username); }
 });
@@ -283,7 +283,7 @@ test('worksheets: create, add, change, reorder, regenerate and delete; answers w
   const menu = await B('/figures'); assert.match(menu.text, /Area and triangles/);
   // delete the worksheet
   r = await B(`/api/figures/worksheets/${w.id}/delete`, { body: {} }); assert.equal(r.status, 200);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n, 0);
   assert.equal((await B(`/api/figures/worksheets/${w.id}`)).status, 404);
 });
 
@@ -370,7 +370,7 @@ test('Power with AI (mocked): catalog kinds only, every item checked with OF.che
     assert.deepEqual(logs.map(l => [l.kind, l.action]), [['triangle', 'replaced by its generator'], ['pentagram', 'dropped'], ['cylinder', 'replaced by its generator'], ['boxPlot', 'replaced by its generator']]);
     assert.match(logs[0].why, /OF\.check: these sides cannot make a triangle/);
     assert.match(logs[2].why, /answerKey/);
-    const a = await qa.get("SELECT details FROM audit_log WHERE action='figures.draft' AND target=? ORDER BY rowid DESC", id);
+    const a = await q.get("SELECT details FROM audit_log WHERE action='figures.draft' AND target=? ORDER BY rowid DESC", id);
     assert.deepEqual(JSON.parse(a.details), { ai: true, added: 4, repaired: 3, dropped: 1 });
     // a failing call falls back to the starter set
     F.hooks.create = async () => { const e = new Error('529 overloaded_error'); e.status = 529; throw e; };
@@ -425,8 +425,8 @@ test('deleting an account takes its worksheets, presets and switch', async () =>
   const id = (await F.createWorksheet(u, { title: 'Bye', items: [{ kind: 'rectangle', data: { AB: 2, BC: 1 } }] })).id;
   await F.savePreset(u, { kind: 'rectangle', name: 'tiny', data: { AB: 2, BC: 1 } }); await F.setAiPref(u, false);
   await deleteAccount(u.id, u, { by: 'self', parentMade: false });
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM question_sets WHERE id=?', id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM figure_presets WHERE owner_id=?', u.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM figure_prefs WHERE user_id=?', u.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM question_sets WHERE id=?', id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM figure_presets WHERE owner_id=?', u.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM figure_prefs WHERE user_id=?', u.id)).n, 0);
 });

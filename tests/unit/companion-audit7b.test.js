@@ -16,7 +16,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const H = await import('./_companion-actions-harness.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const CO = await import('../../server/services/companion.js');
 const M = await import('../../server/services/manipulatives.js');
@@ -62,11 +62,11 @@ test('1a. Time Master is found for telling time, clocks or time at K-2, with its
 // ---------------------------------------------------------------- helpers
 const TM_SET = { b: '35', p: ['l2', 'l4'], n: 4, s: 12 };
 const tm = async () => await games.getGameBySlug('time-master');
-const boardsOf = async x => (await qa.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', x.teacher.id)).n;
+const boardsOf = async x => (await q.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', x.teacher.id)).n;
 const made = async x => ({
   boards: await boardsOf(x),
   sheets: (await F.listWorksheets(x.teacher)).length,
-  lessons: (await qa.get('SELECT COUNT(*) n FROM lessons WHERE owner_id=?', x.teacher.id)).n
+  lessons: (await q.get('SELECT COUNT(*) n FROM lessons WHERE owner_id=?', x.teacher.id)).n
 });
 const K2 = async x => (await S.createClass({ id: x.teacher.id }, x.s.id, { name: 'Room K2', grade: 'K' })).class;
 const BOARD = { title: 'Add 15', steps: ['Add 15 to each number.'], items: [10, 20, 30].map(v => ({ value: v, box: 'answer', label: '+ 15' })) };
@@ -128,7 +128,7 @@ test('1b. two makeBoard calls in one answer (COMPANION_TOOLS=0): no background j
   assert.equal((bot.note.jobs || []).length, 0);
   assert.equal(bot.note.makeAsk.title, 'Add 15');
   assert.equal(await boardsOf(x), before);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM oomba_jobs WHERE owner_id=?', x.teacher.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM oomba_jobs WHERE owner_id=?', x.teacher.id)).n, 0);
 }));
 
 // ---------------------------------------------------------------- 1. the K-2 request, end to end
@@ -256,9 +256,9 @@ test('2. a card from before cards kept their request, answered after other turns
   const card = await H.lastBot(x);
   H.standIn(() => 'Hello.');
   await H.say(x, 'Hi', { type: 'teach' });
-  const row = await qa.get("SELECT id, turns FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", x.teacher.id);
+  const row = await q.get("SELECT id, turns FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", x.teacher.id);
   const turns = JSON.parse(row.turns); delete turns.find(t => t.id === card.id).note.ask.request;
-  await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
+  await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), row.id);
   const calls = H.standIn(() => 'x');
   const res = await (await H.act(x, card.id, 'askPick', '0')).json();
   assert.equal(res.text, undefined);
@@ -407,7 +407,7 @@ test('titles: a surname alone in the teacher\'s own titles never reaches the AI 
 test('makeLesson: a Make it card, no lesson plan before the tap; Not now saves nothing; Make it saves it with Undo', async () => {
   const x = await H.world();
   const page = { type: 'class', classId: x.A.id };
-  const plans = async () => (await qa.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id)).n;
+  const plans = async () => (await q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id)).n;
   const before = await plans();
   let calls = H.standIn((p, i) => (i === 0 ? H.toolUse('makeLesson', { topic: 'telling time', grade: '1' }) : 'Tap Make it to save it.'));
   await H.say(x, 'Make a lesson plan on telling time', page);
@@ -439,7 +439,7 @@ test('makeLesson: a Make it card, no lesson plan before the tap; Not now saves n
   await H.say(x, 'Make one more lesson plan on telling time', page);
   await H.act(x, (await H.lastBot(x)).id, 'makeDo');
   const d2 = await H.lastBot(x);
-  L.updateLesson ? await L.updateLesson(x.teacher, d2.note.made.id, { title: 'My own title' }) : await qa.run('UPDATE lessons SET title=? WHERE id=?', 'My own title', d2.note.made.id);
+  L.updateLesson ? await L.updateLesson(x.teacher, d2.note.made.id, { title: 'My own title' }) : await q.run('UPDATE lessons SET title=? WHERE id=?', 'My own title', d2.note.made.id);
   const u = await H.undo(x, d2.id);
   assert.equal(u.kept, 1, 'changed since: kept');
   assert.ok(await L.getLesson(d2.note.made.id));

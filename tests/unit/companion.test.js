@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, MIGRATIONS, qa } = await import('../../server/db.js');
+const { now, MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -59,7 +59,7 @@ const quiet = layouts.find(l => /quiet/i.test(l.name)) || layouts[0];
 await D.updateLayout(paid, cls, quiet.id, { widgets: [...quiet.widgets, { id: 'note1', type: 'text', x: 0, y: 10, w: 4, h: 3, s: { title: 'For Quinn Marsh', body: 'Bea Tumble reads first', style: 'list' } }] });
 // The games the search finds must be published official games.
 for (const slug of ['fraction-factory', 'mistake-hunt']) {
-  if (!(await SEED.getGameBySlug(slug))) { const g = await SEED.createGame(boss.id, { title: slug === 'fraction-factory' ? 'Fraction Factory' : 'Mistake Hunt', source: 'seed', slug, category: 'learning', description: 'Cut cakes into equal parts. Wrong cuts are shown, never punished.' }); await qa.run("UPDATE games SET status='published' WHERE id=?", g.id); }
+  if (!(await SEED.getGameBySlug(slug))) { const g = await SEED.createGame(boss.id, { title: slug === 'fraction-factory' ? 'Fraction Factory' : 'Mistake Hunt', source: 'seed', slug, category: 'learning', description: 'Cut cakes into equal parts. Wrong cuts are shown, never punished.' }); await q.run("UPDATE games SET status='published' WHERE id=?", g.id); }
 }
 const NAMES = /Quinn|Marsh|Bea\b|Tumble/;
 
@@ -78,14 +78,14 @@ const toolUse = (name, input, id = `tu_${Math.random().toString(36).slice(2, 8)}
 const say = (who, body) => as(who)('/api/companion/chat', { body });
 const chatOf = async who => (await as(who)('/api/companion/chat')).json.chat;
 const reset = async who => { await C.allSettled(); await CO.reset(who); };
-const setSchool = async (st = {}) => { const s = await S.getSchool(oak.id); const all = JSON.parse(s.settings || '{}'); all.companion = { ...CS.DEFAULTS, ...st }; await qa.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(all), oak.id); };
+const setSchool = async (st = {}) => { const s = await S.getSchool(oak.id); const all = JSON.parse(s.settings || '{}'); all.companion = { ...CS.DEFAULTS, ...st }; await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(all), oak.id); };
 
 // ---------------------------------------------------------------- tests
 test('migration 0108 after 0107: the conversation\'s own switches and its attached files, gone with the chat', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0108_teacher_companion') > names.indexOf('0107_figures_chat'));
-  assert.ok((await qa.all('PRAGMA table_info(oomba_chats)')).some(c => c.name === 'opts'));
-  assert.ok((await qa.all('PRAGMA foreign_key_list(oomba_files)')).some(f => f.table === 'oomba_chats' && f.on_delete === 'CASCADE'));
+  assert.ok((await q.all('PRAGMA table_info(oomba_chats)')).some(c => c.name === 'opts'));
+  assert.ok((await q.all('PRAGMA foreign_key_list(oomba_files)')).some(f => f.table === 'oomba_chats' && f.on_delete === 'CASCADE'));
   assert.equal(C.surfaceOf('companion').live, 'owner');
 });
 
@@ -151,7 +151,7 @@ test('a message: names taken out before it is kept or sent; the loop answers wit
     assert.equal(r.status, 200, JSON.stringify(r.json));
     const me = r.json.chat.turns.at(-1);
     // "Keep your words" (chat audit 7b): kept and shown as typed; the AI's copy beside it has each name as a placeholder.
-    const kept = JSON.parse((await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", paid.id)).turns).filter(t => t.role === 'me').at(-1);
+    const kept = JSON.parse((await q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", paid.id)).turns).filter(t => t.role === 'me').at(-1);
     assert.equal(kept.text, 'Give Quinn Marsh and bea tumble a game for 3rd grade fractions, 10 minutes', 'kept as typed');
     assert.equal(kept.ai, 'Give [student 1] and [student 2] a game for 3rd grade fractions, 10 minutes', 'the AI\'s copy: each name a numbered placeholder');
     assert.equal(me.text, 'Give Quinn Marsh and bea tumble a game for 3rd grade fractions, 10 minutes', 'the teacher\'s page shows their own words');
@@ -218,13 +218,13 @@ test('the dashboard: a proposal changes nothing until Apply; it changes the exis
     chat = ap.json.chat;
     const done = chat.turns.at(-1);
     assert.equal(done.change.kind, 'dash'); assert.equal(done.change.canUndo, true);
-    assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.dash.apply' AND target=?", quiet.id));
+    assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='companion.dash.apply' AND target=?", quiet.id));
     const un = await as(paid)('/api/companion/chat/undo', { body: { turnId: done.id } });
     assert.equal(un.status, 200);
     const back = await D.getLayout(quiet.id);
     assert.equal(back.widgets.find(w => w.id === timer.id).s.minutes, timer.s.minutes);
     assert.equal(back.widgets.filter(w => w.type === 'jobs').length, 0);
-    assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.dash.undo' AND target=?", quiet.id));
+    assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='companion.dash.undo' AND target=?", quiet.id));
     // Scope: a page naming another teacher's class or layout is dropped on the server.
     const otherLayout = (await D.layoutsOf(otherCls.id, other.id))[0];
     assert.deepEqual(await CO.pageOf(paid, { type: 'dashboard', classId: otherCls.id, layoutId: otherLayout.id }), { type: 'other' });
@@ -264,7 +264,7 @@ test('uploads: a lesson plan\'s text with names taken out (the file is not kept)
     assert.equal(up.status, 200, up.text);
     assert.equal(up.json.file.name, '[student] plan.txt');
     assert.ok(up.json.removed >= 3);
-    const row = await qa.get('SELECT * FROM oomba_files WHERE id=?', up.json.file.id);
+    const row = await q.get('SELECT * FROM oomba_files WHERE id=?', up.json.file.id);
     assert.doesNotMatch(row.text, NAMES); assert.doesNotMatch(row.text, /555/); assert.equal(row.bytes, null, 'no file bytes kept');
     // (the hand-off card: with building in the chat off, COMPANION_BUILD=0; on, companion-build.test.js)
     config.companionBuild = false;
@@ -281,20 +281,20 @@ test('uploads: a lesson plan\'s text with names taken out (the file is not kept)
     assert.deepEqual(last.note.steps.map(s => s.k), ['read', 'brief']);
     const h = await as(paid)('/api/companion/chat/act', { body: { turnId: last.id, act: 'handoff' } });
     assert.equal(h.json.handoff.brief, 'Place halves and thirds on a number line, guided then on my own.');
-    assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.handoff'"));
+    assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='companion.handoff'"));
     config.companionBuild = true;
     // A picture: a JPEG, checked by the stand-in. A person: refused, nothing kept.
     const tiny = tinyJpeg();
-    const n0 = (await qa.get("SELECT COUNT(*) n FROM oomba_files WHERE kind='image'")).n;
+    const n0 = (await q.get("SELECT COUNT(*) n FROM oomba_files WHERE kind='image'")).n;
     CO.hooks.screenImage = async () => 'person';
     const no = await as(paid)('/api/companion/image?name=class.jpg', { raw: tiny, type: 'image/jpeg' });
     assert.equal(no.status, 422); assert.equal(no.json.code, 'imgPerson'); assert.match(no.json.error, /shows a person/);
-    assert.equal((await qa.get("SELECT COUNT(*) n FROM oomba_files WHERE kind='image'")).n, n0);
-    assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.image.refused'"));
+    assert.equal((await q.get("SELECT COUNT(*) n FROM oomba_files WHERE kind='image'")).n, n0);
+    assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='companion.image.refused'"));
     CO.hooks.screenImage = async () => 'allow';
     const ok = await as(paid)('/api/companion/image?name=worksheet.jpg', { raw: tiny, type: 'image/jpeg' });
     assert.equal(ok.status, 200, ok.text);
-    const img = await qa.get('SELECT * FROM oomba_files WHERE id=?', ok.json.file.id);
+    const img = await q.get('SELECT * FROM oomba_files WHERE id=?', ok.json.file.id);
     assert.ok(img.bytes && img.bytes.length > 0);
     assert.ok(!Buffer.from(img.bytes).includes(Buffer.from('Exif')), 'metadata removed');
     const png = await as(paid)('/api/companion/image?name=x.png', { raw: Buffer.from('\x89PNG\r\n\x1a\n0000'), type: 'image/png' });
@@ -303,7 +303,7 @@ test('uploads: a lesson plan\'s text with names taken out (the file is not kept)
     const c2 = standIn(() => 'That is a worksheet about fractions.');
     await say(paid, { text: 'What is on this worksheet?', file: ok.json.file.id, page: { type: 'class', classId: cls.id } }); await C.allSettled();
     assert.equal(c2[0].messages.at(-1).content[0].type, 'image');
-    assert.equal((await qa.get('SELECT bytes FROM oomba_files WHERE id=?', ok.json.file.id)).bytes, null, 'gone after the answer');
+    assert.equal((await q.get('SELECT bytes FROM oomba_files WHERE id=?', ok.json.file.id)).bytes, null, 'gone after the answer');
   } finally { CO.hooks.screenImage = null; TOOLS.plansOn(false); await reset(paid); }
 });
 
@@ -329,13 +329,13 @@ test('web search: on by default with the blocked sites, answered with numbered s
     assert.match(last.text, /\[\^1\]$/); assert.doesNotMatch(last.text, /https?:|example\.org/, 'no links in the words');
     assert.deepEqual(last.note.sources, [{ url: 'https://ell-teaching.example.org/vocab', title: 'Vocabulary before a read-aloud', site: 'ell-teaching.example.org' }]);
     assert.equal(last.note.steps[0].k, 'web');
-    assert.ok(await qa.get("SELECT 1 FROM builder_searches WHERE query='english learners read aloud strategies' AND flagged=0"));
+    assert.ok(await q.get("SELECT 1 FROM builder_searches WHERE query='english learners read aloud strategies' AND flagged=0"));
     // A query that names someone at a school: no sources, logged as [redacted].
     calls = standIn(() => searchTurn('Tess Tester Companion Oak school'));
     await say(tester, { text: 'search something', page: { type: 'teach' } }); await C.allSettled();
     const l2 = (await chatOf(tester)).turns.at(-1);
     assert.equal(l2.note.sources, undefined); assert.equal(l2.note.steps[0].k, 'webNo');
-    assert.ok(await qa.get("SELECT 1 FROM builder_searches WHERE query='[redacted]' AND flagged=1"));
+    assert.ok(await q.get("SELECT 1 FROM builder_searches WHERE query='[redacted]' AND flagged=1"));
     // Off for this chat: no web tool.
     assert.equal((await as(tester)('/api/companion/web', { body: { on: false } })).json.web, false);
     calls = standIn(() => 'Okay.');
@@ -370,7 +370,7 @@ test('school settings: a school admin saves them within bounds (out of bounds re
   await setSchool({ perHour: 5 });
   standIn(() => 'Sure.');
   // A fresh hour: the tester's messages so far (kept with their past chats) are from before it.
-  await qa.run("UPDATE oomba_turns SET created_at=? WHERE owner_id=? AND surface='companion'", now() - 2 * 3600e3, tester.id);
+  await q.run("UPDATE oomba_turns SET created_at=? WHERE owner_id=? AND surface='companion'", now() - 2 * 3600e3, tester.id);
   try {
     for (let i = 0; i < 5; i++) { const r = await say(tester, { text: `hello ${i}`, page: { type: 'teach' } }); assert.equal(r.status, 200); await C.allSettled(); }
     const r = await say(tester, { text: 'one more', page: { type: 'teach' } });
@@ -394,47 +394,47 @@ test('school settings: a school admin saves them within bounds (out of bounds re
 test('retention: a chat left longer than the school keeps it goes, with its files; pictures go after a day; New chat keeps it in the history; account deletion takes everything', async () => {
   standIn(() => 'Sure.');
   await say(tester, { text: 'remember this', page: { type: 'teach' } }); await C.allSettled();
-  const row = async () => await qa.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", tester.id);
+  const row = async () => await q.get("SELECT * FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", tester.id);
   const f = await CO.addDoc(tester, { name: 'plan.txt', kind: 'txt', pages: 1, words: 3, cut: false, text: 'fractions on a line' });
   const img = await CO.addImage(tester, { name: 'p.jpg', bytes: Buffer.from('abc'), width: 1, height: 1 });
-  await qa.run('UPDATE oomba_files SET created_at=? WHERE id=?', now() - 2 * 86400e3, img.id);
+  await q.run('UPDATE oomba_files SET created_at=? WHERE id=?', now() - 2 * 86400e3, img.id);
   await setSchool({ retentionDays: 7 });
   try {
-    await qa.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 6 * 86400e3, (await row()).id);
+    await q.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 6 * 86400e3, (await row()).id);
     await CO.prune();
     assert.ok(await row(), 'six days: kept');
-    assert.equal((await qa.get('SELECT bytes FROM oomba_files WHERE id=?', img.id)).bytes, null, 'the picture went after a day');
-    await qa.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 8 * 86400e3, (await row()).id);
+    assert.equal((await q.get('SELECT bytes FROM oomba_files WHERE id=?', img.id)).bytes, null, 'the picture went after a day');
+    await q.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 8 * 86400e3, (await row()).id);
     await C.prune();
     assert.equal(await row(), undefined, 'eight days: gone');
-    assert.equal(await qa.get('SELECT 1 FROM oomba_files WHERE id=?', f.id), undefined, 'with its files');
+    assert.equal(await q.get('SELECT 1 FROM oomba_files WHERE id=?', f.id), undefined, 'with its files');
   } finally { await setSchool({}); }
   // New chat: the conversation goes to the chat history, with its files (and the same retention).
   await say(tester, { text: 'again', page: { type: 'teach' } }); await C.allSettled();
   const g = await CO.addDoc(tester, { name: 'b.txt', kind: 'txt', pages: 1, words: 1, cut: false, text: 'x' });
   const was = (await row()).id;
   assert.equal((await as(tester)('/api/companion/chat/new', { body: {} })).status, 200);
-  const past = await qa.get('SELECT * FROM oomba_chats WHERE id=?', was);
-  assert.equal(past.ctx_key, `h:${was}`); assert.ok(await qa.get('SELECT 1 FROM oomba_files WHERE id=?', g.id), 'its file kept with it');
+  const past = await q.get('SELECT * FROM oomba_chats WHERE id=?', was);
+  assert.equal(past.ctx_key, `h:${was}`); assert.ok(await q.get('SELECT 1 FROM oomba_files WHERE id=?', g.id), 'its file kept with it');
   assert.equal(await CO.fileOf(tester, g.id), null, 'a past chat\'s file is not usable from the new one');
   await setSchool({ retentionDays: 7 });
   try {
-    await qa.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 8 * 86400e3, was);
+    await q.run('UPDATE oomba_chats SET updated_at=? WHERE id=?', now() - 8 * 86400e3, was);
     await C.prune();
-    assert.equal(await qa.get('SELECT 1 FROM oomba_chats WHERE id=?', was), undefined, 'a past chat goes after the school\'s days too');
-    assert.equal(await qa.get('SELECT 1 FROM oomba_files WHERE id=?', g.id), undefined, 'with its files');
+    assert.equal(await q.get('SELECT 1 FROM oomba_chats WHERE id=?', was), undefined, 'a past chat goes after the school\'s days too');
+    assert.equal(await q.get('SELECT 1 FROM oomba_files WHERE id=?', g.id), undefined, 'with its files');
   } finally { await setSchool({}); }
   // Account deletion.
   const leaver = await staff('Lee Leaver'); config.manipulativesUsers = [tester.username.toLowerCase(), leaver.username.toLowerCase()];
   await say(leaver, { text: 'hello', page: { type: 'teach' } }); await C.allSettled();
   await CO.addDoc(leaver, { name: 'c.txt', kind: 'txt', pages: 1, words: 1, cut: false, text: 'y' });
-  assert.ok(await qa.get("SELECT 1 FROM oomba_chats WHERE owner_id=? AND surface='companion'", leaver.id));
+  assert.ok(await q.get("SELECT 1 FROM oomba_chats WHERE owner_id=? AND surface='companion'", leaver.id));
   await CO.reset(leaver); await say(leaver, { text: 'and a second chat', page: { type: 'teach' } }); await C.allSettled();
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM oomba_chats WHERE owner_id=? AND surface='companion'", leaver.id)).n, 2, 'one past, one open');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM oomba_chats WHERE owner_id=? AND surface='companion'", leaver.id)).n, 2, 'one past, one open');
   const del = await AD.adminDeleteAccount(boss, leaver.id);
   assert.equal(del.ok, true, JSON.stringify(del));
-  assert.equal(await qa.get('SELECT 1 FROM oomba_chats WHERE owner_id=?', leaver.id), undefined);
-  assert.equal(await qa.get('SELECT 1 FROM oomba_files WHERE owner_id=?', leaver.id), undefined);
+  assert.equal(await q.get('SELECT 1 FROM oomba_chats WHERE owner_id=?', leaver.id), undefined);
+  assert.equal(await q.get('SELECT 1 FROM oomba_files WHERE owner_id=?', leaver.id), undefined);
 });
 
 test('chat history: New chat keeps the chat; the list (first message, names back); open one again (the open one is kept); delete; only the teacher\'s own', async () => {
@@ -465,14 +465,14 @@ test('chat history: New chat keeps the chat; the list (first message, names back
   const other = await staff('Ola Other'); config.manipulativesUsers = [...config.manipulativesUsers, other.username.toLowerCase()];
   assert.equal((await as(other)(`/api/companion/chats/${h[0].id}/open`, { body: {} })).status, 404);
   assert.equal((await as(other)(`/api/companion/chats/${h[0].id}/delete`, { body: {} })).status, 404);
-  const open = (await qa.get("SELECT id FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", tester.id)).id;
+  const open = (await q.get("SELECT id FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", tester.id)).id;
   assert.equal((await as(tester)(`/api/companion/chats/${open}/delete`, { body: {} })).status, 404, 'the open chat is not deleted from here');
   // Delete.
   assert.equal((await as(tester)(`/api/companion/chats/${h[0].id}/delete`, { body: {} })).status, 200);
   assert.ok(!(await list()).some(c => c.id === h[0].id));
-  assert.equal(await qa.get('SELECT 1 FROM oomba_chats WHERE id=?', h[0].id), undefined);
+  assert.equal(await q.get('SELECT 1 FROM oomba_chats WHERE id=?', h[0].id), undefined);
   // At most HISTORY_MAX past chats: the oldest go.
-  for (let i = 0; i < CO.HISTORY_MAX + 2; i++) await qa.run("INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,?,?)", `hx${i}aaaaaa`, tester.id, 'companion', `h:hx${i}aaaaaa`, JSON.stringify([{ id: 'm', role: 'me', text: `old ${i}` }]), now() - (100 - i) * 60e3);
+  for (let i = 0; i < CO.HISTORY_MAX + 2; i++) await q.run("INSERT INTO oomba_chats(id, owner_id, surface, ctx_key, turns, updated_at) VALUES (?,?,?,?,?,?)", `hx${i}aaaaaa`, tester.id, 'companion', `h:hx${i}aaaaaa`, JSON.stringify([{ id: 'm', role: 'me', text: `old ${i}` }]), now() - (100 - i) * 60e3);
   await say(tester, { text: 'one more', page: { type: 'teach' } }); await C.allSettled();
   assert.equal((await as(tester)('/api/companion/chat/new', { body: {} })).status, 200);
   h = await list();

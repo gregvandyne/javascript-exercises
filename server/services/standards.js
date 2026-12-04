@@ -12,7 +12,7 @@
 // Nothing new is stored: everything is read from step_progress / live_run_scores of the class's assigned lessons and
 // runs, for the class's active students. A student with no work in the class at all shows "no data", never 0.
 // Coverage is claimed per class (pairs: only the signed-in student counts). Deleted with the class (hook below).
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as CSTA from '../standards/csta.js';
@@ -53,7 +53,7 @@ export async function classStandards(classId, { all = false } = {}) {
   const students = (await S.roster(classId)).filter(p => p.role === 'student');
   const sid = new Set(students.map(p => p.id));
   const byLesson = new Map(lessons.map(cl => [cl.lesson_id, cl]));
-  const steps = lessons.length ? await qa.all(`SELECT id, lesson_id, kind, standards, rubric, items FROM lesson_steps WHERE lesson_id IN (${lessons.map(() => '?').join(',')})`, ...lessons.map(cl => cl.lesson_id)) : [];
+  const steps = lessons.length ? await q.all(`SELECT id, lesson_id, kind, standards, rubric, items FROM lesson_steps WHERE lesson_id IN (${lessons.map(() => '?').join(',')})`, ...lessons.map(cl => cl.lesson_id)) : [];
   const tags = new Map(steps.map(s => [s.id, tagsOf(s)]));
   const kindOf = new Map(steps.map(s => [s.id, s.kind]));
   // Which assigned lessons tag each id (any step: standards, quiz cat, rubric line).
@@ -83,7 +83,7 @@ export async function classStandards(classId, { all = false } = {}) {
       const c = cell(id, u); c.right += x.right; c.answered += x.answered; c.checks.push({ at, tagged: x.tagged, right: x.right }); c.last = Math.max(c.last, at);
     }
   };
-  const rows = classId ? await qa.all(`SELECT p.class_lesson_id cl, p.step_id, p.user_id, p.status, p.marks, p.done_at, p.updated_at, p.reviewed_at FROM step_progress p
+  const rows = classId ? await q.all(`SELECT p.class_lesson_id cl, p.step_id, p.user_id, p.status, p.marks, p.done_at, p.updated_at, p.reviewed_at FROM step_progress p
     JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id
     WHERE c.class_id=? AND ${L.assignedSql('c.id', 'p.user_id')}`, classId) : [];
   for (const r of rows) {
@@ -99,7 +99,7 @@ export async function classStandards(classId, { all = false } = {}) {
     }
   }
   // Live runs of exit-ticket sets in this class: the saved items keep cat (classlive-results itemRow).
-  const live = classId ? await qa.all(`SELECT r.id, r.items, r.ended_at, sc.user_id, sc.marks FROM live_runs r JOIN live_run_scores sc ON sc.run_id=r.id
+  const live = classId ? await q.all(`SELECT r.id, r.items, r.ended_at, sc.user_id, sc.marks FROM live_runs r JOIN live_run_scores sc ON sc.run_id=r.id
     JOIN live_sets ls ON ls.id=r.set_id WHERE r.class_id=? AND ${EXIT_SET}`, classId) : [];
   for (const r of live) {
     if (!sid.has(r.user_id)) continue;
@@ -108,7 +108,7 @@ export async function classStandards(classId, { all = false } = {}) {
     ticket(r.user_id, `r${r.id}`, items.map(catOf), String(r.marks || ''), r.ended_at || 0);
   }
   // Any other live score in the class also means the student has work here (so they are not "no data").
-  if (classId) for (const r of await qa.all('SELECT DISTINCT sc.user_id FROM live_run_scores sc JOIN live_runs r ON r.id=sc.run_id WHERE r.class_id=?', classId)) if (sid.has(r.user_id)) seen.add(r.user_id);
+  if (classId) for (const r of await q.all('SELECT DISTINCT sc.user_id FROM live_run_scores sc JOIN live_runs r ON r.id=sc.run_id WHERE r.class_id=?', classId)) if (sid.has(r.user_id)) seen.add(r.user_id);
 
   const levels = [...new Set([...lessonsOf.keys(), ...ev.keys()].map(id => (CSTA.byId(id) || {}).level).filter(Boolean))].sort();
   const list = all || !levels.length ? CSTA.all() : CSTA.all().filter(s => levels.includes(s.level));
@@ -189,6 +189,6 @@ export async function schoolReport(schoolId, { all = false } = {}) {
  *  ever counts active members, so nothing is shown for them. Account merges move step_progress in schools.js. */
 export async function forgetClass({ classId, userId = null } = {}) {
   if (!classId || userId) return;
-  await qa.run('DELETE FROM step_progress WHERE class_lesson_id NOT IN (SELECT id FROM class_lessons)');
+  await q.run('DELETE FROM step_progress WHERE class_lesson_id NOT IN (SELECT id FROM class_lessons)');
 }
 S.onClassLeave(forgetClass);

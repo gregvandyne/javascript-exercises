@@ -7,7 +7,7 @@
 // - Who sees it: the player, their accepted friends, their classmates and teachers, and admins. Everyone else (strangers, visitors) sees the emoji,
 //   so a child's face is never public. /avatars/<id> decides per viewer.
 // - Admins can remove a photo; every change is audited.
-import { now, audit, qa } from '../db.js';
+import { now, audit, q } from '../db.js';
 import * as blob from './blobstore.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
@@ -78,7 +78,7 @@ export async function savePhoto(user, bytes, { screen = screenPhoto } = {}) {
   }
   await blob.put(keyFor(user.id), clean, { type: 'image/jpeg' });
   const at = now();
-  await qa.run('UPDATE users SET photo_at=? WHERE id=?', at, user.id);
+  await q.run('UPDATE users SET photo_at=? WHERE id=?', at, user.id);
   await audit(user.id, 'user.photo', user.id, { bytes: clean.length });
   return at;
 }
@@ -86,7 +86,7 @@ export async function savePhoto(user, bytes, { screen = screenPhoto } = {}) {
 /** Remove a user's photo (the user, or an admin: by). */
 export async function removePhoto(userId, by = userId) {
   blob.discard(keyFor(userId));
-  const r = await qa.run('UPDATE users SET photo_at=0 WHERE id=? AND photo_at>0', userId);
+  const r = await q.run('UPDATE users SET photo_at=0 WHERE id=? AND photo_at>0', userId);
   if (r.changes) await audit(by, by === userId ? 'user.photo_removed' : 'admin.photo_removed', userId, {});
   return r.changes > 0;
 }

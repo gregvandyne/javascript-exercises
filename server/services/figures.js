@@ -15,7 +15,7 @@
 // worked out here: from OF.solve (a generator's answer is the OF.solve value it names), never from the browser or the AI.
 // Text a teacher types (a title, a question, a brief) is checked with the site's word and personal-information rules.
 // The AI never sees students' names: a brief that names a student of the teacher's classes is refused.
-import { q, uid, now, audit, qa } from '../db.js';
+import { uid, now, audit, q } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import { freeToolAccess, toolAccess } from './teacher-tools.js';
@@ -294,36 +294,36 @@ const cleanGrade = g => (GRADE_BANDS.includes(g) || /^(K|[1-9]|1[0-2])$/.test(St
 const rowItem = r => ({ id: r.id, kind: r.kind, data: json(r.data, {}), gen: r.gen || null, seed: r.seed || null, hide: r.hide === null || r.hide === undefined ? false : r.hide === 'true' ? true : r.hide,
   question: r.question, answerKey: r.answer_key || null, answer: shownAnswer(r.answer), work: json(r.work, []),
   answerType: r.answer_type === 'choice' ? 'choice' : 'number', choices: json(r.choices, []).filter(x => typeof x === 'string'), correct: Number.isInteger(r.correct) ? r.correct : null });
-export const itemsOf = async setId => (await qa.all('SELECT * FROM question_set_items WHERE set_id=? ORDER BY pos, id', setId)).map(rowItem);
+export const itemsOf = async setId => (await q.all('SELECT * FROM question_set_items WHERE set_id=? ORDER BY pos, id', setId)).map(rowItem);
 /** The owner's own worksheet, or null (anyone else: null, the same as a wrong id). */
 export async function ownWorksheet(u, id) {
   if (!(await canMake(u))) return null;
-  return (await qa.get("SELECT * FROM question_sets WHERE id=? AND owner_id=? AND purpose IN ('worksheet','test','lesson')", String(id || ''), u.id)) || null;
+  return (await q.get("SELECT * FROM question_sets WHERE id=? AND owner_id=? AND purpose IN ('worksheet','test','lesson')", String(id || ''), u.id)) || null;
 }
 /** The teacher's worksheets and tests (newest first; a lesson's sets belong to their lesson and are not listed). */
 export async function listWorksheets(u, { purposes = ['worksheet', 'test'] } = {}) {
   if (!(await canMake(u))) return [];
   const ps = purposes.filter(p => PURPOSES.includes(p)); if (!ps.length) return [];
-  return await qa.all(`SELECT s.id, s.title, s.grade, s.subject, s.purpose, s.updated_at, (SELECT COUNT(*) FROM question_set_items i WHERE i.set_id=s.id) n
+  return await q.all(`SELECT s.id, s.title, s.grade, s.subject, s.purpose, s.updated_at, (SELECT COUNT(*) FROM question_set_items i WHERE i.set_id=s.id) n
     FROM question_sets s WHERE s.owner_id=? AND s.purpose IN (${ps.map(() => '?').join(',')}) ORDER BY s.updated_at DESC LIMIT 100`, u.id, ...ps);
 }
 /** Store a question at a position. -> its id. */
-const storeItem = async (setId, pos, it, id = uid(12)) => (await qa.run(`INSERT INTO question_set_items(id, set_id, pos, kind, data, gen, seed, hide, question, answer_key, answer, work, answer_type, choices, correct, points)
+const storeItem = async (setId, pos, it, id = uid(12)) => (await q.run(`INSERT INTO question_set_items(id, set_id, pos, kind, data, gen, seed, hide, question, answer_key, answer, work, answer_type, choices, correct, points)
   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`, id, setId, pos, it.kind, JSON.stringify(it.data), it.gen, it.seed, it.hide === false ? null : String(it.hide), it.question, it.answerKey, it.answer, JSON.stringify(it.work),
   it.answerType === 'choice' ? 'choice' : 'number', JSON.stringify(it.choices || []), Number.isInteger(it.correct) ? it.correct : null), id);
 /** A new question's id (chosen before it is stored: Oomba's change is checked in a dry run, then written with the same ids). */
 export const newItemId = () => uid(12);
 /** Write a question's worked-out fields back to its row. */
-const rewrite = async (id, it) => await qa.run('UPDATE question_set_items SET data=?, gen=?, seed=?, hide=?, question=?, answer_key=?, answer=?, work=?, answer_type=?, choices=?, correct=? WHERE id=?',
+const rewrite = async (id, it) => await q.run('UPDATE question_set_items SET data=?, gen=?, seed=?, hide=?, question=?, answer_key=?, answer=?, work=?, answer_type=?, choices=?, correct=? WHERE id=?',
   JSON.stringify(it.data), it.gen, it.seed, it.hide === false ? null : String(it.hide), it.question, it.answerKey, it.answer, JSON.stringify(it.work),
   it.answerType === 'choice' ? 'choice' : 'number', JSON.stringify(it.choices || []), Number.isInteger(it.correct) ? it.correct : null, id);
-const touch = async id => await qa.run('UPDATE question_sets SET updated_at=? WHERE id=?', now(), id);
+const touch = async id => await q.run('UPDATE question_sets SET updated_at=? WHERE id=?', now(), id);
 /** The subject a worksheet is mostly about (its items' kinds). */
 async function subjectOf(setId) {
-  const n = {}; for (const r of await qa.all('SELECT kind FROM question_set_items WHERE set_id=?', setId)) { const K = kindOf(r.kind); if (K) n[K.subject] = (n[K.subject] || 0) + 1; }
+  const n = {}; for (const r of await q.all('SELECT kind FROM question_set_items WHERE set_id=?', setId)) { const K = kindOf(r.kind); if (K) n[K.subject] = (n[K.subject] || 0) + 1; }
   return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
 }
-const resubject = async id => await qa.run('UPDATE question_sets SET subject=? WHERE id=?', await subjectOf(id), id);
+const resubject = async id => await q.run('UPDATE question_sets SET subject=? WHERE id=?', await subjectOf(id), id);
 
 /** A new worksheet, test or lesson set (purpose; a lesson set names its lesson: lessonId, checked by the caller). */
 export async function createWorksheet(
@@ -333,11 +333,11 @@ export async function createWorksheet(
   if (!(await canMake(u))) return fail('notFound');
   const pp = PURPOSES.includes(purpose) ? purpose : 'worksheet';
   if (pp === 'lesson' && !lessonId) return fail('notFound');
-  if ((await qa.get('SELECT COUNT(*) n FROM question_sets WHERE owner_id=? AND purpose=?', u.id, pp)).n >= LIMITS.worksheets) return fail('tooMany');
+  if ((await q.get('SELECT COUNT(*) n FROM question_sets WHERE owner_id=? AND purpose=?', u.id, pp)).n >= LIMITS.worksheets) return fail('tooMany');
   const list = [], L = genLang(lang);
   for (const raw of (Array.isArray(items) ? items : []).slice(0, LIMITS.items)) { const c = cleanItem(raw, undefined, L); if (!c.ok) return c; list.push(c.item); }
   const id = uid(12), t = now();
-  await qa.run("INSERT INTO question_sets(id, owner_id, title, grade, subject, purpose, of_version, created_at, updated_at, lesson_id, lang) VALUES (?,?,?,?,'',?,?,?,?,?,?)",
+  await q.run("INSERT INTO question_sets(id, owner_id, title, grade, subject, purpose, of_version, created_at, updated_at, lesson_id, lang) VALUES (?,?,?,?,'',?,?,?,?,?,?)",
     id, u.id, cleanTitle(title, tEn(pp === 'test' ? 'figures.sheet.untitledTest' : 'figures.sheet.untitled')), cleanGrade(grade), pp, OF_VERSION, t, t, pp === 'lesson' ? String(lessonId) : null, L);
   await forEachAsync(list, async (it, i) => await storeItem(id, i, it));
   await resubject(id);
@@ -346,30 +346,30 @@ export async function createWorksheet(
 }
 export async function updateWorksheet(u, id, { title, grade } = {}) {
   const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
-  if (title !== undefined) { const v = clipStr(title, LIMITS.titleChars).replace(/\s+/g, ' ').trim(); const p = textProblem(v); if (p) return fail(p); if (v) await qa.run('UPDATE question_sets SET title=? WHERE id=?', v, w.id); }
-  if (grade !== undefined) await qa.run('UPDATE question_sets SET grade=? WHERE id=?', cleanGrade(grade), w.id);
+  if (title !== undefined) { const v = clipStr(title, LIMITS.titleChars).replace(/\s+/g, ' ').trim(); const p = textProblem(v); if (p) return fail(p); if (v) await q.run('UPDATE question_sets SET title=? WHERE id=?', v, w.id); }
+  if (grade !== undefined) await q.run('UPDATE question_sets SET grade=? WHERE id=?', cleanGrade(grade), w.id);
   await touch(w.id);
   return ok({ id: w.id });
 }
 export async function deleteWorksheet(u, id) {
   const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
-  await qa.run('DELETE FROM question_set_items WHERE set_id=?', w.id);
-  await qa.run('DELETE FROM question_sets WHERE id=?', w.id);
-  await qa.run("DELETE FROM game_folder_items WHERE kind='worksheet' AND game_id=?", w.id);   // out of every collection (game-folders.js)
+  await q.run('DELETE FROM question_set_items WHERE set_id=?', w.id);
+  await q.run('DELETE FROM question_sets WHERE id=?', w.id);
+  await q.run("DELETE FROM game_folder_items WHERE kind='worksheet' AND game_id=?", w.id);   // out of every collection (game-folders.js)
   await forgetChat('figures', w.id);
-  await qa.run("DELETE FROM chat_item_versions WHERE kind='sheet' AND item_id=?", w.id);   // its versions from the Oomba chat (companion-tools.js)
+  await q.run("DELETE FROM chat_item_versions WHERE kind='sheet' AND item_id=?", w.id);   // its versions from the Oomba chat (companion-tools.js)
   await audit(u.id, 'figures.worksheet.delete', w.id, {});
   return ok();
 }
 export async function addItem(u, id, raw) {
   const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
-  if ((await qa.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n >= LIMITS.items) return fail('fullSheet');
+  if ((await q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n >= LIMITS.items) return fail('fullSheet');
   const c = cleanItem(raw, w.of_version, w.lang); if (!c.ok) return c;
-  await storeItem(w.id, (await qa.get('SELECT COALESCE(MAX(pos), -1) + 1 p FROM question_set_items WHERE set_id=?', w.id)).p, c.item);
+  await storeItem(w.id, (await q.get('SELECT COALESCE(MAX(pos), -1) + 1 p FROM question_set_items WHERE set_id=?', w.id)).p, c.item);
   await resubject(w.id); await touch(w.id);
   return ok({ id: w.id });
 }
-const ownItem = async (w, itemId) => (await qa.get('SELECT * FROM question_set_items WHERE id=? AND set_id=?', String(itemId || ''), w.id)) || null;
+const ownItem = async (w, itemId) => (await q.get('SELECT * FROM question_set_items WHERE id=? AND set_id=?', String(itemId || ''), w.id)) || null;
 /** A change to one question: any of data, hide, question, answerKey, answerType, choices, correct (the rest is kept),
  *  worked out again. */
 export async function updateItem(u, id, itemId, patch = {}) {
@@ -387,10 +387,10 @@ export async function updateItem(u, id, itemId, patch = {}) {
 export async function deleteItem(u, id, itemId) {
   const w = await ownWorksheet(u, id); if (!w) return fail('notFound');
   const r = await ownItem(w, itemId); if (!r) return fail('notFound');
-  await qa.run('DELETE FROM question_set_items WHERE id=?', r.id);
+  await q.run('DELETE FROM question_set_items WHERE id=?', r.id);
   await forEachAsync(
     await itemsOf(w.id),
-    async (it, i) => await qa.run('UPDATE question_set_items SET pos=? WHERE id=?', i, it.id)
+    async (it, i) => await q.run('UPDATE question_set_items SET pos=? WHERE id=?', i, it.id)
   );
   await resubject(w.id); await touch(w.id);
   return ok({ id: w.id });
@@ -402,7 +402,7 @@ export async function moveItem(u, id, itemId, dir) {
   const j = i + (dir === 'up' ? -1 : 1);
   if (j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; await forEachAsync(
     list,
-    async (it, k) => await qa.run('UPDATE question_set_items SET pos=? WHERE id=?', k, it.id)
+    async (it, k) => await q.run('UPDATE question_set_items SET pos=? WHERE id=?', k, it.id)
   ); await touch(w.id); }
   return ok({ id: w.id });
 }
@@ -429,7 +429,7 @@ export async function swapItem(u, id, itemId, kind) {
   const r = await ownItem(w, itemId); if (!r) return fail('notFound');
   const raw = starterItem(kind); if (!raw) return fail('badKind');
   const c = cleanItem(raw, w.of_version, w.lang); if (!c.ok) return c;
-  await qa.run('UPDATE question_set_items SET kind=? WHERE id=?', c.item.kind, r.id);
+  await q.run('UPDATE question_set_items SET kind=? WHERE id=?', c.item.kind, r.id);
   await rewrite(r.id, c.item);
   await resubject(w.id); await touch(w.id);
   return ok({ id: w.id });
@@ -520,7 +520,7 @@ export function cleanDraw(d) {
 }
 export async function listPresets(u, kind) {
   if (!(await canMake(u)) || !kindOf(kind)) return [];
-  return (await qa.all('SELECT id, name, data FROM figure_presets WHERE owner_id=? AND kind=? ORDER BY created_at DESC LIMIT ?', u.id, kind, LIMITS.presets)).map(r => {
+  return (await q.all('SELECT id, name, data FROM figure_presets WHERE owner_id=? AND kind=? ORDER BY created_at DESC LIMIT ?', u.id, kind, LIMITS.presets)).map(r => {
     const data = json(r.data, {}), draw = cleanDraw(data._draw); delete data._draw;
     return { id: r.id, name: r.name, data, ...(draw ? { draw } : {}) };
   });
@@ -533,22 +533,22 @@ export async function savePreset(u, { kind, name, data, draw } = {}) {
   const tp = textProblem(nm); if (tp) return fail(tp);
   const c = cleanData(data); if (!c.data) return fail(c.code);
   const problems = checkFigure(K.id, c.data); if (problems.length) return fail('cannotDraw', { problems });
-  if ((await qa.get('SELECT COUNT(*) n FROM figure_presets WHERE owner_id=? AND kind=?', u.id, K.id)).n >= LIMITS.presets) return fail('tooMany');
+  if ((await q.get('SELECT COUNT(*) n FROM figure_presets WHERE owner_id=? AND kind=?', u.id, K.id)).n >= LIMITS.presets) return fail('tooMany');
   const id = uid(12);
   const dr = cleanDraw(draw);
-  await qa.run('INSERT INTO figure_presets(id, owner_id, kind, name, data, created_at) VALUES (?,?,?,?,?,?)', id, u.id, K.id, nm, JSON.stringify(dr ? { ...c.data, _draw: dr } : c.data), now());
+  await q.run('INSERT INTO figure_presets(id, owner_id, kind, name, data, created_at) VALUES (?,?,?,?,?,?)', id, u.id, K.id, nm, JSON.stringify(dr ? { ...c.data, _draw: dr } : c.data), now());
   return ok({ preset: { id, name: nm, data: c.data, ...(dr ? { draw: dr } : {}) } });
 }
 export async function deletePreset(u, id) {
   if (!(await canMake(u))) return fail('notFound');
-  const r = await qa.run('DELETE FROM figure_presets WHERE id=? AND owner_id=?', String(id || ''), u.id);
+  const r = await q.run('DELETE FROM figure_presets WHERE id=? AND owner_id=?', String(id || ''), u.id);
   return r.changes ? ok() : fail('notFound');
 }
 /** "Power with AI", remembered per teacher (on until they turn it off). */
-export const aiPref = async u => { const r = u && (await qa.get('SELECT ai FROM figure_prefs WHERE user_id=?', u.id)); return r ? !!r.ai : true; };
+export const aiPref = async u => { const r = u && (await q.get('SELECT ai FROM figure_prefs WHERE user_id=?', u.id)); return r ? !!r.ai : true; };
 export async function setAiPref(u, onOff) {
   if (!(await canMake(u))) return fail('notFound');
-  await qa.run('INSERT INTO figure_prefs(user_id, ai, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET ai=excluded.ai, updated_at=excluded.updated_at', u.id, onOff ? 1 : 0, now());
+  await q.run('INSERT INTO figure_prefs(user_id, ai, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET ai=excluded.ai, updated_at=excluded.updated_at', u.id, onOff ? 1 : 0, now());
   return ok({ ai: !!onOff });
 }
 
@@ -752,7 +752,7 @@ export async function draftWorksheet(u, id, { brief, grade = '', count = 6 } = {
   if (b.length < 3) return fail('brief');
   const p = textProblem(b); if (p) return fail(p);
   if (await namesIn(u, b)) return fail('names');
-  const have = (await qa.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n;
+  const have = (await q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n;
   const n = Math.max(1, Math.min(LIMITS.draftMax, LIMITS.items - have, Number.isInteger(+count) ? +count : 6));
   if (LIMITS.items - have <= 0) return fail('fullSheet');
   const g = cleanGrade(grade) || w.grade;
@@ -775,8 +775,8 @@ export async function draftWorksheet(u, id, { brief, grade = '', count = 6 } = {
   }
   if (!items) items = templateItems({ brief: b, grade: g, count: n, lang: w.lang });
   await forEachAsync(items, async (it, i) => await storeItem(w.id, have + i, it));
-  if (title && w.title === tEn('figures.sheet.untitled')) { const tt = cleanTitle(title, ''); if (tt) await qa.run('UPDATE question_sets SET title=? WHERE id=?', tt, w.id); }
-  if (g && !w.grade) await qa.run('UPDATE question_sets SET grade=? WHERE id=?', g, w.id);
+  if (title && w.title === tEn('figures.sheet.untitled')) { const tt = cleanTitle(title, ''); if (tt) await q.run('UPDATE question_sets SET title=? WHERE id=?', tt, w.id); }
+  if (g && !w.grade) await q.run('UPDATE question_sets SET grade=? WHERE id=?', g, w.id);
   await resubject(w.id); await touch(w.id);
   await audit(u.id, 'figures.draft', w.id, { ai, added: items.length, repaired, dropped });
   return ok({ ai, added: items.length, repaired, dropped, ...(ai ? {} : { reason }) });
@@ -872,7 +872,7 @@ export async function draftTest(u, id, { topic, grade = '', subject = '', count 
   const p = textProblem(b); if (p) return fail(p);
   if (await namesIn(u, b)) return fail('names');
   const subj = SUBJECTS.includes(subject) ? subject : '';
-  const have = (await qa.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n;
+  const have = (await q.get('SELECT COUNT(*) n FROM question_set_items WHERE set_id=?', w.id)).n;
   if (LIMITS.items - have <= 0) return fail('fullSheet');
   const n = Math.max(1, Math.min(LIMITS.draftMax, LIMITS.items - have, Number.isInteger(+count) ? +count : 8));
   const g = cleanGrade(grade) || w.grade;
@@ -895,8 +895,8 @@ export async function draftTest(u, id, { topic, grade = '', subject = '', count 
   }
   if (!items) { items = templateTest({ topic: b, subject: subj, grade: g, count: n, lang: w.lang }); if (!title) title = b; }
   await forEachAsync(items, async (it, i) => await storeItem(w.id, have + i, it));
-  if (title && w.title === tEn('figures.sheet.untitledTest')) { const tt = cleanTitle(title, ''); if (tt) await qa.run('UPDATE question_sets SET title=? WHERE id=?', tt, w.id); }
-  if (g && !w.grade) await qa.run('UPDATE question_sets SET grade=? WHERE id=?', g, w.id);
+  if (title && w.title === tEn('figures.sheet.untitledTest')) { const tt = cleanTitle(title, ''); if (tt) await q.run('UPDATE question_sets SET title=? WHERE id=?', tt, w.id); }
+  if (g && !w.grade) await q.run('UPDATE question_sets SET grade=? WHERE id=?', g, w.id);
   await resubject(w.id); await touch(w.id);
   await audit(u.id, 'figures.test.draft', w.id, { ai, added: items.length, repaired, dropped });
   return ok({ ai, added: items.length, repaired, dropped, ...(ai ? {} : { reason }) });
@@ -1012,10 +1012,10 @@ export function thumbnail(kind, lang = 'en') {
 // ---------------------------------------------------------------- cleanup
 /** An account is deleted (services/account-delete.js): their worksheets, presets and switch. */
 export async function forgetUser(userId) {
-  await qa.run('DELETE FROM question_set_items WHERE set_id IN (SELECT id FROM question_sets WHERE owner_id=?)', userId);
-  await qa.run('DELETE FROM question_sets WHERE owner_id=?', userId);
-  await qa.run('DELETE FROM figure_presets WHERE owner_id=?', userId);
-  await qa.run('DELETE FROM figure_prefs WHERE user_id=?', userId);
+  await q.run('DELETE FROM question_set_items WHERE set_id IN (SELECT id FROM question_sets WHERE owner_id=?)', userId);
+  await q.run('DELETE FROM question_sets WHERE owner_id=?', userId);
+  await q.run('DELETE FROM figure_presets WHERE owner_id=?', userId);
+  await q.run('DELETE FROM figure_prefs WHERE user_id=?', userId);
   await forgetChats(userId);
 }
 /** For Oomba's chat on a worksheet (services/figures-chat.js): the sheet's own writers, used inside its transactions. */

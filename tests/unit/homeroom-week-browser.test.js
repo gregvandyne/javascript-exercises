@@ -15,7 +15,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -55,7 +55,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon) {
   const g = await games.createGame(official.id, { title, icon });
   const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
   return await games.getGame(g.id);
 }
 const pizza = await made('Fraction Pizza', 'fraction-pizza-wb', '🍕');
@@ -138,7 +138,7 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
   // Use this week: the dated plans are saved; on a school day the pill has today's
   await card.locator('button', { hasText: 'Use this week' }).click();
   await page.waitForFunction(() => /Saved for this class/.test([...document.querySelectorAll('.oc-week')].at(-1).innerText));
-  const saved = (await qa.all('SELECT day FROM homeroom_week_days WHERE class_id=? ORDER BY day', A.id)).map(r => r.day);
+  const saved = (await q.all('SELECT day FROM homeroom_week_days WHERE class_id=? ORDER BY day', A.id)).map(r => r.day);
   assert.deepEqual(saved, wk.days.filter(d => d >= wk.today));
   assert.equal((await HO.boardView(A)).handouts.length, 0, 'nothing on desks until Start');
   if (schoolDay) {
@@ -174,7 +174,7 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
   await settle(page);
   await shot(page, '1366-weekstrip');
   if (future.length >= 2) {
-    const names = async () => (await qa.all('SELECT day, plan FROM homeroom_week_days WHERE class_id=? ORDER BY day', A.id)).map(r => JSON.parse(r.plan).name);
+    const names = async () => (await q.all('SELECT day, plan FROM homeroom_week_days WHERE class_id=? ORDER BY day', A.id)).map(r => JSON.parse(r.plan).name);
     const was = await names();
     await page.click('.hr-wk-open [data-hrplan="wkswap"]');
     await page.click(`.hr-wk-chip[data-day="${future[1]}"]`);

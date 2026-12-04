@@ -19,7 +19,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
 config.liveClassroom = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -52,7 +52,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon, htmlText = `<title>${title}</title><h1>${title}</h1>`) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, htmlText, { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
+  await q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
   return await games.getGame(g.id);
 }
 await made('Sum Racer', 'sum-racer', '🏎️');
@@ -65,7 +65,7 @@ await made('Would You Rather Live', 'would-you-rather-live', '🤔', fs.readFile
 // the teacher's own activity and a lesson plan
 const own = await games.createGame(teacher.id, { title: 'Comet Count' });
 const ov = await games.addVersion(own.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: teacher.id, safetyStatus: 'pass' });
-await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", ov.id, ov.id, own.id);
+await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", ov.id, ov.id, own.id);
 assert.ok((await HL.saveLesson(teacher, { slug: 'algebra-builder', title: 'Balance practice', base: M.defaults('algebra-builder', 2) })).ok);
 const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
@@ -213,11 +213,11 @@ test('My library: saved boards and a worksheet with the activity, See all, Open,
   for (const [i, [tool, title]] of [['rekenreks', 'How Many Beads?'], ['place-value-disks', 'Place Value Disks'], ['two-color-counters', 'Two-Color Counters']].entries()) {
     const b = await MB.saveBoard(teacher, { tool, title, state: {} });
     assert.ok(b.board, JSON.stringify(b));
-    await qa.run('UPDATE manip_boards SET created_at=?, updated_at=? WHERE id=?', t0 - i * 1000, t0 - i * 1000, b.board.id);
+    await q.run('UPDATE manip_boards SET created_at=?, updated_at=? WHERE id=?', t0 - i * 1000, t0 - i * 1000, b.board.id);
   }
   const ws = await Fig.createWorksheet(teacher, { title: 'Angles in triangles', items: [Fig.starterItem(Fig.KINDS[0].id)] });
   assert.ok(ws && ws.id, 'a worksheet');
-  const beads = (await qa.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='How Many Beads?'", teacher.id)).id;
+  const beads = (await q.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='How Many Beads?'", teacher.id)).id;
   const T = await open({ width: 1280, height: 800 });
   const P = '#hr-panel', L = `${P} [data-csec="library"]`;
   const lib = await cards(T.page, L);

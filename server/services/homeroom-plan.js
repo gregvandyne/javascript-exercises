@@ -29,7 +29,7 @@
 // - Privacy: aiContext is all the AI sees of a class: the grade, how many students, the group names and how many are in
 //   each, the teacher's lesson and game titles, and recent handouts' results as counts. Never a student's name, id or
 //   work. The projector and desks get only part names and the timer (publicView).
-import { uid, now, audit, qa } from '../db.js';
+import { uid, now, audit, q } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
@@ -340,7 +340,7 @@ export async function fallbackDraft(u, c, text, { lang = 'en', draft = null } = 
 }
 
 // ---------------------------------------------------------------- saved plans
-const savedRow = async (u, id) => (await qa.get('SELECT * FROM homeroom_day_plans WHERE id=? AND owner_id=?', String(id || ''), u.id)) || null;
+const savedRow = async (u, id) => (await q.get('SELECT * FROM homeroom_day_plans WHERE id=? AND owner_id=?', String(id || ''), u.id)) || null;
 /** Group ids -> the groups' identities (a name, or an unnamed default group's key), for another class or later. */
 export async function portable(c, plan) {
   const groups = await roomGroups(c);
@@ -376,7 +376,7 @@ async function forClass(c, parts, notes, { everyone = false, lang = 'en', day = 
 }
 /** The teacher's saved plans, newest first: [{ id, name, parts, minutes, updated }]. */
 export async function listSaved(u) {
-  return (await qa.all('SELECT * FROM homeroom_day_plans WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?', u.id, SAVED_MAX)).map(r => {
+  return (await q.all('SELECT * FROM homeroom_day_plans WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?', u.id, SAVED_MAX)).map(r => {
     const parts = json(r.parts, []);
     return { id: r.id, name: r.name, parts: parts.length, minutes: parts.reduce((s, p) => s + (Number(p.minutes) || 0), 0), updated: r.updated_at };
   });
@@ -387,14 +387,14 @@ export async function savePlan(u, c, plan, name) {
   const n = cleanTitle(name, { names: await studentNames(u), max: NAME_MAX });
   if (!n) return fail(String(name || '').trim() ? 'planName' : 'needName');
   if (!plan || !Array.isArray(plan.parts) || !plan.parts.length) return fail('noPlan');
-  const t = now(), same = await qa.get('SELECT id FROM homeroom_day_plans WHERE owner_id=? AND lower(name)=lower(?)', u.id, n);
+  const t = now(), same = await q.get('SELECT id FROM homeroom_day_plans WHERE owner_id=? AND lower(name)=lower(?)', u.id, n);
   const body = JSON.stringify(await portable(c, plan));
-  if (same) await qa.run('UPDATE homeroom_day_plans SET name=?, topic=?, parts=?, updated_at=? WHERE id=?', n, plan.topic || '', body, t, same.id);
+  if (same) await q.run('UPDATE homeroom_day_plans SET name=?, topic=?, parts=?, updated_at=? WHERE id=?', n, plan.topic || '', body, t, same.id);
   else {
-    if ((await qa.get('SELECT COUNT(*) n FROM homeroom_day_plans WHERE owner_id=?', u.id)).n >= SAVED_MAX) return fail('tooManyPlans');
-    await qa.run('INSERT INTO homeroom_day_plans(id, owner_id, name, topic, parts, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', uid(10), u.id, n, plan.topic || '', body, t, t);
+    if ((await q.get('SELECT COUNT(*) n FROM homeroom_day_plans WHERE owner_id=?', u.id)).n >= SAVED_MAX) return fail('tooManyPlans');
+    await q.run('INSERT INTO homeroom_day_plans(id, owner_id, name, topic, parts, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', uid(10), u.id, n, plan.topic || '', body, t, t);
   }
-  const row = await qa.get('SELECT id, name FROM homeroom_day_plans WHERE owner_id=? AND lower(name)=lower(?)', u.id, n);
+  const row = await q.get('SELECT id, name FROM homeroom_day_plans WHERE owner_id=? AND lower(name)=lower(?)', u.id, n);
   await audit(u.id, 'homeroom.planSave', row.id, { parts: plan.parts.length });
   return ok({ saved: { id: row.id, name: row.name } });
 }
@@ -402,7 +402,7 @@ export async function savePlan(u, c, plan, name) {
 export async function findSaved(u, text) {
   const tw = new Set(words(text).filter(w => !['use', 'again', 'plan', 'day', 'saved', 'reuse', 'please', 'today', 'my'].includes(w)));
   let best = null, score = 0;
-  for (const r of await qa.all('SELECT * FROM homeroom_day_plans WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?', u.id, SAVED_MAX)) {
+  for (const r of await q.all('SELECT * FROM homeroom_day_plans WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?', u.id, SAVED_MAX)) {
     const n = words(r.name).filter(w => tw.has(w) || [...tw].some(x => x.length > 3 && (w.startsWith(x) || x.startsWith(w)))).length;
     if (n > score) { best = r; score = n; }
   }
@@ -473,7 +473,7 @@ export const copyTargets = async (u, c) => await filterAsync(
 );
 
 // ---------------------------------------------------------------- the class's plan of today
-const roomRow = async classId => (await qa.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', classId)) || null;
+const roomRow = async classId => (await q.get('SELECT day_plan FROM homeroom_rooms WHERE class_id=?', classId)) || null;
 /** Today's plan of the class, or null (none, or from an earlier day). */
 export async function todayOf(c, at = now()) {
   const r = await roomRow(c.id), p = r ? json(r.day_plan, null) : null;
@@ -483,8 +483,8 @@ export async function todayOf(c, at = now()) {
 async function write(classId, plan) {
   // (as the teacher's desk: updated_at is left alone, so desks and the projector don't fetch the teacher's area again)
   const t = now();
-  await qa.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
-  await qa.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', plan ? JSON.stringify(plan) : '', classId);
+  await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
+  await q.run('UPDATE homeroom_rooms SET day_plan=? WHERE class_id=?', plan ? JSON.stringify(plan) : '', classId);
 }
 export const stateOf = p => (!p ? 'none' : p.finishedAt ? 'finished' : !p.run ? 'ready' : p.run.done ? 'done' : 'running');
 

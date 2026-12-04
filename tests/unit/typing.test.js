@@ -139,8 +139,8 @@ test('Assign: pick one lesson or test (checked against the list), or the whole g
   { const r = await assign('chapter=l07&lock=1'); assert.equal(r.status, 200, JSON.stringify(r.json)); }
   { const r = await assign('chapter=t1&lock=1'); assert.equal(r.status, 200, JSON.stringify(r.json)); }
   assert.equal((await assign('chapter=l07&lock=1')).status, 400, 'the same lesson twice');
-  const { q, qa } = await import('../../server/db.js');
-  const steps = await qa.all("SELECT s.title, s.options FROM lesson_steps s JOIN lessons l ON l.id=s.lesson_id WHERE s.game_id=? ORDER BY l.created_at", game.id);
+  const { q } = await import('../../server/db.js');
+  const steps = await q.all("SELECT s.title, s.options FROM lesson_steps s JOIN lessons l ON l.id=s.lesson_id WHERE s.game_id=? ORDER BY l.created_at", game.id);
   assert.deepEqual(steps.map(x => [x.title, x.options]), [['Typing Zoo', ''], ['Typing Zoo: Lesson 7: E and I', 'chapter=l07&lock=1'], ['Typing Zoo: 1-minute test', 'chapter=t1&lock=1']]);
 });
 
@@ -178,8 +178,8 @@ test('saving a lesson: teachers only; a student opens it by its code; Assign ope
   assert.match(page, /name="passAcc"/);
   const a = await post(teacher, '/api/teach/assign-game', { gameId: game.id, classId: klass.id, opts: `chapter=${r.json.id}&lock=1`, passAcc: '90', passWpm: '' });
   assert.equal(a.status, 200, JSON.stringify(a.json));
-  const { q, qa } = await import('../../server/db.js');
-  const step = await qa.get("SELECT s.title, s.options FROM lesson_steps s WHERE s.game_id=? AND s.options LIKE ?", game.id, `chapter=${r.json.id}%`);
+  const { q } = await import('../../server/db.js');
+  const step = await q.get("SELECT s.title, s.options FROM lesson_steps s WHERE s.game_id=? AND s.options LIKE ?", game.id, `chapter=${r.json.id}%`);
   assert.deepEqual(step, { title: 'Typing Zoo: Our poem: typing lesson, 32 characters (pass 90%)', options: `chapter=${r.json.id}&mode=a90&lock=1` });
 });
 
@@ -191,8 +191,8 @@ test('pass marks: clamped, either part optional, carried in mode', async () => {
   assert.deepEqual(TY.passMode('', '15'), { acc: null, wpm: 15, mode: 'w15' });
   const a = await post(teacher, '/api/teach/assign-game', { gameId: game.id, classId: klass.id, opts: 'chapter=l03&lock=1', passAcc: '95', passWpm: '12' });
   assert.equal(a.status, 200, JSON.stringify(a.json));
-  const { q, qa } = await import('../../server/db.js');
-  assert.equal((await qa.get("SELECT options FROM lesson_steps WHERE game_id=? AND options LIKE 'chapter=l03%'", game.id)).options, 'chapter=l03&mode=a95-w12&lock=1');
+  const { q } = await import('../../server/db.js');
+  assert.equal((await q.get("SELECT options FROM lesson_steps WHERE game_id=? AND options LIKE 'chapter=l03%'", game.id)).options, 'chapter=l03&mode=a95-w12&lock=1');
   assert.match(html, /function readPass\(\)/, 'the game reads it');
   assert.match(html, /BRBx\.gameOver\(\{ won: passed, score: wpm \}\)/, 'every run is reported; the server decides');
 });
@@ -223,7 +223,7 @@ test('the game: every locked link opens from the map (a lesson, a test, tricky k
 });
 
 // ---------------------------------------------------------------- part 4: grades from pass marks, unlock minimums, paragraphs
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const SC = await import('../../server/services/scores.js');
 
 test('grades: a pass-mark step is done only by a passing run, and graded by its best run', async () => {
@@ -237,11 +237,11 @@ test('grades: a pass-mark step is done only by a passing run, and graded by its 
 
   const r = await post(teacher, '/api/teach/assign-game', { gameId: game.id, classId: klass.id, opts: 'chapter=l05&lock=1', passAcc: '90', passWpm: '20' });
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  const step = await qa.get("SELECT s.* FROM lesson_steps s WHERE s.game_id=? AND s.options LIKE 'chapter=l05%'", game.id);
-  const cl = await qa.get('SELECT c.id FROM class_lessons c WHERE c.lesson_id=? AND c.class_id=?', step.lesson_id, klass.id);
+  const step = await q.get("SELECT s.* FROM lesson_steps s WHERE s.game_id=? AND s.options LIKE 'chapter=l05%'", game.id);
+  const cl = await q.get('SELECT c.id FROM class_lessons c WHERE c.lesson_id=? AND c.class_id=?', step.lesson_id, klass.id);
   assert.deepEqual(await TY.passOfStep(step), pass);
   const run = (score, label, event = 'score') => post(ada, `/api/progress/${cl.id}/${step.id}/game`, { event, score, label });
-  const row = async () => await qa.get('SELECT status, score, label FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, step.id, ada.id);
+  const row = async () => await q.get('SELECT status, score, label FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', cl.id, step.id, ada.id);
   const grade = async () => ((await SC.classItems(klass.id, { userId: ada.id })).get(`${ada.id}:${cl.id}`) || []).find(x => x.kind === 'typing');
   assert.equal((await run(10, 'L5 90% 2* 10 wpm')).status, 200);
   assert.notEqual((await row()).status, 'done', 'below the mark: not done');
@@ -257,11 +257,11 @@ test('grades: a pass-mark step is done only by a passing run, and graded by its 
   assert.equal((await row()).status, 'done', 'stays done'); assert.equal((await row()).score, 21, 'and keeps the best grade');
   // Without a pass mark nothing changes: any run finishes the step and there is no grade.
   await post(teacher, '/api/teach/assign-game', { gameId: game.id, classId: klass.id, opts: 'chapter=l06&lock=1' });
-  const plain = await qa.get("SELECT s.* FROM lesson_steps s WHERE s.game_id=? AND s.options='chapter=l06&lock=1'", game.id);
-  const cl2 = await qa.get('SELECT c.id FROM class_lessons c WHERE c.lesson_id=? AND c.class_id=?', plain.lesson_id, klass.id);
+  const plain = await q.get("SELECT s.* FROM lesson_steps s WHERE s.game_id=? AND s.options='chapter=l06&lock=1'", game.id);
+  const cl2 = await q.get('SELECT c.id FROM class_lessons c WHERE c.lesson_id=? AND c.class_id=?', plain.lesson_id, klass.id);
   assert.equal(await TY.passOfStep(plain), null);
   await post(ada, `/api/progress/${cl2.id}/${plain.id}/game`, { event: 'score', score: 3, label: 'L6 40% 1* 3 wpm' });
-  assert.equal((await qa.get('SELECT status FROM step_progress WHERE class_lesson_id=? AND user_id=?', cl2.id, ada.id)).status, 'done');
+  assert.equal((await q.get('SELECT status FROM step_progress WHERE class_lesson_id=? AND user_id=?', cl2.id, ada.id)).status, 'done');
 });
 
 test("unlock minimums: set by the class's teacher, the strictest across a student's classes, sent to the game", async () => {

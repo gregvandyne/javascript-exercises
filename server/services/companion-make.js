@@ -15,7 +15,7 @@
 //   - findLessons: the teacher's own game folders and the class's assigned lessons besides the catalog; a hidden arcade
 //     game is named as turned off (services/game-focus.js), with the closest open lesson of the same topic. Grammar Lab
 //     units and topics for a teacher it lets in (services/grammar-lab-access.js).
-import { now, uid, audit, qa } from '../db.js';
+import { now, uid, audit, q } from '../db.js';
 import * as S from './schools.js';
 import * as D from './dash.js';
 import * as M from './manipulatives.js';
@@ -268,7 +268,7 @@ export async function sheetPlan(u, i, { lang = 'en', facts = {} } = {}) {
   if (!(await F.canMake(u))) return { error: 'This account cannot make Figures worksheets. Nothing was made.' };
   if (!Array.isArray(i.items) || !i.items.length) return { error: 'Send the questions (items) to put on the worksheet. Nothing was made.' };
   const grade = i.grade !== undefined && i.grade !== null ? String(i.grade).toUpperCase() === 'K' ? 'K' : String(i.grade) : '';
-  const r = await VC.dryRunAsync(async () => await fillNew(u, i, { lang, grade, facts }));
+  const r = await VC.dryRun(async () => await fillNew(u, i, { lang, grade, facts }));
   if (r.error) return r;
   // Made means at least one question on it (a title alone is not a worksheet).
   if (!r.v.landed.some(x => x.now)) r.v = { ...r.v, nothing: true };
@@ -385,7 +385,7 @@ export async function findByName(u, words, { classId = null, names } = {}) {
   const hit = async title => hit1(fold(title), w) || hit1(await asAi(title), ww);
   const out = { mine: [], assigned: [], hidden: [], grammarLab: [] };
   if (!w || w.length < 3) return out;
-  const folders = await qa.all(`SELECT f.name folder, g.id, g.slug, g.title, g.source FROM game_folders f JOIN game_folder_items i ON i.folder_id=f.id JOIN games g ON g.id=i.game_id
+  const folders = await q.all(`SELECT f.name folder, g.id, g.slug, g.title, g.source FROM game_folders f JOIN game_folder_items i ON i.folder_id=f.id JOIN games g ON g.id=i.game_id
     WHERE f.owner_id=? AND g.status!='deleted' ORDER BY f.position, i.position LIMIT 400`, u.id);
   for (const r of folders) {
     if (!(await hit(r.title)) && !(await hit(r.slug))) continue;

@@ -22,7 +22,7 @@ import { boardTools } from './_hub-tools.js';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -56,7 +56,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon) {
   const g = await games.createGame(official.id, { title, icon });
   const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
   return await games.getGame(g.id);
 }
 const pizza = await made('Fraction Pizza', 'fraction-pizza-touch', '🍕');
@@ -195,7 +195,7 @@ test('an iPhone: a finger drags out of the Lessons drawer and out of the Find le
   if (skip) return t.skip(skip);
   const browser = chromiumOf(); if (!browser) return t.skip('needs Chromium');
   await reset();
-  await qa.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', '[]', cls.id);
+  await q.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', '[]', cls.id);
   const { ctx, page, errors } = await board(browser, IPHONE);
   // (on a phone the catalog is the Find lessons sheet; the rail's Lessons drawer, floating over the board, keeps the
   // groups, lesson plans, Reading and the tools: docs/decisions.md "Hub layout: rail, drawers and dock")
@@ -360,7 +360,7 @@ test('the eraser by touch on a phone (its own bar), and the desk\'s pad eraser',
   }
   // the desk's pad: a line, then the eraser through its middle
   const ada = kids[0];
-  await qa.run('DELETE FROM homeroom_doodles WHERE class_id=?', cls.id);
+  await q.run('DELETE FROM homeroom_doodles WHERE class_id=?', cls.id);
   const { ctx, page, errors } = await open(browser, { viewport: { width: 1366, height: 768 } }, ada, `/class/${cls.id}/desk`);
   await page.waitForSelector('#hd-svg');
   const pad = await box(page, '#hd-svg');

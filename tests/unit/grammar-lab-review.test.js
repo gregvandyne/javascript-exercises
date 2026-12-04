@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -37,7 +37,7 @@ const post = async (p, u, body, { cookie = null } = {}) => {
 };
 let n = 0;
 const newKid = async (name = 'rvkid') => await auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
+const master = async (u, id) => await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
 const API = id => `/api/courses/grammar-lab/topic/${id}`;
 const itemOf = (topic, id) => GL.topic(topic).items.find(it => it.id === id);
 /** A wrong pick for the question on screen. */
@@ -225,9 +225,9 @@ test('a failed try re-syncs: a stale page, a run finished on another device, a t
   r = await post(`${API(T)}/start`, k2, { unit: U });
   qn = r.json.question;
   for (let i = 0; i < 5; i++) { r = await post(`${API(T)}/answer`, k2, { unit: U, id: qn.id, marked: itemOf(T, qn.id).answer }); qn = r.json.question; }
-  const row = await qa.get('SELECT state FROM grammar_lab_quiz WHERE user_id=? AND topic=?', k2.id, T), s = JSON.parse(row.state);
+  const row = await q.get('SELECT state FROM grammar_lab_quiz WHERE user_id=? AND topic=?', k2.id, T), s = JSON.parse(row.state);
   Object.assign(s, { items: 14 }); s.cur.item = 13; s.queue.push(12, 13);
-  await qa.run('UPDATE grammar_lab_quiz SET state=? WHERE user_id=? AND topic=?', JSON.stringify(s), k2.id, T);
+  await q.run('UPDATE grammar_lab_quiz SET state=? WHERE user_id=? AND topic=?', JSON.stringify(s), k2.id, T);
   st = await post(`${API(T)}/state`, k2, { unit: U });
   assert.equal(st.status, 200, 'never a server error');
   assert.ok(GL.topic(T).items.some(it => it.id === st.json.question.id), 'a question the topic has');
@@ -241,8 +241,8 @@ test('a failed try re-syncs: a stale page, a run finished on another device, a t
   const k3 = await newKid();
   const cookie = await cookieFor(k3.id);
   await post(`${API(T)}/start`, k3, { unit: U }, { cookie });
-  const sid = (await qa.get('SELECT id FROM sessions WHERE user_id=? ORDER BY created_at DESC', k3.id)).id;
-  await qa.run('UPDATE sessions SET expires_at=1 WHERE id=?', sid);
+  const sid = (await q.get('SELECT id FROM sessions WHERE user_id=? ORDER BY created_at DESC', k3.id)).id;
+  await q.run('UPDATE sessions SET expires_at=1 WHERE id=?', sid);
   const res = await fetch(`${base}${API(T)}/answer`, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie }, body: JSON.stringify({ unit: U, id: 'x', marked: [0] }) });
   assert.equal(res.status, 401); assert.equal((await res.json()).signedOut, true);
   const ended = (res.headers.get('set-cookie') || '').match(/brb_ended=[^;]+/);

@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -64,10 +64,10 @@ test('migration 0081: hall passes, points and moods (0082 is Sum Spotter\'s shel
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names[names.indexOf('0081_dash_class_tools') + 1], '0082_sum_spotter_shelf');
   assert.equal(names.indexOf('0081_dash_class_tools'), names.indexOf('0080_dash_teaching_tools') + 1);
-  for (const tb of ['dash_passes', 'dash_points', 'dash_moods']) assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
+  for (const tb of ['dash_passes', 'dash_points', 'dash_moods']) assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
   // Minimal: a pass has a place, a state and two times; a point row is a count; a mood is a face's index.
-  assert.deepEqual((await qa.all('PRAGMA table_info(dash_passes)')).map(c => c.name), ['id', 'class_id', 'user_id', 'place', 'day', 'state', 'asked_at', 'out_at']);
-  assert.deepEqual((await qa.all('PRAGMA table_info(dash_moods)')).map(c => c.name), ['class_id', 'user_id', 'day', 'mood', 'at']);
+  assert.deepEqual((await q.all('PRAGMA table_info(dash_passes)')).map(c => c.name), ['id', 'class_id', 'user_id', 'place', 'day', 'state', 'asked_at', 'out_at']);
+  assert.deepEqual((await q.all('PRAGMA table_info(dash_moods)')).map(c => c.name), ['class_id', 'user_id', 'day', 'mood', 'at']);
 });
 
 test('the registry: every stage 5 type has a renderer and English words; who may add and pin each', () => {
@@ -268,7 +268,7 @@ test('students never receive video, site or camera widgets: not pinned, not push
   assert.deepEqual((await D.pinsOf(w.A.id)).map(x => x.type), ['clock']);
   // Even a pin flag forced into a stored layout is filtered when the pins are made.
   const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
-  await qa.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([...l.widgets.map(x => ({ ...x, pin: true }))]), l.id);
+  await q.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([...l.widgets.map(x => ({ ...x, pin: true }))]), l.id);
   await D.useLayout(w.T, w.A, l.id);
   assert.deepEqual((await D.pinsOf(w.A.id)).map(x => x.type), ['clock']);
   for (const kind of ['v1', 'st1', 'cm1']) assert.equal((await as(w.T)(`/api/dash/${w.A.id}/pushes`, POST({ kind: 'tool', ref: kind }))).status, 400);
@@ -332,7 +332,7 @@ test('hall pass: fixed places, the teacher approves, one out at a time, a studen
   assert.equal((await ask(w.a1, 'water')).status, 400, 'already out');
   // Back: the pass ends (its row goes); now the second can go.
   r = await as(w.a1)(`/api/dash/${w.A.id}/pass`, POST({ action: 'back' })); assert.equal(r.json.mine, null);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id)).n, 0);
   assert.equal((await as(w.T)(`/api/dash/${w.A.id}/pass/teacher`, POST({ action: 'approve', pass: id2 }))).status, 200);
   // Declined: the student sees "not right now" and dismisses it.
   await ask(w.a3, 'bathroom');
@@ -356,21 +356,21 @@ test('hall pass: cleared daily; minimal data; account deletion forgets it', asyn
   await D.passStudent(w.a2, w.A, { action: 'ask', place: 'library' });
   assert.equal((await D.passList(w.A)).length, 2);
   // Yesterday's passes are gone the next time anyone reads the class's passes.
-  await qa.run("UPDATE dash_passes SET day='2000-01-01' WHERE user_id=?", w.a1.id);
+  await q.run("UPDATE dash_passes SET day='2000-01-01' WHERE user_id=?", w.a1.id);
   assert.deepEqual((await D.passList(w.A)).map(x => x.name), [w.a2.display_name]);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id)).n, 0);
   // Any class's passes older than 36 hours go too.
   const other = await world(); await layout(other, [{ id: 'hp', type: 'hallpass', pin: true }]);
   await D.passStudent(other.a1, other.A, { action: 'ask', place: 'water' });
-  await qa.run('UPDATE dash_passes SET asked_at=? WHERE user_id=?', Date.now() - 40 * 3600e3, other.a1.id);
+  await q.run('UPDATE dash_passes SET asked_at=? WHERE user_id=?', Date.now() - 40 * 3600e3, other.a1.id);
   await D.passList(w.A);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', other.a1.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', other.a1.id)).n, 0);
   // The teacher clears the day.
   await D.passTeacher(w.T, w.A, { action: 'clear' });
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_passes WHERE class_id=?', w.A.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_passes WHERE class_id=?', w.A.id)).n, 0);
   await D.passStudent(w.a1, w.A, { action: 'ask', place: 'water' });
   await D.forgetUser(w.a1.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_passes WHERE user_id=?', w.a1.id)).n, 0);
 });
 
 // ---------------------------------------------------------------- class jobs
@@ -439,7 +439,7 @@ test('points: positive reasons only, never below zero; a student sees only their
   await pts({ action: 'undo', user: w.a2.id, reason: 'kind' });
   for (let i = 0; i < 4; i++) await pts({ action: 'undo', user: w.a2.id, reason: 'teamwork' });
   assert.equal((await D.pointsAll(w.A)).list.find(x => x.id === w.a2.id).n, 0, 'undo never goes below zero');
-  assert.ok((await qa.all('SELECT n FROM dash_points')).every(x => x.n > 0), 'no zero or negative rows are kept');
+  assert.ok((await q.all('SELECT n FROM dash_points')).every(x => x.n > 0), 'no zero or negative rows are kept');
   assert.ok(!D.POINT_REASONS.some(x => /bad|rude|late|minus|lose/i.test(x)));
   // A student: their own points and the class total only. No list, no other names, no ranking.
   const s1 = (await as(w.a1)(`/api/dash/${w.A.id}/live`)).json;
@@ -454,7 +454,7 @@ test('points: positive reasons only, never below zero; a student sees only their
   assert.deepEqual(D.cleanSettings(D.widgetType('score'), { teams: 'A\nB', scores: [3, -2] }), { mode: 'teams', teams: 'A\nB', scores: [3, -2] });
   await D.pointsAction(w.T, w.A, { action: 'award', user: w.a1.id, reason: 'kind' });
   await D.forgetUser(w.a1.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_points WHERE user_id=?', w.a1.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_points WHERE user_id=?', w.a1.id)).n, 0);
 });
 
 // ---------------------------------------------------------------- polls and moods
@@ -491,11 +491,11 @@ test('poll and mood privacy: students see only their own answer and face; the te
   assert.match(c5, /el\('p', 'dw-public dw5-moodhidden', W\.countsHidden\)/);
   assert.match(fs.readFileSync('public/css/dash.css', 'utf8'), /\.dash-projector \.dw-private\{display:none!important\}/);
   // Today only; another class's student can't answer; account deletion forgets it.
-  await qa.run("UPDATE dash_moods SET day='2000-01-01' WHERE user_id=?", w.a3.id);
+  await q.run("UPDATE dash_moods SET day='2000-01-01' WHERE user_id=?", w.a3.id);
   assert.deepEqual((await D.moodCounts(w.A)).counts, [1, 0, 0, 0, 1]);
   assert.equal((await as(w.b1)(`/api/dash/${w.A.id}/mood`, POST({ mood: 1 }))).status, 404);
   await D.forgetUser(w.a2.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_moods WHERE user_id=?', w.a2.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_moods WHERE user_id=?', w.a2.id)).n, 0);
   // Without a pinned mood check-in, students can't send one.
   const v = await world(); await layout(v, [{ id: 'md', type: 'mood' }]);
   assert.equal((await as(v.a1)(`/api/dash/${v.A.id}/mood`, POST({ mood: 1 }))).status, 400);

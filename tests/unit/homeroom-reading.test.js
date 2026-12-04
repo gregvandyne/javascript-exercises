@@ -16,7 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -148,13 +148,13 @@ test('the routine: Read, then the quiz (first try, the page for a wrong answer),
   const saved = await desk(ava, h.id, { action: 'notes', notes: NOTES });
   assert.equal(saved.status, 200, saved.text); assert.equal(saved.json.step, 'done');
   // one page in the class's tab of her notebook, titled with the book, the prompts and her words (escaped)
-  const pg = await qa.get('SELECT p.*, t.kind, t.class_id tclass FROM notebook_pages p JOIN notebook_tabs t ON t.id=p.tab_id WHERE p.id=?', saved.json.page);
+  const pg = await q.get('SELECT p.*, t.kind, t.class_id tclass FROM notebook_pages p JOIN notebook_tabs t ON t.id=p.tab_id WHERE p.id=?', saved.json.page);
   assert.equal(pg.title, bookA.title); assert.equal(pg.kind, 'class'); assert.equal(pg.tclass, cls.id); assert.equal(pg.class_lesson_id, h.id);
   assert.match(pg.body, /<b>Something that happened<\/b>/); assert.match(pg.body, /The boat went out to sea\./); assert.match(pg.body, /A new word/);
   assert.match(pg.body, /I liked &lt;b&gt;it&lt;\/b&gt;/, 'her words are text, never markup');
   assert.equal((await desk(ava, h.id, { action: 'notes', notes: NOTES })).json.code, 'notesSaved', 'once');
   // the class's row: done, with the first-try marks (the gradebook and the Score)
-  const row = await qa.get('SELECT * FROM step_progress WHERE class_lesson_id=? AND user_id=?', h.id, ava.id);
+  const row = await q.get('SELECT * FROM step_progress WHERE class_lesson_id=? AND user_id=?', h.id, ava.id);
   assert.equal(row.status, 'done'); assert.equal(row.marks, `0${'1'.repeat(bookA.questions.length - 1)}`); assert.equal(row.label, 'aloud');
   b = (await HO.boardView(cls)).desks[ava.id].find(x => x.id === h.id);
   assert.equal(b.done, true); assert.equal(b.pct, 100); assert.equal(b.rd.notes, saved.json.page);
@@ -195,7 +195,7 @@ test('grading: Completion is done after the notes; Score is the quiz\'s first tr
   assert.ok(early.ok);
   const saved = await desk(zoe, any.id, { action: 'notes', notes: NOTES });
   assert.equal(saved.status, 200, saved.text); assert.equal(saved.json.page, early.page);
-  assert.equal((await qa.get('SELECT title FROM notebook_pages WHERE id=?', early.page)).title, bookB.title);
+  assert.equal((await q.get('SELECT title FROM notebook_pages WHERE id=?', early.page)).title, bookB.title);
   const pct = Math.round((100 * (n - 1)) / n);
   const ov2 = await OV.overview(cls), c2 = ov2.columns.findIndex(x => x.id === any.id);
   assert.deepEqual([ov2.students.find(s => s.id === zoe.id).cells[c2].state, ov2.students.find(s => s.id === zoe.id).cells[c2].pct], ['score', pct]);
@@ -320,7 +320,7 @@ test('live class: a desk reading says "Reading <book>" with its page, from the d
 
 test('deleting: the routines go with the student\'s account, the class and the school; a leaver\'s too', async () => {
   assert.ok(SD.BY_CLASS.includes('homeroom_reading'));
-  assert.ok(await qa.get('SELECT 1 FROM homeroom_reading WHERE user_id=?', zoe.id));
+  assert.ok(await q.get('SELECT 1 FROM homeroom_reading WHERE user_id=?', zoe.id));
   await S.removeFromClass(boss, cls.id, zoe.id);
-  assert.equal(await qa.get('SELECT 1 FROM homeroom_reading WHERE user_id=?', zoe.id), undefined);
+  assert.equal(await q.get('SELECT 1 FROM homeroom_reading WHERE user_id=?', zoe.id), undefined);
 });

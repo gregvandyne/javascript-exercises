@@ -6,10 +6,10 @@ const { config } = await import('../../server/config.js');
 const budget = await import('../../server/services/ai-budget.js');
 const { anthropic, resting } = await import('../../server/builder/anthropic.js');
 const { providerName } = await import('../../server/builder/agent.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
-const reset = async () => await qa.run('DELETE FROM ai_spend');
+const reset = async () => await q.run('DELETE FROM ai_spend');
 
 test('cost follows each model\'s prices, including cache reads and writes', () => {
   near(budget.costOf('claude-sonnet-5-5', { input_tokens: 1e6, output_tokens: 1e6 }), 12);

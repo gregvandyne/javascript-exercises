@@ -10,7 +10,7 @@
 //      itself with right answers that are certain (its title, words that are in it, how it starts), never cached, so the
 //      AI can write the real quiz next time. A student who started on one kind keeps it (homeroom_reading.quiz_src).
 // The right answers never leave the server.
-import { now, qa } from '../db.js';
+import { now, q } from '../db.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
 import { config } from '../config.js';
@@ -28,7 +28,7 @@ export function libraryItems(b) {
 }
 /** The AI's cached quiz for a book, or null. */
 export async function cachedItems(bookId) {
-  const r = await qa.get('SELECT items FROM reading_quizzes WHERE book_id=?', String(bookId || ''));
+  const r = await q.get('SELECT items FROM reading_quizzes WHERE book_id=?', String(bookId || ''));
   if (!r) return null;
   try { const x = JSON.parse(r.items); return Array.isArray(x) && x.length >= QUIZ.min ? x : null; } catch { return null; }
 }
@@ -160,7 +160,7 @@ export async function ensureQuiz(b, { client } = {}) {
       let d; try { d = JSON.parse(block ? block.text : '{}'); } catch { d = null; }
       const items = validate(d, b);
       if (!items) { logAiFail('reading quiz: the answer did not pass the checks', { tool: 'reading-quiz', book: b.id }, new SyntaxError('invalid'), t0); return null; }
-      await qa.run('INSERT INTO reading_quizzes(book_id, source, items, created_at) VALUES (?,?,?,?) ON CONFLICT(book_id) DO UPDATE SET source=excluded.source, items=excluded.items, created_at=excluded.created_at',
+      await q.run('INSERT INTO reading_quizzes(book_id, source, items, created_at) VALUES (?,?,?,?) ON CONFLICT(book_id) DO UPDATE SET source=excluded.source, items=excluded.items, created_at=excluded.created_at',
         b.id, 'ai', JSON.stringify(items), now());
       return items;
     } catch (e) { logAiFail('reading quiz: the AI call failed', { tool: 'reading-quiz', book: b.id }, e, t0); return null; }

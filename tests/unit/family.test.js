@@ -14,7 +14,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';   // the family pages for everyone; the preview gate has its own test
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { uid, today, qa } = await import('../../server/db.js');
+const { uid, today, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const funnel = await import('../../server/services/funnel.js');
@@ -48,7 +48,7 @@ const as = u => async (path, opts) => call(await cookieFor(u.id), path, opts);
 let n = 0;
 const kid = async (name = `Kiddo${++n}`) => await auth.createUser({ username: name, password: 'rainbow-77' });
 async function grownup(name = `Parent${++n}`) { const u = await auth.createUser({ username: name, password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(u); return await auth.getUser(u.id); }
-const audits = async (action, target) => await qa.all('SELECT * FROM audit_log WHERE action=? AND (? IS NULL OR target=?) ORDER BY created_at', action, target ?? null, target ?? null);
+const audits = async (action, target) => await q.all('SELECT * FROM audit_log WHERE action=? AND (? IS NULL OR target=?) ORDER BY created_at', action, target ?? null, target ?? null);
 /** A child's code, read back from the API like the /me button does. */
 const codeFor = async child => { const r = await as(child)('/api/me/family/code', { method: 'POST', body: {} }); assert.equal(r.status, 200, r.text); return r.json.code; };
 const linkUp = async (g, child) => {
@@ -60,10 +60,10 @@ const linkUp = async (g, child) => {
 /** A published public game with a published version (so /g and /play work), owned by u: tests never depend on seed games. */
 async function publicGame(u) {
   const id = uid(), vid = uid(), slug = `fam-${id.toLowerCase()}`, t = Date.now();
-  await qa.run("INSERT INTO games(id, slug, owner_id, title, status, visibility, created_at, updated_at) VALUES (?,?,?,?,'published','public',?,?)", id, slug, u.id, 'Family test game', t, t);
-  await qa.run('INSERT INTO game_versions(id, game_id, number, html, created_at) VALUES (?,?,?,?,?)', vid, id, 1, '<!doctype html><p>hi</p>', t);
-  await qa.run('UPDATE games SET published_version_id=?, current_version_id=? WHERE id=?', vid, vid, id);
-  return await qa.get('SELECT * FROM games WHERE id=?', id);
+  await q.run("INSERT INTO games(id, slug, owner_id, title, status, visibility, created_at, updated_at) VALUES (?,?,?,?,'published','public',?,?)", id, slug, u.id, 'Family test game', t, t);
+  await q.run('INSERT INTO game_versions(id, game_id, number, html, created_at) VALUES (?,?,?,?,?)', vid, id, 1, '<!doctype html><p>hi</p>', t);
+  await q.run('UPDATE games SET published_version_id=?, current_version_id=? WHERE id=?', vid, vid, id);
+  return await q.get('SELECT * FROM games WHERE id=?', id);
 }
 const boss = await auth.createUser({ username: 'FamBoss', password: 'boss-password-1', role: 'admin' });
 const oak = (await S.createSchool(boss, { name: 'Acorn Valley School' })).school;
@@ -74,7 +74,7 @@ const student = (await S.createSchoolAccount(teacher, oak.id, { rosterName: 'Stu
 test('grown-up sign-up: 12+ characters, the parent-or-guardian box, a friend code (grown-up connections only), a family, audited; lands on "Add your kids"', async () => {
   const bad = async (body, field, status = 400) => { const r = await call(null, '/api/grown-ups/signup', { method: 'POST', body }); assert.equal(r.status, status, r.text); assert.equal(r.json.field, field); };
   const ok = { username: 'MumOfTwo', password: 'twelve-chars-ok', confirm: 'twelve-chars-ok', adult: '1' };
-  const signups = async () => ((await qa.get("SELECT SUM(n) n FROM funnel_counts WHERE step='parent.signup'")).n || 0);
+  const signups = async () => ((await q.get("SELECT SUM(n) n FROM funnel_counts WHERE step='parent.signup'")).n || 0);
   const before = await signups();
   await bad({ ...ok, password: 'short-pw-1', confirm: 'short-pw-1' }, 'password');
   await bad({ ...ok, confirm: 'something-else' }, 'confirm');
@@ -129,10 +129,10 @@ test('grown-up sessions follow the staff rules (12 hours idle, 7 days at most); 
   assert.deepEqual(auth.SESSION_RULES.grownup, auth.SESSION_RULES.staff);
   const g = await grownup();
   const c = await cookieFor(g.id);
-  const s = await qa.get('SELECT * FROM sessions WHERE user_id=? ORDER BY created_at DESC', g.id);
+  const s = await q.get('SELECT * FROM sessions WHERE user_id=? ORDER BY created_at DESC', g.id);
   assert.equal(s.expires_at - s.created_at, 7 * DAY);
   assert.equal((await call(c, '/api/me')).json.user.username, g.username);
-  await qa.run('UPDATE sessions SET last_active=? WHERE id=?', Date.now() - 13 * HOUR, s.id);
+  await q.run('UPDATE sessions SET last_active=? WHERE id=?', Date.now() - 13 * HOUR, s.id);
   assert.equal((await call(c, '/api/me')).json.user, null, 'idle for 13 hours: signed out');
   const pw = (body) => as(g)('/api/me/password', { method: 'POST', body });
   let r = await pw({ current: 'a-long-password-1', password: 'only-11-chr', confirm: 'only-11-chr' });
@@ -174,7 +174,7 @@ test('access matrix: a grown-up gets 404 on every kid route group, and can play 
     }
   }
   assert.equal((await go('/me')).location, '/family', '/me sends a grown-up to their family page');
-  const slug = (await qa.get("SELECT slug FROM games WHERE status='published' LIMIT 1"))?.slug;
+  const slug = (await q.get("SELECT slug FROM games WHERE status='published' LIMIT 1"))?.slug;
   assert.equal((await go('/play')).location, '/learn', '/play answers 301 to Learn for a grown-up too');
   for (const p of ['/learn', '/search', '/parents', '/safety', '/family', '/family/link', ...(slug ? [`/g/${slug}`, `/play/${slug}`] : [])]) {
     const r = await go(p); assert.equal(r.status, 200, `${p} -> ${r.status}`);
@@ -255,10 +255,10 @@ test('codes: K7Q-4MZ9 shape with a digit, stored only as an HMAC, 24 hours, one 
   for (let i = 0; i < 300; i++) { const c = F.newCodeText(); assert.match(c, /^[A-HJKMNP-Z2-9]{3}-[A-HJKMNP-Z2-9]{4}$/); assert.match(c, /[2-9]/); }
   const k = await kid(); const g1 = await grownup(); const g2 = await grownup();
   const c1 = await codeFor(k);
-  const row = await qa.get('SELECT * FROM family_link_codes WHERE child_id=?', k.id);
+  const row = await q.get('SELECT * FROM family_link_codes WHERE child_id=?', k.id);
   assert.equal(row.expires_at - row.created_at, 24 * HOUR);
   assert.equal(F.CODE_TTL, 24 * HOUR);
-  assert.ok(!JSON.stringify(await qa.all('SELECT * FROM family_link_codes')).includes(c1.replace('-', '')), 'the code itself is never stored');
+  assert.ok(!JSON.stringify(await q.all('SELECT * FROM family_link_codes')).includes(c1.replace('-', '')), 'the code itself is never stored');
   assert.ok(await F.openCode(k.id));
   // A new code ends the old one.
   const c2 = await codeFor(k);
@@ -270,11 +270,11 @@ test('codes: K7Q-4MZ9 shape with a digit, stored only as an HMAC, 24 hours, one 
   assert.equal((await audits('family.link.request', (await F.familyOfOwner(g1.id)).id)).length, 1);
   // While a request waits, no new code; after 24 hours it is gone and a code works again.
   assert.equal((await as(k)('/api/me/family/code', { method: 'POST', body: {} })).status, 409);
-  await qa.run('UPDATE family_children SET requested_at=? WHERE child_id=?', Date.now() - DAY - 1000, k.id);
+  await q.run('UPDATE family_children SET requested_at=? WHERE child_id=?', Date.now() - DAY - 1000, k.id);
   assert.equal(await F.pendingOf(k.id), null);
   const c3 = await codeFor(k);
   // Expired after 24 hours.
-  await qa.run('UPDATE family_link_codes SET expires_at=? WHERE child_id=? AND used_at IS NULL', Date.now() - 1, k.id);
+  await q.run('UPDATE family_link_codes SET expires_at=? WHERE child_id=? AND used_at IS NULL', Date.now() - 1, k.id);
   assert.equal((await as(g2)('/api/family/link', { method: 'POST', body: { code: c3 } })).status, 400);
   assert.equal((await as(g2)('/api/family/link', { method: 'POST', body: { code: 'not a code' } })).status, 400);
 });
@@ -313,19 +313,19 @@ test('the child says Yes, No or Report; the child sees only "your grown-up"; one
   // One family per child: a linked child can't make a code, and the database allows one live row per child.
   assert.equal((await as(a)('/api/me/family/code', { method: 'POST', body: {} })).status, 409);
   const other = await grownup();
-  await assert.rejects(async () => await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at) VALUES (?,?,'pending',?)", (await F.familyOfOwner(other.id)).id, a.id, Date.now()), /UNIQUE/);
+  await assert.rejects(async () => await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at) VALUES (?,?,'pending',?)", (await F.familyOfOwner(other.id)).id, a.id, Date.now()), /UNIQUE/);
   // Report on a request: no link, a report for the admin.
   const b = await kid(); code = await codeFor(b);
   await as(other)('/api/family/link', { method: 'POST', body: { code } });
   assert.equal((await as(b)('/api/me/family/answer', { method: 'POST', body: { answer: 'report' } })).status, 200);
   assert.equal(await F.liveRowOf(b.id), null);
-  const rep = await qa.get('SELECT * FROM link_reports WHERE child_id=?', b.id);
+  const rep = await q.get('SELECT * FROM link_reports WHERE child_id=?', b.id);
   assert.equal(rep.family_id, (await F.familyOfOwner(other.id)).id); assert.equal(rep.status, 'open');
   assert.equal((await audits('family.link.report', rep.family_id)).length, 1);
   // Report on a link: unlinked at once, queued.
   assert.equal((await as(a)('/api/me/family/report', { method: 'POST', body: {} })).status, 200);
   assert.equal(await F.linkOf(a.id), null);
-  assert.ok(await qa.get('SELECT 1 FROM link_reports WHERE child_id=? AND family_id=?', a.id, fam.id));
+  assert.ok(await q.get('SELECT 1 FROM link_reports WHERE child_id=? AND family_id=?', a.id, fam.id));
   assert.ok((await audits('family.unlink', fam.id)).length >= 1);
   // Up to 4 children (pending requests count).
   const g4 = await grownup();
@@ -369,7 +369,7 @@ test('/family: yesterday and this month up to yesterday, only family-charged mes
   await S.addMember(boss, oak.id, k.id, 'student', { rosterName: 'Real Name Here' });   // an own account that is also in a school
   await linkUp(g, k);
   const t = Date.now();
-  const turn = async (day, chargedTo, weight = 1, refunded = 0) => await qa.run(`INSERT INTO builder_turns(id, game_id, user_id, status, created_at, charged_day, charged_to, weight, refunded)
+  const turn = async (day, chargedTo, weight = 1, refunded = 0) => await q.run(`INSERT INTO builder_turns(id, game_id, user_id, status, created_at, charged_day, charged_to, weight, refunded)
     VALUES (?,?,?,'done',?,?,?,?,?)`, uid(), uid(), k.id, t, day, chargedTo, weight, refunded);
   const yday = today(t - DAY);
   await turn(today(t), `family:${fam.id}`, 5);           // today: never shown
@@ -392,7 +392,7 @@ test('billing owner registry: a family is a plan owner while its grown-up exists
   assert.equal(await B.ownerKindExists('family', fam.id), true);
   assert.equal(await B.ownerKindExists('family', 'no-such-family'), false);
   assert.equal((await B.ownerPlan('family', fam.id)).entitled, false);
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', g.id);
+  await q.run('UPDATE users SET banned=1 WHERE id=?', g.id);
   assert.equal(await B.ownerKindExists('family', fam.id), false);
 });
 
@@ -400,15 +400,15 @@ test('billing owner registry: a family is a plan owner while its grown-up exists
 test('grown-ups keep no scores, are in no builder search, found by no friend code, have no profile, cannot chat or join a school', async () => {
   const g = await grownup('VisibleParent'); const k = await kid();
   const gid = (await publicGame(await kid())).id;
-  await qa.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', uid(), gid, g.id, Date.now());
+  await q.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', uid(), gid, g.id, Date.now());
   const r = await as(g)(`/api/games/${gid}/score`, { method: 'POST', body: { score: 999999 } });
   assert.equal(r.status, 200, r.text);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM scores WHERE user_id=?', g.id)).n, 0, 'a grown-up score is never stored');
-  await qa.run('INSERT INTO scores(id, game_id, user_id, score, created_at) VALUES (?,?,?,?,?)', uid(), gid, g.id, 5, Date.now());
-  await qa.run('INSERT INTO scores(id, game_id, user_id, score, created_at) VALUES (?,?,?,?,?)', uid(), gid, k.id, 3, Date.now());
+  assert.equal((await q.get('SELECT COUNT(*) n FROM scores WHERE user_id=?', g.id)).n, 0, 'a grown-up score is never stored');
+  await q.run('INSERT INTO scores(id, game_id, user_id, score, created_at) VALUES (?,?,?,?,?)', uid(), gid, g.id, 5, Date.now());
+  await q.run('INSERT INTO scores(id, game_id, user_id, score, created_at) VALUES (?,?,?,?,?)', uid(), gid, k.id, 3, Date.now());
   assert.equal((await games.myBest(gid, k.id)).score, 3, 'a child sees their own best');
   assert.equal(typeof games.leaderboard, 'undefined', 'there is no leaderboard to be on');
-  await qa.run("INSERT INTO games(id, slug, owner_id, title, status, visibility, created_at, updated_at) VALUES (?,?,?,?,'published','public',?,?)", uid(), `vp-${uid()}`, g.id, 'Parent game', Date.now(), Date.now());
+  await q.run("INSERT INTO games(id, slug, owner_id, title, status, visibility, created_at, updated_at) VALUES (?,?,?,?,'published','public',?,?)", uid(), `vp-${uid()}`, g.id, 'Parent game', Date.now(), Date.now());
   assert.ok(!(await games.searchBuilders(null, 'VisibleParent')).length);
   assert.equal((await friends.addByCode(k, 'ABCDEF')).ok, false);
   assert.equal((await call(null, '/u/VisibleParent')).status, 404);
@@ -434,23 +434,23 @@ test('chat filter: the code shape is refused, ordinary words are not', () => {
 
 test('retention: old codes, expired requests, old unlinked rows and old resolved reports are deleted', async () => {
   const t = Date.now(); const k = await kid(); const g = await grownup(); const fam = await F.familyOfOwner(g.id);
-  const code = async (created, expires, used = null) => await qa.run('INSERT INTO family_link_codes(code_hash, child_id, created_at, expires_at, used_at) VALUES (?,?,?,?,?)', uid(20), k.id, created, expires, used);
+  const code = async (created, expires, used = null) => await q.run('INSERT INTO family_link_codes(code_hash, child_id, created_at, expires_at, used_at) VALUES (?,?,?,?,?)', uid(20), k.id, created, expires, used);
   await code(t - 40 * DAY, t - 40 * DAY + HOUR);            // ran out 40 days ago: goes
   await code(t - 40 * DAY, t - 40 * DAY + HOUR, t - 40 * DAY);   // used 40 days ago: goes
   await code(t - 10 * DAY, t - 10 * DAY + HOUR);            // ran out 10 days ago: stays
   const k2 = await kid(), k3 = await kid(), k4 = await kid();
-  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at) VALUES (?,?,'pending',?)", fam.id, k2.id, t - 25 * HOUR);
-  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at, unlinked_at) VALUES (?,?,'linked',?,?,?)", fam.id, k3.id, t - 200 * DAY, t - 200 * DAY, t - 91 * DAY);
-  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at, unlinked_at) VALUES (?,?,'linked',?,?,?)", fam.id, k4.id, t - 200 * DAY, t - 200 * DAY, t - 10 * DAY);
-  await qa.run("INSERT INTO link_reports(id, child_id, family_id, status, created_at, resolved_at) VALUES (?,?,?,'resolved',?,?)", uid(), k.id, fam.id, t - 400 * DAY, t - 366 * DAY);
-  await qa.run("INSERT INTO link_reports(id, child_id, family_id, status, created_at) VALUES (?,?,?,'open',?)", uid(), k.id, fam.id, t - 400 * DAY);
-  const before = (await qa.get('SELECT COUNT(*) n FROM family_link_codes WHERE child_id=?', k.id)).n;
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at) VALUES (?,?,'pending',?)", fam.id, k2.id, t - 25 * HOUR);
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at, unlinked_at) VALUES (?,?,'linked',?,?,?)", fam.id, k3.id, t - 200 * DAY, t - 200 * DAY, t - 91 * DAY);
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at, unlinked_at) VALUES (?,?,'linked',?,?,?)", fam.id, k4.id, t - 200 * DAY, t - 200 * DAY, t - 10 * DAY);
+  await q.run("INSERT INTO link_reports(id, child_id, family_id, status, created_at, resolved_at) VALUES (?,?,?,'resolved',?,?)", uid(), k.id, fam.id, t - 400 * DAY, t - 366 * DAY);
+  await q.run("INSERT INTO link_reports(id, child_id, family_id, status, created_at) VALUES (?,?,?,'open',?)", uid(), k.id, fam.id, t - 400 * DAY);
+  const before = (await q.get('SELECT COUNT(*) n FROM family_link_codes WHERE child_id=?', k.id)).n;
   const r = await F.retention(t);
   assert.ok(r.codes >= 2 && r.pending >= 1 && r.unlinked >= 1 && r.reports >= 1, JSON.stringify(r));
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM family_link_codes WHERE child_id=?', k.id)).n, before - 2);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM family_children WHERE child_id IN (?,?)', k2.id, k3.id)).n, 0);
-  assert.ok(await qa.get('SELECT 1 FROM family_children WHERE child_id=?', k4.id), 'unlinked 10 days ago: kept');
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM link_reports WHERE child_id=? AND status='open'", k.id)).n, 1, 'open reports are kept');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM family_link_codes WHERE child_id=?', k.id)).n, before - 2);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM family_children WHERE child_id IN (?,?)', k2.id, k3.id)).n, 0);
+  assert.ok(await q.get('SELECT 1 FROM family_children WHERE child_id=?', k4.id), 'unlinked 10 days ago: kept');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM link_reports WHERE child_id=? AND status='open'", k.id)).n, 1, 'open reports are kept');
   assert.ok(job('family-retention'), 'runs as a daily job');
 });
 
@@ -468,7 +468,7 @@ test('admin: link reports queue, resolve, ban the grown-up, break a link; 404 fo
   const g = await grownup('ReportedParent'); const k = await kid('ReportingKid');
   await as(g)('/api/family/link', { method: 'POST', body: { code: await codeFor(k) } });
   await as(k)('/api/me/family/answer', { method: 'POST', body: { answer: 'report' } });
-  const rep = await qa.get("SELECT * FROM link_reports WHERE child_id=? AND status='open'", k.id);
+  const rep = await q.get("SELECT * FROM link_reports WHERE child_id=? AND status='open'", k.id);
   const adm = as(boss);
   const tab = await adm('/admin?tab=links');
   assert.equal(tab.status, 200); assert.match(tab.text, /ReportedParent/); assert.match(tab.text, /ReportingKid/);
@@ -476,7 +476,7 @@ test('admin: link reports queue, resolve, ban the grown-up, break a link; 404 fo
   assert.equal((await as(g)(`/api/admin/link-reports/${rep.id}/resolve`, { method: 'POST', body: {} })).status, 404);
   assert.equal((await adm(`/api/admin/link-reports/${rep.id}/ban`, { method: 'POST', body: {} })).status, 200);
   assert.equal((await auth.getUser(g.id)).banned, 1);
-  assert.equal((await qa.get('SELECT status FROM link_reports WHERE id=?', rep.id)).status, 'resolved');
+  assert.equal((await q.get('SELECT status FROM link_reports WHERE id=?', rep.id)).status, 'resolved');
   // Break a link from the user lookup.
   const g2 = await grownup('LinkedParent'); const k2 = await kid('LinkedKid');
   await linkUp(g2, k2);
@@ -513,10 +513,10 @@ test('a code can\'t be published elsewhere either: names, game text, score label
   assert.equal(games.cleanScoreLabel('call 555 123 4567'), '');
   assert.equal(games.cleanScoreLabel('3 stars'), '3 stars');
   const gm = await publicGame(await kid());
-  await qa.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', uid(), gm.id, k.id, Date.now());
+  await q.run('INSERT INTO plays(id, game_id, user_id, started_at) VALUES (?,?,?,?)', uid(), gm.id, k.id, Date.now());
   const sc = await as(k)(`/api/games/${gm.id}/score`, { method: 'POST', body: { score: 10, label: 'K4P-576U' } });
   assert.equal(sc.status, 200, sc.text);
-  assert.equal((await qa.get('SELECT label FROM scores WHERE game_id=? AND user_id=?', gm.id, k.id)).label, '');
+  assert.equal((await q.get('SELECT label FROM scores WHERE game_id=? AND user_id=?', gm.id, k.id)).label, '');
   const lb = await call(null, `/api/games/${gm.id}/leaderboard`);
   assert.equal(lb.status, 410); assert.ok(!lb.text.includes('K4P'), 'no leaderboard, and no code anywhere');
   // The scanner fails a game that asks for a grown-up's code or shows a code.
@@ -684,7 +684,7 @@ test('a grown-up reads: the Read tab, /read and a book open; nothing is kept for
   assert.equal((await go(`/api/library/${book.id}/progress`, { method: 'POST', body: { page: book.pages.length } })).status, 200);
   const ans = await go(`/api/library/${book.id}/answer`, { method: 'POST', body: { i: 0, c: book.questions[0].answer } });
   assert.equal(ans.status, 200); assert.equal(ans.json.right, true); assert.equal(ans.json.solved, null, 'nothing kept');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM story_reads WHERE user_id=?', g.id)).n, 0, 'no reading row for a grown-up');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM story_reads WHERE user_id=?', g.id)).n, 0, 'no reading row for a grown-up');
   // No child's reading on the grown-up's pages: the shelf, the book page and the reader show a fresh book.
   const mine = await go(`/library/${book.id}`);
   assert.doesNotMatch(mine.text, /Continue|lb-state is-done/, 'not the child\'s place in the book');

@@ -19,7 +19,7 @@ const F = await import('../../server/services/figures.js');
 // Oomba on a worksheet is the site's one companion chat: its AI stand-in (tests/unit/_companion-standin.js).
 const SI = await import('./_companion-standin.js');
 const FS = await import('../../server/services/figures-steps.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -159,7 +159,7 @@ test('Build a test with AI on and off, edit it, assign with dates, the student d
     await t.page.evaluate(() => window.scrollTo(0, 0));
     await shot(t.page, 'build-test-ai-off');
     // Nothing is assigned until Assign: then a class, open and due dates.
-    assert.equal((await qa.get('SELECT COUNT(*) n FROM lesson_steps WHERE set_id=?', id)).n, 0);
+    assert.equal((await q.get('SELECT COUNT(*) n FROM lesson_steps WHERE set_id=?', id)).n, 0);
     await t.page.click('#fg-assign-open');
     await t.page.fill('#fg-as-opens', isoDay(Date.now() - DAY));
     await t.page.fill('#fg-as-due', isoDay(Date.now() + 7 * DAY));

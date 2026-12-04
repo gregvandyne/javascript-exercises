@@ -17,7 +17,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const games = await import('../../server/services/games.js');
 const { loadChat } = await import('../../server/builder/chat.js');
-const { q, qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { deicon } = await import('../support/deicon.js');  // icons read back as the emoji they stand for
 
 const server = createApp().listen(0); server.keepAliveTimeout = 0;
@@ -190,7 +190,7 @@ test('HTTP-9/11: Restore and Save version wait while the Builder works (409); de
     const events = sse(await res.text()); const names = events.map(e => e[0]);
     assert.equal(names.at(-1), 'done'); assert.ok(names.includes('gone'), 'the stream hears the game is gone');
     for (const x of ['hello', 'caughtup', 'turn']) assert.ok(!names.includes(x), `the streamed POST has no ${x}`);
-    const row = await qa.get('SELECT status, end_reason, charged_day FROM builder_turns WHERE game_id=?', id);
+    const row = await q.get('SELECT status, end_reason, charged_day FROM builder_turns WHERE game_id=?', id);
     assert.deepEqual([row.status, row.end_reason, row.charged_day], ['cancelled', 'deleted', null]);
     assert.equal((await games.listVersions(id)).length, 1, 'nothing more was built');
   } finally { agent.hooks.screen = real; }
@@ -249,7 +249,7 @@ test('HTTP-2 who may watch: a stranger gets 404, a guest 403, signed out 401; an
   const gs = liveOf(guest, id); await gs.opened; assert.equal(gs.status, 403);
   const anon = liveOf(client(), id); await anon.opened; assert.equal(anon.status, 401);
   const admin = await signup('HttpAdmin2');
-  await qa.run("UPDATE users SET role='admin' WHERE username='HttpAdmin2'");
+  await q.run("UPDATE users SET role='admin' WHERE username='HttpAdmin2'");
   const w = liveOf(admin, id); await w.opened; assert.equal(w.status, 200);
   try {
     await build(owner, id);
@@ -329,7 +329,7 @@ test('HTTP-6 a sign-in that ends on its own (expired, a school student idle for 
   const a = await signup('HttpExpire');
   const ida = await newGameFor(a);
   const wa = liveOf(a, ida); await wa.opened; await wa.until(s => s.names().includes('caughtup'));
-  await qa.run('DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE username=?)', 'HttpExpire');
+  await q.run('DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE username=?)', 'HttpExpire');
   await live._tick();
   await wa.until(s => s.ended, 500); assert.equal(wa.names().at(-1), 'signedout');
   // A school student idle for two hours (students: one hour), mid-build: the build still finishes.
@@ -339,9 +339,9 @@ test('HTTP-6 a sign-in that ends on its own (expired, a school student idle for 
   const wb = liveOf(b, idb); await wb.opened;
   try {
     await build(b, idb); await gate.started;
-    await qa.run("UPDATE users SET managed_school='sch-test' WHERE username='HttpStudent'");
+    await q.run("UPDATE users SET managed_school='sch-test' WHERE username='HttpStudent'");
     await live._tick(); assert.equal(wb.ended, false, 'still within the hour');
-    await qa.run('UPDATE sessions SET last_active=? WHERE user_id=(SELECT id FROM users WHERE username=?)', Date.now() - 2 * 3600e3, 'HttpStudent');
+    await q.run('UPDATE sessions SET last_active=? WHERE user_id=(SELECT id FROM users WHERE username=?)', Date.now() - 2 * 3600e3, 'HttpStudent');
     await live._tick();
     await wb.until(s => s.ended, 500); assert.equal(wb.names().at(-1), 'signedout');
     gate.open.resolve(); await idleGame(idb);
@@ -355,7 +355,7 @@ test('HTTP-6 a sign-in that ends on its own (expired, a school student idle for 
   try {
     await build(c, idc); await gate3.started;
     const { banUser } = await import('../../server/services/moderation.js');
-    await banUser({ id: 'admin' }, (await qa.get('SELECT id FROM users WHERE username=?', 'HttpBanned')).id);
+    await banUser({ id: 'admin' }, (await q.get('SELECT id FROM users WHERE username=?', 'HttpBanned')).id);
     await live._tick();
     await wc.until(s => s.ended, 500); assert.equal(wc.names().at(-1), 'signedout');
     await gate3.ctx.between(2);   // the next round: the ban stops the build
@@ -366,7 +366,7 @@ test('HTTP-6 a sign-in that ends on its own (expired, a school student idle for 
 
 test('HTTP-8 limits: at most 8 streams per game (liveBusy), and 40 connects a minute per builder', async () => {
   const kid = await signup('HttpLimits');
-  const kidId = (await qa.get('SELECT id FROM users WHERE username=?', 'HttpLimits')).id;
+  const kidId = (await q.get('SELECT id FROM users WHERE username=?', 'HttpLimits')).id;
   const id = await newGameFor(kid);
   const open = [];
   for (let i = 0; i < 8; i++) { const w = liveOf(kid, id); await w.opened; assert.equal(w.status, 200); open.push(w); }
@@ -404,7 +404,7 @@ test('HTTP-10 lists and the one-time note: Building… while it runs, then Ready
   r = await kid('/study/mine'); assert.doesNotMatch(r.text, /✨ Ready/);
   // An admin's build in the child's game: no note for the child.
   const admin = await signup('HttpAdmin10');
-  await qa.run("UPDATE users SET role='admin' WHERE username='HttpAdmin10'");
+  await q.run("UPDATE users SET role='admin' WHERE username='HttpAdmin10'");
   assert.equal((await build(admin, id, 'Make it harder')).status, 202);
   await idleGame(id);
   r = await kid('/me'); assert.doesNotMatch(r.text, /is ready!|has news/);
@@ -466,8 +466,8 @@ test('HTTP-13 follow-ups over HTTP: 200 with the follow-up, the live stream hear
     const up = (await kid(`/api/studio/${id}/uploads?name=notes.txt`, { method: 'POST', body: Buffer.from('a fox who hops'), headers: { 'content-type': 'application/octet-stream' } })).json.upload;
     const withUp = await build(kid, id, 'use my notes', { uploads: [up.id] });
     assert.deepEqual([withUp.status, withUp.json.code], [409, 'uploads']);
-    assert.equal((await qa.get('SELECT used_at FROM builder_uploads WHERE id=?', up.id)).used_at, null, 'the upload stays unused');
-    const admin = await signup('HttpFuAdmin'); await qa.run("UPDATE users SET role='admin' WHERE username='HttpFuAdmin'");
+    assert.equal((await q.get('SELECT used_at FROM builder_uploads WHERE id=?', up.id)).used_at, null, 'the upload stays unused');
+    const admin = await signup('HttpFuAdmin'); await q.run("UPDATE users SET role='admin' WHERE username='HttpFuAdmin'");
     const a = await build(admin, id, 'make it blue');
     assert.deepEqual([a.status, a.json.code], [409, 'notYours']);
     for (const text of ['make it red', 'add a second level']) assert.equal((await build(kid, id, text)).status, 200);
@@ -500,7 +500,7 @@ test('HTTP-15 list rules: a build stopped by the time cap after saving is "Stopp
   const st = (await kid(`/api/studio/${id}`)).json; assert.equal(st.lastTurn.cont, true);
   // An admin builds in the child's game.
   const admin = await signup('HttpAdmin15');
-  await qa.run("UPDATE users SET role='admin' WHERE username='HttpAdmin15'");
+  await q.run("UPDATE users SET role='admin' WHERE username='HttpAdmin15'");
   const gate = holdBuilder();
   try {
     await build(admin, id, 'Make it harder'); await gate.started;
@@ -539,16 +539,16 @@ test('detached POST errors are JSON with a code: empty, no turns left, 2 builds 
   const id = await newGameFor(kid);
   let r = await build(kid, id, '   ');
   assert.equal(r.status, 400); assert.equal(r.json.code, 'empty');
-  const kidId = (await qa.get('SELECT id FROM users WHERE username=?', 'HttpErrors')).id;
+  const kidId = (await q.get('SELECT id FROM users WHERE username=?', 'HttpErrors')).id;
   const { today } = await import('../../server/db.js');
-  await qa.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,999) ON CONFLICT(user_id, day) DO UPDATE SET turns=999', kidId, today());
+  await q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,999) ON CONFLICT(user_id, day) DO UPDATE SET turns=999', kidId, today());
   r = await build(kid, id);
   assert.equal(r.status, 429); assert.equal(r.json.code, 'limit'); assert.match(r.json.error, /Builder messages for today/);
   // One message a day reads as one, not "all 1 Builder messages".
   assert.equal(tEn('builder.errors.limit', { count: 1 }), 'You have used your 1 Builder message for today. Come back tomorrow for more!');
   assert.equal(tEn('builder.errors.limit', { count: 7 }), 'You have used all 7 Builder messages for today. Come back tomorrow for more!');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', id)).n, 0, 'nothing stored');
-  await qa.run('DELETE FROM builder_usage WHERE user_id=?', kidId);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', id)).n, 0, 'nothing stored');
+  await q.run('DELETE FROM builder_usage WHERE user_id=?', kidId);
   const gate = holdBuilder();
   try {
     const a = await newGameFor(kid), b = await newGameFor(kid);
@@ -629,7 +629,7 @@ test('publish, share and update a live game; public updates wait for review whil
   const live = (await games.getGame(gameId)).published_version_id;
   r = await owner(`/api/studio/${gameId}/update`, { method: 'POST', body: {} });
   assert.equal(r.json.state.live.id, live, 'players keep the old version'); assert.ok(r.json.state.pending, 'update waits for review');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='game.submit_review' AND target=?", gameId));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='game.submit_review' AND target=?", gameId));
 });
 
 test('My games: rename and delete from /build; a deleted live game is gone for everyone', async () => {
@@ -645,7 +645,7 @@ test('My games: rename and delete from /build; a deleted live game is gone for e
   r = await owner('/study/mine'); assert.doesNotMatch(r.text, new RegExp(`data-id="${draft}"`));
   assert.equal((await owner(`/studio/${draft}`)).status, 404); assert.equal((await owner(`/api/studio/${draft}`)).status, 404);
   assert.equal((await owner(`/api/studio/${draft}/delete`, { method: 'POST', body: {} })).status, 404, 'only once');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='game.delete' AND target=?", draft));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='game.delete' AND target=?", draft));
 
   // the public game from the test above, with an update waiting for review
   const g = await games.getGame(gameId); assert.equal(g.visibility, 'public'); assert.ok(g.pending_version_id);
@@ -658,10 +658,10 @@ test('My games: rename and delete from /build; a deleted live game is gone for e
 
 test('starter (seed) games cannot be deleted, even by an admin', async () => {
   const seed = await games.createGame('admin', { title: 'Seedy', source: 'seed' });
-  await qa.run("UPDATE users SET role='admin' WHERE username=?", 'HttpStranger');
+  await q.run("UPDATE users SET role='admin' WHERE username=?", 'HttpStranger');
   try {
     const r = await stranger(`/api/studio/${seed.id}/delete`, { method: 'POST', body: {} });
     assert.equal(r.status, 400); assert.match(r.json.error, /Starter activities/);
     assert.notEqual((await games.getGame(seed.id)).status, 'deleted');
-  } finally { await qa.run("UPDATE users SET role='player' WHERE username=?", 'HttpStranger'); }
+  } finally { await q.run("UPDATE users SET role='player' WHERE username=?", 'HttpStranger'); }
 });

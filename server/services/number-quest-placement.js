@@ -20,7 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { uid, now, qa } from '../db.js';
+import { uid, now, q } from '../db.js';
 import { TEMPLATES, BY_ID, generateItem, rngFromSeed } from '../../seed-lessons/number-quest/placement/generator.js';
 import * as NQ from './number-quest-progress.js';
 import * as T from './number-quest-tiers.js';
@@ -544,7 +544,7 @@ export function finishRun(state, { partial = false } = {}) {
 
 // ------------------------------------------------------------------------------------------------- persistence
 const parse = (s, fb) => { try { return s ? JSON.parse(s) : fb; } catch { return fb; } };
-const rowOf = async userId => (await qa.get('SELECT * FROM nq_placement WHERE user_id=?', userId)) || null;
+const rowOf = async userId => (await q.get('SELECT * FROM nq_placement WHERE user_id=?', userId)) || null;
 
 export async function getPlacement(user) {
   if (!user || !user.id || user.is_guest) return null; // guests store no placement or grade (addendum)
@@ -579,7 +579,7 @@ async function savePlacement(user, { grade, rungs, startNode, source, reanchorGr
     return { grade: declared, declaredGrade: declared, gradeDeclaredAt: declaredAt, rungs: rungs || {},
       startNode, source, disabled: false, startFails: 0, softLandNode: null, updatedAt: t, guest: true };
   }
-  await qa.run(`INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at)
+  await q.run(`INSERT INTO nq_placement(user_id, course, grade, grade_declared_at, rungs, start_node, source, start_fails, soft_land_node, updated_at)
     VALUES (?,?,?,?,?,?,?,0,NULL,?) ON CONFLICT(user_id) DO UPDATE SET grade=excluded.grade, grade_declared_at=excluded.grade_declared_at, rungs=excluded.rungs,
     start_node=excluded.start_node, source=excluded.source, start_fails=0, soft_land_node=NULL, updated_at=excluded.updated_at`,
   user.id, COURSE_SLUG, declared, declaredAt, JSON.stringify(rungs || {}), startNode, source, t);
@@ -633,12 +633,12 @@ export async function startRun(
     current = serveNext(state);
   }
   const id = uid();
-  await qa.run('INSERT INTO nq_sort_runs(id, user_id, course, kind, unit, seed, state, current_item, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+  await q.run('INSERT INTO nq_sort_runs(id, user_id, course, kind, unit, seed, state, current_item, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
     id, user.id, COURSE_SLUG, kind, unit, seed, JSON.stringify(state), current ? JSON.stringify(current) : null, 'active', now(), now());
   return { runId: id, kind, unit, ...(kind === 'testout' ? { tier } : {}), current: publicItem(current), state };
 }
 const publicItem = c => (c ? { strand: c.strand, strandLabel: c.strandLabel, audioFirst: !!c.audioFirst, ...(c.progress ? { progress: c.progress } : {}), item: c.item } : null);
-const runRow = async (user, runId) => (user && runId ? await qa.get('SELECT * FROM nq_sort_runs WHERE id=? AND user_id=? AND course=?', runId, user.id, COURSE_SLUG) : null);
+const runRow = async (user, runId) => (user && runId ? await q.get('SELECT * FROM nq_sort_runs WHERE id=? AND user_id=? AND course=?', runId, user.id, COURSE_SLUG) : null);
 
 /** Answer the item on screen. Returns the next item, or the run's result when it ends. A finished retake
  *  does NOT replace the placement yet: the result carries `pendingRetake` and only confirmRetake() applies
@@ -665,7 +665,7 @@ export async function answerRun(user, runId, answer) {
       if (!state.retake) await savePlacement(user, { grade: fin.grade, rungs: fin.rungs, startNode: fin.startNode, source: 'sorting-game' });
     }
   }
-  await qa.run('UPDATE nq_sort_runs SET state=?, current_item=?, status=?, updated_at=? WHERE id=?',
+  await q.run('UPDATE nq_sort_runs SET state=?, current_item=?, status=?, updated_at=? WHERE id=?',
     JSON.stringify(state), next ? JSON.stringify(next) : null, next ? 'active' : 'finished', now(), row.id);
   return { correct: graded.correct, next: publicItem(next), result, finished: !next };
 }
@@ -694,7 +694,7 @@ export async function finishEarly(user, runId) {
   const state = parse(row.state, null);
   const fin = finishRun(state, { partial: true });
   if (!state.retake) await savePlacement(user, { grade: fin.grade, rungs: fin.rungs, startNode: fin.startNode, source: 'sorting-game' });
-  await qa.run("UPDATE nq_sort_runs SET status='finished', current_item=NULL, updated_at=? WHERE id=?", now(), row.id);
+  await q.run("UPDATE nq_sort_runs SET status='finished', current_item=NULL, updated_at=? WHERE id=?", now(), row.id);
   return { ...fin, pendingRetake: !!state.retake };
 }
 
@@ -723,7 +723,7 @@ export async function overrideStartNode(user, node) {
 export async function setPlacementDisabled(user, disabled) {
   if (!user || !user.id) return null;
   if (!(await rowOf(user.id))) await savePlacement(user, { grade: null, rungs: {}, startNode: firstNode('explorer'), source: 'override' });
-  await qa.run('UPDATE nq_placement SET disabled=?, updated_at=? WHERE user_id=?', disabled ? 1 : 0, now(), user.id);
+  await q.run('UPDATE nq_placement SET disabled=?, updated_at=? WHERE user_id=?', disabled ? 1 : 0, now(), user.id);
   return await getPlacement(user);
 }
 
@@ -739,14 +739,14 @@ export async function recordStartCheck(user, stepKey, passed) {
   const step = T.parseKey(stepKey), start = T.parseKey(p.startNode);
   if (!step || !start || step.tier !== start.tier || step.unit !== start.unit) return p;
   if (passed) {
-    if (p.startFails || p.softLandNode) await qa.run('UPDATE nq_placement SET start_fails=0, soft_land_node=NULL, updated_at=? WHERE user_id=?', now(), user.id);
+    if (p.startFails || p.softLandNode) await q.run('UPDATE nq_placement SET start_fails=0, soft_land_node=NULL, updated_at=? WHERE user_id=?', now(), user.id);
     return await getPlacement(user);
   }
   const fails = p.startFails + 1;
   // The warm-up is the unit before the start on the same street; a street's first unit has none.
   const units = T.unitsOf(start.tier), i = units.findIndex(u => u.n === start.unit);
   const soft = fails >= 2 && i > 0 ? T.doorOf(start.tier, units[i - 1]) : p.softLandNode;
-  await qa.run('UPDATE nq_placement SET start_fails=?, soft_land_node=?, updated_at=? WHERE user_id=?', fails, soft, now(), user.id);
+  await q.run('UPDATE nq_placement SET start_fails=?, soft_land_node=?, updated_at=? WHERE user_id=?', fails, soft, now(), user.id);
   return await getPlacement(user);
 }
 
@@ -794,7 +794,7 @@ async function finishTestOut(user, row, state) {
   const tier = T.TIERS.includes(state.tier) ? state.tier : T.DEFAULT_TIER; // runs saved before the tiers carry none
   let marks = { awarded: false, marks: 0, total: await NQ.totalMarks(user, COURSE) };
   if (passed && !user.is_guest) { // a guest's pass is applauded, never recorded (addendum)
-    await qa.run('INSERT OR IGNORE INTO nq_testout(user_id, course, tier, unit, passed_at) VALUES (?,?,?,?,?)', user.id, COURSE_SLUG, tier, row.unit, now());
+    await q.run('INSERT OR IGNORE INTO nq_testout(user_id, course, tier, unit, passed_at) VALUES (?,?,?,?,?)', user.id, COURSE_SLUG, tier, row.unit, now());
     marks = await NQ.awardTestOutPassed(user, COURSE, tier, row.unit);
   }
   return { kind: 'testout', tier, unit: row.unit, passed, correctCount: state.correctCount, needed: TESTOUT_PASS,
@@ -804,15 +804,15 @@ async function finishTestOut(user, row, state) {
 // A school account merged into a student's own account brings its placement with it (the student's own
 // row wins, as with the progress layer); test-outs merge, in-flight runs stay with the old account.
 onAccountMerge(async ({ from, into }) => {
-  await qa.run('UPDATE OR IGNORE nq_placement SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM nq_placement WHERE user_id=?', from);
-  await qa.run('UPDATE OR IGNORE nq_testout SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM nq_testout WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE nq_placement SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM nq_placement WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE nq_testout SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM nq_testout WHERE user_id=?', from);
 });
 
 /** Units of one tier this student has tested out of (the Explorer street unless a tier is named):
  *  [unit numbers]. Test-outs are stored per tier, so one tier's Unit 2 never reads as another's. */
 export async function testedOutUnits(user, tier = T.DEFAULT_TIER) {
   if (!user || !user.id) return [];
-  return (await qa.all('SELECT unit FROM nq_testout WHERE user_id=? AND course=? AND tier=? ORDER BY unit', user.id, COURSE_SLUG, tier)).map(r => r.unit);
+  return (await q.all('SELECT unit FROM nq_testout WHERE user_id=? AND course=? AND tier=? ORDER BY unit', user.id, COURSE_SLUG, tier)).map(r => r.unit);
 }

@@ -10,7 +10,7 @@ import { createGuest, startSession, isGrownup } from '../auth.js';
 import { rateLimit, allow, ipOf, GUESTS_PER_IP_HOUR } from '../services/ratelimit.js';
 import { isStaff } from '../services/schools.js';
 import * as F from '../services/family.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import * as P from '../services/number-quest-placement.js';
 import * as NQ from '../services/number-quest-progress.js';
 import * as NQT from '../services/number-quest-tiers.js';
@@ -36,14 +36,14 @@ async function ensureUser(req, res) {
   const guest = await createGuest(); req.sessionId = await startSession(res, guest.id, req.headers['user-agent']); req.user = guest;
   return guest;
 }
-const userOf = async id => (await qa.get('SELECT id, username, display_name FROM users WHERE id=?', String(id || ''))) || null;
+const userOf = async id => (await q.get('SELECT id, username, display_name FROM users WHERE id=?', String(id || ''))) || null;
 
 /** May this actor read and manage this student's placement? A platform admin; school staff who share a
  *  school with the student; or a grown-up whose family has the child linked. */
 export async function canManagePlacement(actor, studentId) {
   if (!actor || !studentId) return false;
   if (actor.role === 'admin') return true;
-  if ((await isStaff(actor)) && (await qa.get(`SELECT 1 FROM school_members a JOIN school_members b ON a.school_id=b.school_id
+  if ((await isStaff(actor)) && (await q.get(`SELECT 1 FROM school_members a JOIN school_members b ON a.school_id=b.school_id
       WHERE a.user_id=? AND b.user_id=? AND a.status='active' AND b.status='active' AND a.role!='student'`, actor.id, studentId))) return true;
   if (isGrownup(actor)) {
     const fam = await F.familyOfOwner(actor.id);

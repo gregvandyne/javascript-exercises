@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { now, qa } from '../db.js';
+import { now, q } from '../db.js';
 import * as games from './games.js';
 import { onAccountMerge } from './schools.js';
 
@@ -656,19 +656,19 @@ export const reload = () => { cache = null; NQT.reload(); };
 // ------------------------------------------------------------------------------------------------- band
 export async function getBand(user, course) {
   if (!user || !course) return null;
-  const r = await qa.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', user.id, course.slug);
+  const r = await q.get('SELECT band FROM course_bands WHERE user_id=? AND course=?', user.id, course.slug);
   return r && bandsFor(course, user).includes(r.band) ? r.band : null;
 }
 export async function setBand(user, course, band) {
   if (!user || !course || !bandsFor(course, user).includes(band)) return false;
-  await qa.run('INSERT INTO course_bands(user_id, course, band, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, course) DO UPDATE SET band=excluded.band, updated_at=excluded.updated_at', user.id, course.slug, band, now());
+  await q.run('INSERT INTO course_bands(user_id, course, band, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, course) DO UPDATE SET band=excluded.band, updated_at=excluded.updated_at', user.id, course.slug, band, now());
   return true;
 }
 
 // ------------------------------------------------------------------------------------------------- progress
 async function rows(user, course) {
   if (!user) return new Map();
-  return new Map((await qa.all('SELECT * FROM course_progress WHERE user_id=? AND course=?', user.id, course.slug)).map(r => [r.step, r]));
+  return new Map((await q.all('SELECT * FROM course_progress WHERE user_id=? AND course=?', user.id, course.slug)).map(r => [r.step, r]));
 }
 /** Is this step done: slides read, check passed and (if it has one) its game module finished — the game itself
  *  reported the assigned chapter complete. Merely opening the module (played_at) starts it; it does not finish
@@ -683,7 +683,7 @@ export async function states(user, course, band) {
   // sequence and nothing of theirs is ever recorded. The overlay touches only this read — the rows
   // are copies, course_progress itself is never written for a guest.
   if (isGuestUser(user)) {
-    for (const f of await qa.all('SELECT step, kind FROM course_pending_wins WHERE user_id=? AND course=?', user.id, course.slug)) {
+    for (const f of await q.all('SELECT step, kind FROM course_pending_wins WHERE user_id=? AND course=?', user.id, course.slug)) {
       const r = rs.get(f.step) || { read_at: null, checked_at: null, check_score: 0, played_at: null, completed_at: null };
       if (f.kind === 'check') { r.read_at = r.read_at || 1; r.checked_at = r.checked_at || 1; }
       else if (f.kind === 'played') r.played_at = r.played_at || 1;
@@ -699,7 +699,7 @@ export async function states(user, course, band) {
   // built Unit 5, the node reads as itself, exactly as the placement service now reads it.
   let placedIdx = -1;
   if (course.slug === 'number-quest' && user && user.id) {
-    const pr = await qa.get('SELECT start_node FROM nq_placement WHERE user_id=?', user.id);
+    const pr = await q.get('SELECT start_node FROM nq_placement WHERE user_id=?', user.id);
     const node = pr && pr.start_node;
     if (node) {
       placedIdx = all.findIndex(s => s.key === node);
@@ -746,13 +746,13 @@ export async function classCourseProgress(students, course) {
   return await Promise.all((students || []).map(async user => {
     let band = await getBand(user, course);
     if (!band && user && user.id != null) {
-      const r = await qa.get('SELECT band, COUNT(*) AS n FROM course_progress WHERE user_id=? AND course=? GROUP BY band ORDER BY n DESC LIMIT 1', user.id, course.slug);
+      const r = await q.get('SELECT band, COUNT(*) AS n FROM course_progress WHERE user_id=? AND course=? GROUP BY band ORDER BY n DESC LIMIT 1', user.id, course.slug);
       band = r && bandsFor(course, user).includes(r.band) ? r.band : null;
     }
     if (!band) return { user, band: null, status: 'not-started', done: 0, total: steps(course, defaultBand(course, user)).length, score: 0, maxScore: 0, list: [], bands: [] };
     // Every band this student has worked in, each on its own steps: a student who finished Explorer and moved
     // on to Pro is "completed" for Explorer and "not started" for Pro, never one status for the whole course.
-    const worked = new Set(user && user.id != null ? (await qa.all('SELECT DISTINCT band FROM course_progress WHERE user_id=? AND course=?', user.id, course.slug)).map(r => r.band) : []);
+    const worked = new Set(user && user.id != null ? (await q.all('SELECT DISTINCT band FROM course_progress WHERE user_id=? AND course=?', user.id, course.slug)).map(r => r.band) : []);
     const bands = await Promise.all(
       bandsFor(course, user).filter(b => b === band || worked.has(b)).map(async b => await bandProgress(user, course, b))
     );
@@ -785,10 +785,10 @@ export async function stateOf(user, course, key) {
 
 async function upsert(user, course, step, fields) {
   const t = now();
-  await qa.run('INSERT OR IGNORE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,NULL,NULL,0,NULL,NULL)', user.id, course.slug, step.key, step.band);
+  await q.run('INSERT OR IGNORE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,NULL,NULL,0,NULL,NULL)', user.id, course.slug, step.key, step.band);
   const sets = Object.keys(fields).map(k => `${k}=${fields[k] === 'now' ? `COALESCE(${k}, ${t})` : '?'}`);
   const vals = Object.values(fields).filter(v => v !== 'now');
-  await qa.run(`UPDATE course_progress SET ${sets.join(', ')} WHERE user_id=? AND course=? AND step=?`, ...vals, user.id, course.slug, step.key);
+  await q.run(`UPDATE course_progress SET ${sets.join(', ')} WHERE user_id=? AND course=? AND step=?`, ...vals, user.id, course.slug, step.key);
 }
 /** The slides were read (the first time is kept). Reading is a bookmark, not progress toward a
  *  completion, so a guest's read is recorded like anyone's (and carries over when they sign up, the
@@ -843,7 +843,7 @@ const toInt = v => (v === '' || v === null || v === undefined ? null : Number.is
 export async function recordCheck(user, course, step, { score, passed }) {
   if (isGuestUser(user)) { if (passed) await stashPendingFact(user, course, step, 'check', score); return; }
   await upsert(user, course, step, { read_at: 'now', ...(passed ? { checked_at: 'now' } : {}) });
-  await qa.run('UPDATE course_progress SET check_score=MAX(check_score, ?) WHERE user_id=? AND course=? AND step=?', score, user.id, course.slug, step.key);
+  await q.run('UPDATE course_progress SET check_score=MAX(check_score, ?) WHERE user_id=? AND course=? AND step=?', score, user.id, course.slug, step.key);
 }
 
 // ------------------------------------------------------------------------------------------------- pending wins
@@ -866,10 +866,10 @@ export const onPendingWin = (slug, fn) => { pendingHandlers.set(slug, fn); };
  *  this — their facts are progress the moment they happen — so it writes nothing for them. */
 export async function stashPendingFact(user, course, step, kind, score = null) {
   if (!isGuestUser(user) || !course || !step || !['check', 'played', 'win'].includes(kind)) return;
-  await qa.run('INSERT OR IGNORE INTO course_pending_wins(user_id, course, step, kind, score, created_at) VALUES (?,?,?,?,?,?)',
+  await q.run('INSERT OR IGNORE INTO course_pending_wins(user_id, course, step, kind, score, created_at) VALUES (?,?,?,?,?,?)',
     user.id, course.slug, step.key, kind, Number.isInteger(score) ? score : null, now());
   if (kind === 'check' && Number.isInteger(score)) {
-    await qa.run('UPDATE course_pending_wins SET score=MAX(COALESCE(score, 0), ?) WHERE user_id=? AND course=? AND step=? AND kind=?',
+    await q.run('UPDATE course_pending_wins SET score=MAX(COALESCE(score, 0), ?) WHERE user_id=? AND course=? AND step=? AND kind=?',
       score, user.id, course.slug, step.key, kind);
   }
 }
@@ -877,7 +877,7 @@ export async function stashPendingFact(user, course, step, kind, score = null) {
 export async function pendingFacts(user, course, step) {
   const out = { check: false, played: false, win: false, checkScore: null };
   if (!user || !user.id || !course || !step) return out;
-  for (const r of await qa.all('SELECT kind, score FROM course_pending_wins WHERE user_id=? AND course=? AND step=?', user.id, course.slug, step.key)) {
+  for (const r of await q.all('SELECT kind, score FROM course_pending_wins WHERE user_id=? AND course=? AND step=?', user.id, course.slug, step.key)) {
     if (r.kind === 'check') { out.check = true; out.checkScore = r.score; }
     else if (r.kind === 'played') out.played = true;
     else if (r.kind === 'win') out.win = true;
@@ -893,7 +893,7 @@ export async function pendingFacts(user, course, step) {
  *  -> [{ course, step, via }] the completions applied, in the order earned ('win' | 'check'). */
 export async function applyPendingWins(user) {
   if (!user || !user.id || user.is_guest) return [];
-  const facts = await qa.all('SELECT * FROM course_pending_wins WHERE user_id=? ORDER BY created_at, step', user.id);
+  const facts = await q.all('SELECT * FROM course_pending_wins WHERE user_id=? ORDER BY created_at, step', user.id);
   if (!facts.length) return [];
   const byStep = new Map();
   for (const f of facts) {
@@ -914,19 +914,19 @@ export async function applyPendingWins(user) {
     if (!via) continue;
     await upsert(user, course, step, { read_at: 'now', checked_at: 'now', ...(step.game ? { played_at: 'now', completed_at: 'now' } : {}) });
     if (Number.isInteger(e.score)) {
-      await qa.run('UPDATE course_progress SET check_score=MAX(check_score, ?) WHERE user_id=? AND course=? AND step=?', e.score, user.id, course.slug, step.key);
+      await q.run('UPDATE course_progress SET check_score=MAX(check_score, ?) WHERE user_id=? AND course=? AND step=?', e.score, user.id, course.slug, step.key);
     }
     applied.push({ course: course.slug, step: step.key, via });
   }
-  await qa.run('DELETE FROM course_pending_wins WHERE user_id=?', user.id);
+  await q.run('DELETE FROM course_pending_wins WHERE user_id=?', user.id);
   return applied;
 }
 /** Hand a guest's pending facts to the account they signed in as (login replaces the guest session
  *  with another account's; the win the student earned must not be stranded on the guest row). */
 export async function transferPendingWins(fromId, toId) {
   if (!fromId || !toId || fromId === toId) return;
-  await qa.run('UPDATE OR IGNORE course_pending_wins SET user_id=? WHERE user_id=?', toId, fromId);
-  await qa.run('DELETE FROM course_pending_wins WHERE user_id=?', fromId);
+  await q.run('UPDATE OR IGNORE course_pending_wins SET user_id=? WHERE user_id=?', toId, fromId);
+  await q.run('DELETE FROM course_pending_wins WHERE user_id=?', fromId);
 }
 
 /** May this player open this game from this step (/play?course=&cstep=)? The step must be open, its check passed and
@@ -945,12 +945,12 @@ export const playHref = (course, step) => (step.game ? `/play/${step.game.slug}?
 
 // A school account merged into a student's own account brings its course progress (the student's own rows win).
 onAccountMerge(async ({ from, into }) => {
-  await qa.run('UPDATE OR IGNORE course_progress SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM course_progress WHERE user_id=?', from);
-  await qa.run('UPDATE OR IGNORE course_bands SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM course_bands WHERE user_id=?', from);
-  await qa.run('UPDATE OR IGNORE course_pending_wins SET user_id=? WHERE user_id=?', into, from);
-  await qa.run('DELETE FROM course_pending_wins WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE course_progress SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM course_progress WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE course_bands SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM course_bands WHERE user_id=?', from);
+  await q.run('UPDATE OR IGNORE course_pending_wins SET user_id=? WHERE user_id=?', into, from);
+  await q.run('DELETE FROM course_pending_wins WHERE user_id=?', from);
 });
 
 // ------------------------------------------------------------------------------------------------- the games
@@ -958,7 +958,7 @@ onAccountMerge(async ({ from, into }) => {
 export async function courseGames(user, course) {
   const slugs = course.games.map(g => g.slug);
   const v = games.visibleWhere(user);
-  const rows = await qa.all(`${games.SELECT} WHERE g.slug IN (${slugs.map(() => '?').join(',')}) AND ${v.sql}`, ...slugs, ...v.params);
+  const rows = await q.all(`${games.SELECT} WHERE g.slug IN (${slugs.map(() => '?').join(',')}) AND ${v.sql}`, ...slugs, ...v.params);
   const bySlug = new Map(games.decorate(rows).map(g => [g.slug, g]));
   return course.games.map((cg, i) => bySlug.get(cg.slug) && { ...bySlug.get(cg.slug), step: i + 1, topic: cg.topic }).filter(Boolean);
 }

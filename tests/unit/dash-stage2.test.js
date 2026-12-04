@@ -13,9 +13,8 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const {
-  q,
   MIGRATIONS,
-  qa
+  q
 } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -64,7 +63,7 @@ async function layout(w, widgets) {
 async function publicGame(owner, title = 'Fraction Face-off', visibility = 'public') {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, '<title>F</title><canvas></canvas>');
-  await qa.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id || v, g.id);
+  await q.run("UPDATE games SET status='published', visibility=?, published_version_id=? WHERE id=?", visibility, v.id || v, g.id);
   return await games.getGame(g.id);
 }
 async function openLesson(w, title = 'Comparing fractions') {
@@ -77,8 +76,8 @@ test('migration 0079 follows 0078 and its tables and columns exist', async () =>
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0079_dash_everyday') === names.indexOf('0078_class_dashboards') + 1, 'stage 3 adds 0080');
   assert.equal(names.filter(n => n.startsWith('0079')).length, 1);
-  for (const tb of ['dash_help', 'dash_checks', 'dash_answers']) assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
-  const cols = (await qa.all('PRAGMA table_info(dash_class)')).map(c => c.name);
+  for (const tb of ['dash_help', 'dash_checks', 'dash_answers']) assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
+  const cols = (await q.all('PRAGMA table_info(dash_class)')).map(c => c.name);
   assert.ok(cols.includes('timers') && cols.includes('picker'));
 });
 
@@ -338,7 +337,7 @@ test('QR code, a website: typed in the widget\'s settings, it becomes an approve
   assert.deepEqual(r.json.target, { kind: 'link', ref: r.json.link.id });
   // An approved link like any other: on the class's list, audited, removable, counted toward MAX_LINKS.
   assert.deepEqual((await D.linksOf(w.A.id)).map(l => l.url), ['https://example.org/reading?level=2']);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='dash.link_add' AND target=? AND actor_id=?", w.A.id, w.T.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='dash.link_add' AND target=? AND actor_id=?", w.A.id, w.T.id));
   // The same address again (typed with its scheme) is the same link: no second row.
   const again = await site(w.T, { url: 'https://example.org/reading?level=2', title: 'Other name' });
   assert.equal(again.json.link.id, r.json.link.id); assert.equal((await D.linksOf(w.A.id)).length, 1);
@@ -438,7 +437,7 @@ test('the picker: Oomba names only (never real names), no repeats until everyone
   assert.equal((await T(`/api/dash/${w.A.id}/picker`, POST({ action: 'pick' }))).status, 400, 'nobody left');
   assert.equal((await T(`/api/dash/${w.A.id}/picker`, POST({ action: 'away', user: w.b1.id, on: true }))).status, 404, 'not in this class');
   // A new school day starts fresh.
-  await qa.run("UPDATE dash_class SET picker=json_set(picker, '$.day', '2000-01-01') WHERE class_id=?", w.A.id);
+  await q.run("UPDATE dash_class SET picker=json_set(picker, '$.day', '2000-01-01') WHERE class_id=?", w.A.id);
   assert.deepEqual((await T(`/api/dash/${w.A.id}/picker`)).json.away, []);
   // The picker is never on a student's screen or in anything a student reads.
   await layout(w, [{ id: 'pk', type: 'picker', pin: true }]);
@@ -478,7 +477,7 @@ test('help queue: fixed buttons only; the teacher sees the order; a student sees
   assert.deepEqual(await D.helpQueue(w.A), []);
   // Yesterday's queue is not today's.
   await A1(`/api/dash/${w.A.id}/help`, POST({ kind: 'help' }));
-  await qa.run("UPDATE dash_help SET day='2000-01-01' WHERE class_id=?", w.A.id);
+  await q.run("UPDATE dash_help SET day='2000-01-01' WHERE class_id=?", w.A.id);
   assert.deepEqual((await T(`/api/dash/${w.A.id}/live`)).json.help.queue, []);
   // On the projector the teacher's widget hides names (CSS: .dash-projector .dw-private).
   assert.match(fs.readFileSync('public/css/dash.css', 'utf8'), /\.dash-projector \.dw-private\{display:none!important\}/);
@@ -538,11 +537,11 @@ test('quick checks: a push to students, taps only, totals for the teacher, nobod
   assert.equal((await T(`/api/dash/${w.A.id}/pushes`, POST({ kind: 'check', ref: id2 }))).status, 400);
   // Kept for the day only, unless saved.
   await T(`/api/dash/${w.A.id}/checks/${id}/save`, POST({ saved: true }));
-  await qa.run("UPDATE dash_checks SET day='2000-01-01' WHERE class_id=?", w.A.id);
+  await q.run("UPDATE dash_checks SET day='2000-01-01' WHERE class_id=?", w.A.id);
   await T(`/api/dash/${w.A.id}/checks`, POST({ kind: 'scale' }));
-  const left = (await qa.all('SELECT id FROM dash_checks WHERE class_id=?', w.A.id)).map(x => x.id);
+  const left = (await q.all('SELECT id FROM dash_checks WHERE class_id=?', w.A.id)).map(x => x.id);
   assert.ok(left.includes(id) && !left.includes(id2), 'the unsaved check of an earlier day is gone, the saved one stays');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_answers WHERE check_id=?', id2)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_answers WHERE check_id=?', id2)).n, 0);
   const saved = (await T(`/api/dash/${w.A.id}/checks/saved`)).json.checks;
   assert.deepEqual(saved.map(c => [c.id, c.tally.slice(0, 2)]), [[id, [2, 1]]]);
 });
@@ -639,8 +638,8 @@ test('account deletion forgets a student\'s place in help queues, their check an
   await D.answerCheck(w.a1, w.A, id, 0);
   await D.pickerAction(w.T, w.A, { action: 'away', user: w.a1.id, on: true });
   await D.forgetUser(w.a1.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_help WHERE user_id=?', w.a1.id)).n, 0);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM dash_answers WHERE user_id=?', w.a1.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_help WHERE user_id=?', w.a1.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM dash_answers WHERE user_id=?', w.a1.id)).n, 0);
   assert.ok(!(await D.classState(w.A.id)).picker.includes(w.a1.id));
 });
 
@@ -737,8 +736,8 @@ test('several countdowns in one card: the list is cleaned on the server, old sin
   await layout(w, [{ id: 'cd', type: 'countdown', s: { events: [] }, pin: true }]);
   const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
   const old = [{ id: 'cd', type: 'countdown', x: 0, y: 0, w: 4, h: 3, s: { label: 'Science fair', date: '2026-12-04', time: '09:30' }, pin: true }];
-  await qa.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify(old), l.id);
-  await qa.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify(old.map(({ pin, ...x }) => x)), w.A.id);
+  await q.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify(old), l.id);
+  await q.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify(old.map(({ pin, ...x }) => x)), w.A.id);
   const want = [{ label: 'Science fair', date: '2026-12-04', time: '09:30' }];
   assert.deepEqual((await D.getLayout(l.id)).widgets[0].s, { events: want });
   assert.deepEqual((await as(w.a1)(`/api/dash/${w.A.id}/pins`)).json.pins[0].s, { events: want });
@@ -746,7 +745,7 @@ test('several countdowns in one card: the list is cleaned on the server, old sin
   assert.equal(page.status, 200); assert.match(page.text, /Science fair/); assert.match(page.text, /"s":\{"events":\[\{"label":"Science fair"/); assert.doesNotMatch(page.text, /"s":\{"label":"Science fair"/, 'the page gets the list, not the old shape');
   // Saved again from the browser, it is stored as the list; a student's screen can't hold a countdown of its own.
   await layout(w, (await D.getLayout(l.id)).widgets);
-  assert.deepEqual(JSON.parse((await qa.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets)[0].s, { events: want });
+  assert.deepEqual(JSON.parse((await q.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets)[0].s, { events: want });
   assert.equal(D.canAdd(D.widgetType('countdown'), 'student'), false); assert.ok(D.canPin(D.widgetType('countdown')));
   const mine = await as(w.a1)(`/api/dash/${w.A.id}/me`, POST({ widgets: [{ id: 'mycd', type: 'countdown', x: 0, y: 0, w: 4, h: 3, s: { events: [{ label: 'Party at mine', date: '2026-12-04' }] } }] }));
   assert.equal(mine.status, 200); assert.deepEqual(mine.json.state.widgets, []);
@@ -800,10 +799,10 @@ test('a stored stickers widget (from before it was removed) is dropped when read
   // As it was stored before the removal: a pinned stickers widget in the layout, the class's pins and a student's screen.
   const old = { id: 'st', type: 'stickers', x: 0, y: 6, w: 4, h: 3, s: { stamps: [{ e: 3, x: 50, y: 50 }] }, pin: true };
   const { pin, ...oldPin } = old;
-  await qa.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([kept[0], old, ...kept.slice(1)]), l.id);
-  await qa.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify([keptPins[0], oldPin, ...keptPins.slice(1)]), w.A.id);
+  await q.run('UPDATE dash_layouts SET widgets=? WHERE id=?', JSON.stringify([kept[0], old, ...kept.slice(1)]), l.id);
+  await q.run('UPDATE dash_class SET pins=? WHERE class_id=?', JSON.stringify([keptPins[0], oldPin, ...keptPins.slice(1)]), w.A.id);
   const dice = { id: 'd1', type: 'dice', x: 0, y: 2, w: 3, h: 3, s: { count: 2 } };
-  await qa.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
+  await q.run('INSERT INTO dash_students(class_id, user_id, widgets, pins, bg, updated_at) VALUES (?,?,?,?,?,?)', w.A.id, w.a1.id,
     JSON.stringify([dice, { ...oldPin, id: 'st2' }]), JSON.stringify({ st: { x: 6, y: 0, w: 4, h: 3 }, sb: { x: 0, y: 6, w: 5, h: 3 } }), JSON.stringify({ kind: 'color', id: 'mint' }), Date.now());
   // Read back: the stickers widget is gone, everything else exactly as it was.
   assert.deepEqual((await D.getLayout(l.id)).widgets, kept);
@@ -829,7 +828,7 @@ test('a stored stickers widget (from before it was removed) is dropped when read
   const again = await T(`/api/dash/${w.A.id}/layouts/${l.id}`, POST({ widgets: (await D.getLayout(l.id)).widgets }));
   assert.equal(again.status, 200, again.text);
   assert.deepEqual(again.json.layout.widgets, kept);
-  assert.doesNotMatch((await qa.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets, /stickers/);
+  assert.doesNotMatch((await q.get('SELECT widgets FROM dash_layouts WHERE id=?', l.id)).widgets, /stickers/);
   assert.doesNotMatch((await D.classState(w.A.id)).pins, /stickers/);
 });
 

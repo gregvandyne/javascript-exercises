@@ -17,7 +17,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -99,8 +99,8 @@ agent.registerProvider('cbgate', {
 });
 CB.hooks.provider = 'cbgate';
 const hold = () => (held = { open: deferred(), started: deferred() });
-const gamesOf = async u => await qa.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted'", u.id);
-const jobsOf = async u => await qa.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
+const gamesOf = async u => await q.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted'", u.id);
+const jobsOf = async u => await q.all('SELECT * FROM oomba_jobs WHERE owner_id=? ORDER BY created_at, rowid', u.id);
 const START = { title: 'Regrouping Race', grade: '4', topic: 'regrouping' };
 /** "Make a game" up to the plan card: the message, its card, then every pick the ask card wants. */
 async function toPlan(x, text = 'Make a grade 4 game about regrouping', picks = { kind: 'game', use: 'devices', help: 'hints' }) {
@@ -298,7 +298,7 @@ test('kids and other users are untouched; the hand-off stays when building is of
   await build(x); await doneCard(x);
   assert.equal((await get(`/api/companion/build/${(await gamesOf(x.teacher))[0].id}`, y.tc)).status, 404);
   // Building turned off for this teacher: the old hand-off card.
-  await qa.run('UPDATE users SET builder_enabled=0 WHERE id=?', y.teacher.id);
+  await q.run('UPDATE users SET builder_enabled=0 WHERE id=?', y.teacher.id);
   standIn((p, i) => (i === 0 ? uses('startBuild', { tool: 'builder', title: 'Regrouping', brief: 'A regrouping practice game for grade 4.' }) : 'I drafted a brief for Regrouping.'));
   await say(y, 'Make a grade 4 game about regrouping');
   const bot = await lastBot(y.tc);
@@ -410,15 +410,15 @@ test('a game job running at a restart waits for the Builder\'s build and never s
   await build(x);
   const row = (await jobsOf(x.teacher))[0];
   await until(async () => sent.length === 1 && !(await runner.isBusy((await gamesOf(x.teacher))[0].id)));
-  assert.equal((await qa.get('SELECT state FROM oomba_jobs WHERE id=?', row.id)).state, 'running');
+  assert.equal((await q.get('SELECT state FROM oomba_jobs WHERE id=?', row.id)).state, 'running');
   // The restart: this process forgets its running jobs and recover() queues the job again (oomba-jobs.js). The
   // Builder's build already ended (or runner.recover carries it on): the message must not be sent again.
   J._reset();
   assert.equal((await J.recover()).requeued, 1);
-  await until(async () => (await qa.get('SELECT attempt FROM oomba_jobs WHERE id=?', row.id)).attempt === 2);
+  await until(async () => (await q.get('SELECT attempt FROM oomba_jobs WHERE id=?', row.id)).attempt === 2);
   gatePT.resolve();
   const card = await doneCard(x);
-  assert.equal((await qa.get('SELECT state FROM oomba_jobs WHERE id=?', row.id)).state, 'done');
+  assert.equal((await q.get('SELECT state FROM oomba_jobs WHERE id=?', row.id)).state, 'done');
   assert.equal(card.state, 'done'); assert.equal(card.game.number, 1); assert.equal(card.game.ok, true);
   assert.equal(sent.length, 1, 'the Builder got the message once');
   assert.equal(await usage.turnsUsed(x.teacher.id), before + 1, 'one build spent');

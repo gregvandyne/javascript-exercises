@@ -22,7 +22,7 @@ const { createApp } = await import('../../server/app.js');
 const games = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
 const auth = await import('../../server/auth.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { loadChat } = await import('../../server/builder/chat.js');
 const runner = await import('../../server/builder/runner.js');
 const plan = await import('../../server/builder/plan.js');
@@ -55,7 +55,7 @@ async function signup(name) { const c = client(); const r = await c('/api/auth/s
 const kid = await signup('CanvasKid');
 const teacher = await signup('CanvasTeacher'), other = await signup('OtherTeacher');
 const school = (await S.createSchool(teacher.user, { name: 'Canvas School' })).school;
-for (const u of [teacher.user, other.user]) await qa.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now());
+for (const u of [teacher.user, other.user]) await q.run('INSERT OR IGNORE INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now());
 const cls = (await S.createClass(teacher.user, school.id, { name: '4B', grade: '4', teacherId: teacher.user.id })).class;
 const otherSchool = (await S.createSchool(other.user, { name: 'Other School' })).school;
 const theirs = (await S.createClass(other.user, otherSchool.id, { name: '2C', grade: '2' })).class;

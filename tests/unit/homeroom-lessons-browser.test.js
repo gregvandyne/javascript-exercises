@@ -22,8 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const {
-  q,
-  qa
+  q
 } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
@@ -63,7 +62,7 @@ async function made(
 ) {
   const g = await games.createGame(official.id, { title, icon });
   const v = await games.addVersion(g.id, html, { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
   return await games.getGame(g.id);
 }
 // Arithmetic Lab is the real game (its built page), so the lesson plays for real.

@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import { everyAsync, filterAsync, findAsync } from '../../server/db/each.js';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { db, qa } = await import('../../server/db.js');
+const { db, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const G = await import('../../server/services/games.js');
 const SC = await import('../../server/services/schools.js');
@@ -95,7 +95,7 @@ test('players\' games: Learning and Words categories -> Learn, anything else -> 
 });
 
 test('the migration backfills an older database, and a re-import writes the shelf from the JSON', async () => {
-  await qa.run("UPDATE games SET shelf='' WHERE slug IN ('sum-racer', 'ring-rumble')");
+  await q.run("UPDATE games SET shelf='' WHERE slug IN ('sum-racer', 'ring-rumble')");
   const mig = (await import('../../server/db.js')).MIGRATIONS;
   if (mig) {
     const step = mig.find(m => m[0] === '0062_game_shelf'); assert.ok(step);
@@ -105,7 +105,7 @@ test('the migration backfills an older database, and a re-import writes the shel
     assert.equal((await G.getGameBySlug('sum-spotter')).shelf, 'learn', '0082 puts Sum Spotter on Learn');
     assert.equal((await G.getGameBySlug('sum-racer')).shelf, 'learn'); assert.equal((await G.getGameBySlug('ring-rumble')).shelf, 'play');
   }
-  await qa.run("UPDATE games SET shelf='' WHERE slug='word-trail'");
+  await q.run("UPDATE games SET shelf='' WHERE slug='word-trail'");
   const { importGame } = await import('../../scripts/import-game.js');
   await importGame('seed-games/word-trail.html', 'seed-games/word-trail.json', (await G.getGameBySlug('word-trail')).owner_id);
   assert.equal((await G.getGameBySlug('word-trail')).shelf, 'learn');
@@ -152,7 +152,7 @@ test('players\' games (any kind) are on Learn under Activities by players, signe
   const mk = async (title, category) => {
     const g = await G.createGame(kid.id, { title, description: 'A test game.', icon: '🧪', cover: 'mint', category });
     const v = await G.addVersion(g.id, '<!doctype html><p>hi</p>', { createdBy: kid.id });
-    await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, plays=999999 WHERE id=?", v.id, g.id);
+    await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, plays=999999 WHERE id=?", v.id, g.id);
     return await G.getGame(g.id);
   };
   const quiz = await mk('Shelf Quiz Builder', 'learning'), arc = await mk('Shelf Arcade Builder', 'arcade'), word = await mk('Shelf Word Builder', 'words');
@@ -167,7 +167,7 @@ test('players\' games (any kind) are on Learn under Activities by players, signe
     assert.doesNotMatch(out, /ShelfKid|href="\/u\//, 'no child\'s name signed out');
   }
   assert.match((await get(`/search?q=Shelf+Quiz`, kid)).text, new RegExp(`href="/g/${quiz.slug}"`), 'still in search');
-  await qa.run("UPDATE games SET status='deleted' WHERE id IN (?, ?, ?)", quiz.id, arc.id, word.id);
+  await q.run("UPDATE games SET status='deleted' WHERE id IN (?, ?, ?)", quiz.id, arc.id, word.id);
 });
 
 test('course-owned games are never listed on Learn (topics, grid, favorites), for any role: a real course game and a course_only fixture', async () => {
@@ -177,8 +177,8 @@ test('course-owned games are never listed on Learn (topics, grid, favorites), fo
   assert.ok(courseOwned(await G.getGameBySlug(real)));
   // The fixture: an official game flagged course_only (reached only through a course), favorited by the kid, as is the real one.
   const fx = await G.getGameBySlug('crossword');
-  await qa.run('UPDATE games SET course_only=1 WHERE id=?', fx.id);
-  for (const g of [fx, await G.getGameBySlug(real)]) await qa.run('INSERT OR IGNORE INTO likes(game_id, user_id, created_at) VALUES (?,?,?)', g.id, kid.id, Date.now());
+  await q.run('UPDATE games SET course_only=1 WHERE id=?', fx.id);
+  for (const g of [fx, await G.getGameBySlug(real)]) await q.run('INSERT OR IGNORE INTO likes(game_id, user_id, created_at) VALUES (?,?,?)', g.id, kid.id, Date.now());
   try {
     for (const u of [null, kid, pupil, teacher, head, mum, boss, guest]) {
       for (const p of ['/learn', '/learn?how=solo', '/learn?subject=words', '/learn?subject=code', '/learn?how=live', '/learn?grade=3', ...(u === null || u === kid || u === boss || u === guest ? ['/'] : [])]) {
@@ -192,8 +192,8 @@ test('course-owned games are never listed on Learn (topics, grid, favorites), fo
     }
     assert.ok(!(await get('/learn', kid)).text.includes('id="favorites-h"') || !slugsIn(section((await get('/learn', kid)).text, 'favorites')).some(x => x === real || x === 'crossword'), 'not even as a favorite');
   } finally {
-    await qa.run('UPDATE games SET course_only=0 WHERE id=?', fx.id);
-    await qa.run('DELETE FROM likes WHERE user_id=?', kid.id);
+    await q.run('UPDATE games SET course_only=0 WHERE id=?', fx.id);
+    await q.run('DELETE FROM likes WHERE user_id=?', kid.id);
   }
   assert.ok(topicSlugs((await get('/learn', kid)).text).includes('crossword'), 'back once the flag is off');
 });
@@ -352,20 +352,20 @@ test('assign an activity: a teacher assigns Sum Racer to their class; the studen
   for (const u of [kid, pupil, mum, null]) assert.notEqual((await get('/teach/assign?game=sum-racer', u)).status, 200, u ? u.username : 'signed out');
   const r = await post('/api/teach/assign-game', teacher, { game: 'sum-racer', classId: cid, dueAt: '2030-01-15' });
   assert.equal(r.status, 200, JSON.stringify(r.json)); assert.equal(r.json.redirect, `/class/${cid}`);
-  const cl = await qa.get("SELECT cl.*, l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL", cid);
+  const cl = await q.get("SELECT cl.*, l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL", cid);
   assert.equal(cl.title, 'Sum Racer'); assert.ok(cl.due_at);
-  const step = await qa.get('SELECT kind, game_id FROM lesson_steps WHERE lesson_id=?', cl.lesson_id);
+  const step = await q.get('SELECT kind, game_id FROM lesson_steps WHERE lesson_id=?', cl.lesson_id);
   assert.equal(step.kind, 'game'); assert.equal(step.game_id, (await G.getGameBySlug('sum-racer')).id);
   assert.match((await get(`/class/${cid}`, pupil)).text, /Sum Racer/, 'the student sees it');
   // Again: refused, no second lesson.
   const again = await post('/api/teach/assign-game', teacher, { game: 'sum-racer', classId: cid });
   assert.equal(again.status, 400); assert.match(again.json.error, /Shelf 4B/);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cid)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cid)).n, 1);
   // A live mode is hosted, not assigned; a kid, a student and a grown-up cannot assign; another school's class is not theirs.
   assert.equal((await post('/api/teach/assign-game', teacher, { game: 'quest-race', classId: cid })).status, 400);
   for (const u of [kid, pupil, mum]) assert.equal((await post('/api/teach/assign-game', u, { game: 'word-hunt', classId: cid })).status, 404, u.username);
   const otherHead = (await SC.createSchoolAccount(boss, other.id, { rosterName: 'Ms Other', role: 'admin' })).user;
   const ocid = (await SC.createClass(otherHead, other.id, { name: 'Other 1' })).class.id;
   assert.equal((await post('/api/teach/assign-game', teacher, { game: 'word-hunt', classId: ocid })).status, 404);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', ocid)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', ocid)).n, 0);
 });

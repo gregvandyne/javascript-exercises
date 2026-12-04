@@ -14,7 +14,7 @@
 // the link came to that inbox, and the address is then kept for the account. Never a student, a kid's own account, a
 // grown-up's family account, a member already, or another school's school-made account.
 import crypto from 'node:crypto';
-import { uid, now, audit, qa, txa } from '../db.js';
+import { uid, now, audit, q, tx } from '../db.js';
 import { getUser, isGrownup } from '../auth.js';
 import * as S from './schools.js';
 import * as E from './email.js';
@@ -44,7 +44,7 @@ export const joinUrl = tok => `${E.siteBase()}${joinPath(tok)}`;
 /** A typed address, trimmed and lowercased, or '' when it isn't one. */
 export const normInviteEmail = e => E.normEmail(e).toLowerCase();
 
-export const getInvite = async id => (id ? await qa.get('SELECT * FROM staff_email_invites WHERE id=?', String(id)) : null) || null;
+export const getInvite = async id => (id ? await q.get('SELECT * FROM staff_email_invites WHERE id=?', String(id)) : null) || null;
 /** 'open' | 'expired' | 'used' | 'cancelled' */
 export function stateOf(inv, t = now()) {
   if (inv.status === 'cancelled') return 'cancelled';
@@ -54,7 +54,7 @@ export function stateOf(inv, t = now()) {
 /** The invite a link's token names, or null. */
 export async function byToken(tok) {
   if (typeof tok !== 'string' || !TOKEN_RE.test(tok)) return null;
-  return (await qa.get('SELECT * FROM staff_email_invites WHERE token_hash=?', hashToken(tok))) || null;
+  return (await q.get('SELECT * FROM staff_email_invites WHERE token_hash=?', hashToken(tok))) || null;
 }
 
 // ---- who may invite, and see which invites
@@ -72,22 +72,22 @@ const mayHandle = async (u, inv) => { const r = await inviterRole(u, inv.school_
  *  own for a teacher. Each with the inviter's name as the school shows it. */
 export async function listFor(u, schoolId) {
   const r = await inviterRole(u, schoolId); if (!r) return [];
-  const rows = await qa.all(`SELECT * FROM staff_email_invites WHERE school_id=? AND status='open' ${r === 'admin' ? '' : 'AND invited_by=?'} ORDER BY created_at DESC`, schoolId, ...(r === 'admin' ? [] : [u.id]));
+  const rows = await q.all(`SELECT * FROM staff_email_invites WHERE school_id=? AND status='open' ${r === 'admin' ? '' : 'AND invited_by=?'} ORDER BY created_at DESC`, schoolId, ...(r === 'admin' ? [] : [u.id]));
   return await Promise.all(rows.map(async i => ({
     ...i,
     inviter: await inviterName(i),
     expired: i.expires_at <= now()
   })));
 }
-export const openCount = async schoolId => (await qa.get("SELECT COUNT(*) n FROM staff_email_invites WHERE school_id=? AND status='open' AND expires_at>?", schoolId, now())).n;
+export const openCount = async schoolId => (await q.get("SELECT COUNT(*) n FROM staff_email_invites WHERE school_id=? AND status='open' AND expires_at>?", schoolId, now())).n;
 /** The inviter's name as the school shows it: their real name on its staff list, else their display name. */
 export async function inviterName(inv) {
-  const m = await qa.get('SELECT roster_name FROM school_members WHERE school_id=? AND user_id=?', inv.school_id, inv.invited_by);
+  const m = await q.get('SELECT roster_name FROM school_members WHERE school_id=? AND user_id=?', inv.school_id, inv.invited_by);
   const u = await getUser(inv.invited_by);
   return (m && m.roster_name) || (u && u.display_name) || '';
 }
 /** The accounts that have this address (Google's verified one, or the one we keep): their ids. */
-const accountsWith = async email => (await qa.all(`SELECT user_id FROM google_identities WHERE LOWER(email)=? UNION SELECT user_id FROM email_prefs WHERE LOWER(email)=?`, email, email)).map(r => r.user_id);
+const accountsWith = async email => (await q.all(`SELECT user_id FROM google_identities WHERE LOWER(email)=? UNION SELECT user_id FROM email_prefs WHERE LOWER(email)=?`, email, email)).map(r => r.user_id);
 
 /** A new invite. { email, rosterName, role, lang } -> { ok, invite, token } | { ok:false, code } */
 export async function createInvite(by, schoolId, { email, rosterName, role = 'teacher', lang = '' } = {}) {
@@ -102,13 +102,13 @@ export async function createInvite(by, schoolId, { email, rosterName, role = 'te
     async id => { const m = await S.membership(s.id, id); return m && m.role !== 'student'; }
   )) return fail('emailStaff');
   const t = now();
-  if (await qa.get("SELECT 1 FROM staff_email_invites WHERE school_id=? AND email=? AND status='open' AND expires_at>?", s.id, e, t)) return fail('alreadyInvited');
+  if (await q.get("SELECT 1 FROM staff_email_invites WHERE school_id=? AND email=? AND status='open' AND expires_at>?", s.id, e, t)) return fail('alreadyInvited');
   if ((await openCount(s.id)) >= MAX_OPEN) return fail('tooManyInvites');
   const token = newToken(), id = uid(14);
-  await txa(async () => {
+  await tx(async () => {
     // An old invite to the same address that ran out is closed: one open invite per school and address.
-    await qa.run("UPDATE staff_email_invites SET status='cancelled', used_at=? WHERE school_id=? AND email=? AND status='open'", t, s.id, e);
-    await qa.run(`INSERT INTO staff_email_invites(id, school_id, email, roster_name, role, token_hash, lang, invited_by, status, created_at, sent_at, expires_at)
+    await q.run("UPDATE staff_email_invites SET status='cancelled', used_at=? WHERE school_id=? AND email=? AND status='open'", t, s.id, e);
+    await q.run(`INSERT INTO staff_email_invites(id, school_id, email, roster_name, role, token_hash, lang, invited_by, status, created_at, sent_at, expires_at)
       VALUES (?,?,?,?,?,?,?,?,'open',?,?,?)`, id, s.id, e, rn, role, hashToken(token), CODES.includes(lang) ? lang : '', by.id, t, t, t + INVITE_DAYS * DAY);
   });
   await audit(by.id, 'school.staff_email_invite', s.id, { invite: id, role });
@@ -121,26 +121,26 @@ export async function renewInvite(by, schoolId, id) {
   const expired = inv.expires_at <= now();
   if (expired && (await openCount(schoolId)) >= MAX_OPEN) return fail('tooManyInvites');
   const token = newToken(), t = now();
-  await qa.run('UPDATE staff_email_invites SET token_hash=?, sent_at=?, expires_at=? WHERE id=?', hashToken(token), t, t + INVITE_DAYS * DAY, inv.id);
+  await q.run('UPDATE staff_email_invites SET token_hash=?, sent_at=?, expires_at=? WHERE id=?', hashToken(token), t, t + INVITE_DAYS * DAY, inv.id);
   await audit(by.id, 'school.staff_email_invite_resend', schoolId, { invite: inv.id });
   return ok({ invite: await getInvite(inv.id), token });
 }
 export async function cancelInvite(by, schoolId, id) {
   const inv = await getInvite(id);
   if (!inv || inv.school_id !== schoolId || inv.status !== 'open' || !(await mayHandle(by, inv))) return fail('notFound');
-  await qa.run("UPDATE staff_email_invites SET status='cancelled', used_at=? WHERE id=? AND status='open'", now(), inv.id);
+  await q.run("UPDATE staff_email_invites SET status='cancelled', used_at=? WHERE id=? AND status='open'", now(), inv.id);
   await audit(by.id, 'school.staff_email_invite_cancel', schoolId, { invite: inv.id });
   return ok();
 }
 
 // ---- answering
 /** The account's own addresses (lowercased). */
-const addressesOf = async userId => (await qa.all("SELECT LOWER(email) e FROM google_identities WHERE user_id=? AND email<>'' UNION SELECT LOWER(email) e FROM email_prefs WHERE user_id=? AND email<>''", userId, userId)).map(r => r.e);
+const addressesOf = async userId => (await q.all("SELECT LOWER(email) e FROM google_identities WHERE user_id=? AND email<>'' UNION SELECT LOWER(email) e FROM email_prefs WHERE user_id=? AND email<>''", userId, userId)).map(r => r.e);
 /** A child's account, for this rule: a kid's own account (not staff anywhere, not made on the teacher sign-up), or one
  *  a family made or holds as a child. */
 async function childAccount(u) {
   if (u.made_by_family) return true;
-  if (await qa.get("SELECT 1 FROM family_children WHERE child_id=? AND unlinked_at IS NULL AND status IN ('linked','pending')", u.id)) return true;
+  if (await q.get("SELECT 1 FROM family_children WHERE child_id=? AND unlinked_at IS NULL AND status IN ('linked','pending')", u.id)) return true;
   if (u.managed_school) return false;   // a school-made account: the school rules below decide
   return !(await S.isStaff(u)) && !(await S.teacherToBe(u));
 }
@@ -169,14 +169,14 @@ export async function answer(u, tok, accept) {
   const s = await S.getSchool(inv.school_id); if (!s || s.archived_at) return fail('notFound');
   const c = await checkAnswer(u, inv); if (c && c.code) return fail(c.code);
   const t = now();
-  if ((await qa.run("UPDATE staff_email_invites SET status=?, used_at=?, used_by=? WHERE id=? AND status='open' AND expires_at>?", accept ? 'accepted' : 'declined', t, u.id, inv.id, t)).changes !== 1) return fail('used');
+  if ((await q.run("UPDATE staff_email_invites SET status=?, used_at=?, used_by=? WHERE id=? AND status='open' AND expires_at>?", accept ? 'accepted' : 'declined', t, u.id, inv.id, t)).changes !== 1) return fail('used');
   await audit(u.id, accept ? 'school.staff_email_invite_accept' : 'school.staff_email_invite_decline', s.id, { invite: inv.id, role: inv.role });
   if (!accept) return ok({ school: s, role: inv.role });
   const r = await S.addMember((await getUser(inv.invited_by)) || u, s.id, u.id, inv.role, { rosterName: inv.roster_name });
-  if (!r.ok) { await qa.run("UPDATE staff_email_invites SET status='open', used_at=NULL, used_by=NULL WHERE id=?", inv.id); return r; }
+  if (!r.ok) { await q.run("UPDATE staff_email_invites SET status='open', used_at=NULL, used_by=NULL WHERE id=?", inv.id); return r; }
   // A username invite to the same school is answered too; a new teacher's sign-up steps are done (onboarding.js).
-  await qa.run('DELETE FROM staff_invites WHERE school_id=? AND user_id=?', s.id, u.id);
-  await qa.run("UPDATE users SET signup_as='' WHERE id=? AND signup_as='teacher'", u.id);
+  await q.run('DELETE FROM staff_invites WHERE school_id=? AND user_id=?', s.id, u.id);
+  await q.run("UPDATE users SET signup_as='' WHERE id=? AND signup_as='teacher'", u.id);
   if (c && c.claim) await E.rememberAddress(u.id, inv.email, 'staff-invite');
   return ok({ school: s, role: inv.role });
 }
@@ -206,5 +206,5 @@ export async function sendInvite(t, inv, token) {
 }
 
 /** Answered, cancelled and long-expired invites are kept 60 days (so an old link says what happened to it), then go. */
-export const retention = async () => (await qa.run("DELETE FROM staff_email_invites WHERE (status!='open' AND COALESCE(used_at, created_at)<?) OR (status='open' AND expires_at<?)", now() - 60 * DAY, now() - 60 * DAY)).changes;
+export const retention = async () => (await q.run("DELETE FROM staff_email_invites WHERE (status!='open' AND COALESCE(used_at, created_at)<?) OR (status='open' AND expires_at<?)", now() - 60 * DAY, now() - 60 * DAY)).changes;
 register('staff-email-invite-retention', DAY, async () => await retention(), { firstAfterMs: 23 * 60e3 });

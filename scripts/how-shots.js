@@ -43,8 +43,7 @@ const STUDENTS = [['Pixel Panda', 'CosmicPanda21'], ['Rocket Otter', 'SwiftOtter
 // ---------------------------------------------------------------- seed (a child process, with the temp env set)
 async function seedMode() {
   const {
-    q,
-    qa
+    q
   } = await import('../server/db.js');
   const { config } = await import('../server/config.js');
   const { createUser, getUserByName, setPassword } = await import('../server/auth.js');
@@ -74,7 +73,7 @@ async function seedMode() {
   for (const [rosterName, username] of STUDENTS) {
     const r = must(await schools.createSchoolAccount(teacher, school.id, { rosterName, grade: '4' }), 'school account');
     // Fixed usernames, so the shots are the same every run.
-    await qa.run('UPDATE users SET username=?, display_name=?, avatar=?, color=? WHERE id=?', username, username, ['🐼', '🦦', '🦊', '🐨', '🐸'][Object.keys(kids).length], '#2f6bff', r.user.id);
+    await q.run('UPDATE users SET username=?, display_name=?, avatar=?, color=? WHERE id=?', username, username, ['🐼', '🦦', '🦊', '🐨', '🐸'][Object.keys(kids).length], '#2f6bff', r.user.id);
     must(await schools.addToClass(teacher, cls.id, r.user.id), 'add to class');
     kids[rosterName] = r.user.id;
   }
@@ -95,8 +94,8 @@ async function seedMode() {
   // score); the build-a-game step and the written question next.
   const plan = (await lessons.classPlan(cls.id)).flatMap(g => g.lessons);
   const first = plan.find(cl => cl.title === 'Adding fractions with the same denominator') || plan[0];
-  const pp = await qa.get('SELECT * FROM users WHERE id=?', kids['Pixel Panda']);
-  for (const cl of plan) await qa.run('DELETE FROM step_progress WHERE class_lesson_id=? AND user_id=?', cl.id, pp.id);
+  const pp = await q.get('SELECT * FROM users WHERE id=?', kids['Pixel Panda']);
+  for (const cl of plan) await q.run('DELETE FROM step_progress WHERE class_lesson_id=? AND user_id=?', cl.id, pp.id);
   const st = await lessons.steps(first.lesson_id);
   for (const s of st.slice(0, 2)) must(await progress.markDone(pp, first.id, s.id), 'mark done');
   const gameStep = st.find(s => s.kind === 'game');

@@ -13,7 +13,7 @@ import path from 'node:path';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -65,7 +65,7 @@ test.before(async () => {
   D.hooks.screenImage = async () => 'allow'; SB.hooks.classify = async () => null;
 });
 test.after(async () => { CO.hooks.create = null; G.hooks.generate = null; D.hooks.screenImage = null; SB.hooks.classify = null; if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
-test.beforeEach(async () => { RL._reset(); await qa.run('DELETE FROM made_book_ai_days'); });
+test.beforeEach(async () => { RL._reset(); await q.run('DELETE FROM made_book_ai_days'); });
 
 const LAPTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 const PHONE = () => ({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
@@ -92,7 +92,7 @@ async function demoBooks() {
   await SB.setShared(u, milo, [c.id]);
   // a book whose first draft never came (the "Untitled book · 0 pages" row)
   const empty = (await SB.createBook(u, { source: 'ai', kind: 'linear', grade: '2', length: 'short', level: 'growing', about: 'a rainy day' })).id;
-  await qa.run('UPDATE made_books SET updated_at=updated_at-1 WHERE id=?', empty);
+  await q.run('UPDATE made_books SET updated_at=updated_at-1 WHERE id=?', empty);
   demo = { u, c, milo, kip, owl, empty };
   return demo;
 }
@@ -144,7 +144,7 @@ test('laptop: the library shows Your books as the library\'s cards; Rename in pl
     const t0 = Date.now();
     while ((await SB.ownBook(u, copy)) && Date.now() - t0 < 10000) await new Promise(r => setTimeout(r, 100));
     assert.equal(await SB.ownBook(u, copy), null, 'deleted');
-    assert.equal((await qa.get('SELECT COUNT(*) n FROM made_book_pics WHERE book_id=?', copy)).n, 0);
+    assert.equal((await q.get('SELECT COUNT(*) n FROM made_book_pics WHERE book_id=?', copy)).n, 0);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });

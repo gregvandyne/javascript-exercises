@@ -14,7 +14,7 @@ const I = await import('../../server/library/import-lib.js');
 const IMP = await import('../../scripts/import-stories.js');
 const { sentences, tokens } = await import('../../public/js/library-text.js');
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const LIB = await import('../../server/services/library.js');
 const P = await import('../../server/services/progress.js');
 const SC = await import('../../server/services/scores.js');
@@ -404,7 +404,7 @@ test('account delete removes the reader\'s own progress', async () => {
   const del = await import('../../server/services/account-delete.js');
   const r = await del.deleteAccount(s.outsider.id, s.boss, { by: 'admin', parentMade: false });
   assert.ok(r.ok, JSON.stringify(r));
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM story_reads WHERE user_id=?', s.outsider.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM story_reads WHERE user_id=?', s.outsider.id)).n, 0);
 });
 
 test('a corrected history fact is applied and noted in the credits (Marching to Freedom, sw-0093)', async () => {

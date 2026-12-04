@@ -10,7 +10,7 @@
 //   - the page and its registration: outside the Oomba Kit, the scanner passes it, Learn shelf, the starter library's
 //     sets all save, no ready-made card has an emoji, the sight-word and heart word sets (docs/decisions.md
 //     "Flashcards: sight words from current research (2 Dec 2026)"), every new site key in every language.
-import { reset, call, publish, official, kid, teacher, teacher2, mia, leo, mum, cls, q, RL, qa } from './_live.js';
+import { reset, call, publish, official, kid, teacher, teacher2, mia, leo, mum, cls, RL, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -220,14 +220,14 @@ test('card progress: the assigned student writes their own cards; misses never g
   const set = await G.save(g.id, teacher.id, ITEMS, null, 'flashcards');
   const a = await F.assignGame(teacher, cls.id, g.id, { options: `chapter=${set.id}&lock=1` });
   assert.ok(a.ok, JSON.stringify(a));
-  const clId = a.classLesson.id, step = await qa.get('SELECT s.* FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=?', clId);
+  const clId = a.classLesson.id, step = await q.get('SELECT s.* FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=?', clId);
   assert.equal((await FP.setOfStep(step)).id, set.id);
   const url = `/api/progress/${clId}/${step.id}/flash`;
   const send = (user, cards) => call(url, { method: 'POST', body: { cards }, user });
   assert.equal((await send(mia, [[3, 0], [1, 2], [0, 4], [-1, 0]])).status, 200);
   assert.equal((await send(leo, [[3, 0], [0, 1], [0, 2], [2, 0]])).status, 200);
   assert.equal((await send(mia, [[3, 0], [2, 1], [1, 0], [-1, 0]])).json.mastered, 1, 'the level is the latest');
-  assert.equal((await qa.get('SELECT marks FROM step_progress WHERE user_id=? AND step_id=?', mia.id, step.id)).marks, '321-:0240', 'misses keep the larger count');
+  assert.equal((await q.get('SELECT marks FROM step_progress WHERE user_id=? AND step_id=?', mia.id, step.id)).marks, '321-:0240', 'misses keep the larger count');
   assert.equal((await send(mia, [[3, 0]])).status, 400, 'one entry a card'); assert.equal((await send(mia, [[4, 0], [0, 0], [0, 0], [0, 0]])).status, 400);
   assert.equal((await send(teacher2, [[3, 0], [0, 0], [0, 0], [0, 0]])).status, 404, 'not their class'); assert.equal((await send(kid, [[3, 0], [0, 0], [0, 0], [0, 0]])).status, 404);
   const sum = FP.summary(await G.get(g.id, set.id), [await P(mia, step), await P(leo, step), null]);
@@ -238,7 +238,7 @@ test('card progress: the assigned student writes their own cards; misses never g
   assert.match(page.text, /Cards missed most/); assert.match(page.text, /prey/); assert.match(page.text, /Missed 6 times, 2 students/); assert.match(page.text, /Mia Pupil/);
   assert.equal((await call(`/class/${cls.id}/progress/${clId}`, { user: mia })).status === 200 && /Cards missed most/.test((await call(`/class/${cls.id}/progress/${clId}`, { user: mia })).text), false, 'never to a student');
 });
-const P = async (u, step) => await qa.get('SELECT * FROM step_progress WHERE user_id=? AND step_id=?', u.id, step.id);
+const P = async (u, step) => await q.get('SELECT * FROM step_progress WHERE user_id=? AND step_id=?', u.id, step.id);
 
 // ---------------------------------------------------------------- printing
 test('print: cut-out cards (fronts then backs, each row swapped for double-sided printing) or a study sheet; every word through the filter; no answer key', () => {

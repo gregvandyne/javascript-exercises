@@ -16,7 +16,7 @@ import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -59,7 +59,7 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon, htmlText, owner = official, seed = true) {
   const g = await games.createGame(owner.id, { title });
   const v = await games.addVersion(g.id, htmlText, { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, ${seed ? "source='seed', shelf='learn'," : ''} slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
+  await q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, ${seed ? "source='seed', shelf='learn'," : ''} slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
   return await games.getGame(g.id);
 }
 // a page game (HTML and CSS) and a canvas game: the two ways games draw

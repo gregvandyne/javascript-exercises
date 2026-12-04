@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 process.env.BRB_MOCK_DELAY_MS = '0';
 const H = await import('./_companion-actions-harness.js');
 await H.boot();
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -47,7 +47,7 @@ const setsCount = async (u, g) => {
   if (g === undefined)
     g = await AL();
 
-  return (await qa.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id=? AND game_id=?', u.id, g.id)).n;
+  return (await q.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id=? AND game_id=?', u.id, g.id)).n;
 };
 /** The tool result the AI got (the first doAction or changeGame call of the answer). */
 const results = calls => calls.flatMap(c => c.messages.flatMap(m => (Array.isArray(m.content) ? m.content.filter(x => x.type === 'tool_result').map(x => JSON.parse(x.content)) : [])));
@@ -217,7 +217,7 @@ test('lesson plans from another page: the title, grade and a step\'s minutes, th
   const x = await H.world();
   const l = (await L.createLesson(x.teacher, x.s.id, { title: 'Regrouping with Addition', grade: '3' })).lesson;
   await L.addStep(x.teacher, l.id, { kind: 'text', title: 'Warm up', body: 'Count by tens', minutes: 5 });
-  const lessonsBefore = (await qa.get('SELECT COUNT(*) n FROM lessons WHERE owner_id=?', x.teacher.id)).n;
+  const lessonsBefore = (await q.get('SELECT COUNT(*) n FROM lessons WHERE owner_id=?', x.teacher.id)).n;
   const { r, card, bot } = await H.ask(x, 'editLessonPlan', { lesson: 'the regrouping lesson plan', grade: '4', step: 1, minutes: 10 }, { type: 'class', classId: x.A.id });
   assert.equal(r.waitingForTeacher, true, JSON.stringify(r));
   assert.equal(card.title, 'Change the lesson plan “Regrouping with Addition”?');
@@ -226,7 +226,7 @@ test('lesson plans from another page: the title, grade and a step\'s minutes, th
   const done = await H.doIt(x, bot);
   assert.equal((await L.getLesson(l.id)).grade, '4');
   assert.equal((await L.steps(l.id))[0].minutes, 10);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM lessons WHERE owner_id=?', x.teacher.id)).n, lessonsBefore, 'never a second lesson plan');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM lessons WHERE owner_id=?', x.teacher.id)).n, lessonsBefore, 'never a second lesson plan');
   assert.deepEqual(done.change.links.map(k => k.href), [`/teach/lessons/${l.id}`, `/teach/lessons/${l.id}#assign`]);
   await H.undo(x, done.id);
   assert.equal((await L.getLesson(l.id)).grade, '3'); assert.equal((await L.steps(l.id))[0].minutes, 5);
@@ -303,7 +303,7 @@ test('a Builder game from the Classroom home: found by its title, a card with th
   assert.equal(bot.text, 'This is your activity “Farm Sums”. Check your words on the card, then tap Send to the Builder. Nothing changes until you do.');
   assert.equal(results(calls)[0].confirm, true);
   assert.equal(sentBuilder.length, 0, 'nothing sent before the tap');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM oomba_jobs WHERE owner_id=?', x.teacher.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM oomba_jobs WHERE owner_id=?', x.teacher.id)).n, 0);
   const res = await tapBuild(x, bot.id, 'buildSend');
   assert.equal(res.status, 200, await res.clone().text());
   const after = await H.lastBot(x);
@@ -315,7 +315,7 @@ test('a Builder game from the Classroom home: found by its title, a card with th
   assert.equal(job.state, 'done'); assert.equal(job.game.number, 2);
   assert.deepEqual(job.game.changed, ['Eight questions now'], 'what changed');
   assert.deepEqual((await games.listVersions(g.id)).map(v => v.number).sort(), [1, 2], 'version 1 stays in Versions; the same game');
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM games WHERE owner_id=? AND status<>'deleted'", x.teacher.id)).n, 1, 'never a second game');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM games WHERE owner_id=? AND status<>'deleted'", x.teacher.id)).n, 1, 'never a second game');
   const sent = chat.turns.find(t => t.id === bot.id);
   assert.equal(sent.note.build.state, 'changeSent');
 });

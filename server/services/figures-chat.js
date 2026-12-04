@@ -18,7 +18,7 @@
 // - Applied in one transaction with Oomba's reply (the engine), by question id, so a question the teacher edited or
 //   deleted while Oomba was thinking is left alone. Undo puts back only the questions that are still as Oomba left them.
 // - Limits: at most LIMITS.draftMax (12) questions added in one answer, LIMITS.items (40) on a worksheet.
-import { now, audit, qa } from '../db.js';
+import { now, audit, q } from '../db.js';
 import * as F from './figures.js';
 
 import { forEachAsync } from '../db/each.js';
@@ -298,14 +298,14 @@ export function verifyResult(v, back) {
 
 // ---------------------------------------------------------------- applying and undoing (inside the engine's transaction)
 const ROW_COLS = ['kind', 'data', 'gen', 'seed', 'hide', 'question', 'answer_key', 'answer', 'work', 'answer_type', 'choices', 'correct', 'points'];
-const rowOf = async id => (await qa.get('SELECT * FROM question_set_items WHERE id=?', id)) || null;
+const rowOf = async id => (await q.get('SELECT * FROM question_set_items WHERE id=?', id)) || null;
 const snap = r => Object.fromEntries(ROW_COLS.map(k => [k, r[k]]));
 /** What a question is now, for "still as Oomba left it". */
 const hashOf = r => (r ? JSON.stringify(['kind', 'data', 'gen', 'seed', 'hide', 'question', 'answer_key', 'answer_type', 'choices', 'correct'].map(k => r[k] ?? null)) : '');
-const putRow = async (id, s0) => await qa.run(`UPDATE question_set_items SET ${ROW_COLS.map(k => `${k}=?`).join(', ')} WHERE id=?`, ...ROW_COLS.map(k => s0[k]), id);
+const putRow = async (id, s0) => await q.run(`UPDATE question_set_items SET ${ROW_COLS.map(k => `${k}=?`).join(', ')} WHERE id=?`, ...ROW_COLS.map(k => s0[k]), id);
 const renumber = async (setId, ids) => await forEachAsync(
   ids,
-  async (id, i) => await qa.run('UPDATE question_set_items SET pos=? WHERE id=? AND set_id=?', i, id, setId)
+  async (id, i) => await q.run('UPDATE question_set_items SET pos=? WHERE id=? AND set_id=?', i, id, setId)
 );
 /** A figure in other units, worked out again (null when it takes no unit, already has it, or cannot be redone). */
 function inUnits(it, unit, w) {
@@ -335,12 +335,12 @@ export async function applyPlan(u, w0, plan, { first = false } = {}) {
     if (o.op === 'remove') {
       if (!order.includes(o.id)) continue;
       await remember(o.id);
-      await qa.run('DELETE FROM question_set_items WHERE id=?', o.id);
+      await q.run('DELETE FROM question_set_items WHERE id=?', o.id);
       order = order.filter(x => x !== o.id); if (!adds.has(o.id)) removed.push(o.id); adds.delete(o.id); changed.delete(o.id); reunit.delete(o.id);
     } else if (o.op === 'replace') {
       if (!order.includes(o.id)) continue;
       await remember(o.id);
-      await qa.run('UPDATE question_set_items SET kind=? WHERE id=?', o.item.kind, o.id);
+      await q.run('UPDATE question_set_items SET kind=? WHERE id=?', o.item.kind, o.id);
       await S.rewrite(o.id, o.item);
       if (!adds.has(o.id)) changed.add(o.id);
     } else if (o.op === 'add') {
@@ -361,8 +361,8 @@ export async function applyPlan(u, w0, plan, { first = false } = {}) {
   }
   await renumber(w.id, order);
   const sheet = {};
-  if (plan.title && plan.title !== w.title) { sheet.title = { before: w.title, after: plan.title }; await qa.run('UPDATE question_sets SET title=? WHERE id=?', plan.title, w.id); }
-  if (plan.grade && plan.grade !== w.grade) { sheet.grade = { before: w.grade, after: plan.grade }; await qa.run('UPDATE question_sets SET grade=? WHERE id=?', plan.grade, w.id); }
+  if (plan.title && plan.title !== w.title) { sheet.title = { before: w.title, after: plan.title }; await q.run('UPDATE question_sets SET title=? WHERE id=?', plan.title, w.id); }
+  if (plan.grade && plan.grade !== w.grade) { sheet.grade = { before: w.grade, after: plan.grade }; await q.run('UPDATE question_sets SET grade=? WHERE id=?', plan.grade, w.id); }
   await S.resubject(w.id); await S.touch(w.id);
   const num = id => order.indexOf(id) + 1;
   const undoItems = [
@@ -398,12 +398,12 @@ export async function undoPlan(u, w0, data) {
   items.sort((a, b) => (a.gone && b.gone ? (a.before.pos || 0) - (b.before.pos || 0) : a.gone ? 1 : b.gone ? -1 : 0));
   for (const x of items) {
     const cur = await rowOf(x.id);
-    if (x.added) { if (cur && cur.set_id === w.id && hashOf(cur) === x.after) { await qa.run('DELETE FROM question_set_items WHERE id=?', x.id); order = order.filter(i => i !== x.id); } else if (cur) skipped++; continue; }
+    if (x.added) { if (cur && cur.set_id === w.id && hashOf(cur) === x.after) { await q.run('DELETE FROM question_set_items WHERE id=?', x.id); order = order.filter(i => i !== x.id); } else if (cur) skipped++; continue; }
     if (x.gone) {
       if (cur) { skipped++; continue; }
       if (order.length >= F.LIMITS.items) { skipped++; continue; }
       const { pos, ...b } = x.before;
-      await qa.run(`INSERT INTO question_set_items(id, set_id, pos, ${ROW_COLS.join(', ')}) VALUES (?,?,?,${ROW_COLS.map(() => '?').join(',')})`, x.id, w.id, order.length, ...ROW_COLS.map(k => b[k]));
+      await q.run(`INSERT INTO question_set_items(id, set_id, pos, ${ROW_COLS.join(', ')}) VALUES (?,?,?,${ROW_COLS.map(() => '?').join(',')})`, x.id, w.id, order.length, ...ROW_COLS.map(k => b[k]));
       order.splice(Math.min(pos, order.length), 0, x.id);
       continue;
     }
@@ -412,8 +412,8 @@ export async function undoPlan(u, w0, data) {
   }
   await renumber(w.id, order);
   const s0 = data.sheet || {}, now0 = await F.ownWorksheet(u, w.id);
-  if (s0.title) { if (now0.title === s0.title.after) await qa.run('UPDATE question_sets SET title=? WHERE id=?', s0.title.before, w.id); else skipped++; }
-  if (s0.grade) { if (now0.grade === s0.grade.after) await qa.run('UPDATE question_sets SET grade=? WHERE id=?', s0.grade.before, w.id); else skipped++; }
+  if (s0.title) { if (now0.title === s0.title.after) await q.run('UPDATE question_sets SET title=? WHERE id=?', s0.title.before, w.id); else skipped++; }
+  if (s0.grade) { if (now0.grade === s0.grade.after) await q.run('UPDATE question_sets SET grade=? WHERE id=?', s0.grade.before, w.id); else skipped++; }
   await S.resubject(w.id); await S.touch(w.id);
   await audit(u.id, 'figures.chat.undo', w.id, { skipped });
   return { ok: true, skipped };

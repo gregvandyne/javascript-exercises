@@ -2,7 +2,7 @@
 // card (fixed words, until OK), Me › For grown-ups with what the grown-up sees, Unlink and Report forcing a new password
 // (other sign-ins and the link end, the report is marked parent_made), a code-linked child unchanged, the one-time note
 // after the grown-up's password reset, and one list (F.GROWNUP_SEES) behind the card and the grown-up's page.
-import { config, auth, F, q, PW, KID_PW, call, as, cookieFor, sessionIdOf, kid, grownup, famOf, make, linkByCode, audits, qa } from './_made.js';
+import { config, auth, F, PW, KID_PW, call, as, cookieFor, sessionIdOf, kid, grownup, famOf, make, linkByCode, audits, q } from './_made.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const i18n = await import('../../server/i18n/index.js');
@@ -58,7 +58,7 @@ test('Report on a made account: new password, every other sign-in ends, this dev
   const fresh = await auth.getUser(child.id);
   assert.ok(auth.verifyPassword(fresh, NEW_PW)); assert.ok(!auth.verifyPassword(fresh, KID_PW), 'the grown-up\'s password no longer works');
   assert.equal(await F.linkOf(child.id), null);
-  const rep = await qa.get('SELECT * FROM link_reports WHERE child_id=? ORDER BY created_at DESC', child.id);
+  const rep = await q.get('SELECT * FROM link_reports WHERE child_id=? ORDER BY created_at DESC', child.id);
   assert.equal(rep.parent_made, 1); assert.equal(rep.family_id, (await famOf(g)).id);
   assert.ok((await audits('family.link.report', (await famOf(g)).id)).length);
   assert.deepEqual(JSON.parse((await audits('user.password_change', child.id)).at(-1).details), { reason: 'family' });
@@ -82,7 +82,7 @@ test('Unlink on a made account also forces a new password; a code-linked child k
   assert.equal(r.status, 200, r.text);
   assert.ok(auth.verifyPassword(await auth.getUser(child.id), NEW_PW));
   assert.equal(await F.linkOf(child.id), null);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM link_reports WHERE child_id=?', child.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM link_reports WHERE child_id=?', child.id)).n, 0);
   // The made_by record stays (the admin still sees it); the account is an ordinary kid account.
   assert.equal((await auth.getUser(child.id)).made_by, g.id);
   // Code-linked: one tap, no password, no session change.
@@ -93,7 +93,7 @@ test('Unlink on a made account also forces a new password; a code-linked child k
   const c = await cookieFor(coded.id);
   const rr = await call(c, '/api/me/family/report', { method: 'POST', body: {} });
   assert.equal(rr.status, 200);
-  assert.equal((await qa.get('SELECT parent_made FROM link_reports WHERE child_id=?', coded.id)).parent_made, 0);
+  assert.equal((await q.get('SELECT parent_made FROM link_reports WHERE child_id=?', coded.id)).parent_made, 0);
   assert.ok(auth.verifyPassword(await auth.getUser(coded.id), KID_PW), 'password unchanged');
   assert.equal((await call(c, '/me')).status, 200, 'still signed in');
   // A made account later linked by code to another grown-up: that grown-up never knew the password, so one tap.
@@ -119,7 +119,7 @@ test('the grown-up resets a made child\'s password: kid rules, step-up, sign-out
   assert.ok(auth.verifyPassword(await auth.getUser(child.id), NEW_PW));
   assert.equal((await call(childSession, '/me')).status, 302, 'signed out everywhere');
   assert.deepEqual(JSON.parse((await audits('family.child.password_reset', child.id)).at(-1).details), { child: child.id });
-  for (const a of await qa.all('SELECT details FROM audit_log WHERE target=?', child.id)) assert.doesNotMatch(a.details, new RegExp(NEW_PW));
+  for (const a of await q.all('SELECT details FROM audit_log WHERE target=?', child.id)) assert.doesNotMatch(a.details, new RegExp(NEW_PW));
   // Told once, on the next page after signing in again.
   const first = await as(await auth.getUser(child.id))('/home');
   assert.match(first.text, /Your grown-up gave your account a new password\./);

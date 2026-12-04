@@ -6,7 +6,7 @@ import { ico } from '../views/icon.js';
 import { wordmark } from '../views/brand.js';
 import { avatar, notYou, makeGameBtn } from '../views/components.js';
 import * as auth from '../auth.js';
-import { audit, qa } from '../db.js';
+import { audit, q } from '../db.js';
 import * as photos from '../services/photos.js';
 import { signupAllowed } from '../services/signup-guard.js';
 import { teacherBrandPanel } from '../views/brand-settings.js';
@@ -328,7 +328,7 @@ router.post('/api/me/name', auth.requireAnyAccount, rateLimit('me-name', 20, 360
   if (!(await mayEditOwnName(u))) return res.status(404).json({ error: t('errors.api.notFound') });
   const n = cleanRealName((req.body || {}).name, t);
   if (!n.ok) return res.status(400).json({ error: n.error, field: 'name' });
-  await qa.run('UPDATE users SET display_name=? WHERE id=?', n.value, u.id);
+  await q.run('UPDATE users SET display_name=? WHERE id=?', n.value, u.id);
   const schools = (await isSchoolStaff(u)) ? await setOwnStaffName(u.id, n.value) : 0;
   await audit(u.id, 'user.own_name', u.id, { schools });
   res.json({ ok: true });
@@ -337,14 +337,14 @@ router.post('/api/me/name', auth.requireAnyAccount, rateLimit('me-name', 20, 360
 router.post('/api/me', auth.requireUser, rateLimit('me', 30, 60e3), async (req, res) => {
   const t = req.t;
   const { avatar: av, color, displayName, chatEnabled, lang } = req.body || {};
-  if (av !== undefined) { if (!auth.AVATARS.includes(av)) return res.status(400).json({ error: t('auth.api.pickAvatar') }); await qa.run('UPDATE users SET avatar=? WHERE id=?', av, req.user.id); }
-  if (color !== undefined) { if (!auth.COLORS.includes(color)) return res.status(400).json({ error: t('auth.api.pickColor') }); await qa.run('UPDATE users SET color=? WHERE id=?', color, req.user.id); }
+  if (av !== undefined) { if (!auth.AVATARS.includes(av)) return res.status(400).json({ error: t('auth.api.pickAvatar') }); await q.run('UPDATE users SET avatar=? WHERE id=?', av, req.user.id); }
+  if (color !== undefined) { if (!auth.COLORS.includes(color)) return res.status(400).json({ error: t('auth.api.pickColor') }); await q.run('UPDATE users SET color=? WHERE id=?', color, req.user.id); }
   if (lang !== undefined) { const code = normalizeCode(lang); if (!code) return res.status(400).json({ error: t('auth.api.pickLanguage') }); await saveUserLang(req.user, code); setLangCookie(res, code); }
   if (displayName !== undefined && !req.user.is_guest) {
     const n = auth.cleanName(String(displayName).replace(/\s+/g, '_'), t); if (!n.ok) return res.status(400).json({ error: n.error, field: 'displayName' });
-    await qa.run('UPDATE users SET display_name=? WHERE id=?', String(displayName).trim().slice(0, 16), req.user.id);
+    await q.run('UPDATE users SET display_name=? WHERE id=?', String(displayName).trim().slice(0, 16), req.user.id);
   }
-  if (chatEnabled !== undefined) await qa.run('UPDATE users SET chat_enabled=? WHERE id=?', chatEnabled ? 1 : 0, req.user.id);
+  if (chatEnabled !== undefined) await q.run('UPDATE users SET chat_enabled=? WHERE id=?', chatEnabled ? 1 : 0, req.user.id);
   res.json({ ok: true, user: auth.publicUser(await auth.getUser(req.user.id)) });
 });
 

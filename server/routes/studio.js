@@ -39,12 +39,12 @@ import * as live from '../builder/live.js';
 import * as turns from '../builder/turns.js';
 import { allowanceFor, counter, familyOf, trustedMaker } from '../builder/usage.js';
 import { isSchoolStaff, classesOf as classesOfUser } from '../services/schools.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 /** Pro quality only because the server gives it to everyone (BUILDER_FULL_FOR_ALL), not as a teacher. */
 const isTrustedOnlyAsAll = async u => !!config.builderFullForAll && !(await classesOfUser(u.id, 'teacher')).length;
 /** The lesson build step this game is a student's work for (their own): its title and the way back to it, or null. */
 async function lessonStepOf(u, gameId) {
-  const r = await qa.get(`SELECT p.class_lesson_id cl, p.step_id sid, s.title, c.class_id cid FROM step_progress p JOIN lesson_steps s ON s.id=p.step_id
+  const r = await q.get(`SELECT p.class_lesson_id cl, p.step_id sid, s.title, c.class_id cid FROM step_progress p JOIN lesson_steps s ON s.id=p.step_id
     JOIN class_lessons c ON c.id=p.class_lesson_id WHERE p.user_id=? AND p.game_id=? AND c.removed_at IS NULL ORDER BY p.updated_at DESC LIMIT 1`, u.id, gameId);
   return r ? { title: r.title || '', href: `/class/${r.cid}/lessons/${r.cl}#step-${r.sid}` } : null;
 }

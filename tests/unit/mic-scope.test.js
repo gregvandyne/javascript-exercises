@@ -20,7 +20,7 @@ const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const games = await import('../../server/services/games.js');
 const auth = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { micGame, MIC_GAMES, MIC_POLICY } = await import('../../server/services/mic-games.js');
 const { SANDBOX, frameCsp } = await import('../../server/services/frame.js');
 const { scanVersion } = await import('../../server/services/scanner.js');
@@ -39,7 +39,7 @@ const kid = await auth.createUser({ username: 'MicKid', password: 'secret123' })
 async function publish(owner, body, { slug = null, title = 'G', source = 'studio' } = {}) {
   const g = await games.createGame(owner.id, { title, source, slug });
   const v = await games.addVersion(g.id, body, { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
   return await games.getGame(g.id);
 }
 
@@ -117,8 +117,8 @@ test('Remi hidden or unpublished, in an online match, or switched off site-wide:
   try {
     const r = await get(`/play/${REMI}`); assert.equal(micOf(r.headers), '()'); assert.ok(!pageData(r.text).mic);
   } finally { config.micGames = true; }
-  await qa.run("UPDATE games SET hidden_reason='review' WHERE id=?", g.id);
-  try { const r = await get(`/play/${REMI}`); assert.notEqual(micOf(r.headers), '(self)'); } finally { await qa.run("UPDATE games SET hidden_reason='' WHERE id=?", g.id); }
+  await q.run("UPDATE games SET hidden_reason='review' WHERE id=?", g.id);
+  try { const r = await get(`/play/${REMI}`); assert.notEqual(micOf(r.headers), '(self)'); } finally { await q.run("UPDATE games SET hidden_reason='' WHERE id=?", g.id); }
 });
 
 test('nothing else grants the microphone: no iframe allow names it, SANDBOX is unchanged, only Studio and Remi set (self)', () => {

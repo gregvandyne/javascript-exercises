@@ -15,7 +15,7 @@
 // typed), sent only to this site. Revoked, ended or not yet started: refused. Every sub action goes in homeroom_sub_log;
 // the teacher sees a short "While you were out" note on their Homeroom next time (notesFor), until they tap Got it.
 import crypto from 'node:crypto';
-import { uid, now, audit, qa } from '../db.js';
+import { uid, now, audit, q } from '../db.js';
 import { sign } from '../auth.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
@@ -69,7 +69,7 @@ export async function windowFor(c, { day = 'today', until = '', tz = '' } = {}, 
 }
 
 // ---------------------------------------------------------------- the teacher's side
-const rowOf = async id => (await qa.get('SELECT * FROM homeroom_sub_links WHERE id=?', String(id || ''))) || null;
+const rowOf = async id => (await q.get('SELECT * FROM homeroom_sub_links WHERE id=?', String(id || ''))) || null;
 export function stateOf(r, at = now()) {
   if (!r) return 'gone';
   if (r.revoked_at) return 'revoked';
@@ -80,7 +80,7 @@ export function stateOf(r, at = now()) {
 }
 const viewOf = (r, at = now()) => ({ id: r.id, startsAt: r.starts_at, endsAt: r.ends_at, pin: !!r.pin_hash, note: r.note, state: stateOf(r, at), used: !!r.used_at, at: r.created_at });
 /** The class's sub links of the last two weeks, newest first (for its teachers). */
-export const linksOf = async (c, at = now()) => (await qa.all('SELECT * FROM homeroom_sub_links WHERE class_id=? AND ends_at>? ORDER BY created_at DESC LIMIT 20', c.id, at - 14 * DAY)).map(r => viewOf(r, at));
+export const linksOf = async (c, at = now()) => (await q.all('SELECT * FROM homeroom_sub_links WHERE class_id=? AND ends_at>? ORDER BY created_at DESC LIMIT 20', c.id, at - 14 * DAY)).map(r => viewOf(r, at));
 const teacherOnly = async (u, c) => ((await H.canUseClass(u, c)) ? null : fail((await H.helperRole(u, c)) ? 'forbidden' : 'notFound'));
 /**
  * Make a sub link: { day: today | tomorrow, until: 'HH:MM' | '', pin: '' | 4 to 8 digits, note, tz (the browser's zone,
@@ -92,10 +92,10 @@ export async function createLink(u, c, x = {}, at = now()) {
   const pin = String(x.pin ?? '').trim();
   if (pin && !/^\d{4,8}$/.test(pin)) return fail('badPin');
   if (typeof x.note === 'string' && x.note.trim().length > NOTE_MAX) return fail('tooLong');
-  const open = await qa.all('SELECT * FROM homeroom_sub_links WHERE class_id=? AND revoked_at IS NULL AND ends_at>?', c.id, at);
+  const open = await q.all('SELECT * FROM homeroom_sub_links WHERE class_id=? AND revoked_at IS NULL AND ends_at>?', c.id, at);
   if (open.length >= LINKS_MAX) return fail('tooManyLinks');
   const token = crypto.randomBytes(24).toString('base64url'), id = uid(12);
-  await qa.run('INSERT INTO homeroom_sub_links(id, class_id, token_hash, pin_hash, note, starts_at, ends_at, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+  await q.run('INSERT INTO homeroom_sub_links(id, class_id, token_hash, pin_hash, note, starts_at, ends_at, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
     id, c.id, hashOf(token), pin ? pinHash(pin) : '', cleanNote(x.note), w.start, w.end, u.id, at);
   await audit(u.id, 'homeroom.sub_link', c.id, { link: id, start: w.start, end: w.end, pin: !!pin });
   return ok({ token, link: viewOf(await rowOf(id), at) });
@@ -104,14 +104,14 @@ export async function createLink(u, c, x = {}, at = now()) {
 export async function revoke(u, c, id, at = now()) {
   const no = await teacherOnly(u, c); if (no) return no;
   const r = await rowOf(id); if (!r || r.class_id !== c.id) return fail('notFound');
-  if (!r.revoked_at) await qa.run('UPDATE homeroom_sub_links SET revoked_at=? WHERE id=?', at, r.id);
+  if (!r.revoked_at) await q.run('UPDATE homeroom_sub_links SET revoked_at=? WHERE id=?', at, r.id);
   await audit(u.id, 'homeroom.sub_revoke', c.id, { link: r.id });
   return ok({ link: viewOf(await rowOf(id), at) });
 }
 
 // ---------------------------------------------------------------- the sub's side
 /** The link a token opens (any state), or null. */
-export const linkOfToken = async token => (token && String(token).length <= 100 ? (await qa.get('SELECT * FROM homeroom_sub_links WHERE token_hash=?', hashOf(token))) || null : null);
+export const linkOfToken = async token => (token && String(token).length <= 100 ? (await q.get('SELECT * FROM homeroom_sub_links WHERE token_hash=?', hashOf(token))) || null : null);
 const proof = r => sign(`hrsub:${r.id}:${r.pin_hash ? 'pin' : 'open'}`);
 /** The cookie's value once the link may be used (its PIN typed when it has one). */
 export const cookieValue = (token, r) => `${token}.${proof(r)}`;
@@ -119,8 +119,8 @@ export const cookieValue = (token, r) => `${token}.${proof(r)}`;
 export async function tryPin(r, pin) {
   if (!r.pin_hash) return ok();
   if (r.pin_fails >= PIN_TRIES) return fail('locked');
-  if (pinOk(r.pin_hash, String(pin || '').trim())) { if (r.pin_fails) await qa.run('UPDATE homeroom_sub_links SET pin_fails=0 WHERE id=?', r.id); return ok(); }
-  await qa.run('UPDATE homeroom_sub_links SET pin_fails=pin_fails+1 WHERE id=?', r.id);
+  if (pinOk(r.pin_hash, String(pin || '').trim())) { if (r.pin_fails) await q.run('UPDATE homeroom_sub_links SET pin_fails=0 WHERE id=?', r.id); return ok(); }
+  await q.run('UPDATE homeroom_sub_links SET pin_fails=pin_fails+1 WHERE id=?', r.id);
   return fail(r.pin_fails + 1 >= PIN_TRIES ? 'locked' : 'badPin');
 }
 /** The class a link is for, when it has Homeroom (through its teacher) and isn't archived. */
@@ -143,8 +143,8 @@ H.onHelper(async (u, c) => {
 });
 /** Write one sub action in the link's log (and the link's first use). */
 export async function log(link, action, { student = null, detail = '' } = {}, at = now()) {
-  await qa.run('INSERT INTO homeroom_sub_log(link_id, class_id, at, action, student, detail) VALUES (?,?,?,?,?,?)', link.id, link.class_id, at, String(action).slice(0, 40), student, String(detail || '').slice(0, 40));
-  if (!link.used_at) await qa.run('UPDATE homeroom_sub_links SET used_at=? WHERE id=? AND used_at IS NULL', at, link.id);
+  await q.run('INSERT INTO homeroom_sub_log(link_id, class_id, at, action, student, detail) VALUES (?,?,?,?,?,?)', link.id, link.class_id, at, String(action).slice(0, 40), student, String(detail || '').slice(0, 40));
+  if (!link.used_at) await q.run('UPDATE homeroom_sub_links SET used_at=? WHERE id=? AND used_at IS NULL', at, link.id);
 }
 
 /** First names only, as the sub sees students: each name's first word; two students with the same first word get their
@@ -221,8 +221,8 @@ export async function subAsk(x, { id } = {}) {
  *  [{ id, startsAt, endsAt, state, first, last, counts: { action: n }, times: { open, start, end } }]. */
 export async function notesFor(c, at = now()) {
   const out = [];
-  for (const r of await qa.all('SELECT * FROM homeroom_sub_links WHERE class_id=? AND used_at IS NOT NULL ORDER BY starts_at DESC LIMIT 10', c.id)) {
-    const rows = await qa.all('SELECT at, action FROM homeroom_sub_log WHERE link_id=? AND at>? ORDER BY at', r.id, r.seen_at || 0);
+  for (const r of await q.all('SELECT * FROM homeroom_sub_links WHERE class_id=? AND used_at IS NOT NULL ORDER BY starts_at DESC LIMIT 10', c.id)) {
+    const rows = await q.all('SELECT at, action FROM homeroom_sub_log WHERE link_id=? AND at>? ORDER BY at', r.id, r.seen_at || 0);
     if (!rows.length) continue;
     const counts = {}, times = {};
     for (const x of rows) { counts[x.action] = (counts[x.action] || 0) + 1; if (['open', 'live:start'].includes(x.action) && !times[x.action]) times[x.action] = x.at; if (x.action === 'live:end') times[x.action] = x.at; }
@@ -234,6 +234,6 @@ export async function notesFor(c, at = now()) {
 export async function markSeen(u, c, id, at = now()) {
   const no = await teacherOnly(u, c); if (no) return no;
   const r = await rowOf(id); if (!r || r.class_id !== c.id) return fail('notFound');
-  await qa.run('UPDATE homeroom_sub_links SET seen_at=? WHERE id=?', at, r.id);
+  await q.run('UPDATE homeroom_sub_links SET seen_at=? WHERE id=?', at, r.id);
   return ok();
 }

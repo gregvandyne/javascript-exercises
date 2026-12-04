@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.companion = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
@@ -52,7 +52,7 @@ const guest = await createUser({ username: 'ToolsGuest', isGuest: true });
 const kid = await createUser({ username: 'ToolsKid', password: 'secret123' });
 // Signed up as a teacher, has not made or joined a school yet (services/schools.js teacherToBe).
 const newbie = await createUser({ username: 'ToolsNewbie', password: 'secret123' });
-await qa.run("UPDATE users SET signup_as='teacher' WHERE id=?", newbie.id);
+await q.run("UPDATE users SET signup_as='teacher' WHERE id=?", newbie.id);
 config.manipulativesUsers = [tester.username.toLowerCase()];
 const everyStaff = [paid, trial, seat, free, head, tester, boss];
 const nobody = async () => [pupil, grown, guest, kid, await getUser(newbie.id), null];
@@ -96,7 +96,7 @@ test('guests, kids, students, family accounts, banned accounts and teachers with
     assert.equal(await F.canMake(u), false, who); assert.equal(await M.canHost(u), false, who); assert.equal(await F.roleOf(u), null, who);
   }
   assert.equal(await M.roleOf(kid), null); assert.equal(await M.roleOf(grown), null); assert.equal(await M.roleOf(guest), null);
-  const b = await staff('Ben Banned'); await qa.run('UPDATE users SET banned=1 WHERE id=?', b.id);
+  const b = await staff('Ben Banned'); await q.run('UPDATE users SET banned=1 WHERE id=?', b.id);
   assert.equal(await TT.freeToolAccess(await getUser(b.id)), null, 'banned');
 });
 
@@ -188,7 +188,7 @@ test('the tools\' AI drafting stays a Teacher plan feature: a teacher without th
     assert.match(r.json.error, /Drafting with AI is in the Oomba chat now/);
   }
   for (const kind of ['board', 'sheet']) assert.equal((await as(free)('/api/companion/tools/start', { body: { kind } })).status, 404, 'no chat flow without the plan');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', free.id)).n, 0, 'no draft job');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', free.id)).n, 0, 'no draft job');
   // The pages: no dead buttons. The board's Draft with AI and the builder's Oomba button link to /plans; the menu's
   // "Describe what you need" says it is the plan's and keeps the links to start by hand.
   const mp = await as(free)('/manipulatives');

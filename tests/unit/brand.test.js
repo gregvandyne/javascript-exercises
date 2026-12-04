@@ -11,7 +11,7 @@ const { createApp } = await import('../../server/app.js');
 const auth = await import('../../server/auth.js');
 const schools = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { seedOfficial, seedDemoTeacher } = await import('../../scripts/seed.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -99,14 +99,14 @@ test('the official account: renamed in place from MagicCups (games keep their ow
 
 test('a player holding the new name, or an old one, is never taken for the official account', async () => {
   const official = await auth.getUserByName('OombaAcademy');   // renamed in the test above; owns a launch game
-  await qa.run("UPDATE users SET username='BRBGaming' WHERE id=?", official.id);
+  await q.run("UPDATE users SET username='BRBGaming' WHERE id=?", official.id);
   const squatter = await auth.createUser({ username: 'oombaacademy', password: 'secret123', displayName: 'Squatter' });
   const player = await auth.createUser({ username: 'MagicCup', password: 'secret123', displayName: 'Cup Fan' });
   const r = await seedOfficial();
   assert.equal(r.id, official.id, 'the account with the launch games'); assert.equal(r.username, 'OombaAcademy');
   const moved = await auth.getUser(squatter.id);
   assert.equal(moved.username, 'OombaAcademy_1', 'the player who took the name first moves aside'); assert.equal(moved.display_name, 'Squatter');
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM audit_log WHERE action='user.rename' AND target=?", squatter.id)).n, 1);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM audit_log WHERE action='user.rename' AND target=?", squatter.id)).n, 1);
   assert.deepEqual([(await auth.getUser(player.id)).username, (await auth.getUser(player.id)).display_name], ['MagicCup', 'Cup Fan'], 'an old name held by a player is not adopted');
   assert.equal((await seedOfficial()).id, official.id, 'safe to re-run');
 });
@@ -119,13 +119,13 @@ test('the demo school: found by its address and renamed in place, never a second
   assert.equal(first.school.id, old.id);
   assert.equal((await schools.getSchool(old.id)).name, 'Oomba Academy Demo School');
   await seedDemoTeacher(admin);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM schools WHERE name LIKE '%Demo School'")).n, 1, 're-running makes no second school');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM schools WHERE name LIKE '%Demo School'")).n, 1, 're-running makes no second school');
   // A fresh database: the school is made under the new name, at the kept address.
-  await qa.run('DELETE FROM schools WHERE id=?', old.id);
+  await q.run('DELETE FROM schools WHERE id=?', old.id);
   const fresh = (await seedDemoTeacher(admin)).school;
   assert.equal(fresh.name, 'Oomba Academy Demo School'); assert.equal(fresh.slug, 'magic-cups-demo-school');
   // An archived demo school is left alone: a new one is made, at another address while the archived one holds it.
-  await qa.run("UPDATE schools SET archived_at=?, name='Magic Cups Demo School' WHERE id=?", Date.now(), fresh.id);
+  await q.run("UPDATE schools SET archived_at=?, name='Magic Cups Demo School' WHERE id=?", Date.now(), fresh.id);
   const next = (await seedDemoTeacher(admin)).school;
   assert.notEqual(next.id, fresh.id); assert.equal(next.archived_at, null);
   assert.equal(next.name, 'Oomba Academy Demo School'); assert.notEqual(next.slug, 'magic-cups-demo-school');

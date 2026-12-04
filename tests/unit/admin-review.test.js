@@ -6,7 +6,7 @@ import './_setup.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 process.env.BRB_SNAPSHOTS = '0';
-const { db, now, GRANDFATHER_SQL, MIGRATIONS, qa } = await import('../../server/db.js');
+const { db, now, GRANDFATHER_SQL, MIGRATIONS, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const pub = await import('../../server/services/publish.js');
@@ -31,15 +31,15 @@ let n = 0;
 const mk = async (p = 'Rev', o = {}) => await auth.createUser({ username: `${p}${++n}`, password: 'secret123', ...o });
 const admin = await mk('Boss', { role: 'admin' });
 const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const friendsWith = async (a, b) => { await qa.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", a.id, b.id, now()); await qa.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", b.id, a.id, now()); };
+const friendsWith = async (a, b) => { await q.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", a.id, b.id, now()); await q.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", b.id, a.id, now()); };
 /** Link child to a new grown-up's family (a confirmed link, as services/family.js leaves it). */
 async function linkParent(child) {
   const parent = await mk('Parent', { accountType: 'grownup' });
   const fam = await F.ensureFamily(parent);
-  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?, 'linked', ?, ?)", fam.id, child.id, now(), now());
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?, 'linked', ?, ?)", fam.id, child.id, now(), now());
   return parent;
 }
-const teamMsgs = async userId => await qa.all('SELECT m.* FROM chat_messages m JOIN users u ON u.id=m.from_id WHERE m.to_id=? AND u.username=? ORDER BY m.created_at, m.rowid', userId, auth.OFFICIAL);
+const teamMsgs = async userId => await q.all('SELECT m.* FROM chat_messages m JOIN users u ON u.id=m.from_id WHERE m.to_id=? AND u.username=? ORDER BY m.created_at, m.rowid', userId, auth.OFFICIAL);
 
 let server, base;
 before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
@@ -91,7 +91,7 @@ test('sent back with a preset reason: stays friends-only, the creator is told wh
   assert.equal(m.kind, 'notice');
   const fr = (await import('../../server/i18n/index.js')).makeT('fr');
   assert.match((await chat.present(m, kid, fr)).body, /Too Spooky.*effrayant/s, 'the preset reason is shown in French');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.reject' AND target=?", g.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.reject' AND target=?", g.id));
 });
 
 test('the model saying "allowed" is only a hint: public still waits for a person', async () => {
@@ -138,10 +138,10 @@ test('a model approval from before (no person) no longer covers public, but stil
   const kid = await mk('Maker');
   const g = await games.createGame(kid.id, { title: 'Old Model Approval' });
   const v = await games.addVersion(g.id, GOOD);
-  await qa.run("UPDATE game_versions SET review_status='approved', review_report=? WHERE id=?", JSON.stringify({ verdict: 'allowed', by: 'some-model' }), v.id);
+  await q.run("UPDATE game_versions SET review_status='approved', review_report=? WHERE id=?", JSON.stringify({ verdict: 'allowed', by: 'some-model' }), v.id);
   assert.equal(pub.approvedForPublic(await games.getVersion(v.id)), false);
   assert.equal((await pub.publish(kid, g.id, 'public')).state, 'in_review');
-  await qa.run("UPDATE game_versions SET review_report=? WHERE id=?", JSON.stringify({ verdict: 'allowed', by: 'seed-import' }), v.id);
+  await q.run("UPDATE game_versions SET review_report=? WHERE id=?", JSON.stringify({ verdict: 'allowed', by: 'seed-import' }), v.id);
   assert.equal(pub.approvedForPublic(await games.getVersion(v.id)), true, 'seed (official) games count as approved');
 });
 
@@ -149,8 +149,8 @@ test('grandfathering: games public before the change stay public and count as ap
   const kid = await mk('Old');
   const mkGame = async (title, vis, status = 'published') => {
     const g = await games.createGame(kid.id, { title }); const v = await games.addVersion(g.id, GOOD);
-    await qa.run("UPDATE game_versions SET review_status='approved', review_report=? WHERE id=?", JSON.stringify({ verdict: 'allowed', by: 'old-model' }), v.id);
-    await qa.run('UPDATE games SET visibility=?, status=?, published_version_id=? WHERE id=?', vis, status, v.id, g.id);
+    await q.run("UPDATE game_versions SET review_status='approved', review_report=? WHERE id=?", JSON.stringify({ verdict: 'allowed', by: 'old-model' }), v.id);
+    await q.run('UPDATE games SET visibility=?, status=?, published_version_id=? WHERE id=?', vis, status, v.id, g.id);
     return { g, v };
   };
   const pubOld = await mkGame('Old Public', 'public'), friendsOld = await mkGame('Old Friends', 'friends'), suspended = await mkGame('Old Suspended', 'public', 'suspended');
@@ -191,14 +191,14 @@ test('direct messages: a grown-up gets one; a child only with a grown-up who get
   const lone = await mk('Lone');
   r = await team.sendDirect(admin, lone, 'Hi'); assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(r.copiedTo, []);
   assert.equal((await teamMsgs(lone.id)).length, 1);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.message' AND target=? AND details LIKE '%Hi%'", lone.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.message' AND target=? AND details LIKE '%Hi%'", lone.id));
   // A child with a linked grown-up: sent, copied to the grown-up, audited with the text.
   const kid = await mk('Kiddo'); const parent = await linkParent(kid);
   r = await team.sendDirect(admin, kid, 'Your game is great!');
   assert.equal(r.ok, true); assert.deepEqual(r.copiedTo.map(g => g.id), [parent.id]);
   const copy = (await teamMsgs(parent.id)).find(m => m.kind === 'copy');
   assert.ok(copy); assert.match((await chat.present(copy, parent)).body, new RegExp(`we wrote to ${kid.display_name}: Your game is great!`));
-  const a = await qa.get("SELECT * FROM audit_log WHERE action='admin.message' AND target=?", kid.id);
+  const a = await q.get("SELECT * FROM audit_log WHERE action='admin.message' AND target=?", kid.id);
   assert.ok(a); assert.equal(JSON.parse(a.details).text, 'Your game is great!');
   // Not for non-admins, guests or the team account itself.
   assert.equal((await team.sendDirect(await mk('NotAdmin'), grown, 'x')).ok, false);
@@ -209,7 +209,7 @@ test('school students: their school admins get the copy', async () => {
   const boss = await mk('Principal', { role: 'admin' });
   const school = (await S.createSchool(boss, { name: 'Copy School' })).school;
   const head = await mk('HeadTeacher');
-  await qa.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'admin','active',?)", school.id, head.id, now());
+  await q.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'admin','active',?)", school.id, head.id, now());
   const kid = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Copy Kid' })).user;
   assert.ok((await team.guardiansOf(kid)).some(g => g.id === head.id));
   assert.equal((await team.sendDirect(admin, kid, 'Hello class star')).ok, true);
@@ -231,7 +231,7 @@ test("replies: a child's go through the chat filters and are copied to their gro
   const lone = await mk('LoneReader'); await team.notify(lone.id, { k: 'approved', title: 'X' });
   assert.equal((await team.canReply(lone)).ok, true);
   assert.equal((await team.reply(lone, { kind: 'text', body: 'hi thanks' })).ok, true);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='team.reply.child' AND actor_id=? AND details LIKE '%hi thanks%'", lone.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='team.reply.child' AND actor_id=? AND details LIKE '%hi thanks%'", lone.id));
   // Rate limit: the same burst limit as friends chat.
   const kid2 = await mk('Burst'); await linkParent(kid2); await team.sendDirect(admin, kid2, 'Hi!');
   let last;
@@ -264,12 +264,12 @@ test('the team thread in the inbox and on /chat/OombaAcademy: kids, and grown-up
 });
 
 test('announcements: preview, then send with the confirm code; audiences; limits', async () => {
-  await qa.run('DELETE FROM announcements');
+  await q.run('DELETE FROM announcements');
   const kid = await mk('AnnKid'), grown = await mk('AnnGrown', { accountType: 'grownup' }), banned = await mk('AnnBanned'), guest = await auth.createGuest();
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', banned.id);
+  await q.run('UPDATE users SET banned=1 WHERE id=?', banned.id);
   const p = await team.previewAnnouncement(admin, { audience: 'grownups', text: 'New parent guide is out!' });
   assert.equal(p.ok, true);
-  const grownCount = (await qa.get("SELECT COUNT(*) n FROM users WHERE account_type='grownup' AND is_guest=0 AND banned=0")).n;
+  const grownCount = (await q.get("SELECT COUNT(*) n FROM users WHERE account_type='grownup' AND is_guest=0 AND banned=0")).n;
   assert.equal(p.count, grownCount);
   // Wrong confirm, or the words changed since the preview: refused.
   assert.equal((await team.sendAnnouncement(admin, { audience: 'grownups', text: 'New parent guide is out!', confirm: 'nope' })).code, 'confirm');
@@ -278,20 +278,20 @@ test('announcements: preview, then send with the confirm code; audiences; limits
   assert.equal(s.ok, true); assert.equal(s.count, grownCount);
   assert.equal((await teamMsgs(grown.id)).filter(m => m.kind === 'announce').length, 1);
   assert.equal((await teamMsgs(kid.id)).filter(m => m.kind === 'announce').length, 0, 'kids were not in that audience');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.announce' AND target=?", s.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.announce' AND target=?", s.id));
   // A second one within 10 minutes is refused (whole site).
   const p2 = await team.previewAnnouncement(admin, { audience: 'all', text: 'Hello everyone' });
   assert.equal((await team.sendAnnouncement(admin, { audience: 'all', text: 'Hello everyone', confirm: p2.confirm })).code, 'rate');
   // Later: everyone with an account, never guests, banned accounts or the team account.
-  await qa.run('UPDATE announcements SET created_at=created_at-?', 11 * 60e3);
+  await q.run('UPDATE announcements SET created_at=created_at-?', 11 * 60e3);
   const s2 = await team.sendAnnouncement(admin, { audience: 'all', text: 'Hello everyone', confirm: p2.confirm });
   assert.equal(s2.ok, true);
   assert.equal((await teamMsgs(kid.id)).filter(m => m.kind === 'announce').length, 1);
   assert.match((await chat.present((await teamMsgs(kid.id)).at(-1), kid)).body, /^📣 Hello everyone$/);
   assert.equal((await teamMsgs(banned.id)).length, 0); assert.equal((await teamMsgs(guest.id)).length, 0);
   // At most ANNOUNCE_DAILY a day.
-  for (let i = 0; i < team.ANNOUNCE_DAILY; i++) await qa.run("INSERT INTO announcements(id, sent_by, audience, body, recipients, created_at) VALUES (?,?,'all','x',0,?)", `fake${i}`, admin.id, now() - 60 * 60e3);
-  await qa.run('UPDATE announcements SET created_at=? WHERE id=?', now() - 30 * 60e3, s2.id);
+  for (let i = 0; i < team.ANNOUNCE_DAILY; i++) await q.run("INSERT INTO announcements(id, sent_by, audience, body, recipients, created_at) VALUES (?,?,'all','x',0,?)", `fake${i}`, admin.id, now() - 60 * 60e3);
+  await q.run('UPDATE announcements SET created_at=? WHERE id=?', now() - 30 * 60e3, s2.id);
   const p3 = await team.previewAnnouncement(admin, { audience: 'kids', text: 'Third' });
   assert.equal((await team.sendAnnouncement(admin, { audience: 'kids', text: 'Third', confirm: p3.confirm })).code, 'daily');
   // A school audience needs a real school.
@@ -303,7 +303,7 @@ test('new users: newest first, filters, search, paging; guests and the team acco
   const t0 = now();
   const a = await mk('NuKid'); const b = await mk('NuGrown', { accountType: 'grownup' }); const c = await mk('NuOld');
   const guest = await auth.createGuest();
-  await qa.run('UPDATE users SET created_at=? WHERE id=?', t0 - 20 * 86400e3, c.id);
+  await q.run('UPDATE users SET created_at=? WHERE id=?', t0 - 20 * 86400e3, c.id);
   let r = await listNew({ range: '7d' }, { perPage: 500 });
   const ids = r.rows.map(x => x.id);
   assert.ok(ids.includes(a.id) && ids.includes(b.id)); assert.ok(!ids.includes(c.id), 'older than 7 days');
@@ -321,7 +321,7 @@ test('new users: newest first, filters, search, paging; guests and the team acco
   // No secrets ever: rows carry no password hash, friend code or session.
   for (const row of p1.rows) for (const k of ['password_hash', 'friend_code', 'lang']) assert.equal(k in row, false);
   // Kid linked to a parent shows the parent; a banned account is "suspended".
-  const parent = await linkParent(a); await qa.run('UPDATE users SET banned=1 WHERE id=?', c.id);
+  const parent = await linkParent(a); await q.run('UPDATE users SET banned=1 WHERE id=?', c.id);
   r = await listNew({ range: 'all' }, { perPage: 1000 });
   assert.equal(r.rows.find(x => x.id === a.id).parent, parent.username);
   assert.equal(r.rows.find(x => x.id === c.id).status, 'suspended');
@@ -332,9 +332,9 @@ test('new users: newest first, filters, search, paging; guests and the team acco
 
 test('new users: counts of games, public games and plays; CSV is spreadsheet-safe and has no secrets', async () => {
   const maker = await mk('CsvMaker');
-  await qa.run("UPDATE users SET display_name='=HYPERLINK(\"x\")' WHERE id=?", maker.id);
+  await q.run("UPDATE users SET display_name='=HYPERLINK(\"x\")' WHERE id=?", maker.id);
   const g = await games.createGame(maker.id, { title: 'Counted' }); const v = await games.addVersion(g.id, GOOD);
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, plays=7 WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, plays=7 WHERE id=?", v.id, g.id);
   const row = (await listNew({ range: 'all', search: maker.username })).rows[0];
   assert.equal(row.games_made, 1); assert.equal(row.games_public, 1); assert.equal(row.plays_of_games, 7);
   const csv = await newCsv({ range: 'all', search: maker.username });
@@ -342,7 +342,7 @@ test('new users: counts of games, public games and plays; CSV is spreadsheet-saf
   assert.doesNotMatch(csv, /\$2[aby]\$/, 'no password hashes');
   const res = await req(`/admin/new-users.csv?range=all&q=${maker.username}`, { user: admin });
   assert.equal(res.status, 200); assert.match(res.headers.get('content-type'), /text\/csv/);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.export_users'"));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.export_users'"));
 });
 
 // ---------------------------------------------------------------- admin-only, every new page and API
@@ -403,15 +403,15 @@ test('unsend: an admin takes back a team message (and the grown-up copies) or a 
   const kid = await mk('Oops'); const parent = await linkParent(kid);
   const r = await team.sendDirect(admin, kid, 'Hi [first name], welcome!');
   assert.equal(r.ok, true);
-  const copy = await qa.get("SELECT * FROM chat_messages WHERE to_id=? AND kind='copy' ORDER BY created_at DESC", parent.id);
+  const copy = await q.get("SELECT * FROM chat_messages WHERE to_id=? AND kind='copy' ORDER BY created_at DESC", parent.id);
   assert.equal(copy.status, 'ok');
   // Not an admin: 404 (the admin API is admin only).
   assert.equal((await req(`/api/admin/team/messages/${r.id}/unsend`, { user: kid, method: 'POST', body: {} })).status, 404);
   const res = await req(`/api/admin/team/messages/${r.id}/unsend`, { user: admin, method: 'POST', body: {} });
   assert.equal(res.status, 200, await res.clone().text()); assert.equal((await res.json()).copies, 1);
-  assert.equal((await qa.get('SELECT status FROM chat_messages WHERE id=?', r.id)).status, 'unsent');
-  assert.equal((await qa.get('SELECT status FROM chat_messages WHERE id=?', copy.id)).status, 'unsent');
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.message.unsend' AND target=? AND details LIKE '%first name%'", kid.id));
+  assert.equal((await q.get('SELECT status FROM chat_messages WHERE id=?', r.id)).status, 'unsent');
+  assert.equal((await q.get('SELECT status FROM chat_messages WHERE id=?', copy.id)).status, 'unsent');
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.message.unsend' AND target=? AND details LIKE '%first name%'", kid.id));
   // The kid's team thread no longer shows it; the admin's thread marks it unsent.
   const kt = await (await req(`/chat/${auth.OFFICIAL}`, { user: kid })).text();
   assert.ok(!kt.includes('[first name]'), 'gone from the kid\'s inbox');
@@ -420,23 +420,23 @@ test('unsend: an admin takes back a team message (and the grown-up copies) or a 
   assert.equal((await team.unsendDirect(admin, 'nope')).code, 'missing');
   // An announcement: every delivery disappears; the list says unsent.
   const a1 = await mk('AnnA'); const a2 = await mk('AnnB');
-  await qa.run('DELETE FROM announcements');
+  await q.run('DELETE FROM announcements');
   const pv = await team.previewAnnouncement(admin, { audience: 'kids', text: 'Hello [name]!' });
   const sent = await team.sendAnnouncement(admin, { audience: 'kids', text: 'Hello [name]!', confirm: pv.confirm });
   assert.equal(sent.ok, true, JSON.stringify(sent));
-  assert.ok((await qa.get("SELECT COUNT(*) n FROM chat_messages WHERE kind='announce' AND status='ok' AND to_id IN (?,?)", a1.id, a2.id)).n === 2);
+  assert.ok((await q.get("SELECT COUNT(*) n FROM chat_messages WHERE kind='announce' AND status='ok' AND to_id IN (?,?)", a1.id, a2.id)).n === 2);
   const ur = await req(`/api/admin/announcements/${sent.id}/unsend`, { user: admin, method: 'POST', body: {} });
   assert.equal(ur.status, 200);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM chat_messages WHERE kind='announce' AND status='ok' AND body LIKE ?", `{"id":"${sent.id}"%`)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM chat_messages WHERE kind='announce' AND status='ok' AND body LIKE ?", `{"id":"${sent.id}"%`)).n, 0);
   assert.equal((await team.recentAnnouncements(5)).find(x => x.id === sent.id).unsent, 1);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.announce.unsend' AND target=?", sent.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='admin.announce.unsend' AND target=?", sent.id));
 });
 
 test('team messages keep their line breaks (paragraphs and bullet lines), at most one blank line in a row', async () => {
   const kid = await mk('Lines');
   const r = await team.sendDirect(admin, kid, 'Hi Sam,\r\n\r\n\r\n\r\nA few things:\n• Play\n•   Build   games\n\nBest, Greg');
   assert.equal(r.ok, true);
-  assert.equal((await qa.get('SELECT body FROM chat_messages WHERE id=?', r.id)).body, 'Hi Sam,\n\nA few things:\n• Play\n• Build games\n\nBest, Greg');
+  assert.equal((await q.get('SELECT body FROM chat_messages WHERE id=?', r.id)).body, 'Hi Sam,\n\nA few things:\n• Play\n• Build games\n\nBest, Greg');
   assert.equal(team.cleanBody('one‮two\nthree'), 'one two\nthree');
 });
 
@@ -447,7 +447,7 @@ test('welcome: every new kid gets the team welcome at their first sign-in ({name
   const w = (await teamMsgs(fresh.id)).filter(m => m.kind === 'team');
   assert.equal(w.length, 1);
   assert.match(w[0].body, /^Hi Aaron! /); assert.match(w[0].body, /\n\nWelcome to Oomba Academy!/);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='team.welcome' AND target=?", fresh.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='team.welcome' AND target=?", fresh.id));
   // A second sign-in: no second welcome. The kid may reply.
   await auth.startSession(res, fresh.id, 'test');
   assert.equal((await teamMsgs(fresh.id)).filter(m => m.kind === 'team').length, 1);
@@ -458,7 +458,7 @@ test('welcome: every new kid gets the team welcome at their first sign-in ({name
   await auth.startSession(res, grown.id, 'test', { method: 'signup' });
   assert.ok((await teamMsgs(grown.id)).every(m => !/Here are a few fun things to try/.test(m.body)));
   assert.match((await teamMsgs(grown.id))[0].body, /A few things your family can try/);
-  const old = await mk('OldKid'); await qa.run('UPDATE users SET created_at=? WHERE id=?', Date.now() - 40 * 86400e3, old.id);
+  const old = await mk('OldKid'); await q.run('UPDATE users SET created_at=? WHERE id=?', Date.now() - 40 * 86400e3, old.id);
   await auth.startSession(res, old.id, 'test');
   assert.equal((await teamMsgs(old.id)).length, 0);
   // The admin edits it and switches it off.
@@ -472,5 +472,5 @@ test('welcome: every new kid gets the team welcome at their first sign-in ({name
   assert.equal((await teamMsgs(k3.id)).length, 0);
   assert.equal((await req('/api/admin/team/welcome', { user: fresh, method: 'POST', body: { on: '1', text: 'x' } })).status, 404);
   assert.match(await (await req('/admin?tab=messages', { user: admin })).text(), /Welcome message for new kids/);
-  await qa.run("DELETE FROM settings WHERE key='team.welcome'");
+  await q.run("DELETE FROM settings WHERE key='team.welcome'");
 });

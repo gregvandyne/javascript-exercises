@@ -24,7 +24,7 @@ const { config, parseTokenKey } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -96,7 +96,7 @@ test('"give Maya a point for teamwork": the AI sees "[student 1]", never the nam
   const me = j.chat.turns.at(-1);
   assert.equal(me.text, 'Give Maya a point for teamwork', 'the teacher\'s page: their own words');
   assert.equal(me.meta._who, undefined, 'the page never gets the map');
-  const row = await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id);
+  const row = await q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id);
   const myTurn = JSON.parse(row.turns).find(t => t.role === 'me');
   assert.deepEqual(myTurn.meta._who, { 1: [x.maya.id] }, 'kept on the server: ids only');
   assert.equal(myTurn.ai, 'Give [student 1] a point for teamwork', 'the copy the AI gets');
@@ -111,8 +111,8 @@ test('"give Maya a point for teamwork": the AI sees "[student 1]", never the nam
   // Given: Maya's teamwork point, remembered like the dashboard's.
   assert.deepEqual((await mine(x.A, x.maya)).r, { teamwork: 1 });
   assert.equal((await mine(x.A, x.leo)).mine, 0);
-  assert.equal((await qa.get('SELECT by_id FROM dash_point_awards WHERE class_id=? AND user_id=?', x.A.id, x.maya.id)).by_id, x.teacher.id);
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.point' AND target=?", x.A.id), 'audited');
+  assert.equal((await q.get('SELECT by_id FROM dash_point_awards WHERE class_id=? AND user_id=?', x.A.id, x.maya.id)).by_id, x.teacher.id);
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='companion.point' AND target=?", x.A.id), 'audited');
   // The card: the name filled in by the server for the teacher's page, outside the AI's words, which have no name.
   const bot = await lastBot(x.tc);
   assert.equal(bot.text, 'Done! The card shows it, with Undo.');
@@ -132,7 +132,7 @@ test('"give Maya a point for teamwork": the AI sees "[student 1]", never the nam
   const shown = (await chatOf(x.tc)).turns;
   assert.equal(shown.filter(t => t.role === 'me').at(-1).text, 'Maya again, for focus');
   assert.equal(shown.at(-1).text, `Done: ${x.maya.display_name} got a point for focus.`, 'a placeholder in Oomba\'s words is dressed too');
-  const kept = (await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id)).turns;
+  const kept = (await q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id)).turns;
   assert.ok(!kept.includes(x.maya.display_name), 'stored with placeholders only');
   assert.match(kept, /Done: \[student 1\] got a point for focus\./);
   // Another teacher's page never gets this teacher's names (their own chat; dress only knows their own students).
@@ -147,7 +147,7 @@ test('"give Maya a point for teamwork": the AI sees "[student 1]", never the nam
   const r = await post('/api/companion/chat/undo', { turnId: (await lastBot(x.tc)).id }, x.tc);
   assert.equal(r.status, 200); await CO.settledPosts();
   assert.equal((await mine(x.A, x.leo)).mine, 0); assert.deepEqual((await mine(x.A, x.maya)).r, { teamwork: 1 });
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='companion.point.undo' AND target=?", x.A.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='companion.point.undo' AND target=?", x.A.id));
 });
 
 test('the whole class: one point for the class (never one each), close words read as a reason, from any page with the page\'s class', async () => {
@@ -250,10 +250,10 @@ test('which class: the page\'s, else the student\'s only class of this teacher, 
   assert.equal((await D.classPoints(x.C)).n, 0);
   // A teacher who no longer runs the class (taken off the school's staff) can't give points there.
   assert.equal(await CO.mayPoint(x.teacher, x.A), true);
-  await qa.run("UPDATE school_members SET role='student' WHERE school_id=? AND user_id=?", x.s.id, x.teacher.id);
+  await q.run("UPDATE school_members SET role='student' WHERE school_id=? AND user_id=?", x.s.id, x.teacher.id);
   assert.equal(await CO.mayPoint(await getUser(x.teacher.id), x.A), false);
   assert.ok((await CO.pointPlan(await getUser(x.teacher.id), { page: { type: 'class', classId: x.A.id }, meta: {}, who: {} }, { target: 'class', reason: 'focus' })).error);
-  await qa.run("UPDATE school_members SET role='teacher' WHERE school_id=? AND user_id=?", x.s.id, x.teacher.id);
+  await q.run("UPDATE school_members SET role='teacher' WHERE school_id=? AND user_id=?", x.s.id, x.teacher.id);
   // The dashboard's hourly limit is shared: past it, nothing is given.
   for (let i = 0; i < CO.POINTS_PER_HOUR; i++) RL.allow(`dash-points:${x.teacher.id}`, CO.POINTS_PER_HOUR, 3600e3);
   const c3 = givesPoint({ target: 'class', reason: 'focus' });
@@ -280,7 +280,7 @@ test('Google Classroom: posted only when the class\'s switch is on (no names), a
   const id = room.addCourse({ name: `Course ${n}`, students: [{ userId: sub, fullName: 'Maya Brook' }] });
   await connect(x.tc, x.A.id);
   assert.equal((await post(`/api/classes/${x.A.id}/google-classroom/link`, { courseId: id }, x.tc)).status, 200);
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', sub, x.maya.id, `${sub}@dwes.test`, 'dwes.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', sub, x.maya.id, `${sub}@dwes.test`, 'dwes.test', Date.now());
   assert.equal((await post(`/api/classes/${x.A.id}/google-classroom/roster`, {}, x.tc)).status, 200);
   const n0 = announcements().length;
   // Off (the default): the point is given, nothing is posted.
@@ -298,7 +298,7 @@ test('Google Classroom: posted only when the class\'s switch is on (no names), a
   assert.deepEqual(a.body, { text: 'You earned a point for teamwork! 🌟', state: 'PUBLISHED', assigneeMode: 'INDIVIDUAL_STUDENTS', individualStudentsOptions: { studentIds: [sub] } });
   const bot = await lastBot(x.tc);
   assert.equal(bot.change.items[0].gc, true);
-  const posted = (await qa.get("SELECT gc_id FROM dash_point_awards WHERE class_id=? AND user_id=? AND gc='posted'", x.A.id, x.maya.id)).gc_id;
+  const posted = (await q.get("SELECT gc_id FROM dash_point_awards WHERE class_id=? AND user_id=? AND gc='posted'", x.A.id, x.maya.id)).gc_id;
   assert.ok(room.announcements.has(posted));
   // Undo: the point and its post.
   assert.equal((await post('/api/companion/chat/undo', { turnId: bot.id }, x.tc)).status, 200);

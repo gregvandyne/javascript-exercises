@@ -15,7 +15,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const F = await import('../../server/services/figures.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -119,12 +119,12 @@ test('laptop with a mouse: tap three dots, the measures fill in exactly; drag a 
   assert.match(gsvg, />A</); assert.match(gsvg, />B</); assert.match(gsvg, />C</);
   await shot(page.locator('#fg-gridout'), 'draw-grid-output');
   // both go on a worksheet: the triangle first (a new sheet), then the grid figure on the same sheet
-  const before = (await qa.get('SELECT COUNT(*) n FROM question_sets WHERE owner_id=?', boss.id)).n;
+  const before = (await q.get('SELECT COUNT(*) n FROM question_sets WHERE owner_id=?', boss.id)).n;
   await page.click('#fg-addbox .fg-addmenu summary');
   await page.click('#fg-addbox [data-act="addnew"]');
   await page.waitForSelector('#fg-added:not([hidden])');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM question_sets WHERE owner_id=?', boss.id)).n, before + 1);
-  const ws = (await qa.get('SELECT id FROM question_sets WHERE owner_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1', boss.id)).id;
+  assert.equal((await q.get('SELECT COUNT(*) n FROM question_sets WHERE owner_id=?', boss.id)).n, before + 1);
+  const ws = (await q.get('SELECT id FROM question_sets WHERE owner_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1', boss.id)).id;
   await page.click('#fg-gaddbox .fg-addmenu summary');
   await page.click(`#fg-gaddbox [data-act="addto"][data-ws="${ws}"]`);
   await page.waitForSelector('#fg-gadded:not([hidden])');

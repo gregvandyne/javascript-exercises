@@ -8,7 +8,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const F = await import('../../server/services/game-folders.js');
 const auth = await import('../../server/auth.js');
 const { libraryWorld, cookieOf } = await import('../support/my-library-seed.js');
@@ -26,7 +26,7 @@ const as = who => async (path, { method = 'GET', body, headers = {} } = {}) => {
 const w = await libraryWorld();
 const math = (await F.createFolder(w.ana, 'Math')).folder;
 const benShared = (await F.createFolder(w.ben, 'Ben shares')).folder; await F.shareFolder(w.ben, benShared.id, w.school.id);
-const inMath = async () => (await qa.all('SELECT kind, game_id id FROM game_folder_items WHERE folder_id=? ORDER BY position', math.id)).map(r => `${r.kind}:${r.id}`);
+const inMath = async () => (await q.all('SELECT kind, game_id id FROM game_folder_items WHERE folder_id=? ORDER BY position', math.id)).map(r => `${r.kind}:${r.id}`);
 
 test('the old All my lessons address redirects to My library (Games) on the class page and Build; kids keep All my games', async () => {
   const cls = await as(w.ana)(`/class/${w.cls.id}?view=all`);
@@ -48,7 +48,7 @@ test('the old All my lessons address redirects to My library (Games) on the clas
   }
   // A kid's Build (Study tools' My activities) has no My library, so All my games stays (its address too).
   const kid = await auth.createUser({ username: `DropKid${Date.now() % 1e5}`, password: 'secret123' });
-  await qa.run('UPDATE users SET builder_enabled=1 WHERE id=?', kid.id);
+  await q.run('UPDATE users SET builder_enabled=1 WHERE id=?', kid.id);
   assert.equal((await as(kid)('/build?view=all')).location, '/study/mine?view=all');
   const k = await as(kid)('/study/mine?view=all');
   assert.equal(k.status, 200); assert.match(k.text, /data-shelf-key="all" aria-current="true"/);
@@ -102,7 +102,7 @@ test('a drop adds with the add endpoint, the right kind and id, every kind; once
 test('a shared collection rejects a drop; someone else\'s thing cannot be dropped', async () => {
   const r = await as(w.ana)('/api/game-folders/items', { method: 'POST', body: { folderId: benShared.id, kind: 'activity', id: w.made.activity } });
   assert.equal(r.status, 404);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', benShared.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', benShared.id)).n, 0);
   const benBoard = await as(w.ben)('/api/game-folders/items', { method: 'POST', body: { folderId: (await F.createFolder(w.ben, 'Mine')).folder.id, kind: 'board', id: w.made.board } });
   assert.equal(benBoard.status, 400, "Ana's board is not Ben's to collect");
 });

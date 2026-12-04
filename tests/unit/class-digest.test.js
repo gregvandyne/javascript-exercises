@@ -11,7 +11,7 @@ import { everyAsync } from '../../server/db/each.js';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const auth = await import('../../server/auth.js');
-const { uid, qa } = await import('../../server/db.js');
+const { uid, q } = await import('../../server/db.js');
 const E = await import('../../server/services/email.js');
 const D = await import('../../server/services/digest.js');
 const { renderDigest } = await import('../../server/services/digest-email.js');
@@ -32,7 +32,7 @@ function fakeResend(url, init) {
 }
 E._hooks({ fetch: fakeResend, wait: () => Promise.resolve() });
 const ON = { resendApiKey: 're_test_key', emailEnabled: true, emailPostalAddress: 'Oomba Academy, PO Box 1, Springfield, IL 62701, USA', publicUrl: 'https://oomba.example' };
-test.beforeEach(async () => { Object.assign(config, ON); sent.length = 0; replies = []; await qa.run('DELETE FROM settings WHERE key=?', D.SWITCH_KEY); });
+test.beforeEach(async () => { Object.assign(config, ON); sent.length = 0; replies = []; await q.run('DELETE FROM settings WHERE key=?', D.SWITCH_KEY); });
 
 let server, base = '';
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
@@ -69,7 +69,7 @@ const ANSWER = 'MY SECRET ANSWER ABOUT CHLOROPHYLL';
 assert.ok((await P.markDone(zelda, cl.id, read.id)).ok);
 assert.ok((await P.answer(zelda, cl.id, ask.id, ANSWER)).ok);
 assert.ok((await P.markDone(yuri, cl.id, read.id)).ok);
-await qa.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, title, started_at, ended_at, players) VALUES (?,?,?,'class','quiz','Warm-up',?,?,3)", uid(10), ana.id, room.id, Date.now() - 2 * DAY, Date.now() - 2 * DAY + 600e3);
+await q.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, title, started_at, ended_at, players) VALUES (?,?,?,'class','quiz','Warm-up',?,?,3)", uid(10), ana.id, room.id, Date.now() - 2 * DAY, Date.now() - 2 * DAY + 600e3);
 const NAMES = ['Zelda', 'Quixote', 'Yuri', 'Nakamura', 'Xena', 'Okafor', ANSWER, 'CHLOROPHYLL'];
 /** Ana's slot this week, and an instant just after it. */
 const anaSlot = async () => D.slotFor(await D.prefsOf(ana.id), Date.now());
@@ -145,9 +145,9 @@ test('the email: counts and links only, never a student\'s name or answer; every
 });
 
 // ---------------------------------------------------------------- sending
-const rows = async id => await qa.all('SELECT * FROM digest_sends WHERE user_id=? ORDER BY week', id);
+const rows = async id => await q.all('SELECT * FROM digest_sends WHERE user_id=? ORDER BY week', id);
 test('sending: one email per teacher per week; a second run, a restart or a second process never sends it again', async () => {
-  await qa.run('DELETE FROM digest_sends');
+  await q.run('DELETE FROM digest_sends');
   const at = (await anaSlot()).at + 5 * 60e3;
   const r1 = await D.runDue(at);
   const toAna = sent.filter(s => s.body.to[0] === 'ana@school.example');
@@ -163,7 +163,7 @@ test('sending: one email per teacher per week; a second run, a restart or a seco
   await Promise.all([D.runDue(at + 2 * H), D.runDue(at + 2 * H)]);
   assert.equal(sent.filter(s => s.body.to[0] === 'ana@school.example').length, 1);
   // A restart in the middle of a send: the row is claimed but not marked. After 10 minutes it goes again with the same key.
-  await qa.run("UPDATE digest_sends SET status='sending', claimed_at=? WHERE user_id=?", at, ana.id);
+  await q.run("UPDATE digest_sends SET status='sending', claimed_at=? WHERE user_id=?", at, ana.id);
   sent.length = 0;
   await D.runDue(at + 3 * 60e3);
   assert.equal(sent.length, 0, 'not while the first try may still be running');
@@ -176,7 +176,7 @@ test('sending: one email per teacher per week; a second run, a restart or a seco
 });
 
 test('sending: too late after downtime, the teacher\'s off switch, no address, the admin\'s switch, sending off: no email', async () => {
-  await qa.run('DELETE FROM digest_sends');
+  await q.run('DELETE FROM digest_sends');
   const s = await anaSlot();
   await D.runDue(s.at + D.LATE_MS + 60e3);
   assert.equal((await rows(ana.id)).length, 0, 'more than 12 hours late: skipped quietly');
@@ -205,20 +205,20 @@ test('sending: too late after downtime, the teacher\'s off switch, no address, t
   // A teacher with no address: a skipped row, no email.
   const cy = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Cy Teacher', role: 'teacher' })).user;
   const cc = (await S.createClass(cy, school.id, { name: 'Cy Class' })).class; await S.addToClass(cy, cc.id, bob.id);
-  await qa.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, title, started_at, ended_at, players) VALUES (?,?,?,'class','quiz','Q',?,?,1)", uid(10), cy.id, cc.id, Date.now() - DAY, Date.now() - DAY);
+  await q.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, title, started_at, ended_at, players) VALUES (?,?,?,'class','quiz','Q',?,?,1)", uid(10), cy.id, cc.id, Date.now() - DAY, Date.now() - DAY);
   const cs = D.slotFor(await D.prefsOf(cy.id), Date.now());
   await D.runDue(cs.at + 60e3);
   assert.deepEqual([(await rows(cy.id))[0].status, (await rows(cy.id))[0].reason], ['skipped', 'no_address']);
 });
 
 test('sending: a week with nothing in any class sends nothing; a failure is tried again, then given up', async () => {
-  await qa.run('DELETE FROM digest_sends');
+  await q.run('DELETE FROM digest_sends');
   const s = D.slotFor(await D.prefsOf(ben.id), Date.now());
   await D.runDue(s.at + 60e3);
   assert.deepEqual([(await rows(ben.id))[0].status, (await rows(ben.id))[0].reason], ['skipped', 'empty']);
   assert.equal(sent.filter(x => x.body.to[0] === 'ben@school.example').length, 0);
   // Ana: Resend fails 3 times (one send), the row waits for the next run and goes then.
-  await qa.run('DELETE FROM digest_sends WHERE user_id=?', ana.id); sent.length = 0;
+  await q.run('DELETE FROM digest_sends WHERE user_id=?', ana.id); sent.length = 0;
   replies = [500, 500, 500];
   const a = await anaSlot();
   await D.runDue(a.at + 60e3);
@@ -227,7 +227,7 @@ test('sending: a week with nothing in any class sends nothing; a failure is trie
   assert.equal((await rows(ana.id))[0].status, 'sent');
   assert.equal(new Set(sent.filter(x => x.body.to[0] === 'ana@school.example').map(x => x.headers['Idempotency-Key'])).size, 1, 'one key for every try');
   // After five tries the row gives up (failed), and no later run sends it.
-  await qa.run("UPDATE digest_sends SET status='pending', attempts=4 WHERE user_id=?", ana.id);
+  await q.run("UPDATE digest_sends SET status='pending', attempts=4 WHERE user_id=?", ana.id);
   replies = [500, 500, 500];
   await D.runDue(a.at + 40 * 60e3);
   assert.deepEqual([(await rows(ana.id))[0].status, (await rows(ana.id))[0].reason], ['failed', 'gave_up']);
@@ -240,12 +240,12 @@ test('only teachers get it: students, kids and grown-ups never do, even with an 
   const kid = await auth.createUser({ username: `DgKid${uid(4)}`, password: 'rainbow-77' });
   assert.equal(await E.rememberAddress(kid.id, 'kid@example.com'), false);
   assert.equal(await E.rememberAddress(zelda.id, 'z@example.com'), false);
-  await qa.run('DELETE FROM digest_sends');
+  await q.run('DELETE FROM digest_sends');
   await D.runDue((await anaSlot()).at + 60e3);
   const tos = sent.map(s => s.body.to[0]);
   assert.ok(!tos.includes('kid@example.com') && !tos.includes('z@example.com'));
   assert.ok(await everyAsync(
-    await qa.all('SELECT user_id FROM digest_sends'),
+    await q.all('SELECT user_id FROM digest_sends'),
     async r => [ana.id, ben.id].includes(r.user_id) || (await S.isStaff(await auth.getUser(r.user_id)))
   ));
 });
@@ -304,7 +304,7 @@ test('/teach/summary/email: the email as it would go, in the teacher\'s language
   assert.match(await he.text(), /dir="rtl"/);
   const t = await call(ana, '/teach/summary/email?format=text');
   assert.match(t.headers.get('content-type'), /text\/plain/); assert.match(t.text, /^Subject: /);
-  await qa.run("UPDATE users SET lang='' WHERE id=?", ana.id);   // ?lang=he was saved to the account
+  await q.run("UPDATE users SET lang='' WHERE id=?", ana.id);   // ?lang=he was saved to the account
 });
 
 test('the Me page: teachers get the weekly summary panel and can change it; /api/me/digest saves it', async () => {
@@ -362,7 +362,7 @@ test('schedule: empty and null day or hour are refused (400) and the saved value
 });
 
 test('sending: moving the day after this week\'s summary went out sends no second one that week', async () => {
-  await qa.run('DELETE FROM digest_sends'); sent.length = 0;
+  await q.run('DELETE FROM digest_sends'); sent.length = 0;
   const mon = await anaSlot();
   await D.runDue(mon.at + 60e3);
   assert.equal(sent.filter(s => s.body.to[0] === 'ana@school.example').length, 1);
@@ -377,27 +377,27 @@ test('sending: moving the day after this week\'s summary went out sends no secon
 });
 
 test('sending: a retry sends the email rendered on the first try, byte for byte, even if the counts changed', async () => {
-  await qa.run('DELETE FROM digest_sends'); sent.length = 0;
+  await q.run('DELETE FROM digest_sends'); sent.length = 0;
   replies = [500, 500, 500];
   const a = await anaSlot();
   await D.runDue(a.at + 60e3);
   assert.equal((await rows(ana.id))[0].status, 'pending');
   assert.ok((await rows(ana.id))[0].message, 'kept while it waits');
   const liveId = uid(10);
-  await qa.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, title, started_at, ended_at, players) VALUES (?,?,?,'class','quiz','Second',?,?,2)", liveId, ana.id, room.id, a.at, a.at + 60e3);
+  await q.run("INSERT INTO live_runs(id, host_id, class_id, audience, mode, title, started_at, ended_at, players) VALUES (?,?,?,'class','quiz','Second',?,?,2)", liveId, ana.id, room.id, a.at, a.at + 60e3);
   await D.runDue(a.at + 20 * 60e3);
   assert.equal((await rows(ana.id))[0].status, 'sent');
   assert.equal((await rows(ana.id))[0].message, null, 'cleared once sent');
   const mine = sent.filter(x => x.body.to[0] === 'ana@school.example');
   assert.equal(mine.length, 4);
   assert.equal(new Set(mine.map(x => JSON.stringify([x.headers['Idempotency-Key'], x.body.subject, x.body.html, x.body.text]))).size, 1, 'the same key and the same body');
-  await qa.run('DELETE FROM live_runs WHERE id=?', liveId);
+  await q.run('DELETE FROM live_runs WHERE id=?', liveId);
 });
 
 test('sending: a row still waiting more than 12 hours after its slot is closed as failed (late)', async () => {
-  await qa.run('DELETE FROM digest_sends'); sent.length = 0;
+  await q.run('DELETE FROM digest_sends'); sent.length = 0;
   const a = await anaSlot();
-  await qa.run("INSERT INTO digest_sends(user_id, week, slot_at, status, reason, attempts, claimed_at, message, created_at) VALUES (?,?,?,'pending','retry',1,?,'{}',?)", ana.id, a.week, a.at, a.at, a.at);
+  await q.run("INSERT INTO digest_sends(user_id, week, slot_at, status, reason, attempts, claimed_at, message, created_at) VALUES (?,?,?,'pending','retry',1,?,'{}',?)", ana.id, a.week, a.at, a.at, a.at);
   await D.setSwitch(boss, false);   // even with sending switched off
   const r = await D.runDue(a.at + D.LATE_MS + 60e3);
   assert.deepEqual([(await rows(ana.id))[0].status, (await rows(ana.id))[0].reason, (await rows(ana.id))[0].message], ['failed', 'late', null]);
@@ -408,8 +408,8 @@ test('sending: a row still waiting more than 12 hours after its slot is closed a
 });
 
 test('language: with no language on the account, the preview and the real email both use the one the teacher reads the site in', async () => {
-  await qa.run("UPDATE users SET lang='' WHERE id=?", ana.id);
-  await qa.run("UPDATE email_prefs SET digest_lang='' WHERE user_id=?", ana.id);
+  await q.run("UPDATE users SET lang='' WHERE id=?", ana.id);
+  await q.run("UPDATE email_prefs SET digest_lang='' WHERE user_id=?", ana.id);
   const de = await fetch(`${base}/teach/summary`, { headers: { cookie: await cookieFor(ana.id), 'accept-language': 'de-DE,de;q=0.9' } });
   assert.equal(de.status, 200);
   const pv = await fetch(`${base}/teach/summary/email?format=text`, { headers: { cookie: await cookieFor(ana.id), 'accept-language': 'de-DE,de;q=0.9' } });
@@ -417,15 +417,15 @@ test('language: with no language on the account, the preview and the real email 
   assert.equal(await D.mailLocale(await auth.getUser(ana.id)), 'de');
   const deSubject = (await renderDigest({ ...(await auth.getUser(ana.id)) }, await D.summaryFor(await auth.getUser(ana.id)), await anaSlot(), { locale: 'de' })).subject;
   assert.equal(subject, deSubject);
-  await qa.run('DELETE FROM digest_sends'); sent.length = 0;
+  await q.run('DELETE FROM digest_sends'); sent.length = 0;
   await D.runDue((await anaSlot()).at + 60e3);
   const m = sent.find(s => s.body.to[0] === 'ana@school.example');
   assert.equal(m.body.subject, subject, 'the email is in the same language as the preview');
   // A cross-site link's ?lang= is not remembered.
   await fetch(`${base}/teach/summary?lang=ja`, { headers: { cookie: await cookieFor(ana.id), 'sec-fetch-site': 'cross-site' }, redirect: 'manual' });
   assert.equal(await D.mailLocale(await auth.getUser(ana.id)), 'de');
-  await qa.run("UPDATE users SET lang='' WHERE id=?", ana.id);
-  await qa.run("UPDATE email_prefs SET digest_lang='' WHERE user_id=?", ana.id);
+  await q.run("UPDATE users SET lang='' WHERE id=?", ana.id);
+  await q.run("UPDATE email_prefs SET digest_lang='' WHERE user_id=?", ana.id);
 });
 
 test('a class counts as active only from its current students\' work (not a teacher preview or a student who left)', async () => {
@@ -433,10 +433,10 @@ test('a class counts as active only from its current students\' work (not a teac
   const st = (await L.addStep(ana, art.id, { kind: 'text', title: 'Look', body: 'Colours.' })).step;
   const acl = (await L.assign(ana, quiet.id, art.id, {})).classLesson;
   const t0 = Date.now();
-  for (const who of [ana.id, bob.id]) await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?,'done',?,?)", acl.id, st.id, who, t0, t0);
+  for (const who of [ana.id, bob.id]) await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?,'done',?,?)", acl.id, st.id, who, t0, t0);
   const c = await D.classSummary({ id: quiet.id, name: quiet.name }, t0 + 60e3, 'America/Chicago');
   assert.equal(c.recent, 0); assert.equal(c.active, false);
-  await qa.run('DELETE FROM step_progress WHERE class_lesson_id=?', acl.id);
+  await q.run('DELETE FROM step_progress WHERE class_lesson_id=?', acl.id);
   await L.unassign(ana, acl.id);
 });
 

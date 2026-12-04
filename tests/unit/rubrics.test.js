@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, createGuest, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -300,7 +300,7 @@ test('copying a lesson copies a colleague\'s rubric; deleting a step or lesson t
   await L.updateLesson(ana, l2.id, { rubricId: r2.id });
   assert.ok((await R.saveScore(ana, c2.id, '', mia.id, { picks: [1, 1] })).ok);
   await L.deleteLesson(ana, l2.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM rubric_scores WHERE class_lesson_id=?', c2.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM rubric_scores WHERE class_lesson_id=?', c2.id)).n, 0);
 });
 
 test('template draft: levels and criteria in the teacher\'s language', () => {
@@ -338,7 +338,7 @@ test('a score from another rubric is never carried over: swap the step\'s rubric
   r = await as(ana)(path, { method: 'POST', body: { feedback: 'Fine again', 'lvl-0': '2' } });
   assert.equal(r.json.points, 3);
   // a stale pick out of range never reaches the points (bound check), even through the service
-  await qa.run('UPDATE rubric_scores SET picks=?, rubric_id=?, version=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', '[3,3]', three.id, three.version, a3.id, q1.id, mia.id);
+  await q.run('UPDATE rubric_scores SET picks=?, rubric_id=?, version=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', '[3,3]', three.id, three.version, a3.id, q1.id, mia.id);
   const kept = await R.saveScore(ana, a3.id, q1.id, mia.id, { comments: ['x'] });
   assert.ok(kept.ok); assert.deepEqual(kept.score.picks, [null, null]); assert.equal(kept.score.points, 0); assert.equal(kept.score.max_points, 0);
   assert.equal((await as(ana)(path, { method: 'POST', body: { feedback: 'Fine again', 'cmt-0': 'x' } })).status, 200);

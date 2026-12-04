@@ -2,7 +2,7 @@
 // lesson's set, a Brain Board column) and its time stay with the run, in the summary, in the saved live_runs.items and
 // in "play the missed questions again", so a class run can say which standard every question practiced. Items without
 // a category save exactly as before.
-import { reset, open, hostSocket, player, teacher, mia, leo, cls, q, qa } from './_live.js';
+import { reset, open, hostSocket, player, teacher, mia, leo, cls, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -34,7 +34,7 @@ test('a saved class run keeps cat and secs per question; the summary and the mis
   assert.deepEqual(sum.items.map(it => it.cat), ['1B-AP-10', '1B-AP-15', undefined]);
   assert.deepEqual(sum.items.map(it => it.secs), [15, 20, 10]);
   // saved: live_runs.items
-  const saved = JSON.parse((await qa.get('SELECT items FROM live_runs WHERE id=?', s.id)).items);
+  const saved = JSON.parse((await q.get('SELECT items FROM live_runs WHERE id=?', s.id)).items);
   assert.equal(saved.length, 3);
   assert.deepEqual(Object.keys(saved[0]).sort(), ['answer', 'answered', 'cat', 'choices', 'counts', 'q', 'right', 'secs', 'top_wrong']);
   assert.equal(saved[0].cat, '1B-AP-10'); assert.equal(saved[0].secs, 15); assert.equal(saved[0].right, 1); assert.equal(saved[0].answered, 2);

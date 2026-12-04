@@ -21,7 +21,7 @@ process.env.GOOGLE_CLASSROOM = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const GC = await import('../../server/services/gclassroom.js');
 const T = await import('../../server/routes/teachers.js');
@@ -163,7 +163,7 @@ test('teacher quotes: no quotes ship, so /teachers has no quotes section; only a
   const out = (await get('/teachers?quotes=preview')).text;
   assert.doesNotMatch(out, /id="teachers-say"|What teachers say|\[Owner:/, 'nothing for visitors, even with ?quotes=preview');
   const admin = await auth.createUser({ username: 'MarketBoss', password: 'a-long-password-1' });
-  await qa.run("UPDATE users SET role='admin' WHERE id=?", admin.id);
+  await q.run("UPDATE users SET role='admin' WHERE id=?", admin.id);
   const a = await auth.getUser(admin.id);
   assert.doesNotMatch((await get('/teachers', a)).text, /id="teachers-say"/, 'an admin without ?quotes=preview: hidden too');
   const pv = (await get('/teachers?quotes=preview', a)).text;

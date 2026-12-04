@@ -4,7 +4,7 @@
 // game scores bank no lobby time; one seat per account (results and the gradebook keep the best); unsolicited pongs
 // don't change the answer timing; removing the last player who hadn't answered reveals at once; snapshot rows carry
 // their age.
-import { reset, call, socket, open, hostSocket, player, sleep, cookieFor, LS, q, config, teacher, cls, mia, kid, battle, publish, liveHtml, qa } from './_live.js';
+import { reset, call, socket, open, hostSocket, player, sleep, cookieFor, LS, config, teacher, cls, mia, kid, battle, publish, liveHtml, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -119,7 +119,7 @@ test('one seat per account: a student whose seat was freed gets it back; results
   s.startedAt = Date.now();
   const sum = await LS.endSession(s.id);
   assert.ok(sum);
-  const row = await qa.get('SELECT score FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id);
+  const row = await q.get('SELECT score FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id);
   assert.equal(row.score, 4000);
 });
 

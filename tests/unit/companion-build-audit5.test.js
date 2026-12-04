@@ -46,7 +46,7 @@ config.anthropicKey = 'sk-ant-test-fake';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -103,7 +103,7 @@ const chatOf = async cookie => (await (await get('/api/companion/chat', cookie))
 const lastBot = async cookie => (await chatOf(cookie)).turns.filter(t => t.role === 'oomba').at(-1);
 const tap = (x, turnId, a, value = '') => post('/api/companion/build/act', { turnId, act: a, value }, x.tc);
 const settle = async gameId => { await J.idle(); if (gameId) await runner.idle(gameId); await J.idle(); };
-const gamesOf = async u => await qa.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
+const gamesOf = async u => await q.all("SELECT * FROM games WHERE owner_id=? AND status<>'deleted' ORDER BY created_at, rowid", u.id);
 const PASS = async () => ({ end: true, kind: 'free', ms: 1200, score: 3, endHow: 'played' });
 
 // ---- the automatic playtest's browser facts (autotest.js hooks.raw), as builder-autotest.test.js has them -----------
@@ -168,7 +168,7 @@ test('1. the real Builder: a first chat build is Version 1 of 1 (its fix round d
   const view = await (await get(`/api/companion/build/${g.id}`, x.tc)).json();
   assert.deepEqual(view.versions.map(v => v.number), [1], 'the card says Version 1 of 1');
   // The Builder's row counts one version for the build.
-  assert.equal((await qa.get('SELECT versions FROM builder_turns WHERE game_id=? ORDER BY created_at DESC LIMIT 1', g.id)).versions, 1);
+  assert.equal((await q.get('SELECT versions FROM builder_turns WHERE game_id=? ORDER BY created_at DESC LIMIT 1', g.id)).versions, 1);
   // A change by message (changeGame): the Builder edits, the playtest finds a problem, it fixes it: one more version.
   script.push(
     [edit('<title>Farm Carry Stars!</title>', '<title>Farm Carry Stars</title><style>body{font-size:20px}</style>', 'Bigger numbers')],
@@ -199,7 +199,7 @@ test('1. a published version is never replaced: a change after it is one new ver
   const x = await world();
   const { g } = await realFirstBuild(x);
   const v1 = (await games.getGame(g.id)).current_version_id;
-  await qa.run("UPDATE games SET status='published', visibility='class', published_version_id=? WHERE id=?", v1, g.id);
+  await q.run("UPDATE games SET status='published', visibility='class', published_version_id=? WHERE id=?", v1, g.id);
   script.push([edit('<title>Farm Carry Stars!</title>', '<title>Farm Carry Stars</title>', 'Calmer title')], [{ type: 'text', text: 'Done.' }],
     [edit('<title>Farm Carry Stars</title>', '<title>Farm Carry Stars 2</title>', 'Fix')], [{ type: 'text', text: 'Fixed.' }]);
   playtests([BAD, good()]);
@@ -257,20 +257,20 @@ test('3. /build: a teacher\'s draft card has Play and Assign; Assign shares it w
   const after = await games.getGame(g.id);
   assert.equal(after.status, 'published'); assert.equal(after.visibility, 'class', 'shared with the class, never public');
   assert.deepEqual(await S.gameClassIds(g.id), [x.A.id]);
-  assert.ok(await qa.get("SELECT 1 FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.class_id=? AND s.game_id=? AND cl.removed_at IS NULL", x.A.id, g.id));
+  assert.ok(await q.get("SELECT 1 FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.class_id=? AND s.game_id=? AND cl.removed_at IS NULL", x.A.id, g.id));
   // A refused publish (the safety scan found something) says why and assigns nothing.
   const y = await world();
   const b = await realFirstBuild(y);
-  await qa.run("UPDATE game_versions SET safety_status='fail' WHERE id=?", b.g.current_version_id);
+  await q.run("UPDATE game_versions SET safety_status='fail' WHERE id=?", b.g.current_version_id);
   const no = await post('/api/teach/assign-game', { gameId: b.g.id, classId: y.A.id }, y.tc);
   assert.equal(no.status, 400);
   assert.match((await no.json()).error, /nothing was assigned/);
   assert.equal((await games.getGame(b.g.id)).status, 'draft');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', y.A.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', y.A.id)).n, 0);
   // A kid's draft on their /build: no Assign (kids never assign), Edit as before.
   const kg = await games.createGame(x.kid.id, { title: 'Kid game' });
   await games.addVersion(kg.id, '<title>Kid</title><p>hi</p>', { createdBy: x.kid.id, safetyStatus: 'pass' });
-  await qa.run('UPDATE users SET builder_enabled=1 WHERE id=?', x.kid.id);
+  await q.run('UPDATE users SET builder_enabled=1 WHERE id=?', x.kid.id);
   const kh = await (await get('/build?view=all', await cookieFor(x.kid.id))).text();
   const kc = new RegExp(`<li class="mygame shelf-game" data-id="${kg.id}"[\\s\\S]*?</li>`).exec(kh);
   if (kc) assert.doesNotMatch(kc[0], /teach\/assign/);

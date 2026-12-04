@@ -17,7 +17,7 @@ import { Router } from 'express';
 import { html, raw } from '../views/html.js';
 import { page, notFound } from '../views/layout.js';
 import * as auth from '../auth.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { config } from '../config.js';
 import { tHtml, localeInfo, DEFAULT_LOCALE } from '../i18n/index.js';
 import { siteHost } from '../site.js';
@@ -43,7 +43,7 @@ export async function viewerOf(u) {
   return 'kid';
 }
 /** The schools this account is the school admin of (active, not archived), oldest first. */
-const adminSchools = async u => (u && !u.is_guest ? await qa.all(`SELECT s.* FROM school_members m JOIN schools s ON s.id=m.school_id
+const adminSchools = async u => (u && !u.is_guest ? await q.all(`SELECT s.* FROM school_members m JOIN schools s ON s.id=m.school_id
   WHERE m.user_id=? AND m.role='admin' AND m.status='active' AND s.archived_at IS NULL ORDER BY s.created_at`, u.id) : []);
 /** Where "Get a school plan" goes: a school admin's own Billing tab, the platform admin's /admin/billing, else the
  *  "for schools" page. */

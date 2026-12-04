@@ -16,7 +16,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const SC = await import('../../server/services/schools.js');
@@ -131,13 +131,13 @@ test('the kid\'s and the student\'s bars: Home · Study tools · Me, big labelle
   // (Friends is under Me now).
   const official = await auth.getUserByName(auth.OFFICIAL);
   await get(kid, '/home');
-  const unread = await qa.all('SELECT from_id FROM chat_messages WHERE to_id=? AND read_at IS NULL', kid.id);
+  const unread = await q.all('SELECT from_id FROM chat_messages WHERE to_id=? AND read_at IS NULL', kid.id);
   assert.deepEqual(unread.map(m => m.from_id), [official.id], 'the team\'s welcome is the kid\'s only unread message');
   assert.match(tabbar((await get(kid, '/home')).text), /href="\/me" [^>]*>[\s\S]*?<span class="tab-t">Me<\/span><span class="badge" aria-label="1 new">1<\/span>/);
   // Me says where the badge comes from: "1 new message" first, one tap from the thread it is in (the team's)
   const me = (await get(kid, '/me')).text;
   assert.match(me, new RegExp(`<ul class="me-list">\\s*<li><a class="me-row" href="/chat/${auth.OFFICIAL}" id="me-unread">[\\s\\S]*?<span>1 new message</span>`));
-  await qa.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND read_at IS NULL', Date.now(), kid.id);
+  await q.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND read_at IS NULL', Date.now(), kid.id);
   assert.doesNotMatch((await get(kid, '/me')).text, /id="me-unread"/, 'read: the row is gone');
   for (const u of [kid, pupil]) {
     const got = await get(u, '/home'), page = got.text;
@@ -297,20 +297,20 @@ test('the current tab: Learn on the game pages, search and /learn, Read on the l
 
 test('staff have no Friends tab and no friend requests (only unread Oomba team messages count on Me); students and kids count theirs on Me', async () => {
   const pal = await auth.createUser({ username: 'RolesPal', password: 'rainbow-77' });
-  for (const u of [teacher, kid, ownKid]) await qa.run("INSERT OR IGNORE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?, 'pending', ?)", pal.id, u.id, Date.now());
+  for (const u of [teacher, kid, ownKid]) await q.run("INSERT OR IGNORE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?, 'pending', ?)", pal.id, u.id, Date.now());
   // The team's welcomes (services/team.js) are read, so the badges count the friend request alone.
-  for (const u of [teacher, kid, ownKid]) await qa.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND read_at IS NULL', Date.now(), u.id);
+  for (const u of [teacher, kid, ownKid]) await q.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND read_at IS NULL', Date.now(), u.id);
   const t = tabbar((await get(teacher, '/learn')).text);
   assert.doesNotMatch(t, /href="\/friends"/);
   assert.doesNotMatch(t, /href="\/me" [^>]*>[\s\S]*?class="badge"/, 'a friend request row for a staff account (it should not exist) lights no badge');
   assert.doesNotMatch(tabbar((await get(boss, '/learn')).text) + topnav((await get(boss, '/learn')).text), /href="\/friends"/, 'the platform admin has no Friends tab either');
   const team = await import('../../server/services/team.js');
-  await qa.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES ('rolesteam1',?,?,'A note','team','ok',?)", (await team.teamUser()).id, teacher.id, Date.now());
+  await q.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES ('rolesteam1',?,?,'A note','team','ok',?)", (await team.teamUser()).id, teacher.id, Date.now());
   const tp = (await get(teacher, '/learn')).text;
   assert.match(tabbar(tp), /href="\/me" [^>]*>[\s\S]*?<span class="badge" aria-label="[^"]*">1<\/span><\/a>/, 'an unread message from the Oomba team is the teacher\'s Me badge');
   // and the account menu says so under its card, one tap from the team's thread
   assert.match(tp, new RegExp(`<a class="acct-card"[\\s\\S]*?</a>\\s*<ul class="acct-list acct-news" data-acct-news><li><a href="/chat/${auth.OFFICIAL}">[\\s\\S]*?<span>1 new message</span>`));
-  await qa.run("DELETE FROM chat_messages WHERE id='rolesteam1'");
+  await q.run("DELETE FROM chat_messages WHERE id='rolesteam1'");
   assert.doesNotMatch((await get(teacher, '/learn')).text, /data-acct-news/, 'nothing new: no line');
   const st = (await get(ownKid, '/learn')).text;
   assert.doesNotMatch(tabbar(st), /href="\/friends"/, 'a student has no Friends tab');
@@ -320,7 +320,7 @@ test('staff have no Friends tab and no friend requests (only unread Oomba team m
   assert.doesNotMatch(k, /href="\/friends"/, 'a kid has no Friends tab either');
   assert.match(k, /href="\/me" [^>]*>[\s\S]*?<span class="badge" aria-label="[^"]*">1<\/span><\/a>/, 'the kid\'s Me tab has the badge');
   assert.match((await get(kid, '/me')).text, /<a class="me-row" href="\/friends" id="me-friends">[\s\S]*?<small>1 friend request<\/small>/, 'Me: the request is on Friends');
-  await qa.run('DELETE FROM friends WHERE user_id=?', pal.id);
+  await q.run('DELETE FROM friends WHERE user_id=?', pal.id);
 });
 
 test('/school: one school -> its overview (setup checklist and classes); several -> a chooser; anyone else -> 404', async () => {
@@ -352,9 +352,9 @@ test('footer and notices: a grown-up\'s language and password links go to their 
   const foot = s => (/<footer class="foot">[\s\S]*?<\/footer>/.exec(s) || [''])[0];
   assert.match(foot((await get(mum, '/learn')).text), /href="\/family\/account#language"/);
   assert.match(foot((await get(kid, '/home')).text), /href="\/me\/settings#language"/);
-  await qa.run('UPDATE users SET password_short=1 WHERE id=?', mum.id);
+  await q.run('UPDATE users SET password_short=1 WHERE id=?', mum.id);
   assert.match((await get(mum, '/learn')).text, /href="\/family\/account#password"/);
-  await qa.run('UPDATE users SET password_short=0 WHERE id=?', mum.id);
+  await q.run('UPDATE users SET password_short=0 WHERE id=?', mum.id);
 });
 
 // docs/decisions.md "A quieter top bar": the owner's "too busy" header. The theme menu, School and Plans left the bars;

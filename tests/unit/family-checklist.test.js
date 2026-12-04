@@ -14,7 +14,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { uid, qa } = await import('../../server/db.js');
+const { uid, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const { grownupMay } = await import('../../server/routes/family.js');
@@ -39,21 +39,21 @@ const kid = async () => await auth.createUser({ username: `CheckKid${++n}`, pass
 /** A grown-up who can buy a plan now (a test key: a billing tester), unless { tester: false }. */
 async function grownup({ tester = true } = {}) {
   const u = await auth.createUser({ username: `CheckParent${++n}`, password: 'a-long-password-1', accountType: 'grownup' }); await F.ensureFamily(u);
-  if (tester) await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
+  if (tester) await q.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
   return await auth.getUser(u.id);
 }
 const famOf = async g => await F.familyOfOwner(g.id);
 const codeFor = async child => { const r = await as(child)('/api/me/family/code', { method: 'POST', body: {} }); assert.equal(r.status, 200, r.text); return r.json.code; };
 const ask = async (g, child) => assert.equal((await as(g)('/api/family/link', { method: 'POST', body: { code: await codeFor(child) } })).status, 200);
 const linkUp = async (g, child) => { await ask(g, child); assert.equal((await as(child)('/api/me/family/answer', { method: 'POST', body: { answer: 'yes' } })).status, 200); };
-const grant = async g => await qa.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', (await famOf(g)).id, 'family', Date.now() + 86400e3, Date.now());
+const grant = async g => await q.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)', uid(10), 'family', (await famOf(g)).id, 'family', Date.now() + 86400e3, Date.now());
 /** The checklist's own markup (the open <section> or the folded <details>), or null. */
 function checklist(pageHtml) {
   const m = pageHtml.match(/<(section|details) class="panel famcheck[^"]*" id="famcheck"[\s\S]*?<\/\1>/);
   return m ? m[0] : null;
 }
 const stepOf = (c, i) => c.split('class="famcheck-step')[i];
-const funnelTotal = async () => (await qa.get('SELECT COALESCE(SUM(n),0) n FROM funnel_counts')).n;
+const funnelTotal = async () => (await q.get('SELECT COALESCE(SUM(n),0) n FROM funnel_counts')).n;
 
 test('a new grown-up: step 1 done, step 2 says how and links to the code form, step 3 is calm and links to /plans', async () => {
   const g = await grownup();
@@ -157,7 +157,7 @@ test('grown-ups only: kids, guests and signed-out visitors never get it; nothing
 
 test('in German the checklist is German, nothing marked English; in a language without these words yet, they are marked as English and translated words are not', async () => {
   const g = await grownup();
-  await qa.run("UPDATE users SET lang='de' WHERE id=?", g.id);
+  await q.run("UPDATE users SET lang='de' WHERE id=?", g.id);
   const page = (await as(g)('/family')).text, c = checklist(page);
   assert.match(page, /<html lang="de"/);
   assert.match(c, /<h2 id="famcheck-h">Erste Schritte<\/h2>/);

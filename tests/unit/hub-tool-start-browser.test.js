@@ -22,8 +22,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
 const {
-  q,
-  qa
+  q
 } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
@@ -140,7 +139,7 @@ test('Start with my class: the board becomes the room, every desk gets it, the d
   await page.click('#hr-roomdock [data-rd="chip"]');
   await page.waitForFunction(() => !document.querySelector('#hr-roomdock .hr-rdpop'));
   // a desk's Ask my teacher reaches the Hub's Hands: the room dock counts it and opens the Hub's Hands panel
-  await qa.run('INSERT INTO homeroom_asks(id, class_id, user_id, kind, text, at) VALUES (?,?,?,?,?,?)', 'htask1', cls.id, kids[1].id, 'help', '', Date.now());
+  await q.run('INSERT INTO homeroom_asks(id, class_id, user_id, kind, text, at) VALUES (?,?,?,?,?,?)', 'htask1', cls.id, kids[1].id, 'help', '', Date.now());
   await page.waitForSelector('#hr-roomdock [data-hrpanel="hands"]', { timeout: 30000 });
   assert.match(await page.textContent('#hr-roomdock [data-hrpanel="hands"]'), /2/, 'the room hand and the desk question, one count');
   await page.click('#hr-roomdock [data-hrpanel="hands"]');
@@ -150,12 +149,12 @@ test('Start with my class: the board becomes the room, every desk gets it, the d
   assert.equal(await page.locator('#hr-flpanel .hr-askrow .k-home').count(), 0, 'no At home label for a student not marked at home');
   assert.match(await page.textContent('#hr-flpanel'), /Questions/);
   assert.doesNotMatch(await page.textContent('#hr-flpanel'), /From home/);
-  await qa.run('UPDATE homeroom_asks SET answered_at=? WHERE id=?', Date.now(), 'htask1');
+  await q.run('UPDATE homeroom_asks SET answered_at=? WHERE id=?', Date.now(), 'htask1');
   await page.click('#hr-flpanel .hr-flclose');
   // a board with steps: the dock gets the room's Back, Step n of N and Next
   const sess = await MB.getSession(x.session), rst = JSON.parse(sess.room || '{}');
   rst.__steps = [{ id: 's1', text: 'Show 34 with rods and units' }, { id: 's2', text: 'Now show 43' }];
-  await qa.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(rst), Date.now(), x.session); LIVE.publish(x.session, { t: 'dirty' });
+  await q.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(rst), Date.now(), x.session); LIVE.publish(x.session, { t: 'dirty' });
   await page.waitForSelector('#hr-roomdock [data-rd="next"]', { timeout: 15000 });
   assert.match(await page.textContent('#hr-roomdock .hr-rdstepnow'), /1/);
   await page.click('#hr-roomdock [data-rd="next"]');
@@ -372,7 +371,7 @@ test('while a room runs: a saved board or another tool picked shows its bar over
   for (const [vp, tag] of [[{ width: 1280, height: 800 }, '1280'], [{ width: 390, height: 844 }, '390']]) {
     for (const x of await HT.boardList(cls)) await HT.removeTool(teacher, cls, x.id);
     const run = await HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true }); assert.ok(run.ok);
-    await qa.run('UPDATE manip_sessions SET room=? WHERE id=?', JSON.stringify({ v: 2, objects: [] }), run.session.id);
+    await q.run('UPDATE manip_sessions SET room=? WHERE id=?', JSON.stringify({ v: 2, objects: [] }), run.session.id);
     const { ctx, page, errors } = await open(vp, undefined, 2);
     await page.waitForSelector('#hr-roomdock [data-rd="end"]', { timeout: 15000 });
     await page.waitForTimeout(600);

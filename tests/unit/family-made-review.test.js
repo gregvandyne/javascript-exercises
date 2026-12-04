@@ -4,7 +4,7 @@
 // the protections that stay when PARENT_MADE_CHILDREN goes off; "Pause all" spares a child who left or reported; a
 // deleted child's reserved name is a plain 404 on /u/; the make form lists every field error at once; and the legal
 // sentences that change while parent-made accounts are on.
-import { config, auth, F, q, PW, KID_PW, call, as, cookieFor, sessionIdOf, kid, grownup, famOf, make, linkByCode, fresh, qa } from './_made.js';
+import { config, auth, F, PW, KID_PW, call, as, cookieFor, sessionIdOf, kid, grownup, famOf, make, linkByCode, fresh, q } from './_made.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const mod = await import('../../server/services/moderation.js');
@@ -22,14 +22,14 @@ test('make, Switch, OK: the card hides for that Switch sign-in only, and still s
   const g = await grownup(); const { child, token } = await make(g);
   const s = await sw(g, token);
   assert.equal(s.status, 200, s.text);
-  assert.equal((await qa.get('SELECT via FROM sessions WHERE id=?', sessionIdOf(s.cookie))).via, 'switch');
+  assert.equal((await q.get('SELECT via FROM sessions WHERE id=?', sessionIdOf(s.cookie))).via, 'switch');
   assert.match((await call(s.cookie, '/home')).text, /madecard/, 'the card shows in a Switch sign-in');
   assert.equal((await call(s.cookie, '/api/me/family/made-seen', { method: 'POST', body: {} })).status, 200);
   assert.equal((await auth.getUser(child.id)).made_note_seen_at, null, 'not answered for good from a Switch sign-in');
   assert.doesNotMatch((await call(s.cookie, '/home')).text, /madecard/, 'hidden for the rest of that sign-in');
   // The child's own sign-in: the card is back, and OK there answers it for good.
   const own = await signIn(child.username, KID_PW);
-  assert.equal((await qa.get('SELECT via FROM sessions WHERE id=?', sessionIdOf(own))).via, null);
+  assert.equal((await q.get('SELECT via FROM sessions WHERE id=?', sessionIdOf(own))).via, null);
   assert.match((await call(own, '/home')).text, /madecard/);
   assert.equal((await call(own, '/api/me/family/made-seen', { method: 'POST', body: {} })).status, 200);
   assert.ok((await auth.getUser(child.id)).made_note_seen_at);
@@ -59,14 +59,14 @@ test('reset, Switch, then the child\'s own sign-in: the new-password note is sho
 
 test('made, the child leaves with a new password, then links again by code: Switch, password, What we keep and Delete are 404', async () => {
   const g = await grownup(); const { child, token } = await make(g);
-  assert.equal((await qa.get('SELECT made_link FROM family_children WHERE child_id=?', child.id)).made_link, 1);
+  assert.equal((await q.get('SELECT made_link FROM family_children WHERE child_id=?', child.id)).made_link, 1);
   const r = await as(child)('/api/me/family/unlink', { method: 'POST', body: { newPassword: NEW_PW, newConfirm: NEW_PW } });
   assert.equal(r.status, 200, r.text);
   const back = await auth.getUser(child.id);
   const tok = await linkByCode(g, back);
   assert.equal(tok, token, 'the same family and child: the same row and token');
   assert.ok(await F.linkOf(child.id), 'linked again');
-  assert.equal((await qa.get('SELECT made_link FROM family_children WHERE child_id=?', child.id)).made_link, 0);
+  assert.equal((await q.get('SELECT made_link FROM family_children WHERE child_id=?', child.id)).made_link, 0);
   assert.equal(await F.madeLinkOf(await auth.getUser(child.id)), null);
   assert.equal(await F.madeChild(await auth.getUser(g.id), tok), null);
   const post = (p, body) => as(g)(`/api/family/children/${tok}/${p}`, { method: 'POST', body: { password: PW, ...body } });
@@ -88,13 +88,13 @@ test('a banned or school-managed made child: Change password and Delete are refu
   const g = await grownup();
   for (const set of ["banned=1", "managed_school='sch-x'"]) {
     const { child, token } = await make(g);
-    await qa.run(`UPDATE users SET ${set} WHERE id=?`, child.id);   // no unlink: the refusal itself is tested
+    await q.run(`UPDATE users SET ${set} WHERE id=?`, child.id);   // no unlink: the refusal itself is tested
     const post = (p, body) => as(g)(`/api/family/children/${token}/${p}`, { method: 'POST', body: { password: PW, ...body } });
     assert.equal((await post('password', { newPassword: NEW_PW, newConfirm: NEW_PW })).status, 404, set);
     assert.equal((await post('delete', { confirmName: child.username })).status, 404, set);
     assert.equal((await as(g)(`/family/children/${token}/data`)).status, 404, set);
     assert.ok((await auth.getUser(child.id)).password_hash, `${set}: nothing deleted`);
-    await qa.run('UPDATE family_children SET unlinked_at=? WHERE child_id=?', Date.now(), child.id);
+    await q.run('UPDATE family_children SET unlinked_at=? WHERE child_id=?', Date.now(), child.id);
   }
 });
 
@@ -127,10 +127,10 @@ test('"Pause all" pauses only the accounts still the grown-up\'s: not a child wh
   const { child: left } = await make(g);
   assert.equal((await as(left)('/api/me/family/unlink', { method: 'POST', body: { newPassword: NEW_PW, newConfirm: NEW_PW } })).status, 200);
   // A third, made in an earlier day (the daily limit), reports the grown-up; a fourth leaves and is linked by another family.
-  await qa.run('UPDATE users SET made_at=made_at-? WHERE made_by=?', 2 * 86400e3, g.id);
+  await q.run('UPDATE users SET made_at=made_at-? WHERE made_by=?', 2 * 86400e3, g.id);
   const { child: reporter } = await make(g);
   assert.equal((await as(reporter)('/api/me/family/report', { method: 'POST', body: { newPassword: NEW_PW, newConfirm: NEW_PW } })).status, 200);
-  await qa.run("UPDATE link_reports SET status='resolved' WHERE child_id=?", reporter.id);   // the family may make again
+  await q.run("UPDATE link_reports SET status='resolved' WHERE child_id=?", reporter.id);   // the family may make again
   const { child: moved } = await make(g);
   assert.equal((await as(moved)('/api/me/family/unlink', { method: 'POST', body: { newPassword: NEW_PW, newConfirm: NEW_PW } })).status, 200);
   await linkByCode(await grownup(), await auth.getUser(moved.id));

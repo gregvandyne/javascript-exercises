@@ -14,10 +14,9 @@ import { execFileSync } from 'node:child_process';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { config } = await import('../../server/config.js');
 const {
-  q,
   now,
   uid,
-  qa
+  q
 } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const S = await import('../../server/services/story-script.js');
@@ -335,7 +334,7 @@ test('render spec and ffmpeg graph follow the timeline', () => {
 let n = 0;
 const kid = async () => await auth.createUser({ username: `Sto${++n}${uid(4)}`, password: 'rainbow-77' });
 const grownup = async () => { const u = await auth.createUser({ username: `Gro${++n}${uid(4)}`, password: 'rainbow-77-long', accountType: 'grownup' }); return await auth.getUser(u.id); };
-const fresh = async () => await qa.run('DELETE FROM stories');
+const fresh = async () => await q.run('DELETE FROM stories');
 
 test('jobs: only the allowed moves, and only from the state the job is really in', async () => {
   await fresh();
@@ -360,7 +359,7 @@ test('jobs: the worker claims the oldest, reports progress, finishes; a quiet wo
   await fresh();
   const u = await kid(), u2 = await kid();
   const a = (await J.create(u, { idea: 'one' })).story;
-  await qa.run('UPDATE stories SET created_at=created_at-1000 WHERE id=?', a.id);
+  await q.run('UPDATE stories SET created_at=created_at-1000 WHERE id=?', a.id);
   const b = (await J.create(u2, { idea: 'two' })).story;
   const s = await J.claimNext('w1');
   assert.equal(s.id, a.id);
@@ -373,7 +372,7 @@ test('jobs: the worker claims the oldest, reports progress, finishes; a quiet wo
   assert.equal(s2.id, b.id);
   assert.equal(await J.claimNext('w1'), null, 'nothing left');
   // stale: the heartbeat is old -> back in the queue; after MAX_ATTEMPTS it fails for good
-  await qa.run('UPDATE stories SET heartbeat_at=? WHERE id=?', now() - J.STALE_MS - 1, s2.id);
+  await q.run('UPDATE stories SET heartbeat_at=? WHERE id=?', now() - J.STALE_MS - 1, s2.id);
   assert.deepEqual(await J.recover(), { requeued: 1, failed: 0 });
   assert.equal((await J.get(s2.id)).status, 'queued');
   await J.claimNext('w2'); await J.recover({ all: true }); await J.claimNext('w3');
@@ -405,19 +404,19 @@ test('jobs: a daily limit per person (grown-ups get more) and a queue limit for 
 // ---------------------------------------------------------------- sharing
 async function linkFamily(g, child) {
   const fid = uid();
-  await qa.run('INSERT INTO families(id, owner_id, created_at) VALUES (?,?,?)', fid, g.id, now());
-  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?, 'linked', ?, ?)", fid, child.id, now(), now());
+  await q.run('INSERT INTO families(id, owner_id, created_at) VALUES (?,?,?)', fid, g.id, now());
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?, 'linked', ?, ?)", fid, child.id, now(), now());
 }
 async function teacherOf(child) {
   const t = await kid(), sid = uid(), cid = uid();
-  await qa.run('INSERT INTO schools(id, name, slug, created_at) VALUES (?,?,?,?)', sid, 'School ' + sid, 'school-' + sid.toLowerCase(), now());
-  await qa.run("INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?, 'teacher', ?)", sid, t.id, now());
-  await qa.run('INSERT INTO classrooms(id, school_id, name, join_code, created_at) VALUES (?,?,?,?,?)', cid, sid, 'Class', 'J' + cid, now());
-  await qa.run("INSERT INTO class_members(class_id, user_id, role, joined_at) VALUES (?,?, 'teacher', ?)", cid, t.id, now());
-  await qa.run("INSERT INTO class_members(class_id, user_id, role, joined_at) VALUES (?,?, 'student', ?)", cid, child.id, now());
+  await q.run('INSERT INTO schools(id, name, slug, created_at) VALUES (?,?,?,?)', sid, 'School ' + sid, 'school-' + sid.toLowerCase(), now());
+  await q.run("INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?, 'teacher', ?)", sid, t.id, now());
+  await q.run('INSERT INTO classrooms(id, school_id, name, join_code, created_at) VALUES (?,?,?,?,?)', cid, sid, 'Class', 'J' + cid, now());
+  await q.run("INSERT INTO class_members(class_id, user_id, role, joined_at) VALUES (?,?, 'teacher', ?)", cid, t.id, now());
+  await q.run("INSERT INTO class_members(class_id, user_id, role, joined_at) VALUES (?,?, 'student', ?)", cid, child.id, now());
   return await auth.getUser(t.id);
 }
-const doneStory = async u => { const s = (await J.create(u, { idea: 'a sleepy fox' })).story; await qa.run("UPDATE stories SET status='done' WHERE id=?", s.id); return await J.get(s.id); };
+const doneStory = async u => { const s = (await J.create(u, { idea: 'a sleepy fox' })).story; await q.run("UPDATE stories SET status='done' WHERE id=?", s.id); return await J.get(s.id); };
 
 test('sharing: a kid asks, a linked grown-up or their teacher says yes, then anyone with the link may watch', async () => {
   await fresh();
@@ -446,7 +445,7 @@ test('sharing: a kid asks, a linked grown-up or their teacher says yes, then any
   assert.ok((await J.canView(stranger, p)) && (await J.canView(null, p)), 'shared: anyone with the link');
   assert.ok(await J.unshare(child, p));
   assert.ok(!(await J.canView(stranger, await J.get(s.id))));
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='story.approve' AND target=?", s.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='story.approve' AND target=?", s.id));
 });
 
 test('sharing: a grown-up shares straight away; unfinished stories are never shared; the owner deletes', async () => {
@@ -532,7 +531,7 @@ test('pages: off by default; on, the form, the queue, the progress page, the pla
     fs.writeFileSync(path.join(dir, 'story.mp4'), Buffer.alloc(5000, 7));
     fs.writeFileSync(path.join(dir, 'poster.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
     fs.writeFileSync(path.join(dir, 'captions.vtt'), 'WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.000\nHi\n');
-    await qa.run("UPDATE stories SET status='done', title='The Sleepy Fox', script=? WHERE id=?", JSON.stringify(S.validateScript(sample()).script), id);
+    await q.run("UPDATE stories SET status='done', title='The Sleepy Fox', script=? WHERE id=?", JSON.stringify(S.validateScript(sample()).script), id);
     const player = await call(base, cookie, `/stories/${id}`);
     assert.match(player.text, /<video id="sb-video"/);
     assert.match(player.text, new RegExp(`<track kind="captions" src="/stories/${id}/captions.vtt\\?v=1"`), 'versioned: a new version is never an old cached file');
@@ -780,7 +779,7 @@ test('remake planner: the scene key ignores the length but not the pictures or t
 
 // ---------------------------------------------------------------- jobs: changes to a finished story
 test('changes: one at a time, quick ones have their own allowance, a rewrite counts like a new story; the video stays done', async () => {
-  await fresh(); await qa.run('DELETE FROM story_edits');
+  await fresh(); await q.run('DELETE FROM story_edits');
   const old = { d: config.storyDailyLimit, r: config.storyRemakeLimit, q: config.storyQueueMax };
   config.storyDailyLimit = 2; config.storyRemakeLimit = 2; config.storyQueueMax = 20;
   try {
@@ -789,7 +788,7 @@ test('changes: one at a time, quick ones have their own allowance, a rewrite cou
     assert.equal((await J.dailyLimit(u)) - (await J.usedToday(u)), 1, 'the story itself used one');
     assert.deepEqual(await J.requestRemake(other, s, { kind: 'remake', options: { voice: 'nova' } }), { ok: false, code: 'notYours' });
     assert.deepEqual(await J.requestRemake(u, (await J.create(u, { idea: 'unfinished' })).story, { kind: 'remake' }), { ok: false, code: 'notDone' });
-    await qa.run("DELETE FROM stories WHERE idea='unfinished'");
+    await q.run("DELETE FROM stories WHERE idea='unfinished'");
     assert.deepEqual(await J.requestRemake(u, s, { kind: 'remake', options: { voice: 'nova' } }), { ok: true });
     let row = await J.get(s.id);
     assert.deepEqual([row.status, row.remake_status, J.remakeOf(row).kind, J.remakeOf(row).options.voice], ['done', 'queued', 'remake', 'nova']);
@@ -814,13 +813,13 @@ test('changes: one at a time, quick ones have their own allowance, a rewrite cou
     // the quick-change allowance: two a day (the retry above didn't count)
     assert.equal(await J.remakesToday(u), 1);
     assert.ok((await J.requestRemake(u, await J.get(s.id), { kind: 'remake', options: { music: 'none' } })).ok);
-    await J.dismissRemake(u, await J.get(s.id)); await qa.run("UPDATE stories SET remake_status='', remake='' WHERE id=?", s.id);
+    await J.dismissRemake(u, await J.get(s.id)); await q.run("UPDATE stories SET remake_status='', remake='' WHERE id=?", s.id);
     assert.deepEqual(await J.requestRemake(u, await J.get(s.id), { kind: 'remake', options: { music: 'piano' } }), { ok: false, code: 'remakeLimit' });
     // a rewrite counts like a new story: one left, then none
     assert.ok((await J.requestRemake(u, await J.get(s.id), { kind: 'rewrite', note: 'funnier', options: { style: 'funny' } })).ok);
     assert.equal(await J.usedToday(u), 2);
     assert.deepEqual(await J.create(u, { idea: 'z' }), { ok: false, code: 'limit' }, 'and it used up a new story');
-    await qa.run("UPDATE stories SET remake_status='', remake='' WHERE id=?", s.id);
+    await q.run("UPDATE stories SET remake_status='', remake='' WHERE id=?", s.id);
     assert.deepEqual(await J.requestRemake(u, await J.get(s.id), { kind: 'rewrite', note: 'again' }), { ok: false, code: 'limit' });
     assert.equal(await J.remove(u, await J.get(s.id)), true);
     assert.equal(await J.usedToday(u), 1, 'deleting the story doesn\'t give the rewrite back (the story itself stops counting, as before)');
@@ -834,7 +833,7 @@ test('changes: the new version takes the script, the choices and a new number; a
   const child = await kid(), parent = await grownup();
   await linkFamily(parent, child);
   const s = await doneStory(child);
-  await qa.run("UPDATE stories SET script=?, title='Old' WHERE id=?", JSON.stringify(S.validateScript(sample()).script), s.id);
+  await q.run("UPDATE stories SET script=?, title='Old' WHERE id=?", JSON.stringify(S.validateScript(sample()).script), s.id);
   await J.share(child, await J.get(s.id)); await J.decide(parent, await J.get(s.id), true);
   assert.equal((await J.get(s.id)).share, 'shared');
   assert.ok((await J.requestRemake(child, await J.get(s.id), { kind: 'remake', options: { voice: 'onyx', music: 'piano' } })).ok);
@@ -847,7 +846,7 @@ test('changes: the new version takes the script, the choices and a new number; a
   assert.deepEqual([row.title, row.voice, row.music, row.style, row.version, row.remake_status, row.share, row.approved_by], ['New', 'onyx', 'piano', 'bedtime', 2, '', 'pending', null]);
   assert.ok(!(await J.canView(null, row)), 'new words: not public until a grown-up says yes again');
   assert.ok((await J.canView(parent, row)) && (await J.pendingFor(parent)).some(x => x.id === s.id));
-  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='story.reshare' AND target=?", s.id));
+  assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='story.reshare' AND target=?", s.id));
   assert.deepEqual(await J.finishRemake(s.id, { script }), { ok: false }, 'only once');
   // a grown-up's shared story stays shared
   const g = await grownup(), gs = await doneStory(g);
@@ -869,7 +868,7 @@ test('changes: new stories and changes are taken oldest first', async () => {
   const u = await kid(), g = await grownup();
   const s = await doneStory(g);
   await J.requestRemake(g, s, { kind: 'remake', options: { voice: 'nova' } });
-  await qa.run('UPDATE stories SET remake_at=? WHERE id=?', now() - 5000, s.id);
+  await q.run('UPDATE stories SET remake_at=? WHERE id=?', now() - 5000, s.id);
   const n = (await J.create(u, { idea: 'new one' })).story;
   assert.equal((await J.claimNext('w')).id, s.id, 'the older change first');
   assert.equal((await J.claimNext('w')).id, n.id);
@@ -910,7 +909,7 @@ test('pages: the form offers the choices; they are stored, shown, and screened',
 });
 
 test('pages: the owner edits a finished story (words, voice, music) or asks for a rewrite; nobody else can', async () => {
-  await fresh(); await qa.run('DELETE FROM story_edits');
+  await fresh(); await q.run('DELETE FROM story_edits');
   const { base, close } = await server();
   const old = { on: config.storyBuilder, key: config.anthropicKey };
   config.storyBuilder = true; config.anthropicKey = 'test-key';
@@ -918,7 +917,7 @@ test('pages: the owner edits a finished story (words, voice, music) or asks for 
     const u = await kid(), cookie = await signIn(u), other = await signIn(await kid());
     const s = await doneStory(u);
     const script = S.validateScript(sample()).script;
-    await qa.run("UPDATE stories SET script=?, title=? WHERE id=?", JSON.stringify(script), script.title, s.id);
+    await q.run("UPDATE stories SET script=?, title=? WHERE id=?", JSON.stringify(script), script.title, s.id);
     const page = await call(base, cookie, `/stories/${s.id}`);
     assert.match(page.text, new RegExp(`href="/stories/${s.id}/edit"`), 'the owner sees Edit');
     assert.equal((await call(base, other, `/stories/${s.id}/edit`)).status, 404);
@@ -956,7 +955,7 @@ test('pages: the owner edits a finished story (words, voice, music) or asks for 
     assert.deepEqual((await call(base, cookie, `/api/stories/${s.id}`)).json.remake, { status: 'queued', progress: 0 });
     assert.equal((await call(base, cookie, `/api/stories/${s.id}/rewrite`, { method: 'POST', body: { note: 'funnier' } })).json.code, 'busyEdit');
     // a rewrite: needs a note or a new style or tone; the note is screened; counts like a new story
-    await qa.run("UPDATE stories SET remake_status='', remake='' WHERE id=?", s.id);
+    await q.run("UPDATE stories SET remake_status='', remake='' WHERE id=?", s.id);
     assert.equal((await call(base, cookie, `/api/stories/${s.id}/rewrite`, { method: 'POST', body: { note: ' ' } })).json.code, 'needNote');
     W.hooks.screen = async text => (/blood/.test(text) ? { ok: false, category: 'violence', message: 'Gentle, please.' } : { ok: true });
     assert.equal((await call(base, cookie, `/api/stories/${s.id}/rewrite`, { method: 'POST', body: { note: 'add blood' } })).json.code, 'refused');
@@ -993,10 +992,10 @@ test('pages: a narrator sample is a fixed line in that voice, made once (only wh
     assert.equal(b.json.u, a.json.u, 'the same fixed line: made once, then from the cache (the text can\'t be chosen)');
     const c = await call(base, cookie, '/api/stories/voice-sample', { method: 'POST', body: { voice: 'onyx' } });
     assert.notEqual(c.json.u, a.json.u, 'another voice, another sample');
-    const row = await qa.get('SELECT voice, pinned FROM tts_cache WHERE hash=?', a.json.u.slice(5, 69));
+    const row = await q.get('SELECT voice, pinned FROM tts_cache WHERE hash=?', a.json.u.slice(5, 69));
     assert.deepEqual([row.voice, row.pinned], ['nova', 1]);
     const auto = await call(base, cookie, '/api/stories/voice-sample', { method: 'POST', body: { voice: 'auto' } });
-    assert.equal((await qa.get('SELECT voice FROM tts_cache WHERE hash=?', auto.json.u.slice(5, 69))).voice, await TV.voiceFor('narrator', 'en'), 'auto: the narrator chosen for the language');
+    assert.equal((await q.get('SELECT voice FROM tts_cache WHERE hash=?', auto.json.u.slice(5, 69))).voice, await TV.voiceFor('narrator', 'en'), 'auto: the narrator chosen for the language');
     assert.ok(await tts.cached(a.json.u.slice(5, 69)));
   } finally {
     await TV.save('admin', { locales: { en: { on: false } } });

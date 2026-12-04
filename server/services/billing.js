@@ -10,7 +10,7 @@
 // a newer one. There is no ordering by event time: the re-fetch always gives Stripe's current state. Single process
 // only (docs/status.md).
 import { config } from '../config.js';
-import { audit, now, today, qa, txa } from '../db.js';
+import { audit, now, today, q, tx } from '../db.js';
 import { log } from './log.js';
 import { register } from './jobs.js';
 import * as S from './stripe.js';
@@ -54,9 +54,9 @@ const EVENT_AUDIT = {
 function ownerKinds() { return ownerKinds.map || (ownerKinds.map = new Map()); }
 export function registerOwnerKind(kind, exists) { ownerKinds().set(kind, exists); }
 export async function ownerKindExists(kind, id) { const f = ownerKinds().get(kind); return !!(f && id && (await f(String(id)))); }
-registerOwnerKind('school', async id => !!(await qa.get('SELECT 1 FROM schools WHERE id=?', id)));
+registerOwnerKind('school', async id => !!(await q.get('SELECT 1 FROM schools WHERE id=?', id)));
 // A teacher's own Teacher plan (services/teacher-plan.js): the owner is the teacher's account.
-registerOwnerKind('teacher', async id => !!(await qa.get('SELECT 1 FROM users WHERE id=? AND is_guest=0', id)));
+registerOwnerKind('teacher', async id => !!(await q.get('SELECT 1 FROM users WHERE id=? AND is_guest=0', id)));
 
 const idOf = v => (v && typeof v === 'object' ? v.id : v) || null;
 /** The owner named in metadata (owner_kind + owner_id, or family_id / school_id), checked against the database. */
@@ -69,10 +69,10 @@ async function ownerFromMetadata(...metas) {
   return null;
 }
 /** The owner of a Stripe Customer we created or linked, in the current mode, or null. */
-export const ownerOfCustomer = async (customerId, livemode = S.currentLivemode()) => (customerId ? (await qa.get('SELECT owner_kind, owner_id FROM billing_customers WHERE stripe_customer_id=? AND livemode=?', customerId, livemode)) || null : null);
+export const ownerOfCustomer = async (customerId, livemode = S.currentLivemode()) => (customerId ? (await q.get('SELECT owner_kind, owner_id FROM billing_customers WHERE stripe_customer_id=? AND livemode=?', customerId, livemode)) || null : null);
 /** Records that a Stripe Customer belongs to an owner (Checkout creates the Customer first; chunk 4). */
 export async function linkCustomer(customerId, kind, id, livemode = S.currentLivemode()) {
-  return (await qa.run('INSERT OR IGNORE INTO billing_customers(stripe_customer_id, owner_kind, owner_id, livemode, created_at) VALUES (?,?,?,?,?)', customerId, kind, String(id), livemode, now())).changes > 0;
+  return (await q.run('INSERT OR IGNORE INTO billing_customers(stripe_customer_id, owner_kind, owner_id, livemode, created_at) VALUES (?,?,?,?,?)', customerId, kind, String(id), livemode, now())).changes > 0;
 }
 
 // ---- Plans ----
@@ -110,20 +110,20 @@ export function entitledRow(r, t = now()) {
 export async function ownerPlan(kind, id, t = now()) {
   const none = { entitled: false, via: null, plan: null, subscription: null, grant: null };
   if (!S.billingOn()) return none;
-  const subs = await qa.all(`SELECT * FROM billing_subscriptions WHERE owner_kind=? AND owner_id=? AND livemode=? AND plan IN (${inPlans(kind)})
+  const subs = await q.all(`SELECT * FROM billing_subscriptions WHERE owner_kind=? AND owner_id=? AND livemode=? AND plan IN (${inPlans(kind)})
     ORDER BY current_period_end DESC`, kind, String(id), S.currentLivemode(), ...plansOf(kind));
   const sub = subs.find(r => entitledRow(r, t));
   if (sub) return { entitled: true, via: 'subscription', plan: sub.plan, subscription: sub, grant: null };
-  const grant = await qa.get('SELECT * FROM billing_grants WHERE owner_kind=? AND owner_id=? AND revoked_at IS NULL AND until > ? ORDER BY until DESC', kind, String(id), t);
+  const grant = await q.get('SELECT * FROM billing_grants WHERE owner_kind=? AND owner_id=? AND revoked_at IS NULL AND until > ? ORDER BY until DESC', kind, String(id), t);
   if (grant) return { entitled: true, via: 'grant', plan: plansOf(kind).includes(grant.plan) ? grant.plan : kind, subscription: null, grant };
   return { ...none, subscription: subs[0] || null };
 }
 /** The owners of a kind entitled right now (current mode): a Set of owner ids. */
 async function entitledOwners(kind, t = now()) {
   if (!S.billingOn()) return new Set();
-  const owners = new Set((await qa.all(`SELECT * FROM billing_subscriptions WHERE owner_kind=? AND plan IN (${inPlans(kind)}) AND livemode=?`, kind, ...plansOf(kind), S.currentLivemode()))
+  const owners = new Set((await q.all(`SELECT * FROM billing_subscriptions WHERE owner_kind=? AND plan IN (${inPlans(kind)}) AND livemode=?`, kind, ...plansOf(kind), S.currentLivemode()))
     .filter(r => entitledRow(r, t)).map(r => r.owner_id));
-  for (const g of await qa.all('SELECT owner_id FROM billing_grants WHERE owner_kind=? AND revoked_at IS NULL AND until > ?', kind, t)) owners.add(g.owner_id);
+  for (const g of await q.all('SELECT owner_id FROM billing_grants WHERE owner_kind=? AND revoked_at IS NULL AND until > ?', kind, t)) owners.add(g.owner_id);
   return owners;
 }
 /** How many owners of a kind are entitled right now (current mode). */
@@ -134,7 +134,7 @@ export const entitledOwnerCount = async (kind, t = now()) => (await entitledOwne
 async function paidFamilySet(day = today()) {
   if (!S.billingOn()) return new Set();
   const fams = await entitledOwners('family');
-  for (const r of await qa.all("SELECT DISTINCT charged_to FROM builder_turns WHERE charged_to LIKE 'family:%' AND charged_day BETWEEN ? AND ?",
+  for (const r of await q.all("SELECT DISTINCT charged_to FROM builder_turns WHERE charged_to LIKE 'family:%' AND charged_day BETWEEN ? AND ?",
     day.slice(0, 8) + '01', day.slice(0, 8) + '31')) fams.add(r.charged_to.slice('family:'.length));
   return fams;
 }
@@ -152,7 +152,7 @@ export async function paidFamiliesUsd(day = today()) {
 // The paid AI pool's monthly ceiling (services/ai-budget.js): each family's plan's AI backstop, for the families above.
 registerPaidBudget('family', async () => await paidFamiliesUsd());
 /** The owner's Stripe Customer in the current mode, or null. */
-export const customerOf = async (kind, id) => (await qa.get('SELECT stripe_customer_id FROM billing_customers WHERE owner_kind=? AND owner_id=? AND livemode=?', kind, String(id), S.currentLivemode()))?.stripe_customer_id || null;
+export const customerOf = async (kind, id) => (await q.get('SELECT stripe_customer_id FROM billing_customers WHERE owner_kind=? AND owner_id=? AND livemode=?', kind, String(id), S.currentLivemode()))?.stripe_customer_id || null;
 
 /** The refund window of a subscription row (D10 and the owner's decision of 2026-10-26): a full refund on request within
  *  14 days of a payment that started the plan or renewed a yearly plan; monthly renewals are not refunded. -> the end
@@ -179,7 +179,7 @@ export function serialize(subId, fn) {
 }
 
 async function insertEvent(event, result, extra = {}) {
-  return (await qa.run(`INSERT INTO billing_events(event_id, type, livemode, api_version, stripe_created, received_at, result,
+  return (await q.run(`INSERT INTO billing_events(event_id, type, livemode, api_version, stripe_created, received_at, result,
       stripe_object_id, stripe_subscription_id, stripe_customer_id) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(event_id) DO NOTHING`,
   event.id, String(event.type), event.livemode ? 1 : 0, event.api_version || null, event.created ? event.created * 1000 : null, now(), result,
   idOf(event.data?.object) || null, extra.subscription || null, extra.customer || null)).changes > 0;
@@ -193,7 +193,7 @@ export function registerSyncHook(fn) { if (!syncHooks.includes(fn)) syncHooks.pu
  *  gets a verified event of a handled type and answers null (not mine) or a result like processEvent's. */
 const eventHandlers = [];
 export function registerEventHandler(fn) { eventHandlers.push(fn); }
-export const setEventResult = async (event, result, extra = {}) => await qa.run('UPDATE billing_events SET result=?, stripe_subscription_id=COALESCE(?, stripe_subscription_id), stripe_customer_id=COALESCE(?, stripe_customer_id) WHERE event_id=?',
+export const setEventResult = async (event, result, extra = {}) => await q.run('UPDATE billing_events SET result=?, stripe_subscription_id=COALESCE(?, stripe_subscription_id), stripe_customer_id=COALESCE(?, stripe_customer_id) WHERE event_id=?',
   result, extra.subscription || null, extra.customer || null, event.id);
 
 /** Grace (docs/decisions.md "Paid plans" §6.5). Cards: past_due starts BILLING_GRACE_DAYS once (kept while past_due),
@@ -278,7 +278,7 @@ async function applySubscription(
     owner = await ownerFromMetadata(sub.metadata, sessionMeta, typeof sub.customer === 'object' ? sub.customer.metadata : null);
     if (owner && customerId) await linkCustomer(customerId, owner.owner_kind, owner.owner_id, livemode);
   }
-  const prev = await qa.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', sub.id);
+  const prev = await q.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', sub.id);
   if (!owner && prev) owner = { owner_kind: prev.owner_kind, owner_id: prev.owner_id };
   if (!owner) {
     if (event) { await setEventResult(event, 'unlinked'); await audit(null, 'billing.unlinked_event', sub.id, { event: event.id, type: event.type, customer: customerId }); await adminAlert('billing', { ref: sub.id, summary: 'A Stripe subscription names a customer we do not know' }); }
@@ -340,7 +340,7 @@ async function applySubscription(
     open_invoices: sub.collection_method === 'send_invoice' ? JSON.stringify(openInvoices.filter(i => i.status === 'open')
       .map(i => ({ id: i.id, amount_due: i.amount_due ?? 0, due_date: i.due_date ? i.due_date * 1000 : null, number: i.number || null, url: i.hosted_invoice_url || null }))) : null,
   };
-  await qa.run(`INSERT INTO billing_subscriptions(stripe_subscription_id, stripe_customer_id, owner_kind, owner_id, plan, price_id,
+  await q.run(`INSERT INTO billing_subscriptions(stripe_subscription_id, stripe_customer_id, owner_kind, owner_id, plan, price_id,
       price_lookup_key, interval, quantity, status, collection_method, current_period_start, current_period_end,
       cancel_at_period_end, grace_until, payment_pending, flag, livemode, latest_invoice_id, latest_paid_at, latest_billing_reason,
       latest_amount_paid, risk_payment_intent, pool_quantity, pool_period_start, latest_invoice_status, open_invoices, trial_end, created_at, updated_at)
@@ -368,9 +368,9 @@ async function applySubscription(
   const planWord = plan && plan !== 'unknown' ? ` (${plan} plan${row.livemode ? '' : ', test mode'})` : '';
   if (event && EVENT_ALERT[event.type]) await adminAlert('billing', { ref: sub.id, summary: `${EVENT_ALERT[event.type]}${planWord}` });
   if (risk?.flag === 'duplicate' && prev?.flag !== 'duplicate') await adminAlert('billing', { ref: sub.id, summary: `A second plan for the same owner was cancelled and refunded${planWord}` });
-  if (session) await qa.run('DELETE FROM billing_checkouts WHERE session_id=?', session.id);
+  if (session) await q.run('DELETE FROM billing_checkouts WHERE session_id=?', session.id);
   if (event) await setEventResult(event, 'ok');
-  const saved = await qa.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', sub.id);
+  const saved = await q.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', sub.id);
   // Funnel counts (services/funnel.js): a subscription's first invoice (subscription_create) seen paid for the first
   // time, while it entitles its owner. Not a school's invoice that is only issued (send_invoice: entitled before it is
   // paid), not a renewal or a seat change, not one coming back from past_due, not a trial. Counted in this transaction,
@@ -408,20 +408,20 @@ export function syncSubscription(subId, { event = null, session = null, risk = n
     };
     try { await read(); } catch (e) {
       if (!(e instanceof S.StripeCallError) || !e.missing) throw e;
-      await txa(async () => {
-        await qa.run('UPDATE billing_subscriptions SET orphaned_at=?, updated_at=? WHERE stripe_subscription_id=? AND orphaned_at IS NULL', now(), now(), subId);
+      await tx(async () => {
+        await q.run('UPDATE billing_subscriptions SET orphaned_at=?, updated_at=? WHERE stripe_subscription_id=? AND orphaned_at IS NULL', now(), now(), subId);
         if (event) await insertEvent(event, 'ignored', { subscription: subId });
       });
       log('warn', 'billing: Stripe has no such subscription', { subscription: subId, event: event?.id });
       return { result: 'missing' };
     }
-    if (risk?.flag || !(await mayDuplicate(sub, session))) return await txa(async () => await applySubscription(sub, { event, session, openInvoices, productPlans, risk }));
+    if (risk?.flag || !(await mayDuplicate(sub, session))) return await tx(async () => await applySubscription(sub, { event, session, openInvoices, productPlans, risk }));
     // One owner's plans become entitled one at a time (a single chain), so two can't each see the other as not yet
     // entitled and both stay.
     return serialize('owner-entitled', async () => {
       const dup = await duplicateRisk(sub, session);
       if (dup?.cancelled) await read();   // write the cancelled state Stripe now has
-      return await txa(async () => await applySubscription(sub, { event, session, openInvoices, productPlans, risk: dup || risk }));
+      return await tx(async () => await applySubscription(sub, { event, session, openInvoices, productPlans, risk: dup || risk }));
     });
   });
 }
@@ -430,7 +430,7 @@ export function syncSubscription(subId, { event = null, session = null, risk = n
 async function mayDuplicate(sub, session) {
   if (session) return LIVE_STATUSES.has(sub.status) || sub.status === 'incomplete';
   if (sub.status !== 'active' && sub.status !== 'trialing') return false;
-  const prev = await qa.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', sub.id);
+  const prev = await q.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', sub.id);
   return !prev || !entitledRow(prev);
 }
 /**
@@ -445,10 +445,10 @@ async function duplicateRisk(sub, session) {
   // One plan per owner: a Basic and a Family plan of the same family are two plans too.
   const plan = planOfPrice(sub.items?.data?.[0]?.price);
   const group = owner && plan && plansOf(owner.owner_kind).includes(plan) ? plansOf(owner.owner_kind) : plan ? [plan] : [];
-  const kept = owner && plan ? (await qa.all(`SELECT * FROM billing_subscriptions WHERE owner_kind=? AND owner_id=? AND livemode=? AND plan IN (${group.map(() => '?').join(',')}) AND stripe_subscription_id!=?`,
+  const kept = owner && plan ? (await q.all(`SELECT * FROM billing_subscriptions WHERE owner_kind=? AND owner_id=? AND livemode=? AND plan IN (${group.map(() => '?').join(',')}) AND stripe_subscription_id!=?`,
     owner.owner_kind, owner.owner_id, sub.livemode ? 1 : 0, ...group, sub.id)).find(r => entitledRow(r)) : null;
   if (!kept) return null;
-  if (await qa.get("SELECT 1 FROM billing_subscriptions WHERE stripe_subscription_id=? AND flag='duplicate'", sub.id)) return { flag: 'duplicate', kept: kept.stripe_subscription_id };
+  if (await q.get("SELECT 1 FROM billing_subscriptions WHERE stripe_subscription_id=? AND flag='duplicate'", sub.id)) return { flag: 'duplicate', kept: kept.stripe_subscription_id };
   if (LIVE_STATUSES.has(sub.status) || sub.status === 'incomplete') await S.cancelSubscriptionNow(sub.id, 'duplicate');
   const inv = idOf(sub.latest_invoice);
   const pi = inv ? await S.paymentIntentOfInvoice(inv) : null;
@@ -508,7 +508,7 @@ export async function processEvent(event) {
     warnedVersion = event.api_version;
     log('warn', 'billing: webhook event has a different API version than STRIPE_API_VERSION; recreate the endpoint with the same version', { eventVersion: event.api_version, apiVersion: config.stripeApiVersion });
   }
-  if (await qa.get('SELECT 1 FROM billing_events WHERE event_id=?', event.id)) return { result: 'duplicate' };
+  if (await q.get('SELECT 1 FROM billing_events WHERE event_id=?', event.id)) return { result: 'duplicate' };
   if (!HANDLED.has(event.type)) { await insertEvent(event, 'ignored'); return { result: 'ignored' }; }
   for (const h of eventHandlers) { const r = await h(event); if (r) return r; }
   const resolved = await resolveEvent(event);
@@ -518,11 +518,11 @@ export async function processEvent(event) {
     // a plain 'ignored', so a wrongly made endpoint shows up.
     const otherVersion = event.api_version && event.api_version !== config.stripeApiVersion && /^(invoice|charge)\./.test(event.type);
     if (otherVersion) log('warn', 'billing: an event of another API version names no subscription', { event: event.id, type: event.type, eventVersion: event.api_version });
-    return await txa(async () => {
+    return await tx(async () => {
       if (!(await insertEvent(event, otherVersion ? 'unresolved_version' : 'ignored'))) return { result: 'duplicate' };
       // An expired Checkout: the owner may start again (billing_checkouts holds one open session per owner).
-      if (event.type === 'checkout.session.expired' && (await qa.run('DELETE FROM billing_checkouts WHERE session_id=?', idOf(event.data?.object))).changes) await setEventResult(event, 'ok');
-      return { result: (await qa.get('SELECT result FROM billing_events WHERE event_id=?', event.id)).result };
+      if (event.type === 'checkout.session.expired' && (await q.run('DELETE FROM billing_checkouts WHERE session_id=?', idOf(event.data?.object))).changes) await setEventResult(event, 'ok');
+      return { result: (await q.get('SELECT result FROM billing_events WHERE event_id=?', event.id)).result };
     });
   }
   if (event.type === 'checkout.session.completed') return finishCheckout({ subId, session, event });
@@ -606,7 +606,7 @@ export async function reconcile() {
   if (!S.billingOn()) return { skipped: true };
   // Ended rows (canceled, incomplete_expired: every abandoned first payment) are not read again, except once more after
   // their grace ends; graceFor clears grace for them, so that is the last time.
-  const rows = await qa.all(`SELECT stripe_subscription_id AS id FROM billing_subscriptions WHERE livemode=? AND orphaned_at IS NULL
+  const rows = await q.all(`SELECT stripe_subscription_id AS id FROM billing_subscriptions WHERE livemode=? AND orphaned_at IS NULL
     AND (status NOT IN ('canceled', 'incomplete_expired') OR (grace_until IS NOT NULL AND grace_until < ?))`, S.currentLivemode(), now());
   const out = { checked: 0, errors: 0, orphaned: 0 };
   for (const { id } of rows) {

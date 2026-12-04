@@ -7,7 +7,7 @@
 // restarting); step/stepinfo are the live build steps (steps.js), and 'done' carries their compact record when the
 // build got past screening.
 import * as games from '../services/games.js';
-import { audit, today, txa } from '../db.js';
+import { audit, today, tx } from '../db.js';
 import { config } from '../config.js';
 import { screenInput } from './screen.js';
 import { takeTurn, turnsLeft, allowanceFor, limitMessage, trustedMaker, turnCapMs } from './usage.js';
@@ -84,7 +84,7 @@ export async function executeTurn(job, { user, game, text = '', pro = false, wan
     // 2. The daily turn limit. Charge, save the message and mark the build running in one transaction: from here the
     //    message is durable (a restart carries the build on).
     name = provider || (await providerName((await allowanceFor(user)).pool)); const day = today();
-    const taken = await txa(async () => {
+    const taken = await tx(async () => {
       const charge = await takeTurn(user, day, { pro: !!pro, turnId: job.id });
       if (!charge) return null;
       if (!provider) name = await providerName(charge.pool);   // the pool that pays this very message

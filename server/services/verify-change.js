@@ -15,7 +15,7 @@
 //    (correction()), and the turn's card shows the truth either way: what changed, and what did not with the reason.
 // 4. Builders without a page tool (the drafts of Crossword, Word Hunt, Atlas Quest, Mistake Hunt, the Builder's saved
 //    versions) report the same way with kept(): "12 of 15 words kept, 3 removed by the filter".
-import { db, txa } from '../db.js';
+import { tx } from '../db.js';
 
 /** The system-prompt rule every builder that changes something gets (a surface's own prompt, never the arcade
  *  Builder's pinned SYSTEM_PROMPT). */
@@ -24,19 +24,11 @@ export const RULE = 'Check your work. A tool that changes something answers with
 export const NOTE = 'This is what is on the teacher\'s screen after the change, read back. Say only what is under landed; say plainly what is under notLanded and why, and offer to try again.';
 
 const ROLLBACK = Symbol('dry run');
-/** fn() inside a transaction that is always rolled back: what a write WOULD make, read back, with nothing kept.
- *  better-sqlite3 nests it as a savepoint inside an open transaction. -> fn's result */
-export function dryRun(fn) {
+/** fn() inside a transaction that is always rolled back: what a write WOULD make, read back, with nothing kept. Inside
+ *  an open transaction it is a savepoint. -> fn's result */
+export async function dryRun(fn) {
   let out;
-  try { db.transaction(() => { out = fn(); throw ROLLBACK; })(); } catch (e) { if (e !== ROLLBACK) throw e; }
-  return out;
-}
-/** dryRun for an async fn (docs/plans/zero-downtime-deploys.md PR 2d): fn() inside an async transaction (txa) that is
- *  always rolled back; inside an open one it is a savepoint. Every database call fn makes must be the async one (qa):
- *  a sync write inside throws in development and tests. -> fn's result */
-export async function dryRunAsync(fn) {
-  let out;
-  try { await txa(async () => { out = await fn(); throw ROLLBACK; }); } catch (e) { if (e !== ROLLBACK) throw e; }
+  try { await tx(async () => { out = await fn(); throw ROLLBACK; }); } catch (e) { if (e !== ROLLBACK) throw e; }
   return out;
 }
 

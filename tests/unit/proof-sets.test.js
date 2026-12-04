@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { call, publish, official, teacher, teacher2, kid, mum, mia, auth, q, RL, qa } from './_live.js';
+import { call, publish, official, teacher, teacher2, kid, mum, mia, auth, RL, q } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import { cleanProofPrintDoc } from '../../server/services/proof-print.js';
 import { proofCore } from '../../server/services/proof-core.js';
@@ -93,7 +93,7 @@ test('cleaner: refuses the wrong shape, sizes, overlaps, a wrong text that is th
 
 // ---------------------------------------------------------------- saving and My worksheets
 test('save, find by class code, My worksheets: list, rename, duplicate, delete; owner only; guests refused', async () => {
-  await qa.run('DELETE FROM game_sets');
+  await q.run('DELETE FROM game_sets');
   const r = await save(ITEMS, teacher, { title: 'Volcanoes: find the mistakes' });
   assert.equal(r.status, 200, JSON.stringify(r.json)); const id = r.json.id;
   // anyone with the code gets the set to play (a practice game: its key is in the page, as Crossword's)

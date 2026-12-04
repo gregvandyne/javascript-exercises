@@ -14,7 +14,7 @@
 // The right answers never leave the server: the reader sends a choice and hears right or wrong (and the page to look at).
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { now, audit, uid, qa } from '../db.js';
+import { now, audit, uid, q } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as P from './progress.js';
@@ -69,11 +69,11 @@ export const forReader = b => ({
 });
 
 // ---------------------------------------------------------------- a reader's progress
-export const readOf = async (userId, bookId) => (userId ? (await qa.get('SELECT * FROM story_reads WHERE user_id=? AND book_id=?', userId, bookId)) || null : null);
+export const readOf = async (userId, bookId) => (userId ? (await q.get('SELECT * FROM story_reads WHERE user_id=? AND book_id=?', userId, bookId)) || null : null);
 /** This reader's books with progress, newest first: [{ book, read }]. */
 export async function myReads(userId, limit = 12) {
   if (!userId) return [];
-  return (await qa.all('SELECT * FROM story_reads WHERE user_id=? ORDER BY updated_at DESC LIMIT ?', userId, limit)).map(r => ({ book: getBook(r.book_id), read: r })).filter(x => x.book);
+  return (await q.all('SELECT * FROM story_reads WHERE user_id=? ORDER BY updated_at DESC LIMIT ?', userId, limit)).map(r => ({ book: getBook(r.book_id), read: r })).filter(x => x.book);
 }
 /** State a book card shows: 'new' | 'reading' (page n) | 'quiz' (read to the end, questions left) | 'done'. */
 export function stateOf(read, b) {
@@ -89,7 +89,7 @@ export async function assignmentCtx(u, b, clId, stepId) {
   if (!u || !clId || !stepId) return null;
   // A Homeroom Reading handout is read on the desk, with its quiz and notes (services/homeroom-reading.js): the library's
   // own reader never counts it for the class.
-  if (await qa.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', String(clId))) return null;
+  if (await q.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', String(clId))) return null;
   const c = await P.context(u, String(clId), String(stepId));
   return c.ok && c.step.kind === 'story' && c.step.story_id === b.id ? { clId: c.cl.id, stepId: c.step.id } : null;
 }
@@ -98,16 +98,16 @@ export async function assignmentCtx(u, b, clId, stepId) {
  *  assigned does not count. Once the class row exists, reading carries on where they stopped. */
 export async function freshForAssignment(u, b, ctx) {
   if (!u || !ctx) return;
-  if (await qa.get('SELECT 1 FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', ctx.clId, ctx.stepId, u.id)) return;
-  await qa.run('DELETE FROM story_reads WHERE user_id=? AND book_id=?', u.id, b.id);
+  if (await q.get('SELECT 1 FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', ctx.clId, ctx.stepId, u.id)) return;
+  await q.run('DELETE FROM story_reads WHERE user_id=? AND book_id=?', u.id, b.id);
 }
 
 async function upsertRead(u, b, fields) {
   const old = await readOf(u.id, b.id), t = now();
   const row = { page: 0, aloud: 0, marks: '', solved: '', finished_at: null, quiz_at: null, ...(old || {}), ...fields, pages: b.pages.length };
-  if (!old) await qa.run(`INSERT INTO story_reads(user_id, book_id, page, pages, aloud, marks, solved, finished_at, quiz_at, started_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+  if (!old) await q.run(`INSERT INTO story_reads(user_id, book_id, page, pages, aloud, marks, solved, finished_at, quiz_at, started_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     u.id, b.id, row.page, row.pages, row.aloud, row.marks, row.solved, row.finished_at, row.quiz_at, t, t);
-  else await qa.run('UPDATE story_reads SET page=?, pages=?, aloud=?, marks=?, solved=?, finished_at=?, quiz_at=?, updated_at=? WHERE user_id=? AND book_id=?',
+  else await q.run('UPDATE story_reads SET page=?, pages=?, aloud=?, marks=?, solved=?, finished_at=?, quiz_at=?, updated_at=? WHERE user_id=? AND book_id=?',
     row.page, row.pages, row.aloud, row.marks, row.solved, row.finished_at, row.quiz_at, t, u.id, b.id);
   return await readOf(u.id, b.id);
 }
@@ -155,7 +155,7 @@ export async function answer(u, bookId, i, c, ctx = null) {
 
 // ---------------------------------------------------------------- teachers: assigning a book to a class
 /** The class's open assignment of this book, if any. */
-export const assignmentOf = async (classId, bookId) => (await qa.get(`SELECT cl.* FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id JOIN lesson_steps s ON s.lesson_id=l.id
+export const assignmentOf = async (classId, bookId) => (await q.get(`SELECT cl.* FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id JOIN lesson_steps s ON s.lesson_id=l.id
   WHERE cl.class_id=? AND cl.removed_at IS NULL AND l.kind='story' AND s.kind='story' AND s.story_id=? LIMIT 1`, classId, bookId)) || null;
 /** The classes this person may assign to (the same rule as assigning a game). */
 export async function assignClasses(u) {
@@ -176,7 +176,7 @@ export async function assignStory(u, classId, bookId, { dueAt = null, opensAt = 
   const made = await L.createLesson(u, c.school_id, { title: b.title.slice(0, 100), kind: 'story' });
   if (!made.ok) return made;
   const stepId = uid(10);
-  await qa.run('INSERT INTO lesson_steps(id, lesson_id, position, kind, title, body, game_id, minutes, created_at, story_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
+  await q.run('INSERT INTO lesson_steps(id, lesson_id, position, kind, title, body, game_id, minutes, created_at, story_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
     stepId, made.lesson.id, 0, 'story', b.title.slice(0, 100), '', null, 0, now(), b.id);
   const r = await L.assign(u, c.id, made.lesson.id, { dueAt, opensAt });
   if (!r.ok) { await L.deleteLesson(u, made.lesson.id); return r; }
@@ -185,7 +185,7 @@ export async function assignStory(u, classId, bookId, { dueAt = null, opensAt = 
 }
 /** The book of an assigned lesson ('story' kind), or null. */
 export async function storyOfLesson(lessonId) {
-  const s = await qa.get("SELECT id, story_id FROM lesson_steps WHERE lesson_id=? AND kind='story' ORDER BY position LIMIT 1", lessonId);
+  const s = await q.get("SELECT id, story_id FROM lesson_steps WHERE lesson_id=? AND kind='story' ORDER BY position LIMIT 1", lessonId);
   return s ? { stepId: s.id, book: getBook(s.story_id) } : null;
 }
 
@@ -199,8 +199,8 @@ export async function storyOfLesson(lessonId) {
 export async function results(cl) {
   const st = await storyOfLesson(cl.lesson_id); if (!st || !st.book) return null;
   const b = st.book, students = (await S.roster(cl.class_id)).filter(p => p.role === 'student');
-  const rows = new Map((await qa.all('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=?', cl.id, st.stepId)).map(r => [r.user_id, r]));
-  const reads = students.length ? new Map((await qa.all(`SELECT * FROM story_reads WHERE book_id=? AND user_id IN (${students.map(() => '?').join(',')})`, b.id, ...students.map(p => p.id))).map(r => [r.user_id, r])) : new Map();
+  const rows = new Map((await q.all('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=?', cl.id, st.stepId)).map(r => [r.user_id, r]));
+  const reads = students.length ? new Map((await q.all(`SELECT * FROM story_reads WHERE book_id=? AND user_id IN (${students.map(() => '?').join(',')})`, b.id, ...students.map(p => p.id))).map(r => [r.user_id, r])) : new Map();
   const total = b.questions.length, misses = new Array(total).fill(0);
   const list = students.map(p => {
     const row = rows.get(p.id) || null, rd = reads.get(p.id) || null;

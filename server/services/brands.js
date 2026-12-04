@@ -15,7 +15,7 @@
 // server takes a PNG and nothing else, at most that size and LOGO_MAX_BYTES, and keeps it in the blobstore
 // (brands/u-<user>/<random>.png or brands/s-<school>/<random>.png). Replaced or removed logos are deleted.
 import crypto from 'node:crypto';
-import { qa, now } from '../db.js';
+import { q, now } from '../db.js';
 import * as blob from './blobstore.js';
 import { cleanBrand, themeFor, LOGO_KEY } from './deck-theme.js';
 import { getSchool, settingsOf, updateSchool, canManageSchool } from './schools.js';
@@ -32,20 +32,20 @@ export const schoolBrandOf = school => (school ? cleanBrand(settingsOf(school).b
  *  their first active school as staff, by join date. -> { id, name, settings } or null. */
 async function schoolFor(user, classId) {
   if (classId) {
-    const r = await qa.get(`SELECT s.id, s.name, s.settings FROM classrooms c JOIN schools s ON s.id=c.school_id
+    const r = await q.get(`SELECT s.id, s.name, s.settings FROM classrooms c JOIN schools s ON s.id=c.school_id
       WHERE c.id=? AND s.archived_at IS NULL AND (
         EXISTS (SELECT 1 FROM school_members m WHERE m.school_id=s.id AND m.user_id=? AND m.status='active' AND m.role!='student')
         OR EXISTS (SELECT 1 FROM class_members cm WHERE cm.class_id=c.id AND cm.user_id=? AND cm.status='active' AND cm.role='teacher'))`, String(classId), user.id, user.id);
     if (r) return r;
   }
-  return (await qa.get(`SELECT s.id, s.name, s.settings FROM school_members m JOIN schools s ON s.id=m.school_id
+  return (await q.get(`SELECT s.id, s.name, s.settings FROM school_members m JOIN schools s ON s.id=m.school_id
     WHERE m.user_id=? AND m.status='active' AND m.role!='student' AND s.archived_at IS NULL ORDER BY m.joined_at, s.id LIMIT 1`, user.id)) || null;
 }
 
 /** The teacher's own brand, or null. */
 export async function ownBrandOf(user) {
   if (!user || user.is_guest) return null;
-  const r = await qa.get('SELECT brand FROM teacher_brands WHERE user_id=?', user.id);
+  const r = await q.get('SELECT brand FROM teacher_brands WHERE user_id=?', user.id);
   return r ? parse(r.brand) : null;
 }
 
@@ -128,7 +128,7 @@ async function brandFromForm(kind, ownerId, input, current) {
 export async function saveOwnBrand(user, input) {
   if (!user || user.is_guest) throw new BrandError('notAllowed', 403);
   const { brand, oldLogo } = await brandFromForm('u', user.id, input, await ownBrandOf(user));
-  await qa.run('INSERT INTO teacher_brands(user_id, brand, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET brand=excluded.brand, updated_at=excluded.updated_at',
+  await q.run('INSERT INTO teacher_brands(user_id, brand, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET brand=excluded.brand, updated_at=excluded.updated_at',
     user.id, JSON.stringify(brand), now());
   dropLogo('u', user.id, oldLogo);
   return brand;
@@ -137,7 +137,7 @@ export async function saveOwnBrand(user, input) {
 export async function clearOwnBrand(user) {
   if (!user || user.is_guest) return;
   const own = await ownBrandOf(user);
-  await qa.run('DELETE FROM teacher_brands WHERE user_id=?', user.id);
+  await q.run('DELETE FROM teacher_brands WHERE user_id=?', user.id);
   if (own) dropLogo('u', user.id, own.logo);
 }
 /** "Start from my school's brand": the school's brand copied into the teacher's own (its logo copied as a new file of
@@ -156,7 +156,7 @@ export async function copySchoolBrand(user, { classId = null } = {}) {
   }
   const before = await ownBrandOf(user);
   const brand = cleanBrand(copy);
-  await qa.run('INSERT INTO teacher_brands(user_id, brand, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET brand=excluded.brand, updated_at=excluded.updated_at',
+  await q.run('INSERT INTO teacher_brands(user_id, brand, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET brand=excluded.brand, updated_at=excluded.updated_at',
     user.id, JSON.stringify(brand), now());
   if (before) dropLogo('u', user.id, before.logo);
   return brand;

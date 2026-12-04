@@ -16,7 +16,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -55,15 +55,15 @@ const official = (await getUserByName(OFFICIAL)) || (await createUser({ username
 async function made(title, slug, icon) {
   const g = await games.createGame(official.id, { title });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
   return await games.getGame(g.id);
 }
 const bees = await made('Counting Bees', 'counting-bees-k2b', '🐝'), shapes = await made('Shape Hunt', 'shape-hunt-k2b', '🔷'), rhymes = await made('Rhyme Time', 'rhyme-time-k2b', '🎵');
 // Dev was absent yesterday: the handout given then is waiting for him ("Missed while you were out")
 const missed = await HO.handOut(teacher, cls, { gameId: rhymes.id, to: { kind: 'all' }, instructions: 'Find two words that rhyme with cat.', order: 'any' });
 const DAY = 86400e3;
-await qa.run('UPDATE homeroom_handouts SET created_at=created_at-? WHERE class_lesson_id=?', DAY, missed.classLesson.id);
-await qa.run("INSERT INTO homeroom_attendance(class_id, user_id, day, zone, status, by_kind, set_by, at) VALUES (?,?,?,'UTC','absent','teacher',?,?)", cls.id, dev.id, AT.localDay('UTC', now() - DAY), teacher.id, now() - DAY);
+await q.run('UPDATE homeroom_handouts SET created_at=created_at-? WHERE class_lesson_id=?', DAY, missed.classLesson.id);
+await q.run("INSERT INTO homeroom_attendance(class_id, user_id, day, zone, status, by_kind, set_by, at) VALUES (?,?,?,'UTC','absent','teacher',?,?)", cls.id, dev.id, AT.localDay('UTC', now() - DAY), teacher.id, now() - DAY);
 const plan = (await HP.cleanPlan(teacher, cls, { parts: [{ kind: 'work', minutes: 12, title: 'Bee counting', versions: [{ pick: { type: 'game', id: bees.id } }], note: 'Count the bees. Tap the number.' }, { kind: 'break', minutes: 3 }] })).plan;
 assert.ok((await HP.usePlan(teacher, cls, plan)).ok);
 assert.ok((await HO.handOut(teacher, cls, { gameId: shapes.id, to: { kind: 'all' }, instructions: 'Find 3 circles.', order: 'in' })).ok);
@@ -72,7 +72,7 @@ const book = LIB.books().find(b => b.grade === 'k' && b.pages.length >= 4) || LI
 const rd = await HR.handOutReading(teacher, cls, { bookId: book.id, to: { kind: 'desk', id: ada.id }, order: 'any' });
 assert.ok(rd.ok);
 const t0 = now();
-await qa.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
+await q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, rd.classLesson.id, cls.id, ada.id, book.id, book.pages.length, book.pages.length, t0, 'library', '111', '111', t0, t0, t0);
 const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
@@ -156,7 +156,7 @@ test('the K-2 notebook draws or types; K-2 reading notes draw, pick and save', {
     await A.page.click('#nb [data-nb="drawdone"]');
     await A.page.waitForSelector('#nb .nb-k2draw .dp-pic');
     if (w === 820) {
-      const pg = await qa.get("SELECT drawing FROM notebook_pages WHERE user_id=? AND drawing!='' LIMIT 1", ada.id);
+      const pg = await q.get("SELECT drawing FROM notebook_pages WHERE user_id=? AND drawing!='' LIMIT 1", ada.id);
       assert.ok(pg && JSON.parse(pg.drawing).length >= 1, 'the drawing is saved');
     }
     await A.page.click('#nb [data-nb="close"]');
@@ -172,7 +172,7 @@ test('the K-2 notebook draws or types; K-2 reading notes draw, pick and save', {
     if (w === 390) {
       await A.page.click('.hd-k2notes [type="submit"]');
       await A.page.waitForSelector('.hd-rddone');
-      assert.ok((await qa.get('SELECT notes_at FROM homeroom_reading WHERE class_lesson_id=? AND user_id=?', rd.classLesson.id, ada.id)).notes_at);
+      assert.ok((await q.get('SELECT notes_at FROM homeroom_reading WHERE class_lesson_id=? AND user_id=?', rd.classLesson.id, ada.id)).notes_at);
     }
     assert.deepEqual(A.errors, []);
     await A.ctx.close();

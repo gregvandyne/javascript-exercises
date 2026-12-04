@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -56,7 +56,7 @@ test('classRoomView: the whole-class tool room only, its teacher\'s area without
   const r = await HT.handOutTool(ana, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true }); assert.ok(r.ok, JSON.stringify(r));
   // the teacher's area with an answer box and its key, and the deck's position
   const st = { v: 2, objects: [{ id: 'o1', k: 'answer', x: 10, y: 10, s: 1, st: { ans: '7', size: 'M', key: '7' } }], __deckAt: { cur: 1 }, __ann: { notes: [], strokes: [], texts: [] } };
-  await qa.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(st), Date.now(), r.session.id);
+  await q.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(st), Date.now(), r.session.id);
   const v = await HT.classRoomView(cls);
   assert.equal(v.session, r.session.id); assert.equal(v.tool, 'base-ten-blocks'); assert.equal(v.title, 'Base Ten Blocks');
   assert.equal(typeof v.state, 'string');

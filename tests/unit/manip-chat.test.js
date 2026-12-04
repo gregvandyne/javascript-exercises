@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { MIGRATIONS, qa } = await import('../../server/db.js');
+const { MIGRATIONS, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
@@ -57,19 +57,19 @@ const chatOf = async (who, extra = '') => (await as(who)(`/api/manipulatives/cha
 test('migration 0103: after 0102, the chats table with one conversation per teacher and board', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0103_manipulatives_chat') > names.indexOf('0102_version_playthrough'));
-  assert.ok((await qa.all('PRAGMA table_info(manip_chats)')).some(c => c.name === 'pending_id'));
-  assert.ok(await qa.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='manip_chats_board'"));
+  assert.ok((await q.all('PRAGMA table_info(manip_chats)')).some(c => c.name === 'pending_id'));
+  assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='manip_chats_board'"));
 });
 
 test('the old per-board conversations go with their board and the account (no longer written: one chat everywhere)', async () => {
   const { boss } = await world();
   const b = (await M.autosave(boss, { tool: 'clock', title: 'Half hours', state: clockBoard() })).board;
-  await qa.run("INSERT INTO manip_chats(id, owner_id, board_key, tool, grade, turns, updated_at) VALUES ('mc1',?,?,'clock','','[]',?)", boss.id, b.id, Date.now());
+  await q.run("INSERT INTO manip_chats(id, owner_id, board_key, tool, grade, turns, updated_at) VALUES ('mc1',?,?,'clock','','[]',?)", boss.id, b.id, Date.now());
   await M.deleteBoard(boss, b.id);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_chats WHERE id='mc1'")).n, 0);
-  await qa.run("INSERT INTO manip_chats(id, owner_id, board_key, tool, grade, turns, updated_at) VALUES ('mc2',?,'new:clock','clock','','[]',?)", boss.id, Date.now() - 61 * 86400e3);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM manip_chats WHERE id='mc1'")).n, 0);
+  await q.run("INSERT INTO manip_chats(id, owner_id, board_key, tool, grade, turns, updated_at) VALUES ('mc2',?,'new:clock','clock','','[]',?)", boss.id, Date.now() - 61 * 86400e3);
   await C.prune();
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_chats WHERE id='mc2'")).n, 0, 'after 60 days');
+  assert.equal((await q.get("SELECT COUNT(*) n FROM manip_chats WHERE id='mc2'")).n, 0, 'after 60 days');
 });
 
 test('the board context: drafted items in the practice-set form, a hand-made board as "free", no typed text', () => {

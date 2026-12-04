@@ -14,7 +14,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { uid, qa } = await import('../../server/db.js');
+const { uid, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const SC = await import('../../server/services/schools.js');
@@ -42,14 +42,14 @@ let n = 0;
 async function school({ admin = true } = {}) {
   const s = (await SC.createSchool(boss, { name: `Ask School ${++n}` })).school;
   const head = admin ? (await SC.createSchoolAccount(boss, s.id, { rosterName: `Head ${n}`, role: 'admin' })).user : null;
-  if (head) await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', head.id);
+  if (head) await q.run('UPDATE users SET billing_tester=1 WHERE id=?', head.id);
   const t1 = (await SC.createSchoolAccount(boss, s.id, { rosterName: `Ms Rivera ${n}`, role: 'teacher' })).user;
   const t2 = (await SC.createSchoolAccount(boss, s.id, { rosterName: `Mr Chen ${n}`, role: 'teacher' })).user;
   const pupil = (await SC.createSchoolAccount(boss, s.id, { rosterName: `Pupil ${n}` })).user;
   return { s, head: head && (await auth.getUser(head.id)), t1, t2, pupil };
 }
-const grantPlan = async s => await qa.run("INSERT INTO billing_grants(id, owner_kind, owner_id, plan, seats, until, created_at) VALUES (?, 'school', ?, 'school', 25, ?, ?)", uid(10), s.id, Date.now() + 30 * DAY, Date.now());
-const rows = async s => await qa.all('SELECT * FROM school_plan_asks WHERE school_id=? ORDER BY created_at', s.id);
+const grantPlan = async s => await q.run("INSERT INTO billing_grants(id, owner_kind, owner_id, plan, seats, until, created_at) VALUES (?, 'school', ?, 'school', 25, ?, ?)", uid(10), s.id, Date.now() + 30 * DAY, Date.now());
+const rows = async s => await q.all('SELECT * FROM school_plan_asks WHERE school_id=? ORDER BY created_at', s.id);
 
 test('a teacher asks once; asking again keeps one open ask; the audit holds ids only', async () => {
   const x = await school();
@@ -61,8 +61,8 @@ test('a teacher asks once; asking again keeps one open ask; the audit holds ids 
   assert.equal((await post(x.t2, `/api/schools/${x.s.id}/ask-plan`)).status, 200);
   assert.equal((await rows(x.s)).length, 2);
   // The unique index holds even past the service.
-  await assert.rejects(async () => await qa.run('INSERT INTO school_plan_asks(id, school_id, teacher_id, created_at) VALUES (?,?,?,?)', uid(), x.s.id, x.t1.id, Date.now()), /UNIQUE/);
-  const a = await qa.all("SELECT * FROM audit_log WHERE action='school.plan.ask' AND target=?", x.s.id);
+  await assert.rejects(async () => await q.run('INSERT INTO school_plan_asks(id, school_id, teacher_id, created_at) VALUES (?,?,?,?)', uid(), x.s.id, x.t1.id, Date.now()), /UNIQUE/);
+  const a = await q.all("SELECT * FROM audit_log WHERE action='school.plan.ask' AND target=?", x.s.id);
   assert.equal(a.length, 2, 'only new asks are audited');
   for (const row of a) assert.deepEqual(Object.keys(JSON.parse(row.details)), ['ask']);
   assert.ok(!a.some(row => /Rivera|Chen/.test(row.details)), 'no names in the audit');
@@ -97,7 +97,7 @@ test('the gates: families off -> 404; the plan already on -> 409; no admin -> 40
   const p = await school(); await grantPlan(p.s);
   const r2 = await post(p.t1, `/api/schools/${p.s.id}/ask-plan`);
   assert.equal(r2.status, 409); assert.equal(r2.json.error, 'Your school already has a School plan.');
-  const old = await school(); await qa.run('UPDATE schools SET archived_at=? WHERE id=?', Date.now(), old.s.id);
+  const old = await school(); await q.run('UPDATE schools SET archived_at=? WHERE id=?', Date.now(), old.s.id);
   assert.equal((await post(old.t1, `/api/schools/${old.s.id}/ask-plan`)).status, 404);
 });
 
@@ -109,16 +109,16 @@ test('asks close by themselves when the plan comes on (checked when read); admin
   assert.equal((await post(y.head, `/api/schools/${y.s.id}/ask-plan/${a1.id}/close`)).status, 404, 'an ask of another school');
   const d = await post(x.head, `/api/schools/${x.s.id}/ask-plan/${a1.id}/close`);
   assert.equal(d.status, 200, d.text);
-  let r = await qa.get('SELECT * FROM school_plan_asks WHERE id=?', a1.id);
+  let r = await q.get('SELECT * FROM school_plan_asks WHERE id=?', a1.id);
   assert.equal(r.close_reason, 'dismissed'); assert.equal(r.closed_by, x.head.id); assert.ok(r.closed_at);
   assert.equal((await post(x.head, `/api/schools/${x.s.id}/ask-plan/${a1.id}/close`)).status, 404, 'already closed');
   // A dismissed teacher may ask again later.
   assert.equal((await post(x.t1, `/api/schools/${x.s.id}/ask-plan`)).status, 200);
   await grantPlan(x.s);
   assert.equal((await PA.openAsks(x.s.id)).length, 0);
-  r = await qa.get('SELECT * FROM school_plan_asks WHERE id=?', a2.id);
+  r = await q.get('SELECT * FROM school_plan_asks WHERE id=?', a2.id);
   assert.equal(r.close_reason, 'plan');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM school_plan_asks WHERE school_id=? AND closed_at IS NULL', x.s.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM school_plan_asks WHERE school_id=? AND closed_at IS NULL', x.s.id)).n, 0);
 });
 
 test('retention: closed asks go 90 days after they closed; open ones stay', async () => {
@@ -126,11 +126,11 @@ test('retention: closed asks go 90 days after they closed; open ones stay', asyn
   await post(x.t1, `/api/schools/${x.s.id}/ask-plan`); await post(x.t2, `/api/schools/${x.s.id}/ask-plan`);
   const [a1, a2] = await rows(x.s);
   const t = Date.now();
-  await qa.run("UPDATE school_plan_asks SET closed_at=?, close_reason='dismissed' WHERE id=?", t - 91 * DAY, a1.id);
-  await qa.run('UPDATE school_plan_asks SET created_at=? WHERE id=?', t - 400 * DAY, a2.id);
+  await q.run("UPDATE school_plan_asks SET closed_at=?, close_reason='dismissed' WHERE id=?", t - 91 * DAY, a1.id);
+  await q.run('UPDATE school_plan_asks SET created_at=? WHERE id=?', t - 400 * DAY, a2.id);
   assert.equal(await PA.retention(t), 1);
   assert.deepEqual((await rows(x.s)).map(r => r.id), [a2.id]);
-  await qa.run("UPDATE school_plan_asks SET closed_at=?, close_reason='plan' WHERE id=?", t - 89 * DAY, a2.id);
+  await q.run("UPDATE school_plan_asks SET closed_at=?, close_reason='plan' WHERE id=?", t - 89 * DAY, a2.id);
   assert.equal(await PA.retention(t), 0, 'not yet 90 days');
   assert.equal(PA.KEEP_CLOSED, 90 * DAY);
 });
@@ -169,7 +169,7 @@ test('Settings: the teacher\'s "Ask my admin" panel; the Me page: the admin\'s M
 test('the asks list is in the page\'s language wherever it is drawn (also the Billing tab), and marked as English until a language has its words', async () => {
   const x = await school();
   await post(x.t1, `/api/schools/${x.s.id}/ask-plan`);
-  await qa.run("UPDATE users SET lang='he' WHERE id=?", x.head.id);
+  await q.run("UPDATE users SET lang='he' WHERE id=?", x.head.id);
   const lists = async () => {
     const out = [];
     for (const path of [`/school/${x.s.slug}?tab=billing`]) {

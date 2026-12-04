@@ -22,7 +22,7 @@
 // Students' names never reach any AI: the chat's own scrubber already put placeholders in the teacher's words, and the
 // runner scrubs a plan's words again (runner.submit, builder/lesson.js). Only teachers have the companion; kids and
 // everyone else are untouched (the Studio and /build/new stay as they are).
-import { uid, now, audit, qa, txa } from '../db.js';
+import { uid, now, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import * as games from './games.js';
 import * as J from './oomba-jobs.js';
@@ -69,7 +69,7 @@ export const hooks = { provider: null };
 
 /** May this teacher build in the chat? The companion (Teacher plan staff), their Builder on, and COMPANION_BUILD on. */
 export const on = async u => !!u && config.companionBuild !== false && !!u.builder_enabled && !u.banned && (await companionFor(u));
-const chatRow = async u => (await qa.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key=?', u.id, SURFACE, KEY)) || null;
+const chatRow = async u => (await q.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surface=? AND ctx_key=?', u.id, SURFACE, KEY)) || null;
 
 // ---------------------------------------------------------------- the choices
 export const QUESTIONS = Object.freeze(['kind', 'use', 'help']);
@@ -205,14 +205,14 @@ async function turnOf(u, turnId) {
   return turn ? { row, turn } : null;
 }
 async function markNote(u, row, turnId, note) {
-  await txa(async () => {
-    const list = parse((await qa.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
+  await tx(async () => {
+    const list = parse((await q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id)).turns, []);
     const x = list.find(y => y.id === turnId); if (x) x.note = note;
-    await qa.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(list), row.id);
+    await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(list), row.id);
   });
   return await C.current(u, SURFACE, KEY);
 }
-const busyChat = async row => !!(await qa.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id));
+const busyChat = async row => !!(await q.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id));
 /** A pick on an open ask card (value "use:devices"), kept on the card's own turn so it survives a reload; no new turn. */
 async function pickSave(u, row, turn, card, value) {
   const [k, o] = String(value || '').split(':');
@@ -290,7 +290,7 @@ async function buildGo(u, row, turn, card, told, t) {
   const words = clip(scrub(String(told || card.words).replace(/\r\n/g, '\n'), names).text, 2000).trim() || card.words;
   let out = { ok: false, code: 'error' };
   try {
-    await txa(async () => {
+    await tx(async () => {
     const g = await games.createGame(u.id, { title: card.title || t('studio.newGameTitle'), icon: '🎮', cover: games.COVERS[Math.floor(Math.random() * games.COVERS.length)] });
     await audit(u.id, 'game.create', g.id, { from: 'companion' });
     const id = uid(14);

@@ -3,21 +3,21 @@
 // It never holds game source (that lives in game_versions) and never holds upload bytes (only "[picture: x.png]" notes).
 // While a build runs, the transcript is written as it goes (user message, final reply, the interrupted reply at a
 // restart), always through appendChat/updateChat on a freshly read row: never hold a loaded chat across an await.
-import { uid, now, qa, txa } from '../db.js';
+import { uid, now, q, tx } from '../db.js';
 
 const MAX_MESSAGES = 300;
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 
 export async function loadChat(gameId) {
-  const r = await qa.get('SELECT * FROM builder_chats WHERE game_id=?', gameId);
+  const r = await q.get('SELECT * FROM builder_chats WHERE game_id=?', gameId);
   if (!r) return { id: null, messages: [], state: {}, tokensIn: 0, tokensOut: 0 };
   return { id: r.id, messages: parse(r.messages, []), state: parse(r.state, {}), tokensIn: r.tokens_in, tokensOut: r.tokens_out };
 }
 export async function saveChat(gameId, userId, { messages, state, tokensIn = 0, tokensOut = 0 }) {
   const t = now(); const msgs = JSON.stringify((messages || []).slice(-MAX_MESSAGES)); const st = JSON.stringify(state || {});
-  const r = await qa.get('SELECT id FROM builder_chats WHERE game_id=?', gameId);
-  if (r) await qa.run('UPDATE builder_chats SET messages=?, state=?, tokens_in=tokens_in+?, tokens_out=tokens_out+?, updated_at=? WHERE id=?', msgs, st, tokensIn, tokensOut, t, r.id);
-  else await qa.run('INSERT INTO builder_chats(id, game_id, user_id, messages, state, tokens_in, tokens_out, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)', uid(), gameId, userId, msgs, st, tokensIn, tokensOut, t, t);
+  const r = await q.get('SELECT id FROM builder_chats WHERE game_id=?', gameId);
+  if (r) await q.run('UPDATE builder_chats SET messages=?, state=?, tokens_in=tokens_in+?, tokens_out=tokens_out+?, updated_at=? WHERE id=?', msgs, st, tokensIn, tokensOut, t, r.id);
+  else await q.run('INSERT INTO builder_chats(id, game_id, user_id, messages, state, tokens_in, tokens_out, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)', uid(), gameId, userId, msgs, st, tokensIn, tokensOut, t, t);
 }
 
 /** Append entries in one transaction, always to the fresh row (others may have written during the build). Inserts the
@@ -29,7 +29,7 @@ export async function appendChat(
   entries,
   { state, tokensIn = 0, tokensOut = 0, before = null } = {}
 ) {
-  await txa(async () => {
+  await tx(async () => {
     const chat = await loadChat(gameId); const messages = [...chat.messages];
     const k = before ? messages.findIndex(m => m.id === before) : -1;
     messages.splice(k < 0 ? messages.length : k, 0, ...(entries || []));
@@ -38,10 +38,10 @@ export async function appendChat(
 }
 /** Change entries in place (e.g. statuses), in one transaction, on the fresh row. fn(messages) mutates the list. */
 export async function updateChat(gameId, fn) {
-  await txa(async () => {
-    const r = await qa.get('SELECT id, messages FROM builder_chats WHERE game_id=?', gameId); if (!r) return;
+  await tx(async () => {
+    const r = await q.get('SELECT id, messages FROM builder_chats WHERE game_id=?', gameId); if (!r) return;
     const messages = parse(r.messages, []); fn(messages);
-    await qa.run('UPDATE builder_chats SET messages=?, updated_at=? WHERE id=?', JSON.stringify(messages.slice(-MAX_MESSAGES)), now(), r.id);
+    await q.run('UPDATE builder_chats SET messages=?, updated_at=? WHERE id=?', JSON.stringify(messages.slice(-MAX_MESSAGES)), now(), r.id);
   });
 }
 

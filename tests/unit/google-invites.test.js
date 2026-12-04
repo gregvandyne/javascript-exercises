@@ -12,7 +12,7 @@ process.env.GOOGLE_OIDC_BASE = fake.url;
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const G = await import('../../server/services/google.js');
@@ -56,7 +56,7 @@ async function google({ email, hd, sub, name, intent, code, cookie = '', start }
   r.session = cookieOf(r, 'brb_session');
   return r;
 }
-const identity = async email => await qa.get('SELECT * FROM google_identities WHERE email=?', email);
+const identity = async email => await q.get('SELECT * FROM google_identities WHERE email=?', email);
 
 test('pasted lists: names, spreadsheet rows, several per line, headers and junk', () => {
   const r = G.parseInviteLines('Name\tEmail\nAna Silva\tana@dwes.test\nbo@dwes.test, Bo Li\nCara Diaz <CARA@dwes.test>\nmailto:dan@dwes.test.\nx@dwes.test y@dwes.test\nana@dwes.test, Again\nnot an email');
@@ -84,7 +84,7 @@ test('a teacher invites by school email; the student signs in with Google, gets 
   const { c, s, teacherCookie } = await school();
   const badPaste = await post(`/api/classes/${c.id}/google-invites`, { emails: 'eli@dwes.test\nfay@gmail.com' }, teacherCookie);
   assert.equal(badPaste.status, 400); assert.match((await badPaste.json()).error, /fay@gmail\.com/);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM google_invites WHERE class_id=?', c.id)).n, 0, 'all or nothing');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM google_invites WHERE class_id=?', c.id)).n, 0, 'all or nothing');
   const ok = await post(`/api/classes/${c.id}/google-invites`, { emails: 'eli@dwes.test, Eli Park\ngus@dwes.test' }, teacherCookie);
   assert.equal(ok.status, 200); assert.match((await ok.json()).toast, /2 invited/);
   const again = await (await post(`/api/classes/${c.id}/google-invites`, { emails: 'eli@dwes.test' }, teacherCookie)).json();
@@ -100,7 +100,7 @@ test('a teacher invites by school email; the student signs in with Google, gets 
   assert.equal((await S.membership(s.id, u.id)).roster_name, 'Eli Park');
   assert.equal((await S.membership(s.id, u.id)).grade, '4');
   assert.ok(await S.classMember(c.id, u.id));
-  assert.equal((await qa.get("SELECT status FROM google_invites WHERE email='eli@dwes.test'")).status, 'joined');
+  assert.equal((await q.get("SELECT status FROM google_invites WHERE email='eli@dwes.test'")).status, 'joined');
   // Next time: just signs in.
   assert.equal(loc(await google({ email: 'eli@dwes.test' })), '/home');
   // The teacher sees the Google line and the invite list.
@@ -114,11 +114,11 @@ test('a name in the paste that matches a school account in the class connects th
   await S.addToClass({ id: admin.id }, c.id, made.user.id, 'student');
   const r = await (await post(`/api/classes/${c.id}/google-invites`, { emails: 'hana@dwes.test, hana ito' }, teacherCookie)).json();
   assert.match(r.toast, /1 will connect/);
-  const users = (await qa.get('SELECT COUNT(*) n FROM users')).n;
+  const users = (await q.get('SELECT COUNT(*) n FROM users')).n;
   const res = await google({ email: 'hana@dwes.test' });
   assert.ok(res.session);
   assert.equal((await identity('hana@dwes.test')).user_id, made.user.id);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, users, 'no new account');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users')).n, users, 'no new account');
   // Removing Google from an account with a password keeps it; the card route is for Google-only accounts.
   const rm = await post(`/api/classes/${c.id}/students/${made.user.id}/google/remove`, {}, teacherCookie);
   assert.equal(rm.status, 200); assert.equal(await identity('hana@dwes.test'), undefined);
@@ -232,14 +232,14 @@ test('clearing the school domains turns Google off for its school accounts, with
 test('invites expire, can be renewed and removed, and old ones are swept', async () => {
   const { c, teacherCookie, s } = await school();
   await post(`/api/classes/${c.id}/google-invites`, { emails: 'pia@dwes.test' }, teacherCookie);
-  const inv = await qa.get("SELECT * FROM google_invites WHERE email='pia@dwes.test'");
-  await qa.run('UPDATE google_invites SET expires_at=? WHERE id=?', Date.now() - 1000, inv.id);
+  const inv = await q.get("SELECT * FROM google_invites WHERE email='pia@dwes.test'");
+  await q.run('UPDATE google_invites SET expires_at=? WHERE id=?', Date.now() - 1000, inv.id);
   assert.equal(loc(await google({ email: 'pia@dwes.test' })), '/login?gerr=unknown');
   assert.equal((await post(`/api/google-invites/${inv.id}/renew`, {}, teacherCookie)).status, 200);
   assert.equal(G.inviteState(await G.getInvite(inv.id)), 'waiting');
   assert.equal((await post(`/api/google-invites/${inv.id}/revoke`, {}, teacherCookie)).status, 200);
   assert.equal((await post(`/api/google-invites/${inv.id}/revoke`, {}, teacherCookie)).status, 404);
-  await qa.run('UPDATE google_invites SET revoked_at=? WHERE id=?', Date.now() - 91 * 86400e3, inv.id);
+  await q.run('UPDATE google_invites SET revoked_at=? WHERE id=?', Date.now() - 91 * 86400e3, inv.id);
   assert.ok((await G.sweepInvites()) >= 1);
   assert.equal(await G.getInvite(inv.id), null);
   assert.ok(s);
@@ -251,10 +251,10 @@ test('review fixes: a re-paste keeps a connect invite; staff invite does not ove
   await S.addToClass({ id: admin.id }, c.id, made.user.id, 'student');
   await post(`/api/classes/${c.id}/students/${made.user.id}/google`, { email: 'uma@rp.test' }, teacherCookie);
   await post(`/api/classes/${c.id}/google-invites`, { emails: 'uma@rp.test' }, teacherCookie);   // bare re-paste
-  const users = (await qa.get('SELECT COUNT(*) n FROM users')).n;
+  const users = (await q.get('SELECT COUNT(*) n FROM users')).n;
   await google({ email: 'uma@rp.test' });
   assert.equal((await identity('uma@rp.test')).user_id, made.user.id, 'still connects the existing account');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM users')).n, users);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM users')).n, users);
 
   const staff = await S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: 'Mr Vo', role: 'teacher' });
   await post(`/api/schools/${s.id}/members/${staff.user.id}/google`, { email: 'vo@rp.test' }, adminCookie);
@@ -272,7 +272,7 @@ test('review fixes: a re-paste keeps a connect invite; staff invite does not ove
 test('review fixes: invites from two schools for one address: the oldest school wins, a later attach cannot jump ahead', async () => {
   const a = await school({ domains: ['two.test'] });
   const b = await school({ domains: [] });
-  await qa.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify({ googleDomains: ['two.test'] }), b.s.id); // as if both had it before the rule
+  await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify({ googleDomains: ['two.test'] }), b.s.id); // as if both had it before the rule
   await post(`/api/classes/${a.c.id}/google-invites`, { emails: 'wes@two.test' }, a.teacherCookie);
   const decoy = await S.createSchoolAccount({ id: b.admin.id }, b.s.id, { rosterName: 'Decoy' });
   await post(`/api/schools/${b.s.id}/members/${decoy.user.id}/google`, { email: 'wes@two.test' }, b.adminCookie);
@@ -285,10 +285,10 @@ test('review fixes: the class-code Google join respects "own accounts off" for p
   const a = await school({ domains: ['own.test'] });
   const own = await createUser({ username: uname('Own'), password: 'own-pass-123' });
   await S.addMember({ id: a.admin.id }, a.s.id, own.id, 'student', { rosterName: 'Xia' });
-  await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', 'own-sub-1', own.id, 'xia@own.test', 'own.test', Date.now());
+  await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', 'own-sub-1', own.id, 'xia@own.test', 'own.test', Date.now());
   const b = await school({ domains: [] });
-  await qa.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify({ googleDomains: ['own.test'], allowOwnAccounts: false }), b.s.id);
-  await qa.run('UPDATE classrooms SET google_join=1 WHERE id=?', b.c.id);
+  await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify({ googleDomains: ['own.test'], allowOwnAccounts: false }), b.s.id);
+  await q.run('UPDATE classrooms SET google_join=1 WHERE id=?', b.c.id);
   const r = await google({ intent: 'join', code: b.c.join_code, email: 'xia@own.test', sub: 'own-sub-1' });
   assert.match(loc(r), /jerr=ownAccountsOff/);
   assert.equal(await S.membership(b.s.id, own.id), null);

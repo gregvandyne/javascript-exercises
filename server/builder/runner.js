@@ -23,7 +23,7 @@ import * as games from '../services/games.js';
 import { getUser } from '../auth.js';
 import { register } from '../services/jobs.js';
 import { log } from '../services/log.js';
-import { audit, today, uid, txa } from '../db.js';
+import { audit, today, uid, tx } from '../db.js';
 import { tEn, tFor } from '../i18n/index.js';
 import * as turns from './turns.js';
 import * as eta from './eta.js';
@@ -418,7 +418,7 @@ async function carryOver(job) {
   let row = null;
   if (!why) {
     const day = today();
-    row = await txa(async () => {
+    row = await tx(async () => {
       const id = uid(16);
       const charge = await takeTurn(job.userId, day, { pro: !!job.pro, turnId: id });
       // The provider follows the pool this message is charged to (a forced provider, e.g. in tests, stays).

@@ -18,7 +18,7 @@
 //   daily quotas and the TTS budget still run in routes/tts.js. No warm-up: a line is made the first time it is played.
 // The allowlist is computed on demand and cached per version id (a version's HTML never changes), so there is no
 // migration and a newly published version is used at once.
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { config } from '../config.js';
 import { tidy } from './tts.js';
 import { sourceItems, whyNot } from './tts-games.js';
@@ -51,7 +51,7 @@ export function fixedLines(html) {
   return out;
 }
 
-const versionRow = async id => (id ? await qa.get('SELECT id, game_id, safety_status FROM game_versions WHERE id=?', id) : null) || null;
+const versionRow = async id => (id ? await q.get('SELECT id, game_id, safety_status FROM game_versions WHERE id=?', id) : null) || null;
 /** Did the game's published version pass the safety scanner (its stored result)? */
 export async function passed(g) {
   const v = g && (await versionRow(g.published_version_id));
@@ -69,7 +69,7 @@ export async function linesFor(g) {
   const vid = g.published_version_id;
   let a = cache.get(vid);
   if (!a) {
-    const v = await qa.get('SELECT html FROM game_versions WHERE id=? AND game_id=?', vid, g.id); if (!v) return null;
+    const v = await q.get('SELECT html FROM game_versions WHERE id=? AND game_id=?', vid, g.id); if (!v) return null;
     a = fixedLines(v.html);
     cache.set(vid, a); if (cache.size > CACHE_N) cache.delete(cache.keys().next().value);
   }

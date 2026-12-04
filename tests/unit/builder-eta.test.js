@@ -10,9 +10,8 @@ import assert from 'node:assert/strict';
 import { forEachAsync } from '../../server/db/each.js';
 
 const {
-  q,
   uid,
-  qa
+  q
 } = await import('../../server/db.js');
 const eta = await import('../../server/builder/eta.js');
 
@@ -25,11 +24,11 @@ async function seed(
 ) {
   await forEachAsync(
     durations,
-    async (d, n) => await qa.run(`INSERT INTO builder_turns(id, game_id, user_id, status, end_reason, est_key, sample, duration_ms, first_version_ms, created_at, ended_at)
+    async (d, n) => await q.run(`INSERT INTO builder_turns(id, game_id, user_id, status, end_reason, est_key, sample, duration_ms, first_version_ms, created_at, ended_at)
       VALUES (?,?,?,'done','ok',?,?,?,?,?,?)`, uid(16), 'g', 'u', key, sample, d * S, first == null ? 0 : (d - first) * S, NOW - age * DAY, NOW - age * DAY - n * 1000)
   );
 }
-const clean = async () => { await qa.run('DELETE FROM builder_turns'); eta._reset(); };
+const clean = async () => { await q.run('DELETE FROM builder_turns'); eta._reset(); };
 const withDelay = async (d, fn) => { const old = process.env.BRB_MOCK_DELAY_MS; process.env.BRB_MOCK_DELAY_MS = String(d); try { return await fn(); } finally { process.env.BRB_MOCK_DELAY_MS = old; } };
 const AI_NEW = { p: 'ai', pro: false, k: 'new', d3: false };
 
@@ -134,25 +133,25 @@ test('ETA-6 the building blocks follow their chunk delay', async () => {
 
 test('ETA-7 cache: one read for two estimates; finish() clears only its own bucket', async () => {
   await clean();
-  const all = qa.all; let reads = 0;
-  qa.all = (...a) => { if (/FROM builder_turns/.test(a[0])) reads++; return all(...a); };
+  const all = q.all; let reads = 0;
+  q.all = (...a) => { if (/FROM builder_turns/.test(a[0])) reads++; return all(...a); };
   try {
     await eta.estimate(AI_NEW, { now: NOW }); await eta.estimate(AI_NEW, { now: NOW });
     assert.equal(reads, 2, 'builds and questions, read once');
     const other = await eta.estimate({ ...AI_NEW, k: 'change' }, { now: NOW }); reads = 0;
-    await qa.run("INSERT INTO builder_turns(id, game_id, user_id, status, created_at) VALUES ('T-c', 'g', 'u', 'done', ?)", NOW);
+    await q.run("INSERT INTO builder_turns(id, game_id, user_id, status, created_at) VALUES ('T-c', 'g', 'u', 'done', ?)", NOW);
     await eta.finish({ id: 'T-c', est: other, versions: 1, base: 1, end: 'ok', durationMs: 40 * S });
     await eta.estimate(AI_NEW, { now: NOW });
     assert.equal(reads, 0, 'another bucket stays cached');
     await eta.estimate({ ...AI_NEW, k: 'change' }, { now: NOW });
     assert.equal(reads, 2, 'its own bucket is read again');
-  } finally { qa.all = all; }
+  } finally { q.all = all; }
 });
 
 test('ETA-8 finish: which builds are samples', async () => {
   await clean();
   const est = await eta.estimate(AI_NEW, { now: NOW });
-  const fin = async o => { const id = uid(16); await qa.run("INSERT INTO builder_turns(id, game_id, user_id, status, created_at) VALUES (?,?,?,'done',?)", id, 'g', 'u', NOW); return await eta.finish({ id, est, end: 'ok', durationMs: 60 * S, ...o }); };
+  const fin = async o => { const id = uid(16); await q.run("INSERT INTO builder_turns(id, game_id, user_id, status, created_at) VALUES (?,?,?,'done',?)", id, 'g', 'u', NOW); return await eta.finish({ id, est, end: 'ok', durationMs: 60 * S, ...o }); };
   assert.deepEqual(await fin({ versions: 0, durationMs: 5 * S }), { kind: 'question', sample: 2 });
   assert.deepEqual(await fin({ versions: 1 }), { kind: 'new', sample: 1 });
   assert.deepEqual(await fin({ versions: 2, base: 3 }), { kind: 'change', sample: 1 });
@@ -163,7 +162,7 @@ test('ETA-8 finish: which builds are samples', async () => {
   assert.equal((await fin({ versions: 1, durationMs: 500 })).sample, 0, 'too quick to be real');
   assert.equal((await fin({ versions: 1, durationMs: 21 * MIN, capMs: 20 * MIN })).sample, 0, 'over the cap');
   assert.equal((await fin({ versions: 0, durationMs: 61 * S })).sample, 0, 'a question longer than a minute');
-  const row = await qa.get('SELECT est_key, eta_hi_ms, eta_over_ms FROM builder_turns WHERE sample=1 LIMIT 1');
+  const row = await q.get('SELECT est_key, eta_hi_ms, eta_over_ms FROM builder_turns WHERE sample=1 LIMIT 1');
   assert.deepEqual(row, { est_key: 'ai:std:new:2d', eta_hi_ms: 2 * MIN, eta_over_ms: 138 * S }, 'what was shown, for the calibration query');
 });
 

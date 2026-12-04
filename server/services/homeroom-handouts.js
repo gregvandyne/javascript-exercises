@@ -29,7 +29,7 @@
 // Who: only the class's own teachers through the Homeroom gate (services/homeroom.js canUseClass) hand out and remove;
 // a student reads only their own desk (canUseDesk), never another desk or a group's name.
 import * as OP from './homeroom-opened.js';
-import { now, audit, qa } from '../db.js';
+import { now, audit, q } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as F from './game-folders.js';
@@ -93,7 +93,7 @@ export function dueOf({ dueAt = null, dueTime = null, tz = '' } = {}) {
 /** The due time on handouts just made (their class assignment holds the day). */
 export async function setDue(ids, due) {
   if (!due || due.min === null) return;
-  for (const id of ids) await qa.run('UPDATE homeroom_handouts SET due_min=?, due_zone=? WHERE class_lesson_id=?', due.min, due.zone || '', id);
+  for (const id of ids) await q.run('UPDATE homeroom_handouts SET due_min=?, due_zone=? WHERE class_lesson_id=?', due.min, due.zone || '', id);
 }
 /** What pages get about a row's due date: { due (the day), dueMin, dueBy (the instant) } or {}. */
 const dueFields = async (c, r) => (r.due_at ? { due: r.due_at, dueMin: Number.isInteger(r.due_min) ? r.due_min : null, dueBy: await dueByOf(c, r.due_at, r.due_min, r.due_zone) } : { due: null });
@@ -129,7 +129,7 @@ export const listable = async (u, g) => (await handable(u, g)) && !(await unlist
 /** The class's open handouts in the order they were handed out, each with its game step (or a Reading handout's story
  *  step: services/homeroom-reading.js) and who it is for. */
 async function rowsOf(classId) {
-  return await qa.all(`SELECT h.class_lesson_id id, h.in_order, h.grade, h.target, h.created_at, h.hr_lesson hl, h.version, h.problems, h.batch, h.due_min, h.due_zone, cl.due_at, cl.opens_at, cl.lesson_id, s.id step_id, s.title, s.body, s.options, s.game_id, s.kind step_kind, COALESCE(s.story_id,'') story_id, s.items
+  return await q.all(`SELECT h.class_lesson_id id, h.in_order, h.grade, h.target, h.created_at, h.hr_lesson hl, h.version, h.problems, h.batch, h.due_min, h.due_zone, cl.due_at, cl.opens_at, cl.lesson_id, s.id step_id, s.title, s.body, s.options, s.game_id, s.kind step_kind, COALESCE(s.story_id,'') story_id, s.items
       FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
       JOIN lesson_steps s ON s.lesson_id=cl.lesson_id AND s.kind IN ('game','story','manip','grammar')
       WHERE h.class_id=? ORDER BY h.created_at, h.class_lesson_id`, classId);
@@ -141,7 +141,7 @@ async function rowsOf(classId) {
  *  of step: its card opens the lesson page; a Manipulatives practice set or a one-game lesson opens in the desk's player
  *  like a handout). */
 async function classRows(classId) {
-  return (await qa.all(`SELECT cl.id, 0 in_order, NULL grade, '' target, cl.assigned_at created_at, NULL hl, '' version, 0 problems, '' batch, NULL due_min, '' due_zone, cl.due_at, cl.opens_at, cl.lesson_id,
+  return (await q.all(`SELECT cl.id, 0 in_order, NULL grade, '' target, cl.assigned_at created_at, NULL hl, '' version, 0 problems, '' batch, NULL due_min, '' due_zone, cl.due_at, cl.opens_at, cl.lesson_id,
       l.title ltitle, (SELECT COUNT(*) FROM lesson_steps x WHERE x.lesson_id=cl.lesson_id) nsteps, s.id step_id, s.title, s.body, s.options, s.game_id, s.kind step_kind, COALESCE(s.story_id,'') story_id, s.items
       FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id JOIN lesson_steps s ON s.id=(SELECT y.id FROM lesson_steps y WHERE y.lesson_id=cl.lesson_id ORDER BY y.position LIMIT 1)
       WHERE cl.class_id=? AND cl.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM homeroom_handouts h WHERE h.class_lesson_id=cl.id) ORDER BY cl.assigned_at, cl.id`, classId))
@@ -153,7 +153,7 @@ async function classRows(classId) {
 /** Steps done per student on Classroom lessons of several steps: Map 'clId:userId' -> count. */
 async function stepsDone(rows) {
   const ids = rows.filter(r => r.page).map(r => r.id); if (!ids.length) return new Map();
-  return new Map((await qa.all(`SELECT class_lesson_id cl, user_id u, COUNT(*) n FROM step_progress WHERE status='done' AND class_lesson_id IN (${ids.map(() => '?').join(',')}) GROUP BY class_lesson_id, user_id`, ...ids)).map(r => [`${r.cl}:${r.u}`, r.n]));
+  return new Map((await q.all(`SELECT class_lesson_id cl, user_id u, COUNT(*) n FROM step_progress WHERE status='done' AND class_lesson_id IN (${ids.map(() => '?').join(',')}) GROUP BY class_lesson_id, user_id`, ...ids)).map(r => [`${r.cl}:${r.u}`, r.n]));
 }
 /** A Classroom lesson of several steps on a desk: done when every step is, else how many steps are done. */
 const pageProg = (r, n) => ({ done: !!r.nsteps && n >= r.nsteps, pct: r.nsteps ? Math.min(r.nsteps && n >= r.nsteps ? 100 : 95, Math.round((100 * n) / r.nsteps)) : 0 });
@@ -212,7 +212,7 @@ const lessonOf = (r, g) => (r.hl ? { lesson: true, n: r.problems || 0, unit: uni
 /** step_progress for these handouts: Map 'clId:userId' -> row. */
 async function progressOf(rows) {
   if (!rows.length) return new Map();
-  return new Map((await qa.all(`SELECT class_lesson_id cl, user_id u, status, seconds, score, plays, marks FROM step_progress WHERE class_lesson_id IN (${rows.map(() => '?').join(',')})`, ...rows.map(r => r.id)))
+  return new Map((await q.all(`SELECT class_lesson_id cl, user_id u, status, seconds, score, plays, marks FROM step_progress WHERE class_lesson_id IN (${rows.map(() => '?').join(',')})`, ...rows.map(r => r.id)))
     .map(p => [`${p.cl}:${p.u}`, p]));
 }
 /** How far along: 100 when done, else play time toward the 2 minutes that count a game as done (never 100). */
@@ -278,7 +278,7 @@ export async function deskView(c, u, locale = 'en', { assigned = true } = {}) {
     [...(await rowsOf(c.id)), ...(assigned ? await classRows(c.id) : [])],
     async r => L.isOpen(r) && (await L.assignedTo(r.id, u.id))
   ), prog = await progressOf(rows.filter(r => !r.page)), stepsN = await stepsDone(rows), cache = new Map(), fb = await feedbackOf(c.id, u.id);
-  const steps = new Map(rows.length ? (await qa.all(`SELECT s.*, g.slug game_slug, g.status game_status, g.visibility game_visibility, g.source game_source, g.owner_id game_owner,
+  const steps = new Map(rows.length ? (await q.all(`SELECT s.*, g.slug game_slug, g.status game_status, g.visibility game_visibility, g.source game_source, g.owner_id game_owner,
       g.published_version_id IS NOT NULL game_live, g.hidden_reason!='' game_hidden FROM lesson_steps s LEFT JOIN games g ON g.id=s.game_id WHERE s.id IN (${rows.map(() => '?').join(',')})`, ...rows.map(r => r.step_id))).map(s => [s.id, s]) : []);
   const rds = new Map(rows.filter(r => r.step_kind === 'story').map(r => [r.id, { stepId: r.step_id, storyId: r.story_id }])), infos = rds.size ? await HR.infosOf(c.id, rds, u.id) : new Map();
   // (a Manipulatives tool handed out comes after what is not done yet and before what is done: open practice, never
@@ -336,12 +336,12 @@ export function cleanComment(s) {
 }
 /** Comments and stickers of a class (or one student): Map 'clId:userId' -> { comment, sticker, src, at }. */
 export async function feedbackOf(classId, userId = null) {
-  const rows = userId ? await qa.all('SELECT * FROM homeroom_feedback WHERE class_id=? AND user_id=?', classId, userId) : await qa.all('SELECT * FROM homeroom_feedback WHERE class_id=?', classId);
+  const rows = userId ? await q.all('SELECT * FROM homeroom_feedback WHERE class_id=? AND user_id=?', classId, userId) : await q.all('SELECT * FROM homeroom_feedback WHERE class_id=?', classId);
   return new Map(rows.map(r => [`${r.class_lesson_id}:${r.user_id}`, { comment: r.comment, sticker: STICKERS[r.sticker] ? r.sticker : '', src: stickerSrc(r.sticker), at: r.updated_at }]));
 }
 /** One student's comment and sticker on one class lesson (their own, for the lesson page; parents later), or null. */
 export async function feedbackFor(clId, userId) {
-  const r = await qa.get('SELECT * FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', String(clId || ''), String(userId || ''));
+  const r = await q.get('SELECT * FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', String(clId || ''), String(userId || ''));
   return r ? { comment: r.comment, sticker: STICKERS[r.sticker] ? r.sticker : '', src: stickerSrc(r.sticker), at: r.updated_at } : null;
 }
 /** What a comment and sticker may go on (docs/decisions.md "Audit 7c: Hub fixes"): a Hub handout of this class, or
@@ -369,17 +369,17 @@ export async function setFeedback(u, c, clId, studentId, { comment = '', sticker
   if (typeof comment !== 'string' || comment.trim().length > COMMENT_MAX) return fail('commentLong');
   const st = String(sticker || '');
   if (st && !STICKERS[st]) return fail('badSticker');
-  const done = await qa.get("SELECT 1 FROM step_progress WHERE class_lesson_id=? AND user_id=? AND status='done'", h.class_lesson_id, sid);
+  const done = await q.get("SELECT 1 FROM step_progress WHERE class_lesson_id=? AND user_id=? AND status='done'", h.class_lesson_id, sid);
   if (!done) return fail('notFinished');
   const text = cleanComment(comment);
   const bad = textProblem(text); if (bad) return fail(bad);
   if (!text && !st) {
-    await qa.run('DELETE FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', h.class_lesson_id, sid);
+    await q.run('DELETE FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', h.class_lesson_id, sid);
     await audit(u.id, 'homeroom.feedback', c.id, { classLesson: h.class_lesson_id, removed: true });
     return ok({ feedback: null });
   }
   const t = now();
-  await qa.run(`INSERT INTO homeroom_feedback(class_lesson_id, class_id, user_id, comment, sticker, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)
+  await q.run(`INSERT INTO homeroom_feedback(class_lesson_id, class_id, user_id, comment, sticker, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)
     ON CONFLICT(class_lesson_id, user_id) DO UPDATE SET comment=excluded.comment, sticker=excluded.sticker, created_by=excluded.created_by, updated_at=excluded.updated_at`,
   h.class_lesson_id, c.id, sid, text, st, u.id, t, t);
   await audit(u.id, 'homeroom.feedback', c.id, { classLesson: h.class_lesson_id, sticker: st || null, comment: text.length });
@@ -393,9 +393,9 @@ export async function setGrade(u, c, clId, grade) {
   if (!(await H.canUseClass(u, c))) return fail('notFound');
   if (!GRADES.includes(grade)) return fail('badGrade');
   const h = await handoutOf(c, clId); if (!h) return fail('notFound');
-  const ids = h.batch ? (await qa.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
+  const ids = h.batch ? (await q.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
     WHERE h.class_id=? AND h.batch=?`, c.id, h.batch)).map(x => x.id) : [h.class_lesson_id];
-  for (const id of ids) await qa.run('UPDATE homeroom_handouts SET grade=? WHERE class_lesson_id=?', grade, id);
+  for (const id of ids) await q.run('UPDATE homeroom_handouts SET grade=? WHERE class_lesson_id=?', grade, id);
   await audit(u.id, 'homeroom.grade', c.id, { classLesson: h.class_lesson_id, grade, ...(ids.length > 1 ? { versions: ids.length } : {}) });
   return ok({ grade, ids });
 }
@@ -417,12 +417,12 @@ export async function studentsFor(c, to) {
   return list.length ? ok({ students: list, target: 'group', all: list }) : fail('emptyGroup');
 }
 /** Open handouts of the class (games and lessons' versions). */
-export const openCount = async classId => (await qa.get('SELECT COUNT(*) n FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_id=?', classId)).n;
+export const openCount = async classId => (await q.get('SELECT COUNT(*) n FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_id=?', classId)).n;
 /** Students of the class who already have this game open in the class as free play (a handout, or one made in
  *  Classroom; a Homeroom lesson of the game is its own thing: services/homeroom-lessons.js checks those), among ids. */
 async function alreadyHave(c, gameId, ids, setId = null) {
   // (setId: one activity of a set game, which is its own thing beside the game's free play and its other activities)
-  const open = await qa.all(`SELECT cl.id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='game' JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind='game'
+  const open = await q.all(`SELECT cl.id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='game' JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind='game'
     LEFT JOIN homeroom_handouts h ON h.class_lesson_id=cl.id
     WHERE cl.class_id=? AND cl.removed_at IS NULL AND s.game_id=? AND h.hr_lesson IS NULL${setId ? ' AND s.options LIKE ?' : ''}`, c.id, gameId, ...(setId ? [`%chapter=${setId}%`] : []));
   if (!open.length) return [];
@@ -430,14 +430,14 @@ async function alreadyHave(c, gameId, ids, setId = null) {
   return ids.filter(id => open.some(r => !picks.has(r.id) || picks.get(r.id).has(id)));
 }
 /** A removed class lesson's Homeroom lesson (homeroom_handouts.hr_lesson), or '' (a plain handout, or work from Classroom). */
-export const hrLessonOf = async clId => ((await qa.get('SELECT hr_lesson FROM homeroom_handouts WHERE class_lesson_id=?', clId)) || {}).hr_lesson || '';
+export const hrLessonOf = async clId => ((await q.get('SELECT hr_lesson FROM homeroom_handouts WHERE class_lesson_id=?', clId)) || {}).hr_lesson || '';
 const HANDOUT_COLS = ['in_order', 'grade', 'target', 'created_by', 'problems', 'hr_lesson', 'version', 'batch'];
 /** Write a handout's row (homeroom_handouts) for a class lesson handed out now. One handed out before, taken back and
  *  now brought back (lessons.js assignAgain) already has one: it is replaced by this hand-out's (order, grading, who,
  *  when), and its simpler wording is dropped (the instructions are new). Feedback left on it stays. */
 export async function putHandout(clId, classId, v) {
   const row = { problems: 0, hr_lesson: null, version: '', batch: '', ...v };
-  await qa.run(`INSERT INTO homeroom_handouts(class_lesson_id, class_id, created_at, ${HANDOUT_COLS.join(', ')}) VALUES (?,?,?,${HANDOUT_COLS.map(() => '?').join(',')})
+  await q.run(`INSERT INTO homeroom_handouts(class_lesson_id, class_id, created_at, ${HANDOUT_COLS.join(', ')}) VALUES (?,?,?,${HANDOUT_COLS.map(() => '?').join(',')})
     ON CONFLICT(class_lesson_id) DO UPDATE SET created_at=excluded.created_at, simple_body='', due_min=NULL, ${HANDOUT_COLS.map(k => `${k}=excluded.${k}`).join(', ')}`,
   clId, classId, now(), ...HANDOUT_COLS.map(k => row[k]));
 }
@@ -460,7 +460,7 @@ export async function handOut(
   const bad = textProblem(text); if (bad) return fail(bad);
   // One of the teacher's own activities (a set of an official set game: the Hub catalog's My library,
   // services/homeroom-library.js): that game opening at the set, with the options its Assign page sends.
-  const set = setId ? await qa.get('SELECT id, game_id, owner_id FROM game_sets WHERE id=?', String(setId)) : null;
+  const set = setId ? await q.get('SELECT id, game_id, owner_id FROM game_sets WHERE id=?', String(setId)) : null;
   if (setId && (!set || set.owner_id !== u.id)) return fail('pickGame');
   const g = await games.getGame(String(set ? set.game_id : gameId || ''));
   if (!(await handable(u, g))) return fail('pickGame');
@@ -558,7 +558,7 @@ export async function handOutPlan(u, c, { lessonId, to, dueAt = null } = {}) {
   await audit(u.id, 'homeroom.planHandout', c.id, { classLesson: r.classLesson.id, lesson: l.id, target: who.target, students: who.all.length });
   return ok({ classLesson: r.classLesson, title: l.title, students: who.all.length });
 }
-export const handoutOf = async (c, clId) => (await qa.get(`SELECT h.*, cl.lesson_id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
+export const handoutOf = async (c, clId) => (await q.get(`SELECT h.*, cl.lesson_id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
   WHERE h.class_lesson_id=? AND h.class_id=?`, String(clId || ''), c.id)) || null;
 /** Take a handout off one desk (studentId) or off every desk (studentId empty). The class's teachers only. Work done
  *  on it is kept (as when any assignment is removed). -> { ok, removed: 'desk' | 'all' } */
@@ -567,7 +567,7 @@ export async function removeHandout(u, c, clId, studentId = null) {
   const h = await handoutOf(c, clId); if (!h) return fail('notFound');
   if (!studentId) {
     // a lesson's versions handed out together go together
-    const all = h.batch ? (await qa.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
+    const all = h.batch ? (await q.all(`SELECT h.class_lesson_id id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
       WHERE h.class_id=? AND h.batch=?`, c.id, h.batch)).map(x => x.id) : [h.class_lesson_id];
     for (const id of all) { const r = await L.unassign(u, id); if (!r.ok) return r; }
     await audit(u.id, 'homeroom.handoutRemove', c.id, { classLesson: h.class_lesson_id, ...(all.length > 1 ? { versions: all.length } : {}) });
@@ -588,7 +588,7 @@ export async function removeHandout(u, c, clId, studentId = null) {
 // instructions show again at the top of the game. Only for the class's own students with a desk; anyone else (a
 // teacher trying it, the class without Homeroom now) gets the lesson's usual frame.
 L.onPlayFrame(async (u, cl, step, t) => {
-  if (!u || !cl || !(await qa.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', cl.id))) return null;
+  if (!u || !cl || !(await q.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', cl.id))) return null;
   const c = await S.getClass(cl.class_id);
   if (!(await H.canUseDesk(u, c))) return null;
   // step 3a: the game page pulses too (public/js/homeroom-pulse.js: which handout, how long since the last input, the
@@ -606,7 +606,7 @@ L.onPlayFrame(async (u, cl, step, t) => {
 // list on /classes, the lesson page, a saved play link) asks here: for the class's own student with a desk, a handout
 // that waits on their desk opens a calm "Finish the one before it first" with the way back to the desk instead.
 L.onLessonWait(async (u, cl, t) => {
-  if (!u || !cl || !(await qa.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=? AND in_order=1', cl.id))) return null;
+  if (!u || !cl || !(await q.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=? AND in_order=1', cl.id))) return null;
   const c = await S.getClass(cl.class_id);
   if (!(await H.canUseDesk(u, c))) return null;
   const card = (await deskView(c, u)).find(x => x.id === cl.id);

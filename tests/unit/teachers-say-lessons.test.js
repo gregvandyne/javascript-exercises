@@ -8,7 +8,7 @@
 //     theirs);
 //   - a student's desk and their To do (the Class tab) say "activity", and a kid's /build builds activities;
 //   - the mechanism: teacherT, the browser strings, and every teacher variant has its key in every locale.
-import { reset, call, open, config, teacher, cls, mia, kid, mum, S, auth, q, games, official, qa } from './_live.js';
+import { reset, call, open, config, teacher, cls, mia, kid, mum, S, auth, games, official, q } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,7 +24,7 @@ Object.assign(config, { homeroom: true, homeroomUsers: [tia.username.toLowerCase
 const made = async (title, slug) => {
   const g = await games.createGame(official.id, { title, icon: '🍕' });
   const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=1 WHERE id=?", v.id, slug, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=1 WHERE id=?", v.id, slug, g.id);
   return games.getGame(g.id);
 };
 const pizza = await made('Fraction Pizza', 'fraction-pizza-sl');

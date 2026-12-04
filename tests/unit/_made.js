@@ -26,7 +26,7 @@ export const auth = await import('../../server/auth.js');
 export const F = await import('../../server/services/family.js');
 export const RL = await import('../../server/services/ratelimit.js');
 export const { LEGAL_UPDATED } = await import('../../server/routes/info.js');
-export const { q, uid, qa } = db;
+export const { uid, q } = db;
 
 export const PW = 'a-long-password-1';   // every test grown-up's password
 export const KID_PW = 'rainbow-77';
@@ -73,4 +73,4 @@ export async function linkByCode(g, child) {
   assert.equal((await as(child)('/api/me/family/answer', { method: 'POST', body: { answer: 'yes' } })).status, 200);
   return F.requestToken((await famOf(g)).id, child.id);
 }
-export const audits = async (action, target) => await qa.all('SELECT * FROM audit_log WHERE action=? AND (? IS NULL OR target=?) ORDER BY created_at', action, target ?? null, target ?? null);
+export const audits = async (action, target) => await q.all('SELECT * FROM audit_log WHERE action=? AND (? IS NULL OR target=?) ORDER BY created_at', action, target ?? null, target ?? null);

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -97,7 +97,7 @@ test('solo practice: the server checks the work itself and keeps counts and the 
 test('assigning from the Manipulatives page: a class lesson; each student their own stable, distinct questions', async () => {
   let r = await as(teacher, '/api/manipulatives/assign', { classId: cls.id, tasks: [T5, 'rekenreks/hidden-beads'], count: 3, dueAt: '2026-12-01' });
   assert.equal(r.status, 200, r.text); assert.equal(r.json.n, 6); assert.match(r.json.toast, /Room 9/);
-  const cl = await L.getClassLesson(r.json.classLesson.id), step = await qa.get("SELECT * FROM lesson_steps WHERE lesson_id=? AND kind='manip'", cl.lesson_id);
+  const cl = await L.getClassLesson(r.json.classLesson.id), step = await q.get("SELECT * FROM lesson_steps WHERE lesson_id=? AND kind='manip'", cl.lesson_id);
   assert.equal((await L.getLesson(cl.lesson_id)).kind, 'manip');
   const a = MT.setFor(step, amy.id), b = MT.setFor(step, bo.id);
   assert.equal(a.length, 6); assert.deepEqual(MT.setFor(step, amy.id), a, 'the same questions every time');
@@ -159,16 +159,16 @@ test('Homeroom: a task handed out is a graded handout; the desk card opens the s
   const lv = await HV.liveView(cls, bv);
   assert.equal(lv.desks[bo.id].where, 'tool'); assert.equal(lv.desks[bo.id].tool.slug, 'rekenreks');
   // the live board and the problem (memory only), drawn by the board
-  const step = await qa.get("SELECT s.* FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=? AND s.kind='manip'", r.classLesson.id);
+  const step = await q.get("SELECT s.* FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=? AND s.kind='manip'", r.classLesson.id);
   const qs = MT.setFor(step, bo.id), v = variation(qs[0].id, qs[0].seed);
   assert.ok((await MT.putLive(bo, r.classLesson.id, { state: v.setup, space: { w: 600, h: 300 }, i: 0, box: '2' })).ok);
   assert.equal((await MT.putLive(amy, r.classLesson.id, { state: v.setup, i: 0 })).ok, false, 'not hers');
   const b = (await HT.boardsOf(cls, [bo.id])).get(bo.id);
   assert.equal(b.tool, 'rekenreks'); assert.equal(b.session, ''); assert.equal(b.prob.prompt, v.prompt); assert.equal(b.prob.box, '2'); assert.equal(b.prob.n, 5);
   assert.ok((await HT.versionsOf(cls)).get(bo.id));
-  for (const t of await qa.all("SELECT name FROM sqlite_master WHERE type='table'")) {
-    const cols = (await qa.all(`PRAGMA table_info(${t.name})`)).map(c => c.name);
-    for (const c of cols) assert.equal((await qa.get(`SELECT COUNT(*) n FROM ${t.name} WHERE CAST(${c} AS TEXT) LIKE ?`, `%${v.prompt.slice(0, 30)}%`)).n, 0, `the problem is never stored (${t.name}.${c})`);
+  for (const t of await q.all("SELECT name FROM sqlite_master WHERE type='table'")) {
+    const cols = (await q.all(`PRAGMA table_info(${t.name})`)).map(c => c.name);
+    for (const c of cols) assert.equal((await q.get(`SELECT COUNT(*) n FROM ${t.name} WHERE CAST(${c} AS TEXT) LIKE ?`, `%${v.prompt.slice(0, 30)}%`)).n, 0, `the problem is never stored (${t.name}.${c})`);
   }
   // Needs a look: three wrong checks in a row
   for (let k = 0; k < 3; k++) await P.manipAnswer(bo, r.classLesson.id, step.id, 0, 'check', {});
@@ -204,8 +204,8 @@ test('the catalog lists each tool\'s practice tasks as lessons; the hand-out rou
 test('deleting an account takes its practice counts', async () => {
   const kidAlone = await createUser({ username: 'MtsAlone', password: 'secret123' });
   await MT.practiceCheck(kidAlone, { task: T5, seed: 3, work: sol(T5, 3).work, first: true });
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_practice WHERE user_id=?', kidAlone.id)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_practice WHERE user_id=?', kidAlone.id)).n, 1);
   const r = await deleteAccount(kidAlone.id, boss, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.ok(r.ok, r.code);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM manip_practice WHERE user_id=?', kidAlone.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM manip_practice WHERE user_id=?', kidAlone.id)).n, 0);
 });

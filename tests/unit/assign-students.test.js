@@ -23,7 +23,7 @@ process.env.CLASSROOM_API_BASE = room.url;
 const { config, parseTokenKey } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -38,7 +38,7 @@ const owner = await createUser({ username: 'SomeOwner', password: 'owner-pass-12
 const GAME = await (async () => {
   const g = await games.createGame(owner.id, { title: 'Tally Tap' });
   const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE games SET status='published', visibility='public', source='seed', published_version_id=? WHERE id=?", v.id, g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', source='seed', published_version_id=? WHERE id=?", v.id, g.id);
   return await games.getGame(g.id);
 })();
 let server, base;
@@ -162,7 +162,7 @@ test('changing the students later: work by a student taken off stops counting; W
   const cl = (await L.classLessons(x.c.id)).find(z => z.lesson_id === l.id);
   // Cal did all the work (late, and a quiz scored 1 of 2) while it was for everyone.
   assert.ok((await P.markDone(x.cal, cl.id, steps[0].id)).ok);
-  await qa.run(`INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, marks, started_at, done_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`, cl.id, steps[1].id, x.cal.id, 'done', '10', Date.now(), Date.now(), Date.now());
+  await q.run(`INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, marks, started_at, done_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`, cl.id, steps[1].id, x.cal.id, 'done', '10', Date.now(), Date.now(), Date.now());
   let cal = (await P.classProgress(x.c.id)).students.find(p => p.id === x.cal.id);
   assert.equal(cal.overall, 100); assert.equal(cal.score.pct, 50); assert.equal(cal.lateCount, 1);
   // The ⋯ menu's form: Some students, Ann only.
@@ -216,15 +216,15 @@ test('only the class\'s active students: outsiders and other classes\' students 
   // A student who left the class can't be picked either.
   assert.ok((await L.assign(x.teacher, x.c.id, l.id, {})).ok);
   const cl = (await L.classLessons(x.c.id))[0];
-  S.removeFromClass ? await S.removeFromClass({ id: x.admin.id }, x.c.id, x.bea.id) : await qa.run("UPDATE class_members SET status='left' WHERE class_id=? AND user_id=?", x.c.id, x.bea.id);
+  S.removeFromClass ? await S.removeFromClass({ id: x.admin.id }, x.c.id, x.bea.id) : await q.run("UPDATE class_members SET status='left' WHERE class_id=? AND user_id=?", x.c.id, x.bea.id);
   assert.equal((await L.setStudents(x.teacher, cl.id, [x.bea.id])).code, 'notInClass');
   assert.equal((await post(`/api/class-lessons/${cl.id}`, x.teacher, { who: 'some', students: [x.dot.id] })).status, 400);
   assert.deepEqual(await L.studentsOfLesson(cl.id), [], 'unchanged');
   // Assign a game with the same rule (the Assign page): a refused list leaves no lesson behind.
-  const before = (await qa.get('SELECT COUNT(*) n FROM lessons WHERE school_id=?', x.s.id)).n;
+  const before = (await q.get('SELECT COUNT(*) n FROM lessons WHERE school_id=?', x.s.id)).n;
   const g = await post('/api/teach/assign-game', x.teacher, { gameId: GAME.id, classId: x.c.id, who: 'some', students: [x.dot.id] });
   assert.equal(g.status, 400);
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM lessons WHERE school_id=?', x.s.id)).n, before);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM lessons WHERE school_id=?', x.s.id)).n, before);
   const ok = await post('/api/teach/assign-game', x.teacher, { gameId: GAME.id, classId: x.c.id, who: 'some', students: [x.cal.id] });
   assert.equal(ok.status, 200, JSON.stringify(ok.json));
   const gcl = (await L.classLessons(x.c.id)).find(z => z.kind === 'game');
@@ -273,7 +273,7 @@ async function linked(x, students) {
 test('Google Classroom: a lesson for some students is never posted, shared or announced; grades go only to them', async () => {
   const x = await school();
   const subs = { [x.ann.id]: '500000000000000000001', [x.bea.id]: '500000000000000000002', [x.cal.id]: '500000000000000000003' };
-  for (const [uid, sub] of Object.entries(subs)) await qa.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', sub, uid, `${sub}@dwes.test`, 'dwes.test', Date.now());
+  for (const [uid, sub] of Object.entries(subs)) await q.run('INSERT INTO google_identities(sub, user_id, email, hd, created_at) VALUES (?,?,?,?,?)', sub, uid, `${sub}@dwes.test`, 'dwes.test', Date.now());
   await linked(x, Object.values(subs).map((userId, i) => ({ userId, fullName: `Kid ${i}` })));
   const { l } = await x.lesson('Some for Google');
   const calls = room.calls.length;
@@ -306,7 +306,7 @@ test('Google Classroom: a lesson for some students is never posted, shared or an
   const cw = room.courseWork.get((await GC.postOf(wcl.id)).coursework_id);
   assert.equal(cw.submissions.find(z => z.userId === subs[x.ann.id]).draftGrade, 100);
   assert.equal(cw.submissions.find(z => z.userId === subs[x.cal.id]).draftGrade, undefined, 'Cal is not on the list');
-  assert.deepEqual((await qa.all('SELECT user_id FROM gc_grades WHERE class_lesson_id=?', wcl.id)).map(r => r.user_id), [x.ann.id]);
+  assert.deepEqual((await q.all('SELECT user_id FROM gc_grades WHERE class_lesson_id=?', wcl.id)).map(r => r.user_id), [x.ann.id]);
   assert.match((await get(`/class/${x.c.id}/google-classroom`, x.teacher)).text, /grades go only to the students it(?:'|&#39;|&#x27;)s assigned to/);
 });
 

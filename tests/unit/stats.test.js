@@ -3,7 +3,7 @@
 process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_REQUESTS = '0';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { today, qa } = await import('../../server/db.js');
+const { today, q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const traffic = await import('../../server/services/traffic.js');
@@ -17,7 +17,7 @@ test.after(() => server.close());
 const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1';
 const visit = (path, ua = CHROME, extra = {}) => fetch(base + path, { headers: { accept: 'text/html', 'user-agent': ua, ...extra }, redirect: 'manual' });
-const views = async area => ((await qa.get('SELECT views FROM traffic WHERE day=? AND area=?', today(), area)) || { views: 0 }).views;
+const views = async area => ((await q.get('SELECT views FROM traffic WHERE day=? AND area=?', today(), area)) || { views: 0 }).views;
 
 test('page views count by area; each visitor once a day; bots, APIs, files and errors do not count', async () => {
   await visit('/'); await visit('/'); await visit('/search');
@@ -28,10 +28,10 @@ test('page views count by area; each visitor once a day; bots, APIs, files and e
   await fetch(base + '/', { headers: { accept: 'application/json', 'user-agent': CHROME } });
   assert.equal(await views('home'), 3); assert.equal(await views('_visitors'), 2); assert.equal(await views('game'), 0, '404s are not visits');
   // only salted hashes are stored, and old ones are forgotten
-  const h = (await qa.all('SELECT h FROM visit_seen')).map(r => r.h);
+  const h = (await q.all('SELECT h FROM visit_seen')).map(r => r.h);
   assert.ok(h.every(x => /^[\w-]{16}$/.test(x) && !x.includes('127')));
-  await qa.run("INSERT INTO visit_seen(day, h) VALUES ('2020-01-01', 'old')");
-  await traffic.pruneVisitors(); assert.equal((await qa.get("SELECT COUNT(*) n FROM visit_seen WHERE day='2020-01-01'")).n, 0);
+  await q.run("INSERT INTO visit_seen(day, h) VALUES ('2020-01-01', 'old')");
+  await traffic.pruneVisitors(); assert.equal((await q.get("SELECT COUNT(*) n FROM visit_seen WHERE day='2020-01-01'")).n, 0);
   assert.equal(traffic.areaOf('/play/x'), 'play'); assert.equal(traffic.areaOf('/studio/abc'), 'build'); assert.equal(traffic.areaOf('/weird'), 'other');
   for (const p of ['/teach', '/teach/lessons/abc', '/class/x', '/class/x/progress', '/school/oak-hill', '/classes']) assert.equal(traffic.areaOf(p), 'school', p);
   assert.equal(traffic.areaOf('/classy'), 'other', 'word boundary: only the real school pages');
@@ -47,7 +47,7 @@ test('AI usage is logged per model with tokens; stats add up users, games, plays
   const s = m.find(x => x.model === 'claude-sonnet-5-5'); assert.equal(s.input, 1000); assert.equal(s.cache_read, 2000); assert.equal(s.output, 500); assert.ok(s.usd > 0);
   const u = await createUser({ username: 'StatsKid', password: 'secret123' });
   const g = await games.createGame(u.id, { title: 'Stat Game' });
-  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id='x' WHERE id=?", g.id);
+  await q.run("UPDATE games SET status='published', visibility='public', published_version_id='x' WHERE id=?", g.id);
   await games.recordPlay(g.id, u.id); await games.recordPlay(g.id, null);
   const k = await stats.kpis();
   assert.ok(k.users.accounts >= 1); assert.ok(k.users.newToday >= 1); assert.equal(k.games.live, 1); assert.equal(k.plays.today, 2);

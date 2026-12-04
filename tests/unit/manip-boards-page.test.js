@@ -12,7 +12,7 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const L = await import('../../public/js/manip-library.js');
 
 let server, base;
@@ -34,11 +34,11 @@ async function seed(u, { templates = 8, recent = 12 } = {}) {
   const t0 = Date.now() - 3600e3;
   for (let i = 0; i < templates; i++) {
     const id = (await M.saveBoard(u, { tool: TOOLS[i % 4], title: `Template ${i + 1}`, state: {} })).board.id;
-    await qa.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
+    await q.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
   }
   for (let i = 0; i < recent; i++) {
     const id = (await M.autosave(u, { tool: TOOLS[(i + 1) % 4], title: `Recent ${i + 1}`, state: {} })).board.id;
-    await qa.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
+    await q.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
   }
 }
 
@@ -78,7 +78,7 @@ test('the state: every template with ?all=1 (the home keeps 100), the count alwa
   assert.equal(home.json.boards[0].title, 'Template 104', 'newest first');
   const all = await as(u)('/api/manipulatives/state?all=1');
   assert.equal(all.json.boards.length, 104); assert.equal(all.json.boards.at(-1).title, 'Template 1');
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?", u.id)).n, 116);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?", u.id)).n, 116);
 });
 
 test('/manipulatives/boards: a host\'s page, never indexed; anyone else (signed out, a student, a plain user) gets the 404', async () => {

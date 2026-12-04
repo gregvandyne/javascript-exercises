@@ -16,7 +16,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config, parseStripe } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { uid, today, qa, txa } = await import('../../server/db.js');
+const { uid, today, q, tx } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const B = await import('../../server/services/billing.js');
@@ -63,21 +63,21 @@ const kid = async () => await auth.createUser({ username: `Chk${++n}${uid(4)}`, 
 async function grownup({ tester = true } = {}) {
   const u = await auth.createUser({ username: `Par${++n}${uid(4)}`, password: PW, accountType: 'grownup' });
   await F.ensureFamily(u);
-  if (tester) await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
+  if (tester) await q.run('UPDATE users SET billing_tester=1 WHERE id=?', u.id);
   return await auth.getUser(u.id);
 }
 /** A grown-up with a linked child, signed in, password typed again. */
 async function family({ tester = true, fresh = true } = {}) {
   const g = await grownup({ tester }); const child = await kid(); const fam = await F.familyOfOwner(g.id);
-  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, Date.now(), Date.now());
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, Date.now(), Date.now());
   const who = await signIn(g);
   if (fresh) await C.markReauth(who.sid);
   return { g, child, fam, who };
 }
 const checkout = (who, body = { interval: 'month' }) => call(who, '/api/billing/family/checkout', { method: 'POST', body });
 const lastCheckoutParams = () => fake.requests.filter(r => r.method === 'POST' && r.path === '/v1/checkout/sessions').at(-1);
-const audits = async (action, target) => await qa.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
-const subRow = async id => await qa.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', id);
+const audits = async (action, target) => await q.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
+const subRow = async id => await q.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', id);
 /** Pays a session on the fake hosted page (it makes the subscription and sends the webhooks), as the browser would. */
 async function pay(url) {
   const r = await fetch(url, { redirect: 'manual' });
@@ -95,7 +95,7 @@ async function payingFamily(opts = {}) {
 }
 /** One Builder message charged like agent.js does (charge and row in one transaction). -> the charge or false */
 async function build(user, { pro = false, usd = 0, refund = false } = {}) {
-  return await txa(async () => {
+  return await tx(async () => {
     const c = await usage.takeTurn(user, today(), { pro });
     if (!c) return false;
     const gid = uid(10);
@@ -158,7 +158,7 @@ test('step-up: the password again before checkout (10 minutes), wrong ones count
   assert.equal(await C.reauthFresh((await signIn(g)).sid), false, 'another sign-in of the same account is not stepped up');
   // Within 10 minutes no password is needed; after it, again.
   assert.equal((await checkout(who, { interval: 'year' })).status, 200);
-  await qa.run('UPDATE sessions SET reauth_at=? WHERE id=?', Date.now() - C.STEP_UP_MS - 1000, who.sid);
+  await q.run('UPDATE sessions SET reauth_at=? WHERE id=?', Date.now() - C.STEP_UP_MS - 1000, who.sid);
   assert.equal((await checkout(who)).status, 403);
   // 5 wrong passwords (one above): then 429, even with the right one.
   resetLimits();
@@ -241,7 +241,7 @@ test('one open Checkout per family: a new one expires the old one; an old one pa
   const second = (await checkout(who)).json.redirect.split('/pay/')[1];
   assert.equal(fake.st.sessions.get(first).status, 'expired');
   assert.equal(fake.st.sessions.get(second).status, 'open');
-  assert.equal((await qa.get("SELECT session_id FROM billing_checkouts WHERE owner_kind='family' AND owner_id=?", fam.id)).session_id, second);
+  assert.equal((await q.get("SELECT session_id FROM billing_checkouts WHERE owner_kind='family' AND owner_id=?", fam.id)).session_id, second);
   // The open one is paid at Stripe but no webhook arrived yet: a new attempt says the payment is on its way.
   const s = fake.st.sessions.get(second); const sub = fake.subscription({ customer: s.customer, metadata: s.metadata });
   Object.assign(s, { status: 'complete', payment_status: 'paid', subscription: sub.id });
@@ -250,7 +250,7 @@ test('one open Checkout per family: a new one expires the old one; an old one pa
   // Its webhook arrives: the plan is on and the open session is forgotten.
   await fake.emit('checkout.session.completed', second);
   assert.equal((await B.ownerPlan('family', fam.id)).entitled, true);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM billing_checkouts WHERE owner_kind='family' AND owner_id=?", fam.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM billing_checkouts WHERE owner_kind='family' AND owner_id=?", fam.id)).n, 0);
   // Already entitled: no new Checkout (Manage billing instead).
   const again = await checkout(who);
   assert.equal(again.status, 409); assert.match(again.json.error, /already has a plan/);
@@ -258,7 +258,7 @@ test('one open Checkout per family: a new one expires the old one; an old one pa
   const f2 = await family(); const sid = (await checkout(f2.who)).json.redirect.split('/pay/')[1];
   fake.st.sessions.get(sid).status = 'expired';
   await fake.emit('checkout.session.expired', sid);
-  assert.equal((await qa.get("SELECT COUNT(*) n FROM billing_checkouts WHERE owner_kind='family' AND owner_id=?", f2.fam.id)).n, 0);
+  assert.equal((await q.get("SELECT COUNT(*) n FROM billing_checkouts WHERE owner_kind='family' AND owner_id=?", f2.fam.id)).n, 0);
 });
 
 test('paying on Stripe\'s page: webhooks turn the plan on; the return page shows it; audit trail', async () => {
@@ -318,7 +318,7 @@ test('two Checkouts paid: the second plan is cancelled and refunded, flagged dup
   // A second tab: the first session is expired at Stripe by the second checkout, so pay the first by hand meanwhile.
   const sess1 = fake.st.sessions.get(s1); const subA = fake.subscription({ customer: sess1.customer, metadata: sess1.metadata });
   Object.assign(sess1, { status: 'complete', payment_status: 'paid', subscription: subA.id });
-  await qa.run("DELETE FROM billing_checkouts WHERE owner_kind='family' AND owner_id=?", fam.id);   // as if the tab started before
+  await q.run("DELETE FROM billing_checkouts WHERE owner_kind='family' AND owner_id=?", fam.id);   // as if the tab started before
   const s2 = (await checkout(who)).json.redirect.split('/pay/')[1];
   await fake.emit('customer.subscription.created', subA.id);
   await fake.emit('checkout.session.completed', s1);
@@ -398,7 +398,7 @@ test('the Customer Portal: step-up, the family\'s own Customer only, audited', a
   let r = await call(fresh.who, '/api/billing/portal', { method: 'POST', body: {} });
   assert.equal(r.status, 409); assert.match(r.json.error, /nothing to manage/);
   const a = await payingFamily();
-  await qa.run('UPDATE sessions SET reauth_at=NULL WHERE id=?', a.who.sid);
+  await q.run('UPDATE sessions SET reauth_at=NULL WHERE id=?', a.who.sid);
   r = await call(a.who, '/api/billing/portal', { method: 'POST', body: {} });
   assert.equal(r.status, 403); assert.equal(r.json.field, 'password');
   r = await call(a.who, '/api/billing/portal', { method: 'POST', body: { password: PW } });
@@ -424,7 +424,7 @@ test('the Customer Portal: step-up, the family\'s own Customer only, audited', a
 test('a family child: the free daily messages first, then the family\'s extras (shared, monthly), then the limit', async () => {
   const a = await payingFamily();
   const sib = await kid();
-  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", a.fam.id, sib.id, Date.now(), Date.now());
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", a.fam.id, sib.id, Date.now(), Date.now());
   let al = await usage.allowanceFor(a.child);
   assert.deepEqual({ source: al.source, left: al.left, freeLeft: al.freeLeft, extraLeft: al.extraLeft, familyId: al.familyId }, { source: 'free', left: 3 + 4, freeLeft: 3, extraLeft: 5, familyId: a.fam.id });
   for (let i = 0; i < 3; i++) assert.equal((await build(a.child)).source, 'free', 'free daily ones first');
@@ -490,7 +490,7 @@ test('the extras stop at the $ backstop and when the paid pool is spent; the fre
   assert.equal(al.extraLeft, 0); assert.equal(al.source, 'free');
   // The paid pool's spend is not the free pool's.
   assert.ok((await aiBudget.status(undefined, 'free')).today < 1 || (await aiBudget.status(undefined, 'free')).today === (await aiBudget.spent()).today - (await aiBudget.paidSpent()).today);
-  await qa.run("DELETE FROM ai_spend_pool WHERE pool='paid'"); await qa.run('DELETE FROM ai_spend');
+  await q.run("DELETE FROM ai_spend_pool WHERE pool='paid'"); await q.run('DELETE FROM ai_spend');
 });
 
 test('while the free AI pool rests, a family child builds from the extras (paid pool); others rest', async () => {
@@ -512,7 +512,7 @@ test('while the free AI pool rests, a family child builds from the extras (paid 
     config.aiHardMonthlyUsd = 0.05;
     assert.equal((await aiBudget.status(undefined, 'paid')).reason, 'hard');
     assert.equal(await anthropic.resting('paid'), true);
-  } finally { config.aiDailyBudgetUsd = saved; await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool'); }
+  } finally { config.aiDailyBudgetUsd = saved; await q.run('DELETE FROM ai_spend'); await q.run('DELETE FROM ai_spend_pool'); }
 });
 
 test('the Studio counter: free left of the daily ones, plus the extras this month (numbers only)', async () => {
@@ -629,7 +629,7 @@ test('a Builder message of a family child past the free ones: charged to the fam
   const events = [];
   const r = await runTurn({ user: a.child, gameId: g.id, text: 'a fox catching apples', provider: 'mock', emit: (name, d) => events.push([name, d]) });
   assert.equal(r.ok, true, JSON.stringify(r));
-  const row = await qa.get('SELECT charged_to, weight FROM builder_turns WHERE game_id=? AND charged_day IS NOT NULL', g.id);
+  const row = await q.get('SELECT charged_to, weight FROM builder_turns WHERE game_id=? AND charged_day IS NOT NULL', g.id);
   assert.equal(row.charged_to, `family:${a.fam.id}`);
   const done = events.filter(e => e[0] === 'done').at(-1)[1];
   assert.equal(done.freeLeft, 0); assert.equal(done.extraLeft, 4);
@@ -679,7 +679,7 @@ test('a plan stuck past its grace stops a new Checkout (fix the payment instead)
   fake.update(a.subId, { status: 'past_due' });
   await fake.emit('customer.subscription.updated', a.subId);
   assert.equal((await B.ownerPlan('family', a.fam.id)).entitled, true, 'inside the grace');
-  await qa.run('UPDATE billing_subscriptions SET grace_until=? WHERE stripe_subscription_id=?', Date.now() - 1000, a.subId);
+  await q.run('UPDATE billing_subscriptions SET grace_until=? WHERE stripe_subscription_id=?', Date.now() - 1000, a.subId);
   assert.equal((await B.ownerPlan('family', a.fam.id)).entitled, false);
   const r = await checkout(a.who);
   assert.equal(r.status, 409); assert.match(r.json.error, /didn't go through\. Update your card in Manage billing/);
@@ -706,13 +706,13 @@ test('a plan stuck past its grace stops a new Checkout (fix the payment instead)
   // A plan that recovers with no other plan stays, as before.
   const c = await payingFamily();
   fake.update(c.subId, { status: 'past_due' }); await fake.emit('customer.subscription.updated', c.subId);
-  await qa.run('UPDATE billing_subscriptions SET grace_until=? WHERE stripe_subscription_id=?', Date.now() - 1000, c.subId);
+  await q.run('UPDATE billing_subscriptions SET grace_until=? WHERE stripe_subscription_id=?', Date.now() - 1000, c.subId);
   fake.update(c.subId, { status: 'active' }); await fake.emit('customer.subscription.updated', c.subId);
   assert.equal((await subRow(c.subId)).flag, null); assert.equal((await B.ownerPlan('family', c.fam.id)).entitled, true);
 });
 
 test('the paid pool keeps a family\'s share for the month after it stops paying: the others keep their extras', async () => {
-  await qa.run("DELETE FROM ai_spend_pool"); await qa.run('DELETE FROM ai_spend');
+  await q.run("DELETE FROM ai_spend_pool"); await q.run('DELETE FROM ai_spend');
   try {
     const a = await payingFamily(), b = await payingFamily();
     for (let i = 0; i < 3; i++) await build(a.child);
@@ -729,7 +729,7 @@ test('the paid pool keeps a family\'s share for the month after it stops paying:
     for (let i = 0; i < 3; i++) await build(b.child);
     const al = await usage.allowanceFor(b.child);
     assert.equal(al.extraLeft, 5); assert.equal(al.source, `family:${b.fam.id}`);
-  } finally { await qa.run("DELETE FROM ai_spend_pool"); await qa.run('DELETE FROM ai_spend'); }
+  } finally { await q.run("DELETE FROM ai_spend_pool"); await q.run('DELETE FROM ai_spend'); }
 });
 
 test('a family child in a school without a plan keeps the extras but sees only "{left} left today" (a class context)', async () => {
@@ -737,16 +737,16 @@ test('a family child in a school without a plan keeps the extras but sees only "
   assert.equal((await usage.allowanceFor(a.child)).familyId, a.fam.id);
   const boss = await auth.createUser({ username: `Boss${uid(4)}`, password: 'boss-password-1', role: 'admin' });
   const school = (await SC.createSchool(boss, { name: `Chk School ${uid(4)}` })).school;
-  await qa.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',?)", school.id, a.child.id, Date.now());
+  await q.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',?)", school.id, a.child.id, Date.now());
   const al = await usage.allowanceFor(a.child);
   assert.equal(al.familyId, a.fam.id); assert.equal(al.extraLeft, null); assert.equal(al.classContext, true);
   assert.deepEqual(await usage.counter(a.child), { turnsLeft: 7, freeLeft: 7, extraLeft: null, sparkLeft: null, classContext: true });
-  await qa.run("UPDATE school_members SET status='left', left_at=? WHERE school_id=? AND user_id=?", Date.now(), school.id, a.child.id);
+  await q.run("UPDATE school_members SET status='left', left_at=? WHERE school_id=? AND user_id=?", Date.now(), school.id, a.child.id);
   assert.deepEqual(await usage.counter(a.child), { turnsLeft: 7, freeLeft: 3, extraLeft: 5, sparkLeft: null, classContext: false }, 'out of school: the "+N" counter again');
 });
 
 test('funnel counts (services/funnel.js): Checkout started once per try; Paid once, from the webhook', async () => {
-  const count = async step => (await qa.get('SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step=?', step)).n;
+  const count = async step => (await q.get('SELECT COALESCE(SUM(n),0) n FROM funnel_counts WHERE step=?', step)).n;
   const started0 = await count('parent.checkout'), paid0 = await count('parent.paid');
   const f = await family();
   assert.equal((await checkout(f.who)).status, 200);
@@ -755,7 +755,7 @@ test('funnel counts (services/funnel.js): Checkout started once per try; Paid on
   assert.equal((await checkout(f.who, { interval: 'week' })).status, 400);
   assert.equal(await count('parent.checkout'), started0 + 1, 'a refused request does not');
   // A day later it is a new try.
-  await qa.run("UPDATE billing_checkouts SET created_at=created_at-? WHERE owner_kind='family' AND owner_id=?", 2 * 86400e3, f.fam.id);
+  await q.run("UPDATE billing_checkouts SET created_at=created_at-? WHERE owner_kind='family' AND owner_id=?", 2 * 86400e3, f.fam.id);
   assert.equal((await checkout(f.who)).status, 200);
   assert.equal(await count('parent.checkout'), started0 + 2);
   assert.equal(await count('parent.paid'), paid0);

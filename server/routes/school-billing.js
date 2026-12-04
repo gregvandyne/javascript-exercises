@@ -30,14 +30,14 @@ import * as B from '../services/billing.js';
 import * as PA from '../services/plan-asks.js';
 import * as TP from '../services/teacher-plan.js';
 import { stepUp, passwordField, stripeTrouble } from './family.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { ico } from '../views/icon.js';
 
 /** The two-letter country of a school's "Set up my school" request ("United Kingdom" -> 'GB'), for the invoice form;
  *  '' when there is no request or the name isn't one we recognise. */
 let REGIONS = null;
 export async function requestCountry(schoolId) {
-  const r = await qa.get("SELECT country FROM school_requests WHERE school_id=? ORDER BY created_at DESC LIMIT 1", schoolId);
+  const r = await q.get("SELECT country FROM school_requests WHERE school_id=? ORDER BY created_at DESC LIMIT 1", schoolId);
   const name = r && String(r.country || '').trim().toLowerCase().replace(/[.]/g, '');
   if (!name) return '';
   if (/^[a-z]{2}$/.test(name)) return name.toUpperCase();

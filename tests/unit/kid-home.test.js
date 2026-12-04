@@ -10,7 +10,7 @@ const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const auth = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const SC = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
 const P = await import('../../server/services/progress.js');
@@ -154,7 +154,7 @@ test('My points: this week by default, the period chips, their own points, the c
   assert.match(p, /A point for Teamwork/); assert.doesNotMatch(p, /Hard work|Kindness/, 'no row per whole-class award');
   assert.doesNotMatch(p, /Focus|Zed/, 'never another student\'s points');
   // An older award: in This month or All time, not This week (unless the month started this week).
-  await qa.run("UPDATE dash_point_awards SET at=? WHERE class_id=? AND reason='teamwork'", Date.now() - 20 * 864e5, maths.id);
+  await q.run("UPDATE dash_point_awards SET at=? WHERE class_id=? AND reason='teamwork'", Date.now() - 20 * 864e5, maths.id);
   assert.match(section((await get('/home', pupil)).text, 'my-points'), /id="kh-pts-n">0</);
   assert.match(section((await get('/home?points=all', pupil)).text, 'my-points'), /id="kh-pts-n">1<\/span><span><b>point so far/);
 });
@@ -162,7 +162,7 @@ test('My points: this week by default, the period chips, their own points, the c
 test('My progress and History: from the gradebook (activities done, the Score); finished work newest first, with See all', async () => {
   const cl = await lessonOf(maths, 'Word Hunt'), step = (await L.steps(cl.lesson_id))[0];
   assert.ok((await P.gameScore(pupil, cl.id, step.id, 9, '', false, 10)).ok);
-  await qa.run("UPDATE step_progress SET status='done', updated_at=? WHERE class_lesson_id=? AND user_id=?", Date.now(), cl.id, pupil.id);
+  await q.run("UPDATE step_progress SET status='done', updated_at=? WHERE class_lesson_id=? AND user_id=?", Date.now(), cl.id, pupil.id);
   const r = (await get('/home', pupil)).text;
   const prog = section(r, 'my-progress');
   assert.match(prog, /<b dir="auto">Maths 4B<\/b>/);

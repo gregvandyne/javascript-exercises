@@ -27,7 +27,7 @@ import * as billing from '../services/billing.js';
 import * as sparks from '../services/sparks.js';
 import * as stripe from '../services/stripe.js';
 import { readiness } from '../services/billing-ready.js';
-import { audit, q, qa } from '../db.js';
+import { audit, q } from '../db.js';
 import { config } from '../config.js';
 import * as webSearch from '../builder/search.js';
 import { cancel as cancelBuild } from '../builder/runner.js';
@@ -321,7 +321,7 @@ async function peopleTab(req) {
   const f = peopleQuery(req);
   const r = await AA.listUsers(f);
   const c = await AU.signupCounts(), act = await AA.activeCounts();
-  const accounts = (await qa.get('SELECT COUNT(*) n FROM users WHERE is_guest=0 AND username<>?', OFFICIAL)).n;
+  const accounts = (await q.get('SELECT COUNT(*) n FROM users WHERE is_guest=0 AND username<>?', OFFICIAL)).n;
   const link = over => peopleLink({ ...f, page: 1, ...over });
   const sortLink = k => link({ sort: k, dir: f.sort === k ? (f.dir === 'asc' ? 'desc' : 'asc') : AA.SORTS[k][1] });
   const th = ([k, label]) => {
@@ -450,7 +450,7 @@ const welcomeForm = (w, s) => html`<details class="asection welcomefold" id="wel
 async function messagesTab(req) {
   const threads = await team.adminThreads();
   const lim = await team.announceLimits();
-  const schools = await qa.all('SELECT id, name FROM schools WHERE archived_at IS NULL ORDER BY name COLLATE NOCASE LIMIT 500');
+  const schools = await q.all('SELECT id, name FROM schools WHERE archived_at IS NULL ORDER BY name COLLATE NOCASE LIMIT 500');
   const recent = await team.recentAnnouncements(10);
   const unread = threads.reduce((a, th) => a + (th.unread || 0), 0);
   // Conversations first (what the tab's badge counts), then announcements, then the three automatic welcomes.
@@ -809,11 +809,11 @@ const dash = (path) => `https://dashboard.stripe.com/${stripe.billingMode() === 
 const day = t => (t ? new Date(t).toISOString().slice(0, 10) : '–');
 async function ownerCell(r) {
   if (r.owner_kind === 'family') {
-    const o = await qa.get('SELECT u.username FROM families f JOIN users u ON u.id=f.owner_id WHERE f.id=?', r.owner_id);
+    const o = await q.get('SELECT u.username FROM families f JOIN users u ON u.id=f.owner_id WHERE f.id=?', r.owner_id);
     return o ? html`Family of <a href="/admin?tab=users&amp;username=${encodeURIComponent(o.username)}">@${o.username}</a>` : html`Family ${r.owner_id} (gone)`;
   }
   if (r.owner_kind === 'teacher') {
-    const o = await qa.get('SELECT username FROM users WHERE id=?', r.owner_id);
+    const o = await q.get('SELECT username FROM users WHERE id=?', r.owner_id);
     return o ? html`Teacher <a href="/admin?tab=users&amp;username=${encodeURIComponent(o.username)}">@${o.username}</a>` : html`Teacher ${r.owner_id} (gone)`;
   }
   const sc = await getSchool(r.owner_id);
@@ -822,8 +822,8 @@ async function ownerCell(r) {
 /** The Teacher plan on /admin/billing (services/teacher-plan.js): teachers' own plans and schools' teacher seats, their
  *  trials (trialing / converted / ended, trial end dates) and the legacy per-student school plans still running. */
 async function teacherSection(lm) {
-  const rows = await qa.all("SELECT * FROM billing_subscriptions WHERE livemode=? AND plan='teacher' ORDER BY COALESCE(trial_end, current_period_end) DESC LIMIT 300", lm);
-  const legacy = await qa.all("SELECT * FROM billing_subscriptions WHERE livemode=? AND plan='school' AND status NOT IN ('canceled','incomplete_expired') ORDER BY current_period_end", lm);
+  const rows = await q.all("SELECT * FROM billing_subscriptions WHERE livemode=? AND plan='teacher' ORDER BY COALESCE(trial_end, current_period_end) DESC LIMIT 300", lm);
+  const legacy = await q.all("SELECT * FROM billing_subscriptions WHERE livemode=? AND plan='school' AND status NOT IN ('canceled','incomplete_expired') ORDER BY current_period_end", lm);
   const st = await teacherPlan.trialStats();
   const count = s => rows.filter(r => r.status === s).length;
   const rate = st.converted + st.ended ? Math.round((st.converted / (st.converted + st.ended)) * 100) : null;
@@ -852,7 +852,7 @@ async function teacherSection(lm) {
  *  webhook takes back what is left. */
 async function sparkSection() {
   const tot = await sparks.totals(), list = await sparks.recentPacks(50);
-  const famOf = async fid => await qa.get('SELECT u.username FROM families f JOIN users u ON u.id=f.owner_id WHERE f.id=?', fid);
+  const famOf = async fid => await q.get('SELECT u.username FROM families f JOIN users u ON u.id=f.owner_id WHERE f.id=?', fid);
   return html`<section class="panel" id="sparks"><h2>${ico('⚡', { size: 28 })} Spark Packs</h2>
     <p class="small">This month: <b>${int(tot.sold)}</b> pack${tot.sold === 1 ? '' : 's'} paid · <b>$${((tot.cents || 0) / 100).toFixed(2)}</b> · <b>${int(tot.left)}</b> messages left in usable packs.</p>
     ${list.length ? html`<div class="tblwrap"><table class="tbl small"><thead><tr><th>When</th><th>Family</th><th>Pack</th><th>Status</th><th>Left</th><th>Paid</th><th>Ends</th><th></th></tr></thead><tbody>
@@ -895,20 +895,20 @@ router.get('/admin/billing', async (req, res) => {
   const status = SUB_STATUSES.includes(req.query.status) || req.query.status === 'entitled' ? req.query.status : '';
   const flag = Object.hasOwn(BILLING_FLAGS, req.query.flag) || req.query.flag === 'any' ? req.query.flag : '';
   const lm = stripe.currentLivemode();
-  let subs = await qa.all('SELECT * FROM billing_subscriptions WHERE livemode=? ORDER BY updated_at DESC LIMIT 500', lm);
+  let subs = await q.all('SELECT * FROM billing_subscriptions WHERE livemode=? ORDER BY updated_at DESC LIMIT 500', lm);
   if (status === 'entitled') subs = subs.filter(r => billing.entitledRow(r));
   else if (status) subs = subs.filter(r => r.status === status);
   if (flag === 'any') subs = subs.filter(r => r.flag); else if (flag) subs = subs.filter(r => r.flag === flag);
-  const events = await qa.all('SELECT * FROM billing_events ORDER BY received_at DESC LIMIT 50');
-  const problems = await qa.all("SELECT * FROM billing_events WHERE result IS NULL OR result NOT IN ('ok','ignored','duplicate') ORDER BY received_at DESC LIMIT 50");
-  const orphaned = await qa.all('SELECT * FROM billing_subscriptions WHERE livemode=? AND orphaned_at IS NOT NULL ORDER BY orphaned_at DESC LIMIT 50', lm);
-  const open = (await qa.get('SELECT COUNT(*) n FROM billing_checkouts WHERE livemode=?', lm)).n;
+  const events = await q.all('SELECT * FROM billing_events ORDER BY received_at DESC LIMIT 50');
+  const problems = await q.all("SELECT * FROM billing_events WHERE result IS NULL OR result NOT IN ('ok','ignored','duplicate') ORDER BY received_at DESC LIMIT 50");
+  const orphaned = await q.all('SELECT * FROM billing_subscriptions WHERE livemode=? AND orphaned_at IS NOT NULL ORDER BY orphaned_at DESC LIMIT 50', lm);
+  const open = (await q.get('SELECT COUNT(*) n FROM billing_checkouts WHERE livemode=?', lm)).n;
   const tax = stripe.lastTaxReadiness();
   const families = await billing.entitledOwnerCount('family');
   const teachers = await billing.entitledOwnerCount('teacher');
   const schools = await billing.entitledOwnerCount('school');
   const requests = await schoolBilling.openRequests();
-  const unpaid = (await qa.all("SELECT * FROM billing_subscriptions WHERE livemode=? AND owner_kind='school' AND collection_method='send_invoice' AND open_invoices IS NOT NULL AND open_invoices != '[]' ORDER BY updated_at DESC", lm))
+  const unpaid = (await q.all("SELECT * FROM billing_subscriptions WHERE livemode=? AND owner_kind='school' AND collection_method='send_invoice' AND open_invoices IS NOT NULL AND open_invoices != '[]' ORDER BY updated_at DESC", lm))
     .flatMap(r => schoolBilling.openInvoicesOf(r).map(i => ({ ...i, row: r })));
   const sel = (name, value, opts) => html`<label class="sr-only" for="f-${name}">${name}</label><select class="input" id="f-${name}" name="${name}">${opts.map(([v, l]) => html`<option value="${v}" ${v === value ? raw('selected') : ''}>${l}</option>`)}</select>`;
   const body = html`
@@ -922,10 +922,10 @@ router.get('/admin/billing', async (req, res) => {
     ${tile('🏫 Schools with a plan', int(schools), requests.length ? html`<a href="#requests">${int(requests.length)} invoice request${requests.length === 1 ? '' : 's'}</a>` : '')}
     ${tile('🍎 Teachers with their own plan', int(teachers), html`<a href="#teachers">Teacher plans</a>`)}
     ${tile('🛒 Open checkouts', int(open))}
-    ${tile('⚠️ Flagged', int((await qa.get('SELECT COUNT(*) n FROM billing_subscriptions WHERE livemode=? AND flag IS NOT NULL', lm)).n), html`<a href="/admin/billing?flag=any">Show</a>`)}
+    ${tile('⚠️ Flagged', int((await q.get('SELECT COUNT(*) n FROM billing_subscriptions WHERE livemode=? AND flag IS NOT NULL', lm)).n), html`<a href="/admin/billing?flag=any">Show</a>`)}
     ${tile('📨 Event problems', int(problems.length), 'unlinked, other mode or version, failed')}
   </div>
-  ${jumpNav([['ready', 'Go-live checks', ready.total - ready.ready, 'need'], ['requests', 'Invoice requests', requests.length, 'need'], ['unpaid', 'Unpaid', unpaid.length, 'need'], ['teachers', 'Teacher plans', (await qa.get("SELECT COUNT(*) n FROM billing_subscriptions WHERE livemode=? AND plan='teacher'", lm)).n, 'info'], ['b-subs', 'Subscriptions', subs.length, 'info'], ['sparks', 'Spark Packs', (await sparks.recentPacks(50)).length, 'info'], ['b-problems', 'Event problems', problems.length, 'need'], ['b-webhooks', 'Webhooks', events.length, 'info']])}
+  ${jumpNav([['ready', 'Go-live checks', ready.total - ready.ready, 'need'], ['requests', 'Invoice requests', requests.length, 'need'], ['unpaid', 'Unpaid', unpaid.length, 'need'], ['teachers', 'Teacher plans', (await q.get("SELECT COUNT(*) n FROM billing_subscriptions WHERE livemode=? AND plan='teacher'", lm)).n, 'info'], ['b-subs', 'Subscriptions', subs.length, 'info'], ['sparks', 'Spark Packs', (await sparks.recentPacks(50)).length, 'info'], ['b-problems', 'Event problems', problems.length, 'need'], ['b-webhooks', 'Webhooks', events.length, 'info']])}
   ${readyPanel(ready)}
   <section class="panel" id="requests"><h2>School invoice requests</h2>
     ${requests.length ? html`<div class="stack">${requests.map(r => html`<div class="panel" style="margin:0">
@@ -1176,7 +1176,7 @@ router.post('/api/admin/games/:id/approve', gameAct(async req => await mod.appro
 router.post('/api/admin/games/:id/reject', gameAct(async req => await mod.reject(req.user, req.params.id, note(req), String((req.body || {}).reason || ''))));
 // The Oomba team writes to one person (services/team.js: a child's messages are copied to their grown-up and audited).
 router.post('/api/admin/users/:id/message', rateLimit('admin-dm', 30, 10 * 60e3), async (req, res) => {
-  const u = await qa.get('SELECT * FROM users WHERE id=?', String(req.params.id));
+  const u = await q.get('SELECT * FROM users WHERE id=?', String(req.params.id));
   const r = await team.sendDirect(req.user, u, String((req.body || {}).text || ''));
   res.status(r.ok ? 200 : r.code === 'missing' ? 404 : 400).json(r.ok ? { ok: true, copiedTo: r.copiedTo.map(g => g.username) } : { error: r.error, code: r.code });
 });
@@ -1217,7 +1217,7 @@ router.post('/api/admin/users/:id/photo/remove', async (req, res) => ((await pho
 // After a ban: pause (ban, reason made-by-banned) the accounts this grown-up made that are still theirs (family.pausableMade:
 // not a child who left or reported them), so the admin can review them.
 router.post('/api/admin/users/:id/pause-made', async (req, res) => {
-  const g = await qa.get('SELECT * FROM users WHERE id=?', String(req.params.id || ''));
+  const g = await q.get('SELECT * FROM users WHERE id=?', String(req.params.id || ''));
   if (!g || g.account_type !== 'grownup') return res.status(404).json({ error: 'No grown-up with that id.' });
   res.json({ ok: true, paused: await family.pauseMade(req.user, g.id, mod.banUser) });
 });
@@ -1305,11 +1305,11 @@ router.post('/api/admin/billing/sparks/:id/revoke', async (req, res) => {
 });
 // Billing testers (D14): while the Stripe key is a test key, only these grown-up accounts may check out.
 router.post('/api/admin/users/:id/billing-tester', async (req, res) => {
-  const u = await qa.get('SELECT id, username, account_type FROM users WHERE id=?', String(req.params.id));
+  const u = await q.get('SELECT id, username, account_type FROM users WHERE id=?', String(req.params.id));
   // Grown-ups (family plans) and school staff (school plans: only a school admin can pay).
   if (!u || (u.account_type !== 'grownup' && !(await isStaff(u)))) return res.status(404).json({ error: 'Only grown-up accounts and school staff can be billing testers.' });
   const on = (req.body || {}).on === true || (req.body || {}).on === '1' ? 1 : 0;
-  await qa.run('UPDATE users SET billing_tester=? WHERE id=?', on, u.id);
+  await q.run('UPDATE users SET billing_tester=? WHERE id=?', on, u.id);
   await audit(req.user.id, 'admin.billing.tester', u.id, { username: u.username, on: !!on });
   res.json({ ok: true });
 });

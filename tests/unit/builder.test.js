@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.arcade = true;   // the arcade Builder (the kit, Kit 2, the 2D art); the classroom focus (ARCADE off): builder-focus.test.js
 config.anthropicKey = '';
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const { runTurn } = await import('../../server/builder/agent.js');
@@ -189,7 +189,7 @@ test('screening refusals are kind, audited, and never reach the provider', async
   assert.equal(t.r.refused, 'copyright');
   const ref = t.of('refused')[0]; assert.match(ref.message, /belongs to someone else/); assert.ok(ref.suggestion && ref.chips.length);
   assert.equal(t.of('version').length + t.of('ask').length, 0, 'the Builder never saw it');
-  const a = await qa.get("SELECT * FROM audit_log WHERE action='builder.refused' AND actor_id=?", u.id);
+  const a = await q.get("SELECT * FROM audit_log WHERE action='builder.refused' AND actor_id=?", u.id);
   assert.ok(a, 'audited'); assert.match(a.details, /copyright/);
   const chat = await loadChat(g.id);
   assert.equal(chat.messages[0].refused, true);
@@ -342,7 +342,7 @@ test('toolbox without a recorder still works (scripts, direct callers)', async (
 
 // ---- Time estimates (eta.js). The mock runs at delay 0 here, so the 1 s minimum for a sample is lowered.
 const eta = await import('../../server/builder/eta.js');
-const lastRow = async gameId => await qa.get('SELECT * FROM builder_turns WHERE game_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1', gameId);
+const lastRow = async gameId => await q.get('SELECT * FROM builder_turns WHERE game_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1', gameId);
 async function quickSamples(fn) { const old = eta.ETA.MIN_MS; eta.ETA.MIN_MS = 0; try { return await fn(); } finally { eta.ETA.MIN_MS = old; } }
 
 test('BT-1 one estimate per build: after the screening row, before the building blocks start', async () => {
@@ -395,9 +395,9 @@ test('BT-3 every build records what it was: question, new or change, its bucket,
 
 test('BT-4 "Saved! Finishing up…": one tail estimate right after the first version, from the timed builds', async () => {
   const key = 'blocks:std:change:2d';
-  await qa.run('DELETE FROM builder_turns WHERE est_key=?', key); eta._reset();
+  await q.run('DELETE FROM builder_turns WHERE est_key=?', key); eta._reset();
   for (let k = 0; k < 10; k++) {
-    await qa.run("INSERT INTO builder_turns(id, game_id, user_id, status, end_reason, est_key, sample, duration_ms, first_version_ms, created_at, ended_at) VALUES (?,?,?,'done','ok',?,1,?,?,?,?)",
+    await q.run("INSERT INTO builder_turns(id, game_id, user_id, status, end_reason, est_key, sample, duration_ms, first_version_ms, created_at, ended_at) VALUES (?,?,?,'done','ok',?,1,?,?,?,?)",
       `bt4-${k}`, 'g-bt4', 'u', key, 60e3, 30e3, Date.now() - 3600e3, Date.now() - 3600e3 + k);
   }
   try {
@@ -409,11 +409,11 @@ test('BT-4 "Saved! Finishing up…": one tail estimate right after the first ver
     assert.deepEqual([all[0].src, all[0].n, all[0].show, all[0].lo], ['data', 10, 'about', 1]);
     assert.equal(at(t, 'eta', d => d.phase === 'tail'), at(t, 'version') + 1, 'right after the version');
     assert.deepEqual([all[1].show, all[1].overAt >= all[0].overAt], ['under', true]);
-  } finally { await qa.run("DELETE FROM builder_turns WHERE game_id='g-bt4'"); eta._reset(); }
+  } finally { await q.run("DELETE FROM builder_turns WHERE game_id='g-bt4'"); eta._reset(); }
 });
 
 test('BT-5 estimates learn: after 10 timed builds of one kind, they come from those builds', () => quickSamples(async () => {
-  await qa.run("DELETE FROM builder_turns WHERE est_key='blocks:std:new:3d'"); eta._reset();
+  await q.run("DELETE FROM builder_turns WHERE est_key='blocks:std:new:3d'"); eta._reset();
   const u = await newUser();
   for (let k = 0; k < 10; k++) {
     const g = await games.createGame(u.id, {});

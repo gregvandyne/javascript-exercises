@@ -13,7 +13,7 @@ const { config } = await import('../../server/config.js');
 config.arcade = true;   // the arcade Builder (the kit, Kit 2, the 2D art); the classroom focus (ARCADE off): builder-focus.test.js
 config.builderFullForAll = false;   // a regular maker's caps and limits (BUILDER_FULL_FOR_ALL: builder-trusted.test.js)
 config.anthropicKey = '';
-const { today, qa } = await import('../../server/db.js');
+const { today, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const runner = await import('../../server/builder/runner.js');
@@ -82,7 +82,7 @@ const textOf = events => events.filter(e => e[0] === 'text').map(e => e[1].text)
 
 afterEach(async () => {
   runner._reset();
-  await qa.run("UPDATE builder_turns SET status='failed', end_reason='error', ended_at=? WHERE status IN ('queued','running','interrupted')", Date.now());
+  await q.run("UPDATE builder_turns SET status='failed', end_reason='error', ended_at=? WHERE status IN ('queued','running','interrupted')", Date.now());
   config.builderTurnMaxMs = CAP; agent.hooks.screen = SCREEN; process.env.BRB_MOCK_DELAY_MS = '0';
   gateImpl = async () => ({ model: 'gate' });
 });
@@ -266,7 +266,7 @@ test('RUN-9 ban and Builder off stop the build at the next checkpoint (a ban kee
   const u = await newUser(); const g = await newGame(u);
   let gate = hold({ after: async ctx => { await ctx.between(2); } });
   let r = await build(u, g); await gate.started;
-  await qa.run('UPDATE users SET banned=1 WHERE id=?', u.id); gate.open.resolve();
+  await q.run('UPDATE users SET banned=1 WHERE id=?', u.id); gate.open.resolve();
   await runner.idle(r.job);
   assert.equal((await row(r.job.id)).status, 'cancelled'); assert.equal((await row(r.job.id)).end_reason, 'banned');
   assert.equal((await row(r.job.id)).refunded, 0); assert.equal(await used(u.id), 1);
@@ -274,7 +274,7 @@ test('RUN-9 ban and Builder off stop the build at the next checkpoint (a ban kee
   const u2 = await newUser(); const g2 = await newGame(u2); const w = await watch(g2.id, u2.id);
   gate = hold({ after: async ctx => { await ctx.between(2); } });
   r = await build(u2, g2); await gate.started;
-  await qa.run('UPDATE users SET builder_enabled=0 WHERE id=?', u2.id); gate.open.resolve();
+  await q.run('UPDATE users SET builder_enabled=0 WHERE id=?', u2.id); gate.open.resolve();
   await runner.idle(r.job);
   assert.equal((await row(r.job.id)).status, 'cancelled'); assert.equal((await row(r.job.id)).end_reason, 'disabled');
   assert.equal(w.of('error')[0].message, tEn('builder.errors.disabled'));
@@ -410,7 +410,7 @@ test('RUN-15 an AI build is not carried on by the building blocks: stopped, turn
 test('RUN-16 an unfinished build older than 6 hours is stopped, with Continue', async () => {
   const u = await newUser(); const g = await newGame(u);
   const x = await turns.create({ gameId: g.id, userId: u.id, status: 'running', request: { text: FOX }, attempt: 1, chargedDay: today(), provider: 'blocks' });
-  await qa.run('UPDATE builder_turns SET created_at=? WHERE id=?', Date.now() - 7 * 3600e3, x.id);
+  await q.run('UPDATE builder_turns SET created_at=? WHERE id=?', Date.now() - 7 * 3600e3, x.id);
   assert.equal((await runner.recover()).stopped, 1);
   assert.deepEqual([(await row(x.id)).status, (await row(x.id)).end_reason], ['failed', 'restart']);
   assert.equal((await runner.lastTurn(g.id, u)).cont, true);
@@ -429,10 +429,10 @@ test('RUN-17 refund table: server-side ends without a version give the turn back
       if (gate) await gate.started;
       if (end === 'ok') gate.open.resolve();
       if (end === 'deleted') { await games.deleteGame(g.id); runner.cancel(g.id, 'deleted'); }
-      if (end === 'disabled') { await qa.run('UPDATE users SET builder_enabled=0 WHERE id=?', u.id); gate.open.resolve(); }
-      if (end === 'banned') { await qa.run('UPDATE users SET banned=1 WHERE id=?', u.id); gate.open.resolve(); }
+      if (end === 'disabled') { await q.run('UPDATE users SET builder_enabled=0 WHERE id=?', u.id); gate.open.resolve(); }
+      if (end === 'banned') { await q.run('UPDATE users SET banned=1 WHERE id=?', u.id); gate.open.resolve(); }
       if (end === 'stopped') runner.cancel(r.job, 'stopped');
-      if (end === 'restart') { await runner.handOff(); await qa.run('UPDATE builder_turns SET attempt=2 WHERE id=?', r.job.id); await runner.recover(); }
+      if (end === 'restart') { await runner.handOff(); await q.run('UPDATE builder_turns SET attempt=2 WHERE id=?', r.job.id); await runner.recover(); }
       else await runner.idle(r.job);
       const x = await row(r.job.id); const want = refunds && !saved;
       assert.deepEqual([x.status, x.end_reason], [status, end], `${end} saved=${saved}`);
@@ -449,7 +449,7 @@ test('RUN-18 one unfinished build per game: a second row throws, and two sends a
   const g2 = await newGame(u); const gate = hold();
   const [a, b] = await Promise.all([await build(u, g2), await build(u, g2, 'make it harder')]);
   assert.deepEqual([a.status, b.status], [202, 200]); assert.ok(b.body.followUp, 'the second one is a follow-up of the first');
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', g2.id)).n, 1);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', g2.id)).n, 1);
   const old = await build(u, g2, 'make it harder', { compat: true });   // the streamed POST of old pages: busy, as before
   assert.equal(old.status, 409); assert.equal(old.code, 'busy'); assert.equal(old.body.error, tEn('builder.errors.busy'));
   await gate.started; gate.open.resolve(); await runner.idle(a.job);
@@ -485,7 +485,7 @@ test('RUN-20 retention: the message text goes after 7 days, the row after 35', a
   const u = await newUser(); const g = await newGame(u); const g2 = await newGame(u); const now = Date.now();
   const mk = async (days, gameId = g.id, status = 'done') => {
     const x = await turns.create({ gameId, userId: u.id, status, request: { text: `t${days}` } });
-    if (days !== null) await qa.run('UPDATE builder_turns SET ended_at=? WHERE id=?', now - days * 86400e3, x.id);
+    if (days !== null) await q.run('UPDATE builder_turns SET ended_at=? WHERE id=?', now - days * 86400e3, x.id);
     return x.id;
   };
   const a = await mk(8), b = await mk(36), c = await mk(1), d = await mk(null, g2.id, 'running');
@@ -499,7 +499,7 @@ test('RUN-21 while draining, a new build is refused (503 restarting) and nothing
   runner.life.draining = true;
   const r = await build(u, g);
   assert.equal(r.status, 503); assert.equal(r.code, 'restarting'); assert.equal(r.body.error, tEn('studio.api.restarting'));
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', g.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', g.id)).n, 0);
   assert.deepEqual((await loadChat(g.id)).messages, []);
 });
 
@@ -538,7 +538,7 @@ test('RUN-24 at most 2 builds at once per builder; resumed builds are not refuse
   const b = hold(); const rb = await build(u, gB); await b.started;
   const rc = await build(u, gC);
   assert.equal(rc.status, 429); assert.equal(rc.code, 'tooMany'); assert.equal(rc.body.error, tEn('builder.errors.tooMany'));
-  assert.equal((await qa.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', gC.id)).n, 0);
+  assert.equal((await q.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', gC.id)).n, 0);
   const u2 = await newUser(); const gD = await newGame(u2);
   const d = hold(); const rd = await build(u2, gD); assert.equal(rd.status, 202); await d.started;
   await turns.create({ gameId: gC.id, userId: u.id, status: 'running', request: { text: FOX }, attempt: 1, chargedDay: today(), provider: 'blocks' });
@@ -552,7 +552,7 @@ test('RUN-25 a message still queued at a second boot is given up: not charged, a
   const u = await newUser(); const g = await newGame(u);
   const admin = await newUser({ role: 'admin' });
   const x = await turns.create({ gameId: g.id, userId: u.id, request: { text: 'A shark catch game' } });
-  await qa.run('UPDATE builder_turns SET attempt=1 WHERE id=?', x.id);
+  await q.run('UPDATE builder_turns SET attempt=1 WHERE id=?', x.id);
   assert.equal((await runner.recover()).stopped, 1);
   assert.deepEqual([(await row(x.id)).status, (await row(x.id)).end_reason, (await row(x.id)).charged_day, (await row(x.id)).can_continue], ['failed', 'restart', null, 0]);
   assert.equal(await used(u.id), 0);

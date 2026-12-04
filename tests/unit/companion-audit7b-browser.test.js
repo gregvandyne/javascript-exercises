@@ -17,8 +17,7 @@ import path from 'node:path';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const {
-  q,
-  qa
+  q
 } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
@@ -143,12 +142,12 @@ test('6b. "Sees: <page>" is never cut at 390, with the whole name as its title a
       await page.click('#oc-send');
       await page.waitForSelector('.oc-makeask [data-act="makeDo"]', { timeout: 20000 });
       await shot(page, `make-ask-${tag}-${scheme}-${locale}`);
-      assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id)).n, 0, 'nothing saved before the tap');
+      assert.equal((await q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id)).n, 0, 'nothing saved before the tap');
       if (locale === 'he') assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, 'no sideways scroll');
       await page.click('.oc-makeask [data-act="makeNo"]');
       await page.waitForFunction(() => !document.querySelector('.oc-makeask [data-act="makeDo"]'), null, { timeout: 10000 });
-      assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id)).n, 0, 'Not now: nothing');
+      assert.equal((await q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id)).n, 0, 'Not now: nothing');
       CO.hooks.create = null;
       await C.allSettled();
       assert.deepEqual(errors, []);
@@ -158,7 +157,7 @@ test('6b. "Sees: <page>" is never cut at 390, with the whole name as its title a
 });
 
 test('a lesson plan waits for Make it at 1280 and 390 (light and dark): nothing saved before the tap; Make it saves it and its card opens it', { skip }, async () => {
-  const plans = async () => (await qa.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", teacher.id)).n;
+  const plans = async () => (await q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", teacher.id)).n;
   for (const [vp, tag] of [[{ width: 1280, height: 800 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
     for (const scheme of ['light', 'dark']) {
       await CO.reset(teacher);

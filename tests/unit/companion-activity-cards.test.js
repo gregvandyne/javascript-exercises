@@ -11,7 +11,7 @@ config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const G = await import('../../server/services/games.js');
@@ -114,7 +114,7 @@ test('Assign greyed until an activity is made (2 Dec 2026): the card says assign
   assert.ok(c, JSON.stringify(bot).slice(0, 600));
   assert.equal(c.assignable, false); assert.equal(c.assignWhy, 'needsActivity');
   // stored that way too: built on the server with the card, not only worked out for the page
-  const row = await qa.get('SELECT turns FROM oomba_chats WHERE owner_id=? ORDER BY updated_at DESC LIMIT 1', x.teacher.id);
+  const row = await q.get('SELECT turns FROM oomba_chats WHERE owner_id=? ORDER BY updated_at DESC LIMIT 1', x.teacher.id);
   const stored = JSON.parse(row.turns).find(y => y.id === bot.id);
   assert.equal(stored.note.cards.find(y => y.id === 'atlas-quest').assignable, false);
   // an activity played as it is: Assign enabled
@@ -176,7 +176,7 @@ test('Assign on an activity\'s card: the chat\'s one Assign card for the page\'s
   await say(x, 'a word activity', { type: 'class', classId: x.A.id });
   const bot = await lastBot(x.tc);
   assert.ok((bot.note.cards || []).some(c => c.id === 'word-hunt' && c.gameId === wh.id && !c.canLive));
-  const before = (await qa.all('SELECT id FROM class_lessons WHERE class_id=? AND removed_at IS NULL', x.A.id)).length;
+  const before = (await q.all('SELECT id FROM class_lessons WHERE class_id=? AND removed_at IS NULL', x.A.id)).length;
   standIn(() => { throw new Error('the AI is not asked'); });
   const r = await act(x.tc, bot.id, 'cardAssign', `word-hunt ${x.A.id}`);
   assert.equal(r.status, 200, await r.clone().text());
@@ -184,7 +184,7 @@ test('Assign on an activity\'s card: the chat\'s one Assign card for the page\'s
   assert.ok(card.note && card.note.assign, JSON.stringify(card).slice(0, 600));
   assert.equal(card.note.assign.state, 'open'); assert.equal(card.note.assign.kind, 'game');
   assert.equal(card.note.assign.itemId, wh.id); assert.equal(card.note.assign.classId, x.A.id);
-  assert.equal((await qa.all('SELECT id FROM class_lessons WHERE class_id=? AND removed_at IS NULL', x.A.id)).length, before, 'nothing assigned before Assign');
+  assert.equal((await q.all('SELECT id FROM class_lessons WHERE class_id=? AND removed_at IS NULL', x.A.id)).length, before, 'nothing assigned before Assign');
   const r2 = await act(x.tc, bot.id, 'cardAssign', 'word-hunt');
   assert.equal(r2.status, 200);
   const which = await lastBot(x.tc);

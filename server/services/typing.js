@@ -5,7 +5,7 @@
 // Who may see it is the caller's job (routes/progress.js checkPage: the class's own teachers and school leaders).
 import fs from 'node:fs';
 import * as games from './games.js';
-import { qa } from '../db.js';
+import { q } from '../db.js';
 import { parseParams } from './play-params.js';
 
 export const SLUG = 'typing-zoo';
@@ -104,7 +104,7 @@ export async function classTyping(students) {
 // measured against on the progress page. Set by the class's teachers (the route checks canManageClass).
 export const GOAL_LIMITS = { wpm: [5, 120], acc: [50, 100], mins: [0, 60], unlockAcc: [0, 100], unlockWpm: [0, 120] };
 export async function getGoal(classId) {
-  const r = await qa.get('SELECT wpm, acc, mins, unlock_acc, unlock_wpm FROM typing_goals WHERE class_id=?', classId);
+  const r = await q.get('SELECT wpm, acc, mins, unlock_acc, unlock_wpm FROM typing_goals WHERE class_id=?', classId);
   return r ? { wpm: r.wpm, acc: r.acc, mins: r.mins, unlockAcc: r.unlock_acc, unlockWpm: r.unlock_wpm } : null;
 }
 /** Save (or, with no speed, clear) a class's goal. -> the goal, or null when cleared. */
@@ -113,15 +113,15 @@ export async function setGoal(classId, { wpm, acc, mins, unlockAcc, unlockWpm } 
   const blank = v => v === '' || v === undefined || v === null;
   const g = { wpm: blank(wpm) ? 0 : int(wpm, ...GOAL_LIMITS.wpm), acc: blank(acc) ? 90 : int(acc, ...GOAL_LIMITS.acc), mins: blank(mins) ? 0 : int(mins, ...GOAL_LIMITS.mins),
     unlockAcc: blank(unlockAcc) ? 0 : int(unlockAcc, ...GOAL_LIMITS.unlockAcc), unlockWpm: blank(unlockWpm) ? 0 : int(unlockWpm, ...GOAL_LIMITS.unlockWpm) };
-  if (!g.wpm && !g.mins && !g.unlockAcc && !g.unlockWpm) { await qa.run('DELETE FROM typing_goals WHERE class_id=?', classId); return null; }
-  await qa.run(`INSERT INTO typing_goals(class_id, wpm, acc, mins, unlock_acc, unlock_wpm, updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(class_id) DO UPDATE SET
+  if (!g.wpm && !g.mins && !g.unlockAcc && !g.unlockWpm) { await q.run('DELETE FROM typing_goals WHERE class_id=?', classId); return null; }
+  await q.run(`INSERT INTO typing_goals(class_id, wpm, acc, mins, unlock_acc, unlock_wpm, updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(class_id) DO UPDATE SET
     wpm=excluded.wpm, acc=excluded.acc, mins=excluded.mins, unlock_acc=excluded.unlock_acc, unlock_wpm=excluded.unlock_wpm, updated_at=excluded.updated_at`, classId, g.wpm, g.acc, g.mins, g.unlockAcc, g.unlockWpm, Date.now());
   return g;
 }
 /** What the student needs to unlock each next lesson in the game (BRB.classRules): the strictest minimum among the
  *  classes they are an active student of (classes not archived). -> { acc, wpm } or null when none of them sets one. */
 export async function rulesFor(userId) {
-  const r = await qa.get(`SELECT MAX(g.unlock_acc) acc, MAX(g.unlock_wpm) wpm FROM typing_goals g JOIN class_members m ON m.class_id=g.class_id
+  const r = await q.get(`SELECT MAX(g.unlock_acc) acc, MAX(g.unlock_wpm) wpm FROM typing_goals g JOIN class_members m ON m.class_id=g.class_id
     JOIN classrooms c ON c.id=g.class_id WHERE m.user_id=? AND m.role='student' AND m.status='active' AND c.archived_at IS NULL`, userId);
   return r && (r.acc || r.wpm) ? { acc: r.acc || 0, wpm: r.wpm || 0 } : null;
 }
@@ -174,7 +174,7 @@ export const GRADE_POINTS = 10;   // a typing step's weight in the class Score, 
 /** The pass mark of a game step ({ acc, wpm } with null for a part left out), or null when it has none or isn't ours. */
 export async function passOfStep(step) {
   if (!step || step.kind !== 'game' || !step.game_id || !/(^|&)mode=/.test(step.options || '')) return null;
-  const g = await qa.get('SELECT slug, source FROM games WHERE id=?', step.game_id);
+  const g = await q.get('SELECT slug, source FROM games WHERE id=?', step.game_id);
   if (!g || g.slug !== SLUG || g.source !== 'seed') return null;
   const m = /^(?:a(\d{2,3}))?-?(?:w(\d{1,3}))?$/.exec(parseParams(step.options).mode || '');
   if (!m || (!m[1] && !m[2])) return null;

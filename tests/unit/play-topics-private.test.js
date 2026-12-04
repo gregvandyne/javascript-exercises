@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { now, qa } = await import('../../server/db.js');
+const { now, q } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const G = await import('../../server/services/games.js');
 const S = await import('../../server/services/schools.js');
@@ -62,19 +62,19 @@ const klass = (await S.createClass(teacher, school.id, { name: 'Topic 5A' })).cl
 const student = async (name, inClass = true) => { const u = (await S.createSchoolAccount(teacher, school.id, { rosterName: name })).user; if (inClass) assert.ok((await S.addToClass(teacher, klass.id, u.id)).ok); return await auth.getUser(u.id); };
 const maker = await student('Mia Maker'), classmate = await student('Cal Classmate'), schoolmate = await student('Sam Elsewhere', false);
 const friend = await mk('PtFriend'), stranger = await mk('PtStranger');
-const friendsWith = async (a, b) => { for (const [x, y] of [[a, b], [b, a]]) await qa.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", x.id, y.id, now()); };
+const friendsWith = async (a, b) => { for (const [x, y] of [[a, b], [b, a]]) await q.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", x.id, y.id, now()); };
 await friendsWith(maker, friend);
 const kidMaker = await mk('PtKid');
 const parent = await mk('PtParent', { accountType: 'grownup' });
-await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", (await F.ensureFamily(parent)).id, kidMaker.id, now(), now());
+await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", (await F.ensureFamily(parent)).id, kidMaker.id, now(), now());
 
 const GOOD = '<title>G</title><canvas></canvas><script>BRB.sfx.play("win")</script>';
 /** A player's game live at a level (as an older public game would be), its version played through and clean. */
 async function liveGame(owner, vis, title) {
   const g = await G.createGame(owner.id, { title, category: 'arcade' });
   const v = await G.addVersion(g.id, GOOD, { createdBy: owner.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE game_versions SET playthrough_status='pass', playthrough_report='{}', review_status='approved', review_report=? WHERE id=?", JSON.stringify({ verdict: 'allowed', by: 'admin', for: 'public' }), v.id);
-  await qa.run("UPDATE games SET visibility=?, status='published', published_version_id=?, published_at=?, plays=999 WHERE id=?", vis, v.id, now(), g.id);
+  await q.run("UPDATE game_versions SET playthrough_status='pass', playthrough_report='{}', review_status='approved', review_report=? WHERE id=?", JSON.stringify({ verdict: 'allowed', by: 'admin', for: 'public' }), v.id);
+  await q.run("UPDATE games SET visibility=?, status='published', published_version_id=?, published_at=?, plays=999 WHERE id=?", vis, v.id, now(), g.id);
   return await G.getGame(g.id);
 }
 const oldPublic = await liveGame(maker, 'public', 'Mias Old Public Game');
@@ -128,7 +128,7 @@ test('My favorites: a student favorites games, they come first on Learn; hidden 
     assert.equal(x.status, 200, s); assert.equal(x.json.liked, true);
   }
   // A favorite from before that is now hidden (ARCADE off) is left out.
-  await qa.run('INSERT INTO likes(game_id, user_id, created_at) VALUES (?,?,?)', (await G.getGameBySlug('sum-racer')).id, pia.id, now());
+  await q.run('INSERT INTO likes(game_id, user_id, created_at) VALUES (?,?,?)', (await G.getGameBySlug('sum-racer')).id, pia.id, now());
   r = await req('/learn', pia);
   const favs = cardSlugs(section(r.text, 'favorites'));
   assert.deepEqual(favs.sort(), ['castle-clash', 'word-hunt']);
@@ -141,7 +141,7 @@ test('My favorites: a student favorites games, they come first on Learn; hidden 
 test('publishing for everyone is refused by the server and not offered in the Studio', async () => {
   const g = await G.createGame(classmate.id, { title: 'Cal New Game' });
   const v = await G.addVersion(g.id, GOOD, { createdBy: classmate.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE game_versions SET playthrough_status='pass', playthrough_report='{}' WHERE id=?", v.id);
+  await q.run("UPDATE game_versions SET playthrough_status='pass', playthrough_report='{}' WHERE id=?", v.id);
   for (const who of [classmate, teacher, parent, kidMaker]) for (const lvl of ['public', 'school']) assert.ok(!(await S.sharingOptions(who)).includes(lvl), `${who.username} ${lvl}`);
   assert.ok((await S.sharingOptions(classmate)).includes('class') && (await S.sharingOptions(classmate)).includes('friends'));
   const r = await pub.publish(classmate, g.id, 'public');
@@ -188,7 +188,7 @@ test('an older public (or school) game: on no list for others; open to its maker
   const st = await studioState(maker, oldPublic.id);
   assert.ok(st.shareOptions.includes('public'));
   const v2 = await G.addVersion(oldPublic.id, GOOD + '<!-- v2 -->', { createdBy: maker.id, safetyStatus: 'pass' });
-  await qa.run("UPDATE game_versions SET playthrough_status='pass', playthrough_report='{}' WHERE id=?", v2.id);
+  await q.run("UPDATE game_versions SET playthrough_status='pass', playthrough_report='{}' WHERE id=?", v2.id);
   const up = await pub.publish(maker, oldPublic.id, 'public');
   assert.equal(up.state, 'live', up.message);
   assert.equal((await G.getGame(oldPublic.id)).visibility, 'public'); assert.equal((await G.getGame(oldPublic.id)).published_version_id, v2.id);

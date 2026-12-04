@@ -14,7 +14,7 @@ const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { importGame } = await import('../../scripts/import-game.js');
 const games = await import('../../server/services/games.js');
-const { qa } = await import('../../server/db.js');
+const { q } = await import('../../server/db.js');
 const { CONTENT_UPDATED } = await import('../../server/learn.js');
 const { LEGAL_UPDATED } = await import('../../server/routes/info.js');
 const { TRUST_UPDATED } = await import('../../server/routes/trust.js');
@@ -27,8 +27,8 @@ const entry = async p => (await sitemapEntries()).find(e => e.path === p);
 /** Put an official activity's dates in the past, as on a server that has run for a while. */
 async function age(slug, { version, content = null, updated = Date.now() }) {
   const g = await games.getGameBySlug(slug);
-  await qa.run('UPDATE game_versions SET created_at=? WHERE id=?', at(version), g.published_version_id);
-  await qa.run('UPDATE games SET content_at=?, updated_at=?, published_at=? WHERE id=?', content && at(content), updated, at('2026-01-05'), g.id);
+  await q.run('UPDATE game_versions SET created_at=? WHERE id=?', at(version), g.published_version_id);
+  await q.run('UPDATE games SET content_at=?, updated_at=?, published_at=? WHERE id=?', content && at(content), updated, at('2026-01-05'), g.id);
   return g;
 }
 
